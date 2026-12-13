@@ -28,6 +28,10 @@ struct CustomerDetailScreen: View {
     @State private var seeded = false
     @State private var showPhone = false
     @State private var cancelTaps = 0
+    @State private var tagTaps = 0
+    @State private var discarded: L09CustDetailDraft?
+    @State private var discardTick = 0
+    @FocusState private var remarkFocused: Bool
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -69,12 +73,12 @@ struct CustomerDetailScreen: View {
         ) {
             switch mode {
             case "loading":
-                OfficeLoading(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
+                L09CheckinSkeleton(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
             case "no-permission":
                 OfficeStatus(
                     symbol: "lock",
                     title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
-                    detail: CheinCopy(zh: "请联系主理人调整角色权限，或返回客户列表", en: "Contact the club host to adjust role permissions, or go back to the customer list"),
+                    detail: CheinCopy(zh: "请联系主理人调整角色权限，或返回客户列表", en: "Contact the club manager to adjust role permissions, or go back to the customer list"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
                     hugAction: true,
                     action: { office.back() }
@@ -119,6 +123,22 @@ struct CustomerDetailScreen: View {
                 )
             }
         }
+        .overlay(alignment: .bottom) {
+            if discarded != nil {
+                L09CheckinUndoBar(
+                    label: CheinCopy(zh: "已放弃修改", en: "Changes discarded"),
+                    onUndo: undoDiscard
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .task(id: discardTick) {
+            guard discarded != nil else { return }
+            try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            withAnimation(CheinMotion.sheet) { discarded = nil }
+        }
+        .cheinHaptic(.light, trigger: tagTaps)
         .onAppear(perform: seedDraft)
         .onChange(of: lang) { previous, _ in
             if draftRemark == remark.text(previous) {
@@ -139,12 +159,16 @@ struct CustomerDetailScreen: View {
             if trimmed != remark.text(lang) {
                 remark = CheinCopy(zh: trimmed, en: trimmed)
             }
-            tags = draftTags
-            editing = false
-            saveError = false
-            saveFromRetry = false
-            saving = false
-            mode = "normal"
+            tagFocused = false
+            remarkFocused = false
+            withAnimation(CheinMotion.push) {
+                tags = draftTags
+                editing = false
+                saveError = false
+                saveFromRetry = false
+                saving = false
+                mode = "normal"
+            }
             office.report(CheinCopy(zh: "已保存", en: "Saved"), .success)
         }
         .task(id: reloading) {
@@ -153,7 +177,7 @@ struct CustomerDetailScreen: View {
             guard !Task.isCancelled, reloading else { return }
             reloading = false
             reloaded += 1
-            mode = "normal"
+            withAnimation(CheinMotion.glass) { mode = "normal" }
         }
         .cheinHaptic(.success, trigger: reloaded)
     }
@@ -176,7 +200,8 @@ struct CustomerDetailScreen: View {
                     OfficeText(copy: CheinCopy(zh: "无查看权限", en: "No view permission"), style: .title3, weight: .semibold, color: CheinColor.textTertiary)
                 } else {
                     Text("¥1,280.00")
-                        .font(.chein(.title1, weight: .bold))
+                        .font(.chein(.title1, weight: .heavy))
+                        .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -202,7 +227,8 @@ struct CustomerDetailScreen: View {
                 ForEach(Array(stats.enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                         Text(item.0)
-                            .font(.chein(.title1, weight: .bold))
+                            .font(.chein(.title1, weight: .heavy))
+                            .monospacedDigit()
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(item.1.text(lang))
@@ -254,11 +280,14 @@ struct CustomerDetailScreen: View {
                                     .font(.chein(.footnote, weight: .semibold))
                                     .foregroundStyle(CheinColor.textTertiary)
                             }
-                            .padding(CheinSpace.side)
-                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                            .padding(.horizontal, CheinSpace.side - CheinRadius.xs / 4)
+                            .padding(.vertical, CheinRadius.s)
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                            .contentShape(CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(OfficePressStyle())
+                        .buttonStyle(L09CheckinPressStyle())
                         .accessibilityLabel(Text(record.openLabel.text(lang)))
+                        .accessibilityAddTraits(.isLink)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -280,6 +309,7 @@ struct CustomerDetailScreen: View {
 
             if editing {
                 OfficeSettle { editor }
+                    .transition(.opacity)
             } else {
                 OfficeCard {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -303,8 +333,10 @@ struct CustomerDetailScreen: View {
                             .accessibilityLabel(Text(CheinCopy(zh: "编辑标签与备注", en: "Edit tags and notes").text(lang)))
                         }
                     }
-                    .padding(CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinSpace.side - CheinRadius.xs / 4)
                 }
+                .transition(.opacity)
             }
         }
     }
@@ -345,8 +377,14 @@ struct CustomerDetailScreen: View {
                             .onSubmit(addTag)
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
-                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .background(
+                        tagFocused ? CheinColor.textPrimary.opacity(0.14) : CheinColor.secondaryFill,
+                        in: CheinRadius.continuous(CheinRadius.s)
+                    )
+                    .contentShape(CheinRadius.continuous(CheinRadius.s))
+                    .onTapGesture { tagFocused = true }
+                    .animation(CheinMotion.glass, value: tagFocused)
                     .accessibilityLabel(Text(CheinCopy(zh: "新标签", en: "New tag").text(lang)))
                     OfficeMiniButton(title: CheinCopy(zh: "添加", en: "Add").text(lang)) { addTag() }
                 }
@@ -361,10 +399,19 @@ struct CustomerDetailScreen: View {
                     TextField("", text: $draftRemark, axis: .vertical)
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(3...8)
+                        .focused($remarkFocused)
                 }
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                .padding(.horizontal, CheinSpace.side - CheinRadius.xs / 4)
+                .padding(.vertical, CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight + CheinSpace.cta, alignment: .topLeading)
+                .background(
+                    remarkFocused ? CheinColor.textPrimary.opacity(0.14) : CheinColor.secondaryFill,
+                    in: CheinRadius.continuous(CheinRadius.s)
+                )
+                .contentShape(CheinRadius.continuous(CheinRadius.s))
+                .onTapGesture { remarkFocused = true }
+                .animation(CheinMotion.glass, value: remarkFocused)
                 .accessibilityLabel(Text(CheinCopy(zh: "备注", en: "Note").text(lang)))
                 OfficeText(
                     copy: draftRemark == "喜欢夜场，常带两位朋友"
@@ -400,12 +447,12 @@ struct CustomerDetailScreen: View {
 
     private func tagWrap(_ items: [CheinCopy], removable: Bool) -> some View {
         OfficeWrap(spacing: CheinRadius.xs) {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, tag in
+            ForEach(items, id: \.self) { tag in
                 if removable {
                     Button {
-                        draftTags.remove(at: index)
+                        removeTag(tag)
                     } label: {
-                        Text(tag.text(lang) + " ×")
+                        (Text(tag.text(lang)) + Text(" ×").foregroundStyle(CheinColor.textSecondary))
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .multilineTextAlignment(.center)
@@ -414,8 +461,9 @@ struct CustomerDetailScreen: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(OfficePressStyle())
+                    .buttonStyle(L09CheckinPressStyle(pressedScale: 0.94))
                     .accessibilityLabel(Text(removeLabel(tag).text(lang)))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
                 } else {
                     Text(tag.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -424,9 +472,11 @@ struct CustomerDetailScreen: View {
                         .padding(.horizontal, CheinRadius.s)
                         .padding(.vertical, CheinRadius.xs / 2)
                         .background(CheinColor.secondaryFill, in: Capsule())
+                        .transition(.opacity)
                 }
             }
         }
+        .animation(CheinMotion.pop, value: items)
     }
 
     private func seedDraft() {
@@ -436,6 +486,7 @@ struct CustomerDetailScreen: View {
     }
 
     private func beginEdit() {
+        withAnimation(CheinMotion.pop) { discarded = nil }
         draftTags = tags
         draftRemark = remark.text(lang)
         saveError = false
@@ -445,11 +496,50 @@ struct CustomerDetailScreen: View {
 
     private func cancelEdit() {
         cancelTaps += 1
-        editing = false
-        saveError = false
-        draftTags = tags
-        draftRemark = remark.text(lang)
-        mode = "normal"
+        // Discarding typed tags or notes is destructive: keep the draft for 4 s behind 撤销.
+        let stash: L09CustDetailDraft? = draftChanged
+            ? L09CustDetailDraft(tags: draftTags, remark: draftRemark, failed: saveError)
+            : nil
+        withAnimation(CheinMotion.push) {
+            editing = false
+            saveError = false
+            draftTags = tags
+            draftRemark = remark.text(lang)
+            mode = "normal"
+        }
+        tagFocused = false
+        remarkFocused = false
+        if let stash {
+            withAnimation(CheinMotion.pop) {
+                discarded = stash
+                discardTick += 1
+            }
+        }
+    }
+
+    private func removeTag(_ tag: CheinCopy) {
+        tagTaps += 1
+        withAnimation(CheinMotion.pop) {
+            draftTags.removeAll { $0 == tag }
+        }
+    }
+
+    private var draftChanged: Bool {
+        let trimmed = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
+        return draftTags != tags || trimmed != remark.text(lang)
+    }
+
+    private func undoDiscard() {
+        guard let stash = discarded else { return }
+        discarded = nil
+        withAnimation(CheinMotion.push) {
+            draftTags = stash.tags
+            draftRemark = stash.remark
+            saveError = stash.failed
+            editing = true
+            mode = stash.failed ? "save-failed" : "editing"
+        }
+        office.report(CheinCopy(zh: "已恢复修改", en: "Changes restored"), .success)
     }
 
     private func removeLabel(_ tag: CheinCopy) -> CheinCopy {
@@ -478,7 +568,9 @@ struct CustomerDetailScreen: View {
             return
         }
         if !draftTags.contains(where: { $0.zh == value || $0.en == value }) {
-            draftTags.append(CheinCopy(zh: value, en: value))
+            withAnimation(CheinMotion.pop) {
+                draftTags.append(CheinCopy(zh: value, en: value))
+            }
         }
         tagDraft = ""
         tagFocused = true
@@ -508,4 +600,11 @@ struct CustomerDetailScreen: View {
     OfficeStateGallery(states: ["normal", "no-amount", "no-records", "editing", "save-failed", "loading", "no-permission", "refused", "error"]) {
         CustomerDetailScreen(state: $0)
     }
+}
+
+/// Draft kept behind the 4 s undo after 取消 discards edited tags / notes.
+fileprivate struct L09CustDetailDraft: Equatable {
+    let tags: [CheinCopy]
+    let remark: String
+    let failed: Bool
 }
