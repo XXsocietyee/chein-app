@@ -12,13 +12,15 @@ struct ClubCustomer: Identifiable {
     let phone: CheinCopy
     var tags: [CheinCopy]
     let isNew: Bool
-    /// The row subtitle the prototype renders for this fixture, Chinese and English.
+    /// The row subtitle the prototype renders for this fixture (`B.custMeta`), Chinese and English.
     let summary: CheinCopy
     /// The row's accessibility name, including the prototype's English.
     let openLabel: CheinCopy
 
     var showsCall: Bool { phone.zh.contains("*") }
 
+    /// `custList` in club-ops.js: 回头客 = verified ≥ 2, 新客 = isNew, 有备注 = has a remark; the keyword
+    /// matches name + remark + last event (Chinese source text, like the prototype).
     func matches(filter: Int, keyword: String) -> Bool {
         if filter == 1 && verified < 2 { return false }
         if filter == 2 && !isNew { return false }
@@ -26,17 +28,20 @@ struct ClubCustomer: Identifiable {
         let needle = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if needle.isEmpty { return true }
         let hay = name.zh + remark.zh + last.zh
-        return hay.contains(needle)
+        if hay.contains(needle) { return true }
+        // English mode searches the English names too, so a typed "Momo" or "Lin" still finds the row.
+        let hayEn = (name.en + " " + remark.en + " " + last.en).lowercased()
+        return hayEn.contains(needle.lowercased())
     }
 }
 
 enum ClubFixtures {
     static let customers: [ClubCustomer] = [
-        ClubCustomer(id: 41, name: CheinCopy(zh: "林夏", en: "Lin Xia"), verified: 3, pending: 0, last: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), day: "08-31", remark: CheinCopy(zh: "喜欢夜场，常带两位朋友", en: "Likes night sessions, often brings two friends"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), tags: [CheinCopy(zh: "常客", en: "Regular"), CheinCopy(zh: "夜场", en: "Evening session")], isNew: false, summary: CheinCopy(zh: "核销 3 次 · 最近 08-31", en: "Redeem 3 times · Recent 08-31"), openLabel: CheinCopy(zh: "查看客户 林夏", en: "View customer Lin Xia")),
-        ClubCustomer(id: 52, name: CheinCopy(zh: "阿柚", en: "A-You"), verified: 0, pending: 2, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "09-02", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "139****0218", en: "139****0218"), tags: [], isNew: true, summary: CheinCopy(zh: "待核销 2 张 · 最近参加「苏州河夜航」", en: #"Awaiting redemption 2 · Recently joined " Suzhou Creek night cruise”"#), openLabel: CheinCopy(zh: "查看客户 阿柚", en: "View customer A-You")),
-        ClubCustomer(id: 63, name: CheinCopy(zh: "周一一", en: "Mon Mon"), verified: 5, pending: 1, last: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), day: "08-20", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), tags: [CheinCopy(zh: "回头客", en: "Regular")], isNew: false, summary: CheinCopy(zh: "待核销 1 张 · 最近参加「外滩建筑线索」", en: #"Awaiting redemption 1 · Recently joined " Bund building clues”"#), openLabel: CheinCopy(zh: "查看客户 周一一", en: "View customer Mon一")),
-        ClubCustomer(id: 74, name: CheinCopy(zh: "未留姓名", en: "No name left"), verified: 1, pending: 0, last: CheinCopy(zh: "", en: ""), day: "07-28", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "137****8890", en: "137****8890"), tags: [], isNew: true, summary: CheinCopy(zh: "核销 1 次 · 最近 07-28", en: "Redeem 1 time · Recent 07-28"), openLabel: CheinCopy(zh: "查看客户 未留姓名", en: "View customer No name left")),
-        ClubCustomer(id: 85, name: CheinCopy(zh: "Momo", en: "Momo"), verified: 2, pending: 0, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "08-12", remark: CheinCopy(zh: "对坚果过敏", en: "Nut allergy"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), tags: [CheinCopy(zh: "过敏提醒", en: "Allergy alert")], isNew: false, summary: CheinCopy(zh: "核销 2 次 · 最近 08-12", en: "Redeem twice · Recent 08-12"), openLabel: CheinCopy(zh: "查看客户 Momo", en: "View customer Momo"))
+        ClubCustomer(id: 41, name: CheinCopy(zh: "林夏", en: "Lin Xia"), verified: 3, pending: 0, last: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), day: "08-31", remark: CheinCopy(zh: "喜欢夜场，常带两位朋友", en: "Likes night sessions, often brings two friends"), phone: CheinCopy(zh: "138****5621", en: "138****5621"), tags: [CheinCopy(zh: "常客", en: "Regular"), CheinCopy(zh: "夜场", en: "Evening session")], isNew: false, summary: CheinCopy(zh: "核销 3 次 · 最近 08-31", en: "Redeemed 3 times · Last 08-31"), openLabel: CheinCopy(zh: "查看客户 林夏", en: "View customer Lin Xia")),
+        ClubCustomer(id: 52, name: CheinCopy(zh: "阿柚", en: "Ayou"), verified: 0, pending: 2, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "09-02", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "139****0218", en: "139****0218"), tags: [], isNew: true, summary: CheinCopy(zh: "待核销 2 张 · 最近参加「苏州河夜航」", en: "2 awaiting redemption · Last joined “Suzhou Creek night cruise”"), openLabel: CheinCopy(zh: "查看客户 阿柚", en: "View customer Ayou")),
+        ClubCustomer(id: 63, name: CheinCopy(zh: "周一一", en: "Mon Mon"), verified: 5, pending: 1, last: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), day: "08-20", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "无号码查看权限", en: "No permission to view the number"), tags: [CheinCopy(zh: "回头客", en: "Regular")], isNew: false, summary: CheinCopy(zh: "待核销 1 张 · 最近参加「外滩建筑线索」", en: "1 awaiting redemption · Last joined “Bund building clues”"), openLabel: CheinCopy(zh: "查看客户 周一一", en: "View customer Mon Mon")),
+        ClubCustomer(id: 74, name: CheinCopy(zh: "未留姓名", en: "No name left"), verified: 1, pending: 0, last: CheinCopy(zh: "", en: ""), day: "07-28", remark: CheinCopy(zh: "", en: ""), phone: CheinCopy(zh: "137****8890", en: "137****8890"), tags: [], isNew: true, summary: CheinCopy(zh: "核销 1 次 · 最近 07-28", en: "Redeemed once · Last 07-28"), openLabel: CheinCopy(zh: "查看客户 未留姓名", en: "View customer No name left")),
+        ClubCustomer(id: 85, name: CheinCopy(zh: "Momo", en: "Momo"), verified: 2, pending: 0, last: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), day: "08-12", remark: CheinCopy(zh: "对坚果过敏", en: "Nut allergy"), phone: CheinCopy(zh: "186****3321", en: "186****3321"), tags: [CheinCopy(zh: "过敏提醒", en: "Allergy alert")], isNew: false, summary: CheinCopy(zh: "核销 2 次 · 最近 08-12", en: "Redeemed twice · Last 08-12"), openLabel: CheinCopy(zh: "查看客户 Momo", en: "View customer Momo"))
     ]
 
     static func customer(memberId: Int) -> ClubCustomer {
@@ -44,18 +49,16 @@ enum ClubFixtures {
     }
 }
 
+/// `club-customers` (客户): count line, filter chips, debounced search, staggered customer rows,
+/// and the empty / no-match / error / offline / no-permission / missing-param boxes.
 struct CustomersScreen: View {
+    private static let noMatchKeyword = "不存在的人"
+
     private let filters: [CheinCopy] = [
         CheinCopy(zh: "全部", en: "All"),
         CheinCopy(zh: "回头客", en: "Regular"),
         CheinCopy(zh: "新客", en: "New customer"),
         CheinCopy(zh: "有备注", en: "Has notes")
-    ]
-    private let filterLabels: [CheinCopy] = [
-        CheinCopy(zh: "按 全部 筛选客户", en: "按 All Filter customers"),
-        CheinCopy(zh: "按 回头客 筛选客户", en: "按 Regular Filter customers"),
-        CheinCopy(zh: "按 新客 筛选客户", en: "按 New customer Filter customers"),
-        CheinCopy(zh: "按 有备注 筛选客户", en: "按 Has notes Filter customers")
     ]
 
     @State private var mode: String
@@ -65,6 +68,8 @@ struct CustomersScreen: View {
     @State private var searchReady = false
     @State private var reloading = false
     @State private var reloaded = 0
+    @State private var chipTaps = 0
+    @FocusState private var searchFocused: Bool
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -72,8 +77,8 @@ struct CustomersScreen: View {
         _mode = State(initialValue: state)
         _filter = State(initialValue: 0)
         if state == "no-match" {
-            _keyword = State(initialValue: "不存在的人")
-            _applied = State(initialValue: "不存在的人")
+            _keyword = State(initialValue: CustomersScreen.noMatchKeyword)
+            _applied = State(initialValue: CustomersScreen.noMatchKeyword)
         } else {
             _keyword = State(initialValue: "")
             _applied = State(initialValue: "")
@@ -82,13 +87,19 @@ struct CustomersScreen: View {
 
     private var sourceEmpty: Bool { mode == "empty" }
 
+    /// The no-match state is the prototype's preset `{ filter: 3, kw: '不存在的人' }`.
     private var shownFilter: Int { mode == "no-match" ? 3 : filter }
+
+    private var shownKeyword: String { mode == "no-match" ? CustomersScreen.noMatchKeyword : applied }
 
     private var visible: [ClubCustomer] {
         if sourceEmpty { return [] }
-        let useFilter = mode == "no-match" ? 3 : filter
-        let useKeyword = mode == "no-match" ? "不存在的人" : applied
-        return ClubFixtures.customers.filter { $0.matches(filter: useFilter, keyword: useKeyword) }
+        return ClubFixtures.customers.filter { $0.matches(filter: shownFilter, keyword: shownKeyword) }
+    }
+
+    /// Every filter or keyword change re-renders the list in the prototype (`B.rr`), replaying the row entrance.
+    private var listKey: String {
+        "\(mode)|\(shownFilter)|\(shownKeyword)"
     }
 
     var body: some View {
@@ -110,7 +121,7 @@ struct CustomersScreen: View {
                 OfficeStatus(
                     symbol: "lock",
                     title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
-                    detail: CheinCopy(zh: "请联系主理人调整角色权限", en: "Contact the club host to adjust role permissions"),
+                    detail: CheinCopy(zh: "请联系主理人调整角色权限", en: "Contact the club manager to adjust role permissions"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
                     hugAction: true,
                     action: { office.back() }
@@ -123,7 +134,7 @@ struct CustomersScreen: View {
                     actionTitle: CheinCopy(zh: "重试加载", en: "Retry loading"),
                     busy: reloading,
                     hugAction: true,
-                    action: { reloading = true }
+                    action: retry
                 )
             case "offline":
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -135,7 +146,7 @@ struct CustomersScreen: View {
                         actionTitle: CheinCopy(zh: "重试加载", en: "Retry loading"),
                         busy: reloading,
                         hugAction: true,
-                        action: { reloading = true }
+                        action: retry
                     )
                 }
             default:
@@ -147,14 +158,10 @@ struct CustomersScreen: View {
                 searchReady = true
                 return
             }
-            let leavingPreset = mode == "no-match"
+            // 300 ms debounce, like the prototype's input listener.
             try? await Task.sleep(nanoseconds: OfficeWait.search)
             guard !Task.isCancelled else { return }
-            if leavingPreset {
-                filter = 0
-                mode = "normal"
-            }
-            applied = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+            applyKeyword()
         }
         .task(id: reloading) {
             guard reloading else { return }
@@ -168,91 +175,122 @@ struct CustomersScreen: View {
     }
 
     private var list: some View {
-        let filtering = mode == "no-match" || !applied.isEmpty || filter != 0
+        let filtering = mode == "no-match" || !shownKeyword.isEmpty || shownFilter != 0
+        let rows = visible
         return VStack(alignment: .leading, spacing: 0) {
             OfficeText(
                 copy: sourceEmpty
-                    ? CheinCopy(zh: "0 位 · 本月新增 0", en: "0 · New this month 0")
-                    : CheinCopy(zh: "5 位 · 本月新增 2", en: "5 · New this month 2"),
+                    ? CheinCopy(zh: "0 位 · 本月新增 0", en: "0 people · 0 new this month")
+                    : CheinCopy(zh: "\(ClubFixtures.customers.count) 位 · 本月新增 2", en: "\(ClubFixtures.customers.count) people · 2 new this month"),
                 style: .footnote,
                 color: CheinColor.textTertiary
             )
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+            .padding(.bottom, CheinSpace.xsSpace)
 
-            ScrollView(.horizontal) {
-                HStack(spacing: CheinSpace.side) {
-                    ForEach(Array(filters.enumerated()), id: \.offset) { index, item in
-                        CheinChip(item.text(lang), isOn: shownFilter == index) {
-                            chooseFilter(index)
-                        }
-                        .accessibilityLabel(Text(filterLabels[index].text(lang)))
-                    }
-                }
+            chips
+
+            searchField
                 .padding(.horizontal, CheinSpace.side)
-            }
+                .padding(.top, CheinSpace.xsSpace)
 
-            HStack(spacing: CheinSpace.side) {
-                Image(systemName: "magnifyingglass")
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                TextField(CheinCopy(zh: "搜索", en: "Search").text(lang), text: $keyword)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityLabel(Text(CheinCopy(zh: "搜索客户", en: "Search customers").text(lang)))
-                if !keyword.isEmpty {
-                    OfficeIconButton(systemName: "xmark", label: CheinCopy(zh: "清除", en: "Remove"), tint: CheinColor.textTertiary) {
-                        clearFilters()
-                    }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.fieldHeight)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-
-            if sourceEmpty && !filtering {
-                OfficeStatus(
-                    symbol: "person.2",
-                    title: CheinCopy(zh: "还没有客户", en: "No customers yet"),
-                    detail: CheinCopy(zh: "有人在你的俱乐部报名后，会按人汇总在这里", en: "When someone signs up for your club, it's summarized by person here")
-                )
-                .padding(.top, CheinSpace.side)
-            } else if visible.isEmpty {
-                OfficeStatus(
-                    symbol: "magnifyingglass",
-                    title: CheinCopy(zh: "没有符合条件的客户", en: "No matching customers"),
-                    actionTitle: CheinCopy(zh: "查看全部客户", en: "View all customers"),
-                    hugAction: true,
-                    action: clearFilters
-                )
-                .padding(.top, CheinSpace.side)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, customer in
-                        if index > 0 {
-                            Divider()
-                                .padding(.leading, CheinSpace.rowHeight)
+            Group {
+                if sourceEmpty && !filtering {
+                    OfficeStatus(
+                        symbol: "person.2",
+                        title: CheinCopy(zh: "还没有客户", en: "No customers yet"),
+                        detail: CheinCopy(zh: "有人在你的俱乐部报名后，会按人汇总在这里", en: "When someone signs up for your club, it's summarized by person here")
+                    )
+                    .padding(.top, CheinSpace.titleToContent)
+                } else if rows.isEmpty {
+                    OfficeStatus(
+                        symbol: "magnifyingglass",
+                        title: CheinCopy(zh: "没有符合条件的客户", en: "No matching customers"),
+                        actionTitle: CheinCopy(zh: "查看全部客户", en: "View all customers"),
+                        hugAction: true,
+                        action: clearFilters
+                    )
+                    .padding(.top, CheinSpace.titleToContent)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(rows.enumerated()), id: \.element.id) { index, customer in
+                                VStack(spacing: 0) {
+                                    if index > 0 {
+                                        Divider()
+                                            .padding(.leading, CheinSpace.rowHeight)
+                                    }
+                                    customerRow(customer)
+                                }
+                                .modifier(L09CustomersEnter(index: index))
+                            }
                         }
-                        OfficeSettle { customerRow(customer) }
+                        .padding(.top, CheinSpace.xsSpace)
+                        OfficeText(copy: CheinCopy(zh: "没有更多了", en: "No more"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, CheinSpace.xsSpace)
                     }
                 }
-                .padding(.top, CheinSpace.side)
-                OfficeText(copy: CheinCopy(zh: "没有更多了", en: "No more"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinSpace.side)
+            }
+            .id(listKey)
+        }
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: CheinSpace.xsSpace) {
+                ForEach(Array(filters.enumerated()), id: \.offset) { index, item in
+                    CheinChip(item.text(lang), isOn: shownFilter == index) {
+                        chooseFilter(index)
+                    }
+                    .accessibilityLabel(Text(CheinCopy(zh: "按 \(item.zh) 筛选客户", en: "Filter customers by \(item.en)").text(lang)))
+                    .accessibilityAddTraits(shownFilter == index ? [.isSelected] : [])
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(CheinCopy(zh: "筛选客户", en: "Filter customers").text(lang)))
+        .cheinHaptic(.selection, trigger: chipTaps)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: CheinSpace.xsSpace) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
+            TextField(CheinCopy(zh: "搜索", en: "Search").text(lang), text: $keyword)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .focused($searchFocused)
+                .onSubmit { applyKeyword() }
+                .accessibilityLabel(Text(CheinCopy(zh: "搜索客户", en: "Search customers").text(lang)))
+            if !keyword.isEmpty {
+                OfficeIconButton(systemName: "xmark", label: CheinCopy(zh: "清除", en: "Remove"), tint: CheinColor.textTertiary) {
+                    clearFilters()
+                }
+                .transition(.opacity)
             }
         }
+        .padding(.leading, CheinSpace.xsSpace)
+        .padding(.trailing, keyword.isEmpty ? CheinSpace.xsSpace : 0)
+        .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+        .animation(CheinMotion.glass, value: keyword.isEmpty)
     }
 
     private func customerRow(_ customer: ClubCustomer) -> some View {
         Button {
+            searchFocused = false
             office.open(CheinLink.to("club-customer-detail") + "?memberId=\(customer.id)")
         } label: {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
                 OfficeMark(name: customer.name.zh, diameter: CheinHit.minimum)
-                VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
+                VStack(alignment: .leading, spacing: 0) {
                     OfficeWrap(spacing: CheinSpace.xsSpace) {
                         Text(customer.name.text(lang))
                             .font(.chein(.subhead, weight: .medium))
@@ -262,8 +300,8 @@ struct CustomersScreen: View {
                             Text(CheinCopy(zh: "备注", en: "Note").text(lang))
                                 .font(.chein(.caption, weight: .semibold))
                                 .foregroundStyle(CheinColor.textSecondary)
-                                .padding(.horizontal, CheinRadius.s)
-                                .padding(.vertical, CheinRadius.xs / 2)
+                                .padding(.horizontal, CheinRadius.xs)
+                                .padding(.vertical, CheinRadius.xs / 4)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
                     }
@@ -280,18 +318,38 @@ struct CustomersScreen: View {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(OfficePressStyle())
+        .buttonStyle(L09CustomersRowPress())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(customer.openLabel.text(lang)))
+        .accessibilityValue(Text(customer.summary.text(lang)))
         .accessibilityAddTraits(.isButton)
     }
 
+    private func retry() {
+        guard !reloading else { return }
+        reloading = true
+    }
+
+    private func applyKeyword() {
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Typing over the no-match preset drops back to the live list (`B.rr('normal')`); the preset's 有备注 chip goes with it.
+        if mode == "no-match" {
+            guard trimmed != CustomersScreen.noMatchKeyword else { return }
+            filter = 0
+            mode = "normal"
+        }
+        applied = trimmed
+    }
+
     private func chooseFilter(_ index: Int) {
+        chipTaps += 1
         if mode == "no-match" {
             keyword = ""
             applied = ""
@@ -300,11 +358,43 @@ struct CustomersScreen: View {
         filter = index
     }
 
+    /// `cuClear`: resets the chip and the keyword; leaves the no-match / empty previews for the live list.
     private func clearFilters() {
         filter = 0
         keyword = ""
         applied = ""
         if mode == "no-match" || mode == "empty" { mode = "normal" }
+    }
+}
+
+/// The prototype's `.clubs-b-ins` entrance: rows drop in from 8 pt above at 98 % scale, 40 ms apart.
+fileprivate struct L09CustomersEnter: ViewModifier {
+    let index: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.98)
+            .offset(y: shown || reduceMotion ? 0 : -CheinRadius.xs)
+            .onAppear {
+                let delay = Double(min(index, 12)) * 0.04
+                withAnimation(reduceMotion ? CheinMotion.glass : CheinMotion.push.delay(delay)) {
+                    shown = true
+                }
+            }
+    }
+}
+
+/// Row press: the prototype brightens the tapped row (`.tap-hl`) before the push. Here the row lifts a highlight
+/// on touch-down and settles back with the press curve.
+fileprivate struct L09CustomersRowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(CheinColor.secondaryFill.opacity(configuration.isPressed ? 0.6 : 0))
+            .scaleEffect(configuration.isPressed ? 0.99 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
 
