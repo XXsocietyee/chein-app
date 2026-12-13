@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -85,10 +86,7 @@ struct MarketLibraryScreen: View {
     private func card(_ theme: L12Theme) -> some View {
         ZStack {
             CheinColor.surface
-            Image(systemName: theme.symbol)
-                .font(.chein(.largeTitle))
-                .foregroundStyle((theme.kind == 1 ? CheinColor.warning : CheinColor.accent).opacity(0.9))
-                .accessibilityHidden(true)
+            CheinPicture(theme.img)
             LinearGradient(
                 colors: [CheinColor.ground.opacity(0.1), CheinColor.ground.opacity(0.85)],
                 startPoint: .top,

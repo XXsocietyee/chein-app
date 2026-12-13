@@ -84,7 +84,7 @@ struct L12Page: View {
         case "participation-detail":
             ParticipationDetailScreen(state: state, showsBack: showsBack, recordID: params["id"])
         default:
-            L12HandoffScreen(pageID: pageID, params: params, showsBack: showsBack)
+            L12HandoffScreen(pageID: pageID, state: state, params: params, showsBack: showsBack)
         }
     }
 }
@@ -92,6 +92,7 @@ struct L12Page: View {
 struct L12HandoffScreen: View {
     @Environment(\.cheinLang) private var lang
     let pageID: String
+    var state: String = "normal"
     let params: [String: String]
     let showsBack: Bool
 
@@ -103,7 +104,7 @@ struct L12HandoffScreen: View {
     }
 
     var body: some View {
-        CheinRoutedPage(id: pageID, params: params) { laneFallback }
+        CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {

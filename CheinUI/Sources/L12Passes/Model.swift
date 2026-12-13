@@ -46,7 +46,8 @@ struct L12Theme: Identifiable {
     let free: Bool
     let detail: CheinCopy
     let tags: [CheinCopy]
-    let symbol: String
+    /// cover picture, relative to `assets/` (the prototype's `lib[].img`)
+    let img: String
 }
 
 struct L12Record: Identifiable {
@@ -62,7 +63,8 @@ struct L12Record: Identifiable {
     let address: CheinCopy
     let verify: CheinCopy?
     let voucher: Bool
-    let symbol: String
+    /// thumbnail picture, relative to `assets/` (the prototype's `records[].img`)
+    let img: String
 }
 
 enum L12Tone {
@@ -164,17 +166,17 @@ enum L12Data {
     ]
 
     static let themes: [L12Theme] = [
-        L12Theme(id: "lib-1", topicID: "t1", title: L12Copy.bundPlan, city: L12Copy.shanghai, kind: 1, free: true, detail: L12Copy.nodesFive, tags: [L12Copy.orienteering], symbol: "moon.stars"),
-        L12Theme(id: "lib-2", topicID: "t2", title: L12Copy.creekFilm, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.shotsFour, tags: [L12Copy.freeExplore], symbol: "camera"),
-        L12Theme(id: "lib-3", topicID: "t3", title: L12Copy.heat, city: L12Copy.shanghai, kind: 1, free: false, detail: L12Copy.escapeSix, tags: [L12Copy.orienteering], symbol: "sun.max"),
-        L12Theme(id: "lib-4", topicID: "t1", title: L12Copy.streetFood, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.foodFour, tags: [L12Copy.freeExplore], symbol: "fork.knife")
+        L12Theme(id: "lib-1", topicID: "t1", title: L12Copy.bundPlan, city: L12Copy.shanghai, kind: 1, free: true, detail: L12Copy.nodesFive, tags: [L12Copy.orienteering], img: "fe-night.jpg"),
+        L12Theme(id: "lib-2", topicID: "t2", title: L12Copy.creekFilm, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.shotsFour, tags: [L12Copy.freeExplore], img: "shanghai-slice.jpg"),
+        L12Theme(id: "lib-3", topicID: "t3", title: L12Copy.heat, city: L12Copy.shanghai, kind: 1, free: false, detail: L12Copy.escapeSix, tags: [L12Copy.orienteering], img: "heat-escape.jpg"),
+        L12Theme(id: "lib-4", topicID: "t1", title: L12Copy.streetFood, city: L12Copy.shanghai, kind: 2, free: true, detail: L12Copy.foodFour, tags: [L12Copy.freeExplore], img: "flavor-tour.jpg")
     ]
 
     static let records: [L12Record] = [
-        L12Record(id: "r1", activityID: "a1", name: L12Copy.nightFull, shortName: L12Copy.nightWalk, status: L12Copy.inProgress, tone: .success, tab: 2, date: L12Copy.rangeAugust, type: L12Copy.orienteering, address: L12Copy.bundDeck, verify: L12Copy.redeemed, voucher: true, symbol: "moon.stars"),
-        L12Record(id: "r2", activityID: "a3", name: L12Copy.hunter, shortName: L12Copy.hunter, status: L12Copy.notStarted, tone: .accent, tab: 1, date: L12Copy.dec14, type: L12Copy.orienteering, address: L12Copy.yuGarden, verify: L12Copy.awaitingRedeem, voucher: true, symbol: "map"),
-        L12Record(id: "r3", activityID: "a2", name: L12Copy.cameraWalk, shortName: L12Copy.cameraWalk, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov23, type: L12Copy.photoGame, address: L12Copy.wukang, verify: nil, voucher: false, symbol: "camera"),
-        L12Record(id: "r4", activityID: "a1", name: L12Copy.creekFilm, shortName: L12Copy.creekFilm, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov2, type: L12Copy.freeExplore, address: L12Copy.creek, verify: nil, voucher: false, symbol: "photo")
+        L12Record(id: "r1", activityID: "a1", name: L12Copy.nightFull, shortName: L12Copy.nightWalk, status: L12Copy.inProgress, tone: .success, tab: 2, date: L12Copy.rangeAugust, type: L12Copy.orienteering, address: L12Copy.bundDeck, verify: L12Copy.redeemed, voucher: true, img: "fe-night.jpg"),
+        L12Record(id: "r2", activityID: "a3", name: L12Copy.hunter, shortName: L12Copy.hunter, status: L12Copy.notStarted, tone: .accent, tab: 1, date: L12Copy.dec14, type: L12Copy.orienteering, address: L12Copy.yuGarden, verify: L12Copy.awaitingRedeem, voucher: true, img: "treasure-hunter.jpg"),
+        L12Record(id: "r3", activityID: "a2", name: L12Copy.cameraWalk, shortName: L12Copy.cameraWalk, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov23, type: L12Copy.photoGame, address: L12Copy.wukang, verify: nil, voucher: false, img: "city-camera.jpg"),
+        L12Record(id: "r4", activityID: "a1", name: L12Copy.creekFilm, shortName: L12Copy.creekFilm, status: L12Copy.completed, tone: .neutral, tab: 3, date: L12Copy.nov2, type: L12Copy.freeExplore, address: L12Copy.creek, verify: nil, voucher: false, img: "shanghai-slice.jpg")
     ]
 
     static func record(_ id: String?) -> L12Record {
