@@ -542,7 +542,7 @@ struct PlaySensorPage: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Txt("有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。")
+            Txt("有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。", role: .secondary)
                 .padding(.horizontal, CheinSpace.side)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 2), spacing: CheinSpace.cardGap) {
                 ForEach(Sensors.kits, id: \.id) { kit in
@@ -555,9 +555,14 @@ struct PlaySensorPage: View {
                                 Txt("✓ 已完成", en: "✓ Completed", style: .caption, weight: .semibold, role: .success)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop, alignment: .bottomLeading)
-                        .padding(CheinSpace.side)
+                        .frame(maxWidth: .infinity, minHeight: 96 - 28, alignment: .bottomLeading)
+                        .padding(14)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                        .overlay {
+                            CheinRadius.continuous(CheinRadius.m)
+                                .stroke(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5)
+                        }
+                        .animation(CheinMotion.pop, value: session.sensorDone.contains(kit.id))
                     }
                 }
             }
@@ -568,7 +573,7 @@ struct PlaySensorPage: View {
     private var done: some View {
         VStack(spacing: CheinSpace.cardGap) {
             FidCDoneMark()
-            Txt("这一关过了", style: .title2, weight: .bold, align: .center)
+            Txt("这一关过了", style: .title3, weight: .bold, align: .center)
             Txt("线索已放进本局线索。", role: .secondary, align: .center)
         }
         .frame(maxWidth: .infinity)
@@ -669,8 +674,10 @@ struct CompassTask: View {
         let rose = [("北", "N"), ("东", "E"), ("南", "S"), ("西", "W")]
         let radius = CheinSpace.rowHeight * 2
         return ZStack {
-            Circle().fill(CheinColor.surface)
-            Circle().stroke(CheinColor.textTertiary, lineWidth: 2)
+            Circle()
+                .fill(RadialGradient(colors: [CheinColor.surface, CheinColor.ground], center: .center, startRadius: radius * 0.55, endRadius: radius))
+                .shadow(color: Color.black.opacity(0.5), radius: 25, y: 20)
+            Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 2)
             ForEach(Array(rose.enumerated()), id: \.offset) { index, pair in
                 Text(L20Copy.both(pair.0, pair.1).text(lang))
                     .font(.chein(.footnote, weight: .bold))
@@ -721,7 +728,6 @@ struct ShakeTask: View {
                 }
             }
             .frame(height: 14)
-            .frame(maxWidth: CheinSpace.rowHeight * 3 + CheinSpace.side)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L20Copy.s("摇晃进度").text(lang)))
@@ -970,7 +976,7 @@ fileprivate enum FidCShake: CaseIterable {
 private func brief(_ title: String, _ detail: String) -> some View {
     PlayCard {
         Txt(title, weight: .bold)
-        Txt(detail)
+        Txt(detail, role: .secondary)
     }
 }
 
