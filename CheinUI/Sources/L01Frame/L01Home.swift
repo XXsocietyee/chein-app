@@ -52,7 +52,8 @@ struct HomePage: View {
                     .tracking(1)
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.top, CheinSpace.side)
-                    .padding(.bottom, L01HomeMetric.heroSide)
+                    // `.wordmark` margin-bottom 22 collapses with `.hm` margin-top; the first row's 40 pt frame adds 6 above its text.
+                    .padding(.bottom, L01HomeMetric.heroSide - L01HomeMetric.rowInset)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityLabel(Text(verbatim: "Chein"))
                 heroBody
@@ -147,7 +148,8 @@ struct HomePage: View {
                     menuItem(item.title, item.eyebrow, big: false, index: index) { session.open(item.page) }
                 }
                 if state != "error" {
-                    Color.clear.frame(height: 6).accessibilityHidden(true)
+                    // `<div style="height:6px">` between the last row's 12 pt margin and `.hm.big`'s 22 pt margin.
+                    Color.clear.frame(height: 6 + L01HomeMetric.rowInset).accessibilityHidden(true)
                     menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: 5) {
                         session.open("roam")
                     }
@@ -184,12 +186,13 @@ struct HomePage: View {
                     }
                 }
             }
-            .frame(minHeight: CheinHit.minimum, alignment: .leading)
-            .contentShape(Rectangle())
+            // `.hm`: 27.6 pt line + collapsed 12 pt margin = 40 pt pitch; the hit area still reaches 44 pt.
+            .frame(minHeight: big ? CheinHit.minimum : L01HomeMetric.rowPitch, alignment: .leading)
+            .contentShape(Rectangle().inset(by: big ? 0 : -(CheinHit.minimum - L01HomeMetric.rowPitch) / 2))
         }
         .buttonStyle(L01HomeFadeStyle())
-        .padding(.top, big ? CheinSpace.titleToContent - CheinRadius.xs : 0)
-        .padding(.bottom, CheinRadius.xs)
+        // `.hm.big { margin-top: 22px }` (collapses with the 12 pt bottom margin of the row above).
+        .padding(.top, big ? L01HomeMetric.heroSide : 0)
         .modifier(L01HomeRise(index: index))
         .accessibilityLabel(Text(title.text(lang)))
     }
@@ -273,6 +276,10 @@ enum L01HomeMetric {
     static let heroSide: CGFloat = CheinSpace.side + CheinRadius.xs * 0.75
     /// `.home-city` / glass chip visual height (34 pt) inside a 44 pt hit area.
     static let chipHeight: CGFloat = CheinHit.minimum - CheinRadius.xs - 2
+    /// `.hm` row pitch: 24 px × 1.15 line + 12 px collapsed margin.
+    static let rowPitch: CGFloat = 40
+    /// Space above / below the text inside a 40 pt `.hm` row.
+    static let rowInset: CGFloat = 6
 }
 
 // MARK: - city sheet (zz-citysheet.js)
