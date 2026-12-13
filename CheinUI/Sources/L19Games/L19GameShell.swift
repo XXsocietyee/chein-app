@@ -10,7 +10,8 @@ enum L19GameFile {
         switch pageID {
         case "monopoly": relative = "proto/games/monopoly.html"
         case "city-fog": relative = "proto/games/mist.html"
-        case "orienteering": relative = "proto/games/world/index.html"
+        // owner 12-12 (decision 22): play-session and orienteering are the embedded theme-world game, never a stand-in page.
+        case "orienteering", "play-session": relative = "proto/games/world/index.html"
         default: return nil
         }
         return L19Media.locate(relative)
@@ -21,37 +22,9 @@ struct L19GameShell: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
 
+    /// zz-games.js registers every state of these pages as the same full-screen game frame plus a back button.
     var body: some View {
-        namedState
-    }
-
-    @ViewBuilder
-    private var namedState: some View {
-        switch model.pageID {
-        case "monopoly":
-            switch model.state {
-            case "normal", "place", "place-mine", "place-rival", "claim", "deed", "pay", "challenge", "dice", "dice-win", "dice-lose", "chance", "buyout", "buyout-sent", "offer-in", "wall", "settings", "privacy-off", "my-shops", "rent", "weekly", "season", "season-end", "list", "loading", "empty", "unavailable":
-                frame
-            default:
-                frame
-            }
-        case "city-fog":
-            switch model.state {
-            case "normal", "ledger", "walking", "street-done", "loop", "riddles", "pocket", "place", "paused", "settle", "fog-off", "no-location", "loading":
-                frame
-            default:
-                frame
-            }
-        case "orienteering":
-            switch model.state {
-            case "normal", "running", "checkpoint", "paused", "done", "loading", "no-location", "not-started":
-                frame
-            default:
-                frame
-            }
-        default:
-            frame
-        }
+        frame
     }
 
     private var frame: some View {
