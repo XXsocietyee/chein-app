@@ -209,7 +209,7 @@ struct L17EarnSegment: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
-        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func pick(_ index: Int) {
