@@ -19,6 +19,10 @@ enum L02SNCopy {
     static let markRead = CheinCopy(zh: "标为已读", en: "Mark as read")
     static let markedRead = CheinCopy(zh: "已标为已读", en: "Marked as read")
     static let read = CheinCopy(zh: "已读", en: "Read")
+    static let pin = CheinCopy(zh: "置顶", en: "Pin")
+    static let pinned = CheinCopy(zh: "已置顶", en: "Pinned")
+    static let mute = CheinCopy(zh: "静音", en: "Mute")
+    static let muted = CheinCopy(zh: "已静音，@提及仍会提醒", en: "Muted. @mentions still notify you")
     static let deleteNotice = CheinCopy(zh: "删除这条通知", en: "Delete this notification")
     static let unsave = CheinCopy(zh: "取消收藏", en: "Remove from favorites")
     static let unsaved = CheinCopy(zh: "已取消收藏", en: "Removed from saved")
@@ -645,10 +649,44 @@ struct L02SNArt: View {
     }
 }
 
-// MARK: - Swipe row (zz-ix: right = 已读, left = 删除, long left swipe deletes)
+// MARK: - Swipe row (zz-ix.js swipeable: drag right → 已读 (84 pt); drag left → 置顶 · 静音 · 删除 (3 × 72 pt);
+// a left swipe past 62 % of the row deletes, the red action stretching across the row first)
+
+/// Fills for the swipe actions and notification icons that have no single token (#5E5CE6 / #7B5BD6 purple, #636366 grey).
+struct L02SNFill: View {
+    enum Kind {
+        case purple
+        case grey
+        case darkRed
+    }
+
+    let kind: Kind
+
+    var body: some View {
+        switch kind {
+        case .purple:
+            ZStack {
+                CheinColor.accent
+                CheinColor.sealInk.opacity(0.42)
+            }
+        case .grey:
+            ZStack {
+                CheinColor.surface
+                CheinColor.textTertiary
+            }
+        case .darkRed:
+            ZStack {
+                CheinColor.ground
+                CheinColor.destructive.opacity(0.72)
+            }
+        }
+    }
+}
 
 struct L02SNSwipe<Content: View>: View {
     let onRead: () -> Void
+    var onPin: (() -> Void)?
+    var onMute: (() -> Void)?
     let onDelete: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
@@ -658,11 +696,21 @@ struct L02SNSwipe<Content: View>: View {
     @State private var width: CGFloat = 0
     @State private var full = false
     @State private var readTaps = 0
+    @State private var pinTaps = 0
+    @State private var muteTaps = 0
     @State private var deleteTaps = 0
     @State private var armTaps = 0
 
-    private var reveal: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent - CheinRadius.xs / 4 }
-    private var snap: CGFloat { CheinSpace.rowHeight }
+    /// `.sw-wrap .b{width:72px}`
+    private var button: CGFloat { CheinSpace.fieldHeight + CheinRadius.s + 2 }
+    /// left reveal (`to = 84`) and rubber-band start (90)
+    private var readReveal: CGFloat { button + CheinRadius.s }
+    private var rubber: CGFloat { readReveal + CheinRadius.xs - 2 }
+    /// right reveal (`to = -216`, or one button when only delete is offered)
+    private var trailingReveal: CGFloat { button * CGFloat(trailingCount) }
+    private var trailingCount: Int { 1 + (onPin == nil ? 0 : 1) + (onMute == nil ? 0 : 1) }
+    /// `x < -60` / `x > 60` snap thresholds
+    private var snap: CGFloat { CheinSpace.fieldHeight + 2 }
 
     var body: some View {
         content()
@@ -686,9 +734,13 @@ struct L02SNSwipe<Content: View>: View {
         }
         .simultaneousGesture(drag)
         .cheinHaptic(.selection, trigger: readTaps)
+        .cheinHaptic(.light, trigger: pinTaps)
+        .cheinHaptic(.selection, trigger: muteTaps)
         .cheinHaptic(.medium, trigger: deleteTaps)
         .cheinHaptic(.light, trigger: armTaps)
         .accessibilityAction(named: Text(L02SNCopy.markRead.text(lang))) { onRead() }
+        .accessibilityAction(named: Text(L02SNCopy.pin.text(lang))) { onPin?() }
+        .accessibilityAction(named: Text(L02SNCopy.mute.text(lang))) { onMute?() }
         .accessibilityAction(named: Text(L02Copy.delete.text(lang))) { commitDelete() }
     }
 
@@ -700,32 +752,68 @@ struct L02SNSwipe<Content: View>: View {
                     settle(0)
                     onRead()
                 } label: {
-                    actionFace(L02SNCopy.read, "checkmark", CheinColor.accent)
-                        .frame(width: max(reveal, offset))
+                    actionFace(L02SNCopy.read, "checkmark", AnyView(CheinColor.accent))
+                        .frame(width: max(readReveal, offset))
                 }
                 .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
             if offset < 0 {
-                Button { commitDelete() } label: {
-                    actionFace(L02Copy.delete, "trash", CheinColor.destructive)
-                        .frame(width: max(reveal, -offset))
+                if full {
+                    deleteButton
+                        .frame(width: max(trailingReveal, -offset))
+                        .transition(.opacity)
+                } else {
+                    if let onPin {
+                        Button {
+                            pinTaps += 1
+                            settle(0)
+                            onPin()
+                        } label: {
+                            actionFace(L02SNCopy.pin, "pin.fill", AnyView(L02SNFill(kind: .grey)))
+                                .frame(width: button)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let onMute {
+                        Button {
+                            muteTaps += 1
+                            settle(0)
+                            onMute()
+                        } label: {
+                            actionFace(L02SNCopy.mute, "bell.slash.fill", AnyView(L02SNFill(kind: .purple)))
+                                .frame(width: button)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    deleteButton
+                        .frame(width: max(button, -offset - button * CGFloat(trailingCount - 1)))
                 }
-                .buttonStyle(.plain)
             }
         }
+        .animation(CheinMotion.glass, value: full)
     }
 
-    private func actionFace(_ title: CheinCopy, _ symbol: String, _ fill: Color) -> some View {
+    private var deleteButton: some View {
+        Button { commitDelete() } label: {
+            actionFace(L02Copy.delete, "trash.fill", AnyView(CheinColor.destructive), trailing: full)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func actionFace(_ title: CheinCopy, _ symbol: String, _ fill: AnyView, trailing: Bool = false) -> some View {
         VStack(spacing: CheinRadius.xs / 2) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
             Text(title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .frame(maxHeight: .infinity)
+        // `.sw-full .b.red{align-items:flex-end;padding-right:24px}`
+        .padding(.trailing, trailing ? CheinSpace.titleToContent : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trailing ? .trailing : .center)
         .background(fill)
         .contentShape(Rectangle())
     }
@@ -733,15 +821,15 @@ struct L02SNSwipe<Content: View>: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: CheinRadius.s)
             .onChanged { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
+                let dx: CGFloat = value.translation.width
+                let dy: CGFloat = value.translation.height
                 if !locked {
-                    guard abs(dx) > CheinRadius.xs, abs(dx) > abs(dy) * 1.4 else { return }
+                    guard abs(dx) > CheinRadius.xs + 2, abs(dx) > abs(dy) * 1.4 else { return }
                     locked = true
                 }
-                var x = base + dx
-                if x > reveal { x = reveal + (x - reveal) * 0.3 }
-                let past = width > 0 && x < -width * 0.62
+                var x: CGFloat = base + dx
+                if x > rubber { x = rubber + (x - rubber) * 0.3 }
+                let past: Bool = width > 0 && x < -width * 0.62
                 if past != full {
                     full = past
                     armTaps += 1
@@ -759,9 +847,9 @@ struct L02SNSwipe<Content: View>: View {
                     return
                 }
                 if offset < -snap {
-                    settle(-reveal)
+                    settle(-trailingReveal)
                 } else if offset > snap {
-                    settle(reveal)
+                    settle(readReveal)
                 } else {
                     settle(0)
                 }
@@ -780,6 +868,7 @@ struct L02SNSwipe<Content: View>: View {
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.beat / 3)
             onDelete()
+            full = false
             offset = 0
         }
     }

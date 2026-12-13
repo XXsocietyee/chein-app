@@ -416,8 +416,8 @@ struct L02Notifications: View {
     @State private var menu = false
     @State private var rowMenu: String?
     @State private var askPush = false
-    @State private var pushDismissed = false
     @State private var scrolled = false
+    @State private var offset: CGFloat = 0
     @State private var successTaps = 0
     @State private var selectTaps = 0
 
@@ -427,12 +427,13 @@ struct L02Notifications: View {
         [L02Copy.all.text(lang), CheinCopy(zh: "互动", en: "Social").text(lang), L02Copy.events.text(lang), CheinCopy(zh: "系统", en: "System").text(lang)]
     }
     private var rows: [L02Notice] { session.notices.filter { tab == 0 || $0.kind == tab } }
-    private var showPushCard: Bool { live == "normal" && !session.pushOn && !pushDismissed }
+    /// zz-discover.js: the card shows on `normal` until 打开 is tapped once (`pushOn = true` whatever the answer).
+    private var showPushCard: Bool { live == "normal" && !session.pushOn }
 
     var body: some View {
         ZStack(alignment: .top) {
             scroll
-            L02SNNav(title: L02SNCopy.notifications.text(lang), scrolled: scrolled, onBack: { session.pop() }) {
+            L02SNNav(title: L02SNCopy.notifications.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 L02SNGlassButton(system: "gearshape", label: L02SNCopy.settings) {
                     session.open(CheinLink.to("notify-settings"))
                 }
@@ -449,6 +450,10 @@ struct L02Notifications: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L02SNScrollProbe(space: space, scrolled: $scrolled)
+                L02SNOffsetProbe(space: space, offset: $offset)
+                L02SNLargeTitle(title: L02SNCopy.notifications.text(lang), space: space, offset: offset)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.titleToContent)
                 if live == "signed-out" {
                     L02SNStateBox(
                         symbol: "person",
@@ -466,7 +471,7 @@ struct L02Notifications: View {
                         L02SNBanner(symbol: "wifi.slash", text: L02Copy.offline.text(lang))
                             .padding(.bottom, CheinRadius.s)
                     }
-                    L02FillTabs(titles: tabs, selection: $tab)
+                    L02SNTabs(titles: tabs, selection: $tab)
                     stateBody
                 }
             }
@@ -510,7 +515,12 @@ struct L02Notifications: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(rows) { item in
-                        L02SNSwipe(onRead: { markRead(item.id, toast: true) }, onDelete: { delete(item.id) }) {
+                        L02SNSwipe(
+                            onRead: { markRead(item.id, toast: true) },
+                            onPin: { pin(item.id) },
+                            onMute: { session.say(L02SNCopy.muted, lang) },
+                            onDelete: { delete(item.id) }
+                        ) {
                             L02SNNoticeRow(
                                 item: item,
                                 thumb: ["n1", "n2", "n6"].contains(item.id),
@@ -577,7 +587,7 @@ struct L02Notifications: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             L02SNPill(title: CheinCopy(zh: "打开", en: "Open").text(lang), kind: .primary, compact: true) {
-                withAnimation(CheinMotion.push) { pushDismissed = true }
+                withAnimation(CheinMotion.push) { session.pushOn = true }
                 askPush = true
             }
             .fixedSize()
@@ -619,7 +629,6 @@ struct L02Notifications: View {
                 ok: L02Copy.allow,
                 cancel: L02Copy.dontAllow,
                 onOK: {
-                    session.pushOn = true
                     successTaps += 1
                     session.say(CheinCopy(zh: "已打开推送通知", en: "Push notifications turned on"), lang)
                 },
@@ -652,6 +661,19 @@ struct L02Notifications: View {
             selectTaps += 1
             session.say(L02SNCopy.markedRead, lang)
         }
+    }
+
+    /// zz-ix `pin`: the row moves to the top of the list.
+    private func pin(_ id: String) {
+        guard let index = session.notices.firstIndex(where: { $0.id == id }), index > 0 else {
+            session.say(L02SNCopy.pinned, lang)
+            return
+        }
+        withAnimation(CheinMotion.push) {
+            let item = session.notices.remove(at: index)
+            session.notices.insert(item, at: 0)
+        }
+        session.say(L02SNCopy.pinned, lang)
     }
 
     private func markAll() {
@@ -704,7 +726,7 @@ private struct L02SNNoticeRow: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum - 2, height: CheinHit.minimum - 2)
-                .background(tint, in: Circle())
+                .background { iconFill.clipShape(Circle()) }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -796,10 +818,19 @@ private struct L02SNNoticeRow: View {
         case "heart": return CheinColor.sealInk
         case "bubble.left": return CheinColor.accent
         case "ticket": return CheinColor.success
-        case "person": return CheinColor.accent.opacity(0.6)
         case "person.3": return CheinColor.warning
-        case "calendar": return CheinColor.destructive.opacity(0.7)
         default: return CheinColor.secondaryFill
+        }
+    }
+
+    /// social.js `tint`: #FF375F · #0A84FF · #30D158 · #7B5BD6 · #FF9F0A · #B3141D · #636366.
+    @ViewBuilder
+    private var iconFill: some View {
+        switch item.symbol {
+        case "person": L02SNFill(kind: .purple)
+        case "calendar": L02SNFill(kind: .darkRed)
+        case "storefront", "megaphone": L02SNFill(kind: .grey)
+        default: tint
         }
     }
 }
