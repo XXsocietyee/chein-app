@@ -425,7 +425,9 @@ struct RoamSessionPage: View {
                 }
             }
             CheinButton(L03Text.acceptReward.text(lang), haptic: .success) {
-                let title = L03Data.rewards.first { $0.id == live.rewardID }?.title.text(lang) ?? ""
+                let picked = L03Data.rewards.first { $0.id == live.rewardID }
+                // Prototype toasts the chosen tile's whole text: mark + title ("已收下 · ✦城币 +20").
+                let title = picked.map { $0.mark + $0.title.text(lang) } ?? ""
                 chrome.say(L03Text.acceptedPrefix.text(lang) + title)
                 mode = "normal"
             }
@@ -1019,17 +1021,29 @@ struct RoamSessionPage: View {
     private var shareSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: L03Text.shareCard.text(lang)) { closeSheet() }
-            L03Map(lit: recapLit, showLabels: false, showRoute: true, routeProgress: 1)
-                .frame(height: L03Measure.hero)
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
-            Text(L03Data.choices[0].name.text(lang)).font(.chein(.body, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-            Text(L03Text.cardDone.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                shareStat("3.2", "km")
-                shareStat("18%", L03Text.explore.text(lang))
-                shareStat("4", L03Text.places.text(lang))
+            // Prototype §ticket: one dark card — map on top, title / date / stats / brand under it.
+            VStack(alignment: .leading, spacing: 0) {
+                L03Map(lit: recapLit, showLabels: false, showRoute: true, routeProgress: 1, viewport: L03Viewport(x: 0.1, y: 0.275, w: 0.8, h: 0.59))
+                    .frame(height: L03Measure.hero)
+                    .clipped()
+                    .allowsHitTesting(false)
+                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                    Text(L03Data.choices[0].name.text(lang)).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
+                    Text(L03Text.cardDone.text(lang)).font(.chein(.caption)).foregroundStyle(CheinColor.textSecondary)
+                    HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side + L03Measure.tight) {
+                        shareStat("3.2", "km")
+                        shareStat("18%", L03Text.explore.text(lang))
+                        shareStat("4", L03Text.places.text(lang))
+                    }
+                    .padding(.top, L03Measure.tight)
+                    Text(L03Text.brand.text(lang)).font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+                        .padding(.top, L03Measure.tight)
+                }
+                .padding(CheinSpace.cardGap + L03Measure.tight / 2)
             }
-            Text(L03Text.brand.text(lang)).font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+            .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 L03IconButton(title: L03Text.saveAlbum.text(lang), symbol: "arrow.down", enabled: !savingCard) {
                     savingCard = true
