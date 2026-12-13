@@ -443,7 +443,8 @@ struct DiscordNotifyPage: View {
                             noticeRow(notice)
                                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                                 .listRowBackground(Color.clear)
-                                .listRowSeparatorTint(CheinColor.textTertiary)
+                                // Prototype `.dcx-nt` rows sit flat with no hairlines between them.
+                                .listRowSeparator(.hidden)
                                 .noticeSwipe(
                                     readTitle: CheinCopy(zh: "已读", en: "Read").text(lang),
                                     pinTitle: CheinCopy(zh: "置顶", en: "Pin").text(lang),
@@ -532,7 +533,7 @@ struct DiscordNotifyPage: View {
                 } else {
                     Text(notice.letter)
                         .font(.chein(.footnote, weight: .bold))
-                        .foregroundStyle(notice.id == "n4" || notice.id == "n5" ? CheinColor.textPrimary : CheinColor.primaryText)
+                        .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
                         .background(serverFill(notice.id), in: CheinRadius.continuous(CheinRadius.s))
                 }
@@ -609,7 +610,8 @@ struct DiscordNotifyPage: View {
         case "n4":
             CheinColor.accent
         default:
-            CheinColor.sealInk
+            // 圣诞颂歌 (c3) is a muted brick red (#7A3A3A), not the bright seal red.
+            CheinColor.destructive.opacity(0.4)
         }
     }
 
