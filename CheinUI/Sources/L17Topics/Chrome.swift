@@ -1,3 +1,4 @@
+import CheinAssets
 import SwiftUI
 import CheinDesign
 
@@ -195,11 +196,17 @@ struct L17Card<Content: View>: View {
 
 struct L17Mark: View {
     let symbol: String
+    /// Prototype picture (`assets/…` path); the symbol only shows when the picture is not bundled.
+    var picture: String? = nil
 
     var body: some View {
         ZStack {
             CheinColor.secondaryFill
-            L17Icon(name: symbol, style: .title3, color: CheinColor.textPrimary)
+            if let path = L17Pic.usable(picture) {
+                CheinPicture(path)
+            } else {
+                L17Icon(name: symbol, style: .title3, color: CheinColor.textPrimary)
+            }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.s))
         .accessibilityHidden(true)

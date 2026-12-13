@@ -11,6 +11,8 @@ enum L17TplHandoff {
     static var themeID: String?
     /// A scene name from template-detail's 分类与适用场景; the shelf opens on 玩法 with the matching tag.
     static var shelfTag: String?
+    /// Picture (`assets/…`) the viewer sheet shows; proto `data-img`.
+    static var viewerPicture: String?
 
     static func theme() -> L17Theme {
         if let id = themeID, L17Data.themes.contains(where: { $0.id == id }) {
@@ -183,6 +185,7 @@ struct L17TplStatusPill: View {
 /// - the nav floats on top; past the head it turns to glass and shows a mini cover + title.
 struct L17TplHeroScroll<Trailing: View, Content: View>: View {
     let symbol: String
+    var picture: String? = nil
     let title: CheinCopy
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
@@ -218,7 +221,7 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
 
     private var backdrop: some View {
         ZStack {
-            L17Mark(symbol: symbol)
+            L17Mark(symbol: symbol, picture: picture)
                 .frame(maxWidth: .infinity)
                 .frame(height: L17Metric.poster)
                 .scaleEffect(1.24)
@@ -245,7 +248,7 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
         HStack(spacing: L17Metric.tight) {
             CheinBackButton {}
             HStack(spacing: L17Metric.tight) {
-                L17Mark(symbol: symbol)
+                L17Mark(symbol: symbol, picture: picture)
                     .frame(width: CheinSpace.titleToContent + 2, height: CheinSpace.titleToContent + 2)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                 L17Text(title, style: .subhead, weight: .semibold)

@@ -119,11 +119,11 @@ struct L17TopicPreview: View {
     private var backdrop: some View {
         GeometryReader { geo in
             ZStack {
-                L17Mark(symbol: theme.symbol)
+                L17Mark(symbol: theme.symbol, picture: theme.cover)
                     .modifier(L17KenBurns())
                 ZStack {
                     ForEach(Array(deck.enumerated()), id: \.element.id) { offset, chapter in
-                        L17Mark(symbol: L17TplStory.symbol(chapter))
+                        L17Mark(symbol: L17TplStory.symbol(chapter), picture: chapter.cover)
                             .scaleEffect(1.3)
                             .blur(radius: CheinSpace.sectionTop + L17Metric.stack)
                             .saturation(1.3)

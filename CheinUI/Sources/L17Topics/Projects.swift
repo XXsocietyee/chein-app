@@ -1,3 +1,4 @@
+import CheinAssets
 import SwiftUI
 import CheinDesign
 
@@ -178,7 +179,7 @@ struct L17MyProjects: View {
 
     private func topicTemplateCard(_ item: L17Project) -> some View {
         HStack(alignment: .top, spacing: L17Metric.stack) {
-            L17Mark(symbol: item.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
+            L17Mark(symbol: item.symbol, picture: item.cover).frame(width: L17Metric.cover, height: L17Metric.cover)
             VStack(alignment: .leading, spacing: L17Metric.tight) {
                 L17Text(item.title, style: .title3, weight: .bold)
                 L17Text(L17Copy("主题模板", "Theme templates"), style: .caption, color: CheinColor.textSecondary)
@@ -434,7 +435,7 @@ struct L17ProjectCard: View {
     private var face: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: L17Metric.stack) {
-                L17Mark(symbol: project.symbol)
+                L17Mark(symbol: project.symbol, picture: project.cover)
                     .frame(width: L17Metric.cover, height: L17Metric.cover)
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
                     head
@@ -557,7 +558,7 @@ struct L17TemplateCard: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: L17Metric.stack) {
-            L17Mark(symbol: project.symbol).frame(width: L17Metric.cover, height: L17Metric.cover)
+            L17Mark(symbol: project.symbol, picture: project.cover).frame(width: L17Metric.cover, height: L17Metric.cover)
             VStack(alignment: .leading, spacing: L17Metric.tight) {
                 HStack(alignment: .center, spacing: L17Metric.tight) {
                     L17Text(L17Copy("节点玩法", "Stop gameplay"), style: .caption, color: CheinColor.textSecondary)
@@ -871,7 +872,7 @@ struct L17ProjectDetail: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            L17Mark(symbol: project.symbol)
+            L17Mark(symbol: project.symbol, picture: project.cover)
                 .frame(height: L17Metric.hero)
                 .frame(maxWidth: .infinity)
                 .clipShape(Rectangle())
@@ -1092,10 +1093,19 @@ struct L17ProjectDetail: View {
                         if index > 0 { Divider().padding(.leading, CheinSpace.rowHeight + L17Metric.tight) }
                         Button(action: { session.go("order-detail") }) {
                             HStack(spacing: L17Metric.stack) {
-                                L17Text(L17Copy(String(row.1.zh.prefix(1)), String(row.1.en.prefix(1))), style: .body, weight: .semibold, alignment: .center)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                    .background(CheinColor.secondaryFill, in: Circle())
-                                    .accessibilityHidden(true)
+                                Group {
+                                    // projects.js D.regs: only 阿柚 carries a photo (`img: avatar.jpg`); the rest show an initial.
+                                    if row.0 == "r1", let path = L17Pic.usable(L17Pic.avatar) {
+                                        CheinPicture(path)
+                                    } else {
+                                        L17Text(L17Copy(String(row.1.zh.prefix(1)), String(row.1.en.prefix(1))), style: .body, weight: .semibold, alignment: .center)
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                            .background(CheinColor.secondaryFill)
+                                    }
+                                }
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .clipShape(Circle())
+                                .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                                     L17Text(row.1, style: .body, weight: .medium)
                                     L17Text(L17Copy("\(row.2.zh) · 1 份 · ¥\(row.4)", "\(row.2.en) · 1 portion · ¥\(row.4)"), style: .caption, color: CheinColor.textTertiary)
@@ -1122,7 +1132,7 @@ struct L17ProjectDetail: View {
             L17SectionTitle(title: L17Copy("主题", "Themes")).padding(.horizontal, L17Metric.inset)
             Button(action: { session.go("topic-detail") }) {
                 HStack(spacing: L17Metric.stack) {
-                    L17Mark(symbol: project.symbol).frame(width: CheinSpace.rowHeight + L17Metric.tight, height: CheinSpace.rowHeight + L17Metric.tight)
+                    L17Mark(symbol: project.symbol, picture: project.cover).frame(width: CheinSpace.rowHeight + L17Metric.tight, height: CheinSpace.rowHeight + L17Metric.tight)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         L17Text(project.title, style: .body, weight: .semibold)
                         L17Text(L17Copy("城市定向 · 6 站", "City Orienteering · 6 stops"), style: .caption, color: CheinColor.textTertiary)
