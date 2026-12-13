@@ -75,7 +75,8 @@ struct CityStampPage: View {
 
     private var camera: some View {
         ZStack(alignment: .topLeading) {
-            L04FogMap(litCount: 10)
+            // Behind the viewfinder: the same city map the roam pages draw, not a placeholder grid.
+            L04FogMap(scene: .overview)
                 .ignoresSafeArea()
             CheinColor.ground.opacity(0.55).ignoresSafeArea()
             finder
