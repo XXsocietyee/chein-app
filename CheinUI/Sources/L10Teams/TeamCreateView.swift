@@ -205,7 +205,8 @@ struct TeamCreateView: View {
                     .font(.chein(.title2, weight: .bold))
                     .foregroundStyle(CheinColor.success)
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .background(CheinColor.success.opacity(0.18), in: Circle())
+                    .symbolEffect(.bounce, value: phase == "success")
                 L10Text(copy: CheinCopy(zh: "队伍已创建", en: "Team created"), style: .title3, weight: .bold, alignment: .center)
                 L10Text(copy: successDetail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
@@ -217,6 +218,7 @@ struct TeamCreateView: View {
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
             .padding(.top, CheinSpace.side)
+            .l10Settle()
 
             L10Card {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -312,8 +314,10 @@ struct TeamCreateView: View {
                 },
                 selected: activity
             ) { index in
-                activity = index
-                phase = tickets[index].started ? "started" : "normal"
+                withAnimation(CheinMotion.push) {
+                    activity = index
+                    phase = tickets[index].started ? "started" : "normal"
+                }
             }
         case .size:
             L10PickSheet(
@@ -358,7 +362,7 @@ struct TeamCreateView: View {
         guard phase == "submitting" else { return }
         try? await Task.sleep(nanoseconds: 1_100_000_000)
         guard !Task.isCancelled, phase == "submitting" else { return }
-        phase = "success"
+        withAnimation(CheinMotion.push) { phase = "success" }
         session.feel(.success)
     }
 }
