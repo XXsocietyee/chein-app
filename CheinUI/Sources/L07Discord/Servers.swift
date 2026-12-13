@@ -169,9 +169,11 @@ struct DiscordServerCreatePage: View {
             .accessibilityLabel(CheinCopy(zh: "上传图标", en: "Upload icon").text(lang))
             .padding(.top, CheinSpace.cardGap)
 
-            DiscordField(label: CheinCopy(zh: "服务器名称", en: "Server name")) {
+            DiscordField(label: CheinCopy(zh: "服务器名称", en: "Server name"), insetLabel: true) {
                 TextField("", text: session.binding(\.serverName))
-                    .discordInput()
+                    .submitLabel(.done)
+                    .onSubmit { submitServer() }
+                    .discordInsetInput()
                     .onChange(of: session.serverName) { value in
                         if value.count > 30 { session.serverName = String(value.prefix(30)) }
                         if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
