@@ -69,19 +69,22 @@ struct L17InfoGuide: View {
                 title: L17Copy("还没有上架的现成玩法", "No ready-made game modes listed yet"),
                 actionTitle: L17Copy("去发布广场", "Post to the Plaza"),
                 primary: false
-            ) { session.go("template") }
+            ) { session.go("publish") }
             .padding(.vertical, -L17Metric.block)
         default:
             VStack(spacing: L17Metric.stack) {
                 ForEach(Array(L17Data.guideTemplates.enumerated()), id: \.element.id) { index, game in
+                    // projects.js TPLS: push template-detail { id } (开始 adds start: 1).
                     L17InfoTemplateCard(game: game) {
+                        L17TplHandoff.gameID = game.id
                         session.go("template-detail")
                     } start: {
+                        L17TplHandoff.gameID = game.id
                         session.go("template-detail")
                     }
                     .l17ProjRise(index + 3)
                 }
-                Button(action: { session.go("template") }) {
+                Button(action: { session.go("publish") }) {
                     HStack(spacing: CheinRadius.xs / 2) {
                         L17Text(L17Copy("更多玩法", "More games"), style: .footnote, color: CheinColor.textTertiary)
                         L17Icon(name: "arrow.right", style: .caption, color: CheinColor.textTertiary)

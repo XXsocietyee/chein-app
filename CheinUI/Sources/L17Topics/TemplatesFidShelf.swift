@@ -482,7 +482,7 @@ struct L17TemplateShelf: View {
         .overlay(alignment: .bottomTrailing) {
             Button(action: {
                 L17TplHandoff.gameID = item.game.id
-                session.go("template-editor")
+                session.go("template-editor", params: ["from": item.game.id])
             }) {
                 L17Text(L17Copy("使用", "Use"), style: .subhead, weight: .bold, color: CheinColor.primaryText)
                     .padding(.horizontal, L17Metric.inset + 3)

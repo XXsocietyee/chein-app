@@ -168,7 +168,7 @@ struct L17TopicPreview: View {
                 }
                 L17TplBusyButton(title: L17Copy("用这个模板", "Use this template")) {
                     L17TplHandoff.themeID = theme.id
-                    session.go("publish-topic")
+                    session.go("publish-topic", params: ["fromTemplate": theme.id])
                 }
             }
             .padding(.top, L17Metric.tight - 2)

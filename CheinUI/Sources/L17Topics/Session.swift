@@ -30,6 +30,8 @@ enum L17Handoff {
     static var docID = "d1"
     /// Set by an earnings-source tap. Income detail reads it once, because the page link cannot carry state.
     static var incomeFilter: Int?
+    /// Set by a topic-tickets 选择 tap (proto push topic-detail { id }); topic-detail reads it once.
+    static var topicID: String?
 }
 
 struct L17MenuItem: Identifiable, Equatable {
@@ -132,6 +134,9 @@ struct L17Session: Equatable {
     var dialogPick: String?
     var dialogTick: Int = 0
     var destination: String?
+    /// Prototype `params` / `pstate` that travel with `destination` (read by the page frame).
+    var destinationParams: [String: String] = [:]
+    var destinationState: String = "normal"
     /// Bumped by `back()`; the page frame dismisses (pops) on change.
     var backTick: Int = 0
     var removed: Set<String> = []
@@ -153,6 +158,14 @@ struct L17Session: Equatable {
     }
 
     mutating func go(_ pageID: String) {
+        go(pageID, params: [:])
+    }
+
+    /// Push with the prototype's `params` (and optional `pstate`). Other lanes' pages receive them
+    /// through `CheinRoutedPage(id:state:params:)`.
+    mutating func go(_ pageID: String, params: [String: String], state: String = "normal") {
+        destinationParams = params
+        destinationState = state
         destination = CheinLink.to(pageID)
     }
 
