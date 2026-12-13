@@ -2,6 +2,7 @@ import SwiftUI
 import CheinDesign
 
 struct L02Frame: Equatable {
+    var token = UUID()
     var id: String
     var state: String
 }
@@ -15,6 +16,16 @@ struct L02UndoBox: Identifiable {
 enum L02Timing {
     /// Info toasts stay up for the undo window — the only duration token.
     static var toast: UInt64 { UInt64(CheinUndo.window * 1_000_000_000) }
+    /// Splash ads and the Christmas card step on a fraction of that window.
+    static var beat: UInt64 { toast / 8 }
+}
+
+enum L02Format {
+    static func count(_ value: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+    }
 }
 
 final class L02Session: ObservableObject {
@@ -44,12 +55,18 @@ final class L02Session: ObservableObject {
     func open(_ id: String, state: String = "normal") {
         let dest = CheinLink.to(id)
         route = dest
-        stack.append(L02Frame(id: dest, state: state))
+        withAnimation(CheinMotion.push) {
+            stack.append(L02Frame(id: dest, state: state))
+        }
     }
 
-    func pop() {
+    func pop(animated: Bool = true) {
         guard stack.count > 1 else { return }
-        stack.removeLast()
+        if animated {
+            withAnimation(CheinMotion.push) { stack.removeLast() }
+        } else {
+            stack.removeLast()
+        }
     }
 
     func replaceState(_ state: String) {
@@ -109,7 +126,7 @@ enum L02Copy {
     static let done = CheinCopy(zh: "完成", en: "Done")
     static let save = CheinCopy(zh: "保存", en: "Save")
     static let all = CheinCopy(zh: "全部", en: "All")
-    static let login = CheinCopy(zh: "登录", en: "Log in")
+    static let login = CheinCopy(zh: "登录", en: "Sign in")
     static let settings = CheinCopy(zh: "去设置", en: "Go to settings")
     static let notNow = CheinCopy(zh: "暂不", en: "Not now")
     static let allow = CheinCopy(zh: "允许", en: "Allow")
@@ -122,7 +139,7 @@ enum L02Copy {
     static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
     static let net = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
     static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
-    static let noMoreDot = CheinCopy(zh: "· 没有更多了 ·", en: "Nothing more to load")
+    static let noMoreDot = CheinCopy(zh: "· 没有更多了 ·", en: "· No more ·")
     static let loadingMore = CheinCopy(zh: "正在加载更多", en: "Loading more")
     static let switchCity = CheinCopy(zh: "切换城市", en: "Switch city")
     static let free = CheinCopy(zh: "免费", en: "Free")

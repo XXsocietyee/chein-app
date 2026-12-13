@@ -111,9 +111,58 @@ public struct L02DiscoverScreen: View {
         }
     }
 
+    @State private var edge: CGFloat = 0
+    @State private var edgeArmed = false
+
     @ViewBuilder
     private var page: some View {
-        let frame = session.stack.last ?? L02Frame(id: "home-feed", state: "normal")
+        GeometryReader { geo in
+            ZStack {
+                ForEach(Array(session.stack.enumerated()), id: \.element.token) { index, frame in
+                    let top = index == session.stack.count - 1
+                    let width = max(geo.size.width, 1)
+                    let progress = min(1, max(0, edge) / width)
+                    screen(frame)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .offset(x: top ? edge : -width * 0.3 * (1 - progress))
+                        .zIndex(Double(index))
+                        .transition(.move(edge: .trailing))
+                        .allowsHitTesting(top && edge == 0)
+                }
+            }
+            .simultaneousGesture(edgeSwipe(geo.size.width))
+        }
+    }
+
+    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinSpace.side)
+            .onChanged { value in
+                guard session.stack.count > 1, value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                edgeArmed = true
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) { edge = max(0, value.translation.width) }
+            }
+            .onEnded { value in
+                guard edgeArmed else { return }
+                edgeArmed = false
+                let go = value.predictedEndTranslation.width > width * 0.5
+                if go {
+                    withAnimation(CheinMotion.swipeBackFinish) { edge = width }
+                    Task {
+                        try? await Task.sleep(nanoseconds: L02Timing.beat)
+                        session.pop(animated: false)
+                        edge = 0
+                    }
+                } else {
+                    withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
+                }
+            }
+    }
+
+    @ViewBuilder
+    private func screen(_ frame: L02Frame) -> some View {
         switch frame.id {
         case "home-feed": L02HomeFeed(state: frame.state)
         case "topic-list": L02TopicList(state: frame.state)
