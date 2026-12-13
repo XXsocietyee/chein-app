@@ -1,5 +1,6 @@
 import CheinRoute
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 public enum L07Discord {

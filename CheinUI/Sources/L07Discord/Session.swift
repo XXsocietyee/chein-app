@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 enum DiscordSheet: String, Identifiable {
@@ -60,6 +61,8 @@ struct DiscordEvent: Identifiable, Equatable {
     let voice: Bool
     let detailPage: String?
     let tint: Int
+    /// The event's own cover, relative to `assets/` (prototype `cover: img(...)`).
+    var cover: String = "fe-night.jpg"
 
     var startTime: String { time.split(separator: " ").first.map(String.init) ?? time }
 
@@ -116,6 +119,8 @@ struct DiscordPerson: Identifiable, Equatable {
     let tint: Int
     let online: Bool
     let isMe: Bool
+    /// Only people with a real picture in the prototype carry one (`CH.people[k].avatar`).
+    var picture: String? = nil
 }
 
 struct DiscordSearchHit: Identifiable, Equatable {
@@ -159,7 +164,8 @@ enum DiscordData {
             live: true,
             voice: false,
             detailPage: "activity-detail",
-            tint: 0
+            tint: 0,
+            cover: "fe-night.jpg"
         ),
         DiscordEvent(
             id: "e2",
@@ -177,7 +183,8 @@ enum DiscordData {
             live: false,
             voice: false,
             detailPage: "activity-detail",
-            tint: 1
+            tint: 1,
+            cover: "shanghai-slice.jpg"
         ),
         DiscordEvent(
             id: "e3",
@@ -195,7 +202,8 @@ enum DiscordData {
             live: false,
             voice: true,
             detailPage: nil,
-            tint: 2
+            tint: 2,
+            cover: "city-camera.jpg"
         ),
         DiscordEvent(
             id: "e4",
@@ -213,7 +221,8 @@ enum DiscordData {
             live: false,
             voice: false,
             detailPage: "xmas-intro",
-            tint: 3
+            tint: 3,
+            cover: "treasure-hunter.jpg"
         )
     ]
 
@@ -308,7 +317,7 @@ enum DiscordData {
         DiscordPerson(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), letter: "野", role: CheinCopy(zh: "管理员", en: "Admin"), tint: 0, online: true, isMe: false),
         DiscordPerson(id: "bei", name: CheinCopy(zh: "小北", en: "Xiao Bei"), letter: "北", role: CheinCopy(zh: "成员", en: "Member"), tint: 0, online: false, isMe: false),
         DiscordPerson(id: "mo", name: CheinCopy(zh: "墨墨", en: "Mo Mo"), letter: "墨", role: CheinCopy(zh: "成员", en: "Member"), tint: 0, online: false, isMe: false),
-        DiscordPerson(id: "me", name: CheinCopy(zh: "探索者", en: "Explorer"), letter: "探", role: CheinCopy(zh: "成员", en: "Member"), tint: 4, online: true, isMe: true)
+        DiscordPerson(id: "me", name: CheinCopy(zh: "探索者", en: "Explorer"), letter: "探", role: CheinCopy(zh: "成员", en: "Member"), tint: 4, online: true, isMe: true, picture: "avatar.jpg")
     ]
 
     static let messages: [DiscordSearchHit] = [
@@ -922,7 +931,8 @@ final class DiscordSession: ObservableObject {
             live: false,
             voice: voice,
             detailPage: nil,
-            tint: 0
+            tint: 0,
+            cover: "fe-night.jpg"
         )
         events.append(event)
         justCreatedEvent = event.id

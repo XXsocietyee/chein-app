@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 private func shownRole(_ name: String) -> CheinCopy {
