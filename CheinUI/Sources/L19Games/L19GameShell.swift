@@ -55,11 +55,14 @@ struct L19GameShell: View {
     }
 
     private var gameBack: some View {
+        // proto.css .gm-back: a 44 pt glass circle, rgba(20,20,24,.55) over blur, 12 pt in, 56 pt down (just under the status bar).
         CheinBackButton { model.leaveGame() }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .background(CheinColor.surface.opacity(0.55), in: Circle())
-            .padding(.leading, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .background(CheinColor.ground.opacity(0.55), in: Circle())
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+            .clipShape(Circle())
+            .padding(.leading, CheinRadius.s)
             .accessibilityLabel(Text(L19Copy.back.text(lang)))
     }
 
@@ -127,7 +130,11 @@ private struct L19WebBox: NSViewRepresentable {
 private extension L19WebBox {
     static var configuration: WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.mediaTypesRequiringUserActionForPlayback = .all
+        // the prototype's iframe allows autoplay + fullscreen
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        #if os(iOS)
+        configuration.allowsInlineMediaPlayback = true
+        #endif
         let script = WKUserScript(
             source: "document.documentElement.classList.add('embedded')",
             injectionTime: .atDocumentStart,
