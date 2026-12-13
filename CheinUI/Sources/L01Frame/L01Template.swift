@@ -140,8 +140,8 @@ struct TemplateRoot: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinRadius.s)
                 }
-                .containerRelativeFrame(.horizontal) { length, _ in length * 0.78 }
-                .frame(height: CheinSpace.rowHeight * 3 + CheinRadius.xs / 2)
+                // `.pcard` on 模板: 300 × 190.
+                .frame(width: L01TplMetric.cardWidth, height: L01TplMetric.cardHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .contentShape(CheinRadius.continuous(CheinRadius.m))
             }
@@ -245,19 +245,25 @@ struct TemplateRoot: View {
                         L01Text(topic.title)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                        L01Text(topic.sub)
+                        // `.lrow .s`: one line, ellipsis.
+                        Text(topic.sub.text(lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                         HStack(spacing: CheinRadius.xs * 0.75) {
                             L01TplTag(topic.tag)
                             L01Text(topic.meta)
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
-                        .padding(.top, CheinRadius.xs / 2)
+                        .padding(.top, CheinRadius.xs * 0.75)
                     }
                     .multilineTextAlignment(.leading)
+                    .padding(.bottom, CheinRadius.xs + 2)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // `.lrow .tx{border-bottom:.5px solid var(--line);padding-bottom:10px}`
+                    .overlay(alignment: .bottom) { L01ClubsHairline() }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.s + 2)
@@ -268,6 +274,12 @@ struct TemplateRoot: View {
         .l01TplRise(rank)
         .transition(.opacity)
     }
+}
+
+/// `.pcard` size on 模板 (roots.js: `width:300px;height:190px`).
+private enum L01TplMetric {
+    static let cardWidth: CGFloat = 300
+    static let cardHeight: CGFloat = 190
 }
 
 // MARK: - Lane helpers shared by 模板 and 主页 (L01Me.swift)
