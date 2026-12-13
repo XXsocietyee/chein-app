@@ -319,10 +319,10 @@ struct L13Skeleton: View {
             VStack(spacing: CheinSpace.cardGap) {
                 ForEach(0..<rows, id: \.self) { _ in
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        block(height: 70).frame(width: 112)
+                        block(height: 70, fill: CheinColor.secondaryFill).frame(width: 112)
                         VStack(alignment: .leading, spacing: CheinRadius.s) {
-                            block(height: 16)
-                            block(height: 12).padding(.trailing, 48)
+                            block(height: 16, fill: CheinColor.secondaryFill)
+                            block(height: 12, fill: CheinColor.secondaryFill).padding(.trailing, 48)
                         }
                     }
                     .padding(CheinSpace.side)
@@ -340,11 +340,53 @@ struct L13Skeleton: View {
         }
     }
 
-    private func block(height: CGFloat, radius: CGFloat = CheinRadius.s) -> some View {
+    private func block(height: CGFloat, radius: CGFloat = CheinRadius.s, fill: Color = CheinColor.surface) -> some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(CheinColor.surface)
+            .fill(fill)
             .frame(height: height)
             .frame(maxWidth: .infinity)
+            .l13Shimmer(radius: radius)
+    }
+}
+
+/// `.sk` from `proto.css`: a soft band sweeps across every skeleton block (1.2 s loop) and the blocks
+/// fade in after 0.3 s, so quick loads never flash grey. Reduce Motion keeps the still block.
+struct L13Shimmer: ViewModifier {
+    var radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var sweep = false
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if !reduceMotion {
+                    GeometryReader { proxy in
+                        LinearGradient(
+                            colors: [Color.clear, CheinColor.textPrimary.opacity(0.06), Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: proxy.size.width * 1.5)
+                        .offset(x: sweep ? proxy.size.width : -proxy.size.width * 1.5)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .allowsHitTesting(false)
+                }
+            }
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                withAnimation(CheinMotion.glass.delay(0.3)) { shown = true }
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.sheet.speed(0.28).repeatForever(autoreverses: false)) { sweep = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    func l13Shimmer(radius: CGFloat = CheinRadius.s) -> some View {
+        modifier(L13Shimmer(radius: radius))
     }
 }
 

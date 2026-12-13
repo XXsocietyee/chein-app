@@ -80,6 +80,7 @@ struct L13CouponWalletView: View {
                     RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
                         .fill(CheinColor.surface)
                         .frame(height: CheinSpace.rowHeight * 3)
+                        .l13Shimmer(radius: CheinRadius.card)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -341,6 +342,7 @@ struct L13CouponDetailView: View {
                 RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
                     .fill(CheinColor.surface)
                     .frame(width: L13PresentMetrics.cardWidth, height: L13PresentMetrics.couponLoadHeight)
+                    .l13Shimmer(radius: CheinRadius.l)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, CheinSpace.side)
             case "used":
