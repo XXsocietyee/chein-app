@@ -1,0 +1,63 @@
+import CheinDesign
+import SwiftUI
+
+/// The prototype dock's left capsule (`.dock .tabs`): icon over label for 首页 · 漫游 · 俱乐部 · 帖文,
+/// the selected tab tinted blue on a dark lens that glides between tabs, and no selection at all
+/// while 主页 / 频道 (reached from the avatar) are showing. Built in the lane because
+/// `CheinDesign.CheinDock` is text-only, always selected, and the token layer is frozen.
+struct L01Dock: View {
+    let selection: CheinTab?
+    let select: (CheinTab) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Namespace private var lens
+    @State private var taps = 0
+
+    private func symbol(_ tab: CheinTab) -> String {
+        switch tab {
+        case .home: "house.fill"
+        case .roam: "safari"
+        case .clubs: "person.2.fill"
+        case .posts: "at"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(CheinTab.allCases) { tab in
+                let on = selection == tab
+                Button {
+                    taps += 1
+                    withAnimation(CheinMotion.glass) { select(tab) }
+                } label: {
+                    VStack(spacing: CheinRadius.xs / 4) {
+                        Image(systemName: symbol(tab))
+                            .font(.chein(.title3, weight: .semibold))
+                            .frame(height: CheinRadius.card + CheinRadius.xs / 4)
+                        Text(tab.title.text(lang))
+                            .font(.chein(.caption, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(on ? CheinColor.accent : CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + CheinRadius.xs)
+                    .background {
+                        if on {
+                            Capsule()
+                                .fill(CheinColor.ground.opacity(0.55))
+                                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
+                                .matchedGeometryEffect(id: "lens", in: lens)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(L01PressStyle(scale: 0.94))
+                .accessibilityLabel(Text(tab.title.text(lang)))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(CheinRadius.xs / 2)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}

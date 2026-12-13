@@ -201,10 +201,10 @@ struct L01ShellBody: View {
                     collapsedTab
                     if session.showsMiniPlayer { miniPlayer }
                 } else {
-                    CheinDock(selection: Binding(
-                        get: { session.tab },
-                        set: { session.select(tab: $0) }
-                    ), lang: lang)
+                    L01Dock(
+                        selection: ["home", "roam", "clubs", "post-feed"].contains(session.rootID) ? session.tab : nil,
+                        select: { session.select(tab: $0) }
+                    )
                 }
                 if session.menuExpanded && !session.dockCollapsed {
                     menuButtons
@@ -336,11 +336,16 @@ struct L01ShellBody: View {
                     // `#tab-avatar img`: assets/avatar.jpg, 40 pt, 2 pt white-22 % ring.
                     L01Avatar(path: L01Pictures.meAvatar, size: 40)
                         .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        // The dock's right capsule matches the left (owner 12-12): same glass, same height.
+                        .frame(width: CheinSpace.cta + CheinRadius.xs * 2, height: CheinSpace.cta + CheinRadius.xs * 2)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                     Circle()
                         .fill(presenceColor)
-                        .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                        .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1))
+                        .frame(width: CheinRadius.s, height: CheinRadius.s)
+                        .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1.5))
+                        // Sits on the avatar's lower-right edge, inside the glass circle.
+                        .offset(x: -CheinRadius.s, y: -CheinRadius.s)
                 }
             }
             .buttonStyle(L01PressStyle(scale: 0.9))
