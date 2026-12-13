@@ -119,9 +119,9 @@ struct VideoBountyPage: View {
             case "signed-out":
                 L16GrowStateBox(
                     symbol: "person",
-                    title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                    detail: CheinCopy(zh: "登录后投稿并查看应计奖励", en: "Log in to submit entries and view accrued rewards"),
-                    actionTitle: CheinCopy(zh: "登录", en: "Log in"),
+                    title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                    detail: CheinCopy(zh: "登录后投稿并查看应计奖励", en: "Sign in to submit entries and view accrued rewards"),
+                    actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                     action: { bus.push(CheinLink.to("login"), lang: lang) }
                 )
             case "loading", "error", "empty", "missing-param", "submitting", "normal":

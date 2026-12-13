@@ -21,7 +21,7 @@ struct AppealPage: View {
     var body: some View {
         L16Page(title: CheinCopy(zh: "我的申诉", en: "My appeals"), trail: { EmptyView() }) {
             if phase == "signed-out" {
-                L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看申诉", en: "Log in to view appeals"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看申诉", en: "Sign in to view appeals"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                     bus.push(CheinLink.to("login"), lang: lang)
                 }
             } else {

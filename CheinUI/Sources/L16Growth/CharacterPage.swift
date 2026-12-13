@@ -138,7 +138,7 @@ struct CharacterPage: View {
         case "missing-param":
             return L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
         case "signed-out":
-            return L16CharStatus(symbol: "person", title: CheinCopy(zh: "登录后查看本人角色卡", en: "Log in to view your character card"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+            return L16CharStatus(symbol: "person", title: CheinCopy(zh: "登录后查看本人角色卡", en: "Sign in to view your character card"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                 bus.push(CheinLink.to("login"), lang: lang)
             }
         case "no-permission":
