@@ -98,6 +98,7 @@ struct PostFeedPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                        .background(.ultraThinMaterial, in: Circle())
                 }
                 if state == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
@@ -368,9 +369,17 @@ struct L01ThreadCard: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .padding(.leading, CheinRadius.xs / 2)
             Spacer(minLength: 0)
-            L01IconButton(system: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+            // threads.js `.th2-hd .mk`: outside a club the more-button shows the 帖文 mark (`sv('mark', 17)`), not dots.
+            Button {
                 session.consumeTap { session.menu = session.postMoreMenu() }
+            } label: {
+                L01AThreadsMark(size: 17)
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(L01PressStyle(scale: 0.9))
+            .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
             .padding(.vertical, -CheinRadius.s)
             .padding(.trailing, -CheinRadius.s + CheinRadius.xs / 4)
         }

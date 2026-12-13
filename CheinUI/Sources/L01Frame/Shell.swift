@@ -194,7 +194,8 @@ struct L01ShellBody: View {
     }
 
     private var dock: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        // `.miniplayer` bottom 72 = dock 62 + 10.
+        VStack(spacing: 10) {
             if session.showsMiniPlayer && !session.dockCollapsed { miniPlayer }
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 if session.dockCollapsed {
@@ -239,26 +240,41 @@ struct L01ShellBody: View {
                                     Capsule().fill(CheinColor.accent).frame(width: geo.size.width * 0.42)
                                 }
                             }
-                            .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs / 2)
+                            // `.mp-prog`: 84 × 3, 22 % white track, #0A84FF fill, 4 pt under the title.
+                            .frame(width: 84, height: 3)
+                            .padding(.top, 4)
                         }
                 }
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, CheinSpace.rowHeight)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+                .shadow(color: CheinColor.ground.opacity(0.6), radius: 4, y: 1)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 4, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .background {
-                    // Prototype: the game's cover photo, darkened from the leading edge for the text.
-                    ZStack {
+                .background(alignment: .trailing) {
+                    // `.mp-art`: the cover on the right 72 %, masked to the left (#000 30 % → .55 at 60 % → clear).
+                    GeometryReader { geo in
                         CheinPicture("fe-night.jpg")
-                        LinearGradient(
-                            colors: [CheinColor.ground.opacity(0.85), CheinColor.ground.opacity(0.2)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
+                            .frame(width: geo.size.width * 0.72, height: geo.size.height)
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: CheinColor.ground, location: 0),
+                                        .init(color: CheinColor.ground, location: 0.3),
+                                        .init(color: CheinColor.ground.opacity(0.55), location: 0.6),
+                                        .init(color: Color.clear, location: 1)
+                                    ],
+                                    startPoint: .trailing,
+                                    endPoint: .leading
+                                )
+                            )
+                            .opacity(0.95)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
+                    .accessibilityHidden(true)
                 }
                 .background(.ultraThinMaterial)
                 .clipShape(Capsule())
+                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "继续上次的游戏：外滩夜行计划 第 3 章", en: "Continue your last game: Bund Night Walk Plan, Chapter 3").text(lang)))
@@ -337,7 +353,7 @@ struct L01ShellBody: View {
                     L01Avatar(path: L01Pictures.meAvatar, size: 40)
                         .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                         // The dock's right capsule matches the left (owner 12-12): same glass, same height.
-                        .frame(width: CheinSpace.cta + CheinRadius.xs * 2, height: CheinSpace.cta + CheinRadius.xs * 2)
+                        .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                     Circle()

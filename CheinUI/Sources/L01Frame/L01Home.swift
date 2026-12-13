@@ -80,8 +80,7 @@ struct HomePage: View {
                     citySheet = true
                 } label: {
                     HStack(spacing: CheinRadius.xs / 2) {
-                        Image(systemName: "mappin")
-                            .font(.chein(.caption, weight: .semibold))
+                        L01APin(style: .footnote)
                         Text(L01HomeCity.short(cityKey, lang))
                             .font(.chein(.footnote, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
