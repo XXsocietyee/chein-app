@@ -117,7 +117,7 @@ struct OfficialDetailView: View {
 
     private var officialMark: Text {
         let mark = lang == .en
-            ? (Text("Chein Official").fontWeight(.bold) + Text(" Start"))
+            ? (Text("Hosted by ") + Text("Chein Official").fontWeight(.bold))
             : (Text("城瘾官方").fontWeight(.bold) + Text(" 发起"))
         return mark
             .font(.chein(.footnote))
@@ -339,7 +339,7 @@ struct OfficialDetailView: View {
             return
         }
         if mission.arrive {
-            store.go(CheinLink.to("roam"))
+            store.go(CheinLink.to("roam"), params: ["from": "official-detail"])
             return
         }
         store.go(CheinLink.to("topic-detail"), params: ["id": "t1"])
