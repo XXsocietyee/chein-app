@@ -751,24 +751,23 @@ struct AnniversaryPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            // `.§an` cards are 14pt apart, the date row 14pt above them.
+            VStack(alignment: .leading, spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 L04Header(title: L04Copy.anniversary)
+                // `900 italic 64px/1` date beside a `.§pill`, 20pt in.
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Text(heading)
-                        .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                        .font(L04Font(.largeTitle, weight: .black, italic: true))
+                        .dynamicTypeSize(.accessibility5)
+                        .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(1)
                     Spacer(minLength: CheinSpace.side)
                     L04Hit(haptic: .selection) { picking = true } label: {
-                        Text(L04Copy.pickDay.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .l04Wrap(.center)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                        L04AnnPill(title: L04Copy.pickDay.text(lang))
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 if mode == "error" {
                     L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
@@ -850,34 +849,36 @@ struct AnniversaryPage: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
+                // `.§ancv`: 900 italic 30px, 14/18 in.
                 Text(yearsLabel(years).text(lang))
-                    .font(L04Font(.title1, weight: .heavy, italic: true))
+                    .font(L04Font(.title1, weight: .black, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
-                    .padding(CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
+                    .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
             }
             .frame(maxWidth: .infinity, alignment: .bottomLeading)
             .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap()
-                .padding(.horizontal, CheinSpace.side)
-            Text(finishedLine(years, time).text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap()
-                .padding(.horizontal, CheinSpace.side)
-            L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
-                Text(L04Copy.viewRoute.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
+            // Body `padding:14px 16px 16px`: 17pt bold title, 4pt, the 80%-white line, 10pt, a `.§pill`.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .l04Wrap()
+                Text(finishedLine(years, time).text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                    .l04Wrap()
+                    .padding(.top, CheinRadius.xs / 2)
+                L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
+                    L04AnnPill(title: L04Copy.viewRoute.text(lang))
+                }
+                .padding(.top, CheinRadius.xs / 4)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+            // The card stack's 12pt gap plus 2pt makes the 14pt top; the 44pt hit frame supplies 6 of the 16pt bottom.
+            .padding(.top, CheinRadius.xs / 4)
+            .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 4)
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -1677,5 +1678,22 @@ private struct L04SwipeBack: ViewModifier {
                         }
                     }
             )
+    }
+}
+
+/// `.§pill`: 32pt tall, 14pt in, 600 13px on 12% white — drawn inside a 44pt hit area.
+fileprivate struct L04AnnPill: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .lineLimit(1)
+            .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
+            .frame(minHeight: CheinSpace.sectionTop + CheinRadius.xs / 4)
+            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Capsule())
     }
 }
