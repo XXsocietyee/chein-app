@@ -144,11 +144,11 @@ enum L14Fixture {
     ]
 
     static let invoices: [L14Invoice] = [
-        L14Invoice(id: "i1", status: "SUBMITTED", key: "ing", titleID: "h1", created: CheinCopy(zh: "12月10日 20:14", en: "Dec 10, 20:14"), issuer: L14Copy.bundClub, orders: [L14InvoiceOrder(name: L14Copy.adultBund, amount: 136)], total: 136, invoiceNo: nil, issued: nil, reason: nil),
-        L14Invoice(id: "i2", status: "ISSUED", key: "issued", titleID: "h1", created: CheinCopy(zh: "12月2日 18:30", en: "Dec 2, 18:30"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.adultMidlife, amount: 39), L14InvoiceOrder(name: L14Copy.foodPass, amount: 39)], total: 78, invoiceNo: fallbackNumber, issued: CheinCopy(zh: "12月3日 10:22", en: "Dec 3, 10:22"), reason: nil),
-        L14Invoice(id: "i3", status: "REJECTED", key: "rejected", titleID: "h2", created: CheinCopy(zh: "11月26日 09:12", en: "Nov 26, 09:12"), issuer: L14Copy.creekPhoto, orders: [L14InvoiceOrder(name: L14Copy.familyFilm, amount: 98)], total: 98, invoiceNo: nil, issued: nil, reason: L14Copy.fallbackReason),
-        L14Invoice(id: "i4", status: "CANCELLED", key: "cancelled", titleID: "h2", created: CheinCopy(zh: "11月20日 15:47", en: "Nov 20, 15:47"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.prefabPass, amount: 29)], total: 29, invoiceNo: nil, issued: nil, reason: nil),
-        L14Invoice(id: "i5", status: "PAUSED", key: "paused", titleID: "h1", created: CheinCopy(zh: "11月22日 11:05", en: "Nov 22, 11:05"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.heatTicket, amount: 59)], total: 59, invoiceNo: nil, issued: nil, reason: nil)
+        L14Invoice(id: "i1", status: "SUBMITTED", key: "ing", titleID: "h1", created: CheinCopy(zh: "12月10日 20:14", en: "Dec 10 20:14"), issuer: L14Copy.bundClub, orders: [L14InvoiceOrder(name: L14Copy.adultBund, amount: 136)], total: 136, invoiceNo: nil, issued: nil, reason: nil),
+        L14Invoice(id: "i2", status: "ISSUED", key: "issued", titleID: "h1", created: CheinCopy(zh: "12月2日 18:30", en: "Dec 2 18:30"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.adultMidlife, amount: 39), L14InvoiceOrder(name: L14Copy.foodPass, amount: 39)], total: 78, invoiceNo: fallbackNumber, issued: CheinCopy(zh: "12月3日 10:22", en: "Dec 3 10:22"), reason: nil),
+        L14Invoice(id: "i3", status: "REJECTED", key: "rejected", titleID: "h2", created: CheinCopy(zh: "11月26日 09:12", en: "Nov 26 09:12"), issuer: L14Copy.creekPhoto, orders: [L14InvoiceOrder(name: L14Copy.familyFilm, amount: 98)], total: 98, invoiceNo: nil, issued: nil, reason: L14Copy.fallbackReason),
+        L14Invoice(id: "i4", status: "CANCELLED", key: "cancelled", titleID: "h2", created: CheinCopy(zh: "11月20日 15:47", en: "Nov 20 15:47"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.prefabPass, amount: 29)], total: 29, invoiceNo: nil, issued: nil, reason: nil),
+        L14Invoice(id: "i5", status: "PAUSED", key: "paused", titleID: "h1", created: CheinCopy(zh: "11月22日 11:05", en: "Nov 22 11:05"), issuer: L14Copy.cheinOfficial, orders: [L14InvoiceOrder(name: L14Copy.heatTicket, amount: 59)], total: 59, invoiceNo: nil, issued: nil, reason: nil)
     ]
 
     static let applyGroups: [L14ApplyGroup] = [
@@ -223,7 +223,11 @@ final class L14Session: ObservableObject {
     @Published var pickedWithdrawID = "x1"
     @Published var email = "tanxz@example.com"
     @Published var sheet: L14Sheet?
+    /// Sheets a newer one has covered. The covered sheet scales back to 0.92.
+    @Published var sheetBehind: [L14Sheet] = []
     @Published var dialog: L14Dialog?
+    /// True while the top page arrived by a push. Back flips it so the slide reverses.
+    @Published var pushing = true
     @Published var toastText: String?
     @Published var toastID = 0
     @Published var lastLink = ""
@@ -232,7 +236,10 @@ final class L14Session: ObservableObject {
     @Published var warningTick = 0
     @Published var errorTick = 0
     @Published var selectionTick = 0
+    @Published var lightTick = 0
     @Published var didOpenCS = false
+    /// Prototype `data-busy` waits 900ms, then applies the outcome.
+    @Published var busyKey: String?
 
     private var routeSeq: Int
     private var titleSeq = 10
@@ -264,23 +271,40 @@ final class L14Session: ObservableObject {
         switch haptic {
         case .warning: warningTick += 1
         case .error: errorTick += 1
-        case .selection, .light: selectionTick += 1
+        case .selection: selectionTick += 1
+        case .light: lightTick += 1
         default: successTick += 1
         }
     }
 
     func go(_ pageID: String, state: String = "normal", invoiceID: String? = nil, titleID: String? = nil) {
         lastLink = CheinLink.to(pageID)
-        sheet = nil
-        dialog = nil
-        guard L14Wallet.pages.contains(where: { $0.id == pageID }) else { return }
-        routeSeq += 1
-        routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID))
+        pushing = true
+        let known = L14Wallet.pages.contains(where: { $0.id == pageID })
+        withAnimation(known ? CheinMotion.push : CheinMotion.sheet) {
+            sheet = nil
+            sheetBehind.removeAll()
+            dialog = nil
+            guard known else { return }
+            routeSeq += 1
+            routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID))
+        }
     }
 
-    func back() {
+    func back(animation: Animation? = CheinMotion.push) {
         guard routes.count > 1 else { return }
-        routes.removeLast()
+        pushing = false
+        let apply = {
+            self.sheet = nil
+            self.sheetBehind.removeAll()
+            self.dialog = nil
+            self.routes.removeLast()
+        }
+        if let animation {
+            withAnimation(animation) { apply() }
+        } else {
+            apply()
+        }
     }
 
     func setState(_ state: String) {
@@ -290,9 +314,48 @@ final class L14Session: ObservableObject {
         routes = copy
     }
 
-    func present(_ next: L14Sheet) { sheet = next }
+    func present(_ next: L14Sheet) {
+        let menu = next == .more
+        withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
+            sheetBehind.removeAll { $0 == next }
+            if let current = sheet, current != .more, next != .more, current != next {
+                sheetBehind.append(current)
+            }
+            sheet = next
+        }
+    }
 
-    func closeSheet() { sheet = nil }
+    func closeSheet(animated: Bool = true) {
+        let menu = sheet == .more
+        let apply = {
+            if self.sheet != .more, let previous = self.sheetBehind.popLast() {
+                self.sheet = previous
+            } else {
+                self.sheet = nil
+                self.sheetBehind.removeAll()
+            }
+        }
+        if animated {
+            withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) { apply() }
+        } else {
+            apply()
+        }
+    }
+
+    func dismissSheets() {
+        withAnimation(CheinMotion.sheet) {
+            sheet = nil
+            sheetBehind.removeAll()
+        }
+    }
+
+    func ask(_ next: L14Dialog) {
+        withAnimation(CheinMotion.pop) { dialog = next }
+    }
+
+    func closeDialog() {
+        withAnimation(CheinMotion.pop) { dialog = nil }
+    }
 
     func largeTitle() -> String {
         switch route.pageID {
@@ -326,7 +389,7 @@ final class L14Session: ObservableObject {
     }
 
     func ordersLong(_ count: Int) -> String {
-        if lang == .en { return count == 1 ? "1 order" : "\(count) orders" }
+        if lang == .en { return "\(count) orders" }
         return "\(count) 笔订单"
     }
 
@@ -357,7 +420,7 @@ final class L14Session: ObservableObject {
         copy[index].status = "CANCELLED"
         copy[index].key = "cancelled"
         invoices = copy
-        dialog = nil
+        closeDialog()
         if route.state == "cancel-pending" { setState("normal") }
         say(L14Copy.withdrawnDone, .warning)
     }
@@ -382,7 +445,7 @@ final class L14Session: ObservableObject {
 
     func successMessage() -> String {
         let countLine = lang == .en
-            ? "\(ordersPhrase(successCount)) · invoice amount \(L14Money.full(successTotal))"
+            ? "\(successCount) orders · invoice amount \(L14Money.full(successTotal))"
             : "\(successCount) 笔订单 · 开票金额 \(L14Money.full(successTotal))"
         return countLine + "\n" + t(L14Copy.successDetail)
     }
@@ -497,14 +560,15 @@ final class L14Session: ObservableObject {
     }
 
     func deleteTitle(_ id: String) {
-        titles.removeAll { $0.id == id }
-        dialog = nil
+        withAnimation(CheinMotion.push) {
+            titles.removeAll { $0.id == id }
+        }
         say(L14Copy.deleted, .warning)
-        if route.pageID == "invoice-title-edit" {
-            if routes.count > 1 {
-                back()
-                if route.pageID == "invoice-titles" { setState("normal") }
-            }
+        if route.pageID == "invoice-title-edit", routes.count > 1 {
+            back()
+            if route.pageID == "invoice-titles" { setState("normal") }
+        } else {
+            closeDialog()
         }
     }
 
@@ -559,40 +623,77 @@ final class L14Session: ObservableObject {
         return "\(cleaned.prefix(4))********\(cleaned.suffix(4))"
     }
 
+    /// Matches prototype `data-busy` (900ms, then the outcome, and only if this page is still showing).
+    func afterBusy(_ key: String, _ work: @escaping () -> Void) {
+        guard busyKey == nil else { return }
+        busyKey = key
+        let pageID = route.pageID
+        let token = route.token
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard self.busyKey == key else { return }
+            guard self.route.pageID == pageID, self.route.token == token else {
+                self.busyKey = nil
+                return
+            }
+            self.busyKey = nil
+            work()
+        }
+    }
+
     func confirmList() {
-        setState("normal")
-        say(L14Copy.confirmedSubmitted, .success)
+        afterBusy("list-query") {
+            self.setState("normal")
+            self.say(L14Copy.confirmedSubmitted, .success)
+        }
     }
 
     func confirmApply() {
-        setState("success")
-        chime(.success)
+        afterBusy("apply-query") {
+            self.setState("success")
+            self.chime(.success)
+        }
     }
 
     func confirmTitles() {
-        setState("normal")
-        say(L14Copy.saveConfirmed, .success)
+        afterBusy("titles-query") {
+            self.setState("normal")
+            self.say(L14Copy.saveConfirmed, .success)
+        }
     }
 
     func confirmEdit() {
-        say(L14Copy.saveConfirmed, .success)
-        if routes.count > 1 { back() } else { setState("normal") }
+        afterBusy("edit-query") {
+            self.say(L14Copy.saveConfirmed, .success)
+            if self.routes.count > 1 { self.back() } else { self.setState("normal") }
+        }
     }
 
     func refreshPending() {
-        setState("cancelled")
-        say(L14Copy.withdrawConfirmed, .success)
+        afterBusy("refresh") {
+            self.setState("cancelled")
+            self.say(L14Copy.withdrawConfirmed, .success)
+        }
+    }
+
+    func retryPage() {
+        afterBusy("retry") {
+            self.setState("normal")
+            self.chime(.success)
+        }
     }
 
     func savePDF() { say(L14Copy.pdfSaved, .success) }
 
     func sendEmail() {
-        closeSheet()
-        say(L14Copy.emailSent, .success)
+        afterBusy("send") {
+            self.closeSheet()
+            self.say(L14Copy.emailSent, .success)
+        }
     }
 
     func placeCall() {
-        dialog = nil
+        closeDialog()
         say(L14Copy.calling, .success)
     }
 

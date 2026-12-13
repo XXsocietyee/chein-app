@@ -18,7 +18,8 @@ public enum L14Wallet {
     /// - The balance card is surface. The prototype is a blue gradient, and
     ///   there is no gradient token. Accent is reserved and is not used here.
     /// - Page ground is CheinColor.ground. There is no blurred-gradient token.
-    /// - Filters are CheinChip. There is no segmented control.
+    /// - Invoice filters are the prototype segmented pill (`ui.seg`). Words stay whole.
+    ///   When an English word does not fit, the pill scrolls instead of ellipsizing.
     /// - Hairlines are omitted. There is no hairline token.
     /// - The nav row is rowHeight. The prototype nav is about 76pt.
     /// - Dimmed primary buttons use opacity 0.35, matching CheinFormConfirm.
@@ -89,6 +90,12 @@ public struct L14Screen: View {
 #Preview("发票详情") { L14Screen(pageID: "invoice-detail") }
 #Preview("发票抬头") { L14Screen(pageID: "invoice-titles") }
 #Preview("发票抬头编辑") { L14Screen(pageID: "invoice-title-edit", state: "edit") }
+#Preview("新增发票抬头") { L14Screen(pageID: "invoice-title-edit") }
+#Preview("申请已提交") { L14Screen(pageID: "invoice-apply", state: "success") }
+#Preview("发票已开具") { L14Screen(pageID: "invoice-detail", state: "issued") }
+#Preview("申请被驳回") { L14Screen(pageID: "invoice-detail", state: "rejected") }
+#Preview("没有发票") { L14Screen(pageID: "invoice-list", state: "empty") }
+#Preview("Invoice titles") { L14Screen(pageID: "invoice-titles", lang: .en) }
 #Preview("积分明细") { L14Screen(pageID: "points-history") }
 #Preview("提现记录") { L14Screen(pageID: "withdraw-history") }
 #Preview("提现") { L14Screen(pageID: "withdraw-apply") }

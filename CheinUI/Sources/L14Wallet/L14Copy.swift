@@ -1,7 +1,7 @@
 import CheinDesign
 
-/// Player-facing zh/en copy. English follows proto/i18n.js, with the running
-/// English pass's "Log in" → "Sign in" replacement. Brand is 城瘾 / Chein.
+/// Player-facing zh/en copy. English follows proto/i18n.js.
+/// 微信登录 is “Sign in with WeChat”. Brand is 城瘾 / Chein.
 enum L14Copy {
     static let myInvoices = CheinCopy(zh: "我的发票", en: "My invoices")
     static let requestInvoice = CheinCopy(zh: "申请开票", en: "Request invoice")
@@ -40,10 +40,10 @@ enum L14Copy {
     static let issuing = CheinCopy(zh: "开具中", en: "Issuing")
     static let refundCheck = CheinCopy(zh: "退款核对中", en: "Refund being verified")
 
-    static let signInInvoices = CheinCopy(zh: "登录后查看发票", en: "Sign in to view invoices")
-    static let syncInvoices = CheinCopy(zh: "登录后同步你的开票记录", en: "Sign in to sync your invoice records")
-    static let signInApply = CheinCopy(zh: "登录后申请开票", en: "Sign in to request an invoice")
-    static let signInTitles = CheinCopy(zh: "登录后管理发票抬头", en: "Sign in to manage invoice titles")
+    static let signInInvoices = CheinCopy(zh: "登录后查看发票", en: "Log in to view invoices")
+    static let syncInvoices = CheinCopy(zh: "登录后同步你的开票记录", en: "Log in to sync your invoice records")
+    static let signInApply = CheinCopy(zh: "登录后申请开票", en: "Log in to request an invoice")
+    static let signInTitles = CheinCopy(zh: "登录后管理发票抬头", en: "Log in to manage invoice titles")
     static let invoicesClosed = CheinCopy(zh: "发票功能暂未开放", en: "Invoices aren't available yet")
     static let invoicesClosedDetail = CheinCopy(zh: "当前城市或身份暂不支持线上开票", en: "Online invoicing isn't available for the current city or identity")
     static let invoicesLoadFailed = CheinCopy(zh: "发票记录加载失败", en: "Couldn't load invoice records")
@@ -79,6 +79,7 @@ enum L14Copy {
     static let addTitleShort = CheinCopy(zh: "新增抬头", en: "Add title")
     static let cannotApplyYet = CheinCopy(zh: "暂不可申请", en: "Can't apply yet")
     static let issuer = CheinCopy(zh: "开票单位", en: "Invoicing entity")
+    static let issuerGroup = CheinCopy(zh: "开票单位 · ", en: "Invoicing entity · ")
     static let selectAllIssuer = CheinCopy(zh: "全选本单位", en: "Select all in this unit")
     static let issuerLater = CheinCopy(zh: "开票单位开通后可申请", en: "Available once the invoicing entity is activated")
     static let separateIssuer = CheinCopy(zh: "不同开票单位需分开申请", en: "Different invoice entities need separate requests")
@@ -125,7 +126,7 @@ enum L14Copy {
     static let emailSent = CheinCopy(zh: "已发送到邮箱", en: "Sent to your email")
     static let reapply = CheinCopy(zh: "重新申请", en: "Reapply")
     static let withdrawConfirmed = CheinCopy(zh: "已确认撤回", en: "Withdrawal confirmed")
-    static let fallbackIssued = CheinCopy(zh: "12月11日 10:22", en: "Dec 11, 10:22")
+    static let fallbackIssued = CheinCopy(zh: "12月11日 10:22", en: "Dec 11 10:22")
 
     static let titlesLoadFailed = CheinCopy(zh: "发票抬头加载失败", en: "Couldn't load invoice titles")
     static let noTitlesDetail = CheinCopy(zh: "添加后申请开票时可直接选择", en: "Once added, you can pick it directly when requesting an invoice")
@@ -153,6 +154,9 @@ enum L14Copy {
     static let needTax = CheinCopy(zh: "请填写正确的税号", en: "Enter a valid tax ID")
     static let needName = CheinCopy(zh: "请填写抬头名称", en: "Enter a title for the invoice")
     static let saved = CheinCopy(zh: "已保存", en: "Saved")
+    static let simSubmitFailed = CheinCopy(zh: "模拟：提交失败", en: "Simulated: Submission failed")
+    static let simOverMax = CheinCopy(zh: "模拟：超 50 笔", en: "Simulated: Over 50 items")
+    static let simSaveFailed = CheinCopy(zh: "模拟：保存失败", en: "Simulated: Save failed")
 
     static let signInPoints = CheinCopy(zh: "登录后查看积分明细", en: "Sign in to view points details")
     static let syncPoints = CheinCopy(zh: "登录后同步你的积分收支", en: "Sign in to sync your points activity")
@@ -250,7 +254,7 @@ enum L14Copy {
     static let phoneSupport = CheinCopy(zh: "电话客服", en: "Phone support")
     static let phoneNumber = CheinCopy(zh: "400-820-1234", en: "400-820-1234")
     static let feedback = CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")
-    static let feedbackDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in “My complaints” after submitting")
+    static let feedbackDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in \"My complaints\" after submitting")
 
     static let bundClub = CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")
     static let cheinOfficial = CheinCopy(zh: "城瘾官方", en: "Chein Official")

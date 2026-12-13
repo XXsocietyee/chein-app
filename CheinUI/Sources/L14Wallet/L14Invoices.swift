@@ -9,52 +9,66 @@ struct L14InvoiceList: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInInvoices), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go("login") })
+                L14StateBox(system: "person", title: session.t(L14Copy.signInInvoices), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) })
+                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    tabs
-                    L14Skeleton()
+                    filter(selected: 0, locked: true)
+                    L14Skeleton(list: true)
                 }
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.invoicesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.setState("normal") })
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.invoicesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
             case "empty":
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L14StateBox(system: "doc.text", title: session.t(L14Copy.noInvoices), detail: session.t(L14Copy.noInvoicesDetail), primaryTitle: session.t(L14Copy.requestInvoice), primaryAction: { session.go("invoice-apply") })
-                    CheinButton(session.t(L14Copy.manageTitlesShort), kind: .secondary) { session.go("invoice-titles") }
+                    L14StateBox(system: "doc.text", title: session.t(L14Copy.noInvoices), detail: session.t(L14Copy.noInvoicesDetail), primaryTitle: session.t(L14Copy.requestInvoice), primaryAction: { session.go(CheinLink.to("invoice-apply")) }, framed: true)
+                    CheinButton(session.t(L14Copy.manageTitlesShort), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
                         .padding(.horizontal, CheinSpace.side)
                 }
+            case "normal", "unknown":
+                populated(state)
             default:
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    tabs
-                    if state == "unknown" {
-                        L14Banner(title: session.t(L14Copy.unconfirmedLast), detail: session.t(L14Copy.dontSubmitAgain), actionTitle: session.t(L14Copy.queryResult), action: { session.confirmList() })
-                    }
-                    list
-                }
+                populated(state)
             }
         } footer: {
             if state == "normal" || state == "unknown" {
                 L14Footer {
                     HStack(alignment: .top, spacing: CheinRadius.s) {
-                        CheinButton(session.t(L14Copy.manageTitlesShort), kind: .secondary) { session.go("invoice-titles") }
-                        CheinButton(session.t(L14Copy.requestInvoice)) { session.go("invoice-apply") }
+                        CheinButton(session.t(L14Copy.manageTitlesShort), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
+                        CheinButton(session.t(L14Copy.requestInvoice)) { session.go(CheinLink.to("invoice-apply")) }
                     }
                 }
             }
         }
     }
 
-    private var tabs: some View {
-        L14Chips(titles: [L14Copy.all, L14Copy.processing, L14Copy.issued, L14Copy.rejected, L14Copy.withdrawn].map { session.t($0) }, selected: session.invoiceTab) { session.invoiceTab = $0 }
+    private func populated(_ state: String) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            filter(selected: session.invoiceTab, locked: false)
+            if state == "unknown" {
+                L14Banner(title: session.t(L14Copy.unconfirmedLast), detail: session.t(L14Copy.dontSubmitAgain), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "list-query", action: { session.confirmList() })
+            }
+            list
+        }
+    }
+
+    private func filter(selected: Int, locked: Bool) -> some View {
+        let titles = [L14Copy.all, L14Copy.processing, L14Copy.issued, L14Copy.rejected, L14Copy.withdrawn].map { session.t($0) }
+        return ViewThatFits(in: .horizontal) {
+            L14Choice(titles: titles, selected: selected, locked: locked) { session.invoiceTab = $0 }
+            ScrollView(.horizontal) {
+                L14Choice(titles: titles, selected: selected, locked: locked, sharesWidth: false) { session.invoiceTab = $0 }
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.horizontal, CheinSpace.side)
     }
 
     @ViewBuilder
     private var list: some View {
         let rows = session.filteredInvoices()
         if rows.isEmpty {
-            L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty), detail: nil, secondaryTitle: session.t(L14Copy.viewAll), secondaryAction: { session.invoiceTab = 0 })
+            L14StateBox(system: "tray", title: session.t(L14Copy.filterEmpty), detail: nil, secondaryTitle: session.t(L14Copy.viewAll), secondaryAction: { session.invoiceTab = 0 }, framed: true)
         } else {
             VStack(spacing: CheinRadius.s) {
                 ForEach(rows) { invoice in
@@ -66,33 +80,37 @@ struct L14InvoiceList: View {
 
     private func card(_ invoice: L14Invoice) -> some View {
         let title = session.titles.first { $0.id == invoice.titleID }
+        let open = { session.go(CheinLink.to("invoice-detail"), invoiceID: invoice.id) }
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
-            Button { session.go("invoice-detail", invoiceID: invoice.id) } label: {
+            Button(action: open) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                         Text(session.t(L14Copy.invoiceRequest))
-                            .font(.chein(.body, weight: .bold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: CheinRadius.xs)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         L14Pill(text: session.t(session.invoiceStatus(invoice.key)), tone: session.invoiceTone(invoice.key))
                     }
-                    HStack(spacing: CheinRadius.xs) {
+                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                         Text((title?.kind == .company) ? session.t(L14Copy.company) : session.t(L14Copy.personal))
-                            .font(.chein(.caption, weight: .semibold))
+                            .font(.chein(.caption, weight: .medium))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: true, vertical: true)
                             .padding(.horizontal, CheinRadius.s)
                             .padding(.vertical, CheinRadius.xs)
                             .background(CheinColor.secondaryFill, in: Capsule())
                         Text(title?.masked ?? session.t(L14Copy.personalTitle))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Text(title?.name(session.lang) ?? session.t(L14Copy.personalTitle))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     meta("clock", session.t(L14Copy.appliedOn) + " " + session.t(invoice.created))
                     meta("doc.text", session.t(invoice.issuer) + " · " + session.ordersLong(invoice.orders.count))
                 }
@@ -100,30 +118,47 @@ struct L14InvoiceList: View {
             }
             .buttonStyle(L14Press())
 
-            HStack(alignment: .center, spacing: CheinRadius.xs) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                    amountButton(invoice, open: open)
+                    cardActions(invoice, open: open)
+                }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Text(session.t(L14Copy.invoiceAmountColon))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(L14Money.trim(invoice.total))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
-                Spacer(minLength: CheinRadius.xs)
-                if invoice.status == "SUBMITTED" {
-                    L14MiniButton(title: session.t(L14Copy.withdrawRequest), danger: true) {
-                        session.dialog = .withdrawInvoice(invoice.id)
-                    }
-                }
-                L14MiniButton(title: session.t(L14Copy.viewDetails)) {
-                    session.go("invoice-detail", invoiceID: invoice.id)
+                    amountButton(invoice, open: open)
+                    cardActions(invoice, open: open)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func amountButton(_ invoice: L14Invoice, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            (Text(session.t(L14Copy.invoiceAmountColon))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+            + Text(L14Money.trim(invoice.total))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L14Press())
+    }
+
+    private func cardActions(_ invoice: L14Invoice, open: @escaping () -> Void) -> some View {
+        HStack(spacing: CheinRadius.xs) {
+            if invoice.status == "SUBMITTED" {
+                L14MiniButton(title: session.t(L14Copy.withdrawRequest)) {
+                    session.ask(.withdrawInvoice(invoice.id))
+                }
+            }
+            L14MiniButton(title: session.t(L14Copy.viewDetails), action: open)
+        }
     }
 
     private func meta(_ system: String, _ text: String) -> some View {
@@ -133,9 +168,10 @@ struct L14InvoiceList: View {
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(CheinColor.textTertiary)
             Text(text)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -145,38 +181,47 @@ struct L14InvoiceApply: View {
 
     var body: some View {
         let state = session.route.state
-        L14Page(session: session) {
+        L14Page(session: session, showsLargeTitle: false) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInApply), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go("login") })
+                L14StateBox(system: "person", title: session.t(L14Copy.signInApply), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) })
+                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton(rows: 3)
+                L14Skeleton(blocks: [84, 200])
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.applyLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.setState("normal") })
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.applyLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
             case "success":
                 VStack(spacing: CheinSpace.side) {
                     L14Result(system: "checkmark", tone: .ok, title: session.t(L14Copy.submitted), message: session.successMessage())
                     VStack(spacing: CheinRadius.s) {
-                        CheinButton(session.t(L14Copy.viewRequest)) { session.go("invoice-detail", invoiceID: "i1") }
-                        CheinButton(session.t(L14Copy.backToInvoices), kind: .secondary) { session.go("invoice-list") }
+                        CheinButton(session.t(L14Copy.viewRequest)) { session.go(CheinLink.to("invoice-detail"), invoiceID: "i1") }
+                        CheinButton(session.t(L14Copy.backToInvoices), kind: .secondary) { session.go(CheinLink.to("invoice-list")) }
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
+            case "normal", "no-title", "empty", "submitting", "failed", "max", "unknown":
+                form(state)
             default:
                 form(state)
             }
         } footer: {
             if showsSubmit(state) {
                 L14Footer {
-                    L14PrimaryButton(
-                        title: session.t(L14Copy.submitRequest),
-                        busy: state == "submitting",
-                        enabled: session.applyBlock() == nil,
-                        missing: session.t(session.applyBlock() ?? L14Copy.pickOrders),
-                        action: { session.beginApplySubmit() }
-                    )
+                    VStack(spacing: CheinRadius.s) {
+                        L14PrimaryButton(
+                            title: session.t(L14Copy.submitRequest),
+                            busy: state == "submitting",
+                            enabled: session.applyBlock() == nil,
+                            missing: session.t(session.applyBlock() ?? L14Copy.pickOrders),
+                            action: { session.beginApplySubmit() }
+                        )
+                        HStack(alignment: .center, spacing: CheinRadius.s) {
+                            L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
+                            L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
                 }
             }
         }
@@ -192,21 +237,24 @@ struct L14InvoiceApply: View {
     @ViewBuilder
     private func form(_ state: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            L14SectionTitle(text: session.t(L14Copy.invoiceTitles))
+            L14SectionTitle(text: session.t(L14Copy.invoiceTitles), compact: true)
             if let title = session.activeTitle() {
                 L14Group {
                     Button { session.present(.pickTitle) } label: {
                         HStack(alignment: .center, spacing: CheinRadius.s) {
                             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                 Text(title.name(session.lang))
-                                    .font(.chein(.body, weight: .semibold))
+                                    .font(.chein(.body, weight: .medium))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(session.titleLine(title))
-                                    .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .font(.chein(.caption))
+                                    .foregroundStyle(CheinColor.textTertiary)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             Spacer(minLength: CheinRadius.xs)
                             Image(systemName: "chevron.right")
                                 .font(.chein(.footnote, weight: .semibold))
@@ -221,13 +269,13 @@ struct L14InvoiceApply: View {
                 }
             } else {
                 L14Banner(title: session.t(L14Copy.noTitles), actionTitle: session.t(L14Copy.addTitleShort)) {
-                    session.go("invoice-title-edit")
+                    session.go(CheinLink.to("invoice-title-edit"))
                 }
                 .padding(.top, CheinRadius.xs)
             }
 
             if state == "empty" {
-                L14StateBox(system: "tray", title: session.t(L14Copy.noEligible), detail: session.t(L14Copy.noEligibleDetail))
+                L14StateBox(system: "tray", title: session.t(L14Copy.noEligible), detail: session.t(L14Copy.noEligibleDetail), framed: true)
                     .padding(.top, CheinSpace.side)
             } else {
                 ForEach(L14Fixture.applyGroups) { group in
@@ -249,21 +297,15 @@ struct L14InvoiceApply: View {
 
     private func groupBlock(_ group: L14ApplyGroup) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                Text(group.blocked ? session.t(L14Copy.cannotApplyYet) : session.t(L14Copy.issuer) + " · " + session.t(group.name ?? L14Copy.issuer))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
-                if !group.blocked, group.rows.count > 1 {
-                    Button { session.toggleGroup(group) } label: {
-                        Text(session.t(L14Copy.selectAllIssuer))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(L14Press())
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    groupHeading(group)
+                    Spacer(minLength: CheinRadius.xs)
+                    selectAll(group)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    groupHeading(group)
+                    selectAll(group)
                 }
             }
             .padding(.top, CheinSpace.titleToContent)
@@ -280,16 +322,18 @@ struct L14InvoiceApply: View {
                             Image(systemName: on ? "checkmark.circle.fill" : "circle")
                                 .font(.chein(.title3))
                                 .symbolRenderingMode(.monochrome)
-                                .foregroundStyle(group.blocked ? CheinColor.textTertiary : CheinColor.textPrimary)
+                                .foregroundStyle(on ? CheinColor.success : CheinColor.textTertiary)
                             Text(session.t(row.name))
                                 .font(.chein(.body))
-                                .foregroundStyle(group.blocked ? CheinColor.textTertiary : CheinColor.textPrimary)
+                                .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: CheinRadius.xs)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Text(L14Money.trim(row.amount))
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: true, vertical: true)
                         }
+                        .opacity(group.blocked ? 0.45 : 1)
                         .frame(minHeight: CheinSpace.rowHeight)
                         .padding(.horizontal, CheinSpace.side)
                         .contentShape(Rectangle())
@@ -301,6 +345,27 @@ struct L14InvoiceApply: View {
         }
     }
 
+    private func groupHeading(_ group: L14ApplyGroup) -> some View {
+        Text(group.blocked ? session.t(L14Copy.cannotApplyYet) : session.t(L14Copy.issuerGroup) + session.t(group.name ?? L14Copy.issuer))
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func selectAll(_ group: L14ApplyGroup) -> some View {
+        if !group.blocked, group.rows.count > 1 {
+            Button { session.toggleGroup(group) } label: {
+                Text(session.t(L14Copy.selectAllIssuer))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .buttonStyle(L14Press())
+        }
+    }
+
     private func banner(_ state: String) -> some View {
         switch state {
         case "max":
@@ -308,7 +373,7 @@ struct L14InvoiceApply: View {
         case "failed":
             L14Banner(title: session.t(L14Copy.notSubmitted), detail: session.t(L14Copy.orderChanged), actionTitle: session.t(L14Copy.chooseAgain), tone: .err) { session.resetApplySelection() }
         default:
-            L14Banner(title: session.t(L14Copy.applyUnconfirmed), detail: session.t(L14Copy.dontSubmitAgain), actionTitle: session.t(L14Copy.queryResult)) { session.confirmApply() }
+            L14Banner(title: session.t(L14Copy.applyUnconfirmed), detail: session.t(L14Copy.dontSubmitAgain), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "apply-query") { session.confirmApply() }
         }
     }
 }
@@ -321,15 +386,17 @@ struct L14InvoiceDetail: View {
         L14Page(session: session) {
             switch state {
             case "missing-param":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.missingInfo), detail: session.t(L14Copy.missingInfoDetail), primaryTitle: session.t(L14Copy.back), primaryAction: { session.back() })
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.missingInfo), detail: session.t(L14Copy.missingInfoDetail), primaryTitle: session.t(L14Copy.back), primaryAction: { session.back() }, framed: true)
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInInvoices), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go("login") })
+                L14StateBox(system: "person", title: session.t(L14Copy.signInInvoices), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) })
+                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton(rows: 3)
+                L14Skeleton(blocks: [70, 180, 120])
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.detailLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.setState("normal") })
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.detailLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+            case "normal", "issued", "rejected", "paused", "cancelled", "cancel-pending":
+                bodyContent(state)
             default:
                 bodyContent(state)
             }
@@ -348,7 +415,7 @@ struct L14InvoiceDetail: View {
                 .padding(.bottom, CheinRadius.s)
             L14SectionTitle(text: session.t(L14Copy.invoiceInfo))
             L14Group {
-                L14KV(key: session.t(L14Copy.invoiceTitles), value: title?.name(session.lang) ?? session.t(L14Copy.personalTitle)) { session.go("invoice-titles") }
+                L14KV(key: session.t(L14Copy.invoiceTitles), value: title?.name(session.lang) ?? session.t(L14Copy.personalTitle)) { session.go(CheinLink.to("invoice-titles")) }
                 L14KV(key: session.t(L14Copy.titleType), value: title?.kind == .company ? session.t(L14Copy.company) : session.t(L14Copy.personal))
                 if let masked = title?.masked {
                     L14KV(key: session.t(L14Copy.taxID), value: masked)
@@ -366,31 +433,43 @@ struct L14InvoiceDetail: View {
             L14SectionTitle(text: session.t(L14Copy.includedOrders))
             L14Group {
                 ForEach(Array(invoice.orders.enumerated()), id: \.offset) { _, order in
-                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount)) { session.go("order-detail") }
+                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount)) { session.go(CheinLink.to("order-detail")) }
                 }
                 L14KV(key: session.t(L14Copy.invoiceAmount), value: L14Money.trim(invoice.total), strong: true)
             }
             VStack(spacing: CheinRadius.s) {
                 if key == "issued" {
-                    CheinButton(session.t(L14Copy.downloadPDF)) { session.savePDF() }
-                    CheinButton(session.t(L14Copy.sendEmail), kind: .secondary) { session.present(.send) }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: CheinRadius.s) {
+                            pdfButton
+                            CheinButton(session.t(L14Copy.sendEmail), kind: .secondary) { session.present(.send) }
+                        }
+                        VStack(spacing: CheinRadius.s) {
+                            pdfButton
+                            CheinButton(session.t(L14Copy.sendEmail), kind: .secondary) { session.present(.send) }
+                        }
+                    }
                 }
                 if key == "ing", !pending {
                     L14DangerButton(title: session.t(L14Copy.withdrawRequest)) {
-                        session.dialog = .withdrawInvoice(invoice.id)
+                        session.ask(.withdrawInvoice(invoice.id))
                     }
                 }
                 if key == "rejected", !pending {
-                    CheinButton(session.t(L14Copy.reapply)) { session.go("invoice-apply") }
+                    CheinButton(session.t(L14Copy.reapply)) { session.go(CheinLink.to("invoice-apply")) }
                 }
                 if pending {
-                    CheinButton(session.t(L14Copy.refresh)) { session.refreshPending() }
+                    L14MarkButton(title: session.t(L14Copy.refresh), busy: session.busyKey == "refresh") { session.refreshPending() }
                 }
                 CheinButton(session.t(L14Copy.contactSupport), kind: .secondary) { session.present(.support) }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.sectionTop)
         }
+    }
+
+    private var pdfButton: some View {
+        L14MarkButton(title: session.t(L14Copy.downloadPDF), system: "doc.text") { session.savePDF() }
     }
 
     private func notice(key: String, pending: Bool, invoice: L14Invoice) -> some View {
@@ -438,7 +517,7 @@ struct L14InvoiceDetail: View {
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: CheinRadius.xs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 L14Pill(text: pill, tone: tone)
             }
             if let detail {
@@ -462,30 +541,17 @@ struct L14InvoiceTitles: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInTitles), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go("login") })
+                L14StateBox(system: "person", title: session.t(L14Copy.signInTitles), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) })
+                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton()
+                L14Skeleton(list: true)
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.setState("normal") })
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+            case "normal", "empty", "unknown":
+                titlesBody(state)
             default:
-                VStack(alignment: .leading, spacing: 0) {
-                    if state == "unknown" {
-                        L14Banner(title: session.t(L14Copy.saveUnconfirmed), detail: session.t(L14Copy.dontEditTitle), actionTitle: session.t(L14Copy.queryResult)) { session.confirmTitles() }
-                            .padding(.bottom, CheinSpace.side)
-                    }
-                    if state == "empty" || session.titles.isEmpty {
-                        L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: session.t(L14Copy.noTitlesDetail))
-                    } else {
-                        L14Group {
-                            ForEach(session.titles) { title in
-                                row(title)
-                            }
-                        }
-                        L14FootNote(text: session.t(L14Copy.defaultFoot))
-                    }
-                }
+                titlesBody(state)
             }
         } footer: {
             if state == "normal" || state == "empty" || state == "unknown" || session.titles.isEmpty && state != "loading" && state != "error" && state != "signed-out" && state != "unavailable" {
@@ -494,34 +560,57 @@ struct L14InvoiceTitles: View {
                         session.t(L14Copy.addTitle),
                         enabled: state != "unknown",
                         disabledReason: state == "unknown" ? session.t(L14Copy.dontEditTitle) : nil
-                    ) { session.go("invoice-title-edit") }
+                    ) { session.go(CheinLink.to("invoice-title-edit")) }
                 }
+            }
+        }
+    }
+
+    private func titlesBody(_ state: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if state == "unknown" {
+                L14Banner(title: session.t(L14Copy.saveUnconfirmed), detail: session.t(L14Copy.dontEditTitle), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "titles-query") { session.confirmTitles() }
+                    .padding(.bottom, CheinSpace.side)
+            }
+            if state == "empty" || session.titles.isEmpty {
+                L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: session.t(L14Copy.noTitlesDetail), framed: true)
+            } else {
+                L14Group {
+                    ForEach(session.titles) { title in
+                        row(title)
+                            .transition(.move(edge: .leading).combined(with: .opacity))
+                    }
+                }
+                .animation(CheinMotion.push, value: session.titles.map(\.id))
+                L14FootNote(text: session.t(L14Copy.defaultFoot), faint: true)
             }
         }
     }
 
     private func row(_ title: L14Title) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.xs) {
-            Button { session.go("invoice-title-edit", state: "edit", titleID: title.id) } label: {
+            Button { session.go(CheinLink.to("invoice-title-edit"), state: "edit", titleID: title.id) } label: {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title.name(session.lang))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(session.titleLine(title))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L14Press())
             L14MiniButton(title: session.t(L14Copy.edit)) {
-                session.go("invoice-title-edit", state: "edit", titleID: title.id)
+                session.go(CheinLink.to("invoice-title-edit"), state: "edit", titleID: title.id)
             }
-            L14IconButton(system: "xmark", label: L14Copy.deleteNamed(title.name(session.lang), lang: session.lang)) {
-                session.dialog = .deleteTitle(title.id)
+            L14IconButton(system: "xmark", label: L14Copy.deleteNamed(title.name(session.lang), lang: session.lang), tint: CheinColor.textTertiary) {
+                session.ask(.deleteTitle(title.id))
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -541,28 +630,34 @@ struct L14InvoiceTitleEdit: View {
         L14Page(session: session) {
             switch state {
             case "signed-out":
-                L14StateBox(system: "person", title: session.t(L14Copy.signInTitles), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go("login") })
+                L14StateBox(system: "person", title: session.t(L14Copy.signInTitles), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
             case "unavailable":
-                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) })
+                L14StateBox(system: "lock", title: session.t(L14Copy.invoicesClosed), detail: session.t(L14Copy.invoicesClosedDetail), secondaryTitle: session.t(L14Copy.contactSupport), secondaryAction: { session.present(.support) }, framed: true)
             case "loading":
-                L14Skeleton(rows: 3)
+                L14Skeleton(blocks: [60, 60, 60])
             case "error":
-                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.setState("normal") })
+                L14StateBox(system: "exclamationmark.triangle", title: session.t(L14Copy.titlesLoadFailed), detail: session.t(L14Copy.invoicesLoadDetail), primaryTitle: session.t(L14Copy.retry), primaryAction: { session.retryPage() }, framed: true, busy: session.busyKey == "retry")
+            case "normal", "edit", "submitting", "failed", "unknown":
+                form(state)
             default:
                 form(state)
             }
         } footer: {
             if showsSave(state) {
                 L14Footer {
-                    L14PrimaryButton(
-                        title: session.t(L14Copy.save),
-                        busy: state == "submitting",
-                        enabled: missing == nil,
-                        missing: session.t(missing ?? L14Copy.needName),
-                        action: {
-                            session.beginTitleSave(name: name, tax: tax, company: company, isDefault: isDefault, missing: missing)
-                        }
-                    )
+                    VStack(spacing: CheinRadius.s) {
+                        L14PrimaryButton(
+                            title: session.t(L14Copy.save),
+                            busy: state == "submitting",
+                            enabled: missing == nil,
+                            missing: session.t(missing ?? L14Copy.needName),
+                            action: {
+                                session.beginTitleSave(name: name, tax: tax, company: company, isDefault: isDefault, missing: missing)
+                            }
+                        )
+                        L14DevButton(title: session.t(L14Copy.simSaveFailed)) { session.setState("failed") }
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }
         }
@@ -585,7 +680,7 @@ struct L14InvoiceTitleEdit: View {
 
     private var taxOK: Bool {
         if !company { return true }
-        if session.editingTitle, tax.isEmpty { return true }
+        if session.route.state == "edit", tax.isEmpty { return true }
         let value = tax.uppercased()
         let charsOK = value.allSatisfy { $0.isNumber || ($0.isASCII && $0.isLetter) }
         return charsOK && (value.count == 15 || value.count == 18 || value.count == 20)
@@ -596,10 +691,11 @@ struct L14InvoiceTitleEdit: View {
     private func form(_ state: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                (Text(session.t(L14Copy.titleType)).foregroundStyle(CheinColor.textSecondary) + Text(" *").foregroundStyle(CheinColor.destructive))
-                    .font(.chein(.subhead))
-                L14Chips(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1) { index in
-                    guard !locked else { return }
+                (Text(session.t(L14Copy.titleType)).foregroundStyle(CheinColor.textTertiary) + Text(" *").foregroundStyle(CheinColor.destructive))
+                    .font(.chein(.footnote, weight: .medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinRadius.xs)
+                L14Choice(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1, locked: session.route.state == "submitting") { index in
                     company = index == 0
                 }
             }
@@ -636,7 +732,7 @@ struct L14InvoiceTitleEdit: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .tint(CheinColor.textPrimary)
+                .tint(CheinColor.success)
                 .disabled(locked)
                 .frame(minHeight: CheinSpace.rowHeight)
                 .padding(.horizontal, CheinSpace.side)
@@ -644,7 +740,7 @@ struct L14InvoiceTitleEdit: View {
             .padding(.top, CheinSpace.side)
 
             if state == "unknown" {
-                L14Banner(title: session.t(L14Copy.saveResultUnconfirmed), detail: session.t(L14Copy.dontSaveAgain), actionTitle: session.t(L14Copy.queryResult)) { session.confirmEdit() }
+                L14Banner(title: session.t(L14Copy.saveResultUnconfirmed), detail: session.t(L14Copy.dontSaveAgain), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "edit-query") { session.confirmEdit() }
                     .padding(.top, CheinSpace.side)
             }
             if state == "failed" {
