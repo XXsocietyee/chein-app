@@ -128,8 +128,7 @@ struct L17InfoGuide: View {
 
     private func open(_ doc: L17Doc) {
         L17Handoff.docID = doc.id
-        session.docID = doc.id
-        session.go("info-detail")
+        session.go("info-detail", params: ["id": doc.id])
     }
 }
 
@@ -325,9 +324,9 @@ struct L17InfoDetail: View {
                 .padding(.top, L17Metric.section)
                 .padding(.bottom, L17Metric.stack)
             L17InfoDocGroup(docs: L17Data.docs.filter { $0.id != doc.id }, riseFrom: doc.blocks.count) { other in
+                // proto `push: 'info-detail', params: { id }`: a new page on the stack, this one stays put for swipe-back.
                 L17Handoff.docID = other.id
-                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.docID = other.id }
-                session.go("info-detail")
+                session.go("info-detail", params: ["id": other.id])
             }
             .padding(.horizontal, L17Metric.inset)
         }
@@ -342,9 +341,11 @@ struct L17InfoDetail: View {
                   index + 1 < blocks.count,
                   case .link(let link, let page) = blocks[index + 1] {
             Button(action: { session.go(page) }) {
+                // proto `<p>…领取 <a>城市印记</a>。</p>`: one sentence, the link inline, the full stop after it.
                 (Text(copy.text(lang)).foregroundStyle(CheinColor.textSecondary)
-                    + Text(" ")
-                    + Text(link.text(lang)).fontWeight(.semibold).underline().foregroundStyle(CheinColor.textPrimary))
+                    + Text(lang == .en ? " " : "")
+                    + Text(link.text(lang)).fontWeight(.semibold).underline().foregroundStyle(CheinColor.textPrimary)
+                    + Text(lang == .en ? "." : "。").foregroundStyle(CheinColor.textSecondary))
                     .font(.chein(.body))
                     .lineSpacing(L17Metric.tight)
                     .multilineTextAlignment(.leading)
