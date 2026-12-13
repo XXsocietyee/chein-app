@@ -223,7 +223,6 @@ struct L18MenuSheet: View {
     var title: CheinCopy?
     var items: [L18MenuItem]
     var onPick: (L18MenuItem) -> Void
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
@@ -235,7 +234,8 @@ struct L18MenuSheet: View {
                 L18Card {
                     ForEach(items) { item in
                         Button {
-                            dismiss()
+                            // Rendered inside the lane's own sheet stage (`l18Stage`), not a system sheet:
+                            // `dismiss()` here would pop the page itself. The caller closes the stage.
                             onPick(item)
                         } label: {
                             L18Label(

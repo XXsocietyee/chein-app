@@ -6,6 +6,8 @@ struct PublishTemplateScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l18PopAction) private var popAction
     @State private var live: String
     @State private var toast: CheinCopy?
     @State private var info = false
@@ -74,9 +76,7 @@ struct PublishTemplateScreen: View {
         .animation(CheinMotion.push, value: morph)
         .animation(CheinMotion.pop, value: toast?.zh)
         .animation(CheinMotion.pop, value: info)
-        .l18SwipeBack(enabled: !info) {
-            report(CheinCopy(zh: "已返回", en: "Went back"), route: nil)
-        }
+        .l18SwipeBack(enabled: !info) { leave() }
         .onChange(of: state) { _, new in
             live = new
             retrying = false
@@ -96,9 +96,7 @@ struct PublishTemplateScreen: View {
 
     private var nav: some View {
         HStack {
-            CheinBackButton {
-                report(CheinCopy(zh: "已返回", en: "Went back"), route: nil)
-            }
+            CheinBackButton { leave() }
             Spacer(minLength: CheinSpace.side)
             L18IconButton(system: "info.circle", label: CheinCopy(zh: "说明", en: "Description")) {
                 info = true
@@ -318,6 +316,12 @@ struct PublishTemplateScreen: View {
             try? await Task.sleep(nanoseconds: 500_000_000)
             morph = false
         }
+    }
+
+    /// Prototype default nav back: `P.nav.pop()`, no toast.
+    private func leave() {
+        opened = CheinLink.to("back")
+        l18Leave(popAction, dismiss)
     }
 
     private func report(_ copy: CheinCopy, route: String?) {

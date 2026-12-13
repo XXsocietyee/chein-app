@@ -9,6 +9,7 @@ struct PublishActivityScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.l18PopAction) private var popAction
     @State private var live: String
     @State private var name: String
     @State private var place: String
@@ -1540,7 +1541,7 @@ struct PublishActivityScreen: View {
     /// Leaving never toasts; the pop is the outcome.
     private func leave() {
         opened = CheinLink.to("back")
-        dismiss()
+        l18Leave(popAction, dismiss)
     }
 
     private func submit() {

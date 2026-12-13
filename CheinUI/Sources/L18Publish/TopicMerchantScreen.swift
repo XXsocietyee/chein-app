@@ -23,6 +23,7 @@ struct TopicMerchantInfoScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.l18PopAction) private var popAction
     @State private var live: String
     @State private var toast: L18TpmToastItem?
     @State private var opened: String?
@@ -1013,7 +1014,7 @@ struct TopicMerchantInfoScreen: View {
 
     private func goBack() {
         opened = "back"
-        dismiss()
+        l18Leave(popAction, dismiss)
     }
 
     private func report(_ copy: CheinCopy) { toast = L18TpmToastItem(copy: copy) }

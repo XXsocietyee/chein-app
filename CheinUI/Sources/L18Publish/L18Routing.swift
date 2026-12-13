@@ -19,6 +19,34 @@ struct L18Route: Identifiable, Equatable {
     }
 }
 
+/// How an L18 page leaves itself. A page pushed with `l18Push` gets the push's own pop here, so its
+/// back controls and in-page `data-back` buttons (map 编辑, pricing 返回 …) pop that push instead of
+/// the host's navigation; a page opened by the app (root or another lane) falls back to `dismiss`.
+struct L18PopAction {
+    let run: () -> Void
+}
+
+private struct L18PopKey: EnvironmentKey {
+    static var defaultValue: L18PopAction? { nil }
+}
+
+extension EnvironmentValues {
+    var l18PopAction: L18PopAction? {
+        get { self[L18PopKey.self] }
+        set { self[L18PopKey.self] = newValue }
+    }
+}
+
+/// `P.nav.pop()` for an L18 page: the enclosing `l18Push` when there is one, otherwise the host's dismiss.
+@MainActor
+func l18Leave(_ pop: L18PopAction?, _ dismiss: DismissAction) {
+    if let pop {
+        pop.run()
+    } else {
+        dismiss()
+    }
+}
+
 extension View {
     /// Pushes `route` over this screen the prototype way: slides in from the trailing edge with
     /// `CheinMotion.push`, the screen behind shifts left and dims, edge swipe (velocity-aware) or the
@@ -91,6 +119,7 @@ private struct L18RoutePage: View {
         ZStack(alignment: .topLeading) {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .environment(\.l18PopAction, L18PopAction(run: back))
             Button {
                 backs += 1
                 back()
