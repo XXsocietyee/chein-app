@@ -19,8 +19,8 @@ struct L02HomeFeed: View {
     @State private var citySheet = false
     @State private var splashStart = Date()
     @State private var recoID: String?
+    @State private var recoProgress: CGFloat = 0
     @State private var xmasID: String?
-    @State private var promoTaps = 0
     @State private var promoIn = false
     @State private var locateIn = false
     @State private var locating = false
@@ -42,8 +42,12 @@ struct L02HomeFeed: View {
                     }
                     .scrollTargetBehavior(L02HFSnap(page: geo.size.height, count: 6))
                     .refreshable { await pullRefresh() }
+                    // Each `.page` is the full 874-pt phone (status bar included): the copy sits at
+                    // 15.2 % / 29.1 % / 34 % of the whole screen, under the clear nav.
+                    .ignoresSafeArea(edges: .vertical)
                 }
             }
+            .ignoresSafeArea(edges: .vertical)
             if live != "splash" { nav }
             overlays
             if let address {
@@ -82,9 +86,15 @@ struct L02HomeFeed: View {
     }
 
     // MARK: - nav (zz-discover adds 扫一扫 before 搜索; bell carries the unread badge)
+    // Opened on its own, home-feed is a pushed page without the dock (feed.js comment), so it keeps the
+    // framework's back chevron on the left: plain white over the black 推荐主题 page (owner 12-11 review 5).
 
     private var nav: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
+            if session.stack.count > 1 {
+                CheinBackButton { session.pop() }
+                    .accessibilityLabel(Text(L02Copy.back.text(lang)))
+            }
             Spacer(minLength: 0)
             glassIcon("qrcode.viewfinder", CheinCopy(zh: "扫一扫", en: "Scan")) { session.open(CheinLink.to("scan-entry")) }
             glassIcon("magnifyingglass", L02Copy.search) { session.open(CheinLink.to("search")) }
@@ -103,6 +113,7 @@ struct L02HomeFeed: View {
                 }
             }
         }
+        .frame(minHeight: L02HFMetric.navBar)
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -128,7 +139,7 @@ struct L02HomeFeed: View {
             VStack {
                 Spacer()
                 L02HFErrBanner(text: L02Copy.offline.text(lang))
-                    .padding(.bottom, CheinSpace.rowHeight * 2)
+                    .padding(.bottom, CheinSpace.rowHeight * 1.5)
             }
             .transition(.opacity)
         default:
@@ -168,7 +179,6 @@ struct L02HomeFeed: View {
                 HStack {
                     Spacer()
                     Button {
-                        promoTaps += 1
                         withAnimation(CheinMotion.glass) { mode = "normal" }
                     } label: {
                         Text(CheinCopy(zh: "跳过", en: "Skip").text(lang))
@@ -179,7 +189,6 @@ struct L02HomeFeed: View {
                             .background(.ultraThinMaterial, in: Capsule())
                     }
                     .buttonStyle(L02PressStyle())
-                    .cheinHaptic(.light, trigger: promoTaps)
                     .accessibilityLabel(Text(CheinCopy(zh: "跳过开屏", en: "Skip splash screen").text(lang)))
                 }
                 .padding(.top, CheinSpace.cardGap * 0.75)
@@ -293,7 +302,8 @@ struct L02HomeFeed: View {
             }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.l))
-        .frame(maxWidth: CheinSpace.rowHeight * 5)
+        // `.promo .card{width:300px}`
+        .frame(maxWidth: CheinSpace.sectionTop * 10)
     }
 
     private var locate: some View {
@@ -313,7 +323,7 @@ struct L02HomeFeed: View {
                         ink: CheinColor.textPrimary,
                         fill: CheinColor.secondaryFill,
                         wide: true,
-                        haptic: .selection
+                        text: .footnote
                     ) {
                         guard !locating else { return }
                         withAnimation(CheinMotion.push) { mode = "normal" }
@@ -341,7 +351,7 @@ struct L02HomeFeed: View {
                 withAnimation(CheinMotion.pop) { locateIn = true }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.rowHeight + CheinSpace.titleToContent)
+            .padding(.top, L02HFMetric.navBar)
             Spacer()
         }
     }
@@ -509,14 +519,16 @@ struct L02HomeFeed: View {
             CheinColor.ground
             atTop(height, 0.152) { head(CheinCopy(zh: "推荐主题", en: "Featured themes"), "EDITOR'S PICKS") }
             if live == "empty" {
-                atTop(height, 0.152 + 0.2) {
+                // In-flow `padding-top:150px` + `.state-box` margin 40 24 (no stbox veil): box top at 190 pt.
+                atTop(height, L02HFMetric.emptyTop) {
                     L02HFStateCard(
                         symbol: "point.topleft.down.curvedto.point.bottomright.up",
                         title: CheinCopy(zh: "这个城市还没有推荐主题", en: "No recommended themes in this city yet").text(lang),
                         detail: CheinCopy(zh: "换个城市看看，或者去搜索", en: "Try another city, or search").text(lang),
-                        actionTitle: L02Copy.switchCity.text(lang)
+                        actionTitle: L02Copy.switchCity.text(lang),
+                        veil: false
                     ) { citySheet = true }
-                    .padding(.horizontal, L02HFMetric.gutter)
+                    .padding(.horizontal, L02HFMetric.boxMargin)
                 }
             } else {
                 atTop(height, 0.291) {
@@ -563,13 +575,24 @@ struct L02HomeFeed: View {
             .frame(maxHeight: .infinity)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: L02HFMetric.railGap) {
-                    ForEach(L02Topics.reco) { topic in
+                HStack(spacing: L02HFMetric.railGap) {
+                    ForEach(Array(L02Topics.reco.enumerated()), id: \.element.id) { index, topic in
                         Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
                             recoCard(topic)
                         }
                         .buttonStyle(L02PressStyle())
                         .containerRelativeFrame(.horizontal) { width, _ in width - L02HFMetric.gutter * 2 }
+                        .background {
+                            // The first card's position drives the progress thumb continuously (feed.js rail scroll listener).
+                            if index == 0 {
+                                GeometryReader { card in
+                                    Color.clear.preference(
+                                        key: L02HFRailKey.self,
+                                        value: L02HFRail(x: card.frame(in: .named(L02HFMetric.recoSpace)).minX, width: card.size.width)
+                                    )
+                                }
+                            }
+                        }
                         .id(topic.id)
                     }
                 }
@@ -578,6 +601,12 @@ struct L02HomeFeed: View {
             .contentMargins(.horizontal, L02HFMetric.gutter, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $recoID)
+            .coordinateSpace(.named(L02HFMetric.recoSpace))
+            .onPreferenceChange(L02HFRailKey.self) { rail in
+                let pitch = max(rail.width + L02HFMetric.railGap, 1)
+                let last = CGFloat(max(L02Topics.reco.count - 1, 0))
+                recoProgress = min(max((L02HFMetric.gutter - rail.x) / pitch, 0), last)
+            }
         }
     }
 
@@ -620,18 +649,17 @@ struct L02HomeFeed: View {
         .contentShape(CheinRadius.continuous(CheinRadius.card))
     }
 
+    /// `.bar`: a 1/n thumb translated by scrollLeft / max × (n − 1) widths — it follows the finger, not the snap.
     private var progress: some View {
         GeometryReader { geo in
             let count = CGFloat(max(L02Topics.reco.count, 1))
-            let index = CGFloat(L02Topics.reco.firstIndex(where: { $0.id == recoID }) ?? 0)
             let width = geo.size.width / count
             ZStack(alignment: .leading) {
                 Capsule().fill(CheinColor.primaryFill.opacity(0.2))
                 Capsule()
                     .fill(CheinColor.primaryFill)
                     .frame(width: width)
-                    .offset(x: width * index)
-                    .animation(CheinMotion.push, value: recoID)
+                    .offset(x: width * recoProgress)
             }
         }
         .frame(height: L02HFMetric.bar)
@@ -817,7 +845,7 @@ struct L02HomeFeed: View {
                 .lineSpacing(CheinRadius.xs * 0.75)
                 .foregroundStyle(CheinColor.textSecondary)
                 .l02Wrap()
-            L02HFBusyPill(title: button.text(lang), height: CheinSpace.cta, action: action)
+            L02HFBusyPill(title: button.text(lang), height: CheinSpace.cta, weight: .bold, inset: CheinSpace.sectionTop - 1, action: action)
                 .padding(.top, CheinSpace.side + 3)
                 .accessibilityLabel(Text(button.text(lang)))
         }
@@ -837,7 +865,10 @@ struct L02HomeFeed: View {
                     lead: nil,
                     body: CheinCopy(zh: "在一座城里挑几个地点，给每个地点配一个玩法——解谜、拍照打卡、问答、寻物，多个玩法串成一条路线，再写一段只属于那里的故事，就是你的城市主题。", en: "Pick a few places in a city and give each a game: puzzle, photo check-in, quiz, or hunt. String several games into a route, then write a story that belongs only there. That's your city theme."),
                     button: CheinCopy(zh: "去发布", en: "Post")
-                ) { session.open(CheinLink.to("publish")) }
+                ) {
+                    // `data-tab="publish"`: the 发布 tab's root page is the template library (proto P.roots).
+                    session.open(CheinLink.to("template"))
+                }
             }
             chevron(proxy, 5, height: height)
         }
@@ -885,7 +916,7 @@ struct L02HomeFeed: View {
     }
 
     private var xmasDots: some View {
-        HStack(spacing: CheinSpace.cardGap / 2) {
+        HStack(spacing: CheinRadius.xs * 0.625) {
             dot(on: xmasID == nil || xmasID == "intro")
             ForEach(L02XmasCities.all) { city in
                 dot(on: xmasID == city.id)
@@ -902,37 +933,58 @@ struct L02HomeFeed: View {
             .frame(width: on ? CheinSpace.cardGap : CheinRadius.xs * 0.75, height: CheinRadius.xs * 0.75)
     }
 
+    /// `.xc` intro card (black): a 360-pt Pac-Man strip on top, then `.ft` from top:360 with 12-pt top padding
+    /// over `linear-gradient(transparent, #000 45%)` — the copy hangs from the strip, it is not bottom-aligned.
     private var xmasIntro: some View {
-        ZStack(alignment: .bottomLeading) {
-            CheinColor.ground
-            VStack(spacing: 0) {
+        GeometryReader { geo in
+            let strip = min(L02HFMetric.pacStrip, geo.size.height * 0.7)
+            VStack(alignment: .leading, spacing: 0) {
                 L02HFPac()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Color.clear.frame(height: CheinSpace.rowHeight * 2.4)
-            }
-            xmasFooter {
-                Text(CheinCopy(zh: "选一座城，去找圣诞树", en: "Pick a city and go find Christmas trees").text(lang))
-                    .font(.chein(.title2, weight: .heavy))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .l02Wrap()
-                Text(CheinCopy(zh: "\(L02XmasCities.all.count) 座城、\(L02XmasCities.trees) 棵树，一路走一路收集。往左滑选城。", en: "\(L02XmasCities.all.count) cities, \(L02XmasCities.trees) trees, collect as you walk. Swipe left to pick a city.").text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.leading)
-                    .l02Wrap()
-                    .padding(.top, CheinRadius.xs * 0.75)
-                Text(CheinCopy(zh: "改编自狄更斯《圣诞颂歌》（1843）", en: "Adapted from Dickens' A Christmas Carol (1843)").text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.leading)
-                    .l02Wrap()
-                    .padding(.top, CheinRadius.xs)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: strip)
+                xmasIntroCopy
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0),
+                                .init(color: CheinColor.ground, location: 0.45)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
             }
         }
+        .background(CheinColor.ground)
         .frame(maxHeight: .infinity)
         .clipShape(CheinRadius.continuous(CheinRadius.card))
         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.side, y: CheinSpace.cardGap * 0.8)
+    }
+
+    private var xmasIntroCopy: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(CheinCopy(zh: "选一座城，去找圣诞树", en: "Pick a city and go find Christmas trees").text(lang))
+                .font(.chein(.title2, weight: .heavy))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.leading)
+                .l02Wrap()
+            Text(CheinCopy(zh: "\(L02XmasCities.all.count) 座城、\(L02XmasCities.trees) 棵树，一路走一路收集。往左滑选城。", en: "\(L02XmasCities.all.count) cities, \(L02XmasCities.trees) trees, collect as you walk. Swipe left to pick a city.").text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.leading)
+                .l02Wrap()
+                .padding(.top, CheinRadius.xs * 0.75)
+            Text(CheinCopy(zh: "改编自狄更斯《圣诞颂歌》（1843）", en: "Adapted from Dickens' A Christmas Carol (1843)").text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.leading)
+                .l02Wrap()
+                .padding(.top, CheinRadius.xs)
+        }
+        .padding(.horizontal, CheinSpace.side + 1)
+        .padding(.top, CheinSpace.cardGap * 0.75)
+        .padding(.bottom, CheinSpace.side + 1)
     }
 
     private func xmasFooter<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -989,7 +1041,9 @@ struct L02HomeFeed: View {
                 .padding(.top, CheinRadius.xs)
                 L02HFBusyPill(
                     title: CheinCopy(zh: "进入", en: "Enter").text(lang),
-                    ink: CheinColor.sealInk
+                    ink: CheinColor.sealInk,
+                    text: .subhead,
+                    weight: .heavy
                 ) { session.open(CheinLink.to("xmas-hunt"), params: ["city": city.id]) }
                 .padding(.top, CheinSpace.cardGap * 0.75)
                 .accessibilityLabel(Text(CheinCopy(zh: "进入\(city.name.zh)", en: "Enter \(city.name.en)").text(lang)))
@@ -1014,7 +1068,8 @@ struct L02HomeFeed: View {
         }
         .animation(CheinMotion.push, value: segment)
         .padding(.top, CheinSpace.side + 4)
-        .padding(.bottom, CheinSpace.rowHeight * 0.65)
+        // `.feed` 40-pt bottom padding, plus the home indicator now that the scroll runs full-bleed.
+        .padding(.bottom, CheinSpace.rowHeight * 0.65 + CheinSpace.sectionTop)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 9.7, alignment: .topLeading)
         .background(CheinColor.ground)
         .id(6)
@@ -1042,17 +1097,19 @@ struct L02HomeFeed: View {
                 title: CheinCopy(zh: "\(noun.zh)列表加载失败", en: kind == 0 ? "Couldn't load themes" : "Couldn't load events").text(lang),
                 detail: L02Copy.net.text(lang),
                 actionTitle: L02Copy.retry.text(lang),
-                busy: retrying
+                busy: retrying,
+                veil: false
             ) { retry() }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinSpace.sectionTop - 2)
+            .padding(.horizontal, L02HFMetric.boxMargin)
+            .padding(.vertical, L02HFMetric.boxGap)
         } else if live == "empty" {
             L02HFStateCard(
                 symbol: kind == 0 ? "point.topleft.down.curvedto.point.bottomright.up" : "calendar",
-                title: CheinCopy(zh: "暂时没有\(noun.zh)", en: kind == 0 ? "No themes right now" : "No events right now").text(lang)
+                title: CheinCopy(zh: "暂时没有\(noun.zh)", en: kind == 0 ? "No themes right now" : "No events right now").text(lang),
+                veil: false
             )
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinSpace.sectionTop - 2)
+            .padding(.horizontal, L02HFMetric.boxMargin)
+            .padding(.vertical, L02HFMetric.boxGap)
         } else {
             let cards = kind == 0 ? L02Feed.topics + extra : L02Feed.activities
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -1115,7 +1172,6 @@ struct L02HomeFeed: View {
                 moreFailed.remove(kind)
             }
             retryingMore.remove(kind)
-            settleTicks += 1
         }
     }
 
@@ -1238,6 +1294,13 @@ fileprivate enum L02HFTime {
 
 /// Prototype geometry (402 × 874 phone) expressed as fractions of the CheinDesign tokens.
 fileprivate enum L02HFMetric {
+    /// 52-pt nav row under the status bar (`.nav` 106 − 54).
+    static let navBar = CheinHit.minimum + CheinRadius.xs
+    /// `.state-box` margin: 40 pt above and below, 24 pt at the sides.
+    static let boxMargin = CheinSpace.titleToContent
+    static let boxGap = CheinSpace.sectionTop + 10
+    /// Empty 推荐主题 box top: (150 + 40) / 874.
+    static let emptyTop: CGFloat = 190.0 / 874.0
     /// 22-pt page gutter of `.head`, `.rail`, `.copy`.
     static let gutter = CheinSpace.side + CheinSpace.cardGap * 0.375
     /// 12-pt gap between rail cards.
@@ -1253,6 +1316,10 @@ fileprivate enum L02HFMetric {
     /// Nearby card: 219 × 307 on a 402-pt phone.
     static let eventShare: CGFloat = 219.0 / 402.0
     static let eventAspect: CGFloat = 219.0 / 307.0
+    /// Coordinate space of the 推荐主题 rail.
+    static let recoSpace = "l02hf.reco"
+    /// Pac-Man strip on the intro card (`.pac` height 360).
+    static let pacStrip = CheinSpace.rowHeight * 5.8
     /// Christmas cards: 309 of 402.
     static let xmasShare: CGFloat = 309.0 / 402.0
 }
@@ -1277,7 +1344,22 @@ fileprivate struct L02HFSnap: ScrollTargetBehavior {
 
 // MARK: - pieces
 
-/// `P.ui.seg(['主题','活动'], 0, 'hfeed')` — fill tabs with a 36-pt thumb that slides between items.
+/// First 推荐主题 card's leading edge in the rail and its width.
+fileprivate struct L02HFRail: Equatable {
+    var x: CGFloat = 0
+    var width: CGFloat = 1
+}
+
+fileprivate struct L02HFRailKey: PreferenceKey {
+    static let defaultValue = L02HFRail()
+    static func reduce(value: inout L02HFRail, nextValue: () -> L02HFRail) {
+        value = nextValue()
+    }
+}
+
+/// `P.ui.seg(['主题','活动'], 0, 'hfeed')` → `.cyt-fill`: a 44-pt row of equal-width 15-pt tabs over a 1-pt
+/// rule; the 36 × 3 thumb sits on that rule (`bottom:-1px`) and slides with the overshooting
+/// `cubic-bezier(.3,1.35,.5,1)` (CheinMotion.pop). Tabs speak the selection haptic (P.haptic on `[role=tab]`).
 fileprivate struct L02HFTabs: View {
     let titles: [String]
     @Binding var selection: Int
@@ -1285,12 +1367,12 @@ fileprivate struct L02HFTabs: View {
     @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
-                    tab(index, title)
-                }
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                tab(index, title)
             }
+        }
+        .background(alignment: .bottom) {
             Rectangle()
                 .fill(CheinColor.secondaryFill)
                 .frame(height: 1)
@@ -1305,32 +1387,32 @@ fileprivate struct L02HFTabs: View {
         return Button {
             guard !on else { return }
             taps += 1
-            withAnimation(CheinMotion.push) { selection = index }
+            withAnimation(CheinMotion.pop) { selection = index }
         } label: {
-            VStack(spacing: CheinRadius.xs * 0.75) {
-                Text(title)
-                    .font(.chein(.body, weight: on ? .bold : .semibold))
-                    .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
-                    .l02Wrap()
-                    .multilineTextAlignment(.center)
-                ZStack {
+            Text(title)
+                .font(.chein(.subhead, weight: on ? .bold : .semibold))
+                .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .overlay(alignment: .bottom) {
                     if on {
                         Capsule()
-                            .fill(CheinColor.primaryFill)
+                            .fill(CheinColor.textPrimary)
+                            .frame(width: CheinSpace.titleToContent * 1.5, height: L02HFMetric.bar)
                             .matchedGeometryEffect(id: "thumb", in: thumb)
+                            .offset(y: 1)
                     }
                 }
-                .frame(width: CheinSpace.titleToContent * 1.5, height: L02HFMetric.bar)
-            }
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle())
         .accessibilityAddTraits(on ? [.isSelected] : [])
     }
 }
 
-/// Pill button: white primary by default, auto width (proto `.wbtn`, `.xbtn`, `.btn`), optional busy spinner.
+/// `.btn` / `.wbtn` / `.xbtn` carry no tap haptic in the prototype (P.haptic only fires for tabs, likes,
+/// danger buttons and the success at the end of a busy action), so `haptic` is opt-in.
+/// While busy the label gives way to the spinner, as `.btn.busy` does.
 fileprivate struct L02HFBusyPill: View {
     let title: String
     var ink: Color = CheinColor.primaryText
@@ -1338,7 +1420,10 @@ fileprivate struct L02HFBusyPill: View {
     var wide = false
     var busy = false
     var height: CGFloat = CheinHit.minimum
-    var haptic: CheinHaptic = .medium
+    var text: CheinTextStyle = .body
+    var weight: Font.Weight = .semibold
+    var inset: CGFloat = CheinSpace.titleToContent + 1
+    var haptic: CheinHaptic?
     let action: () -> Void
     @State private var taps = 0
 
@@ -1348,10 +1433,11 @@ fileprivate struct L02HFBusyPill: View {
             taps += 1
             action()
         } label: {
-            HStack(spacing: CheinRadius.xs * 0.75) {
+            ZStack {
                 Text(title)
-                    .font(.chein(height > CheinHit.minimum ? .body : .subhead, weight: .bold))
+                    .font(.chein(text, weight: weight))
                     .lineLimit(1)
+                    .opacity(busy ? 0 : 1)
                 if busy {
                     ProgressView()
                         .controlSize(.small)
@@ -1359,14 +1445,29 @@ fileprivate struct L02HFBusyPill: View {
                 }
             }
             .foregroundStyle(ink)
-            .padding(.horizontal, height > CheinHit.minimum ? CheinSpace.sectionTop - 1 : CheinSpace.titleToContent + 1)
+            .padding(.horizontal, inset)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: height)
             .background(fill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(L02PressStyle())
-        .cheinHaptic(haptic, trigger: taps)
+        .modifier(L02HFTapHaptic(haptic: haptic, taps: taps))
         .animation(CheinMotion.glass, value: busy)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+fileprivate struct L02HFTapHaptic: ViewModifier {
+    let haptic: CheinHaptic?
+    let taps: Int
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let haptic {
+            content.cheinHaptic(haptic, trigger: taps)
+        } else {
+            content
+        }
     }
 }
 
@@ -1377,10 +1478,12 @@ fileprivate struct L02HFStateCard: View {
     var detail: String?
     var actionTitle: String?
     var busy = false
+    /// `.home-search-stbox .state-box` adds a 35 % black veil; the plain `.state-box` has none.
+    var veil = true
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap * 0.875) {
+        VStack(spacing: CheinSpace.cardGap * 0.625) {
             Image(systemName: symbol)
                 .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -1400,14 +1503,15 @@ fileprivate struct L02HFStateCard: View {
                     .l02Wrap()
             }
             if let actionTitle, let action {
-                L02HFBusyPill(title: actionTitle, busy: busy, action: action)
-                    .padding(.top, CheinSpace.cardGap * 0.6)
+                // `.state-box .btn`: 44 pt, 0 22 padding, 17-pt semibold; busy retry ends on the success haptic.
+                L02HFBusyPill(title: actionTitle, busy: busy, inset: L02HFMetric.gutter, action: action)
+                    .padding(.top, CheinSpace.cardGap * 0.625)
             }
         }
-        .padding(.vertical, CheinSpace.sectionTop + 2)
-        .padding(.horizontal, L02HFMetric.gutter)
+        .padding(.vertical, CheinSpace.sectionTop + 6)
+        .padding(.horizontal, CheinSpace.side + 4)
         .frame(maxWidth: .infinity)
-        .background(CheinColor.ground.opacity(0.35), in: CheinRadius.continuous(CheinRadius.card))
+        .background(veil ? CheinColor.ground.opacity(0.35) : Color.clear, in: CheinRadius.continuous(CheinRadius.card))
         .overlay {
             CheinRadius.continuous(CheinRadius.card)
                 .strokeBorder(CheinColor.secondaryFill, lineWidth: 1)
@@ -1421,7 +1525,6 @@ fileprivate struct L02HFErrBanner: View {
     var actionTitle: String?
     var busy = false
     var action: (() -> Void)?
-    @State private var taps = 0
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinRadius.xs) {
@@ -1435,7 +1538,6 @@ fileprivate struct L02HFErrBanner: View {
             if let actionTitle, let action {
                 Button {
                     guard !busy else { return }
-                    taps += 1
                     action()
                 } label: {
                     ZStack {
@@ -1452,10 +1554,9 @@ fileprivate struct L02HFErrBanner: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L02PressStyle())
-                .cheinHaptic(.selection, trigger: taps)
             }
         }
-        .foregroundStyle(CheinColor.sealInk)
+        .foregroundStyle(CheinColor.destructive)
         .padding(.horizontal, CheinSpace.cardGap * 0.875)
         .padding(.vertical, actionTitle == nil ? CheinSpace.cardGap * 0.75 : 0)
         .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
@@ -1543,7 +1644,8 @@ fileprivate struct L02HFPac: View {
                 let step = Int(now / (L02HFTime.beat * 0.84)) % 11
                 let open = Int(now / (L02HFTime.beat * 0.35)) % 2 == 0
                 let pitch = size.width * 30 / 309
-                let mid = size.height / 2
+                // dots at top:180 (8-pt) of the 360-pt strip, Pac-Man at top:172 (26-pt): centre ≈ 184
+                let mid = size.height * 0.51
                 for index in 0..<9 where index >= step {
                     let big = index % 4 == 3
                     let side = big ? CheinSpace.cardGap : CheinRadius.xs
