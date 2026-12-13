@@ -125,19 +125,21 @@ struct L08Scaffold<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if showsTitle || forceBack || !isRoot || CheinRoute.hasExit {
-                    HStack(alignment: .center, spacing: CheinSpace.side) {
-                        if forceBack || !isRoot || CheinRoute.hasExit {
-                            CheinBackButton {
-                                session.back(fromForm: formLeave)
-                            }
-                        }
-                        if showsTitle {
-                            L08Text(copy: title, style: .largeTitle, weight: .bold)
+                // Prototype nav: bare chevron on its own row, large title on the next row (A.pageTitle).
+                if forceBack || !isRoot || CheinRoute.hasExit {
+                    HStack(spacing: 0) {
+                        CheinBackButton {
+                            session.back(fromForm: formLeave)
                         }
                         Spacer(minLength: CheinSpace.side)
                     }
-                    .padding(.horizontal, showsTitle ? CheinSpace.side : 0)
+                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.horizontal, CheinRadius.xs)
+                }
+                if showsTitle {
+                    L08Text(copy: title, style: .largeTitle, weight: .bold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
                 }
                 content
             }
