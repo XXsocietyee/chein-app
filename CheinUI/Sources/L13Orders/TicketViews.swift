@@ -14,6 +14,31 @@ enum L13PresentMetrics {
     static let code: CGFloat = 210
     static let ring: CGFloat = 84
     static let hole: CGFloat = 18
+    static let swipe: CGFloat = 60
+    static let landMargin: CGFloat = 40
+    static let startWidth: CGFloat = 247
+    static let reflectGap: CGFloat = 6
+    static let goBadge: CGFloat = 33
+    static let toolHeight: CGFloat = 60
+}
+
+enum L13TicketPaint {
+    static func badge(_ id: String) -> Color {
+        switch id {
+        case "w2":
+            Color(red: 124 / 255, green: 240 / 255, blue: 160 / 255)
+        case "w5":
+            Color(red: 90 / 255, green: 169 / 255, blue: 255 / 255)
+        case "w1", "w7":
+            Color(red: 232 / 255, green: 184 / 255, blue: 107 / 255)
+        default:
+            Color(red: 232 / 255, green: 198 / 255, blue: 106 / 255)
+        }
+    }
+
+    /// Prototype refresh link `#0a64d6`. CheinDesign accent is `#0A84FF`.
+    static let refreshLink = Color(red: 10 / 255, green: 100 / 255, blue: 214 / 255)
+    static let launchFill = Color(red: 232 / 255, green: 232 / 255, blue: 232 / 255)
 }
 
 struct L13Flow: Layout {
@@ -106,7 +131,7 @@ struct L13ScanBand: View {
             .offset(y: reduceMotion ? 0 : (down ? max(0, geo.size.height - 2) : 0))
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) {
                     down = true
                 }
             }
@@ -121,6 +146,8 @@ struct L13ErrBanner: View {
     var actionTitle: CheinCopy?
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
+    @State private var busy = false
+    @State private var taps = 0
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
@@ -131,19 +158,82 @@ struct L13ErrBanner: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
-                Button(action: action) {
-                    Text(actionTitle.text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum)
+                Button {
+                    guard !busy else { return }
+                    taps += 1
+                    busy = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        busy = false
+                        action()
+                    }
+                } label: {
+                    HStack(spacing: CheinRadius.xs) {
+                        Text(actionTitle.text(lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if busy {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
+                .disabled(busy)
+                .cheinHaptic(.light, trigger: taps)
             }
         }
         .foregroundStyle(CheinColor.destructive)
         .padding(CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+    }
+}
+
+/// Status block whose action waits out the prototype `busy` spinner, then runs.
+struct L13BusyStatus: View {
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var symbol: String = "exclamationmark.triangle"
+    var actionTitle: CheinCopy
+    var waits = true
+    var kind: CheinButton.Kind = .primary
+    var then: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var busy = false
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: symbol)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+            L13Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+            if let detail {
+                L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            }
+            CheinButton(actionTitle.text(lang), kind: kind, enabled: !busy, haptic: .light) {
+                guard !busy else { return }
+                if waits {
+                    busy = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        busy = false
+                        then()
+                    }
+                } else {
+                    then()
+                }
+            }
+            if busy {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -159,12 +249,21 @@ struct L13PresentTools: View {
         HStack(alignment: .top, spacing: CheinSpace.side) {
             tool(L13Copy.brighten, "sun.max", bright, onBright)
             tool(L13Copy.landscape, "rotate.right", land, onLand)
-            tool(L13Copy.wallet, "wallet.pass", false, onWallet)
+            tool(
+                L13Copy.wallet,
+                "wallet.pass",
+                false,
+                onWallet,
+                hint: CheinCopy(
+                    zh: "翻看入场后的票面。外滩夜行入场票，12月12日 19:30，老码头，标准票，座位 A2。已入场，19:31，入口 A",
+                    en: "Flip to the ticket after entry. Bund Night Walk ticket, Dec 12, 19:30, Old Dock, standard ticket, seat A2. Checked in, 19:31, entrance A"
+                )
+            )
         }
     }
 
-    private func tool(_ title: CheinCopy, _ symbol: String, _ on: Bool, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
+    private func tool(_ title: CheinCopy, _ symbol: String, _ on: Bool, _ run: @escaping () -> Void, hint: CheinCopy? = nil) -> some View {
+        let button = Button(action: run) {
             VStack(spacing: CheinRadius.xs) {
                 Image(systemName: symbol)
                     .font(.chein(.body))
@@ -174,13 +273,21 @@ struct L13PresentTools: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            .frame(maxWidth: .infinity, minHeight: L13PresentMetrics.toolHeight)
             .padding(.vertical, CheinRadius.xs)
             .padding(.horizontal, CheinRadius.s)
             .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .buttonStyle(L13PressStyle())
+        .animation(CheinMotion.glass, value: on)
+        .accessibilityAddTraits(on ? .isSelected : AccessibilityTraits())
+        return Group {
+            if let hint {
+                button.accessibilityHint(Text(hint.text(lang)))
+            } else {
+                button
+            }
+        }
     }
 }
 
@@ -197,6 +304,9 @@ struct L13TicketWalletView: View {
     @State private var drag: CGFloat = 0
     @State private var swiping = false
     @State private var launching = false
+    @State private var lit = false
+    @State private var launchHaptic = 0
+    @State private var covers: [L13Cover] = []
 
     init(state: String) {
         self.state = state
@@ -224,8 +334,9 @@ struct L13TicketWalletView: View {
 
     private var showsDeck: Bool {
         switch live {
+        case "normal", "flipped", "qr-error", "locked": true
         case "loading", "empty", "error", "signed-out", "focus-missing": false
-        default: true
+        default: false
         }
     }
 
@@ -253,7 +364,21 @@ struct L13TicketWalletView: View {
             }
             burst
         }
-        .modifier(L13Chrome(title: L13Copy.tickets, showsHeading: false, clear: true, trailing: .ticketWalletMenu))
+        .modifier(L13Chrome(title: L13Copy.tickets, showsHeading: false, clear: true, trailing: nil))
+        .modifier(L13EdgeBack(blocked: !covers.isEmpty))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { covers.append(L13Cover(body: .walletMenu)) } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+                .buttonStyle(L13PressStyle())
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(L13Copy.more.text(lang)))
+            }
+        }
+        .overlay { L13CoverHost(stack: $covers) }
         .safeAreaInset(edge: .bottom) {
             if showsDeck {
                 startButton
@@ -267,7 +392,7 @@ struct L13TicketWalletView: View {
 
     private var atmosphere: some View {
         ZStack {
-            L13ToneColor.ink(current.tone)
+            L13TicketPaint.badge(current.id)
                 .opacity(0.55)
                 .blur(radius: 70)
                 .scaleEffect(1.4)
@@ -289,8 +414,8 @@ struct L13TicketWalletView: View {
     private var burst: some View {
         Circle()
             .fill(CheinColor.ground)
-            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-            .scaleEffect(launching ? 80 : 0.01)
+            .frame(width: 32, height: 32)
+            .scaleEffect(launching ? 60 : 0.01)
             .opacity(launching ? 1 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, CheinSpace.rowHeight)
@@ -314,22 +439,22 @@ struct L13TicketWalletView: View {
             .padding(.top, CheinSpace.sectionTop)
             .padding(.horizontal, CheinSpace.side)
         case "error":
-            L13StatusBlock(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+            L13BusyStatus(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, actionTitle: L13Copy.retry) {
                 live = "normal"
-                session.pulse(.light)
+                session.pulse(.success)
             }
         case "focus-missing":
-            L13StatusBlock(title: L13Copy.focusMissing, detail: L13Copy.focusMissingDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+            L13BusyStatus(title: L13Copy.focusMissing, detail: L13Copy.focusMissingDetail, actionTitle: L13Copy.retry) {
                 live = "normal"
-                session.pulse(.light)
+                session.pulse(.success)
             }
         case "signed-out":
-            L13StatusBlock(title: L13Copy.walletLogin, detail: L13Copy.walletLoginDetail, symbol: "person", actionTitle: L13Copy.logIn) {
-                session.go("login")
+            L13BusyStatus(title: L13Copy.walletLogin, detail: L13Copy.walletLoginDetail, symbol: "person", actionTitle: L13Copy.logIn, waits: false) {
+                session.go(CheinLink.to("login"))
             }
         case "empty":
-            L13StatusBlock(title: L13Copy.noTickets, detail: L13Copy.noTicketsDetail, symbol: "ticket", actionTitle: L13Copy.explore) {
-                session.go("activity-list")
+            L13BusyStatus(title: L13Copy.noTickets, detail: L13Copy.noTicketsDetail, symbol: "ticket", actionTitle: L13Copy.explore, waits: false) {
+                session.go(CheinLink.to("activity-list"))
             }
         default:
             EmptyView()
@@ -340,7 +465,7 @@ struct L13TicketWalletView: View {
         ZStack {
             if let team = current.team, !flipped {
                 Button {
-                    session.go("team-detail")
+                    session.go(CheinLink.to("team-detail"))
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
                         Text(L13Copy.myTeam.text(lang))
@@ -363,12 +488,13 @@ struct L13TicketWalletView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.vertical, CheinRadius.xs)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(CheinColor.surface.opacity(0.72), in: Capsule())
+                .animation(CheinMotion.glass, value: current.id)
                     .overlay {
                         Capsule().stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "打开我的队伍", en: "Open my team").text(lang)))
             }
         }
@@ -395,7 +521,7 @@ struct L13TicketWalletView: View {
                 }
                 .frame(height: cardH)
                 .scaleEffect(launching ? 1.18 : 1)
-                .offset(y: launching ? -CheinSpace.side : 0)
+                .offset(y: launching ? -20 : 0)
                 .opacity(launching ? 0 : 1)
                 .animation(CheinMotion.push, value: launching)
                 .simultaneousGesture(swipe)
@@ -409,6 +535,10 @@ struct L13TicketWalletView: View {
                     return .handled
                 }
                 .onKeyPress(.space) {
+                    flip()
+                    return .handled
+                }
+                .onKeyPress(.return) {
                     flip()
                     return .handled
                 }
@@ -470,7 +600,7 @@ struct L13TicketWalletView: View {
         )
         .scaleEffect(offset == 0 ? 1 : (abs(offset) == 1 ? 0.86 : 0.8))
         .offset(x: CGFloat(offset) * (size.width + L13PresentMetrics.neighborGap) + (abs(offset) <= 1 ? drag : 0))
-        .brightness(offset == 0 ? 0 : -0.28)
+        .brightness(offset == 0 ? 0 : -0.45)
         .opacity(hidden ? 0 : 1)
         .zIndex(isCurrent ? 2 : 1)
         .allowsHitTesting(!hidden && !launching)
@@ -481,7 +611,25 @@ struct L13TicketWalletView: View {
         .animation(CheinMotion.push, value: index)
         .animation(CheinMotion.pop, value: flipped)
         return Group {
-            if isCurrent {
+            if isCurrent && !flipped {
+                face.background(alignment: .bottom) {
+                    face
+                        .scaleEffect(x: 1, y: -1, anchor: .bottom)
+                        .offset(y: L13PresentMetrics.reflectGap)
+                        .mask(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.7),
+                                    .init(color: CheinColor.textPrimary.opacity(0.14), location: 1)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            } else if isCurrent {
                 face
             } else {
                 face
@@ -506,7 +654,7 @@ struct L13TicketWalletView: View {
                 let dx = value.translation.width
                 let horizontal = abs(dx) > abs(value.translation.height)
                 let next = index + (dx < 0 ? 1 : -1)
-                let commit = swiping && !flipped && horizontal && abs(dx) > CheinSpace.rowHeight && next >= 0 && next < tickets.count
+                let commit = swiping && !flipped && horizontal && abs(dx) > L13PresentMetrics.swipe && next >= 0 && next < tickets.count
                 if commit {
                     withAnimation(CheinMotion.push) {
                         drag = 0
@@ -535,15 +683,21 @@ struct L13TicketWalletView: View {
                 chevron: false,
                 access: CheinCopy(zh: "同行座位，1 个待领取", en: "Companion seats, 1 to claim")
             ) {
-                session.sheet = .companionSeats
+                covers.append(L13Cover(body: .seats))
                 session.pulse(.selection)
             }
             deckPill(L13Copy.inviteCompanion, symbol: "person.2", badge: nil, chevron: false, access: nil) {
-                session.sheet = .squadInvite
+                covers.append(L13Cover(body: .invite))
                 session.pulse(.selection)
             }
-            deckPill(L13Copy.byTheme, symbol: nil, badge: nil, chevron: true, access: nil) {
-                session.go("topic-tickets")
+            deckPill(
+                CheinCopy(zh: "按主题查看 ›", en: "Browse by theme ›"),
+                symbol: nil,
+                badge: nil,
+                chevron: false,
+                access: nil
+            ) {
+                session.go(CheinLink.to("topic-tickets"))
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -572,7 +726,7 @@ struct L13TicketWalletView: View {
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.primaryFill)
                         .frame(minWidth: 20, minHeight: 20)
-                        .background(CheinColor.destructive, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
+                        .background(CheinColor.sealInk, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
                 }
                 if chevron {
                     Image(systemName: "chevron.right")
@@ -587,7 +741,7 @@ struct L13TicketWalletView: View {
                 Capsule().stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L13PressStyle())
         .accessibilityLabel(Text((access ?? title).text(lang)))
     }
 
@@ -596,21 +750,34 @@ struct L13TicketWalletView: View {
         return Button(action: start) {
             ZStack {
                 Capsule()
-                    .fill(CheinColor.secondaryFill)
+                    .fill(L13TicketPaint.launchFill)
                     .scaleEffect(x: launching ? 1 : 0.001, y: 1, anchor: .leading)
-                Label(title.text(lang), systemImage: "play.fill")
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.sectionTop)
+                Capsule()
+                    .fill(CheinColor.textPrimary.opacity(0.9))
+                    .frame(width: 64)
+                    .rotationEffect(.degrees(-18))
+                    .offset(x: lit ? 300 : -90)
+                    .allowsHitTesting(false)
+                HStack(spacing: CheinRadius.xs) {
+                    Image(systemName: "play.fill")
+                        .font(.chein(.footnote, weight: .bold))
+                    Text(title.text(lang))
+                        .font(.chein(.body, weight: .bold))
+                        .tracking(2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(.horizontal, CheinSpace.side)
             }
-            .frame(minWidth: 247, maxWidth: 320, minHeight: CheinSpace.cta)
+            .frame(width: L13PresentMetrics.startWidth)
+            .frame(minHeight: CheinSpace.cta)
             .background(CheinColor.primaryFill, in: Capsule())
             .clipShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L13PressStyle())
         .opacity(showStart ? 1 : 0)
+        .offset(y: showStart ? 0 : 20)
         .allowsHitTesting(showStart && !launching)
         .accessibilityHidden(!showStart)
         .accessibilityLabel(Text(CheinCopy(
@@ -618,7 +785,11 @@ struct L13TicketWalletView: View {
             en: "\(title.en): \(current.title.en)"
         ).text(lang)))
         .frame(maxWidth: .infinity)
+        .onAppear {
+            withAnimation(CheinMotion.push) { lit = true }
+        }
         .animation(CheinMotion.push, value: launching)
+        .cheinHaptic(.medium, trigger: launchHaptic)
     }
 
     private func cardAccess(_ ticket: L13Ticket, offset: Int) -> String {
@@ -677,18 +848,18 @@ struct L13TicketWalletView: View {
 
     private func openCode(_ ticket: L13Ticket) {
         session.ticketID = ticket.id
-        session.go("ticket-detail")
+        session.go(CheinLink.to("ticket-detail"))
     }
 
     private func start() {
+        launchHaptic += 1
         if current.completed {
             session.orderID = current.orderID
-            session.go("order-detail", state: "done")
+            session.go(CheinLink.to("order-detail"), state: "done")
             return
         }
         guard !launching else { return }
         launching = true
-        session.pulse(.medium)
     }
 
     private func resolveCode() async {
@@ -705,7 +876,7 @@ struct L13TicketWalletView: View {
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         guard !Task.isCancelled, launching else { return }
         session.ticketID = current.id
-        session.go("play-session")
+        session.go(CheinLink.to("play-session"))
         launching = false
     }
 }
@@ -739,48 +910,58 @@ private struct L13TicketFace: View {
     }
 
     private var front: some View {
-        VStack(spacing: CheinRadius.xs) {
-            HStack {
-                Spacer(minLength: 0)
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            ZStack(alignment: .top) {
+                LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                cover
+                    .padding(.horizontal, w * 14.5 / L13PresentMetrics.deckWidth)
+                    .padding(.top, h * 154 / L13PresentMetrics.deckHeight)
+                    .padding(.bottom, h * 14.5 / L13PresentMetrics.deckHeight)
+                VStack(spacing: 0) {
+                    Text(ticket.title.text(lang))
+                        .font(.chein(.title2, weight: .semibold))
+                        .tracking(0.5)
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, h * 54 / L13PresentMetrics.deckHeight)
+                    Text(ticket.subtitle.text(lang))
+                        .font(.chein(.caption))
+                        .tracking(1)
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CheinRadius.xs)
+                    if let tag = ticket.tag {
+                        Text(tag.text(lang))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .tracking(1)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 2)
+                            .background(CheinColor.textPrimary.opacity(0.16), in: Capsule())
+                            .padding(.top, 7)
+                    }
+                }
+                .padding(.horizontal, w * 25 / L13PresentMetrics.deckWidth)
                 Image(systemName: "arrow.up.right")
                     .font(.chein(.footnote, weight: .bold))
                     .foregroundStyle(CheinColor.primaryText)
                     .frame(width: 33, height: 33)
-                    .background(L13ToneColor.ink(ticket.tone), in: Circle())
+                    .background(L13TicketPaint.badge(ticket.id), in: Circle())
+                    .padding(.top, h * 14.5 / L13PresentMetrics.deckHeight)
+                    .padding(.trailing, w * 17 / L13PresentMetrics.deckWidth)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .accessibilityHidden(true)
+                holes
+                specular
             }
-            Text(ticket.title.text(lang))
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(ticket.subtitle.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let tag = ticket.tag {
-                Text(tag.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, 2)
-                    .background(CheinColor.textPrimary.opacity(0.16), in: Capsule())
-            }
-            cover
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, CheinRadius.xs)
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(
-            LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-        )
         .clipShape(CheinRadius.continuous(CheinRadius.l))
-        .overlay { holes }
-        .overlay { specular }
         .grayscale(ticket.locked ? 1 : 0)
         .opacity(ticket.locked ? 0.55 : 1)
         .contentShape(Rectangle())
@@ -789,25 +970,11 @@ private struct L13TicketFace: View {
 
     private var cover: some View {
         RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [L13ToneColor.ink(ticket.tone).opacity(0.5), CheinColor.surface],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
+            .fill(CheinColor.ground)
             .overlay {
                 Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                    .font(.system(size: 72, weight: .ultraLight))
+                    .font(.chein(.largeTitle, weight: .ultraLight))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.28))
-            }
-            .overlay(alignment: .bottom) {
-                LinearGradient(
-                    colors: [.clear, CheinColor.ground.opacity(0.6)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: CheinSpace.rowHeight)
             }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .accessibilityHidden(true)
@@ -851,7 +1018,7 @@ private struct L13TicketFace: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onFlip)
             codeBox
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinSpace.titleToContent)
             if let expiry = ticket.expiry {
                 Text(expiry.text(lang))
                     .font(.chein(.caption))
@@ -864,25 +1031,26 @@ private struct L13TicketFace: View {
             if !ticket.completed {
                 Button(action: onFull) {
                     Label(L13Copy.showFull.text(lang), systemImage: "qrcode")
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryFill)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 32)
                         .background(CheinColor.primaryText, in: Capsule())
+                        .contentShape(Rectangle().inset(by: -6))
                 }
-                .buttonStyle(.plain)
-                .padding(.top, CheinSpace.side)
+                .buttonStyle(L13PressStyle())
+                .padding(.top, CheinRadius.s)
             }
-            Spacer(minLength: 0)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+        }
+        .padding(CheinSpace.titleToContent)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            CheinColor.primaryFill
+                .clipShape(CheinRadius.continuous(CheinRadius.l))
                 .onTapGesture(perform: onFlip)
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
     }
 
     private var codeBox: some View {
@@ -924,7 +1092,7 @@ private struct L13TicketFace: View {
                         .frame(minHeight: CheinHit.minimum)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "重新生成入场码", en: "Regenerate the entry code").text(lang)))
             } else if qr == "ready" {
                 L13QRCode(seed: ticket.id + "\(seed)")
@@ -962,6 +1130,7 @@ struct L13TicketDetailView: View {
     @State private var left = 30
     @State private var retrying = false
     @State private var brightTold: Date?
+    @State private var covers: [L13Cover] = []
 
     init(state: String) {
         self.state = state
@@ -980,11 +1149,27 @@ struct L13TicketDetailView: View {
                 used
             case "expired":
                 expired
+            case "normal", "error", "offline", "landscape":
+                present
             default:
                 present
             }
         }
-        .modifier(L13Chrome(title: L13Copy.entryCode, trailing: .ticketDetailMenu))
+        .modifier(L13Chrome(title: L13Copy.entryCode, trailing: nil))
+        .modifier(L13EdgeBack(blocked: !covers.isEmpty))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { covers.append(L13Cover(body: .ticketMenu)) } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                }
+                .buttonStyle(L13PressStyle())
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(L13Copy.more.text(lang)))
+            }
+        }
+        .overlay { L13CoverHost(stack: $covers) }
         .onAppear(perform: announceBright)
         .onChange(of: live) { _, _ in announceBright() }
         .task(id: live) { await tick() }
@@ -1008,11 +1193,22 @@ struct L13TicketDetailView: View {
                 card
                     .rotationEffect(.degrees(land ? 90 : 0))
                     .scaleEffect(land ? 0.8 : 1)
-                    .padding(.vertical, land ? CheinSpace.sectionTop : 0)
+                    .padding(.vertical, land ? L13PresentMetrics.landMargin : 0)
                     .animation(CheinMotion.push, value: land)
                 L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
                 L13Text(copy: L13Copy.dynamicNote, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: 280)
+                Button {
+                    live = "used"
+                    session.pulse(.light)
+                } label: {
+                    Text(CheinCopy(zh: "模拟：工作人员扫码核销", en: "Simulate: staff scans and redeems").text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(L13PressStyle())
             }
             .padding(CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
@@ -1049,7 +1245,7 @@ struct L13TicketDetailView: View {
             meta
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, 22)
+        .padding(.vertical, CheinRadius.card)
         .frame(maxWidth: L13PresentMetrics.cardWidth)
         .frame(maxWidth: .infinity)
         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
@@ -1094,7 +1290,7 @@ struct L13TicketDetailView: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.primaryText, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L13PressStyle())
                 }
                 .padding(CheinSpace.side)
             } else {
@@ -1103,7 +1299,7 @@ struct L13TicketDetailView: View {
                         .padding(CheinRadius.s)
                         .overlay { if live != "offline" { L13ScanBand() } }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "点击刷新二维码", en: "Tap to refresh the QR code").text(lang)))
             }
         }
@@ -1137,11 +1333,11 @@ struct L13TicketDetailView: View {
                 Button(action: refresh) {
                     Label(L13Copy.refresh.text(lang), systemImage: "arrow.clockwise")
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
+                        .foregroundStyle(L13TicketPaint.refreshLink)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressStyle())
             }
         }
     }
@@ -1152,7 +1348,7 @@ struct L13TicketDetailView: View {
             metaRow(L13Copy.ticketType, L13Copy.times(order.qty, order.ticket.text(lang)).text(lang))
             metaRow(L13Copy.validUntil, (ticket.expiry ?? L13Copy.dash).text(lang))
             Button {
-                session.copyOutcome(order.number, L13Copy.orderCopied)
+                session.copyOutcome(order.number, CheinCopy(zh: "已复制", en: "Copied"))
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                     Text(L13Copy.orderNumber.text(lang))
@@ -1172,7 +1368,7 @@ struct L13TicketDetailView: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L13PressStyle())
             .accessibilityLabel(Text(L13Copy.copyOrder.text(lang)))
         }
     }
@@ -1190,7 +1386,6 @@ struct L13TicketDetailView: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: CheinHit.minimum)
     }
 
     private var shortNumber: String {
@@ -1214,21 +1409,13 @@ struct L13TicketDetailView: View {
                     color: CheinColor.textSecondary,
                     alignment: .center
                 )
-                Button {
+                CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
                     session.ticketID = ticket.id
-                    session.go("play-session")
-                    session.pulse(.medium)
-                } label: {
-                    Label(L13Copy.startGame.text(lang), systemImage: "play.fill")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill, in: Capsule())
+                    session.go(CheinLink.to("play-session"))
                 }
-                .buttonStyle(.plain)
-                L13Pill(title: L13Copy.backTickets.text(lang), role: .secondary) { session.back() }
+                CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {
+                    session.back()
+                }
             }
             .padding(CheinSpace.side)
         }
@@ -1240,10 +1427,12 @@ struct L13TicketDetailView: View {
                 L13ResultRing(symbol: "clock", tint: CheinColor.textSecondary, fill: CheinColor.surface)
                 L13Text(copy: L13Copy.expiredTicket, style: .title2, weight: .bold, alignment: .center)
                 L13Text(copy: L13Copy.expiredTicketDetail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                L13Pill(title: L13Copy.otherSessions.text(lang)) { session.go("activity-list") }
-                L13Pill(title: L13Copy.viewOrder.text(lang), role: .secondary) {
+                CheinButton(L13Copy.otherSessions.text(lang), haptic: .light) {
+                    session.go(CheinLink.to("activity-list"))
+                }
+                CheinButton(L13Copy.viewOrder.text(lang), kind: .secondary, haptic: .light) {
                     session.orderID = ticket.orderID
-                    session.go("order-detail")
+                    session.go(CheinLink.to("order-detail"))
                 }
             }
             .padding(CheinSpace.side)
@@ -1261,7 +1450,7 @@ struct L13TicketDetailView: View {
     }
 
     private func openWallet() {
-        session.sheet = .walletPass
+        covers.append(L13Cover(body: .wallet))
         session.pulse(.light)
     }
 
@@ -1313,4 +1502,472 @@ struct L13TicketDetailView: View {
             }
         }
     }
+}
+
+struct L13PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L13Cover: Identifiable {
+    let id = UUID()
+    var body: Body
+
+    enum Body {
+        case walletMenu
+        case ticketMenu
+        case couponMenu
+        case seats
+        case invite
+        case claim
+        case wallet
+        case service
+        case couponRules
+        case couponInfo
+        case map(CheinCopy)
+        case call
+        case refund
+    }
+
+    var menu: Bool {
+        switch body {
+        case .walletMenu, .ticketMenu, .couponMenu, .map: true
+        default: false
+        }
+    }
+
+    var dialog: Bool {
+        switch body {
+        case .call, .refund: true
+        default: false
+        }
+    }
+}
+
+private struct L13PanelKey: PreferenceKey {
+    static var defaultValue: CGFloat = 1
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct L13EdgeBack: ViewModifier {
+    var blocked: Bool
+    @EnvironmentObject private var session: L13Session
+    @State private var drag: CGFloat = 0
+    @State private var armed = false
+    @State private var width: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: max(0, drag))
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: L13PanelKey.self, value: proxy.size.width)
+                }
+            }
+            .onPreferenceChange(L13PanelKey.self) { width = max($0, 1) }
+            .simultaneousGesture(gesture)
+    }
+
+    private var gesture: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .local)
+            .onChanged { value in
+                guard !blocked else { return }
+                if !armed {
+                    let fromEdge = value.startLocation.x < 24
+                    let sideways = abs(value.translation.width) > abs(value.translation.height)
+                    armed = fromEdge && sideways && value.translation.width > 0
+                }
+                guard armed else { return }
+                let raw = value.translation.width
+                drag = raw < 0 ? raw / 3 : raw
+            }
+            .onEnded { value in
+                let wasArmed = armed
+                armed = false
+                guard !blocked, wasArmed else {
+                    if drag != 0 { withAnimation(CheinMotion.swipeBackCancel) { drag = 0 } }
+                    return
+                }
+                if value.predictedEndTranslation.width > width * 0.5 {
+                    session.pulse(.light)
+                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                    session.back()
+                } else {
+                    session.pulse(.selection)
+                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
+    }
+}
+
+struct L13CoverHost: View {
+    @Binding var stack: [L13Cover]
+    @EnvironmentObject private var session: L13Session
+    @Environment(\.cheinLang) private var lang
+    @State private var drag: CGFloat = 0
+    @State private var panel: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                if !stack.isEmpty {
+                    CheinColor.ground
+                        .opacity(0.55 * max(0, 1 - max(0, drag) / max(panel, 1)))
+                        .ignoresSafeArea()
+                        .onTapGesture { closeTop(geo.size.height) }
+                    ForEach(Array(stack.enumerated()), id: \.element.id) { index, cover in
+                        let top = index == stack.count - 1
+                        let covered = index < stack.count - 1
+                        surface(cover, top: top)
+                            .scaleEffect(covered ? 0.92 : 1)
+                            .offset(y: covered ? 8 : (top && !cover.dialog ? drag : 0))
+                            .animation(CheinMotion.sheet, value: covered)
+                            .zIndex(Double(index))
+                    }
+                }
+            }
+            .animation(stack.last?.menu == true || stack.last?.dialog == true ? CheinMotion.pop : CheinMotion.sheet, value: stack.map(\.id))
+        }
+        .onChange(of: stack.count) { _, _ in drag = 0 }
+    }
+
+    @ViewBuilder
+    private func surface(_ cover: L13Cover, top: Bool) -> some View {
+        if cover.dialog {
+            dialog(cover)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
+        } else {
+            VStack(spacing: 0) {
+                header(cover, top: top)
+                ScrollView { body(cover).padding(CheinSpace.side) }
+            }
+            .background(CheinColor.surface, in: UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: CheinRadius.sheet))
+            .frame(maxWidth: .infinity, maxHeight: cover.menu ? nil : .infinity, alignment: .bottom)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: L13PanelKey.self, value: proxy.size.height)
+                }
+            }
+            .onPreferenceChange(L13PanelKey.self) { value in
+                if top { panel = max(value, 1) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(top)
+            .transition(cover.menu ? .scale(scale: 0.92).combined(with: .opacity) : .move(edge: .bottom))
+        }
+    }
+
+    private func header(_ cover: L13Cover, top: Bool) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: 36, height: 5)
+                .padding(.top, CheinRadius.s)
+            HStack {
+                Text(title(cover).text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinSpace.side)
+                CheinGlassClose { closeTop(panel) }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s)
+        }
+        .contentShape(Rectangle())
+        .gesture(dragGesture)
+    }
+
+    @ViewBuilder
+    private func body(_ cover: L13Cover) -> some View {
+        switch cover.body {
+        case .walletMenu:
+            rows([
+                item(L13Copy.orders) { session.go(CheinLink.to("order-list")) },
+                item(L13Copy.coupons) { session.go(CheinLink.to("coupon-wallet")) },
+                item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) },
+                item(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
+            ])
+        case .ticketMenu:
+            rows([
+                item(L13Copy.viewOrder) {
+                    let ticket = L13Fixtures.ticket(session.ticketID)
+                    session.orderID = ticket.orderID
+                    session.go(CheinLink.to("order-detail"))
+                },
+                item(L13Copy.requestTicketRefund, closes: false) { stack.append(L13Cover(body: .refund)) },
+                item(L13Copy.contact, closes: false) { stack.append(L13Cover(body: .service)) }
+            ])
+        case .couponMenu:
+            rows([
+                item(L13Copy.couponPrefs) { session.go(CheinLink.to("settings")) },
+                item(L13Copy.couponHelp, closes: false) { stack.append(L13Cover(body: .couponRules)) }
+            ])
+        case .seats:
+            seats
+        case .invite:
+            invite
+        case .claim:
+            claim
+        case .wallet:
+            L13WalletPass()
+        case .service:
+            service
+        case .couponRules:
+            rules
+        case .couponInfo:
+            info
+        case .map(let address):
+            rows([
+                item(L13Copy.appleMaps) { session.toast(L13Copy.openingApple, haptic: .light) },
+                item(L13Copy.amap) { session.toast(L13Copy.openingAmap, haptic: .light) },
+                item(L13Copy.copyAddress) { session.copyOutcome(address.text(lang), L13Copy.addressCopied) }
+            ])
+        case .call, .refund:
+            EmptyView()
+        }
+    }
+
+    private var seats: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            seatLine(L13Copy.linGift, L13Copy.linEvent, action: L13Copy.claim) {
+                stack.append(L13Cover(body: .claim))
+            }
+            HStack(spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L13Text(copy: L13Copy.ayouGift, style: .body, weight: .semibold)
+                    L13Text(copy: L13Copy.ayouEvent, style: .footnote, color: CheinColor.textSecondary)
+                }
+                Spacer(minLength: CheinSpace.side)
+                L13Text(copy: L13Copy.claimed, style: .footnote, color: CheinColor.success)
+            }
+            CheinButton(L13Copy.inviteFriends.text(lang), kind: .secondary, haptic: .light) {
+                stack.append(L13Cover(body: .invite))
+            }
+        }
+    }
+
+    private var invite: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L13Text(copy: L13Copy.inviteBlurb, style: .subhead, color: CheinColor.textSecondary)
+            ForEach([
+                (L13Copy.ayou, L13Copy.walksOften),
+                (L13Copy.laoZhou, L13Copy.clubMember),
+                (L13Copy.kiki, L13Copy.mutuals)
+            ], id: \.0.zh) { person in
+                Button {
+                    session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
+                } label: {
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        L13Text(copy: person.0, style: .body, weight: .semibold)
+                        L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                }
+                .buttonStyle(L13PressStyle())
+            }
+            CheinButton(L13Copy.copyInvite.text(lang), haptic: .light) {
+                session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+            }
+        }
+    }
+
+    private var claim: some View {
+        VStack(spacing: CheinSpace.side) {
+            L13Text(copy: L13Copy.linGift, style: .title3, weight: .bold, alignment: .center)
+            L13Text(copy: L13Copy.linEvent, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            CheinButton(L13Copy.claimSeatButton.text(lang), haptic: .success) {
+                session.toast(L13Copy.claimedTicket, haptic: .success)
+            }
+            CheinButton(L13Copy.decline.text(lang), kind: .secondary, haptic: .selection) {
+                session.toast(L13Copy.declined, haptic: .selection)
+            }
+        }
+    }
+
+    private var service: some View {
+        VStack(spacing: 0) {
+            serviceRow(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
+                closeTop(panel)
+                session.go(CheinLink.to("channel-chat"))
+            }
+            serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
+                stack.append(L13Cover(body: .call))
+            }
+            serviceRow(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
+                closeTop(panel)
+                session.go(CheinLink.to("complaint"))
+            }
+        }
+    }
+
+    private var rules: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L13Text(copy: L13Copy.helpShow, style: .subhead, color: CheinColor.textSecondary)
+            L13Text(copy: L13Copy.helpRefresh, style: .subhead, color: CheinColor.textSecondary)
+            L13Text(copy: L13Copy.helpKeep, style: .subhead, color: CheinColor.textSecondary)
+            CheinButton(L13Copy.gotIt.text(lang), haptic: .light) { closeTop(panel) }
+        }
+    }
+
+    private var info: some View {
+        let coupon = L13Fixtures.coupon(session.couponID)
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
+            L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
+            L13KVRow(label: L13Copy.validUntil.text(lang), value: coupon.date.text(lang))
+            CheinButton(L13Copy.navigateStore.text(lang), kind: .secondary, haptic: .light) {
+                stack.append(L13Cover(body: .map(coupon.shop ?? coupon.merchant)))
+            }
+            CheinButton(L13Copy.gotIt.text(lang), haptic: .light) { closeTop(panel) }
+        }
+    }
+
+    private func dialog(_ cover: L13Cover) -> some View {
+        let refunding = cover.body.isRefund
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L13Text(copy: refunding ? L13Copy.refundAsk : L13Copy.callTitle, style: .title3, weight: .bold)
+            L13Text(copy: refunding ? L13Copy.refundAskDetail : L13Copy.callDetail, style: .subhead, color: CheinColor.textSecondary)
+            CheinButton(refunding ? L13Copy.requestTicketRefund.text(lang) : L13Copy.call.text(lang), haptic: refunding ? .warning : .light) {
+                drag = 0
+                stack.removeAll()
+                if refunding {
+                    let ticket = L13Fixtures.ticket(session.ticketID)
+                    session.orderID = ticket.orderID
+                    session.go(CheinLink.to("refund"))
+                } else {
+                    session.toast(L13Copy.calling, haptic: .light)
+                }
+            }
+            CheinButton(refunding ? L13Copy.notNow.text(lang) : L13Copy.cancel.text(lang), kind: .secondary, haptic: .selection) {
+                closeTop(panel)
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+        .padding(CheinSpace.side)
+    }
+
+    private func title(_ cover: L13Cover) -> CheinCopy {
+        switch cover.body {
+        case .walletMenu, .ticketMenu, .couponMenu: L13Copy.more
+        case .seats: L13Copy.companionSeats
+        case .invite: L13Copy.inviteFriends
+        case .claim: L13Copy.claimSeat
+        case .wallet: L13Copy.addWalletTitle
+        case .service: L13Copy.contact
+        case .couponRules: L13Copy.couponHelp
+        case .couponInfo: L13Fixtures.coupon(session.couponID).name
+        case .map(let address): address
+        case .call: L13Copy.callTitle
+        case .refund: L13Copy.refundAsk
+        }
+    }
+
+    private func rows(_ items: [L13CoverItem]) -> some View {
+        VStack(spacing: CheinSpace.side) {
+            ForEach(items) { row in
+                CheinButton(row.title.text(lang), kind: .secondary, haptic: .light) {
+                    if row.closes, !stack.isEmpty { stack.removeLast() }
+                    row.run()
+                }
+            }
+        }
+    }
+
+    private func item(_ title: CheinCopy, closes: Bool = true, run: @escaping () -> Void) -> L13CoverItem {
+        L13CoverItem(title: title, closes: closes, run: run)
+    }
+
+    private func seatLine(_ title: CheinCopy, _ detail: CheinCopy, action: CheinCopy, run: @escaping () -> Void) -> some View {
+        HStack(spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L13Text(copy: title, style: .body, weight: .semibold)
+                L13Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+            }
+            Spacer(minLength: CheinSpace.side)
+            Button(action: run) {
+                Text(action.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .buttonStyle(L13PressStyle())
+        }
+    }
+
+    private func serviceRow(_ title: CheinCopy, _ detail: CheinCopy, _ symbol: String, run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            HStack(spacing: CheinSpace.side) {
+                Image(systemName: symbol)
+                    .font(.chein(.body))
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L13Text(copy: title, style: .body, weight: .semibold)
+                    L13Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(minHeight: CheinSpace.rowHeight)
+        }
+        .buttonStyle(L13PressStyle())
+    }
+
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                let raw = value.translation.height
+                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+            }
+            .onEnded { value in
+                let height = max(panel, 1)
+                let projected = value.predictedEndTranslation.height
+                if projected > height * 0.5 {
+                    session.pulse(.light)
+                    withAnimation(CheinMotion.sheet) { drag = height + CheinSpace.side }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 340_000_000)
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            drag = 0
+                            if !stack.isEmpty { stack.removeLast() }
+                        }
+                    }
+                } else {
+                    session.pulse(.selection)
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func closeTop(_ height: CGFloat) {
+        session.pulse(.light)
+        withAnimation(stack.last?.menu == true || stack.last?.dialog == true ? CheinMotion.pop : CheinMotion.sheet) {
+            if stack.last?.dialog != true { drag = height }
+            if !stack.isEmpty { stack.removeLast() }
+        }
+    }
+}
+
+private extension L13Cover.Body {
+    var isRefund: Bool {
+        if case .refund = self { return true }
+        return false
+    }
+}
+
+struct L13CoverItem: Identifiable {
+    let id = UUID()
+    let title: CheinCopy
+    let closes: Bool
+    let run: () -> Void
 }
