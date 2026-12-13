@@ -14,6 +14,15 @@ enum L19GameFile {
         case "orienteering", "play-session": relative = "proto/games/world/index.html"
         default: return nil
         }
+        // An app that ships the games as a folder reference (`games/` or `proto/games/`) is used first;
+        // the source-tree lookup covers previews and the simulator.
+        let inGames = String(relative.dropFirst("proto/".count))
+        for candidate in [relative, inGames] {
+            if let url = Bundle.main.resourceURL?.appendingPathComponent(candidate),
+               FileManager.default.fileExists(atPath: url.path) {
+                return url
+            }
+        }
         return L19Media.locate(relative)
     }
 
