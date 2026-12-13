@@ -5,6 +5,9 @@ struct FEPlayPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject private var session: L20Session
     @State private var dealIn = false
+    @State private var sealTotal = 12
+    @State private var chipCount: Int?
+    @State private var pendingChip = false
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -33,11 +36,34 @@ struct FEPlayPage: View {
                 .padding(.top, CheinSpace.rowHeight)
             }
             PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools)
+            if let chipCount {
+                FidEPassportChip(count: chipCount)
+                    .padding(.leading, CheinSpace.side)
+                    .padding(.top, CheinSpace.cta)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)).combined(with: .offset(y: 6)))
+                    .allowsHitTesting(false)
+            }
         }
         .background(CheinColor.ground.ignoresSafeArea())
         .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share], active: session.heroID == nil)
+        }
+        .onChange(of: session.doneNodes.count) { old, new in
+            if new > old, session.heroID != nil { pendingChip = true }
+        }
+        .onChange(of: session.heroID) { _, new in
+            guard new == nil, pendingChip else { return }
+            pendingChip = false
+            sealTotal += 1
+            let shown = sealTotal
+            withAnimation(CheinMotion.pop) { chipCount = shown }
+            Task {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard chipCount == shown else { return }
+                withAnimation(CheinMotion.glass) { chipCount = nil }
+            }
         }
     }
 
@@ -47,7 +73,7 @@ struct FEPlayPage: View {
                 cover
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     if session.state == "offline" {
-                        Banner(zh: "核销要联网，卡包照常可看", role: .destructive, system: "wifi.slash")
+                        Banner(zh: "网络未连接，核销要联网，卡包照常可看", role: .destructive, system: "wifi.slash")
                             .padding(.horizontal, CheinSpace.side)
                     }
                     if session.state == "expired" {
@@ -182,6 +208,9 @@ private struct ExploreTile: View {
     let action: () -> Void
     @State private var shown: Bool
     @State private var presses = 0
+    @State private var shownDone: Bool
+    @State private var flip: Double = 0
+    @State private var fresh = false
 
     init(node: ExploreNode, done: Bool, index: Int, animate: Bool, action: @escaping () -> Void) {
         self.node = node
@@ -190,6 +219,16 @@ private struct ExploreTile: View {
         self.animate = animate
         self.action = action
         _shown = State(initialValue: !animate)
+        _shownDone = State(initialValue: done)
+    }
+
+    /// `.fe-tile` starts stacked at the grid centre (top + 120 pt), tilted ±(6 + 2i)°, at 0.6×.
+    private var dealOffset: CGSize {
+        let column = index % 2
+        let row = index / 2
+        let x = (column == 0 ? 1 : -1) * (PlayMeasure.tile / 2)
+        let y = 120 - (CGFloat(row) * (PlayMeasure.tile + CheinSpace.cardGap) + PlayMeasure.tile / 2)
+        return CGSize(width: x, height: y)
     }
 
     @ViewBuilder var body: some View {
@@ -199,12 +238,12 @@ private struct ExploreTile: View {
         } label: {
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [wash, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    .saturation(done ? 0 : 1)
-                    .brightness(done ? -0.28 : 0)
+                    .saturation(shownDone ? 0.15 : 1)
+                    .brightness(shownDone ? -0.28 : 0)
                 LinearGradient(colors: [CheinColor.ground.opacity(0.08), CheinColor.ground.opacity(0.82)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     mark(node.chapter, bold: true)
-                    if !done {
+                    if !shownDone {
                         HStack(spacing: CheinRadius.xs / 2) {
                             Circle().fill(dot).frame(width: 6, height: 6)
                             Txt(node.open, style: .caption, weight: .semibold)
@@ -213,7 +252,7 @@ private struct ExploreTile: View {
                         .padding(.vertical, 3)
                         .background(CheinColor.ground.opacity(0.5), in: CheinRadius.continuous(CheinRadius.xs))
                     }
-                    if let crowd = node.crowd, !done {
+                    if let crowd = node.crowd, !shownDone {
                         Txt(crowd, style: .caption, weight: .semibold, role: .inverse)
                             .padding(.horizontal, CheinRadius.s)
                             .padding(.vertical, 3)
@@ -222,17 +261,13 @@ private struct ExploreTile: View {
                 }
                 .padding(CheinSpace.side - 6)
                 VStack(alignment: .leading, spacing: 3) {
-                    Txt(node.name, weight: .bold, role: done ? .secondary : .primary)
+                    Txt(node.name, weight: .bold, role: shownDone ? .secondary : .primary)
                     Txt(node.play, style: .caption, role: .secondary)
                 }
                 .padding(CheinSpace.side - 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                if done {
-                    Txt("已体验", style: .caption, weight: .bold, role: .accent, align: .center)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.accent.opacity(0.12), in: Circle())
-                        .overlay { Circle().stroke(CheinColor.accent, lineWidth: 2) }
-                        .rotationEffect(.degrees(-14))
+                if shownDone {
+                    FidETileStamp(fresh: fresh)
                         .padding(CheinSpace.side - 6)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
@@ -243,19 +278,35 @@ private struct ExploreTile: View {
         }
         .buttonStyle(LanePressStyle())
         .cheinHaptic(.light, trigger: presses)
+        .rotation3DEffect(.degrees(flip), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
         .scaleEffect(shown ? 1 : 0.6)
+        .rotationEffect(.degrees(shown ? 0 : Double(index % 2 == 1 ? 1 : -1) * Double(6 + index * 2)))
+        .offset(shown ? .zero : dealOffset)
         .opacity(shown ? 1 : 0)
-        .rotationEffect(.degrees(shown ? 0 : Double(index % 2 == 0 ? -8 : 8)))
         .onAppear {
             if !animate || reduce {
                 shown = true
                 return
             }
-            withAnimation(CheinMotion.push.delay(Double(index) * 0.085)) { shown = true }
+            withAnimation(CheinMotion.pop.delay(0.09 + Double(index) * 0.085)) { shown = true }
+        }
+        .onChange(of: done) { _, now in
+            guard now != shownDone else { return }
+            if reduce {
+                shownDone = now
+                return
+            }
+            withAnimation(CheinMotion.push) { flip = 90 }
+            Task {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                shownDone = now
+                fresh = now
+                withAnimation(CheinMotion.push) { flip = 0 }
+            }
         }
         .accessibilityLabel(Text(L20Copy.both(
-            "\(node.chapter)，\(node.name)\(done ? "，已体验" : "")",
-            "\(L20Copy.s(node.chapter).en), \(L20Copy.s(node.name).en)\(done ? ", tried" : "")"
+            "\(node.chapter)，\(node.name)\(shownDone ? "，已体验" : "")",
+            "\(L20Copy.s(node.chapter).en), \(L20Copy.s(node.name).en)\(shownDone ? ", tried" : "")"
         ).text(lang)))
     }
 
@@ -296,34 +347,31 @@ private struct FoilPack: View {
     @State private var presses = 0
 
     @ViewBuilder var body: some View {
-        Button {
-            presses += 1
-            tear()
-        } label: {
-            ZStack {
+        ZStack {
+            Button {
+                presses += 1
+                tear()
+            } label: {
                 card
-                    .offset(y: 0)
-                if phase >= 3 {
-                    ForEach(0..<14, id: \.self) { index in
-                        Capsule()
-                            .fill(CheinColor.primaryFill.opacity(0.85))
-                            .frame(width: 4, height: CheinSpace.rowHeight * 3)
-                            .offset(y: -CheinSpace.rowHeight)
-                            .rotationEffect(.degrees(Double(index) * (360 / 14)))
-                    }
-                    .allowsHitTesting(false)
-                }
+                    .frame(width: 216, height: 378)
+                    .shadow(color: CheinColor.ground.opacity(0.55), radius: CheinSpace.sectionTop, y: CheinSpace.sectionTop)
+                    .rotationEffect(.degrees(-4 + (phase == 1 && wobble ? 7 : 0)))
+                    .offset(x: phase == 1 && wobble ? 4 : 0)
+                    .scaleEffect(phase >= 3 ? 1.25 : 1)
+                    .brightness(phase >= 3 ? 0.6 : 0)
+                    .opacity(phase >= 3 ? 0 : 1)
+                    .animation(CheinMotion.push, value: phase)
             }
-            .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, height: CheinSpace.rowHeight * 6)
-            .rotationEffect(.degrees(-4 + (phase == 1 && wobble ? 6 : 0)))
-            .scaleEffect(phase >= 3 ? 1.25 : 1)
-            .opacity(phase >= 3 ? 0 : 1)
-            .animation(CheinMotion.push, value: phase)
+            .buttonStyle(LanePressStyle())
+            .cheinHaptic(.rigid, trigger: presses)
+            .disabled(phase > 0)
+            if phase >= 3 {
+                FidEPackRays()
+            }
         }
-        .buttonStyle(LanePressStyle())
-        .cheinHaptic(.rigid, trigger: presses)
         .frame(maxWidth: .infinity)
         .accessibilityLabel(Text(L20Copy.s("打开卡包").text(lang)))
+        .accessibilityAddTraits(.isButton)
     }
 
     private var card: some View {
@@ -347,9 +395,10 @@ private struct FoilPack: View {
                 Spacer()
                 seal(top: false)
             }
-            Txt(ExplorePack.title, style: .title2, weight: .bold, role: .inverse)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop)
+            Txt(ExplorePack.title, style: .title1, weight: .black, role: .inverse)
+                .padding(.horizontal, CheinSpace.side + 6)
+                .padding(.top, 110)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .clipShape(CheinRadius.continuous(CheinRadius.xs))
         .onAppear {
@@ -400,8 +449,12 @@ struct FEHero: View {
     @State private var floatUp = false
     @State private var scrollY: CGFloat = 0
     @State private var busy = false
+    @State private var busyAction: String?
     @State private var landed = false
     @State private var showSeal = false
+    @State private var closing = false
+    @State private var thump: CGFloat = 0
+    @State private var opened = 0
     @State private var sealGlyph = ""
     @State private var sealTitle = ""
     @State private var sealTitleEn = ""
@@ -425,6 +478,7 @@ struct FEHero: View {
             let fade = 1 - min(1, lift / (cardH * 0.8))
             let collapse = min(1, lift / max(cardH, 1))
             ZStack(alignment: .top) {
+              ZStack(alignment: .top) {
                 backdrop.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -442,14 +496,19 @@ struct FEHero: View {
                                     .padding(.horizontal, CheinSpace.side)
                                     .padding(.vertical, CheinRadius.xs)
                                     .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.s))
+                                    .modifier(FidERise(index: 0, on: landed))
                             }
                             Txt("\(node.chapter) · \(node.distance)", en: "\(L20Copy.s(node.chapter).en) · \(node.distance)", style: .footnote, role: .secondary)
+                                .modifier(FidERise(index: 1, on: landed))
                             Txt(node.name, style: .title1, weight: .bold)
-                            hook
+                                .modifier(FidERise(index: 1, on: landed))
+                            hook.modifier(FidERise(index: 2, on: landed))
                             Txt("店铺", style: .footnote, weight: .semibold, role: .secondary)
-                            shop
+                                .modifier(FidERise(index: 3, on: landed))
+                            shop.modifier(FidERise(index: 3, on: landed))
                             Txt("本店权益", style: .footnote, weight: .semibold, role: .secondary)
-                            briefPerk
+                                .modifier(FidERise(index: 4, on: landed))
+                            briefPerk.modifier(FidERise(index: 4, on: landed))
                         }
                         if done {
                             HStack {
@@ -460,18 +519,21 @@ struct FEHero: View {
                             .padding(CheinSpace.side)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                             .background(CheinColor.success.opacity(0.16), in: CheinRadius.continuous(CheinRadius.m))
-                            PButton("看看别的店", kind: .secondary) { session.heroID = nil }
+                            .modifier(FidERise(index: 5, on: landed))
+                            PButton("看看别的店", kind: .secondary) { close() }
+                                .modifier(FidERise(index: 5, on: landed))
                         } else {
                             Txt("店里的小任务", style: .footnote, weight: .semibold, role: .secondary)
-                            task
+                                .modifier(FidERise(index: 5, on: landed))
+                            task.modifier(FidERise(index: 5, on: landed))
                             Txt("到店后出示核销码给商家扫 · 也可以直接完成上面的小任务", style: .footnote, role: .tertiary, align: .center)
                                 .frame(maxWidth: .infinity)
-                            PButton("出示核销码") { session.open(CheinLink.to("citynode-code")) }
+                                .modifier(FidERise(index: 6, on: landed))
+                            codeRow.modifier(FidERise(index: 6, on: landed))
                         }
-                        hours
-                        queue
-                        stationPerks
-                        codeRow
+                        hours.modifier(FidERise(index: 7, on: landed))
+                        queue.modifier(FidERise(index: 7, on: landed))
+                        stationPerks.modifier(FidERise(index: 7, on: landed))
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinSpace.sectionTop)
@@ -495,24 +557,41 @@ struct FEHero: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
                 HStack {
-                    CheinBackButton { session.heroID = nil }
+                    CheinBackButton { close() }
                         .accessibilityLabel(Text(L20Copy.s("收起，回到商家格").text(lang)))
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .opacity(landed ? 1 : 0)
+              }
+              .offset(y: thump)
+              .opacity(closing ? 0 : 1)
+              .allowsHitTesting(!closing)
                 if showSeal {
-                    SealMark(glyph: sealGlyph, title: sealTitle, titleEn: sealTitleEn, sub: sealSub, subEn: sealSubEn, label: "自由探索")
-                        .accessibilityLabel(Text(L20Copy.both("\(sealTitle) · 盖了一枚章", "\(sealTitleEn) · a seal was stamped").text(lang)))
-                        .cheinHaptic(.heavy, trigger: showSeal)
+                    FidESealLayer(
+                        glyph: sealGlyph,
+                        title: sealTitle,
+                        titleEn: sealTitleEn,
+                        sub: sealSub,
+                        subEn: sealSubEn,
+                        label: "自由探索",
+                        onImpact: impact,
+                        onDone: {
+                            showSeal = false
+                            session.heroID = nil
+                        }
+                    )
                 }
             }
         }
+        .cheinHaptic(.light, trigger: opened)
         .background(CheinColor.ground.ignoresSafeArea())
         .accessibilityAddTraits(.isModal)
         .overlay {
             LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share])
         }
         .onAppear {
+            opened += 1
             if reduce {
                 landed = true
                 return
@@ -660,8 +739,14 @@ struct FEHero: View {
                 ForEach(node.actions, id: \.self) { action in
                     Tap(action: { finish(action) }, haptic: .medium) {
                         VStack(spacing: CheinSpace.cardGap / 2) {
-                            Image(systemName: icon(action))
-                                .font(.chein(.title3, weight: .semibold))
+                            if busyAction == action {
+                                ProgressView()
+                                    .tint(CheinColor.textPrimary)
+                                    .frame(minHeight: CheinSpace.side + CheinRadius.xs)
+                            } else {
+                                Image(systemName: icon(action))
+                                    .font(.chein(.title3, weight: .semibold))
+                            }
                             Txt(action, style: .caption, weight: .semibold, align: .center)
                         }
                         .foregroundStyle(CheinColor.textPrimary)
@@ -724,7 +809,13 @@ struct FEHero: View {
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 Txt("6", en: "6", style: .title2, weight: .bold)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Capsule().fill(CheinColor.warning).frame(height: CheinRadius.xs)
+                    GeometryReader { bar in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(CheinColor.secondaryFill)
+                            Capsule().fill(CheinColor.warning).frame(width: bar.size.width * 0.4)
+                        }
+                    }
+                    .frame(height: CheinRadius.xs)
                     Txt("约等 12 分钟 · 较忙（不是很挤）", en: "About 12 minutes · fairly busy, not packed", style: .caption, role: .secondary)
                 }
             }
@@ -769,7 +860,7 @@ struct FEHero: View {
 
     private var codeRow: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            PButton("出示核销码") { session.sheet = .feCode }
+            PButton("出示核销码") { session.open(CheinLink.to("citynode-code")) }
             Button {
                 session.sheet = .poster
             } label: {
@@ -788,6 +879,7 @@ struct FEHero: View {
     private func finish(_ how: String) {
         guard !busy, !done else { return }
         busy = true
+        busyAction = how
         let outcome: String
         if how.contains("扫") { outcome = "已扫码 · 确认到店" }
         else if how.contains("拍") || how.contains("相册") { outcome = "照片已上传 · 店家确认中" }
@@ -814,9 +906,34 @@ struct FEHero: View {
                     session.setState("all-done")
                 }
             }
-            try? await Task.sleep(nanoseconds: 1_100_000_000)
-            guard session.heroID == id else { return }
+            // the card flies home 50 ms after the seal starts; the seal layer stays on top until it lands
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            close()
+        }
+    }
+
+    /// Back / 看看别的店: the card shrinks back toward its tile and the layer fades (0.38 s). While a seal is
+    /// still landing the layer stays mounted; the seal removes it when it reaches the passport.
+    private func close() {
+        guard !closing else { return }
+        withAnimation(CheinMotion.push) {
+            closing = true
+            landed = false
+            floatUp = false
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            guard !showSeal else { return }
             session.heroID = nil
+        }
+    }
+
+    /// `.gp-thump` — the screen dips 3 pt at seal contact and springs back.
+    private func impact() {
+        withAnimation(CheinMotion.press) { thump = 3 }
+        Task {
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            withAnimation(CheinMotion.pop) { thump = 0 }
         }
     }
 
@@ -826,39 +943,6 @@ struct FEHero: View {
         if action.contains("扫") { return "qrcode" }
         if action.contains("写") || action.contains("编号") { return "pencil" }
         return "checkmark"
-    }
-}
-
-private struct SealMark: View {
-    @Environment(\.cheinLang) private var lang
-    let glyph: String
-    let title: String
-    let titleEn: String
-    let sub: String
-    let subEn: String
-    let label: String
-
-    @ViewBuilder var body: some View {
-        ZStack {
-            CheinColor.ground.opacity(0.62).ignoresSafeArea()
-            VStack(spacing: CheinSpace.cardGap) {
-                VStack(spacing: CheinSpace.cardGap / 4) {
-                    Text(glyph)
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                    Text(L20Copy.s(label).text(lang))
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                }
-                .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.side, height: CheinSpace.rowHeight * 2 + CheinSpace.side)
-                .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.card))
-                .accessibilityHidden(true)
-                Txt(title, en: titleEn, weight: .bold, align: .center)
-                Txt(sub, en: subEn, style: .footnote, role: .secondary, align: .center)
-            }
-            .padding(CheinSpace.side)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1363,7 +1447,7 @@ struct FreeExplorePage: View {
             case "error":
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     Banner(zh: "权益加载失败，请重试", role: .destructive, system: "exclamationmark.triangle")
-                    PButton("刷新", kind: .secondary, haptic: .success) { session.setState("normal") }
+                    FidEBusyButton("刷新", kind: .secondary) { session.setState("normal") }
                 }
                 .padding(.horizontal, CheinSpace.side)
             case "empty":
@@ -1440,7 +1524,7 @@ struct FreeExplorePage: View {
                 }
                 CheinRow(L20Copy.s("查看可退金额").text(lang)) { session.sheet = .exploreRefund }
                 if session.state == "normal" || session.state == "reserve" || session.state == "pending" {
-                    PButton("刷新", kind: .secondary, haptic: .success) { session.report("已是最新") }
+                    FidEBusyButton("刷新", kind: .secondary) { session.report("已是最新") }
                         .padding(.horizontal, CheinSpace.side)
                 }
             }
@@ -1465,20 +1549,21 @@ struct FreeExplorePage: View {
             }
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 PButton("取消", kind: .secondary) { session.setState("normal") }
-                PButton("确认预约", haptic: .success) {
+                FidEBusyButton("确认预约") {
                     session.report("预约状态：待使用")
                     session.setState("normal")
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .modifier(FidERiseOnAppear())
     }
 
     private var pendingCard: some View {
         PlayCard {
             Txt("取消结果确认中", weight: .bold)
             Txt("还没查到结果，不代表没提交成功，先别重复操作", role: .secondary)
-            PButton("重新确认", kind: .secondary, haptic: .success) {
+            FidEBusyButton("重新确认", kind: .secondary, small: true) {
                 session.report("已取消预约")
                 session.setState("normal")
             }
@@ -1540,6 +1625,10 @@ struct ExploreDateSheet: View {
                 ForEach(BenefitUnits.times, id: \.self) { time in
                     CheinChip(time, isOn: session.reserveTime == time) { session.reserveTime = time }
                 }
+            }
+            PButton("完成", haptic: .success) {
+                laneClose(session, laneNav)
+                session.setState("reserve")
             }
         }
     }
@@ -1607,7 +1696,14 @@ struct ExploreReviewSheet: View {
             .frame(minHeight: CheinHit.minimum)
             .accessibilityLabel(Text(L20Copy.s("评分").text(lang)))
             NoteField(prompt: "填写本次体验（2～1000字）", text: $text, minHeight: CheinSpace.fieldHeight * 2)
-            PButton("加载更多评价", kind: .secondary) { session.report("没有更多评价了") }
+            FidEBusyButton("提交评价", enabled: ready, reason: "体验说明至少 2 个字") {
+                laneClose(session, laneNav)
+                session.report("评价已提交，审核通过后公开")
+            }
+            Tap(action: { session.report("没有更多评价了") }, haptic: .light) {
+                Txt("加载更多评价", role: .secondary, align: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            }
         }
         .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
             guard ready else { session.report("体验说明至少 2 个字"); return }
