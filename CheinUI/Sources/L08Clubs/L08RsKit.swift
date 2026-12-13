@@ -490,6 +490,7 @@ struct L08RsTeam: Identifiable {
 struct L08RsRosterSearch: View {
     @Environment(\.cheinLang) private var lang
     let teams: [L08RsTeam]
+    var onClose: () -> Void = {}
     let onPick: (L08RsReg) -> Void
     @State private var query = ""
     @FocusState private var focused: Bool
@@ -512,11 +513,10 @@ struct L08RsRosterSearch: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+        L08RsSheetHead(title: CheinCopy(zh: "搜索报名人", en: "Search registrants"), onClose: onClose)
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L08Text(copy: CheinCopy(zh: "搜索报名人", en: "Search registrants"), style: .title3, weight: .bold)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, CheinRadius.s)
                 L08RsSearchField(placeholder: CheinCopy(zh: "昵称或手机号后四位", en: "Nickname or last 4 digits of phone number"), text: $query, inset: false, focused: $focused)
                 if hits.isEmpty {
                     L08Text(copy: CheinCopy(zh: "没有找到这位报名人", en: "No registrant found"), style: .subhead, color: CheinColor.textTertiary)
@@ -536,10 +536,12 @@ struct L08RsRosterSearch: View {
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
             .animation(CheinMotion.push, value: hits.map(\.id))
         }
         .scrollDismissesKeyboard(.interactively)
+        }
         .background(CheinColor.ground)
         .onAppear { focused = true }
     }

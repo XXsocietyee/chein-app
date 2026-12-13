@@ -867,7 +867,8 @@ struct ClubEnrollPage: View {
     let state: String
     @State private var phase: String
     @State private var open: Set<String> = []
-    @State private var loading: Set<String> = []
+    /// Team id → how many 60 pt skeleton blocks show while its body loads (2 on open, 1 on retry).
+    @State private var loading: [String: Int] = [:]
     @State private var failed: Set<String> = []
     @State private var failOnce = true
     @State private var refreshing: Bool
@@ -898,14 +899,12 @@ struct ClubEnrollPage: View {
             if phase == "loading" {
                 L08RsSkeleton()
             } else if phase == "no-permission" {
-                L08StateBox(
+                L08RsBox(
                     symbol: "lock",
                     title: CheinCopy(zh: "没有权限查看报名名册", en: "No permission to view the sign-up roster"),
                     detail: CheinCopy(zh: "仅主理人或管理员可查看报名名册", en: "Only the club host or admins can view the sign-up roster"),
-                    primary: L08Strings.back,
-                    primaryBack: true
+                    actions: [L08RsBoxAction(title: L08Strings.back, run: { session.back() })]
                 )
-                .l08RsRise()
             } else if phase == "error" || phase == "offline" {
                 L08RsRetryBox(
                     symbol: phase == "offline" ? "wifi.slash" : "exclamationmark.triangle",
@@ -914,8 +913,12 @@ struct ClubEnrollPage: View {
                     phase = "normal"
                 }
             } else if phase == "empty" {
-                L08StateBox(symbol: "flag", title: CheinCopy(zh: "还没有城市定向团", en: "No City Orienteering groups yet"), detail: L08Data.bund.name, primary: L08Strings.back, primaryBack: true)
-                    .l08RsRise()
+                L08RsBox(
+                    symbol: "flag",
+                    title: CheinCopy(zh: "还没有城市定向团", en: "No City Orienteering groups yet"),
+                    detail: L08Data.bund.name,
+                    actions: [L08RsBoxAction(title: L08Strings.back, run: { session.back() })]
+                )
             } else {
                 list
             }
@@ -926,14 +929,14 @@ struct ClubEnrollPage: View {
         .animation(CheinMotion.push, value: refreshing)
         .animation(CheinMotion.push, value: stale)
         .sheet(isPresented: $search) {
-            L08RsRosterSearch(teams: teams) { _ in
+            L08RsRosterSearch(teams: teams, onClose: { search = false }) { _ in
                 search = false
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(320))
                     session.open(CheinLink.to("club-checkin"))
                 }
             }
-            .presentationDetents([.large])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(CheinRadius.sheet)
             .presentationBackground(CheinColor.ground)
@@ -956,11 +959,12 @@ struct ClubEnrollPage: View {
                 ProgressView().controlSize(.small).tint(CheinColor.textSecondary)
                 L08Text(copy: CheinCopy(zh: "正在更新报名名册…", en: "Updating sign-up roster…"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
+            .padding(.horizontal, CheinRadius.s)
+            .frame(minHeight: CheinSpace.sectionTop)
             .background(CheinColor.surface, in: Capsule())
-            .frame(maxWidth: .infinity)
-            .transition(.scale(scale: 0.9).combined(with: .opacity))
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
             .accessibilityElement(children: .combine)
         }
         if stale {
@@ -1019,9 +1023,9 @@ struct ClubEnrollPage: View {
     }
 
     @ViewBuilder private func teamBody(_ team: L08RsTeam) -> some View {
-        if loading.contains(team.id) {
+        if let blocks = loading[team.id] {
             VStack(spacing: CheinRadius.xs) {
-                ForEach(0..<2, id: \.self) { _ in
+                ForEach(0..<blocks, id: \.self) { _ in
                     CheinRadius.continuous(CheinRadius.s)
                         .fill(CheinColor.secondaryFill)
                         .frame(height: CheinSpace.rowHeight - CheinRadius.xs / 4)
@@ -1031,7 +1035,7 @@ struct ClubEnrollPage: View {
         } else if failed.contains(team.id) {
             L08RsErrorNote(title: CheinCopy(zh: "报名详情加载失败", en: "Couldn't load sign-up details"), action: L08Strings.retry, delay: 0) {
                 failed.remove(team.id)
-                reveal(team.id, fail: false)
+                reveal(team.id, fail: false, blocks: 1)
             }
             .padding(.horizontal, -CheinSpace.side)
         } else {
@@ -1056,6 +1060,7 @@ struct ClubEnrollPage: View {
     private func toggle(_ id: String) {
         if open.contains(id) {
             open.remove(id)
+            loading[id] = nil
             return
         }
         open.insert(id)
@@ -1064,13 +1069,13 @@ struct ClubEnrollPage: View {
         reveal(id, fail: shouldFail)
     }
 
-    private func reveal(_ id: String, fail: Bool) {
-        loading.insert(id)
+    private func reveal(_ id: String, fail: Bool, blocks: Int = 2) {
+        loading[id] = blocks
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
             guard ticket == token else { return }
-            loading.remove(id)
+            loading[id] = nil
             if fail { failed.insert(id) }
         }
     }
@@ -1078,12 +1083,12 @@ struct ClubEnrollPage: View {
     private func money(_ row: L08RsMoney) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             HStack(spacing: CheinRadius.xs) {
-                L08Text(copy: row.title, style: .footnote, weight: .bold)
+                L08Text(copy: row.title, style: .caption, weight: .bold)
                 if row.cancelled {
                     L08RsTag(copy: CheinCopy(zh: "已取消", en: "Canceled"))
                 }
             }
-            L08WrapLayout(spacing: CheinRadius.s) {
+            L08RsWrap(spacing: CheinRadius.s) {
                 L08Text(copy: CheinCopy(zh: "实收 \(row.received)", en: "Received \(row.received)"), style: .caption, color: CheinColor.textTertiary)
                 L08Text(copy: CheinCopy(zh: "已退 \(row.refunded)", en: "Refunded \(row.refunded)"), style: .caption, color: CheinColor.textTertiary)
                 L08Text(copy: CheinCopy(zh: "实收减退款 \(row.net)", en: "Received minus refunds \(row.net)"), style: .caption, weight: .semibold, color: CheinColor.textPrimary)
@@ -1133,7 +1138,7 @@ struct ClubEnrollPage: View {
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(L08ClubFormsPressStyle())
+                    .buttonStyle(L08RsPress())
                     .accessibilityLabel(Text(CheinCopy(zh: "查看 \(reg.name.zh) 的核销详情", en: "View \(reg.name.en) redemption details").text(lang)))
                 }
             }
@@ -1248,7 +1253,7 @@ struct ClubJoinRequestsPage: View {
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(L08ClubFormsPressStyle())
+                .buttonStyle(L08RsPress())
             }
             CheinButton(L08Strings.cancel.text(lang), kind: .secondary, haptic: .selection) { rejecting = nil }
                 .padding(.top, CheinRadius.xs / 2)
