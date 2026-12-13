@@ -68,8 +68,9 @@ public struct L07DiscordRoot: View {
     public var body: some View {
         NavigationStack(path: session.binding(\.path)) {
             DiscordRouter(pageID: pageID, state: state, showsBack: false)
-                .navigationDestination(for: String.self) { id in
-                    DiscordRouter(pageID: id, state: "normal", showsBack: true)
+                .navigationDestination(for: String.self) { link in
+                    let target = DiscordLink.decode(link)
+                    DiscordRouter(pageID: target.id, state: target.state, params: target.params, showsBack: true)
                 }
         }
         .environmentObject(session)
@@ -126,6 +127,7 @@ public struct L07DiscordRoot: View {
 struct DiscordRouter: View {
     let pageID: String
     let state: String
+    var params: [String: String] = [:]
     let showsBack: Bool
 
     var body: some View {
@@ -159,19 +161,21 @@ struct DiscordRouter: View {
         case "dc-server-profile":
             DiscordServerProfilePage(state: state, showsBack: showsBack)
         default:
-            DiscordLinkLanding(pageID: pageID, showsBack: showsBack)
+            DiscordLinkLanding(pageID: pageID, state: state, params: params, showsBack: showsBack)
         }
     }
 }
 
 struct DiscordLinkLanding: View {
     let pageID: String
+    var state: String = "normal"
+    var params: [String: String] = [:]
     let showsBack: Bool
 
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        CheinRoutedPage(id: pageID) { laneFallback }
+        CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {
