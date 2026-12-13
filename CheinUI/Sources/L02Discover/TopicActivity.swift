@@ -4,6 +4,8 @@ import CheinAssets
 
 // MARK: - topic-list (推荐主题 · 全部)
 // proto: home-search/feed.js `topic-list` + 00-shared.js `.home-search-tcard / -rlist / -fly / -refresh / -end`.
+// Page chrome: proto.js navBar (plain back on a plain page, glass search + map on the right) and bindLargeTitle
+// (the `.lt` glides from the top-left into the centred nav title over the first 56 pt of scroll).
 
 struct L02TopicList: View {
     let state: String
@@ -31,16 +33,25 @@ struct L02TopicList: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                navBar
-                head
-                content
+        L02TAPage(
+            title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
+            titleGap: L02TALayout.subtitleGap,
+            onBack: { session.pop() },
+            trailing: {
+                HStack(spacing: CheinSpace.cardGap / 2) {
+                    L02TAGlassButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
+                    L02TAGlassButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open(CheinLink.to("search-map")) }
+                }
+            },
+            content: {
+                VStack(alignment: .leading, spacing: 0) {
+                    head
+                    content
+                }
             }
-            .padding(.bottom, CheinSpace.sectionTop)
-        }
-        .scrollDismissesKeyboard(.interactively)
+        )
         .overlay {
+            // zz-citysheet.js: every push to city-picker opens the compact 切换城市 sheet instead.
             if citySheet {
                 L02MCCitySheet(onClose: { citySheet = false })
             }
@@ -48,34 +59,30 @@ struct L02TopicList: View {
         .l02Screen()
     }
 
-    private var navBar: some View {
-        HStack(spacing: 0) {
-            CheinBackButton { session.pop() }
-            Spacer(minLength: 0)
-            L02IconButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
-            L02IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open(CheinLink.to("search-map")) }
-        }
-        .padding(.horizontal, CheinSpace.side / 2)
-    }
-
     private var head: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            L02LargeTitle(
-                title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
-                subtitle: "EDITOR'S PICKS · \(session.city.short(lang))"
-            )
+        VStack(alignment: .leading, spacing: 0) {
+            Text("EDITOR'S PICKS · \(session.city.short(lang))")
+                .font(.chein(.subhead, weight: .bold).width(.condensed))
+                .tracking(0.3)
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, L02TALayout.subtitleGap)
             if state == "offline" {
-                L02Banner(text: L02Copy.offline.text(lang))
+                L02TAOfflineBanner()
+                    .padding(.bottom, CheinRadius.s)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
             chipRow
+            Color.clear
+                .frame(height: CheinRadius.s)
+                .accessibilityHidden(true)
         }
-        .padding(.bottom, CheinRadius.s)
     }
 
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.cardGap / 2) {
+            HStack(spacing: L02TALayout.chipGap) {
                 ForEach(Array(chips.enumerated()), id: \.offset) { index, item in
                     L02ChipButton(title: item.text(lang), isOn: chip == index) {
                         guard chip != index else { return }
@@ -84,7 +91,7 @@ struct L02TopicList: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinSpace.cardGap / 4)
+            .padding(.vertical, L02TALayout.chipPad)
         }
     }
 
@@ -93,7 +100,7 @@ struct L02TopicList: View {
         if state == "loading" {
             VStack(spacing: CheinRadius.s) {
                 ForEach(0..<3, id: \.self) { _ in
-                    L02TASkeleton(height: CheinSpace.rowHeight * 3.9)
+                    L02TASkeleton(height: L02TALayout.topicSkeleton)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -104,12 +111,12 @@ struct L02TopicList: View {
                 session.replaceState("normal")
             }
         } else if state == "empty" {
-            L02StateBox(
+            L02TAStateBox(
+                symbol: L02TASymbol.route,
                 title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
                 detail: CheinCopy(zh: "这个城市还没有推荐主题，换个城市看看", en: "No recommended themes in this city yet. Try another city").text(lang),
-                symbol: "point.topleft.down.curvedto.point.bottomright.up",
-                action: { citySheet = true },
-                actionTitle: L02Copy.switchCity.text(lang)
+                actionTitle: L02Copy.switchCity.text(lang),
+                action: { citySheet = true }
             )
         } else if showsList {
             listBody
@@ -119,8 +126,7 @@ struct L02TopicList: View {
     private var listBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             if state == "refreshing" {
-                L02RefreshPill(text: CheinCopy(zh: "正在更新推荐主题…", en: "Updating recommended themes…").text(lang))
-                    .padding(.bottom, CheinSpace.cardGap / 2)
+                L02TARefreshPill(text: CheinCopy(zh: "正在更新推荐主题…", en: "Updating recommended themes…").text(lang))
             }
             cards
                 // The prototype redraws the list on every chip tap, so the cards fly in again.
@@ -129,20 +135,18 @@ struct L02TopicList: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity)
-                .padding(.top, CheinSpace.side + CheinSpace.cardGap / 4)
-                .padding(.bottom, CheinSpace.side)
+                .padding(.top, L02TALayout.endTop)
+                .padding(.bottom, L02TALayout.endTop)
         }
     }
 
     @ViewBuilder
     private var cards: some View {
         if shown.isEmpty {
-            L02StateBox(
+            L02TAStateBox(
+                symbol: L02TASymbol.route,
                 title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
-                detail: lang == .en ? "No themes under “\(chips[chip].en)” yet" : "「\(chips[chip].zh)」下还没有主题",
-                symbol: "point.topleft.down.curvedto.point.bottomright.up",
-                action: nil,
-                actionTitle: nil
+                detail: lang == .en ? "No themes under “\(chips[chip].en)” yet" : "「\(chips[chip].zh)」下还没有主题"
             )
         } else {
             VStack(spacing: CheinRadius.s) {
@@ -152,7 +156,7 @@ struct L02TopicList: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.cardGap / 4)
+            .padding(.top, CheinRadius.xs / 2)
         }
     }
 
@@ -172,6 +176,7 @@ struct L02TopicList: View {
         .accessibilityHint(Text(CheinCopy(zh: "打开主题详情", en: "Opens theme details").text(lang)))
     }
 
+    /// `.tcard .md` 150 pt cover (the topic's own `img`), tag chip `.k` at 12/12 on a 55 % black plate.
     private func topicMedia(_ topic: L02Topic) -> some View {
         ZStack(alignment: .topLeading) {
             CheinColor.secondaryFill
@@ -180,17 +185,18 @@ struct L02TopicList: View {
                 .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
-                .padding(.horizontal, CheinSpace.cardGap / 2)
-                .padding(.vertical, CheinSpace.cardGap / 8)
+                .padding(.horizontal, L02TALayout.chipX)
+                .padding(.vertical, L02TALayout.chipY)
                 .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
                 .padding(CheinRadius.s)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.4, maxHeight: CheinSpace.rowHeight * 2.4)
+        .frame(maxWidth: .infinity, minHeight: L02TALayout.topicMedia, maxHeight: L02TALayout.topicMedia)
         .clipped()
     }
 
+    /// `.tcard .bd` 12/14/14: 17 bold title, 13 pt sub, then `.rtags` (meta · 区) and the price at 15 bold.
     private func topicBody(_ topic: L02Topic) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(topic.title.text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -201,23 +207,26 @@ struct L02TopicList: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .multilineTextAlignment(.leading)
                 .l02Wrap()
-            HStack(alignment: .center, spacing: CheinSpace.cardGap / 2) {
-                HStack(spacing: CheinSpace.cardGap * 0.375) {
+                .padding(.top, L02TALayout.subTop)
+            HStack(alignment: .bottom, spacing: CheinSpace.cardGap / 2) {
+                HStack(spacing: L02TALayout.tagGap) {
                     topicMark(topic.meta.text(lang))
                     topicMark(topic.place.text(lang))
                 }
+                .padding(.top, CheinRadius.xs)
                 Spacer(minLength: CheinSpace.cardGap / 2)
                 Text(topic.priceText(lang))
                     .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .lineLimit(1)
+                    .fixedSize()
             }
-            .padding(.top, CheinSpace.cardGap / 2)
+            .padding(.top, CheinRadius.xs)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, CheinRadius.s)
-        .padding(.horizontal, CheinSpace.side * 0.875)
-        .padding(.bottom, CheinSpace.side * 0.875)
+        .padding(.horizontal, L02TALayout.bodyX)
+        .padding(.bottom, L02TALayout.bodyX)
     }
 
     private func topicMark(_ title: String) -> some View {
@@ -225,9 +234,9 @@ struct L02TopicList: View {
             .font(.chein(.caption))
             .foregroundStyle(CheinColor.textSecondary)
             .lineLimit(1)
-            .padding(.horizontal, CheinSpace.cardGap / 2)
-            .padding(.vertical, CheinSpace.cardGap / 8)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+            .padding(.horizontal, CheinRadius.xs)
+            .padding(.vertical, L02TALayout.subTop)
+            .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
     }
 }
 
@@ -566,22 +575,307 @@ struct L02ActivityList: View {
 
 // MARK: - Shared helpers for these two pages
 
+/// Measurements from proto.css / 00-shared.js, expressed in design tokens.
+fileprivate enum L02TALayout {
+    /// `.nav` content row: 46 pt under the status bar.
+    static let nav: CGFloat = CheinHit.minimum + CheinRadius.xs / 4
+    /// bindLargeTitle `D = 56`: scroll distance over which the large title collapses.
+    static let collapse: CGFloat = CheinSpace.cta + CheinRadius.xs / 2
+    /// `.screen:not(.is-root) > .lt { margin-top: 8px }`.
+    static let titleTop: CGFloat = CheinRadius.xs
+    /// Placeholder height of the 34 pt / 1.1 large title before it is measured.
+    static let titleFallback: CGFloat = CheinSpace.sectionTop + CheinRadius.s
+    /// `.nav .t { left: 72px; right: 72px }`.
+    static let navTitleInset: CGFloat = CheinSpace.cta + CheinSpace.side + CheinRadius.xs / 2
+    /// `.subtitle { margin: -6px 16px 18px }` after the 24 pt `.lt` margin.
+    static let subtitleGap: CGFloat = CheinSpace.titleToContent - CheinRadius.xs * 0.75
+    /// `.chips { gap: 10px; padding: 6px 16px }`.
+    static let chipGap: CGFloat = CheinSpace.cardGap * 0.625
+    static let chipPad: CGFloat = CheinSpace.cardGap * 0.375
+    /// `.k` / `.chip` padding 3 × 9.
+    static let chipX: CGFloat = CheinSpace.cardGap * 0.5625
+    static let chipY: CGFloat = CheinSpace.cardGap * 0.1875
+    /// Card body side and bottom padding (14) and the event-card gap.
+    static let bodyX: CGFloat = CheinSpace.side * 0.875
+    static let subTop: CGFloat = CheinRadius.xs / 4
+    static let tagGap: CGFloat = CheinRadius.xs * 0.75
+    /// `.tcard .md` 150, `.oe .cv` 172.
+    static let topicMedia: CGFloat = CheinSpace.sectionTop * 5
+    static let eventCover: CGFloat = CheinSpace.cta * 3 + CheinSpace.side
+    /// Loading skeletons: 240 (topics) and 250 (events), 16 pt radius.
+    static let topicSkeleton: CGFloat = CheinSpace.titleToContent * 10
+    static let eventSkeleton: CGFloat = CheinSpace.titleToContent * 10 + CheinRadius.xs * 1.25
+    /// `.end { padding-top: 20px; padding-bottom: 20px }`.
+    static let endTop: CGFloat = CheinSpace.side + CheinRadius.xs / 2
+    /// `.state-box .ico` 56 pt disc.
+    static let iconDisc: CGFloat = CheinSpace.cta + CheinRadius.xs / 2
+}
+
+fileprivate enum L02TASymbol {
+    /// The prototype's `route` glyph.
+    static let route = "point.topleft.down.curvedto.point.bottomright.up"
+}
+
 /// Prototype stagger: topic cards `i * 40ms`, event cards `i * 50ms` (feed.js `animation-delay`).
 fileprivate enum L02TAStagger {
     static let topic: Double = 0.04
     static let event: Double = 0.05
 }
 
+/// Reports how far the scroll content has moved up (positive when scrolled).
+fileprivate struct L02TAOffsetProbe: View {
+    let space: String
+    @Binding var offset: CGFloat
+
+    var body: some View {
+        GeometryReader { geo in
+            let y = geo.frame(in: .named(space)).minY
+            Color.clear
+                .onAppear { offset = -y }
+                .onChange(of: y) { _, next in offset = -next }
+        }
+        .frame(height: 0)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Pushed-page scaffold for both lists: pinned nav (plain back chevron, glass right buttons, centred title),
+/// iOS 26 scroll edge (blur + tint fading out ~56 pt below the bar once scrolled), and the large title that
+/// travels from the top-left into the nav title while shrinking to half size (proto.js bindLargeTitle).
+fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
+    let title: String
+    let titleGap: CGFloat
+    let onBack: () -> Void
+    @ViewBuilder var trailing: () -> Trailing
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.cheinLang) private var lang
+    @State private var offset: CGFloat = 0
+    @State private var titleSize: CGSize = .zero
+    private let space = "l02ta.scroll"
+
+    private var progress: CGFloat { min(1, max(0, offset / L02TALayout.collapse)) }
+    private var titleHeight: CGFloat { titleSize.height > 0 ? titleSize.height : L02TALayout.titleFallback }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        L02TAOffsetProbe(space: space, offset: $offset)
+                        Color.clear
+                            .frame(height: L02TALayout.nav + L02TALayout.titleTop + titleHeight + titleGap)
+                            .accessibilityHidden(true)
+                        content()
+                    }
+                    .padding(.bottom, CheinSpace.sectionTop)
+                }
+                .coordinateSpace(.named(space))
+                .scrollDismissesKeyboard(.interactively)
+                navBar
+                floatingTitle(width: geo.size.width)
+            }
+        }
+    }
+
+    private var navBar: some View {
+        let shown = progress >= 0.92
+        return HStack(spacing: CheinSpace.cardGap / 2) {
+            CheinBackButton(action: onBack)
+                .accessibilityLabel(Text(L02Copy.back.text(lang)))
+            Spacer(minLength: CheinSpace.side)
+            trailing()
+        }
+        .padding(.horizontal, CheinSpace.side / 2)
+        .frame(minHeight: L02TALayout.nav)
+        .overlay {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, L02TALayout.navTitleInset)
+                .opacity(shown ? 1 : 0)
+                .animation(CheinMotion.glass, value: shown)
+                .accessibilityHidden(true)
+        }
+        .background(alignment: .top) {
+            L02TAScrollEdge(on: offset > 4)
+                .frame(height: L02TALayout.nav + L02TALayout.collapse)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func floatingTitle(width: CGFloat) -> some View {
+        let p = progress
+        let box = max(width - CheinSpace.side * 2, 1)
+        let w = min(max(titleSize.width, 1), box)
+        let h = titleHeight
+        let dx = (width / 2 - (CheinSpace.side + w / 2)) * p
+        let naturalTop = L02TALayout.nav + L02TALayout.titleTop - offset
+        let endCentre = L02TALayout.nav + L02TALayout.titleTop + h / 2 - L02TALayout.collapse
+        let dy = (L02TALayout.nav / 2 - endCentre) * p
+        let fade = p < 0.92 ? 1.0 : Double(max(0, (1 - p) / 0.08))
+        return Text(title)
+            .font(.chein(.largeTitle, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .background {
+                GeometryReader { g in
+                    Color.clear
+                        .onAppear { titleSize = g.size }
+                        .onChange(of: g.size) { _, next in titleSize = next }
+                }
+            }
+            .frame(width: box, alignment: .leading)
+            .scaleEffect(1 - 0.5 * p, anchor: UnitPoint(x: (w / 2) / box, y: 0.5))
+            .offset(x: CheinSpace.side + dx, y: naturalTop + dy)
+            .opacity(fade)
+            .allowsHitTesting(false)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// proto.css `.screen.scrolled > .nav::before/::after`: blur plus a dark tint (72 % → 50 % → 0) that fades out
+/// below the bar. Reduce Transparency swaps it for a solid ground.
+fileprivate struct L02TAScrollEdge: View {
+    let on: Bool
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    var body: some View {
+        ZStack {
+            if solid {
+                CheinColor.ground
+            } else {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0.72), location: 0),
+                        .init(color: CheinColor.ground.opacity(0.5), location: 0.45),
+                        .init(color: CheinColor.ground.opacity(0), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground, location: 0),
+                    .init(color: CheinColor.ground, location: 0.5),
+                    .init(color: CheinColor.ground.opacity(0), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .opacity(on ? 1 : 0)
+        .animation(CheinMotion.glass, value: on)
+        .accessibilityHidden(true)
+    }
+}
+
+/// `.glass-btn`: 44 pt glass circle, presses to 0.9.
+fileprivate struct L02TAGlassButton: View {
+    let system: String
+    let label: CheinCopy
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: system)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if solid {
+                        Circle().fill(CheinColor.surface)
+                    } else {
+                        Circle().fill(.ultraThinMaterial)
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(L02PressStyle(scale: 0.9))
+        .accessibilityLabel(Text(label.text(lang)))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+/// `P.ui.offline()`: red `.banner.err` with the wifi-off glyph.
+fileprivate struct L02TAOfflineBanner: View {
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
+            Image(systemName: "wifi.slash")
+                .font(.chein(.footnote, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(L02Copy.offline.text(lang))
+                .font(.chein(.footnote))
+                .l02Wrap()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(CheinColor.destructive)
+        .padding(.vertical, CheinRadius.s)
+        .padding(.horizontal, L02TALayout.bodyX)
+        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// `.home-search-refresh`: a small centred pill with a spinning ring, 4 pt above and 10 pt below.
+fileprivate struct L02TARefreshPill: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: L02TALayout.tagGap) {
+            TimelineView(.animation) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let turn = t.truncatingRemainder(dividingBy: 0.8) / 0.8
+                Circle()
+                    .trim(from: 0, to: 0.75)
+                    .stroke(CheinColor.textSecondary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: CheinRadius.xs + 2, height: CheinRadius.xs + 2)
+                    .rotationEffect(.degrees(turn * 360))
+            }
+            .accessibilityHidden(true)
+            Text(text)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.vertical, L02TALayout.subTop * 2.5)
+        .background(CheinColor.surface, in: Capsule())
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinRadius.xs / 2)
+        .padding(.bottom, L02TALayout.chipGap)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// `.home-search-fly` / `.home-search-oe`: rise 18 pt + fade in on the spring, staggered by index.
 fileprivate struct L02TAFly: ViewModifier {
     let index: Int
     let step: Double
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var settled = false
 
     func body(content: Content) -> some View {
         content
             .opacity(settled ? 1 : 0)
-            .offset(y: settled ? 0 : CheinSpace.side)
+            .offset(y: settled || still ? 0 : CheinSpace.side + CheinRadius.xs / 4)
             .onAppear {
                 withAnimation(CheinMotion.push.delay(Double(index) * step)) { settled = true }
             }
@@ -594,70 +888,91 @@ fileprivate extension View {
     }
 }
 
-/// `.sk` skeleton: surface block with a sweeping highlight.
+/// `.sk`: 5 % white block with a 10 % sweep (1.2 s loop) that only fades in after 0.3 s (`skIn .2s .3s`),
+/// so a fast load never flashes the skeleton.
 fileprivate struct L02TASkeleton: View {
     let height: CGFloat
-    @State private var sweep = false
+    @State private var visible = false
 
     var body: some View {
-        CheinRadius.continuous(CheinRadius.m)
-            .fill(CheinColor.surface)
-            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-            .overlay {
-                GeometryReader { geo in
-                    LinearGradient(
-                        colors: [CheinColor.surface.opacity(0), CheinColor.secondaryFill, CheinColor.surface.opacity(0)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: geo.size.width / 2)
-                    .offset(x: sweep ? geo.size.width : -geo.size.width / 2)
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let phase = CGFloat(t.truncatingRemainder(dividingBy: 1.2) / 1.2)
+            CheinRadius.continuous(CheinRadius.m)
+                .fill(CheinColor.textPrimary.opacity(0.05))
+                .overlay {
+                    GeometryReader { geo in
+                        LinearGradient(
+                            colors: [CheinColor.textPrimary.opacity(0), CheinColor.textPrimary.opacity(0.05), CheinColor.textPrimary.opacity(0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: geo.size.width / 2)
+                        .offset(x: -geo.size.width / 2 + phase * geo.size.width * 1.5)
+                    }
                 }
-            }
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .onAppear {
-                withAnimation(CheinMotion.push.speed(0.3).repeatForever(autoreverses: false)) { sweep = true }
-            }
-            .accessibilityHidden(true)
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+        }
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+        .opacity(visible ? 1 : 0)
+        .onAppear { withAnimation(CheinMotion.glass.delay(0.3)) { visible = true } }
+        .accessibilityHidden(true)
     }
 }
 
-/// `P.ui.error`: the 重试 button goes busy (spinner) for a beat, then the page reloads with a success haptic.
-fileprivate struct L02TARetryBox: View {
-    let title: CheinCopy
-    let reload: () -> Void
-    @Environment(\.cheinLang) private var lang
-    @State private var busy = false
-    @State private var taps = 0
-    @State private var done = 0
+/// `P.ui.empty / error / signedOut` stateBox: centred card with a 0.5 pt hairline, 56 pt icon disc,
+/// 20 pt bold title, 15 pt grey detail and an auto-width white pill.
+fileprivate struct L02TAStateBox: View {
+    let symbol: String
+    let title: String
+    var detail: String? = nil
+    var actionTitle: String? = nil
+    var busy = false
+    var action: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Image(systemName: "exclamationmark.triangle")
+        VStack(spacing: L02TALayout.bodyX) {
+            Image(systemName: symbol)
                 .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: L02TALayout.iconDisc, height: L02TALayout.iconDisc)
+                .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
-            Text(title.text(lang))
+            Text(title)
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
                 .l02Wrap()
-            Text(L02Copy.net.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l02Wrap()
-            retryButton
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .l02Wrap()
+            }
+            if let actionTitle, let action {
+                pill(actionTitle, action: action)
+                    .padding(.top, L02TALayout.chipGap)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(CheinSpace.side)
-        .cheinHaptic(.success, trigger: done)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CheinSpace.sectionTop + 2)
+        .padding(.horizontal, L02TALayout.bodyX + CheinRadius.xs)
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5)
+        }
+        .padding(.vertical, CheinSpace.sectionTop - 2)
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
     }
 
-    private var retryButton: some View {
-        Button(action: retry) {
+    private func pill(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             ZStack {
-                Text(L02Copy.retry.text(lang))
+                Text(label)
                     .font(.chein(.body, weight: .semibold))
+                    .lineLimit(1)
                     .opacity(busy ? 0 : 1)
                 if busy {
                     ProgressView()
@@ -665,22 +980,44 @@ fileprivate struct L02TARetryBox: View {
                 }
             }
             .foregroundStyle(CheinColor.primaryText)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .padding(.horizontal, L02TALayout.bodyX + CheinRadius.xs)
+            .frame(minHeight: CheinHit.minimum)
             .background(CheinColor.primaryFill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(L02PressStyle(scale: 0.98))
         .allowsHitTesting(!busy)
-        .cheinHaptic(.medium, trigger: taps)
-        .accessibilityLabel(Text(busy ? CheinCopy(zh: "正在重试", en: "Retrying").text(lang) : L02Copy.retry.text(lang)))
+        .accessibilityLabel(Text(label))
+    }
+}
+
+/// `P.ui.error`: warn glyph, 网络开小差了 detail, 重试 goes busy (spinner) for 900 ms, then the page reloads
+/// with a success haptic (proto.js `busy-then`).
+fileprivate struct L02TARetryBox: View {
+    let title: CheinCopy
+    let reload: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var busy = false
+    @State private var done = 0
+
+    var body: some View {
+        L02TAStateBox(
+            symbol: "exclamationmark.triangle",
+            title: title.text(lang),
+            detail: L02Copy.net.text(lang),
+            actionTitle: L02Copy.retry.text(lang),
+            busy: busy,
+            action: retry
+        )
+        .cheinHaptic(.success, trigger: done)
+        .accessibilityValue(Text(busy ? CheinCopy(zh: "正在重试", en: "Retrying").text(lang) : ""))
     }
 
     private func retry() {
         guard !busy else { return }
-        taps += 1
         withAnimation(CheinMotion.press) { busy = true }
-        Task {
-            try? await Task.sleep(nanoseconds: L02Timing.beat * 2)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
             busy = false
             done += 1
             withAnimation(CheinMotion.push) { reload() }
@@ -688,7 +1025,7 @@ fileprivate struct L02TARetryBox: View {
     }
 }
 
-/// `.pg .b i`: the city-lit bar grows from zero when the card appears.
+/// `.pg .b i`: the 4 pt city-lit bar grows from zero when the card appears (`growx 1s`).
 fileprivate struct L02TAGrowBar: View {
     let fraction: CGFloat
     @State private var grown = false
@@ -696,7 +1033,7 @@ fileprivate struct L02TAGrowBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(CheinColor.secondaryFill)
+                Capsule().fill(CheinColor.textPrimary.opacity(0.12))
                 Capsule()
                     .fill(CheinColor.success)
                     .frame(width: geo.size.width * (grown ? min(max(fraction, 0), 1) : 0))
