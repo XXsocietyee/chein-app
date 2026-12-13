@@ -30,20 +30,19 @@ struct MarketLibraryScreen: View {
                     L12LargeTitle(text: L12Copy.themeLibrary.text(lang))
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, L12Metric.tight)
-                        .padding(.bottom, CheinSpace.titleToContent)
+                        .padding(.bottom, L12PassMetric.tilePad)
                     L12FillTabs(
                         titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
                         selection: $tab
                     )
                     bodyContent
                         .id(tab)
-                        .transition(.opacity)
+                        .transition(.identity)
                         .padding(.top, L12PassMetric.tilePad)
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
-        .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .l12EdgeBack(enabled: showsBack) { session.back() }
     }
@@ -70,12 +69,11 @@ struct MarketLibraryScreen: View {
                         card(theme)
                     }
                     .buttonStyle(L12LibraryPressStyle())
-                    .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
+                    .modifier(L12Rise(index: index, reduceMotion: reduceMotion, distance: L12PassMetric.tilePad))
                     .accessibilityLabel(viewTheme(theme))
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         }
     }
 
@@ -92,73 +90,92 @@ struct MarketLibraryScreen: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            VStack(alignment: .leading, spacing: L12Metric.none) {
-                HStack(alignment: .center, spacing: L12Metric.tight) {
-                    Text(CheinCopy(zh: "城", en: "City").text(lang))
-                        .font(.chein(.footnote, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, L12Metric.hair)
-                        .frame(minWidth: L12PassMetric.mark, minHeight: L12PassMetric.mark)
-                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                    if theme.free {
-                        L12TintChip(title: L12Copy.freePlay.text(lang), tint: CheinColor.success)
-                    }
-                    Spacer(minLength: CheinSpace.side)
-                    Image(systemName: "mappin")
-                        .font(.chein(.caption))
-                    Text(theme.city.text(lang))
-                        .font(.chein(.caption))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(CheinColor.textSecondary)
-                .padding(.top, L12PassMetric.gap)
-                Spacer(minLength: L12Metric.none)
-                Text(theme.title.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(theme.detail.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, L12Metric.hair)
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: L12Metric.tight) {
-                        tagRow(theme)
-                        Spacer(minLength: CheinSpace.side)
-                        chevron
-                    }
-                    VStack(alignment: .leading, spacing: L12Metric.tight) {
-                        tagRow(theme)
-                        HStack {
-                            Spacer(minLength: L12Metric.none)
-                            chevron
-                        }
-                    }
-                }
-                .padding(.top, L12Metric.tight)
-            }
-            .padding(.horizontal, L12PassMetric.tilePad)
-            .padding(.bottom, L12PassMetric.gap)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
-        .frame(maxWidth: .infinity, minHeight: L12PassMetric.cover, alignment: .leading)
+        .overlay(alignment: .top) {
+            topRow(theme)
+                .padding(.horizontal, L12PassMetric.gap)
+                .padding(.top, L12PassMetric.gap)
+        }
+        .overlay(alignment: .bottomLeading) {
+            bottomBlock(theme)
+                .padding(.horizontal, L12PassMetric.tilePad)
+                .padding(.bottom, L12PassMetric.gap)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: L12PassMetric.libraryCard)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .contentShape(CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private func topRow(_ theme: L12Theme) -> some View {
+        HStack(alignment: .center, spacing: L12PassMetric.chipGap) {
+            Text(CheinCopy(zh: "城", en: "City").text(lang))
+                .font(.chein(.footnote, weight: .bold))
+                .foregroundStyle(CheinColor.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, L12Metric.hair / 2)
+                .frame(minWidth: L12PassMetric.mark, minHeight: L12PassMetric.mark)
+                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                .accessibilityHidden(true)
+            if theme.free {
+                L12TintChip(
+                    title: L12Copy.freePlay.text(lang),
+                    tint: CheinColor.success,
+                    weight: .medium,
+                    height: L12PassMetric.mark
+                )
+            }
+            Spacer(minLength: CheinSpace.side)
+            HStack(spacing: L12Metric.hair) {
+                Image(systemName: "mappin")
+                    .font(.chein(.caption))
+                    .accessibilityHidden(true)
+                Text(theme.city.text(lang))
+                    .font(.chein(.caption))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+        }
+    }
+
+    private func bottomBlock(_ theme: L12Theme) -> some View {
+        VStack(alignment: .leading, spacing: L12Metric.none) {
+            Text(theme.title.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(theme.detail.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: L12Metric.tight) {
+                tagRow(theme)
+                Spacer(minLength: CheinSpace.side)
+                chevron
+            }
+            .padding(.top, L12PassMetric.chipGap)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func tagRow(_ theme: L12Theme) -> some View {
         HStack(spacing: L12Metric.tight) {
                 ForEach(theme.tags, id: \.zh) { tag in
-                L12TintChip(title: tag.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.textPrimary.opacity(0.12))
+                L12TintChip(
+                    title: tag.text(lang),
+                    tint: CheinColor.textPrimary,
+                    fill: CheinColor.textPrimary.opacity(0.12),
+                    weight: .medium,
+                    height: L12PassMetric.mark
+                )
             }
         }
     }
 
     private var chevron: some View {
         Image(systemName: "chevron.right")
-            .font(.chein(.footnote, weight: .semibold))
+            .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
             .accessibilityHidden(true)
     }
@@ -174,6 +191,8 @@ enum L12PassMetric {
     static let inset = L12Metric.tight + L12Metric.hair / 2
     static let avatar = CheinSpace.fieldHeight - L12Metric.hair / 2
     static let tilePad = CheinSpace.side - L12Metric.hair / 2
+    static let libraryCard = CheinSpace.rowHeight * 3 + tilePad
+    static let chipGap = L12Metric.tight - L12Metric.hair / 2
 }
 
 struct L12CardSkeleton: View {
@@ -292,7 +311,7 @@ struct L12FillTabs: View {
                             .padding(.horizontal, L12Metric.hair)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(L12LibraryPressStyle())
+                    .buttonStyle(L12TabDimStyle())
                     .accessibilityAddTraits(selection == index ? .isSelected : [])
                 }
             }
@@ -310,7 +329,7 @@ struct L12FillTabs: View {
                     .frame(width: mark, height: L12Metric.hair * 0.75)
                     .offset(x: slot * CGFloat(selection) + (slot - mark) / 2)
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .animation(CheinMotion.push, value: selection)
+                    .animation(CheinMotion.pop, value: selection)
             }
             .allowsHitTesting(false)
         }
@@ -323,14 +342,16 @@ struct L12TintChip: View {
     let title: String
     var tint: Color
     var fill: Color? = nil
+    var weight: Font.Weight = .semibold
+    var height: CGFloat = CheinSpace.titleToContent - L12Metric.hair / 2
 
     var body: some View {
         Text(title)
-            .font(.chein(.caption, weight: .semibold))
+            .font(.chein(.caption, weight: weight))
             .foregroundStyle(tint)
             .fixedSize(horizontal: true, vertical: true)
             .padding(.horizontal, L12Metric.tight + L12Metric.hair / 4)
-            .frame(minHeight: CheinSpace.titleToContent - L12Metric.hair / 2)
+            .frame(minHeight: height)
             .background((fill ?? tint.opacity(0.16)), in: Capsule())
     }
 }
@@ -341,6 +362,14 @@ struct L12LibraryPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L12TabDimStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.62 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
@@ -361,15 +390,17 @@ struct L12SpokenLabel: ViewModifier {
 struct L12Rise: ViewModifier {
     let index: Int
     let reduceMotion: Bool
+    var distance: CGFloat = L12Metric.tight
+    var step: Double = 0.06
     @State private var shown = false
 
     func body(content: Content) -> some View {
         content
             .opacity(reduceMotion || shown ? 1 : 0)
-            .offset(y: reduceMotion || shown ? 0 : L12Metric.tight)
+            .offset(y: reduceMotion || shown ? 0 : distance)
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(CheinMotion.push.delay(Double(index) * 0.06)) {
+                withAnimation(CheinMotion.push.delay(Double(index) * step)) {
                     shown = true
                 }
             }
