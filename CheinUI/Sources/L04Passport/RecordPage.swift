@@ -3,6 +3,8 @@ import CheinDesign
 
 struct RecordPage: View {
     let state: String
+    /// The prototype's `data-params` — `ts` names the run (`RJ.sessions.find(x => x.ts === params.ts)`).
+    var params: [String: String] = [:]
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
@@ -15,12 +17,13 @@ struct RecordPage: View {
     @State private var castTick = 0
     @State private var localScrim: CGFloat = 0
 
-    init(state: String) {
+    init(state: String, params: [String: String] = [:]) {
         self.state = state
+        self.params = params
         _mode = State(initialValue: state)
     }
 
-    private var run: L04Run { L04Data.run(session.runID) }
+    private var run: L04Run { L04Data.run(params["ts"] ?? session.runID) }
     private var shownPlaces: [L04Place] {
         let count = max(1, min(L04Data.places.count, run.shops))
         return Array(L04Data.places.prefix(count))
@@ -206,7 +209,7 @@ struct RecordPage: View {
             fact(L04Copy.arrivals, L04Copy.places(run.foot).text(lang))
             fact(L04Copy.exploreLevel, "\(run.pct)%")
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        // `.§kv`: a plain hairline list on the page ground, 20pt in from the edges — not a card.
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -223,7 +226,6 @@ struct RecordPage: View {
                 .l04Wrap(.trailing)
         }
         .frame(minHeight: CheinSpace.rowHeight)
-        .padding(.horizontal, CheinSpace.side)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(CheinColor.textPrimary.opacity(0.10))

@@ -508,7 +508,7 @@ struct L04Router: View {
             switch pageID {
             case "roam-passport": PassportPage(state: state)
             case "roam-history": HistoryPage(state: state)
-            case "roam-record": RecordPage(state: state)
+            case "roam-record": RecordPage(state: state, params: params)
             case "city-stamp": CityStampPage(state: state)
             case "citynode-code": CityCodePage(state: state)
             case "tools-monthly-recap": MonthlyPage(state: state)
