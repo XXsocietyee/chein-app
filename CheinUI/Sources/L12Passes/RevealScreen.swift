@@ -14,7 +14,7 @@ struct PassRevealScreen: View {
     @State private var showHeadline: Bool
     @State private var showParagraph: Bool
     @State private var showButton: Bool
-    @State private var bob = false
+    @State private var keyMode: L12KeyArt.Mode
     @State private var skipTaps = 0
 
     private var active: Bool { state == "active" }
@@ -28,6 +28,7 @@ struct PassRevealScreen: View {
         _showHeadline = State(initialValue: open)
         _showParagraph = State(initialValue: open)
         _showButton = State(initialValue: open)
+        _keyMode = State(initialValue: open ? .idle : .intro)
     }
 
     var body: some View {
@@ -77,26 +78,21 @@ struct PassRevealScreen: View {
 
     private var key: some View {
         VStack {
-            Image(systemName: "key.fill")
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.warning)
-                .rotationEffect(.degrees(-24))
-                .offset(y: bob ? -L12Metric.tight : L12Metric.tight)
+            L12KeyArt(mode: keyMode, size: CheinSpace.rowHeight * 3)
                 .frame(width: CheinSpace.rowHeight * 5 + CheinSpace.side, height: CheinSpace.rowHeight * 7)
                 .mask {
                     LinearGradient(
-                        colors: [.clear, CheinColor.textPrimary, CheinColor.textPrimary, .clear],
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: CheinColor.textPrimary, location: 0.08),
+                            .init(color: CheinColor.textPrimary, location: 0.92),
+                            .init(color: .clear, location: 1)
+                        ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 }
                 .padding(.top, CheinSpace.rowHeight + L12Metric.tight)
-                .onAppear {
-                    guard !reduceMotion, !active else { return }
-                    withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
-                        bob = true
-                    }
-                }
             Spacer(minLength: L12Metric.none)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -214,6 +210,7 @@ struct PassRevealScreen: View {
 
     private func settle() {
         stopped = true
+        keyMode = .idle
         withAnimation(reduceMotion ? nil : CheinMotion.pop) {
             revealAll()
         }

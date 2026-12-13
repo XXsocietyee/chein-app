@@ -49,6 +49,7 @@ struct MarketMembershipScreen: View {
                 }
             }
         }
+        .animation(CheinMotion.push, value: live)
         .cheinHaptic(.success, trigger: settled)
     }
 
@@ -91,10 +92,7 @@ struct MarketMembershipScreen: View {
                     }
                 }
                 Spacer(minLength: CheinSpace.side)
-                Image(systemName: "key.fill")
-                    .font(.chein(.largeTitle))
-                    .foregroundStyle(CheinColor.warning)
-                    .frame(width: CheinSpace.rowHeight + CheinSpace.side * 2, height: CheinSpace.rowHeight + CheinSpace.side * 2)
+                L12KeyArt(mode: .spin, size: CheinSpace.cta)
             }
             if active {
                 L12Progress(fraction: grown ? CGFloat(18) / CGFloat(30) : 0, fill: CheinColor.warning)
@@ -152,7 +150,8 @@ struct MarketMembershipScreen: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
                 RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .stroke(on ? CheinColor.warning : CheinColor.surface)
+                    .stroke(on ? CheinColor.warning : CheinColor.surface, lineWidth: 1.5)
+                    .animation(CheinMotion.glass, value: on)
             }
             .overlay(alignment: .topTrailing) {
                 if best {
@@ -227,11 +226,14 @@ struct MarketMembershipScreen: View {
                             .stroke(consentAlert && !session.agreed ? CheinColor.destructive : CheinColor.textTertiary)
                         if session.agreed {
                             Circle().fill(CheinColor.success)
+                                .transition(.scale(scale: 0.3).combined(with: .opacity))
                             Image(systemName: "checkmark")
                                 .font(.chein(.caption, weight: .bold))
                                 .foregroundStyle(CheinColor.primaryText)
+                                .transition(.scale(scale: 0.3).combined(with: .opacity))
                         }
                     }
+                    .animation(CheinMotion.pop, value: session.agreed)
                     .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     Text(L12Copy.consent.text(lang))
@@ -244,6 +246,7 @@ struct MarketMembershipScreen: View {
             }
             .buttonStyle(L12PressStyle())
             .modifier(L12Shake(token: consentTick))
+            .accessibilityLabel(L12Copy.consent.text(lang))
             .accessibilityAddTraits(session.agreed ? .isSelected : [])
             if busy {
                 CheinButton(L12Copy.processing.text(lang), enabled: false) {}
