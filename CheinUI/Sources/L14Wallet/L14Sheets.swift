@@ -128,7 +128,8 @@ struct L14SheetRouter: View {
                 L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: nil, framed: true)
             } else {
                 L14Group(inset: false) {
-                    ForEach(session.titles) { title in
+                    ForEach(Array(session.titles.enumerated()), id: \.element.id) { index, title in
+                        if index > 0 { L14Rule() }
                         Button { session.chooseTitle(title.id) } label: {
                             HStack(alignment: .center, spacing: CheinRadius.s) {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {

@@ -291,7 +291,7 @@ struct L14InvoiceApply: View {
                 L14SectionTitle(text: session.t(L14Copy.invoiceAmount))
                 L14Group {
                     L14KV(key: session.t(L14Copy.selectedOrders), value: session.ordersPhrase(session.applyCount), rolls: true)
-                    L14KV(key: session.t(L14Copy.total), value: L14Money.full(session.applyTotal), strong: true, rolls: true)
+                    L14KV(key: session.t(L14Copy.total), value: L14Money.full(session.applyTotal), strong: true, rolls: true, rule: true)
                 }
                 .animation(CheinMotion.pop, value: session.applyCount)
             }
@@ -321,8 +321,10 @@ struct L14InvoiceApply: View {
             .padding(.bottom, CheinRadius.xs)
 
             L14Group {
-                ForEach(group.rows) { row in
+                ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
                     let on = session.selectedOrders.contains(row.id)
+                    // `.ticketing-b-pick + .ticketing-b-pick::before`: hairline from 50pt (past the radio).
+                    if index > 0 { L14Rule(inset: CheinSpace.side + CheinRadius.s + 22) }
                     Button {
                         session.toggleOrder(row.id, group: group.id, blocked: group.blocked)
                     } label: {
