@@ -62,7 +62,7 @@ struct L09EventOpsStepper: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            step(symbol: "minus", delta: -1, enabled: canDecrease, label: CheinCopy(zh: "减少", en: "Decrease"))
+            step(symbol: "minus", delta: -1, enabled: canDecrease, label: CheinCopy(zh: "减少", en: "Reduce"))
             Divider()
                 .frame(maxHeight: CheinSpace.side + CheinRadius.xs)
             step(symbol: "plus", delta: 1, enabled: canIncrease, label: CheinCopy(zh: "增加", en: "Increase"))

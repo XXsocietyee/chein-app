@@ -213,7 +213,7 @@ struct SettlementScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(ClubPressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "资金阶段说明", en: "Funding stage description").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "资金阶段说明", en: "Funding stage details").text(lang)))
             }
             HStack(alignment: .top, spacing: CheinRadius.xs) {
                 L09SettlementStat(value: "¥3,072", label: CheinCopy(zh: "待结算（活动未结束）", en: "Awaiting settlement (event not ended)")) { sheet = .stage }
@@ -228,7 +228,7 @@ struct SettlementScreen: View {
     private var profit: some View {
         let reason = withdraw == "zero"
             ? CheinCopy(zh: "客诉期结束后可提现", en: "Withdrawable after the complaint period ends")
-            : CheinCopy(zh: "仅主理人可发起提现", en: "Only the club manager can start a withdrawal")
+            : CheinCopy(zh: "仅主理人可发起提现", en: "Only the club host can start a withdrawal")
         let title = CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw").text(lang)
         return VStack(alignment: .leading, spacing: 0) {
             L09SettlementCard {
@@ -417,7 +417,7 @@ struct SettlementScreen: View {
                     (session.feeLabel.text(lang), session.feeText),
                     (CheinCopy(zh: "商家核销费", en: "Merchant redemption fee").text(lang), session.merchant),
                     (CheinCopy(zh: "本场净入", en: "This session's net income").text(lang), session.net),
-                    (CheinCopy(zh: "收款", en: "Payee").text(lang), CheinCopy(zh: "主理人本人 · 微信", en: "Club manager (you) · WeChat").text(lang))
+                    (CheinCopy(zh: "收款", en: "Payee").text(lang), CheinCopy(zh: "主理人本人 · 微信", en: "Club host (you) · WeChat").text(lang))
                 ])
                 L09SettlementSheetButton(title: CheinCopy(zh: "查看这场活动", en: "View this event")) {
                     office.open(CheinLink.to("club-topic-detail") + "?topicId=9")

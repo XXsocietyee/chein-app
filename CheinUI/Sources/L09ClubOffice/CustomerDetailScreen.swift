@@ -78,7 +78,7 @@ struct CustomerDetailScreen: View {
                 OfficeStatus(
                     symbol: "lock",
                     title: CheinCopy(zh: "当前身份不能查看客户", en: "Your current role can't view customers"),
-                    detail: CheinCopy(zh: "请联系主理人调整角色权限，或返回客户列表", en: "Contact the club manager to adjust role permissions, or go back to the customer list"),
+                    detail: CheinCopy(zh: "请联系主理人调整角色权限，或返回客户列表", en: "Contact the club host to adjust role permissions, or go back to the customer list"),
                     actionTitle: CheinCopy(zh: "返回", en: "Back"),
                     hugAction: true,
                     action: { office.back() }

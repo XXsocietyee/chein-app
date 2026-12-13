@@ -117,7 +117,7 @@ enum L09SettlementData {
         feeLabel: CheinCopy(zh: "平台服务费 6%", en: "Platform service fee 6%"),
         feeText: "¥184.32",
         merchant: "¥71.68",
-        payee: CheinCopy(zh: "收款人 · 主理人本人", en: "Payee · Club manager (you)")
+        payee: CheinCopy(zh: "收款人 · 主理人本人", en: "Payee · Club host (you)")
     )
 
     static let clubs: [CheinCopy] = [
