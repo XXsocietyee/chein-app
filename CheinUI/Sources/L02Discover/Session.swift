@@ -5,6 +5,8 @@ struct L02Frame: Equatable {
     var token = UUID()
     var id: String
     var state: String
+    /// Item params the prototype pushes with (`{ push: 'topic-detail', params: { id: 't1' } }`).
+    var params: [String: String] = [:]
 }
 
 struct L02UndoBox: Identifiable {
@@ -52,12 +54,17 @@ final class L02Session: ObservableObject {
 
     var pageID: String { stack.last?.id ?? "home-feed" }
 
-    func open(_ id: String, state: String = "normal") {
+    func open(_ id: String, state: String = "normal", params: [String: String] = [:]) {
         let dest = CheinLink.to(id)
         route = dest
         withAnimation(CheinMotion.push) {
-            stack.append(L02Frame(id: dest, state: state))
+            stack.append(L02Frame(id: dest, state: state, params: params))
         }
+    }
+
+    /// Push another page with the item's own id, as the prototype's `params: { id }` does.
+    func open(_ id: String, item: String) {
+        open(id, state: "normal", params: item.isEmpty ? [:] : ["id": item])
     }
 
     func pop(animated: Bool = true) {

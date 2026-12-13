@@ -179,7 +179,7 @@ public struct L02DiscoverScreen: View {
         case "notify-settings": L02NotifySettings(state: frame.state)
         case "scan-entry": L02ScanEntry(state: frame.state)
         default:
-            CheinRoutedPage(id: frame.id, state: frame.state) {
+            CheinRoutedPage(id: frame.id, state: frame.state, params: frame.params) {
                 L02StateBox(
                     title: L02Copy.missingPage.text(lang),
                     detail: frame.id,
