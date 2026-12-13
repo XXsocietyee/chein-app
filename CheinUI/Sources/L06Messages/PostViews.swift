@@ -10,8 +10,10 @@ struct PostDetailView: View {
     @State private var postID = "th-a"
     @State private var liked = false
     @State private var likeCount = 0
+    @State private var likeTick = 0
     @State private var reposted = false
     @State private var repostCount = 0
+    @State private var repostTick = 0
     @State private var commentCount = 0
     @State private var following = false
     @State private var faved = false
@@ -23,19 +25,28 @@ struct PostDetailView: View {
     @State private var viewerIndex = 0
     @State private var replyID: String?
     @State private var replyDraft = ""
+    @State private var replyTarget: String?
     @State private var showShare = false
     @State private var motionMenu: L06Menu?
     @State private var motionDialog: L06Dialog?
-    @State private var viewerOn = false
-    @State private var heartPop = false
+    @State private var burstTicks: [Int: Int] = [:]
+    @State private var scrolled: CGFloat = 0
+    @State private var retrying = false
+    @State private var appeared = false
     @FocusState private var writing: Bool
+
+    private static let space = "l06-post-detail"
 
     private var showsThreads: Bool {
         !["loading", "error", "gone", "missing", "closed", "empty", "signed-out"].contains(phase)
     }
 
+    private var showsStatus: Bool {
+        ["loading", "error", "gone", "missing", "closed", "empty"].contains(phase)
+    }
+
     var body: some View {
-        L06Page(title: CheinCopy(zh: "帖文", en: "Post"), large: false, trailing: {
+        L06Page(title: showsThreads ? CheinCopy(zh: "帖文", en: "Post") : CheinCopy(zh: "", en: ""), large: false, trailing: {
             if showsThreads {
                 HStack(spacing: 0) {
                     L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) {
@@ -49,23 +60,25 @@ struct PostDetailView: View {
         }) {
             if showsStatus {
                 statusView
+                    .transition(.opacity)
             } else if phase == "signed-out" {
                 legacyThread
             } else {
                 threads
+                    .transition(.opacity)
             }
         }
+        .animation(CheinMotion.push, value: phase)
         .onAppear(perform: load)
         .l06EdgeBack()
         .overlay {
-            L06DragSheet(isPresented: $showViewer, recessed: motionMenu != nil || motionDialog != nil || showShare) { viewer }
             L06DragSheet(isPresented: replyPresented, recessed: motionMenu != nil || motionDialog != nil) { replySheet }
             L06DragSheet(isPresented: $showShare, recessed: motionMenu != nil || motionDialog != nil) { L06ShareSurface { showShare = false } }
+            if showViewer {
+                L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: { stageShare() }, more: { viewerMore() })
+                    .transition(.opacity)
+            }
             L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
-        }
-        .onChange(of: showViewer) { _, on in
-            viewerOn = false
-            if on { withAnimation(CheinMotion.push) { viewerOn = true } }
         }
     }
 
@@ -81,85 +94,164 @@ struct PostDetailView: View {
 
     private func stageShare() { showShare = true; session.bump(.light) }
 
-    private var showsStatus: Bool {
-        ["loading", "error", "gone", "missing", "closed", "empty"].contains(phase)
-    }
+    // MARK: - States (post.js render: loading / error / gone / missing / closed / empty)
 
     @ViewBuilder
     private var statusView: some View {
         switch phase {
         case "loading":
-            L06Skeleton(rows: 4)
+            loadingView
         case "error":
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L06Label(CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), style: .title3, weight: .bold)
-                L06Label(CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Please try again."), style: .body, color: CheinColor.textSecondary)
-                CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { retryFromError() }
-                CheinButton(CheinCopy(zh: "返回上一页", en: "Back to previous page").text(lang), kind: .secondary) { session.back() }
-            }
-            .padding(CheinSpace.side)
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryFromError() }, secondaryTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), secondary: { session.back() })
         case "gone":
-            L06Status(title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() }
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), action: { session.back() })
         case "missing":
-            L06Status(title: CheinCopy(zh: "没有找到这条帖文", en: "Couldn't find this post"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page")) { session.back() }
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "没有找到这条帖文", en: "Couldn't find this post"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
         case "closed":
-            L06Status(title: CheinCopy(zh: "社区暂未开放", en: "Community isn’t open yet"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page")) { session.back() }
+            L06PostStateBox(icon: "lock", title: CheinCopy(zh: "社区暂未开放", en: "Community isn’t open yet"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
         default:
-            L06Status(title: CheinCopy(zh: "这条帖文暂不可用", en: "This post is unavailable right now"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page")) { session.back() }
+            L06PostStateBox(icon: "tray", title: CheinCopy(zh: "这条帖文暂不可用", en: "This post is unavailable right now"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
         }
     }
 
+    private var loadingView: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            L06PostShimmer(height: CheinSpace.rowHeight, widthRatio: 0.7, radius: CheinRadius.l)
+            L06PostShimmer(height: CheinRadius.l, widthRatio: 0.7)
+            L06PostShimmer(height: CheinRadius.m, widthRatio: 0.5)
+            L06PostShimmer(height: CheinSpace.rowHeight * 2)
+            L06PostShimmer(height: CheinSpace.rowHeight * 2)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
+    }
+
+    // MARK: - Threads detail (threads.js det override)
+
     private var threads: some View {
-        VStack(spacing: 0) {
+        ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    L06PostOffsetProbe(space: Self.space)
                     L06Label(CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views"), style: .caption, color: CheinColor.textTertiary)
                         .frame(maxWidth: .infinity)
-                    threadPost(post, reply: false)
+                    mainPost
                     topicRow
                     sortRow
                     replyList
+                    Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
                 }
-                .padding(.bottom, CheinSpace.side)
             }
-            replyBar
+            .coordinateSpace(.named(Self.space))
+            .scrollDismissesKeyboard(.interactively)
+            .onPreferenceChange(L06PostOffsetKey.self) { value in scrolled = value }
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.6), CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent * 2)
+                .frame(maxWidth: .infinity)
+                .allowsHitTesting(false)
+                .ignoresSafeArea(edges: .bottom)
+            VStack(alignment: .trailing, spacing: CheinRadius.s) {
+                L06PostFab(shown: scrolled > 160 && !writing) { open("post-compose") }
+                    .padding(.trailing, CheinSpace.side)
+                replyBar
+            }
         }
+    }
+
+    private var mainPost: some View {
+        let item = post
+        return VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                ZStack(alignment: .bottomTrailing) {
+                    Button { openProfile(item) } label: { L06Avatar(id: item.authorID) }
+                        .buttonStyle(L06ChannelViewsPressStyle())
+                    if !item.mine {
+                        Button { toggleFollow() } label: {
+                            Image(systemName: following ? "checkmark" : "plus")
+                                .font(.chein(.caption, weight: .bold))
+                                .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
+                                .frame(width: CheinRadius.card, height: CheinRadius.card)
+                                .background(following ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                                .overlay(Circle().strokeBorder(CheinColor.ground, lineWidth: 2.5))
+                                .rotationEffect(.degrees(following ? 360 : 0))
+                                .animation(CheinMotion.pop, value: following)
+                        }
+                        .buttonStyle(L06ChannelViewsPressStyle())
+                        .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
+                        .accessibilityLabel(Text(CheinCopy(zh: "关注 \(item.name.zh)", en: "Follow \(item.name.en)").text(lang)))
+                    }
+                }
+                Button { openProfile(item) } label: {
+                    HStack(spacing: CheinRadius.xs / 2) {
+                        L06Label(item.name, weight: .semibold)
+                        if item.verified {
+                            Image(systemName: "checkmark.seal.fill").font(.chein(.footnote)).foregroundStyle(CheinColor.accent)
+                        }
+                        if !item.topic.zh.isEmpty {
+                            Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+                            L06Label(item.topic, weight: .semibold)
+                        }
+                        L06Label(item.when, style: .footnote, color: CheinColor.textTertiary)
+                            .padding(.leading, CheinRadius.xs / 2)
+                    }
+                }
+                .buttonStyle(L06ChannelViewsPressStyle())
+                Spacer(minLength: CheinRadius.xs)
+                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { postMore() }
+            }
+            Text(L06PostRich.text(item.text.text(lang)))
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            if item.images > 0 {
+                mediaRow(count: item.images, likes: true)
+                    .padding(.top, CheinRadius.xs)
+                L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: CheinColor.textTertiary)
+                    .padding(.top, CheinRadius.xs / 2)
+            }
+            actionRow
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .l06Hold { holdMenu(item) }
     }
 
     private var topicRow: some View {
         Button { open("search") } label: {
             HStack(spacing: CheinRadius.xs) {
-                Image(systemName: "magnifyingglass")
-                L06Label(post.topic, style: .footnote, weight: .semibold)
+                Image(systemName: "magnifyingglass").font(.chein(.footnote))
+                L06Label(post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : post.topic, style: .footnote, weight: .semibold)
                 L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: CheinColor.textTertiary)
-                Spacer(minLength: CheinRadius.xs)
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
+                Spacer(minLength: 0)
             }
             .foregroundStyle(CheinColor.textPrimary)
-            .padding(.vertical, CheinRadius.s)
-            .frame(minHeight: CheinHit.minimum)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L06ChannelViewsPressStyle())
+        .overlay(alignment: .top) { hairline }
+        .overlay(alignment: .bottom) { hairline }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+    }
+
+    private var hairline: some View {
+        Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5)
     }
 
     private var sortRow: some View {
         HStack {
             Button {
                 stageMenu(CheinCopy(zh: "排序方式", en: "Sort by"), items: [
-                    L06MenuItem("最相关", "Most relevant") {
-                        sortNewest = false
-                        session.toast("按最相关排序", "Sort by most relevant", haptic: .selection)
-                    },
-                    L06MenuItem("最新", "Newest") {
-                        sortNewest = true
-                        session.toast("按最新排序", "Sort by newest", haptic: .selection)
-                    }
+                    L06MenuItem((sortNewest ? "" : "✓ ") + "最相关", (sortNewest ? "" : "✓ ") + "Most relevant") { setSort(newest: false) },
+                    L06MenuItem((sortNewest ? "✓ " : "") + "最新", (sortNewest ? "✓ " : "") + "Newest") { setSort(newest: true) }
                 ])
             } label: {
-                HStack(spacing: CheinRadius.xs) {
+                HStack(spacing: CheinRadius.xs / 2) {
                     L06Label(sortNewest ? CheinCopy(zh: "最新", en: "Newest") : CheinCopy(zh: "最相关", en: "Most relevant"), weight: .semibold)
                     Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
                 }
@@ -169,7 +261,7 @@ struct PostDetailView: View {
             .buttonStyle(L06ChannelViewsPressStyle())
             Spacer()
             Button { open("notifications") } label: {
-                HStack(spacing: CheinRadius.xs) {
+                HStack(spacing: CheinRadius.xs / 2) {
                     L06Label(CheinCopy(zh: "查看动态", en: "View updates"), style: .footnote, color: CheinColor.textTertiary)
                     Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
                 }
@@ -180,46 +272,148 @@ struct PostDetailView: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    private var orderedReplies: [ThreadReply] {
+        if sortNewest {
+            return replies.sorted { $0.age < $1.age }
+        }
+        return replies.sorted { lhs, rhs in
+            if (lhs.age == 0) != (rhs.age == 0) { return lhs.age == 0 }
+            return lhs.likes > rhs.likes
+        }
+    }
+
     @ViewBuilder
     private var replyList: some View {
         if phase == "comments-empty" && replies.isEmpty {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L06Label(CheinCopy(zh: "还没有回复", en: "No replies yet"), style: .subhead, weight: .semibold)
-                L06Label(CheinCopy(zh: "来做第一个回复的人", en: "Be the first to reply"), style: .footnote, color: CheinColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CheinSpace.side)
+            L06PostStateBox(icon: nil, title: CheinCopy(zh: "还没有回复", en: "No replies yet"), detail: CheinCopy(zh: "来做第一个回复的人", en: "Be the first to reply"))
+                .transition(.opacity)
         } else if phase == "comments-error" && replies.isEmpty {
-            L06Status(title: CheinCopy(zh: "回复没能加载", en: "Couldn't load replies"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
-                phase = "normal"
-                replies = Self.replies(for: postID)
-            }
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "回复没能加载", en: "Couldn't load replies"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryReplies() })
         } else {
-            ForEach(replies) { reply in
-                threadPost(replyPost(reply), reply: true)
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(orderedReplies.enumerated()), id: \.element.id) { offset, reply in
+                    replyRow(reply)
+                        .opacity(appeared ? 1 : 0)
+                        .offset(y: appeared ? 0 : CheinRadius.s)
+                        .animation(CheinMotion.push.delay(Double(min(offset, 6)) * 0.05), value: appeared)
+                        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+                }
             }
         }
     }
 
+    private func replyRow(_ reply: ThreadReply) -> some View {
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            Button { openProfileID(reply.authorID) } label: { L06Avatar(id: reply.authorID) }
+                .buttonStyle(L06ChannelViewsPressStyle())
+                .accessibilityLabel(Text(reply.who.text(lang)))
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                HStack(spacing: CheinRadius.xs) {
+                    L06Label(reply.who, weight: .semibold)
+                    L06Label(reply.when, style: .footnote, color: CheinColor.textTertiary)
+                    Spacer(minLength: 0)
+                }
+                Text(L06PostRich.text(reply.text.text(lang)))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 0) {
+                    Button { likeReply(reply.id) } label: {
+                        HStack(spacing: CheinRadius.xs / 2) {
+                            Image(systemName: reply.liked ? "heart.fill" : "heart")
+                                .l06PostHeartPop(reply.tick)
+                            if reply.likes > 0 {
+                                Text(countText(reply.likes)).font(.chein(.footnote)).monospacedDigit()
+                                    .contentTransition(.numericText())
+                            }
+                        }
+                        .foregroundStyle(reply.liked ? CheinColor.destructive : CheinColor.textSecondary)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L06ChannelViewsPressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+                    Button { target(reply) } label: {
+                        HStack(spacing: CheinRadius.xs / 2) {
+                            Image(systemName: "bubble.right")
+                            if reply.replies > 0 {
+                                Text(countText(reply.replies)).font(.chein(.footnote)).monospacedDigit()
+                            }
+                        }
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L06ChannelViewsPressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
+                }
+                .padding(.leading, -CheinRadius.xs)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+        .overlay(alignment: .bottom) { hairline }
+        .contentShape(Rectangle())
+        .l06Hold { replyMenu(reply) }
+    }
+
+    private var targetReply: ThreadReply? {
+        guard let replyTarget else { return nil }
+        return replies.first { $0.id == replyTarget }
+    }
+
     private var replyBar: some View {
-        HStack(spacing: CheinRadius.s) {
-            L06Avatar(id: "me")
-            TextField(CheinCopy(zh: "回复 \(post.name.zh)…", en: "Reply to \(post.name.en)…").text(lang), text: $draft)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .submitLabel(.send)
-                .focused($writing)
-                .onSubmit(sendReply)
-                .accessibilityLabel(Text(CheinCopy(zh: "添加回复", en: "Add a reply").text(lang)))
-            barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos") }
-            barIcon("gift", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs") }
-            barIcon("arrow.up.left.and.arrow.down.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            if let target = targetReply {
+                HStack(spacing: CheinRadius.xs) {
+                    L06Label(CheinCopy(zh: "回复 \(target.who.zh)", en: "Replying to \(target.who.en)"), style: .footnote, color: CheinColor.textSecondary)
+                    Spacer(minLength: 0)
+                    Button {
+                        withAnimation(CheinMotion.glass) { replyTarget = nil }
+                        session.bump(.selection)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .buttonStyle(L06ChannelViewsPressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "取消回复", en: "Cancel reply").text(lang)))
+                }
+                .padding(.leading, CheinSpace.side)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            HStack(spacing: CheinRadius.xs) {
+                L06Avatar(id: "me")
+                    .scaleEffect(0.64)
+                    .frame(width: CheinRadius.l, height: CheinRadius.l)
+                TextField(placeholder, text: $draft)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .submitLabel(.send)
+                    .focused($writing)
+                    .onSubmit(sendReply)
+                    .accessibilityLabel(Text(CheinCopy(zh: "添加回复", en: "Add a reply").text(lang)))
+                barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
+                barIcon("square.grid.2x2", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
+                barIcon("arrow.up.left.and.arrow.down.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
+            }
+            .padding(.leading, CheinRadius.xs)
+            .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+            .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinRadius.m, y: CheinRadius.xs)
         }
         .padding(.horizontal, CheinRadius.s)
-        .padding(.vertical, CheinRadius.xs)
-        .background(.ultraThinMaterial, in: Capsule())
-        .padding(.horizontal, CheinRadius.s)
         .padding(.bottom, CheinRadius.s)
+        .animation(CheinMotion.glass, value: replyTarget)
+    }
+
+    private var placeholder: String {
+        if let target = targetReply {
+            return CheinCopy(zh: "回复 \(target.who.zh)…", en: "Reply to \(target.who.en)…").text(lang)
+        }
+        return CheinCopy(zh: "回复 \(post.name.zh)…", en: "Reply to \(post.name.en)…").text(lang)
     }
 
     private func barIcon(_ name: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -227,204 +421,243 @@ struct PostDetailView: View {
             Image(systemName: name)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum)
         }
         .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(label.text(lang)))
-    }
-
-    private func threadPost(_ item: DetailPost, reply: Bool) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                ZStack(alignment: .bottomTrailing) {
-                    Button { openProfile(item) } label: { L06Avatar(id: item.authorID) }
-                        .buttonStyle(L06ChannelViewsPressStyle())
-                    if !item.mine && !reply {
-                        Button { toggleFollow() } label: {
-                            Image(systemName: following ? "checkmark" : "plus")
-                                .font(.chein(.caption, weight: .bold))
-                                .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
-                                .frame(width: CheinRadius.card, height: CheinRadius.card)
-                                .background(following ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
-                                .rotationEffect(.degrees(following ? 360 : 0))
-                                .animation(CheinMotion.pop, value: following)
-                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                        }
-                        .buttonStyle(L06ChannelViewsPressStyle())
-                        .offset(x: CheinRadius.xs, y: CheinRadius.xs)
-                        .accessibilityLabel(Text(CheinCopy(zh: "关注 \(item.name.zh)", en: "Follow \(item.name.en)").text(lang)))
-                    }
-                }
-                Button { openProfile(item) } label: {
-                    HStack(spacing: CheinRadius.xs) {
-                        L06Label(item.name, weight: .semibold)
-                        if item.verified {
-                            Image(systemName: "checkmark.seal.fill").foregroundStyle(CheinColor.accent)
-                        }
-                        if !item.topic.zh.isEmpty && !reply {
-                            Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
-                            L06Label(item.topic, weight: .semibold)
-                        }
-                        L06Label(item.when, style: .footnote, color: CheinColor.textTertiary)
-                    }
-                }
-                .buttonStyle(L06ChannelViewsPressStyle())
-                Spacer(minLength: CheinRadius.xs)
-                if !reply {
-                    L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { postMore() }
-                }
-            }
-            L06Label(item.text)
-            if item.images > 0 && phase != "no-media" {
-                mediaRow(count: item.images)
-                if !reply {
-                    L06Label(item.topic, style: .caption, color: CheinColor.textTertiary)
-                }
-            }
-            if reply {
-                likeOnly(item)
-            } else {
-                actionRow
-            }
-        }
-        .padding(CheinSpace.side)
-        .l06Hold { holdMenu(item) }
     }
 
     private func holdMenu(_ item: DetailPost) {
         stageMenu(item.name, items: [
             L06MenuItem("分享", "Share") { stageShare() },
-            L06MenuItem("收藏", "Save") { session.toast("已收藏，可在 我的 → 收藏 查看", "Saved. Find it in Me → Saved") },
+            L06MenuItem("收藏", "Save") { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") },
             L06MenuItem("复制链接", "Copy link") { session.copyLink() },
-            L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少类似内容", "You'll see less like this") },
+            L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("举报", "Report", destructive: true) { open("report") }
         ])
     }
 
-    private func mediaRow(count: Int) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinRadius.xs) {
-                ForEach(0..<count, id: \.self) { index in
-                    Image(systemName: Self.symbols[index % Self.symbols.count])
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: count == 1 ? CheinSpace.rowHeight * 4 + CheinRadius.m : CheinSpace.side * 10, height: count == 1 ? CheinSpace.rowHeight * 3 + CheinRadius.s : CheinSpace.sectionTop * 7)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                        .onTapGesture(count: 2) { like(force: true) }
-                        .onTapGesture(count: 1) {
-                            viewerIndex = index
-                            showViewer = true
-                        }
-                        .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
-                        .accessibilityAddTraits(.isButton)
-                }
+    private func replyMenu(_ reply: ThreadReply) {
+        var items = [
+            L06MenuItem("回复", "Reply") { target(reply) },
+            L06MenuItem("复制", "Copy") {
+                L06Paste.copy(reply.text.text(lang))
+                session.toast("已复制", "Copied")
             }
+        ]
+        if reply.authorID == "me" {
+            items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
+        } else {
+            items.append(L06MenuItem("举报", "Report", destructive: true) { open("report") })
         }
+        stageMenu(reply.who, items: items)
+    }
+
+    // MARK: - Media (threads.js .th2-media: single photo 4:3 full width, several photos 202×270 strip; double tap = heart burst)
+
+    @ViewBuilder
+    private func mediaRow(count: Int, likes: Bool) -> some View {
+        if count == 1 {
+            tile(0, likes: likes)
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinRadius.xs - 2) {
+                    ForEach(0..<count, id: \.self) { index in
+                        tile(index, likes: likes)
+                            .frame(width: CheinSpace.rowHeight * 3 + CheinSpace.side, height: CheinSpace.rowHeight * 4 + CheinRadius.card)
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.trailing, CheinSpace.side)
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .padding(.trailing, -CheinSpace.side)
+        }
+    }
+
+    private func tile(_ index: Int, likes: Bool) -> some View {
+        L06PostPhoto(index: index)
+            .clipShape(CheinRadius.continuous(CheinRadius.xs))
+            .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+            .overlay { L06PostHeartBurst(trigger: burstTicks[index, default: 0]) }
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                guard likes else { return }
+                burstTicks[index, default: 0] += 1
+                like(force: true)
+            }
+            .onTapGesture {
+                viewerIndex = index
+                withAnimation(CheinMotion.push) { showViewer = true }
+                session.bump(.light)
+            }
+            .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
+            .accessibilityAddTraits(.isButton)
     }
 
     private var actionRow: some View {
-        HStack(spacing: CheinRadius.xs) {
-            countButton(liked ? "heart.fill" : "heart", countText(likeCount), CheinCopy(zh: "赞", en: "Like"), tint: liked ? CheinColor.destructive : CheinColor.textSecondary) { like(force: false) }
-            countButton("bubble.right", countText(commentCount), CheinCopy(zh: "回复", en: "Reply"), tint: CheinColor.textSecondary) { writing = true }
-            countButton("arrow.triangle.2.circlepath", countText(repostCount), CheinCopy(zh: "转发", en: "Repost"), tint: reposted ? CheinColor.success : CheinColor.textSecondary) { repost() }
-            countButton("paperplane", countText(post.shares), CheinCopy(zh: "分享", en: "Share"), tint: CheinColor.textSecondary) { stageShare() }
+        HStack(spacing: 0) {
+            Button { like(force: false) } label: {
+                actionLabel(Image(systemName: liked ? "heart.fill" : "heart").l06PostHeartPop(likeTick), countText(likeCount), tint: liked ? CheinColor.destructive : CheinColor.textSecondary)
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+            Button {
+                replyTarget = nil
+                writing = true
+            } label: {
+                actionLabel(Image(systemName: "bubble.right"), countText(commentCount), tint: CheinColor.textSecondary)
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
+            Button { repost() } label: {
+                actionLabel(Image(systemName: "arrow.2.squarepath").l06PostSpin(repostTick), countText(repostCount), tint: reposted ? CheinColor.success : CheinColor.textSecondary)
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "转发", en: "Repost").text(lang)))
+            Button { stageShare() } label: {
+                actionLabel(Image(systemName: "paperplane"), countText(post.shares), tint: CheinColor.textSecondary)
+            }
+            .buttonStyle(L06ChannelViewsPressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
         }
+        .padding(.leading, -CheinRadius.xs)
     }
 
-    private func likeOnly(_ item: DetailPost) -> some View {
-        Button {
-            guard let index = replies.firstIndex(where: { $0.id == item.id }) else { return }
-            replies[index].liked.toggle()
-            replies[index].likes += replies[index].liked ? 1 : -1
-            session.bump(.light)
-        } label: {
-            HStack(spacing: CheinRadius.xs) {
-                Image(systemName: (replies.first { $0.id == item.id }?.liked ?? false) ? "heart.fill" : "heart")
-                Text(countText(replies.first { $0.id == item.id }?.likes ?? item.likes))
+    private func actionLabel(_ icon: some View, _ value: String, tint: Color) -> some View {
+        HStack(spacing: CheinRadius.xs / 2) {
+            icon
+            if !value.isEmpty && value != "0" {
+                Text(value)
                     .font(.chein(.footnote))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
             }
-            .foregroundStyle((replies.first { $0.id == item.id }?.liked ?? false) ? CheinColor.destructive : CheinColor.textSecondary)
-            .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L06ChannelViewsPressStyle())
-        .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+        .font(.chein(.body))
+        .foregroundStyle(tint)
+        .padding(.horizontal, CheinRadius.xs)
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
     }
 
-    private func countButton(_ icon: String, _ value: String, _ label: CheinCopy, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: CheinRadius.xs) {
-                Image(systemName: icon)
-                    .scaleEffect(icon.contains("heart") && liked ? 1.28 : 1)
-                    .rotationEffect(.degrees(icon.contains("arrow.triangle") && reposted ? 360 : 0))
-                    .animation(CheinMotion.pop, value: liked)
-                    .animation(CheinMotion.pop, value: reposted)
-                if !value.isEmpty { Text(value).font(.chein(.footnote)) }
-            }
-            .foregroundStyle(tint)
-            .frame(minHeight: CheinHit.minimum)
-        }
-        .buttonStyle(L06ChannelViewsPressStyle())
-        .accessibilityLabel(Text(label.text(lang)))
-    }
+    // MARK: - Signed-out (post.js legacy render: channel-ph, channel-acts, channel-cmts, login bar)
 
     private var legacyThread: some View {
         let item = legacyPost
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack(spacing: CheinRadius.s) {
-                    Button { legacyAvatar() } label: { L06Avatar(id: item.authorID) }.buttonStyle(L06ChannelViewsPressStyle())
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L06Label(item.name, weight: .semibold)
-                        L06Label(item.when, style: .footnote, color: CheinColor.textSecondary)
+        let live = legacy.filter { !$0.deleted }.count
+        return VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    HStack(spacing: CheinRadius.s) {
+                        Button { legacyAvatar() } label: { L06Avatar(id: item.authorID) }
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(item.name.text(lang)))
+                        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                            L06Label(item.name, weight: .semibold)
+                            L06Label(item.when, style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        Spacer(minLength: CheinRadius.xs)
+                        if !item.mine {
+                            Button { open("login") } label: {
+                                L06Label(CheinCopy(zh: "关注", en: "Follow"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
+                                    .padding(.horizontal, CheinSpace.side)
+                                    .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
+                                    .background(CheinColor.primaryFill, in: Capsule())
+                                    .frame(minHeight: CheinHit.minimum)
+                            }
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "关注：\(item.name.zh)", en: "Follow: \(item.name.en)").text(lang)))
+                        }
+                        L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions")) { open("login") }
                     }
-                    Spacer(minLength: CheinRadius.xs)
-                    if !item.mine {
-                        CheinButton(CheinCopy(zh: "关注", en: "Follow").text(lang)) { open("login") }
+                    Text(L06PostRich.text(item.text.text(lang)))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if item.images > 0 {
+                        mediaRow(count: item.images, likes: false)
                     }
-                    L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions")) { open("login") }
+                    HStack(spacing: CheinSpace.side) {
+                        Button { open("login") } label: { actionLabel(Image(systemName: "heart"), "", tint: CheinColor.textPrimary) }
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "点赞，当前 \(item.likes)", en: "Like, currently \(item.likes)").text(lang)))
+                        Button { open("login") } label: { actionLabel(Image(systemName: "bubble.right"), live > 0 ? "\(live)" : "", tint: CheinColor.textPrimary) }
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "评论，当前 \(live)", en: "Comments, currently \(live)").text(lang)))
+                        Button { open("login") } label: { actionLabel(Image(systemName: "star"), "", tint: CheinColor.textPrimary) }
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "收藏帖文", en: "Save post").text(lang)))
+                        Button { stageShare() } label: { actionLabel(Image(systemName: "square.and.arrow.up"), "", tint: CheinColor.textPrimary) }
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "转发帖文", en: "Repost post").text(lang)))
+                    }
+                    .padding(.leading, -CheinRadius.xs)
+                    hairline
+                    ForEach(legacy) { comment in
+                        legacyRow(comment)
+                            .transition(.opacity)
+                    }
+                    L06Label(CheinCopy(zh: "— 没有更多评论了 —", en: "— No more comments —"), style: .caption, color: CheinColor.textTertiary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CheinSpace.side)
                 }
-                L06Label(item.text)
-                if item.images > 0 {
-                    mediaRow(count: item.images)
-                }
-                HStack(spacing: CheinSpace.side) {
-                    countButton("heart", "", CheinCopy(zh: "点赞", en: "Like"), tint: CheinColor.textPrimary) { open("login") }
-                    countButton("bubble.right", countText(legacy.filter { !$0.deleted }.count), CheinCopy(zh: "评论", en: "Comment"), tint: CheinColor.textPrimary) { open("login") }
-                    countButton(faved ? "star.fill" : "star", "", CheinCopy(zh: "收藏帖文", en: "Save post"), tint: CheinColor.textPrimary) { open("login") }
-                    countButton("square.and.arrow.up", "", CheinCopy(zh: "转发帖文", en: "Repost post"), tint: CheinColor.textPrimary) { stageShare() }
-                }
-                ForEach(legacy) { comment in
-                    legacyRow(comment)
-                }
-                L06Label(CheinCopy(zh: "— 没有更多评论了 —", en: "— No more comments —"), style: .footnote, color: CheinColor.textTertiary)
-                    .frame(maxWidth: .infinity)
-                CheinButton(CheinCopy(zh: "登录后参与评论", en: "Log in to join the comments").text(lang), kind: .secondary) { open("login") }
+                .padding(CheinSpace.side)
             }
-            .padding(CheinSpace.side)
+            CheinButton(CheinCopy(zh: "登录后参与评论", en: "Log in to join the comments").text(lang), kind: .secondary) { open("login") }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.s)
         }
+        .animation(CheinMotion.push, value: legacy.map(\.deleted))
     }
 
     private func legacyRow(_ comment: L06Comment) -> some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
             if comment.deleted {
-                L06Label(CheinCopy(zh: "该评论已删除", en: "This comment has been deleted"), color: CheinColor.textSecondary)
+                L06Label(CheinCopy(zh: "该评论已删除", en: "This comment has been deleted"), style: .subhead, color: CheinColor.textTertiary)
+                    .padding(.leading, CheinHit.minimum + CheinRadius.s)
             } else {
-                L06Avatar(id: comment.who)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    HStack {
-                        L06Label(comment.who == "me" ? L06People.name("me") : L06People.name(comment.who), weight: .semibold)
+                ZStack(alignment: .bottomTrailing) {
+                    Button { if comment.who != "me" { openProfileID(comment.who) } } label: { L06Avatar(id: comment.who) }
+                        .buttonStyle(L06ChannelViewsPressStyle())
+                    if comment.who != "me" && !comment.follow {
+                        Button { followComment(comment) } label: {
+                            Image(systemName: "plus")
+                                .font(.chein(.caption, weight: .bold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .frame(width: CheinRadius.m + 2, height: CheinRadius.m + 2)
+                                .background(CheinColor.primaryFill, in: Circle())
+                                .overlay(Circle().strokeBorder(CheinColor.ground, lineWidth: 2))
+                        }
+                        .buttonStyle(L06ChannelViewsPressStyle())
+                        .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
+                        .transition(.scale.combined(with: .opacity))
+                        .accessibilityLabel(Text(CheinCopy(zh: "关注：\(L06People.name(comment.who).zh)", en: "Follow: \(L06People.name(comment.who).en)").text(lang)))
+                    }
+                }
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    HStack(spacing: CheinRadius.xs) {
+                        L06Label(L06People.name(comment.who), weight: .semibold)
                         L06Label(comment.time, style: .footnote, color: CheinColor.textTertiary)
                     }
                     L06Label(comment.text)
-                    if !comment.subs.isEmpty {
-                        ForEach(comment.subs) { sub in
-                            L06Label(CheinCopy(zh: "\(sub.name.zh)：\(sub.text.zh)", en: "\(sub.name.en): \(sub.text.en)"), style: .footnote)
-                        }
+                    ForEach(comment.subs) { sub in
+                        L06Label(CheinCopy(zh: "\(sub.name.zh)：\(sub.text.zh)", en: "\(sub.name.en): \(sub.text.en)"), style: .footnote, color: CheinColor.textSecondary)
+                            .padding(CheinRadius.xs)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.xs))
+                            .transition(.move(edge: .top).combined(with: .opacity))
                     }
-                    HStack(spacing: CheinRadius.s) {
+                    HStack(spacing: 0) {
                         Button { likeComment(comment.id) } label: {
-                            Image(systemName: comment.liked ? "heart.fill" : "heart")
-                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            HStack(spacing: CheinRadius.xs / 2) {
+                                Image(systemName: comment.liked ? "heart.fill" : "heart")
+                                if comment.likes > 0 { Text("\(comment.likes)").font(.chein(.footnote)).monospacedDigit() }
+                            }
+                            .foregroundStyle(comment.liked ? CheinColor.destructive : CheinColor.textSecondary)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "点赞评论，当前 \(comment.likes)", en: "Like comment, currently \(comment.likes)").text(lang)))
@@ -433,37 +666,34 @@ struct PostDetailView: View {
                             replyID = comment.id
                         } label: {
                             Image(systemName: "bubble.right")
+                                .foregroundStyle(CheinColor.textSecondary)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
                         .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang)))
                         if comment.who == "me" {
                             Button { deleteComment(comment) } label: {
-                                L06Label(CheinCopy(zh: "删除", en: "Delete"), style: .footnote)
+                                L06Label(CheinCopy(zh: "删除", en: "Delete"), style: .footnote, color: CheinColor.textSecondary)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)))
                         } else {
-                            if !comment.follow {
-                                Button { followComment(comment) } label: {
-                                    Image(systemName: "plus")
-                                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                                }
-                                .buttonStyle(L06ChannelViewsPressStyle())
-                                .accessibilityLabel(Text(CheinCopy(zh: "关注：\(L06People.name(comment.who).zh)", en: "Follow: \(L06People.name(comment.who).en)").text(lang)))
-                            }
                             Button { open("report") } label: {
-                                L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote)
+                                L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote, color: CheinColor.textSecondary)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "举报评论", en: "Report comment").text(lang)))
                         }
                     }
+                    .padding(.leading, -CheinRadius.s)
                 }
+                Spacer(minLength: 0)
             }
         }
+        .animation(CheinMotion.pop, value: comment.follow)
+        .animation(CheinMotion.push, value: comment.subs.count)
     }
 
     private var replyPresented: Binding<Bool> {
@@ -485,17 +715,30 @@ struct PostDetailView: View {
             if let comment {
                 L06Label(CheinCopy(zh: "回复 \(L06People.name(comment.who).zh)：\(comment.text.zh)", en: "Reply to \(L06People.name(comment.who).en): \(comment.text.en)"), style: .footnote, color: CheinColor.textSecondary)
             }
-            TextField(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), text: $replyDraft)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .accessibilityLabel(Text(CheinCopy(zh: "回复内容", en: "Reply").text(lang)))
-            CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang)) { sendLegacyReply() }
+            HStack(spacing: CheinRadius.s) {
+                L06Avatar(id: "me")
+                TextField(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang), text: $replyDraft)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .submitLabel(.done)
+                    .onSubmit(sendLegacyReply)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .accessibilityLabel(Text(CheinCopy(zh: "回复内容", en: "Reply").text(lang)))
+                Button(action: sendLegacyReply) {
+                    L06Label(CheinCopy(zh: "完成", en: "Done"), style: .subhead, weight: .semibold, color: CheinColor.primaryText)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .opacity(replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
+                }
+                .buttonStyle(L06ChannelViewsPressStyle())
+            }
             Spacer(minLength: 0)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
-        .presentationDetents([.large])
     }
 
     private func likeComment(_ id: String) {
@@ -537,10 +780,7 @@ struct PostDetailView: View {
         let item = legacyPost
         var items = [L06MenuItem]()
         if !item.mine && !following {
-            items.append(L06MenuItem("关注", "Follow") {
-                following = true
-                session.toast("已关注", "Following")
-            })
+            items.append(L06MenuItem("关注", "Follow") { open("login") })
         }
         items.append(L06MenuItem("访问个人主页", "View profile") {
             if item.mine { open("me") } else { open("friend-profile", context: ["person": item.authorID]) }
@@ -551,38 +791,12 @@ struct PostDetailView: View {
         stageMenu(item.name, items: items)
     }
 
-    private var viewer: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            HStack {
-                CheinGlassClose { showViewer = false }
-                Spacer()
-                L06Label(CheinCopy(zh: "\(viewerIndex + 1) / \(max(post.images, 1))", en: "\(viewerIndex + 1) / \(max(post.images, 1))"), style: .footnote, color: CheinColor.textSecondary)
-                Spacer()
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { viewerMore() }
-            }
-            .l06HeaderDrag()
-            Image(systemName: Self.symbols[viewerIndex % Self.symbols.count])
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-                .scaleEffect(viewerOn ? 1 : 0.9)
-                .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
-            CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang)) { session.toast("已保存到相册", "Saved to Photos") }
-            CheinButton(CheinCopy(zh: "转发", en: "Repost").text(lang), kind: .secondary) {
-                showViewer = false
-                stageShare()
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
-        .presentationDetents([.large])
-    }
+    // MARK: - Data
 
     private var post: DetailPost { makePost(defaultID: "th-a") }
     private var legacyPost: DetailPost { makePost(defaultID: "hub1") }
+
+    private var viewerCount: Int { phase == "signed-out" ? legacyPost.images : post.images }
 
     private func makePost(defaultID: String) -> DetailPost {
         let id = postID.isEmpty ? defaultID : postID
@@ -593,19 +807,45 @@ struct PostDetailView: View {
     }
 
     private var viewCount: String {
-        let likes = max(post.likes, 1)
-        let raw = max(1200, post.likes == 0 ? 28 : likes * 28)
-        return countText(max(1200, raw))
+        return countText(max(1200, max(post.likes, 1) * 28))
     }
 
     private func retryFromError() {
-        phase = "normal"
-        let item = Self.catalog(postID)
-        likeCount = item.likes
-        repostCount = item.reposts
-        commentCount = item.comments
-        replies = Self.replies(for: postID)
+        guard !retrying else { return }
+        retrying = true
         session.bump(.selection)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            retrying = false
+            let item = Self.catalog(postID)
+            likeCount = item.likes
+            repostCount = item.reposts
+            commentCount = item.comments
+            replies = Self.replies(for: postID)
+            phase = "normal"
+            revealReplies()
+        }
+    }
+
+    private func retryReplies() {
+        guard !retrying else { return }
+        retrying = true
+        session.bump(.selection)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            retrying = false
+            appeared = false
+            replies = Self.replies(for: postID)
+            phase = "normal"
+            revealReplies()
+        }
+    }
+
+    private func revealReplies() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            appeared = true
+        }
     }
 
     private func load() {
@@ -627,24 +867,50 @@ struct PostDetailView: View {
         if phase == "signed-out" {
             legacy = Self.seed(postID == "th-a" ? "hub1" : postID)
         }
+        revealReplies()
+    }
+
+    private func setSort(newest: Bool) {
+        withAnimation(CheinMotion.push) { sortNewest = newest }
+        if newest {
+            session.toast("按最新排序", "Sorted by newest", haptic: .selection)
+        } else {
+            session.toast("按最相关排序", "Sorted by most relevant", haptic: .selection)
+        }
     }
 
     private func like(force: Bool) {
         if force && liked { return }
         liked.toggle()
         likeCount = max(0, likeCount + (liked ? 1 : -1))
-        session.bump(.light)
+        if liked { likeTick += 1 }
+        session.bump(liked ? .light : .selection)
+    }
+
+    private func likeReply(_ id: String) {
+        guard let index = replies.firstIndex(where: { $0.id == id }) else { return }
+        replies[index].liked.toggle()
+        replies[index].likes = max(0, replies[index].likes + (replies[index].liked ? 1 : -1))
+        if replies[index].liked { replies[index].tick += 1 }
+        session.bump(replies[index].liked ? .light : .selection)
+    }
+
+    private func target(_ reply: ThreadReply) {
+        withAnimation(CheinMotion.glass) { replyTarget = reply.id }
+        writing = true
+        session.bump(.selection)
     }
 
     private func repost() {
         if reposted {
             reposted = false
             repostCount = max(0, repostCount - 1)
-            session.toast("已取消转发", "Repost canceled")
+            session.toast("已取消转发", "Repost canceled", haptic: .selection)
             return
         }
         reposted = true
         repostCount += 1
+        repostTick += 1
         stageMenu(nil, items: [
             L06MenuItem("转发", "Repost") { session.toast("已转发", "Reposted") },
             L06MenuItem("引用", "Quote") { open("post-compose") }
@@ -653,31 +919,74 @@ struct PostDetailView: View {
 
     private func toggleFollow() {
         following.toggle()
-        session.toast(following ? "已关注" : "已取消关注", following ? "Following" : "Unfollowed")
+        session.toast(following ? "已关注" : "已取消关注", following ? "Following" : "Unfollowed", haptic: following ? .success : .selection)
     }
 
     private func sendReply() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        replies.insert(ThreadReply(id: UUID().uuidString, who: L06People.name("me"), when: CheinCopy(zh: "刚刚", en: "Just now"), text: CheinCopy(zh: text, en: text), likes: 0, liked: false, authorID: "me"), at: 0)
+        if let id = replyTarget, let index = replies.firstIndex(where: { $0.id == id }) {
+            let me = L06People.name("me")
+            withAnimation(CheinMotion.push) {
+                replies[index].text = CheinCopy(zh: replies[index].text.zh + "\n↳ \(me.zh)：\(text)", en: replies[index].text.en + "\n↳ \(me.en): \(text)")
+                replies[index].replies += 1
+                replyTarget = nil
+            }
+            draft = ""
+            session.toast("回复已发送", "Reply sent")
+            return
+        }
+        withAnimation(CheinMotion.push) {
+            replies.insert(ThreadReply(id: UUID().uuidString, who: L06People.name("me"), when: CheinCopy(zh: "刚刚", en: "Just now"), text: CheinCopy(zh: text, en: text), likes: 0, liked: false, authorID: "me"), at: 0)
+            commentCount += 1
+            if phase == "comments-empty" || phase == "comments-error" { phase = "normal" }
+        }
+        appeared = true
         draft = ""
-        commentCount += 1
-        if phase == "comments-empty" || phase == "comments-error" { phase = "normal" }
         session.toast("已回复", "Replied")
+    }
+
+    private func deleteReply(_ reply: ThreadReply) {
+        guard let index = replies.firstIndex(where: { $0.id == reply.id }) else { return }
+        let removed = replies[index]
+        withAnimation(CheinMotion.push) {
+            replies.remove(at: index)
+            commentCount = max(0, commentCount - 1)
+            if replyTarget == reply.id { replyTarget = nil }
+        }
+        session.offerUndo(CheinCopy(zh: "回复已删除", en: "Reply deleted")) {
+            withAnimation(CheinMotion.push) {
+                replies.insert(removed, at: min(index, replies.count))
+                commentCount += 1
+            }
+        }
     }
 
     private func navMore() {
         stageMenu(nil, items: [
-            L06MenuItem("复制链接", "Copy link") { session.toast("链接已复制", "Link copied") },
+            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("举报", "Report", destructive: true) { open("report") }
         ])
     }
 
     private func postMore() {
+        if post.mine {
+            stageMenu(nil, items: [
+                L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
+                L06MenuItem("分享", "Share") { stageShare() },
+                L06MenuItem("删除", "Delete", destructive: true) {
+                    stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                        session.toast("动态已删除", "Post deleted")
+                        withAnimation(CheinMotion.push) { phase = "empty" }
+                    }
+                }
+            ])
+            return
+        }
         stageMenu(nil, items: [
             L06MenuItem("保存", "Save") { session.toast("已保存", "Saved") },
-            L06MenuItem("复制链接", "Copy link") { session.toast("链接已复制", "Link copied") },
+            L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("屏蔽", "Block") { session.toast("已屏蔽", "Blocked") },
             L06MenuItem("举报", "Report", destructive: true) { open("report") }
@@ -687,21 +996,24 @@ struct PostDetailView: View {
     private func viewerMore() {
         stageMenu(nil, items: [
             L06MenuItem("保存图片", "Save image") { session.toast("已保存到相册", "Saved to Photos") },
-            L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected") },
-            L06MenuItem("举报", "Report") { showViewer = false; open("report") }
+            L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
+            L06MenuItem("举报", "Report") {
+                showViewer = false
+                open("report")
+            }
         ])
     }
 
     private func openProfile(_ item: DetailPost) {
-        if item.mine { open("me") } else { open("friend-profile", context: ["person": item.authorID]) }
+        openProfileID(item.authorID)
+    }
+
+    private func openProfileID(_ id: String) {
+        if id == "me" { open("me") } else { open("friend-profile", context: ["person": id]) }
     }
 
     private func open(_ id: String, context: [String: String]? = nil) {
         session.go(CheinLink.to(id), context: context)
-    }
-
-    private func replyPost(_ reply: ThreadReply) -> DetailPost {
-        DetailPost(id: reply.id, authorID: reply.authorID, name: reply.who, verified: false, topic: CheinCopy(zh: "", en: ""), when: reply.when, text: reply.text, images: 0, likes: reply.likes, comments: 0, reposts: 0, shares: 0, mine: reply.authorID == "me")
     }
 
     private func countText(_ n: Int) -> String {
@@ -749,19 +1061,19 @@ struct PostDetailView: View {
 
     private static func replies(for id: String) -> [ThreadReply] {
         if id == "p1" || id == "p2" {
-            return seed(id).filter { !$0.deleted }.map { comment in
+            return seed(id).filter { !$0.deleted }.enumerated().map { offset, comment in
                 let extra = comment.subs.map { sub in
                     CheinCopy(zh: "\n↳ \(sub.name.zh)：\(sub.text.zh)", en: "\n↳ \(sub.name.en): \(sub.text.en)")
                 }.reduce(CheinCopy(zh: "", en: "")) { partial, next in
                     CheinCopy(zh: partial.zh + next.zh, en: partial.en + next.en)
                 }
-                return ThreadReply(id: comment.id, who: comment.who == "me" ? L06People.name("me") : L06People.name(comment.who), when: CheinCopy(zh: comment.time.zh.split(separator: " ").last.map(String.init) ?? comment.time.zh, en: comment.time.en.split(separator: " ").last.map(String.init) ?? comment.time.en), text: CheinCopy(zh: comment.text.zh + extra.zh, en: comment.text.en + extra.en), likes: comment.likes, liked: comment.liked, authorID: comment.who)
+                return ThreadReply(id: comment.id, who: comment.who == "me" ? L06People.name("me") : L06People.name(comment.who), when: CheinCopy(zh: comment.time.zh.split(separator: " ").last.map(String.init) ?? comment.time.zh, en: comment.time.en.split(separator: " ").last.map(String.init) ?? comment.time.en), text: CheinCopy(zh: comment.text.zh + extra.zh, en: comment.text.en + extra.en), likes: comment.likes, liked: comment.liked, authorID: comment.who, replies: comment.subs.count, age: (offset + 1) * 600)
             }
         }
         return [
-            ThreadReply(id: "r1", who: CheinCopy(zh: "lemira_88", en: "lemira_88"), when: CheinCopy(zh: "2小时", en: "2 h"), text: CheinCopy(zh: "每年都想来一次，这条线越走越喜欢 ❤️", en: "Want to come every year. I love this route more the further I go ❤️"), likes: 12, liked: false, authorID: "lin"),
-            ThreadReply(id: "r2", who: CheinCopy(zh: "parkera16", en: "parkera16"), when: CheinCopy(zh: "3小时", en: "3 h"), text: CheinCopy(zh: "Wow these are amazing", en: "Wow these are amazing"), likes: 4, liked: false, authorID: "you"),
-            ThreadReply(id: "r3", who: CheinCopy(zh: "matt.ong", en: "matt.ong"), when: CheinCopy(zh: "5小时", en: "5 h"), text: CheinCopy(zh: "第三张是哪里拍的？", en: "Where was the third photo taken?"), likes: 1, liked: false, authorID: "bei")
+            ThreadReply(id: "r1", who: CheinCopy(zh: "lemira_88", en: "lemira_88"), when: CheinCopy(zh: "2小时", en: "2 h"), text: CheinCopy(zh: "每年都想来一次，这条线越走越喜欢 ❤️", en: "Want to come every year. I love this route more the further I go ❤️"), likes: 12, liked: false, authorID: "lin", age: 120),
+            ThreadReply(id: "r2", who: CheinCopy(zh: "parkera16", en: "parkera16"), when: CheinCopy(zh: "3小时", en: "3 h"), text: CheinCopy(zh: "Wow these are amazing", en: "Wow these are amazing"), likes: 4, liked: false, authorID: "you", age: 180),
+            ThreadReply(id: "r3", who: CheinCopy(zh: "matt.ong", en: "matt.ong"), when: CheinCopy(zh: "5小时", en: "5 h"), text: CheinCopy(zh: "第三张是哪里拍的？", en: "Where was the third photo taken?"), likes: 1, liked: false, authorID: "bei", age: 300)
         ]
     }
 
@@ -804,6 +1116,9 @@ struct ThreadReply: Identifiable {
     var likes: Int
     var liked: Bool
     var authorID: String
+    var replies: Int = 0
+    var age: Int = 0
+    var tick: Int = 0
 }
 
 struct L06Reply: Identifiable, Equatable {

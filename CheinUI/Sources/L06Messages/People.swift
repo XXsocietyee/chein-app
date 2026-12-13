@@ -156,27 +156,40 @@ enum L06Lists {
     ]
 }
 
+
+// MARK: - im-new 新消息 (zz-social.js)
+
+fileprivate struct L06PeopleContact: Identifiable {
+    let id: String
+    let name: CheinCopy
+    let detail: CheinCopy
+    let letter: String
+}
+
 @MainActor
 struct L06NewMessages: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var query = ""
+    @FocusState private var searching: Bool
 
-    private var people: [(String, CheinCopy, CheinCopy)] {
-        state == "empty" ? [] : [
-            ("you", CheinCopy(zh: "阿柚", en: "Ayou"), CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")),
-            ("lin", CheinCopy(zh: "林野", en: "Lin Ye"), CheinCopy(zh: "常一起走", en: "Walks with you often")),
-            ("host", CheinCopy(zh: "老周", en: "Lao Zhou"), CheinCopy(zh: "外滩夜行俱乐部 · 群主", en: "Bund Night Walk Club · Owner")),
-            ("bei", CheinCopy(zh: "小北", en: "Xiao Bei"), CheinCopy(zh: "杭州", en: "Hangzhou"))
+    private var people: [L06PeopleContact] {
+        if state == "empty" { return [] }
+        return [
+            L06PeopleContact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), detail: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), letter: "柚"),
+            L06PeopleContact(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), detail: CheinCopy(zh: "常一起走", en: "Walks with you often"), letter: "野"),
+            L06PeopleContact(id: "host", name: CheinCopy(zh: "老周", en: "Lao Zhou"), detail: CheinCopy(zh: "外滩夜行俱乐部 · 群主", en: "Bund Night Walk Club · Owner"), letter: "周"),
+            L06PeopleContact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiao Bei"), detail: CheinCopy(zh: "杭州", en: "Hangzhou"), letter: "北")
         ]
     }
 
-    private var filtered: [(String, CheinCopy, CheinCopy)] {
+    /// Proto bind: a row stays visible while its text contains the query.
+    private var filtered: [L06PeopleContact] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return people }
         return people.filter { person in
-            let blob = person.1.text(lang) + person.2.text(lang)
+            let blob = person.name.text(lang) + " " + person.detail.text(lang) + " " + person.name.zh + " " + person.detail.zh
             return blob.localizedCaseInsensitiveContains(q)
         }
     }
@@ -184,45 +197,100 @@ struct L06NewMessages: View {
     var body: some View {
         L06Page(title: CheinCopy(zh: "新消息", en: "New messages")) {
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    L06Search(prompt: CheinCopy(zh: "搜索好友或俱乐部成员", en: "Search friends or club members"), text: $query)
-                        .accessibilityLabel(Text(CheinCopy(zh: "搜索联系人", en: "Search contacts").text(lang)))
-                    L06Group {
-                        L06Line(title: CheinCopy(zh: "新建群聊", en: "New group chat"), chevron: true) {
+                VStack(alignment: .leading, spacing: 0) {
+                    searchField
+                        .padding(.bottom, CheinRadius.xs + 2)
+                    L06PeopleGroup {
+                        L06PeopleCell(title: CheinCopy(zh: "新建群聊", en: "New group chat"), icon: "person.2") {
                             session.go(CheinLink.to("channel-create"))
                         }
-                        L06Line(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), chevron: true) {
-                            session.go(CheinLink.to("scan-entry"))
+                        L06PeopleCell(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), icon: "qrcode", separator: true) {
+                            session.go(CheinLink.to("scan-entry"), outcome: CheinCopy(zh: "打开扫码", en: "Open scanner"))
                         }
                     }
-                    L06SectionTitle(copy: CheinCopy(zh: "好友", en: "Friends"))
+                    L06PeopleGroupTitle(copy: CheinCopy(zh: "好友", en: "Friends"))
                     if people.isEmpty {
-                        L06Status(title: CheinCopy(zh: "还没有好友", en: "No friends yet"), detail: CheinCopy(zh: "在俱乐部里认识新朋友吧", en: "Meet new friends in clubs"))
+                        L06PeopleEmpty(icon: "person", title: CheinCopy(zh: "还没有好友", en: "No friends yet"), detail: CheinCopy(zh: "在俱乐部里认识新朋友吧", en: "Meet new friends in clubs"))
+                    } else if filtered.isEmpty {
+                        L06Label(CheinCopy(zh: "没有找到「\(query)」", en: "No match for “\(query)”"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, CheinSpace.sectionTop)
+                            .transition(.opacity)
                     } else {
-                        L06Group {
-                            ForEach(filtered, id: \.0) { person in
-                                Button {
-                                    session.go(CheinLink.to("im-chat"), context: ["peer": person.0])
-                                } label: {
-                                    HStack(spacing: CheinRadius.s) {
-                                        L06Avatar(id: person.0)
-                                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                            L06Label(person.1, weight: .semibold)
-                                            L06Label(person.2, style: .footnote, color: CheinColor.textSecondary)
-                                        }
-                                        Spacer(minLength: CheinRadius.xs)
-                                    }
-                                    .padding(.horizontal, CheinSpace.side)
-                                    .frame(minHeight: CheinSpace.rowHeight)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text(CheinCopy(zh: "给 \(person.1.zh) 发消息", en: "Message \(person.1.en)").text(lang)))
+                        L06PeopleGroup {
+                            ForEach(Array(filtered.enumerated()), id: \.element.id) { index, person in
+                                contactRow(person, separator: index > 0)
+                                    .transition(.opacity)
                             }
                         }
                     }
                 }
+                .animation(CheinMotion.glass, value: filtered.map(\.id))
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .l06EdgeBack()
+    }
+
+    private var searchField: some View {
+        HStack(spacing: CheinRadius.xs - 2) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            TextField(CheinCopy(zh: "搜索好友或俱乐部成员", en: "Search friends or club members").text(lang), text: $query)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .focused($searching)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .accessibilityLabel(Text(CheinCopy(zh: "搜索联系人", en: "Search contacts").text(lang)))
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    session.bump(.light)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(CheinCopy(zh: "清除搜索", en: "Clear search").text(lang)))
+                .transition(.opacity)
+            }
+        }
+        .padding(.leading, CheinRadius.xs + 2)
+        .frame(minHeight: CheinHit.minimum)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.glass, value: query.isEmpty)
+    }
+
+    private func contactRow(_ person: L06PeopleContact, separator: Bool) -> some View {
+        VStack(spacing: 0) {
+            if separator { L06PeopleHairline(inset: CheinSpace.side + CheinRadius.l + CheinRadius.xs + CheinRadius.s) }
+            Button {
+                searching = false
+                session.go(CheinLink.to("im-chat"), context: ["peer": person.id])
+            } label: {
+                HStack(spacing: CheinRadius.s) {
+                    L06PeopleAvatar(id: person.id, letter: person.letter)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                        L06Label(person.name, weight: .medium)
+                        L06Label(person.detail, style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    Spacer(minLength: CheinRadius.xs)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L06PeopleRowPress())
+            .accessibilityLabel(Text(CheinCopy(zh: "给 \(person.name.zh) 发消息", en: "Message \(person.name.en)").text(lang)))
         }
     }
 }
