@@ -19,9 +19,21 @@ public enum L15Account {
     ]
 }
 
+private struct AccountZoomKey: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
+extension EnvironmentValues {
+    var accountZoom: Namespace.ID? {
+        get { self[AccountZoomKey.self] }
+        set { self[AccountZoomKey.self] = newValue }
+    }
+}
+
 public struct L15AccountScreen: View {
     private let root: L15Route
     @StateObject private var hub: AccountHub
+    @Namespace private var zoom
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:], lang: CheinLang = .zh) {
         root = L15Route(pageID: pageID, state: state, params: params)
@@ -35,9 +47,11 @@ public struct L15AccountScreen: View {
                     AccountPageBody(route: route)
                 }
         }
+        .animation(CheinMotion.push, value: hub.stack)
         .modifier(AccountChromeModifier())
         .environmentObject(hub)
         .environment(\.cheinLang, hub.lang)
+        .environment(\.accountZoom, zoom)
     }
 }
 
@@ -71,7 +85,7 @@ struct AccountPageBody: View {
         case "deregister":
             DeregisterScreen(state: route.state)
         default:
-            ExternalPage(pageID: route.pageID)
+            ExternalPage(pageID: route.pageID, params: route.params)
         }
     }
 }
