@@ -340,27 +340,42 @@ struct L13TicketWalletView: View {
     private var showStart: Bool { showsDeck && !current.locked && !current.noGame }
 
     var body: some View {
-        ZStack {
-            if showsDeck {
-                atmosphere
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                L13LargeTitle(copy: L13Copy.tickets)
+        // `.ticketing-b-wl` is an absolutely laid-out full screen: title top 92, team pill 146,
+        // deck 200 (309 × 464), count 676, start pill 52 high at bottom 60 — measured from the screen top.
+        GeometryReader { geo in
+            let screenH = geo.size.height
+            let deckH = min(L13PresentMetrics.deckHeight, max(CheinSpace.rowHeight * 4, screenH - 200 - 60 - CheinSpace.cta - 40))
+            ZStack(alignment: .topLeading) {
+                if showsDeck {
+                    atmosphere
+                }
+                L13Text(copy: L13Copy.tickets, style: .largeTitle, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 92)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .zIndex(3)
                 if showsDeck {
                     teamSlot
-                    deck
-                    if live == "normal" {
-                        pills
-                            .padding(.top, CheinSpace.side)
-                            .padding(.bottom, CheinRadius.xs)
-                    }
+                        .padding(.top, 146)
+                        .zIndex(4)
+                    deck(height: deckH)
+                        .padding(.top, 200)
+                        .zIndex(2)
+                    startButton
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, 60)
+                        .zIndex(6)
                 } else {
                     status
+                        .padding(.top, 180)
+                        .zIndex(3)
                 }
-                Spacer(minLength: 0)
+                burst
+                    .zIndex(7)
             }
-            burst
+            .frame(width: geo.size.width, height: screenH, alignment: .topLeading)
         }
+        .ignoresSafeArea(.container, edges: [.top, .bottom])
         .modifier(L13Chrome(title: L13Copy.tickets, showsHeading: false, clear: true, trailing: nil))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .toolbar {
@@ -376,13 +391,6 @@ struct L13TicketWalletView: View {
             }
         }
         .overlay { L13CoverHost(stack: $covers) }
-        .safeAreaInset(edge: .bottom) {
-            if showsDeck {
-                startButton
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinRadius.xs)
-            }
-        }
         .task(id: qr) { await resolveCode() }
         .task(id: launching) { await finishLaunch() }
     }
@@ -508,23 +516,18 @@ struct L13TicketWalletView: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private var deck: some View {
-        GeometryReader { geo in
-            let reserved = CheinSpace.side + CheinRadius.xs
-            let cardH = min(L13PresentMetrics.deckHeight, max(CheinSpace.rowHeight * 4, geo.size.height - reserved))
-            let cardW = min(
-                L13PresentMetrics.deckWidth,
-                cardH * L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight,
-                max(CheinSpace.rowHeight * 3, geo.size.width - CheinSpace.rowHeight)
-            )
-            VStack(spacing: CheinRadius.xs) {
+    private func deck(height cardH: CGFloat) -> some View {
+        let cardW = min(L13PresentMetrics.deckWidth, cardH * L13PresentMetrics.deckWidth / L13PresentMetrics.deckHeight)
+        return Group {
+            VStack(spacing: CheinRadius.s) {
                 ZStack {
                     ForEach(Array(tickets.enumerated()), id: \.element.id) { item in
                         let offset = item.offset - index
                         deckCard(item.element, offset: offset, size: CGSize(width: cardW, height: cardH))
                     }
-                    strips(height: cardH * 0.86)
+                    strips(height: cardH * 400 / L13PresentMetrics.deckHeight)
                 }
+                .frame(maxWidth: .infinity)
                 .frame(height: cardH)
                 .scaleEffect(launching ? 1.18 : 1)
                 .offset(y: launching ? -20 : 0)
@@ -557,9 +560,8 @@ struct L13TicketWalletView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.top, CheinRadius.xs)
     }
 
     private func strips(height: CGFloat) -> some View {
@@ -777,8 +779,7 @@ struct L13TicketWalletView: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .padding(.horizontal, CheinSpace.side)
             }
-            .frame(width: L13PresentMetrics.startWidth)
-            .frame(minHeight: CheinSpace.cta)
+            .frame(width: L13PresentMetrics.startWidth, height: CheinSpace.cta)
             .background(CheinColor.primaryFill, in: Capsule())
             .clipShape(Capsule())
         }
