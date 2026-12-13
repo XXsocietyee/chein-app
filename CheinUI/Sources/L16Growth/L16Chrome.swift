@@ -757,8 +757,9 @@ struct L16LinkRow: View {
         }) {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    // `.cell .tx b { font: 500 17px }`
                     Text(title)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let subtitle, !subtitle.isEmpty {
