@@ -414,9 +414,7 @@ struct CustomerDetailScreen: View {
                 .animation(CheinMotion.glass, value: remarkFocused)
                 .accessibilityLabel(Text(CheinCopy(zh: "备注", en: "Note").text(lang)))
                 OfficeText(
-                    copy: draftRemark == "喜欢夜场，常带两位朋友"
-                        ? CheinCopy(zh: "11/200", en: "11/200")
-                        : CheinCopy(zh: "\(draftRemark.count)/200", en: "\(draftRemark.count)/200"),
+                    copy: CheinCopy(zh: "\(draftRemark.count)/200", en: "\(draftRemark.count)/200"),
                     style: .caption,
                     color: CheinColor.textTertiary,
                     alignment: .trailing
