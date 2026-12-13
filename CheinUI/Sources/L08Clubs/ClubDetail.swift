@@ -736,22 +736,26 @@ struct ClubDetailPage: View {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 L08Face(path: "avatar.jpg", side: 40)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L08Text(copy: CheinCopy(zh: "探索者", en: "Explorer"), style: .subhead, weight: .semibold)
                     L08Text(copy: CheinCopy(zh: "有什么新鲜事？", en: "What's new?"), style: .footnote, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, CheinRadius.s)
+            .padding(.horizontal, CheinSpace.side)
+            // Prototype composer row: flat, hairline under it (no card).
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "发布帖文", en: "Publish a post").text(lang)))
         .accessibilityHint(Text(CheinCopy(zh: "发布俱乐部动态", en: "Post a club update").text(lang)))
         .listRowInsets(EdgeInsets())
         .listRowBackground(CheinColor.ground)
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private func noticeRow(_ notice: L08Post) -> some View {
@@ -944,15 +948,13 @@ struct ClubDetailPage: View {
                 }
             }
         }
-        .padding(14)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .overlay {
-            CheinRadius.continuous(CheinRadius.m)
-                .stroke(CheinColor.warning, lineWidth: CheinRadius.xs / 4)
-                .opacity(flashing == post.id ? 1 : 0)
-                .allowsHitTesting(false)
-        }
+        // Prototype (threads.js `.thread`): a flat row with a hairline under it, no card.
+        .padding(.vertical, CheinRadius.s)
         .padding(.horizontal, CheinSpace.side)
+        .background(CheinColor.warning.opacity(flashing == post.id ? 0.14 : 0))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
+        }
         .l08DtStagger(index, step: 0.07)
         .l08Hold(lifted: holdingPost(post.id), lock: $holdLock) {
             holdPulse += 1
