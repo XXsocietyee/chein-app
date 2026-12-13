@@ -121,7 +121,8 @@ struct GrowthCenterPage: View {
     private var levelCard: some View {
         let days = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
         let fraction = Double(exp) / Double(expNext)
-        let unit = lang == .en ? "XP" : "EXP"
+        // zz-opt.js levelCard writes the literal `EXP` in both languages (no dictionary entry translates it).
+        let unit = "EXP"
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
@@ -520,7 +521,8 @@ struct LeaderboardPage: View {
     private var rows: [L16BoardRow] { total ? L16Library.totalBoard : L16Library.weekBoard }
     private var me: (rank: Int, points: Int) { total ? L16Library.totalMe : L16Library.weekMe }
     private var unit: String {
-        if growth { return lang == .en ? "XP" : "EXP" }
+        // growth.js: `unit = M.lbExp ? 'EXP' : '积分'` — `EXP` stays as-is in English mode.
+        if growth { return "EXP" }
         return CheinCopy(zh: "积分", en: "pts").text(lang)
     }
     private var showsBoard: Bool { phase == "normal" || phase == "total" }
@@ -680,7 +682,8 @@ struct LeaderboardPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: side, height: side)
                         .background(row.tone.color, in: Circle())
-                        .overlay(Circle().strokeBorder(CheinColor.warning, lineWidth: 3))
+                        // `box-shadow: 0 0 0 3px #E8C55A`: the gold ring sits outside the avatar, not over it.
+                        .background(Circle().fill(CheinColor.warning).padding(-3))
                     Text("\(rank)")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.primaryText)

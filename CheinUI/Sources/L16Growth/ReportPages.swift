@@ -1223,7 +1223,7 @@ struct ReportPage: View {
     }
 
     var body: some View {
-        L16Page(title: pageTitle, large: false, footer: {
+        L16Page(title: pageTitle, footer: {
             if showsBar { bar }
         }) {
             content
