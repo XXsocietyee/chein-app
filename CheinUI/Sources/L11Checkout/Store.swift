@@ -112,8 +112,9 @@ final class L11Store {
     var selectedTicket = "std"
     var openTicket: String?
     var ticketAttention = false
-    var favorite = false
+    var ticketScroll = 0
     var ownerForm = false
+    var ownerBusy = false
     var cancelReason = ""
     var extraComments: [L11Comment] = []
     var reviewRating = 0
@@ -185,6 +186,7 @@ final class L11Store {
         activityState = state
         aid = "a1"
         ownerForm = false
+        ownerBusy = false
         cancelReason = ""
         extraComments = []
         reviewRating = 0
@@ -192,6 +194,7 @@ final class L11Store {
         reviewImages = 0
         openTicket = nil
         ticketAttention = false
+        ticketScroll = 0
         let first = L11Fixtures.night.tickets.first { $0.left > 0 && !$0.passed }
         selectedTicket = first?.id ?? ""
     }
@@ -365,7 +368,7 @@ final class L11Store {
         sheet = nil
         if picked.count < need {
             triedParticipants = true
-            toast(L11TextPair.text(lang, zh: "还差 \(need - picked.count) 位参与人", en: "Still need \(need - picked.count) attendees"), haptic: .warning)
+            toast(shortfallLine(need - picked.count, lang: lang), haptic: .warning)
         }
     }
 
@@ -552,6 +555,7 @@ final class L11Store {
     func openCheckoutFromActivity(lang: CheinLang) {
         guard selectedTicket.isEmpty == false else {
             ticketAttention = true
+            ticketScroll += 1
             toast(L11TextPair.text(lang, zh: "请先选择票种", en: "Choose a ticket type first"), haptic: .warning)
             return
         }
@@ -559,7 +563,7 @@ final class L11Store {
         applyCheckout("normal")
         aid = "a1"
         tid = chosen
-        go("checkout")
+        go(CheinLink.to("checkout"))
     }
 
     func pickActivityTicket(_ ticket: L11Ticket, lang: CheinLang) {
@@ -596,7 +600,7 @@ final class L11Store {
         let chosen = pendingTicket.isEmpty ? "stu" : pendingTicket
         applyCheckout("sold-out")
         tid = chosen
-        go("checkout", state: "sold-out")
+        go(CheinLink.to("checkout"), state: "sold-out")
     }
 
     func submitReview(lang: CheinLang) {
@@ -636,10 +640,16 @@ final class L11Store {
     }
 
     func confirmOwnerCancel() {
-        dialog = .ownerDone
-        ownerForm = false
-        cancelReason = ""
-        pulse(.warning)
+        dialog = nil
+        ownerBusy = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            ownerBusy = false
+            ownerForm = false
+            cancelReason = ""
+            dialog = .ownerDone
+            pulse(.warning)
+        }
     }
 
     func finishOwnerCancel() {
@@ -704,9 +714,20 @@ final class L11Store {
         toast(L11TextPair.text(lang, zh: "已删除", en: "Deleted"), haptic: .warning)
     }
 
+    func shortfallLine(_ count: Int, lang: CheinLang) -> String {
+        switch count {
+        case 1:
+            return L11TextPair.text(lang, zh: "还差 1 位参与人", en: "Need 1 participant")
+        case 2:
+            return L11TextPair.text(lang, zh: "还差 2 位参与人", en: "Need 2 participants")
+        default:
+            return L11TextPair.text(lang, zh: "还差 \(count) 位参与人", en: count == 1 ? "Need 1 participant" : "Need \(count) participants")
+        }
+    }
+
     func confirmParticipantPage(lang: CheinLang) {
         if picked.count < need {
-            toast(L11TextPair.text(lang, zh: "还差 \(need - picked.count) 位参与人", en: "Still need \(need - picked.count) attendees"), haptic: .warning)
+            toast(shortfallLine(need - picked.count, lang: lang), haptic: .warning)
             return
         }
         pop()

@@ -20,14 +20,35 @@ struct L11Ticket: Identifiable, Equatable {
 
     func meta(forceSoldOut: Bool, lang: CheinLang) -> String {
         let remaining = forceSoldOut ? 0 : left
-        let stock = remaining > 0
-            ? L11TextPair(zh: "剩余 \(remaining) 张", en: "\(remaining) left").text(lang)
-            : L11TextPair(zh: "已售罄", en: "Sold out").text(lang)
-        var line = "\(date.text(lang)) · \(stock)"
+        if id == "std" && remaining == 6 {
+            return L11TextPair(zh: "12月12日 19:30 · 剩余 6 张", en: "Dec 12 19:30 · Remaining 6").text(lang)
+        }
+        if id == "duo" && remaining == 2 {
+            return L11TextPair(zh: "12月12日 19:30 · 剩余 2 张", en: "Dec 12 19:30 · Remaining 2").text(lang)
+        }
+        if id == "early" && remaining == 4 {
+            return L11TextPair(zh: "12月5日 19:30 · 剩余 4 张 · 该场次已过", en: "Dec 5 19:30 · Remaining 4 · This session has passed").text(lang)
+        }
+        if remaining <= 0 && passed {
+            return L11TextPair(zh: "12月5日 19:30 · 已售罄 · 该场次已过", en: "Dec 5 19:30 · Sold out · This session has passed").text(lang)
+        }
+        if remaining <= 0 {
+            return L11TextPair(zh: "12月12日 19:30 · 已售罄", en: "Dec 12 19:30 · Sold out").text(lang)
+        }
+        let stock = L11TextPair(zh: "剩余 \(remaining) 张", en: "Remaining \(remaining)").text(lang)
+        let when = date.zh.isEmpty ? L11TextPair(zh: "场次时间待定", en: "Session time TBD").text(lang) : date.text(lang)
+        var line = "\(when) · \(stock)"
         if passed {
             line += L11TextPair(zh: " · 该场次已过", en: " · This session has passed").text(lang)
         }
         return line
+    }
+
+    func deadlineLine(lang: CheinLang) -> String {
+        if id == "early" {
+            return L11TextPair(zh: "报名截止 12月5日 18:00", en: "Sign-up deadline Dec 5 18:00").text(lang)
+        }
+        return L11TextPair(zh: "报名截止 12月12日 18:00", en: "Sign-up deadline Dec 12 18:00").text(lang)
     }
 
     func priceText(lang: CheinLang) -> String {
@@ -137,7 +158,7 @@ enum L11Fixtures {
     static let promoDiscount = 8.0
 
     static let people: [L11Person] = [
-        L11Person(id: "u1", name: CheinCopy(zh: "阿柚", en: "Ayou")),
+        L11Person(id: "u1", name: CheinCopy(zh: "阿柚", en: "A-You")),
         L11Person(id: "u2", name: CheinCopy(zh: "林野", en: "Lin Ye")),
         L11Person(id: "u3", name: CheinCopy(zh: "小满", en: "Xiao Man")),
         L11Person(id: "u4", name: CheinCopy(zh: "北岛", en: "Bei Dao")),
@@ -165,29 +186,29 @@ enum L11Fixtures {
         id: "a1",
         name: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"),
         status: CheinCopy(zh: "报名中", en: "Open for sign-ups"),
-        date: CheinCopy(zh: "12月12日 周六 19:30 – 22:00", en: "Sat, Dec 12 · 19:30–22:00"),
-        dateShort: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 · 19:30"),
+        date: CheinCopy(zh: "12月12日 周六 19:30 – 22:00", en: "Sat, Dec 12 19:30–22:00"),
+        dateShort: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 19:30"),
         category: CheinCopy(zh: "城市探索", en: "City exploration"),
         address: CheinCopy(zh: "外滩源 · 圆明园路 169 号", en: "Rockbund · 169 Yuanmingyuan Road"),
         meeting: CheinCopy(zh: "外滩源", en: "Rockbund"),
         joined: 18,
         topic: "t1",
-        host: CheinCopy(zh: "阿柚", en: "Ayou"),
-        hostRole: CheinCopy(zh: "发起人 · 主理人", en: "Host · Club manager"),
+        host: CheinCopy(zh: "阿柚", en: "A-You"),
+        hostRole: CheinCopy(zh: "发起人 · 主理人", en: "Host · Club host"),
         shop: false,
         about: CheinCopy(
             zh: "从外滩源出发，沿着老码头一路向南。夜里的外滩有另一套线索：门牌、灯牌、江面上的倒影。\n跟着 5 个节点完成一次城市夜行，终点有热饮。",
             en: "Start at Bund Origin and head south along Old Dock. At night the Bund has its own clues: door plates, neon signs, reflections on the river.\nFollow 5 stops through a city night walk — hot drinks wait at the finish."
         ),
         templates: [
-            L11Template(id: "t1", name: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), meta: CheinCopy(zh: "5 个节点 · 约 2 小时", en: "5 stops · about 2 hours")),
+            L11Template(id: "t1", name: CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive"), meta: CheinCopy(zh: "5 个节点 · 约 2 小时", en: "5 stops · about 2h")),
             L11Template(id: "t6", name: CheinCopy(zh: "城市相机", en: "City Camera"), meta: CheinCopy(zh: "拍照玩法 · 2 小时", en: "Photo game · 2 hours"))
         ],
         tickets: [
-            L11Ticket(id: "std", name: CheinCopy(zh: "标准票", en: "Standard ticket"), price: 68, left: 6, date: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 · 19:30"), deadline: CheinCopy(zh: "12月12日 18:00", en: "Dec 12 · 18:00"), detail: CheinCopy(zh: "含夜行线索卡一套、终点热饮一杯。", en: "Includes a set of night-walk clue cards and a hot drink at the finish."), people: [0, 1, 2]),
-            L11Ticket(id: "duo", name: CheinCopy(zh: "双人票", en: "Duo ticket"), price: 128, left: 2, date: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 · 19:30"), deadline: CheinCopy(zh: "12月12日 18:00", en: "Dec 12 · 18:00"), detail: CheinCopy(zh: "两人同行，含两套线索卡。", en: "For two, includes two sets of clue cards."), people: [3, 4], seats: 2),
-            L11Ticket(id: "stu", name: CheinCopy(zh: "学生票", en: "Student ticket"), price: 48, left: 0, date: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 · 19:30"), deadline: CheinCopy(zh: "12月12日 18:00", en: "Dec 12 · 18:00"), detail: CheinCopy(zh: "凭学生证入场核验。", en: "Student ID verified at entry."), people: [5, 6, 7]),
-            L11Ticket(id: "early", name: CheinCopy(zh: "早鸟票", en: "Early bird ticket"), price: 58, left: 4, date: CheinCopy(zh: "12月5日 19:30", en: "Dec 5 · 19:30"), deadline: CheinCopy(zh: "12月5日 18:00", en: "Dec 5 · 18:00"), detail: CheinCopy(zh: "上一场的早鸟名额。", en: "Early-bird spots from the previous session."), people: [], passed: true)
+            L11Ticket(id: "std", name: CheinCopy(zh: "标准票", en: "Standard ticket"), price: 68, left: 6, date: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 19:30"), deadline: CheinCopy(zh: "12月12日 18:00", en: "Dec 12 18:00"), detail: CheinCopy(zh: "含夜行线索卡一套、终点热饮一杯。", en: "Includes a set of night-walk clue cards and a hot drink at the finish."), people: [0, 1, 2]),
+            L11Ticket(id: "duo", name: CheinCopy(zh: "双人票", en: "Duo ticket"), price: 128, left: 2, date: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 19:30"), deadline: CheinCopy(zh: "12月12日 18:00", en: "Dec 12 18:00"), detail: CheinCopy(zh: "两人同行，含两套线索卡。", en: "For two, includes two sets of clue cards."), people: [3, 4], seats: 2),
+            L11Ticket(id: "stu", name: CheinCopy(zh: "学生票", en: "Student ticket"), price: 48, left: 0, date: CheinCopy(zh: "12月12日 19:30", en: "Dec 12 19:30"), deadline: CheinCopy(zh: "12月12日 18:00", en: "Dec 12 18:00"), detail: CheinCopy(zh: "凭学生证入场核验。", en: "Student ID verified at entry."), people: [5, 6, 7]),
+            L11Ticket(id: "early", name: CheinCopy(zh: "早鸟票", en: "Early bird ticket"), price: 58, left: 4, date: CheinCopy(zh: "12月5日 19:30", en: "Dec 5 19:30"), deadline: CheinCopy(zh: "12月5日 18:00", en: "Dec 5 18:00"), detail: CheinCopy(zh: "上一场的早鸟名额。", en: "Early-bird spots from the previous session."), people: [], passed: true)
         ],
         rating: "4.8",
         comments: [
@@ -198,10 +219,10 @@ enum L11Fixtures {
 
     static let camera = L11Activity(
         id: "a2",
-        name: CheinCopy(zh: "城市相机漫步", en: "City Camera stroll"),
+        name: CheinCopy(zh: "城市相机漫步", en: "City Camera walk"),
         status: CheinCopy(zh: "报名中", en: "Open for sign-ups"),
-        date: CheinCopy(zh: "12月13日 周六 14:00 – 16:00", en: "Sat, Dec 13 · 14:00–16:00"),
-        dateShort: CheinCopy(zh: "12月13日 14:00", en: "Dec 13 · 14:00"),
+        date: CheinCopy(zh: "12月13日 周六 14:00 – 16:00", en: "Sat, Dec 13 14:00–16:00"),
+        dateShort: CheinCopy(zh: "12月13日 14:00", en: "Dec 13 14:00"),
         category: CheinCopy(zh: "拍照玩法", en: "Photo game"),
         address: CheinCopy(zh: "武康路 · 武康大楼", en: "Wukang Road · Wukang Mansion"),
         meeting: CheinCopy(zh: "武康大楼", en: "Wukang Mansion"),
@@ -215,7 +236,7 @@ enum L11Fixtures {
             L11Template(id: "t6", name: CheinCopy(zh: "城市相机", en: "City Camera"), meta: CheinCopy(zh: "拍照玩法 · 2 小时", en: "Photo game · 2 hours"))
         ],
         tickets: [
-            L11Ticket(id: "free", name: CheinCopy(zh: "免费体验票", en: "Free trial ticket"), price: 0, left: 12, date: CheinCopy(zh: "12月13日 14:00", en: "Dec 13 · 14:00"), deadline: CheinCopy(zh: "12月13日 12:00", en: "Dec 13 · 12:00"), detail: CheinCopy(zh: "无需付费，到场核验即可。", en: "Free. Just verify on site."), people: [1, 2])
+            L11Ticket(id: "free", name: CheinCopy(zh: "免费体验票", en: "Free trial ticket"), price: 0, left: 12, date: CheinCopy(zh: "12月13日 14:00", en: "Dec 13 14:00"), deadline: CheinCopy(zh: "12月13日 12:00", en: "Dec 13 12:00"), detail: CheinCopy(zh: "无需付费，到场核验即可。", en: "Free. Just verify on site."), people: [1, 2])
         ],
         rating: "4.6",
         comments: []
