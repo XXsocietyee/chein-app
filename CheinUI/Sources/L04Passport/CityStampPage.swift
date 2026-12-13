@@ -308,7 +308,8 @@ struct CityStampPage: View {
             }
             TextField(L04Copy.sampleHint.text(lang), text: $note, axis: .vertical)
                 .font(.chein(.body, weight: .semibold))
-                .frame(minHeight: CheinSpace.fieldHeight)
+                .padding(.leading, CheinRadius.s)
+                .frame(minHeight: CheinSpace.fieldHeight, alignment: .top)
                 .foregroundStyle(ink)
                 .tint(ink)
                 .onChange(of: note) { old, next in
@@ -360,10 +361,10 @@ struct CityStampPage: View {
     /// `.§box`: the prototype's mailbox picture (roam-journey/mailbox.png), 150pt wide, deep drop shadow,
     /// lifting 8pt and growing 4% while the note is held over it.
     private var mailbox: some View {
+        // mailbox.png is 420 × 662: at the prototype's 150pt width it stands ~236pt tall (width:100%, height auto).
         CheinPicture("roam-journey/mailbox.png", mode: .fit)
-            .frame(width: L04Metric.mailbox, height: L04Metric.mailbox)
+            .frame(width: L04Metric.mailbox, height: L04Metric.mailbox * 662 / 420)
             .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinSpace.side, y: CheinSpace.titleToContent - CheinRadius.xs / 2)
-            .frame(height: L04Metric.tile)
             .scaleEffect(armed ? 1.04 : 1)
             .offset(y: armed ? -CheinRadius.xs : 0)
             .animation(CheinMotion.pop, value: armed)
