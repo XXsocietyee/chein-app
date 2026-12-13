@@ -103,13 +103,14 @@ struct L13CouponWalletView: View {
                 }
             } else {
                 VStack(spacing: CheinSpace.cardGap) {
-                    ForEach(visible) { coupon in
+                    ForEach(Array(visible.enumerated()), id: \.element.id) { index, coupon in
                         L13CouponCard(coupon: coupon) {
                             session.couponID = coupon.id
                             session.go(CheinLink.to("coupon-detail"), state: coupon.screenState)
                         } map: {
                             if let shop = coupon.shop { covers.append(L13Cover(body: .map(shop))) }
                         }
+                        .l13Rise(index, key: tab)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
