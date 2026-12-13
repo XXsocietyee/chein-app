@@ -182,10 +182,7 @@ struct ParticipantPickView: View {
     }
 
     private var fullBanner: String {
-        if store.need == 2 {
-            return t("已选满 2 位参与人，取消一位后可换人", "Selection full 2 participants; cancel one to swap in someone else")
-        }
-        return t("已选满 \(store.need) 位参与人，取消一位后可换人", "Selection full \(store.need) participants; cancel one to swap in someone else")
+        return t("已选满 \(store.need) 位参与人，取消一位后可换人", "All \(store.need) attendees selected. Deselect one to swap someone in")
     }
 
     private var confirmTitle: String {

@@ -1,6 +1,9 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct CheckoutSuccessView: View {
     var store: L11Store
@@ -99,18 +102,18 @@ struct CheckoutSuccessView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(ticket.name.text(lang)) × \(store.successQty)")
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.primaryText)
+                        .foregroundStyle(CheinColor.primaryText.opacity(0.62))
                         .fixedSize(horizontal: false, vertical: true)
                     Text("\(activity.dateShort.text(lang)) · \(activity.meeting.text(lang))")
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.primaryText)
+                        .foregroundStyle(CheinColor.primaryText.opacity(0.62))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) {
                     StubDash()
-                        .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
+                        .stroke(CheinColor.primaryText.opacity(0.18), style: StrokeStyle(lineWidth: 2, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
                         .frame(width: 2)
                 }
                 Image(systemName: "qrcode")
@@ -147,7 +150,10 @@ struct CheckoutSuccessView: View {
                 .padding(.horizontal, CheinRadius.xs)
             L11Card {
                 Button {
-                    store.toast(t("订单号已复制", "Order number copied"))
+                    #if canImport(UIKit)
+                    UIPasteboard.general.string = "CY2026121110\(store.successQty)"
+                    #endif
+                    store.toast(t("订单号已复制", "Order number copied"), haptic: .success)
                 } label: {
                     row(t("订单号", "Order number"), "CY2026121110\(store.successQty)")
                 }

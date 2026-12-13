@@ -165,28 +165,37 @@ final class L11Store {
         )
     }
 
-    func bootstrap(pageID: String, state: String) {
+    func bootstrap(pageID: String, state: String, params: [String: String] = [:]) {
         rootPage = pageID
         rootState = state
         switch pageID {
         case "activity-detail":
-            applyActivity(state)
+            applyActivity(state, id: params["id"] ?? "a1")
         case "official-detail":
             officialState = state
         case "checkout":
             applyCheckout(state)
+            if state != "free" && state != "sold-out" && state != "waitlist" && state != "offered" && state != "closed" {
+                if let a = params["aid"] { aid = a }
+                if let t = params["tid"], activity.tickets.contains(where: { $0.id == t }) { tid = t }
+            }
         case "checkout-success":
             applySuccess(state)
+            if let a = params["aid"] { successAid = a; aid = a }
+            if let t = params["tid"] { successTid = t; tid = t }
+            if let q = params["qty"].flatMap({ Int($0) }) { successQty = max(1, q) }
+            if let total = params["total"].flatMap({ Double($0) }) { successTotal = total }
         case "participant-pick":
             applyParticipants(state)
+            openFormOnAppear = params["add"] != nil
         default:
             break
         }
     }
 
-    func applyActivity(_ state: String) {
+    func applyActivity(_ state: String, id: String? = nil) {
         activityState = state
-        aid = "a1"
+        if let id { aid = L11Fixtures.activity(id).id }
         ownerForm = false
         ownerBusy = false
         cancelReason = ""
@@ -197,7 +206,7 @@ final class L11Store {
         openTicket = nil
         ticketAttention = false
         ticketScroll = 0
-        let first = L11Fixtures.night.tickets.first { $0.left > 0 && !$0.passed }
+        let first = activity.tickets.first { $0.left > 0 && !$0.passed }
         selectedTicket = first?.id ?? ""
     }
 
@@ -460,10 +469,10 @@ final class L11Store {
             payPhase = .loading
             sheet = .result
             Task {
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: .milliseconds(1000))
                 payPhase = .ok
                 pulse(.success)
-                try? await Task.sleep(for: .seconds(1))
+                try? await Task.sleep(for: .milliseconds(1100))
                 payBusy = false
                 goSuccess()
             }
@@ -484,10 +493,10 @@ final class L11Store {
         payPhase = .loading
         sheet = .result
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1400))
             payPhase = .ok
             pulse(.success)
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1200))
             goSuccess()
         }
     }
@@ -496,10 +505,11 @@ final class L11Store {
         payPhase = .loading
         sheet = .result
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1100))
             payPhase = .fail
             pulse(.error)
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1600))
+            guard sheet == .result else { return }
             sheet = nil
             checkoutState = "submit-failed"
         }
@@ -509,8 +519,9 @@ final class L11Store {
         payPhase = .loading
         sheet = .result
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .milliseconds(1300))
             sheet = nil
+            try? await Task.sleep(for: .milliseconds(320))
             dialog = .pendingPay
             pulse(.warning)
         }
@@ -531,7 +542,15 @@ final class L11Store {
         successState = total > 0 ? "normal" : "free"
         sheet = nil
         dialog = nil
-        path.append(L11Dest("checkout-success", state: successState))
+        let next = L11Dest("checkout-success", state: successState, params: [
+            "aid": aid, "tid": tid, "qty": "\(qty)", "total": "\(total)"
+        ])
+        Task {
+            // The prototype closes the result sheet first, then pushes 260 ms later.
+            try? await Task.sleep(for: .milliseconds(260))
+            path.append(next)
+            pulse(.success)
+        }
     }
 
     func joinWaitlist(lang: CheinLang) {
@@ -562,8 +581,9 @@ final class L11Store {
             return
         }
         let chosen = selectedTicket
+        let from = aid
         applyCheckout("normal")
-        aid = "a1"
+        aid = from
         tid = chosen
         go(CheinLink.to("checkout"))
     }
@@ -600,8 +620,10 @@ final class L11Store {
     func joinWaitlistFromActivity() {
         dialog = nil
         let chosen = pendingTicket.isEmpty ? "stu" : pendingTicket
+        let from = aid
         applyCheckout("sold-out")
-        tid = chosen
+        aid = from
+        if activity.tickets.contains(where: { $0.id == chosen }) { tid = chosen } else { tid = activity.tickets[0].id }
         go(CheinLink.to("checkout"), state: "sold-out")
     }
 

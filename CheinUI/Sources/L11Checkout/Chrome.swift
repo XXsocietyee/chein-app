@@ -944,8 +944,8 @@ struct L11Prompt: View {
             t("删除后不影响已完成的报名。", "Deleting won't affect completed sign-ups.")
         case .reward(let index):
             index == 0
-                ? t("完成任意 1 项任务后自动发放到你的账户", "Complete any 1 task it's credited to your account automatically")
-                : t("完成全部任务后自动发放到你的账户", "Complete all tasks it's credited to your account automatically")
+                ? t("完成任意 1 项任务后自动发放到你的账户", "Credited to your account automatically once you complete any 1 task")
+                : t("完成全部任务后自动发放到你的账户", "Credited to your account automatically once you complete all tasks")
         default:
             ""
         }

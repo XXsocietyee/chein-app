@@ -35,9 +35,9 @@ public enum L11Checkout {
 public struct L11CheckoutRoot: View {
     @State private var store: L11Store
 
-    public init(pageID: String = "activity-detail", state: String = "normal") {
+    public init(pageID: String = "activity-detail", state: String = "normal", params: [String: String] = [:]) {
         let store = L11Store()
-        store.bootstrap(pageID: pageID, state: state)
+        store.bootstrap(pageID: pageID, state: state, params: params)
         _store = State(wrappedValue: store)
     }
 

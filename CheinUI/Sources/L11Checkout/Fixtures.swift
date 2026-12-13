@@ -29,13 +29,9 @@ struct L11Ticket: Identifiable, Equatable {
         if id == "early" && remaining == 4 {
             return L11TextPair(zh: "12月5日 19:30 · 剩余 4 张 · 该场次已过", en: "Dec 5 19:30 · Remaining 4 · This session has passed").text(lang)
         }
-        if remaining <= 0 && passed {
-            return L11TextPair(zh: "12月5日 19:30 · 已售罄 · 该场次已过", en: "Dec 5 19:30 · Sold out · This session has passed").text(lang)
-        }
-        if remaining <= 0 {
-            return L11TextPair(zh: "12月12日 19:30 · 已售罄", en: "Dec 12 19:30 · Sold out").text(lang)
-        }
-        let stock = L11TextPair(zh: "剩余 \(remaining) 张", en: "Remaining \(remaining)").text(lang)
+        let stock = remaining <= 0
+            ? L11TextPair(zh: "已售罄", en: "Sold out").text(lang)
+            : L11TextPair(zh: "剩余 \(remaining) 张", en: "Remaining \(remaining)").text(lang)
         let when = date.zh.isEmpty ? L11TextPair(zh: "场次时间待定", en: "Session time TBD").text(lang) : date.text(lang)
         var line = "\(when) · \(stock)"
         if passed {
@@ -45,10 +41,7 @@ struct L11Ticket: Identifiable, Equatable {
     }
 
     func deadlineLine(lang: CheinLang) -> String {
-        if id == "early" {
-            return L11TextPair(zh: "报名截止 12月5日 18:00", en: "Sign-up deadline Dec 5 18:00").text(lang)
-        }
-        return L11TextPair(zh: "报名截止 12月12日 18:00", en: "Sign-up deadline Dec 12 18:00").text(lang)
+        L11TextPair(zh: "报名截止 \(deadline.zh)", en: "Sign-up deadline \(deadline.en)").text(lang)
     }
 
     func priceText(lang: CheinLang) -> String {
@@ -258,8 +251,40 @@ enum L11Fixtures {
         img: "city-camera.jpg"
     )
 
+    static let treasure = L11Activity(
+        id: "a3",
+        name: CheinCopy(zh: "寻宝猎人", en: "Treasure Hunter"),
+        status: CheinCopy(zh: "报名中", en: "Open for sign-ups"),
+        date: CheinCopy(zh: "12月14日 周日 10:00 – 13:00", en: "Sun, Dec 14 10:00–13:00"),
+        dateShort: CheinCopy(zh: "12月14日 10:00", en: "Dec 14 10:00"),
+        category: CheinCopy(zh: "城市定向", en: "City orienteering"),
+        address: CheinCopy(zh: "豫园 · 九曲桥", en: "Yu Garden · Zigzag Bridge"),
+        meeting: CheinCopy(zh: "九曲桥", en: "Zigzag Bridge"),
+        joined: 31,
+        topic: "t4",
+        host: CheinCopy(zh: "寻味城市小队", en: "City Flavor Squad"),
+        hostRole: CheinCopy(zh: "发起人 · 主理人", en: "Host · Club host"),
+        shop: false,
+        about: CheinCopy(zh: "在豫园周边找回失落的六件宝物。", en: "Find six lost treasures around Yu Garden."),
+        templates: [
+            L11Template(id: "t4", name: CheinCopy(zh: "反预制人生实验", en: "Anti-Prefab Life Experiment"), meta: CheinCopy(zh: "6 个节点 · 3 小时", en: "6 stops · 3 hours"), img: "treasure-hunter.jpg")
+        ],
+        tickets: [
+            L11Ticket(id: "std", name: CheinCopy(zh: "标准票", en: "Standard ticket"), price: 88, left: 12, date: CheinCopy(zh: "12月14日 10:00", en: "Dec 14 10:00"), deadline: CheinCopy(zh: "12月14日 08:00", en: "Dec 14 08:00"), detail: CheinCopy(zh: "含宝物图鉴一本。", en: "Includes a treasure field guide."), people: [0, 3])
+        ],
+        rating: "4.9",
+        comments: [
+            L11Comment(id: "m3", name: CheinCopy(zh: "橘子", en: "Tangerine"), time: CheinCopy(zh: "12月1日", en: "Dec 1"), rating: 5, text: CheinCopy(zh: "谜题设计很用心。", en: "The puzzles were really thoughtfully designed."))
+        ],
+        img: "treasure-hunter.jpg"
+    )
+
     static func activity(_ id: String) -> L11Activity {
-        id == "a2" ? camera : night
+        switch id {
+        case "a2": return camera
+        case "a3": return treasure
+        default: return night
+        }
     }
 }
 
