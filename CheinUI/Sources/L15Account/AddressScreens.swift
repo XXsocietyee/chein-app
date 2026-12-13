@@ -24,7 +24,7 @@ struct AddressListScreen: View {
                     subtitle: params["pick"] == "1" ? C("选择本次报名的参与人", "Choose participants for this sign-up") : nil
                 )
                 if phase == "refreshing" {
-                    LaneBanner(text: C("正在更新参与人信息…", "Updating participant info…"))
+                    AccountBanner(tone: .info, text: C("正在更新参与人信息…", "Updating participant info…"), busy: true)
                 }
                 bodyContent
             }
@@ -84,8 +84,9 @@ struct AddressListScreen: View {
                 ForEach(hub.addresses) { person in
                     row(person)
                         .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .move(edge: .top)),
-                            removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                            insertion: .opacity.combined(with: .offset(y: 8)).combined(with: .scale(scale: 0.98)),
+                            // proto .member-row.leaving: slides 40 pt left while fading and collapsing.
+                            removal: .opacity.combined(with: .offset(x: -40))
                         ))
                 }
             }
@@ -101,8 +102,9 @@ struct AddressListScreen: View {
                 hub.say(selectedCopy(person.name), haptic: .selection)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: AccountMetrics.tight) {
+                    // proto .member-row .main b: 500 15 pt name, the phone 15 pt --ink2 10 pt after it.
                     Text(person.name)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(person.phone)
@@ -139,11 +141,14 @@ struct AddressListScreen: View {
                     hub.say(C("已删除", "Deleted"))
                 }
             } label: {
+                // proto .member-x: 30 pt circle at 8 % white, 14 pt glyph; 44 pt hit.
                 Image(systemName: "xmark")
-                    .font(.chein(.body, weight: .bold))
+                    .font(.chein(.caption, weight: .bold))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
             .accessibilityLabel(Text(hub.text(deleteName(person.name))))
@@ -245,11 +250,11 @@ struct AddressEditScreen: View {
                     }
                     .padding(.top, CheinSpace.side)
                     if phase == "submitting" {
-                        LaneBanner(text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"))
+                        AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
                     } else if phase == "success" {
-                        LaneBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
+                        AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
                     } else if phase == "failed" {
-                        LaneBanner(tone: .failure, text: C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
+                        AccountBanner(tone: .failure, text: C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
                             save()
                         }
                     }
@@ -403,38 +408,60 @@ private struct ParticipantField: View {
         return hint
     }
 
+    /// proto .field (final zz override): the label floats inside the 62 pt, 22 pt-corner field at 18/10,
+    /// the value sits on 30/18/12 padding; focus lifts the fill, an error tints it red; the hint is 12 pt, 8/6 out.
     var body: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-            HStack(spacing: AccountMetrics.hair) {
-                Text(hub.text(title))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                Text("*")
-                    .font(.chein(.footnote, weight: .bold))
-                    .foregroundStyle(CheinColor.destructive)
-            }
-            TextField(hub.text(placeholder), text: $text)
-                .focused($focused)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinSpace.fieldHeight)
-                .padding(.horizontal, CheinSpace.side)
-                .background(error ? CheinColor.destructive.opacity(AccountMetrics.dim) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                #if os(iOS)
-                .keyboardType(phone ? .phonePad : .default)
-                #endif
-                .onChange(of: text) { _, newValue in
-                    if newValue.count > limit {
-                        text = String(newValue.prefix(limit))
-                    }
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: 2) {
+                    Text(hub.text(title))
+                        .font(.chein(.caption, weight: .medium))
+                        .foregroundStyle(CheinColor.textTertiary)
+                    Text("*")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.destructive)
                 }
+                .padding(.leading, CheinRadius.card - 4)
+                .padding(.top, CheinRadius.s - 2)
+                .allowsHitTesting(false)
+                TextField(hub.text(placeholder), text: $text)
+                    .focused($focused)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.top, CheinSpace.sectionTop)
+                    .padding(.bottom, CheinRadius.s)
+                    .padding(.horizontal, CheinRadius.card - 4)
+                    #if os(iOS)
+                    .keyboardType(phone ? .phonePad : .default)
+                    .textContentType(phone ? .telephoneNumber : .name)
+                    #endif
+                    .onChange(of: text) { _, newValue in
+                        if newValue.count > limit {
+                            text = String(newValue.prefix(limit))
+                        }
+                    }
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
+            .background(fill, in: CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
+            .onTapGesture { focused = true }
+            .animation(CheinMotion.glass, value: focused)
+            .animation(CheinMotion.glass, value: error)
             Text(hub.text(shownHint))
-                .font(.chein(.footnote))
+                .font(.chein(.caption))
                 .foregroundStyle(error ? CheinColor.destructive : CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, AccountMetrics.stackGap)
+                .contentTransition(.opacity)
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side - AccountMetrics.hair)
+    }
+
+    private var fill: Color {
+        if error { return CheinColor.destructive.opacity(0.2) }
+        return focused ? CheinColor.textPrimary.opacity(0.14) : CheinColor.surface
     }
 }
 
@@ -466,50 +493,11 @@ private struct AccountBusyBar: View {
     var destructive = false
 
     var body: some View {
-        ProgressView()
-            .tint(destructive ? CheinColor.destructive : CheinColor.primaryText)
+        AccountSpinner(color: destructive ? CheinColor.destructive : CheinColor.primaryText, size: CheinRadius.m + 2)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .background(destructive ? CheinColor.destructive.opacity(AccountMetrics.dim) : CheinColor.primaryFill, in: Capsule())
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, AccountMetrics.tight)
-    }
-}
-
-private struct LaneBanner: View {
-    @EnvironmentObject private var hub: AccountHub
-    enum Tone { case info, success, failure }
-    var tone: Tone = .info
-    let text: CheinCopy
-    var actionTitle: CheinCopy?
-    var action: (() -> Void)?
-
-    var body: some View {
-        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
-        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
-        HStack(alignment: .center, spacing: AccountMetrics.tight) {
-            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(ink)
-            Text(hub.text(text))
-                .font(.chein(.footnote))
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let actionTitle, let action {
-                Button(action: action) {
-                    Text(hub.text(actionTitle))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(LanePressStyle())
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
-        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 }
 
