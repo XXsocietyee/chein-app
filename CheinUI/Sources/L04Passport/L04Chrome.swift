@@ -994,20 +994,21 @@ struct L04Legend: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(spacing: CheinSpace.side) {
+        // `.§legend`: 12pt gap, 9pt dots, 5/10 padding on a 60% black pill.
+        HStack(spacing: CheinRadius.s) {
             key(CheinColor.warning, L04Copy.litAreas)
-            key(CheinColor.secondaryFill, L04Copy.fogRemains)
+            key(CheinColor.textTertiary, L04Copy.fogRemains)
         }
         .font(.chein(.caption))
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.xs)
+        .padding(.horizontal, CheinRadius.xs + CheinRadius.xs / 4)
+        .padding(.vertical, CheinRadius.xs / 2 + 1)
         .background(CheinColor.settingsGround.opacity(0.6), in: Capsule())
     }
 
     private func key(_ color: Color, _ label: CheinCopy) -> some View {
-        HStack(spacing: CheinRadius.xs) {
-            Circle().fill(color).frame(width: CheinRadius.s, height: CheinRadius.s)
+        HStack(spacing: CheinRadius.xs / 2) {
+            Circle().fill(color).frame(width: CheinRadius.xs + 1, height: CheinRadius.xs + 1)
             Text(label.text(lang)).l04Wrap()
         }
     }

@@ -60,11 +60,14 @@ struct HistoryPage: View {
                         .padding(.horizontal, CheinSpace.side)
                     }
                     if mode == "normal" || mode == "partial" {
-                        totals
-                        tools
-                        map
-                        cards
-                        if canLoadMore { more }
+                        // `.§tot` 18pt above `.§tools`, then 16pt to the fog map and to the first card.
+                        VStack(alignment: .leading, spacing: CheinSpace.side) {
+                            totals
+                            tools
+                            map
+                            cards
+                            if canLoadMore { more }
+                        }
                     } else if mode == "in-progress" {
                         tools
                         L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.roamingNow, detail: L04Copy.collectedAfter, actionTitle: L04Copy.backToMap) {
@@ -84,15 +87,15 @@ struct HistoryPage: View {
     }
 
     private var totals: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 Text("13.6")
                     .font(L04Font(.largeTitle, weight: .black, italic: true))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(L04Copy.kmUnit.text(lang))
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
             }
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
                 mini("4", L04Copy.roamCount)
@@ -100,11 +103,11 @@ struct HistoryPage: View {
                 mini("5:11", L04Copy.timeTaken)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
     }
 
     private func mini(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
             Text(value)
                 .font(L04Font(.title2, weight: .heavy, italic: true))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -117,29 +120,31 @@ struct HistoryPage: View {
     }
 
     private var tools: some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+        // `.§tools`: three equal 16pt-radius tiles 10pt apart, the prototype's calendar / filter / down glyphs.
+        HStack(alignment: .top, spacing: CheinRadius.xs + CheinRadius.xs / 4) {
             tool("calendar", L04Copy.anniversary, CheinLink.to("tools-anniversary"))
-            tool("line.3.horizontal.decrease.circle", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
-            tool("square.and.arrow.down", L04Copy.exportShort, CheinLink.to("tools-export"))
+            tool("line.3.horizontal.decrease", L04Copy.monthly, CheinLink.to("tools-monthly-recap"))
+            tool("chevron.down", L04Copy.exportShort, CheinLink.to("tools-export"))
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
     private func tool(_ symbol: String, _ title: CheinCopy, _ page: String) -> some View {
         L04Hit(haptic: .selection) { session.open(page) } label: {
-            VStack(spacing: CheinRadius.xs) {
+            VStack(spacing: CheinRadius.xs - CheinRadius.xs / 4) {
                 Image(systemName: symbol)
                     .font(.chein(.title3))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minHeight: CheinHit.minimum)
+                    .frame(height: CheinSpace.titleToContent)
                 Text(title.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.vertical, CheinRadius.s)
+            .padding(.horizontal, CheinRadius.xs - CheinRadius.xs / 4)
+            .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
         }
     }
 
@@ -148,7 +153,7 @@ struct HistoryPage: View {
             ZStack(alignment: .bottomLeading) {
                 L04FogMap(scene: .overview)
                 L04Legend()
-                    .padding(CheinSpace.side)
+                    .padding(CheinRadius.xs + CheinRadius.xs / 4)
             }
             .frame(maxWidth: .infinity)
             .frame(height: L04Metric.map)
@@ -160,14 +165,16 @@ struct HistoryPage: View {
     }
 
     private var cards: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             ForEach(Array(runs.enumerated()), id: \.element.id) { index, run in
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     if let month = run.month {
+                        // `.§month`: 13pt bold, 20pt in, 18pt above and 8pt above its first card.
                         Text(month.text(lang))
                             .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(CheinColor.textTertiary)
-                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                            .padding(.top, index == 0 ? 0 : CheinRadius.xs)
                     }
                     runCard(run)
                 }
@@ -223,8 +230,8 @@ struct HistoryPage: View {
                 }
                 .padding(CheinSpace.side)
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
         }
