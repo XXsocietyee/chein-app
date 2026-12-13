@@ -14,6 +14,12 @@ enum L03Measure {
     static var hudDrop: CGFloat { CheinSpace.rowHeight + CheinSpace.cta }
     static var railDrop: CGFloat { CheinSpace.rowHeight * 3 }
     static var tight: CGFloat { CheinRadius.xs }
+    /// Prototype 64 pt picture tiles / avatars (featured dish, merchant face).
+    static var tile: CGFloat { CheinSpace.side * 4 }
+    /// Prototype 72 pt gallery thumbnails.
+    static var thumb: CGFloat { CheinSpace.side * 4 + CheinRadius.xs }
+    /// Prototype 3 pt avatar ring.
+    static var ring: CGFloat { CheinRadius.xs * 3 / 8 }
 }
 
 enum L03Paint {
@@ -126,8 +132,15 @@ struct L03UndoBox: Identifiable {
     let commit: () -> Void
 }
 
+struct L03Hop: Equatable {
+    var state: String
+    var params: [String: String]
+}
+
 final class L03Chrome: ObservableObject {
     @Published var path: [String] = []
+    /// State + params of each pushed page, parallel to `path` (prototype `data-pstate` / `data-params`).
+    @Published var hops: [L03Hop] = []
     @Published var popping = false
     @Published var notice: String?
     @Published var dialog: L03Dialog?
@@ -154,15 +167,21 @@ final class L03Chrome: ObservableObject {
         say(copy.text(lang))
     }
 
-    func go(_ id: String) {
+    func go(_ id: String, state: String = "normal", params: [String: String] = [:]) {
         popping = false
+        hops.append(L03Hop(state: state, params: params))
         path.append(CheinLink.to(id))
     }
 
     func pop() {
         guard !path.isEmpty else { return }
         popping = true
+        if hops.count == path.count { hops.removeLast() }
         path.removeLast()
+    }
+
+    func hop(_ index: Int) -> L03Hop {
+        hops.indices.contains(index) ? hops[index] : L03Hop(state: "normal", params: [:])
     }
 
     func ask(_ dialog: L03Dialog) { self.dialog = dialog }
@@ -390,11 +409,13 @@ struct L03Root: View {
                         .offset(x: chrome.path.isEmpty ? 0 : -width * 0.3 * (1 - progress))
                 }
                 if chrome.path.count >= 2 {
-                    lane(chrome.path[chrome.path.count - 2], state: "normal", root: false)
+                    let below = chrome.hop(chrome.path.count - 2)
+                    lane(chrome.path[chrome.path.count - 2], state: below.state, params: below.params, root: false)
                         .offset(x: -width * 0.3 * (1 - progress))
                 }
                 if let top = chrome.path.last {
-                    lane(top, state: "normal", root: false)
+                    let hop = chrome.hop(chrome.path.count - 1)
+                    lane(top, state: hop.state, params: hop.params, root: false)
                         .offset(x: dragX)
                         .gesture(edgeSwipe(width: width))
                 }
@@ -410,9 +431,9 @@ struct L03Root: View {
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.menu?.id)
     }
 
-    private func lane(_ id: String, state: String, root: Bool) -> some View {
+    private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
         NavigationStack {
-            L03Page(pageID: id, state: state, isRoot: root)
+            L03Page(pageID: id, state: state, params: params, isRoot: root)
         }
     }
 
@@ -521,6 +542,7 @@ struct L03Root: View {
 struct L03Page: View {
     let pageID: String
     let state: String
+    var params: [String: String] = [:]
     let isRoot: Bool
 
     var body: some View {
@@ -529,22 +551,24 @@ struct L03Page: View {
         case "roam-session": RoamSessionPage(state: state, isRoot: isRoot)
         case "roam-map": RoamMapPage(state: state, isRoot: isRoot)
         case "roam-nearby": RoamNearbyPage(state: state, isRoot: isRoot)
-        case "poi-detail": POIDetailPage(state: state, isRoot: isRoot)
+        case "poi-detail": POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
         case "official-routes": OfficialRoutesPage(state: state, isRoot: isRoot)
         case "official-route": OfficialRoutePage(state: state, isRoot: isRoot)
-        default: L03HandoffPage(pageID: pageID, isRoot: isRoot)
+        default: L03HandoffPage(pageID: pageID, state: state, params: params, isRoot: isRoot)
         }
     }
 }
 
 struct L03HandoffPage: View {
     let pageID: String
+    var state: String = "normal"
+    var params: [String: String] = [:]
     var isRoot: Bool
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        CheinRoutedPage(id: pageID) { laneFallback }
+        CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {
@@ -1043,18 +1067,18 @@ struct L03SpotSheet: View {
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                             leave()
-                            chrome.go(CheinLink.to("poi-detail"))
+                            chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                         }
                         CheinButton(L03Text.code.text(lang), kind: .secondary) {
                             leave()
-                            chrome.go(CheinLink.to("citynode-code"))
+                            chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
                         }
                     }
                 } else {
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                             leave()
-                            chrome.go(CheinLink.to("poi-detail"))
+                            chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                         }
                         CheinButton(L03Text.navigate.text(lang)) {
                             leave()

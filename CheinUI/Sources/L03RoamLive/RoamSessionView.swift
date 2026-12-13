@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum SessionSheet: Identifiable {
     case layers, safety, people, list, shareCard, shareMenu
@@ -172,12 +173,8 @@ struct RoamSessionPage: View {
                     HStack(spacing: L03Measure.tight) {
                         HStack(spacing: -(L03Measure.tight / 2)) {
                             ForEach(L03Data.runners) { runner in
-                                Text(runner.mark)
-                                    .font(.chein(.caption, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.side + L03Measure.tight / 4, height: CheinSpace.side + L03Measure.tight / 4)
-                                    .background(CheinColor.secondaryFill, in: Circle())
-                                    .overlay(Circle().stroke(CheinColor.ground, lineWidth: L03Measure.tight / 4))
+                                // Prototype ro-chip: 18 pt avatars, 1.5 pt dark ring, overlapping by 5.
+                                L03Face(path: runner.avatar, size: CheinSpace.side + L03Measure.tight / 4, ring: CheinColor.surface, ringWidth: L03Measure.tight * 3 / 16)
                             }
                         }
                         Text(peopleChip)
@@ -454,11 +451,7 @@ struct RoamSessionPage: View {
 
     private func runnerRow(_ runner: L03Runner) -> some View {
         HStack(spacing: CheinSpace.cardGap) {
-            Text(runner.mark)
-                .font(.chein(.footnote, weight: .bold))
-                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .foregroundStyle(CheinColor.textPrimary)
+            L03Face(path: runner.avatar, size: CheinSpace.sectionTop)
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(runner.name.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
                 Text(lang == .en ? "\(runner.note.text(lang)) · lit up \(runner.pct)%" : "\(runner.note.text(lang)) · 点亮 \(runner.pct)%")
@@ -594,7 +587,7 @@ struct RoamSessionPage: View {
                             dimDot = false
                         }
                     }
-                    L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp")) }
+                    L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
                     Button {
                         speedTaps += 1
                         live.speed = live.speed >= 4 ? 1 : live.speed * 2
@@ -670,7 +663,7 @@ struct RoamSessionPage: View {
                     HStack(spacing: CheinSpace.cardGap) {
                         ForEach(Array(recapDone.sorted().enumerated()), id: \.element) { index, id in
                             let poi = L03Data.poi(id)
-                            Button { chrome.go(CheinLink.to("poi-detail")) } label: {
+                            Button { chrome.go(CheinLink.to("poi-detail"), params: ["id": id]) } label: {
                                 VStack(spacing: L03Measure.tight) {
                                     Text(String(poi.name.zh.prefix(2)))
                                         .font(.chein(.body, weight: .bold))
@@ -711,7 +704,7 @@ struct RoamSessionPage: View {
                 VStack(spacing: CheinSpace.cardGap) {
                     CheinButton(L03Text.shareCard.text(lang)) { openSheet(.shareCard) }
                     HStack(spacing: CheinSpace.cardGap) {
-                        CheinButton(L03Text.viewRecord.text(lang), kind: .secondary) { chrome.go(CheinLink.to("roam-record")) }
+                        CheinButton(L03Text.viewRecord.text(lang), kind: .secondary) { chrome.go(CheinLink.to("roam-record"), params: ["ts": "s1"]) }
                         CheinButton(L03Text.done.text(lang), kind: .secondary) {
                             live.progress = 0
                             live.elapsed = 0
@@ -933,11 +926,8 @@ struct RoamSessionPage: View {
                 L03SheetHeader(title: L03Text.explorers.text(lang)) { closeSheet() }
                 ForEach(L03Data.runners) { runner in
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                        Text(runner.mark)
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                            .background(CheinColor.secondaryFill, in: Circle())
+                        // Prototype ro-nearby sheet: 40 pt round avatar.
+                        L03Face(path: runner.avatar, size: CheinSpace.side * 2 + CheinRadius.xs)
                         VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                             HStack(spacing: L03Measure.tight) {
                                 Text(runner.name.text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
@@ -986,11 +976,8 @@ struct RoamSessionPage: View {
     private func runnerSheet(_ runner: L03Runner) -> some View {
         VStack(spacing: CheinSpace.cardGap) {
             L03SheetHeader(title: runner.name.text(lang)) { closeSheet() }
-            Text(runner.mark)
-                .font(.chein(.title2, weight: .bold))
-                .frame(width: CheinSpace.rowHeight + CheinRadius.s, height: CheinSpace.rowHeight + CheinRadius.s)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .foregroundStyle(CheinColor.textPrimary)
+            // Prototype ro-runner sheet: 72 pt round avatar.
+            L03Face(path: runner.avatar, size: L03Measure.thumb)
             Text(runner.note.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 stat("\(runner.pct)%", L03Text.cityLit.text(lang))
@@ -999,7 +986,7 @@ struct RoamSessionPage: View {
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.profile.text(lang), kind: .secondary) {
                     closeAllSheets()
-                    chrome.go(CheinLink.to("friend-profile"))
+                    chrome.go(CheinLink.to("friend-profile"), params: ["name": runner.name.zh])
                 }
                 CheinButton(live.greeted.contains(runner.id) ? L03Text.saidHi.text(lang) : L03Text.sayHiWave.text(lang), enabled: !live.greeted.contains(runner.id), disabledReason: live.greeted.contains(runner.id) ? L03Text.saidHi.text(lang) : nil) {
                     greet(runner.id)

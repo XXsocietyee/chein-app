@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum NearbySheet: Identifiable {
     case team(String), range, style, pin(String)
@@ -246,7 +247,7 @@ struct RoamNearbyPage: View {
                     zoomPlace = true
                     Task {
                         try? await Task.sleep(for: .milliseconds(360))
-                        chrome.go(CheinLink.to("poi-detail"))
+                        chrome.go(CheinLink.to("poi-detail"), params: ["id": "p1"])
                     }
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
@@ -276,7 +277,7 @@ struct RoamNearbyPage: View {
                     zoomActivity = true
                     Task {
                         try? await Task.sleep(for: .milliseconds(360))
-                        chrome.go(CheinLink.to("activity-detail"))
+                        chrome.go(CheinLink.to("activity-detail"), params: ["id": "a1"])
                     }
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
@@ -306,9 +307,10 @@ struct RoamNearbyPage: View {
 
     private func teamRow(_ team: L03Team) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(team.id == "tm1" ? CheinColor.accent : CheinColor.warning)
-                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+            // Prototype: the team's cover photo, 48 pt, radius 12.
+            CheinPicture(team.cover)
+                .frame(width: CheinHit.minimum + L03Measure.tight / 2, height: CheinHit.minimum + L03Measure.tight / 2)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(team.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -360,12 +362,14 @@ struct RoamNearbyPage: View {
                     .l03HeaderDrag()
                 HStack(spacing: -CheinRadius.s) {
                     ForEach(0..<team.faces, id: \.self) { index in
-                        Text(face(index))
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .background(CheinColor.primaryFill, in: Circle())
-                            .overlay(Circle().stroke(CheinColor.ground, lineWidth: L03Measure.tight / 4))
+                        // Prototype: RJ.memoji faces, 44 pt, white fill, 2 pt black ring, overlapping by 12.
+                        L03Face(
+                            path: L03Data.memoji[index % L03Data.memoji.count],
+                            size: CheinHit.minimum,
+                            ring: CheinColor.ground,
+                            ringWidth: L03Measure.tight / 4,
+                            fill: CheinColor.primaryFill
+                        )
                     }
                 }
                 Text(team.sub.text(lang))
@@ -403,17 +407,12 @@ struct RoamNearbyPage: View {
                 }
                 CheinButton(L03Text.viewTeam.text(lang), kind: .secondary) {
                     sheet = nil
-                    chrome.go(CheinLink.to("team-detail"))
+                    chrome.go(CheinLink.to("team-detail"), params: ["id": team.id])
                 }
             }
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground.ignoresSafeArea())
-    }
-
-    private func face(_ index: Int) -> String {
-        let marks = L03Data.runners.map(\.mark)
-        return marks.indices.contains(index) ? marks[index] : "\(index + 1)"
     }
 
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {

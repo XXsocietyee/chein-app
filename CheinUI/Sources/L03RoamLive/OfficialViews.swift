@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct OfficialRoutesPage: View {
     var state: String
@@ -41,23 +42,7 @@ struct OfficialRoutesPage: View {
         ScrollView {
             VStack(spacing: CheinSpace.cardGap) {
                 Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
-                    VStack(alignment: .leading, spacing: L03Measure.tight) {
-                        LinearGradient(colors: [CheinColor.accent, CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            .aspectRatio(686.0 / 320.0, contentMode: .fit)
-                            .overlay { snow }
-                            .clipShape(CheinRadius.continuous(CheinRadius.m))
-                        Text(L03Text.xmas.text(lang))
-                            .font(.chein(.body, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .l03Fit()
-                        Text(L03Text.xmasSub.text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .l03Fit()
-                    }
-                    .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    card(picture: "fe-night.jpg", snowing: true, title: L03Text.xmas.text(lang), line: L03Text.xmasSub.text(lang))
                 }
                 .buttonStyle(L03L03MapPressStyle())
                 .l03Settle()
@@ -67,24 +52,13 @@ struct OfficialRoutesPage: View {
                         chrome.routeID = route.id
                         chrome.go(CheinLink.to("official-route"))
                     } label: {
-                        VStack(alignment: .leading, spacing: L03Measure.tight) {
-                            if index > 0 {
-                                (index == 1 ? CheinColor.warning : CheinColor.accent)
-                                    .aspectRatio(686.0 / 320.0, contentMode: .fit)
-                                    .clipShape(CheinRadius.continuous(CheinRadius.m))
-                            }
-                            Text(route.name.text(lang))
-                                .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .l03Fit()
-                            Text(L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
-                                .l03Fit()
-                        }
-                        .padding(CheinSpace.side)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        // Prototype: the first route card is text-only; later cards lead with their own cover.
+                        card(
+                            picture: index > 0 ? route.cover : nil,
+                            snowing: false,
+                            title: route.name.text(lang),
+                            line: L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang)
+                        )
                     }
                     .buttonStyle(L03L03MapPressStyle())
                     .l03Settle(stagger: Double(index + 1) * 0.06)
@@ -93,6 +67,38 @@ struct OfficialRoutesPage: View {
             }
             .padding(CheinSpace.side)
         }
+    }
+
+    /// Prototype `.§orl`: picture edge to edge (686:320, aspect-fill), text block 12/16/16 below,
+    /// the whole card clipped to a 16 pt continuous corner.
+    private func card(picture: String?, snowing: Bool, title: String, line: String) -> some View {
+        return VStack(alignment: .leading, spacing: 0) {
+            if let picture, !picture.isEmpty {
+                CheinPicture(picture)
+                    .aspectRatio(686.0 / 320.0, contentMode: .fit)
+                    .frame(maxWidth: .infinity)
+                    .overlay { if snowing { snow } }
+                    .clipped()
+            }
+            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                Text(title)
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                Text(line)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .contentShape(CheinRadius.continuous(CheinRadius.m))
     }
 
     /// Falling snow over the 圣诞寻树 card: 14 flakes, 4–8 s each, staggered by 0.7 s (prototype .§snow).
@@ -293,8 +299,8 @@ struct OfficialRoutePage: View {
                     .l03Fit()
             }
             Spacer(minLength: L03Measure.tight)
-            if showsPhoto(stop) {
-                plate(stop.id)
+            if !stop.image.isEmpty {
+                CheinPicture(stop.image)
                     .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }
@@ -341,16 +347,6 @@ struct OfficialRoutePage: View {
         default: phrase = CheinCopy(zh: "参考停留 \(minutes) 分钟", en: "Suggested stay \(minutes) min")
         }
         return phrase.text(lang)
-    }
-
-    private func showsPhoto(_ stop: L03Node) -> Bool {
-        if route.id == "r2" { return stop.id == 0 }
-        return stop.id != 2
-    }
-
-    private func plate(_ index: Int) -> some View {
-        let colors = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.sealInk]
-        return colors[index % colors.count]
     }
 
     private func stopLabel(_ stop: L03Node) -> String {

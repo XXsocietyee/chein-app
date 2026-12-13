@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 extension View {
     /// English copy wraps onto the next line instead of clipping a word.
@@ -110,12 +111,7 @@ struct L03Map: View {
                 }
                 ForEach(runners) { runner in
                     Button { onRunner(runner) } label: {
-                        Text(runner.mark)
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                            .background(runner.sameTeam ? CheinColor.success : CheinColor.accent, in: Circle())
-                            .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
+                        L03RunnerPin(runner: runner)
                     }
                     .buttonStyle(L03L03MapPressStyle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -329,7 +325,7 @@ struct L03RoamPinSheet: View {
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                     onClose()
-                    chrome.go(CheinLink.to("poi-detail"))
+                    chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                 }
                 CheinButton(L03Text.navigate.text(lang)) {
                     menu = L03Menu(
@@ -473,11 +469,8 @@ struct L03MapList: View {
                 .padding(.top, CheinSpace.side)
             ForEach(runners) { runner in
                 HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                    Text(runner.mark)
-                        .font(.chein(.footnote, weight: .bold))
-                        .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                        .foregroundStyle(CheinColor.textPrimary)
+                    // Prototype ro-list: 26 pt round avatar.
+                    L03Face(path: runner.avatar, size: CheinSpace.titleToContent + 2)
                     VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                         Text(runner.name.text(lang))
                             .font(.chein(.body))

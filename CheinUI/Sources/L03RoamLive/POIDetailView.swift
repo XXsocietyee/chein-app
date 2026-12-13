@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum POISheet: Identifiable, Equatable {
     case photo, featured, challenge, review, share
@@ -10,6 +11,8 @@ enum POISheet: Identifiable, Equatable {
 struct POIDetailPage: View {
     var state: String
     var isRoot: Bool
+    /// Prototype `RJ.poi(params.id || 'p1')`.
+    var poiID: String = "p1"
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
@@ -32,8 +35,9 @@ struct POIDetailPage: View {
     @State private var camTaps = 0
 
     private var shown: String { mode ?? state }
-    private var poi: L03POI { L03Data.poi("p1") }
-    private let plates: [Color] = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.sealInk]
+    private var poi: L03POI { L03Data.poi(poiID) }
+    /// Prototype `gal = RJ.covers.slice(0, 4)`.
+    private let plates: [String] = Array(L03Data.covers.prefix(4))
     private var interactive: Bool {
         shown != "loading" && shown != "error" && shown != "unavailable" && shown != "missing-param" && shown != "catalog"
     }
@@ -117,7 +121,7 @@ struct POIDetailPage: View {
                 .buttonStyle(L03L03MapPressStyle())
                 tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
                 section(L03Text.placeAlbum.text(lang)) {
-                    plate(1).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.s))
+                    L03Photo(path: plates[1])
                 }
                 section(L03Text.placeDetails.text(lang)) {
                     Text(L03Text.catalogBody.text(lang))
@@ -166,14 +170,13 @@ struct POIDetailPage: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
-            plate(0).frame(height: L03Measure.hero)
+            CheinPicture(L03Data.covers[0])
+                .frame(maxWidth: .infinity)
+                .frame(height: L03Measure.hero)
+                .clipped()
             HStack(alignment: .bottom, spacing: CheinSpace.cardGap) {
-                Text(String(poi.name.zh.prefix(1)))
-                    .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                    .background(CheinColor.primaryFill, in: Circle())
-                    .overlay(Circle().stroke(CheinColor.ground, lineWidth: L03Measure.tight / 2))
+                // Prototype: memoji-1 avatar, 64 pt, white fill, 3 pt black ring.
+                L03Face(path: L03Data.memoji[0], size: L03Measure.tile, ring: CheinColor.ground, ringWidth: L03Measure.ring, fill: CheinColor.primaryFill)
                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                     Text(poi.name.text(lang))
                         .font(.chein(.title3, weight: .bold))
@@ -199,7 +202,9 @@ struct POIDetailPage: View {
     private var gallery: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
             Button { sheet = .photo } label: {
-                plate(photo).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.s))
+                L03Photo(path: plates[photo])
+                    .id(photo)
+                    .transition(.opacity)
             }
             .buttonStyle(L03L03MapPressStyle())
             .accessibilityLabel(L03Text.fullPhoto.text(lang))
@@ -210,18 +215,15 @@ struct POIDetailPage: View {
                 HStack(spacing: L03Measure.tight) {
                     ForEach(plates.indices, id: \.self) { index in
                         Button {
-                            photo = index
+                            withAnimation(CheinMotion.glass) { photo = index }
                             photoTaps += 1
                         } label: {
-                            plate(index)
-                                .frame(width: CheinSpace.rowHeight + L03Measure.tight, height: CheinSpace.rowHeight + L03Measure.tight)
+                            // Prototype: 72 pt thumbs, radius 8, the unselected ones at 50 %.
+                            CheinPicture(plates[index])
+                                .frame(width: L03Measure.thumb, height: L03Measure.thumb)
                                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                                .overlay {
-                                    if photo == index {
-                                        CheinRadius.continuous(CheinRadius.xs)
-                                            .stroke(CheinColor.textPrimary, lineWidth: L03Measure.tight / 4)
-                                    }
-                                }
+                                .opacity(photo == index ? 1 : 0.5)
+                                .animation(CheinMotion.glass, value: photo)
                         }
                         .buttonStyle(L03L03MapPressStyle())
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -235,8 +237,8 @@ struct POIDetailPage: View {
     private var featuredRow: some View {
         Button { sheet = .featured } label: {
             HStack(spacing: CheinSpace.cardGap) {
-                plate(2)
-                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                CheinPicture(L03Data.covers[2])
+                    .frame(width: L03Measure.tile, height: L03Measure.tile)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                 Text(L03Text.blend.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -294,7 +296,7 @@ struct POIDetailPage: View {
                         pill(L03Text.navigate.text(lang), symbol: nil, on: false)
                     }
                     .buttonStyle(L03L03MapPressStyle())
-                    Button { chrome.go(CheinLink.to("city-stamp")) } label: {
+                    Button { chrome.go(CheinLink.to("city-stamp"), state: "cam") } label: {
                         pill(L03Text.drop.text(lang), symbol: nil, on: false)
                     }
                     .buttonStyle(L03L03MapPressStyle())
@@ -468,9 +470,7 @@ struct POIDetailPage: View {
             L03ShareSheet { sheet = nil }
         case .photo:
             VStack(spacing: CheinSpace.cardGap) {
-                plate(0)
-                    .frame(height: L03Measure.hero)
-                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                L03Photo(path: L03Data.covers[0], radius: CheinRadius.m)
                     .l03Settle()
                     .accessibilityLabel(L03Text.fullPhoto.text(lang))
                 CheinButton(L03Text.close.text(lang), kind: .secondary) { sheet = nil }
@@ -481,7 +481,7 @@ struct POIDetailPage: View {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: L03Text.blend.text(lang)) { sheet = nil }
                     .l03HeaderDrag()
-                plate(2).frame(height: L03Measure.hero).clipShape(CheinRadius.continuous(CheinRadius.s))
+                L03Photo(path: L03Data.covers[2])
                 Text(L03Text.limited.text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -605,10 +605,6 @@ struct POIDetailPage: View {
         }
         .padding(CheinSpace.side)
         .background(CheinColor.ground.ignoresSafeArea())
-    }
-
-    private func plate(_ index: Int) -> some View {
-        plates[index % plates.count]
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
