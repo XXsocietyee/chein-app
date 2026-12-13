@@ -654,7 +654,13 @@ struct DiscordEventCard: View {
                             }
                             .padding(.horizontal, CheinRadius.s)
                             .padding(.vertical, CheinRadius.xs)
-                            .background(CheinColor.settingsGround.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                            // Prototype `.dce .cov .when`: dark wash over a light blur of the cover.
+                            .background {
+                                ZStack {
+                                    CheinRadius.continuous(CheinRadius.xs).fill(.ultraThinMaterial)
+                                    CheinRadius.continuous(CheinRadius.xs).fill(CheinColor.settingsGround.opacity(0.55))
+                                }
+                            }
                             Spacer(minLength: CheinRadius.s)
                             if event.live {
                                 DiscordText(copy: CheinCopy(zh: "今天", en: "Today"), style: .caption, weight: .bold, color: CheinColor.primaryText)
