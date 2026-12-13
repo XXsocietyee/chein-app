@@ -267,6 +267,8 @@ private struct InviteSheet: View {
                 outcome(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"))
             }
             L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
+                // Prototype `run()`: an action fired inside a sheet closes the sheet before its outcome shows.
+                dismissSheet()
                 outcome(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
             }
         }
@@ -364,10 +366,11 @@ struct TransferSheet: View {
     }
 }
 
-/// Sheet 以谁的身份游玩 — 游戏内称呼 (12 chars, prefilled 探索者) and a busy 保存 that toasts 已保存.
+/// Sheet 以谁的身份游玩 — 游戏内称呼 (12 chars, prefilled 探索者) and a busy 保存 that closes the sheet and toasts 已保存.
 struct EditNameSheet: View {
     var onDone: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l05DismissSheet) private var dismissSheet
     @State private var name = ""
 
     var body: some View {
@@ -379,6 +382,7 @@ struct EditNameSheet: View {
                 limit: 12
             )
             L05BusyButton(title: CheinCopy(zh: "保存", en: "Save")) {
+                dismissSheet()
                 onDone(CheinCopy(zh: "已保存", en: "Saved"))
             }
             Spacer(minLength: 0)
