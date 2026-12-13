@@ -83,6 +83,7 @@ struct DiscordEventsPage: View {
                 }
             }
         }
+        .discordOwnGlass()
     }
 }
 
@@ -302,6 +303,7 @@ struct DiscordEventPage: View {
                 }
             }
         }
+        .discordOwnGlass()
     }
 }
 
@@ -846,6 +848,7 @@ struct DiscordCalendarPage: View {
                     session.openEventCreate(day: nil)
                 }
             }
+            .discordOwnGlass()
         }
     }
 
@@ -865,15 +868,22 @@ struct DiscordCalendarPage: View {
             let symbols = lang == .en
                 ? ["S", "M", "T", "W", "T", "F", "S"]
                 : ["日", "一", "二", "三", "四", "五", "六"]
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 7), spacing: CheinRadius.xs) {
-                ForEach(symbols.indices, id: \.self) { index in
-                    Text(symbols[index])
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
+            let columns: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 7)
+            // Weekday letters live in their own grid: sharing one grid with the day cells made their ids (0–6)
+            // collide with the first week's cells, which then rendered blank.
+            VStack(spacing: CheinRadius.xs) {
+                LazyVGrid(columns: columns, spacing: CheinRadius.xs) {
+                    ForEach(symbols.indices, id: \.self) { index in
+                        Text(symbols[index])
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
+                    }
                 }
-                ForEach(month.cells) { cell in
-                    dayButton(cell)
+                LazyVGrid(columns: columns, spacing: CheinRadius.xs) {
+                    ForEach(month.cells) { cell in
+                        dayButton(cell)
+                    }
                 }
             }
         }
@@ -1214,5 +1224,17 @@ private struct DiscordFlow: Layout {
         }
         if !current.sizes.isEmpty { wrapped.append(current) }
         return wrapped
+    }
+}
+
+extension ToolbarContent {
+    /// Prototype nav icons are separate glass circles; iOS 26 would otherwise wrap the item in one shared capsule.
+    @ToolbarContentBuilder
+    fileprivate func discordOwnGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }
