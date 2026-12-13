@@ -47,8 +47,17 @@ public enum L09ClubOffice {
         )
     ]
 
-    @ViewBuilder
+    /// Every screen is mounted inside `OfficeHost`, which supplies the
+    /// `office` environment (toasts + haptics, linked-page push with
+    /// swipe-back, share sheet). Without it those actions are no-ops.
     public static func screen(id: String, state: String = "normal") -> some View {
+        return OfficeHost {
+            page(id: id, state: state)
+        }
+    }
+
+    @ViewBuilder
+    static func page(id: String, state: String) -> some View {
         switch id {
         case "club-workbench":
             WorkbenchScreen(state: state)
