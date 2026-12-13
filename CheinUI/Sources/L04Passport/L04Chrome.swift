@@ -603,30 +603,58 @@ struct L04StateBox: View {
 struct L04Banner: View {
     let text: CheinCopy
     var actionTitle: CheinCopy? = nil
+    /// RJ.banner retry buttons are `data-busy`: the pill dims for 0.9 s, a success haptic lands, then the action runs.
+    /// Login buttons push straight away (busy: false).
+    var busy: Bool = false
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
+    @State private var working = false
+    @State private var done = 0
 
     var body: some View {
+        // .§msg: red-tinted strip, red text, red-tinted pill on the right.
         HStack(alignment: .center, spacing: CheinSpace.side) {
             Text(text.text(lang))
-                .font(.chein(.footnote, weight: .semibold))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.destructive)
                 .l04Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
-                L04Hit(haptic: .warning, action: action) {
+                L04Hit(haptic: busy ? .selection : .warning, action: { tap(action) }) {
                     Text(actionTitle.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinSpace.side)
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.destructive)
+                        .padding(.horizontal, CheinRadius.s)
                         .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                        .background(CheinColor.destructive.opacity(0.22), in: Capsule())
+                        .opacity(working ? 0.6 : 1)
                 }
+                .disabled(working)
+                .accessibilityValue(Text(working ? L04Copy.loading.text(lang) : ""))
             }
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.leading, CheinSpace.side)
+        .padding(.trailing, CheinRadius.s)
+        .padding(.vertical, CheinRadius.xs)
+        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
+        .cheinHaptic(.success, trigger: done)
+        .animation(CheinMotion.press, value: working)
+    }
+
+    private func tap(_ action: @escaping () -> Void) {
+        guard busy else {
+            action()
+            return
+        }
+        guard working == false else { return }
+        working = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            working = false
+            done += 1
+            action()
+        }
     }
 }
 
