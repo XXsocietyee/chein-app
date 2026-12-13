@@ -31,6 +31,9 @@ struct MyTeamsView: View {
                 bar
                 L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .title1, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
+                    // Prototype .clubs-b-pt: margin 4px 16px 14px.
+                    .padding(.top, 4)
+                    .padding(.bottom, 14)
                 if showStats {
                     stats
                 }

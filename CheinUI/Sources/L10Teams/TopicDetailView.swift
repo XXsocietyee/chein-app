@@ -80,7 +80,7 @@ struct TopicDetailView: View {
         }
         .topicSwipeBack(enabled: pile.isEmpty && dialog == nil) { router.back() }
         .overlay(alignment: .topTrailing) {
-            TopicShareButton { present(.share) }
+            TopicShareButton(glass: live) { present(.share) }
                 .padding(.trailing, CheinRadius.xs)
         }
         .overlay {
@@ -1950,6 +1950,8 @@ struct TopicSheetTitle: View {
 }
 
 struct TopicShareButton: View {
+    /// Glass disc while the button floats over the hero picture (prototype `nav.clear`).
+    var glass: Bool = false
     let action: () -> Void
 
     @Environment(\.cheinLang) private var lang
@@ -1964,6 +1966,9 @@ struct TopicShareButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if glass { Circle().fill(.ultraThinMaterial) }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L10Press())
