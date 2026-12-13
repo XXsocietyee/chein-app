@@ -415,7 +415,7 @@ struct L19XmasHunt: View {
                 L19MotionSheet(title: L19Copy.card.text(lang), sunk: shareOn, onDismiss: { cardOn = false; shareOn = false }) {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Knit(title: L19Copy.merry.text(lang))
-                            .frame(height: CheinSpace.rowHeight * 4)
+                            .frame(height: 240)
                         HStack(spacing: CheinSpace.side) {
                             L19XmasButton(L19Copy.saveAlbum.text(lang), kind: .secondary) {
                                 cardOn = false
@@ -452,7 +452,7 @@ struct L19XmasHunt: View {
     private var missing: some View {
         VStack(spacing: 0) {
             L19XmasHUD(title: huntWord, back: { model.back(quietly: true) })
-            L19Empty(title: L19Proto.text(L19Copy.noCity, lang), detail: "", actionTitle: L19Copy.back.text(lang), action: { model.back(quietly: true) })
+            L19Empty(title: L19Proto.text(L19Copy.noCity, lang), detail: "", actionTitle: L19Copy.back.text(lang), icon: "tree", action: { model.back(quietly: true) })
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(film)
