@@ -173,7 +173,7 @@ public struct L02DiscoverScreen: View {
         case "search-results": L02SearchResults(state: frame.state)
         case "search-map": L02SearchMap(state: frame.state)
         case "city-picker": L02CityPicker(state: frame.state)
-        case "square": L02Square(state: frame.state)
+        case "square": L02Square(state: frame.state, params: frame.params)
         case "my-likes": L02MyLikes(state: frame.state)
         case "notifications": L02Notifications(state: frame.state)
         case "notify-settings": L02NotifySettings(state: frame.state)
