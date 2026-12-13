@@ -125,15 +125,6 @@ struct ProfileEditScreen: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             hero
-            if phase == "submitting" {
-                AccountBanner(tone: .info, text: C("正在保存资料 · 请勿离开本页", "Saving profile · Don't leave this page"))
-            } else if phase == "success" {
-                AccountBanner(tone: .success, text: C("资料已保存", "Info saved"))
-            } else if phase == "failed" {
-                AccountBanner(tone: .failure, text: C("资料没有保存：网络超时", "Info not saved: network timed out"), actionTitle: C("重试保存", "Retry saving")) {
-                    phase = "submitting"
-                }
-            }
             AccountGroup(rise: 0) {
                 ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: nameSheet)
                 ProfileLine(
@@ -151,6 +142,17 @@ struct ProfileEditScreen: View {
                 ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: shown.pics.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.pics.isEmpty, action: picsSheet)
                 ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat ? [AccountSample.wechatPicture] : [], trailing: shown.wechat ? nil : C("未填写", "Not set"), trailingEmpty: !shown.wechat, action: wechatSheet)
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
+            }
+            // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
+            if phase == "submitting" {
+                AccountBanner(tone: .info, text: C("正在保存资料 · 请勿离开本页", "Saving profile · Don't leave this page"), busy: true)
+            } else if phase == "success" {
+                AccountBanner(tone: .success, text: C("资料已保存", "Info saved"))
+            } else if phase == "failed" {
+                AccountBanner(tone: .failure, text: C("资料没有保存：网络超时", "Info not saved: network timed out"), actionTitle: C("重试保存", "Retry saving")) {
+                    withAnimation(CheinMotion.glass) { phase = "submitting" }
+                    hub.pulse(.light)
+                }
             }
         }
         .padding(.bottom, CheinSpace.sectionTop)
@@ -198,11 +200,9 @@ struct ProfileEditScreen: View {
                                 .transition(.opacity)
                                 .overlay {
                                     if hub.profile.uploading {
-                                        Circle()
-                                            .stroke(CheinColor.success, lineWidth: AccountMetrics.rule)
-                                            .padding(-AccountMetrics.hair)
-                                        ProgressView()
-                                            .tint(CheinColor.success)
+                                        // proto .member-ava.uploading::after: 3 pt green ring 5 pt outside, one quarter clear, spinning.
+                                        AccountSpinner(color: CheinColor.success, size: AccountMetrics.profilePhoto + 10, line: AccountMetrics.thumb)
+                                            .transition(.opacity)
                                     }
                                 }
                             Image(systemName: "pencil")
@@ -542,6 +542,7 @@ private struct PicsSheet: View {
                         .accessibilityLabel(Text(hub.text(C("删除这张作品图", "Delete this work image"))))
                     }
                     .aspectRatio(1, contentMode: .fit)
+                    .transition(.asymmetric(insertion: .scale(scale: 0.98).combined(with: .opacity).combined(with: .offset(y: 8)), removal: .scale(scale: 0.6).combined(with: .opacity)))
                 }
                 if pics.count < 9 {
                     Button {
@@ -558,9 +559,11 @@ private struct PicsSheet: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .foregroundStyle(CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .aspectRatio(1, contentMode: .fit)
-                        .overlay(CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textTertiary, lineWidth: 1))
+                        .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
+                        // proto .member-tile.add: 1 pt dashed rule at 20 % white.
+                        .overlay(CheinRadius.continuous(CheinRadius.s).stroke(CheinColor.textPrimary.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                     }
                     .buttonStyle(AccountPressStyle())
                 }
@@ -602,7 +605,10 @@ private struct WeChatSheet: View {
                         .background(CheinColor.secondaryFill)
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
                     Button {
+                        // proto delWx: clears the stored QR right away.
                         withAnimation(CheinMotion.pop) { on = false }
+                        hub.profile.wechat = false
+                        hub.pulse(.light)
                     } label: {
                         Image(systemName: "xmark")
                             .font(.chein(.caption, weight: .bold))
@@ -620,7 +626,9 @@ private struct WeChatSheet: View {
                 .transition(.scale.combined(with: .opacity))
             } else {
                 Button {
+                    // proto addWx: stores the QR and re-renders the row behind the sheet at once.
                     withAnimation(CheinMotion.pop) { on = true }
+                    hub.profile.wechat = true
                     hub.say(C("已上传联系二维码", "Contact QR code uploaded"), haptic: .light)
                 } label: {
                     VStack(spacing: AccountMetrics.tight) {

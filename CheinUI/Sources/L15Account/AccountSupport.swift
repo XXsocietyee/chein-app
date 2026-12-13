@@ -993,18 +993,25 @@ struct AccountRow: View {
 }
 
 struct AccountBanner: View {
-    enum Tone { case info, success, failure }
+    /// proto .banner (orange), .banner.info (blue), .banner.err (red), and the green saved banner: 14 % tint, 12 pt corners.
+    enum Tone { case info, success, failure, notice }
     @EnvironmentObject private var hub: AccountHub
     var tone: Tone = .info
     let text: CheinCopy
     var actionTitle: CheinCopy?
+    /// proto .member-spin inside the banner while a save is in flight.
+    var busy: Bool = false
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .center, spacing: AccountMetrics.tight) {
-            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(color)
+        HStack(alignment: .center, spacing: AccountMetrics.hair) {
+            if busy {
+                AccountSpinner(color: color, size: CheinRadius.m)
+            } else {
+                Image(systemName: symbol)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(color)
+            }
             Text(hub.text(text))
                 .font(.chein(.footnote))
                 .foregroundStyle(color)
@@ -1020,18 +1027,47 @@ struct AccountBanner: View {
                 .buttonStyle(AccountPressStyle())
             }
         }
+        .padding(.horizontal, CheinRadius.s + 2)
+        .padding(.vertical, actionTitle == nil ? CheinRadius.s : 0)
+        .background(color.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+    }
+
+    private var symbol: String {
+        switch tone {
+        case .failure, .notice: "exclamationmark.triangle"
+        case .success: "checkmark"
+        case .info: "info.circle"
+        }
     }
 
     private var color: Color {
         switch tone {
-        case .info: CheinColor.textPrimary
+        case .info: CheinColor.accent
         case .success: CheinColor.success
         case .failure: CheinColor.destructive
+        case .notice: CheinColor.warning
         }
+    }
+}
+
+/// proto .member-spin: a ring with one transparent quarter, turning once a second (linear).
+struct AccountSpinner: View {
+    var color: Color = CheinColor.textSecondary
+    var size: CGFloat = CheinSpace.titleToContent + 4
+    var line: CGFloat = 2
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let turn: Double = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.8) / 0.8
+            Circle()
+                .trim(from: 0, to: 0.75)
+                .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(turn * 360))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
