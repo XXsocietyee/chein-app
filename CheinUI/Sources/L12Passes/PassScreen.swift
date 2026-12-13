@@ -15,6 +15,7 @@ struct MarketPassScreen: View {
     @State private var shareFromGift = false
     @State private var giftOn: Bool
     @State private var successTick = 0
+    @State private var segPick: Int?
 
     init(state: String, showsBack: Bool, productID: String?) {
         self.state = state
@@ -76,7 +77,7 @@ struct MarketPassScreen: View {
                 }
                 if unlock != nil {
                     unlockCover
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .transition(.opacity)
                 }
             }
         }
@@ -99,7 +100,7 @@ struct MarketPassScreen: View {
         }
         .animation(CheinMotion.sheet, value: sheet == .giftDone)
         .animation(CheinMotion.sheet, value: shareFromGift)
-        .animation(CheinMotion.pop, value: unlock != nil)
+        .animation(CheinMotion.glass, value: unlock != nil)
         .overlay {
             if case let .points(need, have) = dialog {
                 L12DialogCover(
@@ -118,11 +119,19 @@ struct MarketPassScreen: View {
     }
 
     private var giftBinding: Binding<Int> {
-        Binding(get: { gift ? 1 : 0 }, set: { value in
+        Binding(get: { segPick ?? (gift ? 1 : 0) }, set: { value in
             let next = value == 1
-            giftOn = next
-            session.forGift = next
-            live = next ? "gift" : "normal"
+            segPick = value
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 320_000_000)
+                guard segPick == value else { return }
+                withAnimation(CheinMotion.push) {
+                    giftOn = next
+                    session.forGift = next
+                    live = next ? "gift" : "normal"
+                }
+                segPick = nil
+            }
         })
     }
 
@@ -260,26 +269,11 @@ struct MarketPassScreen: View {
     }
 
     private var unlockCover: some View {
-        VStack(spacing: CheinSpace.side) {
-            L12PassCard(eyebrow: product.kind.text(lang), title: product.name.text(lang))
-            VStack(alignment: .leading, spacing: L12Metric.tight) {
-                ForEach(unlock ?? [], id: \.zh) { line in
-                    HStack(spacing: L12Metric.tight) {
-                        Image(systemName: "checkmark")
-                            .font(.chein(.footnote, weight: .bold))
-                            .foregroundStyle(CheinColor.success)
-                        Text(line.text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            Rectangle().fill(CheinColor.ground.opacity(0.95)).ignoresSafeArea()
-        }
+        L12PassUnlockCover(
+            eyebrow: product.kind.text(lang),
+            title: product.name.text(lang),
+            lines: (unlock ?? []).map { $0.text(lang) }
+        )
     }
 
     private func giftDone(dismiss: @escaping () -> Void) -> some View {
@@ -354,6 +348,73 @@ private enum PassDialog: Identifiable {
     var id: String {
         switch self {
         case let .points(need, have): "points-\(need)-\(have)"
+        }
+    }
+}
+
+/// The unlock overlay (ticketing-a-unlock): black 95 % scrim fades in over .3 s, the pass flips in
+/// (scale .4 + rotateY 180° → 1.08 → 1, spring), and each check line rises in at 600 + i × 350 ms.
+fileprivate struct L12PassUnlockCover: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let eyebrow: String
+    let title: String
+    let lines: [String]
+    @State private var flipped = false
+    @State private var settled = false
+    @State private var shown = 0
+
+    var body: some View {
+        VStack(spacing: CheinSpace.side - L12Metric.hair / 2) {
+            L12PassCard(eyebrow: eyebrow, title: title, still: true)
+                .scaleEffect(reduceMotion ? 1 : (flipped ? (settled ? 1 : 1.08) : 0.4))
+                .rotation3DEffect(.degrees(reduceMotion || flipped ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+                .opacity(reduceMotion || flipped ? 1 : 0)
+            VStack(alignment: .leading, spacing: L12Metric.tight - L12Metric.hair / 2) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                    HStack(spacing: L12Metric.tight) {
+                        Image(systemName: "checkmark")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.success)
+                        Text(line)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .opacity(index < shown ? 1 : 0)
+                    .offset(y: index < shown ? 0 : CheinSpace.titleToContent - L12Metric.hair / 2)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            Rectangle().fill(CheinColor.ground.opacity(0.95)).ignoresSafeArea()
+        }
+        .accessibilityElement(children: .combine)
+        .task { await play() }
+    }
+
+    private func play() async {
+        if reduceMotion {
+            flipped = true
+            settled = true
+            shown = lines.count
+            return
+        }
+        withAnimation(CheinMotion.pop) { flipped = true }
+        // timeline in ms: card settles at 840 (60 % of 1.4 s), line i lands at 600 + i × 350
+        var events: [(at: Int, line: Int?)] = [(840, nil)]
+        for index in lines.indices { events.append((600 + index * 350, index)) }
+        events.sort { $0.at < $1.at }
+        var clock = 0
+        for event in events {
+            try? await Task.sleep(nanoseconds: UInt64(event.at - clock) * 1_000_000)
+            clock = event.at
+            guard !Task.isCancelled else { return }
+            if let line = event.line {
+                withAnimation(CheinMotion.push) { shown = line + 1 }
+            } else {
+                withAnimation(CheinMotion.push) { settled = true }
+            }
         }
     }
 }

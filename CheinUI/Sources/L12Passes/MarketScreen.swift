@@ -12,7 +12,7 @@ struct MarketScreen: View {
     @State private var dialog: MarketDialog?
     @State private var retrying = false
     @State private var settled = 0
-    @State private var cardsIn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -47,11 +47,15 @@ struct MarketScreen: View {
                             selection: $tab
                         )
                         pane
+                            .id("\(tab)-\(live)")
+                            .transition(.opacity)
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
+        .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .overlay {
             if sheet == .giftMenu || sheet == .share {
                 L12MenuLayer(recessed: sheet == .share, showsScrim: sheet != .share, onDismiss: { sheet = nil }) {
@@ -212,7 +216,7 @@ struct MarketScreen: View {
             }
             .buttonStyle(L12PressStyle())
             .padding(.horizontal, CheinSpace.side)
-            ForEach(L12Data.products) { product in
+            ForEach(Array(L12Data.products.enumerated()), id: \.element.id) { index, product in
                 Button {
                     session.open(CheinLink.to("market-pass"), params: ["id": product.id])
                 } label: {
@@ -220,8 +224,7 @@ struct MarketScreen: View {
                 }
                 .buttonStyle(L12PressStyle())
                 .padding(.horizontal, CheinSpace.side)
-                .opacity(cardsIn ? 1 : 0)
-                .offset(y: cardsIn ? 0 : L12Metric.tight)
+                .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
             }
             L12Group {
                 L12Cell(title: L12Copy.themeLibrary.text(lang), chevron: true) {
@@ -233,8 +236,6 @@ struct MarketScreen: View {
                 }
             }
         }
-        .onAppear { withAnimation(CheinMotion.push) { cardsIn = true } }
-        .animation(CheinMotion.push, value: cardsIn)
     }
 
     private func productCard(_ product: L12Product) -> some View {
