@@ -126,7 +126,8 @@ struct ParticipationListScreen: View {
                         meta(symbol: "calendar", text: record.date.text(lang))
                         meta(symbol: "mappin", text: "\(record.type.text(lang)) · \(record.address.text(lang))")
                         if let verify = record.verify {
-                            L12TintChip(title: verify.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.secondaryFill)
+                            // A.badge(verify, 'gray'): white .16 wash, primary ink
+                            L12TintChip(title: verify.text(lang), tint: CheinColor.textPrimary, fill: CheinColor.textPrimary.opacity(0.16))
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,10 +190,11 @@ struct ParticipationListScreen: View {
     }
 
     private func meta(symbol: String, text: String) -> some View {
-        HStack(alignment: .top, spacing: L12Metric.hair) {
+        // .m: 12 pt ink3 line, 12 pt glyph, 4 pt gap
+        HStack(alignment: .firstTextBaseline, spacing: L12Metric.hair) {
             Image(systemName: symbol)
                 .font(.chein(.caption))
-                .frame(minWidth: CheinSpace.titleToContent, minHeight: CheinSpace.titleToContent, alignment: .top)
+                .frame(minWidth: L12Metric.tight + L12Metric.hair)
             Text(text)
                 .font(.chein(.caption))
                 .fixedSize(horizontal: false, vertical: true)
