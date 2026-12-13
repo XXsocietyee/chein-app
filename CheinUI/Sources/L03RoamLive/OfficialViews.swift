@@ -40,9 +40,9 @@ struct OfficialRoutesPage: View {
 
     private var list: some View {
         ScrollView {
-            VStack(spacing: CheinSpace.cardGap) {
+            VStack(spacing: CheinRadius.s) {
                 Button { chrome.go(CheinLink.to("journey-xmas")) } label: {
-                    card(picture: "fe-night.jpg", snowing: true, title: L03Text.xmas.text(lang), line: L03Text.xmasSub.text(lang))
+                    card(picture: "fe-night.jpg", snowing: true, festive: true, title: L03Text.xmas.text(lang), line: L03Text.xmasSub.text(lang))
                 }
                 .buttonStyle(L03L03MapPressStyle())
                 .l03Settle()
@@ -50,7 +50,7 @@ struct OfficialRoutesPage: View {
                 ForEach(Array(L03Data.officials.enumerated()), id: \.element.id) { index, route in
                     Button {
                         chrome.routeID = route.id
-                        chrome.go(CheinLink.to("official-route"))
+                        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
                     } label: {
                         // Prototype: the first route card is text-only; later cards lead with their own cover.
                         card(
@@ -71,7 +71,7 @@ struct OfficialRoutesPage: View {
 
     /// Prototype `.§orl`: picture edge to edge (686:320, aspect-fill), text block 12/16/16 below,
     /// the whole card clipped to a 16 pt continuous corner.
-    private func card(picture: String?, snowing: Bool, title: String, line: String) -> some View {
+    private func card(picture: String?, snowing: Bool, festive: Bool = false, title: String, line: String) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
             if let picture, !picture.isEmpty {
                 CheinPicture(picture)
@@ -96,7 +96,15 @@ struct OfficialRoutesPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface)
+        .background {
+            // Prototype `.§xm`: the 圣诞寻树 card sits on a deep night-blue gradient instead of the plain card fill.
+            if festive {
+                LinearGradient(colors: [CheinColor.accent.opacity(0.22), CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .background(CheinColor.ground)
+            } else {
+                CheinColor.surface
+            }
+        }
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .contentShape(CheinRadius.continuous(CheinRadius.m))
     }
@@ -143,6 +151,8 @@ private enum RouteSheet: Identifiable {
 struct OfficialRoutePage: View {
     var state: String
     var isRoot: Bool
+    /// Prototype `params.id` (falls back to the lane's last picked route, then r1).
+    var routeParam: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
@@ -215,7 +225,7 @@ struct OfficialRoutePage: View {
             }
         }
         .onAppear {
-            if let id = chrome.routeID {
+            if let id = routeParam ?? chrome.routeID {
                 route = L03Data.official(id)
             }
         }
@@ -258,8 +268,10 @@ struct OfficialRoutePage: View {
                         .l03Fit()
                         .padding(.horizontal, CheinSpace.side)
                 }
-                ForEach(nodes) { stop in
-                    nodeRow(stop)
+                VStack(spacing: L03Measure.tight * 1.25) {
+                    ForEach(nodes) { stop in
+                        nodeRow(stop)
+                    }
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -272,7 +284,7 @@ struct OfficialRoutePage: View {
     }
 
     private var stopsTitle: String {
-        if lang == .en { return "Stop (\(nodes.count)）" }
+        if lang == .en { return "Stops (\(nodes.count))" }
         return "节点（\(nodes.count)）"
     }
 
@@ -289,11 +301,11 @@ struct OfficialRoutePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
                 Text(stop.address.text(lang))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
                 Text(stayLine(stop.stay))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
             }
@@ -304,7 +316,8 @@ struct OfficialRoutePage: View {
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .padding(.horizontal, CheinRadius.s + 2)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
@@ -408,6 +421,7 @@ struct OfficialRoutePage: View {
             )
             .frame(height: CheinSpace.rowHeight * 3)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
+            .padding(.bottom, -L03Measure.tight / 2)
             Text(stop.address.text(lang) + sheetStay(stop.stay))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
