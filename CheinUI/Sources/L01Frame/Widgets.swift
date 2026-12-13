@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -277,8 +278,11 @@ private struct L01WidgetFog: View {
 
     var body: some View {
         ZStack {
-            L01ImpactMapArt(lift: 2.4)
+            // `.wg-map`: grayscale(1) brightness(2.4) contrast(1.25), screen-blended at --mapo
+            L01ImpactMapArt(lift: 2.4, zoom: 2.6, focus: UnitPoint(x: 0.38, y: 0.46))
                 .saturation(0)
+                .contrast(1.25)
+                .blendMode(.screen)
                 .opacity(look.mapOpacity)
             Canvas { ctx, size in
                 let k = size.width / L01WidgetGeometry.fogUnit
@@ -503,11 +507,27 @@ struct WidgetsGalleryPage: View {
     // MARK: chrome
 
     private var wall: some View {
+        // `.wg-wall > i`: home-hero-fog.jpg (center 30 % / cover, brightness .62, saturate .8) under a navy → black wash
         ZStack {
             CheinColor.ground
-            RadialGradient(colors: [CheinColor.accent.opacity(0.3), Color.clear], center: UnitPoint(x: 0.5, y: 0.2), startRadius: 0, endRadius: CheinSpace.rowHeight * 8)
-            L01ImpactMapArt(lift: 0.8).opacity(0.25).blur(radius: CheinRadius.xs)
-            LinearGradient(colors: [CheinColor.ground.opacity(0.35), CheinColor.ground.opacity(0.15), CheinColor.ground.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+            GeometryReader { geo in
+                CheinPicture(L01Pictures.dFogWall)
+                    .frame(width: geo.size.width, height: geo.size.height + 180)
+                    .offset(y: -180 * 0.3)
+                    .brightness(-0.2)
+                    .saturation(0.8)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+            }
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.35), location: 0),
+                    .init(color: CheinColor.ground.opacity(0.15), location: 0.4),
+                    .init(color: CheinColor.ground.opacity(0.75), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
         }
         .accessibilityHidden(true)
     }
@@ -916,11 +936,9 @@ struct WidgetsGalleryPage: View {
     private var eventWidget: some View {
         ZStack(alignment: .topLeading) {
             GeometryReader { geo in
+                // `.wg-photo`: the club's cover (club_apply_hero.jpg, center 40 % / cover) with its bottom scrim
                 ZStack {
-                    LinearGradient(colors: [CheinColor.warning.opacity(0.55), CheinColor.sealInk.opacity(0.35), CheinColor.ground.opacity(0.6)], startPoint: .topTrailing, endPoint: .bottomLeading)
-                    Image(systemName: "figure.walk.motion")
-                        .font(.chein(.largeTitle))
-                        .foregroundStyle(CheinColor.textPrimary.opacity(0.35))
+                    CheinPicture(L01Pictures.dClubHero)
                     LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.45)], startPoint: UnitPoint(x: 0.5, y: 0.4), endPoint: .bottom)
                 }
                 .saturation(look.glassy ? 0 : 1)
@@ -932,10 +950,11 @@ struct WidgetsGalleryPage: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: CheinRadius.xs - 2) {
-                    Image(systemName: "moon.stars.fill")
-                        .font(.chein(.caption, weight: .bold))
+                    // `.wg-event .wg-lbl img`: the club cover as an 18 pt round badge
+                    CheinPicture(L01Pictures.dClubHero)
                         .frame(width: CheinSpace.side + 2, height: CheinSpace.side + 2)
-                        .background(CheinColor.accent.opacity(0.45), in: Circle())
+                        .clipShape(Circle())
+                        .saturation(look.glassy ? 0 : 1)
                     L01Text(CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"))
                 }
                 .font(.chein(.caption, weight: .bold))
@@ -975,12 +994,12 @@ struct WidgetsGalleryPage: View {
     private var whoChip: some View {
         HStack(spacing: 0) {
             HStack(spacing: -CheinRadius.xs + 2) {
-                ForEach(Array(["林", "柚", "周"].enumerated()), id: \.offset) { index, glyph in
-                    Text(glyph)
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                // `.wg-who i`: roam-journey memoji faces, 20 pt, 1.5 pt dark ring
+                ForEach(Array(L01Pictures.dWho.enumerated()), id: \.offset) { _, path in
+                    CheinPicture(path)
                         .frame(width: CheinSpace.side + 4, height: CheinSpace.side + 4)
-                        .background([CheinColor.success, CheinColor.accent, CheinColor.warning][index].opacity(0.6), in: Circle())
+                        .background(CheinColor.surface)
+                        .clipShape(Circle())
                         .overlay(Circle().strokeBorder(CheinColor.ground.opacity(0.4), lineWidth: 1.5))
                 }
             }
@@ -1381,11 +1400,21 @@ struct WidgetsGalleryPage: View {
     }
 
     private var lockWall: some View {
+        // `.ls-wall`: fe-night.jpg (62 % center / cover, brightness .72, saturate 1.1) under a 35 % → 0 → 50 % black wash
         ZStack {
             CheinColor.ground
-            LinearGradient(colors: [CheinColor.accent.opacity(0.4), CheinColor.sealInk.opacity(0.16), CheinColor.warning.opacity(0.22)], startPoint: .top, endPoint: .bottom)
-            L01ImpactMapArt(lift: 1.2).opacity(0.3).blur(radius: 2)
-            LinearGradient(colors: [CheinColor.ground.opacity(0.35), Color.clear, CheinColor.ground.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+            L01DFocusPicture(path: L01Pictures.dLockWall, focus: UnitPoint(x: 0.62, y: 0.5))
+                .brightness(-0.14)
+                .saturation(1.1)
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.35), location: 0),
+                    .init(color: Color.clear, location: 0.4),
+                    .init(color: CheinColor.ground.opacity(0.5), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
         }
         .accessibilityHidden(true)
     }
@@ -1588,11 +1617,16 @@ struct WidgetsGalleryPage: View {
             let cell = max(1, (geo.size.width - pad * 2 - gap * 3) / 4)
             let wide = cell * 2 + gap
             ZStack(alignment: .topLeading) {
+                // `.cc-wall`: home-hero-fog.jpg, blur 30, brightness .45, saturate 1.3, scale 1.2
                 ZStack {
                     CheinColor.ground
-                    LinearGradient(colors: [CheinColor.accent.opacity(0.35), CheinColor.success.opacity(0.12), CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    L01ImpactMapArt(lift: 1).opacity(0.3).blur(radius: CheinSpace.sectionTop)
+                    CheinPicture(L01Pictures.dFogWall)
+                        .scaleEffect(1.2)
+                        .blur(radius: 30)
+                        .brightness(-0.3)
+                        .saturation(1.3)
                 }
+                .clipped()
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: gap) {
                     HStack(spacing: gap) {

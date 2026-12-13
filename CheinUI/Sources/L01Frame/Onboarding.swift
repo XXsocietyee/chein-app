@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -192,50 +193,21 @@ fileprivate enum L01OnbFog {
     }
 }
 
-/// The dark city map under the fog (the prototype's map-9914601-dark.jpg, drawn).
+/// `.onb-mapimg`: the prototype's dark city map (`gameplay/map-9914601-dark.jpg`, center 40 % / cover),
+/// brightened like the CSS filter `brightness(1.55) contrast(1.12) saturate(.9)`.
 fileprivate struct L01OnbMap: View {
     var body: some View {
-        Canvas(opaque: true) { ctx, size in
-            let w = size.width
-            let h = size.height
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.surface))
-            // blocks
-            let cell: CGFloat = 34
-            var y: CGFloat = 0
-            var row = 0
-            while y < h {
-                var x: CGFloat = -cell * 0.5 * CGFloat(row % 2)
-                var col = 0
-                while x < w {
-                    let j = L01OnbFog.jitter(row * 31 + col)
-                    let block = CGRect(x: x + 4, y: y + 4, width: cell - 8 + j * 10, height: cell - 8)
-                    let tint = j > 0.86 ? CheinColor.success.opacity(0.16) : CheinColor.textPrimary.opacity(0.035 + 0.03 * Double(j))
-                    ctx.fill(Path(roundedRect: block, cornerRadius: 3), with: .color(tint))
-                    x += cell + j * 10
-                    col += 1
-                }
-                y += cell
-                row += 1
-            }
-            // river
-            var river = Path()
-            river.move(to: CGPoint(x: w * 0.74, y: -10))
-            river.addCurve(
-                to: CGPoint(x: w * 0.92, y: h + 10),
-                control1: CGPoint(x: w * 0.56, y: h * 0.38),
-                control2: CGPoint(x: w * 1.06, y: h * 0.62)
-            )
-            ctx.stroke(river, with: .color(CheinColor.accent.opacity(0.3)), lineWidth: max(18, w * 0.07))
-            // avenues
-            var avenues = Path()
-            avenues.move(to: CGPoint(x: -10, y: h * 0.3))
-            avenues.addLine(to: CGPoint(x: w + 10, y: h * 0.52))
-            avenues.move(to: CGPoint(x: w * 0.2, y: -10))
-            avenues.addLine(to: CGPoint(x: w * 0.42, y: h + 10))
-            avenues.move(to: CGPoint(x: -10, y: h * 0.78))
-            avenues.addLine(to: CGPoint(x: w + 10, y: h * 0.7))
-            ctx.stroke(avenues, with: .color(CheinColor.warning.opacity(0.22)), lineWidth: 3)
+        GeometryReader { geo in
+            CheinPicture(L01Pictures.darkMap)
+                .frame(width: geo.size.width, height: geo.size.height * 1.2)
+                .offset(y: -geo.size.height * 0.04)
+                .brightness(0.18)
+                .contrast(1.12)
+                .saturation(0.9)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
         }
+        .background(CheinColor.surface)
         .accessibilityHidden(true)
     }
 }
@@ -1100,7 +1072,8 @@ fileprivate struct L01OnbSystemAlert: View {
     private var map: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                L01OnbMap()
+                // `.onb-sys-map`: the plain map (center / cover) under an 8 % black wash
+                CheinPicture(L01Pictures.darkMap)
                 CheinColor.ground.opacity(0.08)
                 Circle()
                     .fill(CheinColor.accent.opacity(0.22))

@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -140,50 +141,29 @@ struct L01ImpactFlow: Layout {
     }
 }
 
-/// The dark city tiles used behind 老城记忆, the fuzz tiles and the share card
-/// (prototype: `assets/gameplay/map-9914601-dark.jpg`): blocks, two main roads, the Huangpu and Suzhou Creek.
+/// The prototype's dark city tile (`assets/gameplay/map-9914601-dark.jpg`) behind 老城记忆, the fuzz tiles and the share card.
+/// `zoom` / `focus` reproduce CSS `background-size: N%` and `background-position: x% y%`; `lift` brightens it.
 struct L01ImpactMapArt: View {
     var lift: Double = 1
+    var zoom: CGFloat = 1
+    var focus: UnitPoint = .center
 
     var body: some View {
-        Canvas { ctx, size in
-            let w = size.width
-            let h = size.height
-            let span = max(w, h)
-            ctx.fill(
-                Path(CGRect(origin: .zero, size: size)),
-                with: .linearGradient(Gradient(colors: [CheinColor.surface, CheinColor.ground]), startPoint: .zero, endPoint: CGPoint(x: w, y: h))
-            )
-            var blocks = Path()
-            let step = span / 9
-            var x = -h * 0.3
-            while x < w + h * 0.3 {
-                blocks.move(to: CGPoint(x: x, y: 0))
-                blocks.addLine(to: CGPoint(x: x + h * 0.3, y: h))
-                x += step
-            }
-            var y: CGFloat = 0
-            while y < h + w * 0.12 {
-                blocks.move(to: CGPoint(x: 0, y: y))
-                blocks.addLine(to: CGPoint(x: w, y: y - w * 0.12))
-                y += step * 0.8
-            }
-            ctx.stroke(blocks, with: .color(CheinColor.textPrimary.opacity(0.07 * lift)), lineWidth: 1)
-            var roads = Path()
-            roads.move(to: CGPoint(x: 0, y: h * 0.62))
-            roads.addCurve(to: CGPoint(x: w, y: h * 0.48), control1: CGPoint(x: w * 0.35, y: h * 0.7), control2: CGPoint(x: w * 0.6, y: h * 0.42))
-            roads.move(to: CGPoint(x: w * 0.3, y: 0))
-            roads.addCurve(to: CGPoint(x: w * 0.18, y: h), control1: CGPoint(x: w * 0.36, y: h * 0.4), control2: CGPoint(x: w * 0.1, y: h * 0.6))
-            ctx.stroke(roads, with: .color(CheinColor.textPrimary.opacity(0.14 * lift)), lineWidth: 2)
-            var river = Path()
-            river.move(to: CGPoint(x: w * 0.62, y: 0))
-            river.addCurve(to: CGPoint(x: w * 0.74, y: h), control1: CGPoint(x: w * 0.8, y: h * 0.3), control2: CGPoint(x: w * 0.55, y: h * 0.65))
-            ctx.stroke(river, with: .color(CheinColor.accent.opacity(0.26)), style: StrokeStyle(lineWidth: span * 0.06, lineCap: .round))
-            var creek = Path()
-            creek.move(to: CGPoint(x: 0, y: h * 0.16))
-            creek.addCurve(to: CGPoint(x: w * 0.66, y: h * 0.2), control1: CGPoint(x: w * 0.25, y: h * 0.08), control2: CGPoint(x: w * 0.45, y: h * 0.3))
-            ctx.stroke(creek, with: .color(CheinColor.accent.opacity(0.2)), lineWidth: span * 0.02)
+        GeometryReader { geo in
+            let w: CGFloat = geo.size.width
+            let h: CGFloat = geo.size.height
+            let bw: CGFloat = w * zoom
+            let bh: CGFloat = h * zoom
+            let dx: CGFloat = (w - bw) * focus.x
+            let dy: CGFloat = (h - bh) * focus.y
+            CheinPicture(L01Pictures.darkMap)
+                .frame(width: bw, height: bh)
+                .offset(x: dx, y: dy)
+                .frame(width: w, height: h, alignment: .topLeading)
+                .brightness(min(0.35, max(0, (lift - 1) * 0.15)))
+                .clipped()
         }
+        .background(CheinColor.surface)
         .accessibilityHidden(true)
     }
 }
@@ -478,6 +458,7 @@ struct ImpactMonthPage: View {
                 }
             }
         }
+        .background(alignment: .top) { L01DAmbient(path: L01Pictures.dMonthBackdrop) }
         .overlay { L01DeckHost(deck: deck) }
         .task(id: state) { await countUp() }
         .onAppear {
@@ -715,7 +696,7 @@ struct ImpactMonthPage: View {
     }
 
     private func shopRow(_ shop: L01Fixtures.Shop, index: Int) -> some View {
-        Button { session.open(CheinLink.to(shop.page)) } label: {
+        Button { session.open(CheinLink.to(shop.page), params: L01Pictures.dShopParams(shop.id)) } label: {
             HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 shopThumb(index)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -753,19 +734,13 @@ struct ImpactMonthPage: View {
         .accessibilityLabel(Text(shop.name.text(lang)))
     }
 
+    /// `.imp-shop img`: each shop's own photo from impact.js `SHOPS[].img`.
     private func shopThumb(_ index: Int) -> some View {
-        let symbols = ["cup.and.saucer.fill", "book.closed.fill", "camera.fill", "cup.and.saucer.fill"]
-        let tints = [CheinColor.warning, CheinColor.sealInk, CheinColor.accent, CheinColor.success]
-        let tint = tints[index % tints.count]
-        return ZStack {
-            LinearGradient(colors: [tint.opacity(0.42), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: symbols[index % symbols.count])
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
-        }
-        .frame(width: CheinSpace.rowHeight + CheinRadius.xs + CheinRadius.xs / 4, height: CheinSpace.rowHeight + CheinRadius.xs + CheinRadius.xs / 4)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .accessibilityHidden(true)
+        let side: CGFloat = CheinSpace.rowHeight + CheinRadius.xs + CheinRadius.xs / 4
+        return CheinPicture(L01Pictures.dShop(index))
+            .frame(width: side, height: side)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            .accessibilityHidden(true)
     }
 
     // MARK: heritage
@@ -819,7 +794,7 @@ struct ImpactMonthPage: View {
     private var miniMap: some View {
         GeometryReader { geo in
             ZStack {
-                L01ImpactMapArt(lift: 1.4)
+                L01ImpactMapArt(zoom: 3, focus: UnitPoint(x: 0.58, y: 0.3))
                 ForEach(mine) { building in
                     Circle()
                         .fill(CheinColor.warning)
@@ -897,15 +872,11 @@ struct ImpactMonthPage: View {
                 .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
                 .padding(.horizontal, CheinSpace.side)
             } else {
-                Button { session.open(CheinLink.to("club-detail")) } label: {
+                Button { session.open(CheinLink.to("club-detail"), params: ["id": "c1"]) } label: {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                            ZStack {
-                                LinearGradient(colors: [CheinColor.accent.opacity(0.6), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                                Image(systemName: "figure.walk")
-                                    .font(.chein(.title2, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                            }
+                            // `.imp-club img.c`: the club's own cover (data.clubs[0].img)
+                            CheinPicture(L01Pictures.club("c1"))
                             .frame(width: CheinSpace.rowHeight - 2, height: CheinSpace.rowHeight - 2)
                             .clipShape(CheinRadius.continuous(CheinRadius.m))
                             clubQuote
@@ -955,18 +926,8 @@ struct ImpactMonthPage: View {
     }
 
     private var faces: some View {
-        HStack(spacing: -CheinRadius.xs) {
-            ForEach(Array(["林", "柚", "周"].enumerated()), id: \.offset) { index, glyph in
-                Text(glyph)
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.titleToContent + 4, height: CheinSpace.titleToContent + 4)
-                    .background([CheinColor.success, CheinColor.accent, CheinColor.warning][index].opacity(0.5), in: Circle())
-                    .overlay(Circle().strokeBorder(CheinColor.surface, lineWidth: 2))
-            }
-        }
-        .padding(.leading, CheinRadius.xs)
-        .accessibilityHidden(true)
+        L01DFaces(paths: L01Pictures.dWalkers)
+            .padding(.leading, CheinRadius.xs)
     }
 
     private func countUp() async {
@@ -1031,7 +992,7 @@ struct ImpactCardSheet: View {
 
     private var card: some View {
         ZStack(alignment: .topLeading) {
-            L01ImpactMapArt(lift: 1.2).opacity(0.55)
+            L01ImpactMapArt().opacity(0.55)
             LinearGradient(
                 colors: [CheinColor.ground.opacity(0.1), CheinColor.ground.opacity(0.92)],
                 startPoint: .top,
@@ -1211,6 +1172,7 @@ struct ImpactMemoryPage: View {
                 credits
             }
         }
+        .background(alignment: .top) { L01DAmbient(path: L01Pictures.darkMap) }
         .overlay { L01DeckHost(deck: deck) }
         .cheinHaptic(.light, trigger: showTicks)
         .task(id: state) { await pointAtNewest() }
@@ -1247,7 +1209,7 @@ struct ImpactMemoryPage: View {
     private var map: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                L01ImpactMapArt(lift: 1.9)
+                L01ImpactMapArt(lift: 1.9).contrast(1.15).saturation(1.1)
                 RadialGradient(
                     colors: [Color.clear, CheinColor.ground.opacity(0.35)],
                     center: UnitPoint(x: 0.6, y: 0.4),
@@ -1621,13 +1583,22 @@ private struct L01SafetyAvatar: View {
         }
     }
 
+    /// safety.js `CONTACTS[].a` (memoji); 妈妈 keeps her initial on #B5577B.
     var body: some View {
-        Text(contact.glyph)
-            .font(.chein(size > CheinSpace.hit ? .title3 : .footnote, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: size, height: size)
-            .background(fill, in: Circle())
-            .accessibilityHidden(true)
+        if let path = L01Pictures.dContact(contact.id) {
+            CheinPicture(path)
+                .frame(width: size, height: size)
+                .background(CheinColor.textPrimary.opacity(0.12))
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            Text(contact.glyph)
+                .font(.chein(size > CheinSpace.hit ? .title3 : .footnote, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: size, height: size)
+                .background(fill, in: Circle())
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -1641,6 +1612,7 @@ struct SafetySharePage: View {
     @State private var startTicks = 0
     @State private var pickTicks = 0
     @State private var stopTicks = 0
+    @State private var islandShown = false
     @StateObject private var deck = L01Deck()
 
     private var noContacts: Bool { state == "no-contacts" && !session.sharing }
@@ -1674,6 +1646,20 @@ struct SafetySharePage: View {
             }
         }
         .task(id: shareEnds) { await watchShareEnd() }
+        .overlay(alignment: .topLeading) {
+            // `.sfy-live`: blue capsule by the clock while sharing; tap scrolls back to the manage card
+            L01DLiveCapsule(on: session.sharing) { islandShown = false }
+                .padding(.leading, CheinSpace.side + CheinRadius.s - 1)
+                .ignoresSafeArea(edges: .top)
+        }
+        .overlay(alignment: .top) {
+            L01DIslandBanner(
+                avatar: L01Pictures.dContact(contact.id),
+                title: CheinCopy(zh: "正在与\(contact.name.zh)共享实时路线", en: "Sharing your live route with \(contact.name.en)"),
+                detail: CheinCopy(zh: "点按时间旁的蓝色胶囊可以管理或停止", en: "Tap the blue pill by the clock to manage or stop"),
+                shown: $islandShown
+            )
+        }
         .overlay { L01DeckHost(deck: deck) }
         .cheinHaptic(.success, trigger: startTicks)
         .cheinHaptic(.light, trigger: pickTicks)
@@ -1945,7 +1931,8 @@ struct SafetySharePage: View {
             }
             withAnimation(reduce ? nil : CheinMotion.push) { session.sharing = true }
             startTicks += 1
-            session.toast(CheinCopy(zh: "已开始与\(contact.name.zh)共享", en: "Sharing with \(contact.name.en)"))
+            // prototype: P.island.notify(...) when the island exists, the toast only as a fallback
+            islandShown = true
         }
     }
 
@@ -2323,7 +2310,7 @@ struct PrivacyNearbyPage: View {
         return GeometryReader { geo in
             let pin = CGPoint(x: geo.size.width * 0.5, y: geo.size.height * 0.42)
             ZStack(alignment: .topLeading) {
-                L01ImpactMapArt(lift: 1.5)
+                L01ImpactMapArt(zoom: 2.6, focus: UnitPoint(x: 0.46, y: 0.52))
                 RadialGradient(
                     colors: [Color.clear, CheinColor.ground.opacity(0.6)],
                     center: UnitPoint(x: 0.5, y: 0.45),
