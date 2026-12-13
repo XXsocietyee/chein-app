@@ -61,6 +61,7 @@ struct DiscordChannelCreatePage: View {
                         Image(systemName: DiscordData.channelKinds[session.channelType].symbol)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textSecondary)
+                            .contentTransition(.symbolEffect(.replace))
                         TextField(CheinCopy(zh: "新频道", en: "New channel").text(lang), text: session.binding(\.channelName))
                             .focused($nameFocused)
                             .submitLabel(.done)
@@ -69,7 +70,7 @@ struct DiscordChannelCreatePage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
-                    .discordInput(error: session.channelNameError)
+                    .discordPrefixInput(error: session.channelNameError)
                     .onChange(of: session.channelName) { value in
                         if value.count > 20 { session.channelName = String(value.prefix(20)) }
                         if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -128,7 +129,6 @@ struct DiscordChannelCreatePage: View {
         }
         .discordChrome(title: CheinCopy(zh: "创建频道", en: "Create channel").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .animation(CheinMotion.push, value: session.channelType)
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
