@@ -67,6 +67,8 @@ struct L18IconButton: View {
     var system: String
     var label: CheinCopy
     var haptic: CheinHaptic = .selection
+    /// Prototype `.glass-btn` (not `.plain`): a 44 pt glass circle with a hairline edge.
+    var glass: Bool = false
     var action: () -> Void
     @State private var taps = 0
 
@@ -78,6 +80,13 @@ struct L18IconButton: View {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if glass {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                            .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L18PressStyle(scale: 0.88))
