@@ -234,9 +234,9 @@ struct L14SheetRouter: View {
             L14StageTrack(stages: session.withdrawStages(item.status).map { (session.t($0.0), $0.1) })
             L14Group(inset: false) {
                 L14KV(key: session.t(L14Copy.bankCard), value: session.t(L14Copy.bankValue))
-                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
-                L14KV(key: session.t(L14Copy.appliedAt), value: item.time)
-                L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true) {
+                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue), rule: true)
+                L14KV(key: session.t(L14Copy.appliedAt), value: item.time, rule: true)
+                L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
                     session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
                 }
             }
