@@ -134,8 +134,8 @@ struct L02Search: View {
                     confirmClear = true
                 } label: {
                     Text(CheinCopy(zh: "清空", en: "Clear").l02(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(168.0 / 248.0))
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
                         .contentShape(Rectangle())
                 }
