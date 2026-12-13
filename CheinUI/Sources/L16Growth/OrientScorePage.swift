@@ -78,7 +78,7 @@ struct OrientScorePage: View {
                 case "missing-param":
                     L16CharStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
                 case "no-permission":
-                    L16CharStatus(symbol: "lock", title: CheinCopy(zh: "请登录本人账号查看对局", en: "Log in to your own account to view the game"), actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
+                    L16CharStatus(symbol: "lock", title: CheinCopy(zh: "请登录本人账号查看对局", en: "Sign in to your own account to view the game"), actionTitle: CheinCopy(zh: "重新读取", en: "Reload"), busy: true) {
                         phase = "normal"
                     }
                 case "empty":
