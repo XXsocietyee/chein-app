@@ -116,17 +116,17 @@ enum L06Lists {
     ]
 
     static let topics: [L06Named] = [
-        L06Named(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 points")),
+        L06Named(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), detail: CheinCopy(zh: "5.0 km · 7 个点", en: "5.0 km · 7 points")),
         L06Named(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), detail: CheinCopy(zh: "5.5 km · 5 个点", en: "5.5 km · 5 points")),
         L06Named(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), detail: CheinCopy(zh: "6.0 km · 7 个点", en: "6.0 km · 7 points")),
         L06Named(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), detail: CheinCopy(zh: "4.5 km · 5 个点", en: "4.5 km · 5 points")),
-        L06Named(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), detail: CheinCopy(zh: "4.9 km · 7 个点", en: "4.9 km · 7 points")),
+        L06Named(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), detail: CheinCopy(zh: "5.0 km · 7 个点", en: "5.0 km · 7 points")),
         L06Named(id: "t6", title: CheinCopy(zh: "城市相机", en: "City Camera"), detail: CheinCopy(zh: "3.0 km · 4 个点", en: "3.0 km · 4 points"))
     ]
 
     static let activities: [L06Named] = [
         L06Named(id: "a1", title: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"), detail: CheinCopy(zh: "今晚 19:30 · 你参加过", en: "Tonight 19:30 · You joined")),
-        L06Named(id: "a2", title: CheinCopy(zh: "城市相机漫步", en: "City Camera Walk"), detail: CheinCopy(zh: "周六 14:00 · 你参加过", en: "Sat 14:00 · You joined")),
+        L06Named(id: "a2", title: CheinCopy(zh: "城市相机漫步", en: "City Camera walk"), detail: CheinCopy(zh: "周六 14:00 · 你参加过", en: "Sat 14:00 · You joined")),
         L06Named(id: "a3", title: CheinCopy(zh: "寻宝猎人", en: "Treasure Hunter"), detail: CheinCopy(zh: "周日 10:00 · 你参加过", en: "Sun 10:00 · You joined"))
     ]
 
@@ -154,4 +154,75 @@ enum L06Lists {
         CheinColor.success, CheinColor.accent, CheinColor.destructive, CheinColor.warning,
         CheinColor.sealInk, CheinColor.textSecondary, CheinColor.secondaryFill
     ]
+}
+
+@MainActor
+struct L06NewMessages: View {
+    @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinLang) private var lang
+    let state: String
+    @State private var query = ""
+
+    private var people: [(String, CheinCopy, CheinCopy)] {
+        state == "empty" ? [] : [
+            ("you", CheinCopy(zh: "阿柚", en: "Ayou"), CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")),
+            ("lin", CheinCopy(zh: "林野", en: "Lin Ye"), CheinCopy(zh: "常一起走", en: "Walks with you often")),
+            ("host", CheinCopy(zh: "老周", en: "Lao Zhou"), CheinCopy(zh: "外滩夜行俱乐部 · 群主", en: "Bund Night Walk Club · Owner")),
+            ("bei", CheinCopy(zh: "小北", en: "Xiao Bei"), CheinCopy(zh: "杭州", en: "Hangzhou"))
+        ]
+    }
+
+    private var filtered: [(String, CheinCopy, CheinCopy)] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return people }
+        return people.filter { person in
+            let blob = person.1.text(lang) + person.2.text(lang)
+            return blob.localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    var body: some View {
+        L06Page(title: CheinCopy(zh: "新消息", en: "New messages")) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    L06Search(prompt: CheinCopy(zh: "搜索好友或俱乐部成员", en: "Search friends or club members"), text: $query)
+                        .accessibilityLabel(Text(CheinCopy(zh: "搜索联系人", en: "Search contacts").text(lang)))
+                    L06Group {
+                        L06Line(title: CheinCopy(zh: "新建群聊", en: "New group chat"), chevron: true) {
+                            session.go(CheinLink.to("channel-create"))
+                        }
+                        L06Line(title: CheinCopy(zh: "扫码添加好友", en: "Scan to add friend"), chevron: true) {
+                            session.go(CheinLink.to("scan-entry"))
+                        }
+                    }
+                    L06SectionTitle(copy: CheinCopy(zh: "好友", en: "Friends"))
+                    if people.isEmpty {
+                        L06Status(title: CheinCopy(zh: "还没有好友", en: "No friends yet"), detail: CheinCopy(zh: "在俱乐部里认识新朋友吧", en: "Meet new friends in clubs"))
+                    } else {
+                        L06Group {
+                            ForEach(filtered, id: \.0) { person in
+                                Button {
+                                    session.go(CheinLink.to("im-chat"), context: ["peer": person.0])
+                                } label: {
+                                    HStack(spacing: CheinRadius.s) {
+                                        L06Avatar(id: person.0)
+                                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                            L06Label(person.1, weight: .semibold)
+                                            L06Label(person.2, style: .footnote, color: CheinColor.textSecondary)
+                                        }
+                                        Spacer(minLength: CheinRadius.xs)
+                                    }
+                                    .padding(.horizontal, CheinSpace.side)
+                                    .frame(minHeight: CheinSpace.rowHeight)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text(CheinCopy(zh: "给 \(person.1.zh) 发消息", en: "Message \(person.1.en)").text(lang)))
+                            }
+                        }
+                    }
+                }
+                .padding(.bottom, CheinSpace.sectionTop)
+            }
+        }
+    }
 }

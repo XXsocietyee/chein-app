@@ -3,7 +3,7 @@ import CheinDesign
 
 public enum L06Messages {
     /// Page order matches the L06 contract. Titles and states are the prototype registrations.
-    /// im-list renders one combined list: owner decision 20 and the current messages panel put inbox and outbox together.
+    /// im-list is the tabbed inbox registered in proto/pages/channel/im-list.js.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox"]),
         CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system"]),
@@ -29,11 +29,24 @@ public struct L06MessagesScreen: View {
     }
 
     public var body: some View {
-        ZStack {
-            if let route = session.stack.last {
-                screen(route).id(route.id)
+        GeometryReader { geo in
+            let width = geo.size.width
+            ZStack {
+                ForEach(Array(session.stack.enumerated()), id: \.element.id) { index, route in
+                    let top = index == session.stack.count - 1
+                    screen(route)
+                        .id(route.id)
+                        .scaleEffect(pageScale(index))
+                        .offset(x: pageX(index, width: width))
+                        .allowsHitTesting(top && session.edge == 0)
+                        .transition(session.zoom ? AnyTransition.scale.combined(with: .opacity) : .move(edge: .trailing))
+                }
+                L06Chrome()
             }
-            L06Chrome()
+            .animation(session.draggingEdge ? nil : CheinMotion.push, value: session.stack.count)
+            .animation(session.draggingEdge ? nil : CheinMotion.push, value: session.zoom)
+            .animation(session.draggingEdge ? nil : (session.edge == 0 ? CheinMotion.swipeBackCancel : CheinMotion.swipeBackFinish), value: session.edge)
+            .simultaneousGesture(edgeSwipe(width))
         }
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
@@ -41,12 +54,42 @@ public struct L06MessagesScreen: View {
         .onChange(of: lang) { _, new in session.lang = new }
     }
 
+    private func pageScale(_ index: Int) -> CGFloat {
+        let depth = session.stack.count - 1 - index
+        if depth == 1, session.zoom { return 0.94 }
+        return 1
+    }
+
+    private func pageX(_ index: Int, width: CGFloat) -> CGFloat {
+        let depth = session.stack.count - 1 - index
+        if depth == 0 { return session.edge }
+        if depth == 1, !session.zoom {
+            let progress = min(1, session.edge / max(width, 1))
+            return -width * 0.3 * (1 - progress)
+        }
+        return 0
+    }
+
+    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard session.stack.count > 1 else { return }
+                guard value.startLocation.x < CheinSpace.side else { return }
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                session.followEdge(value.translation.width)
+            }
+            .onEnded { value in
+                guard session.draggingEdge else { return }
+                session.endEdge(pastHalf: value.translation.width > width * 0.5, width: width)
+            }
+    }
+
     @ViewBuilder
     private func screen(_ route: L06Route) -> some View {
         switch route.pageID {
         case "im-list": IMListView(state: route.state)
         case "im-chat": L06ChatView(kind: .direct, state: route.state)
-        case "im-new": IMNewView(state: route.state)
+        case "im-new": L06NewMessages(state: route.state)
         case "friend-profile": FriendProfileView(state: route.state)
         case "blocked-users": BlockedUsersView(state: route.state)
         case "social-privacy": SocialPrivacyView()

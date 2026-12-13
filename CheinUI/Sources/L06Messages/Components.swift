@@ -81,8 +81,175 @@ struct L06IconButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text(label.text(lang)))
+    }
+}
+
+struct L06PressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+@MainActor
+struct L06Hold<Content: View>: View {
+    var hold: Double = 0.48
+    let onTap: () -> Void
+    let onHold: () -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var pressing = false
+    @State private var armed: Date?
+    @State private var opened = false
+    @State private var token = 0
+
+    var body: some View {
+        content()
+            .scaleEffect(pressing ? 0.96 : 1)
+            .animation(CheinMotion.press, value: pressing)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if armed == nil {
+                            armed = Date()
+                            pressing = true
+                            opened = false
+                            token += 1
+                            let mark = token
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(Int(hold * 1000)))
+                                guard mark == token, armed != nil, !opened else { return }
+                                opened = true
+                                pressing = false
+                                onHold()
+                            }
+                        }
+                        if hypot(value.translation.width, value.translation.height) > CheinRadius.xs {
+                            token += 1
+                            armed = nil
+                            pressing = false
+                        }
+                    }
+                    .onEnded { _ in
+                        let shouldTap = armed != nil && !opened
+                        token += 1
+                        armed = nil
+                        pressing = false
+                        if shouldTap { onTap() }
+                    }
+            )
+    }
+}
+
+private struct L06PanelHeight: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+@MainActor
+struct L06SheetSurface<Content: View>: View {
+    let title: CheinCopy
+    var covered = false
+    let onClose: () -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var panel: CGFloat = 1
+    @State private var glassOn = false
+    @State private var closing = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(panel, 1)
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(scrim(travel))
+                    .ignoresSafeArea()
+                    .onTapGesture { close(travel) }
+                VStack(spacing: 0) {
+                    VStack(spacing: CheinRadius.xs) {
+                        Capsule()
+                            .fill(CheinColor.textTertiary)
+                            .frame(width: CheinSpace.sectionTop, height: CheinRadius.xs)
+                        HStack {
+                            CheinGlassClose { close(travel) }
+                                .opacity(glassOn ? 1 : 0.6)
+                                .scaleEffect(glassOn ? 1 : 0.6)
+                            Spacer()
+                            L06Label(title, style: .title3, weight: .bold)
+                            Spacer()
+                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
+                    .contentShape(Rectangle())
+                    .gesture(dragGesture(travel))
+                    ScrollView {
+                        content()
+                            .padding(CheinSpace.side)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.92, alignment: .top)
+                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: L06PanelHeight.self, value: proxy.size.height)
+                    }
+                }
+                .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
+                .offset(y: covered ? CheinRadius.xs : (shown ? max(0, drag) : travel))
+                .animation(dragging ? nil : CheinMotion.sheet, value: shown)
+                .animation(dragging ? nil : CheinMotion.sheet, value: drag)
+                .animation(CheinMotion.sheet, value: covered)
+            }
+            .onPreferenceChange(L06PanelHeight.self) { panel = $0 }
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .onAppear {
+            withAnimation(CheinMotion.sheet) { shown = true }
+            withAnimation(CheinMotion.glass) { glassOn = true }
+        }
+    }
+
+    private func scrim(_ travel: CGFloat) -> Double {
+        let progress = shown ? max(0, 1 - max(0, drag) / travel) : 0
+        return 0.5 * progress
+    }
+
+    private func dragGesture(_ travel: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                guard !covered, !closing else { return }
+                dragging = true
+                drag = max(0, value.translation.height)
+            }
+            .onEnded { _ in
+                guard !covered, !closing else { return }
+                dragging = false
+                if drag > travel * 0.5 {
+                    close(travel)
+                } else {
+                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                }
+            }
+    }
+
+    private func close(_ travel: CGFloat) {
+        guard !closing else { return }
+        closing = true
+        dragging = false
+        withAnimation(CheinMotion.sheet) {
+            shown = false
+            drag = travel
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(330))
+            onClose()
+        }
     }
 }
 
@@ -241,6 +408,7 @@ struct L06SwipeButton: Identifiable {
     let title: CheinCopy
     let tint: Color
     var systemImage: String = "trash"
+    var label: CheinCopy?
     let run: () -> Void
 }
 
@@ -249,6 +417,7 @@ struct L06SwipeRow<Content: View>: View {
     let buttons: [L06SwipeButton]
     let onFullSwipe: () -> Void
     @ViewBuilder var content: () -> Content
+    @Environment(\.cheinLang) private var lang
     @State private var offset: CGFloat = 0
 
     private var reveal: CGFloat { CGFloat(buttons.count) * CheinSpace.rowHeight }
@@ -274,7 +443,8 @@ struct L06SwipeRow<Content: View>: View {
                         .frame(maxHeight: .infinity)
                         .background(button.tint)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L06PressStyle())
+                    .accessibilityLabel(Text((button.label ?? button.title).text(lang)))
                 }
             }
             content()
@@ -284,24 +454,31 @@ struct L06SwipeRow<Content: View>: View {
                 .gesture(drag)
         }
         .clipped()
-        .animation(CheinMotion.swipeBackFinish, value: offset)
+        .animation(dragging ? nil : settle, value: offset)
     }
+
+    @State private var dragging = false
+    @State private var settle: Animation = CheinMotion.swipeBackCancel
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
             .onChanged { value in
                 guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                let next = value.translation.width
-                offset = min(0, next)
+                dragging = true
+                offset = min(0, value.translation.width)
             }
             .onEnded { value in
+                dragging = false
                 let width = value.translation.width
                 if width < -(reveal + CheinHit.minimum) {
+                    settle = CheinMotion.swipeBackFinish
                     offset = 0
                     onFullSwipe()
                 } else if width < -CheinHit.minimum {
+                    settle = CheinMotion.swipeBackCancel
                     offset = -reveal
                 } else {
+                    settle = CheinMotion.swipeBackCancel
                     offset = 0
                 }
             }
@@ -362,7 +539,7 @@ struct L06Line: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L06PressStyle())
         .disabled(action == nil)
     }
 }

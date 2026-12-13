@@ -83,6 +83,9 @@ final class L06Session: ObservableObject {
     @Published var dialog: L06Dialog?
     @Published var menu: L06Menu?
     @Published var share = false
+    @Published var edge: CGFloat = 0
+    @Published var draggingEdge = false
+    @Published var zoom = false
     @Published var undo: L06Undo?
     @Published var haptic: CheinHaptic = .selection
     @Published var hapticTick = 0
@@ -110,12 +113,15 @@ final class L06Session: ObservableObject {
         toast(CheinCopy(zh: zh, en: en), haptic: haptic)
     }
 
-    func go(_ pageID: String, state: String = "normal", context: [String: String]? = nil, outcome: CheinCopy? = nil) {
+    func go(_ pageID: String, state: String = "normal", context: [String: String]? = nil, outcome: CheinCopy? = nil, zoom: Bool = false) {
         let id = CheinLink.to(pageID)
         bump(.selection)
         if L06Messages.pages.contains(where: { $0.id == id }) {
-            if let context { self.context = context }
-            stack.append(L06Route(pageID: id, state: state))
+            withAnimation(CheinMotion.push) {
+                self.zoom = zoom
+                if let context { self.context = context }
+                stack.append(L06Route(pageID: id, state: state))
+            }
         } else {
             toast(outcome ?? L06Nav.opened(id), haptic: .selection)
         }
@@ -123,7 +129,32 @@ final class L06Session: ObservableObject {
 
     func back() {
         guard stack.count > 1 else { return }
-        stack.removeLast()
+        draggingEdge = false
+        withAnimation(CheinMotion.swipeBackFinish) {
+            edge = 0
+            zoom = false
+            stack.removeLast()
+        }
+    }
+
+    func followEdge(_ distance: CGFloat) {
+        draggingEdge = true
+        edge = max(0, distance)
+    }
+
+    func endEdge(pastHalf: Bool, width: CGFloat) {
+        draggingEdge = false
+        if pastHalf, stack.count > 1 {
+            withAnimation(CheinMotion.swipeBackFinish) { edge = width }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(320))
+                if stack.count > 1 { stack.removeLast() }
+                edge = 0
+                zoom = false
+            }
+        } else {
+            withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
+        }
     }
 
     func ask(_ title: CheinCopy, message: CheinCopy? = nil, confirm: CheinCopy, action: @escaping () -> Void) {
@@ -150,7 +181,7 @@ final class L06Session: ObservableObject {
         let item = undo
         undo = nil
         item?.restore()
-        toast("已撤销", "Undone", haptic: .light)
+        toast("已撤销", "Revoked", haptic: .light)
     }
 
     func openShare() {
@@ -183,15 +214,16 @@ struct L06Chrome: View {
     var body: some View {
         ZStack {
             if session.dialog != nil || session.menu != nil {
-                CheinColor.ground
+                Color.black.opacity(0.72)
                     .ignoresSafeArea()
                     .onTapGesture {
                         session.dialog = nil
                         session.menu = nil
                     }
+                    .transition(.opacity)
             }
             if let dialog = session.dialog {
-                card {
+                popCard {
                     L06Label(dialog.title, style: .title3, weight: .bold)
                         .frame(maxWidth: .infinity)
                     if let message = dialog.message {
@@ -208,9 +240,10 @@ struct L06Chrome: View {
                     }
                 }
                 .padding(CheinSpace.side)
+                .transition(AnyTransition.scale.combined(with: .opacity))
             }
             if let menu = session.menu {
-                card {
+                popCard {
                     if let title = menu.title {
                         L06Label(title, style: .title3, weight: .bold)
                             .frame(maxWidth: .infinity)
@@ -221,17 +254,20 @@ struct L06Chrome: View {
                         } label: {
                             L06Label(item.title, style: .body, weight: .semibold, color: item.destructive ? CheinColor.destructive : CheinColor.textPrimary)
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                                .background(CheinColor.secondaryFill, in: Capsule())
+                                .background(item.destructive ? CheinColor.surface : CheinColor.secondaryFill, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L06PressStyle())
                     }
                     CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
                         session.menu = nil
                     }
                 }
                 .padding(CheinSpace.side)
+                .transition(AnyTransition.scale.combined(with: .opacity))
             }
         }
+        .animation(CheinMotion.pop, value: session.dialog?.id)
+        .animation(CheinMotion.pop, value: session.menu?.id)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .overlay(alignment: .bottom) {
             VStack(spacing: CheinSpace.cardGap) {
@@ -265,7 +301,13 @@ struct L06Chrome: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .sheet(isPresented: Binding(get: { session.share }, set: { session.share = $0 })) { L06ShareSheet() }
+        .overlay {
+            if session.share {
+                L06SheetSurface(title: CheinCopy(zh: "分享", en: "Share"), onClose: { session.share = false }) {
+                    L06ShareSheet()
+                }
+            }
+        }
         .task(id: session.undo?.id) {
             guard let id = session.undo?.id else { return }
             try? await Task.sleep(for: .seconds(CheinUndo.window))
@@ -278,7 +320,7 @@ struct L06Chrome: View {
         }
     }
 
-    private func card<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
+    private func popCard<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             inner()
         }
@@ -291,8 +333,6 @@ struct L06Chrome: View {
 @MainActor
 struct L06ShareSheet: View {
     @EnvironmentObject private var session: L06Session
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
 
     private let targets: [(CheinCopy, CheinCopy, String)] = [
         (CheinCopy(zh: "微信好友", en: "WeChat friends"), CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"), "bubble.left"),
@@ -304,18 +344,11 @@ struct L06ShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            HStack {
-                CheinGlassClose { dismiss() }
-                Spacer()
-                L06Label(CheinCopy(zh: "分享", en: "Share"), style: .title3, weight: .bold)
-                Spacer()
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            }
             ForEach(Array(targets.enumerated()), id: \.offset) { _, target in
                 Button {
                     if target.0.zh == "复制链接" { L06Paste.copy(session.text(CheinCopy(zh: "城瘾", en: "Chein"))) }
                     session.toast(target.1)
-                    dismiss()
+                    session.share = false
                 } label: {
                     HStack(spacing: CheinSpace.side) {
                         Image(systemName: target.2)
@@ -329,13 +362,8 @@ struct L06ShareSheet: View {
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L06PressStyle())
             }
-            Spacer(minLength: 0)
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
-        .presentationDetents([.large])
     }
 }
