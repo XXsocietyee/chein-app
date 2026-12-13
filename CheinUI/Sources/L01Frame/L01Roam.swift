@@ -110,7 +110,7 @@ struct RoamPage: View {
                 title: CheinCopy(zh: "允许城瘾使用你的位置？", en: "Allow Chein to use your location?"),
                 message: CheinCopy(zh: "用于显示附近路线和点亮城市地图", en: "Used to show nearby routes and light up the city map"),
                 confirm: CheinCopy(zh: "允许", en: "Allow"),
-                action: { [weak session] in session?.setState("roam", "normal") }
+                action: { session.setState("roam", "normal") }
             ))
         }
     }
@@ -650,7 +650,6 @@ private struct L01RoamMe: View {
                     .overlay(Circle().stroke(CheinColor.textPrimary, lineWidth: 3))
             }
         }
-        .accessibilityLabel(Text(verbatim: "·"))
         .accessibilityHidden(true)
     }
 }
