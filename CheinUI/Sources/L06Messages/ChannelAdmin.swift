@@ -1188,7 +1188,7 @@ struct ChannelInfoView: View {
     private var draftTrimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "频道信息", en: "Channel info"), settings: true, large: false) {
+        L06Page(title: CheinCopy(zh: "频道信息", en: "Channel info"), settings: true) {
             content
         }
         .onAppear(perform: load)
