@@ -171,10 +171,14 @@ final class L20Session: ObservableObject {
     var canGoBack: Bool { !stack.isEmpty }
 
     init(pageID: String, state: String) {
+        // Hosts boot every page with "normal"; a page without that state opens on its first registered state
+        // instead of rendering blank.
+        let states: [String] = L20Play.pages.first { $0.id == pageID }?.states ?? []
+        let resolved: String = states.isEmpty || states.contains(state) ? state : states[0]
         self.pageID = pageID
-        self.state = state
+        self.state = resolved
         self.link = CheinLink.to(pageID)
-        apply(state)
+        apply(resolved)
     }
 
     var shop: ShopSpot { Shops.all[min(max(shopID, 0), Shops.all.count - 1)] }
