@@ -67,7 +67,7 @@ struct UserProfileScreen: View {
     }
 
     private var navButtons: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: AccountMetrics.hair) {
             AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
             AccountIconButton(systemImage: "ellipsis", label: C("更多", "More")) { more() }
         }
@@ -75,10 +75,10 @@ struct UserProfileScreen: View {
 
     private func header(dimmed: Bool) -> some View {
         VStack(spacing: AccountMetrics.stackGap) {
-            // proto .member-ptop img: 96 pt round photo with a 2 pt accent ring; grayscale when blocked.
+            // proto .member-ptop img: 96 pt round photo on #F5D9A8 with a 2 pt --purple ring; grayscale when blocked.
             AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: AccountMetrics.personPhoto, gray: dimmed)
-                .background(CheinColor.surface, in: Circle())
-                .overlay(Circle().stroke(CheinColor.accent, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
+                .background(AccountTint.photoGround, in: Circle())
+                .overlay(Circle().stroke(AccountTint.ring, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
             Text(hub.text(isSelf ? selfName : person.name))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)

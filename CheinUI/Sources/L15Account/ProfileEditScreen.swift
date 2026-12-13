@@ -247,7 +247,9 @@ struct ProfileEditScreen: View {
                 }
                 .offset(y: CheinSpace.sectionTop)
             }
-            Color.clear.frame(height: CheinSpace.sectionTop + CheinSpace.cta)
+            // proto .member-head padding-bottom 18: the first group sits 18 pt under 更换背景
+            // (the head overlay hangs 30 pt below the hero; 12 + 20 − 30 + 16 = 18).
+            Color.clear.frame(height: CheinSpace.sectionTop - 10)
         }
     }
 

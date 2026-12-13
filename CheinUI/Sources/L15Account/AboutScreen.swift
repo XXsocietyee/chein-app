@@ -29,7 +29,7 @@ struct AboutScreen: View {
             ScrollView {
                 if phase == "normal" || phase == "update" {
                 AccountLargeTitle(title: C("关于", "About"))
-                // proto .member-about: 6 pt stack, 10 pt above, 24 pt below.
+                // proto .member-about: 6 pt stack, 24 pt below (its 10 pt top margin collapses into the title's).
                 VStack(spacing: AccountMetrics.stackGap) {
                     Button(action: logoTap) {
                         AboutLogo()
@@ -57,7 +57,7 @@ struct AboutScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, CheinRadius.s - 2)
+                // The 10 pt top margin collapses into the large title's 24 pt bottom margin in the prototype.
                 .padding(.bottom, CheinSpace.titleToContent)
                 .accountRise(0)
                 if phase == "update" {
