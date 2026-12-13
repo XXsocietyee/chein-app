@@ -153,7 +153,7 @@ struct CheckoutSuccessView: View {
                 }
                 .buttonStyle(L11SheetsPressStyle())
                 Button {
-                    store.go(CheinLink.to("order-detail"))
+                    store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
                 } label: {
                     row(
                         free ? t("费用", "Fee") : t("实付金额", "Amount paid"),
@@ -240,7 +240,7 @@ struct CheckoutSuccessView: View {
 
     private var orderButton: some View {
         CheinButton(t("查看订单", "View order"), kind: .secondary) {
-            store.go(CheinLink.to("order-detail"))
+            store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
         }
     }
 

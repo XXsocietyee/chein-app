@@ -58,7 +58,7 @@ struct ActivityDetailView: View {
                     title: pair("来自俱乐部的活动，加入后查看", "An event from a club. Join to view"),
                     detail: pair("这是外滩夜行俱乐部的成员活动", "This is a Bund Night Walk club member event"),
                     actionTitle: pair("去加入俱乐部", "Join a club"),
-                    action: { store.go(CheinLink.to("club-detail")) }
+                    action: { store.go(CheinLink.to("club-detail"), params: ["id": "c1"]) }
                 )
             } else if state == "normal" || state == "joined" || state == "sold-out" || state == "ended" || state == "cancelled" || state == "owner" {
                 loaded
@@ -233,7 +233,7 @@ struct ActivityDetailView: View {
     private var host: some View {
         L11Section(title: activity.shop ? pair("主办方", "Host") : pair("主理人", "Host")) {
             Button {
-                store.go(activity.shop ? CheinLink.to("merchant-intro") : CheinLink.to("friend-profile"))
+                if activity.shop { store.go(CheinLink.to("merchant-intro")) } else { store.go(CheinLink.to("friend-profile"), params: ["id": "u1"]) }
             } label: {
                 HStack(spacing: CheinRadius.s) {
                     L11Avatar(name: activity.host.text(lang), index: 0)
@@ -623,7 +623,7 @@ struct ActivityDetailView: View {
             }
         case "ended":
             CheinButton(pair("查看足迹", "View footprints")) {
-                store.go(CheinLink.to("participation-detail"))
+                store.go(CheinLink.to("participation-detail"), params: ["id": store.activity.id])
             }
         case "sold-out":
             L11Pill(title: pair("暂无可报名票种", "No ticket types open for sign-up"), dimmed: true) {

@@ -968,11 +968,11 @@ struct L11DialogOverlay: View {
                 dismissDialog()
             }
             CheinButton(t("查看主题路线", "View theme route"), kind: .secondary) {
-                store.go(CheinLink.to("topic-detail"))
+                store.go(CheinLink.to("topic-detail"), params: ["id": store.activity.topic])
                 dismissDialog()
             }
             L11Pill(title: t("举报活动", "Report event"), kind: .destructive, haptic: .warning) {
-                store.go(CheinLink.to("report"))
+                store.go(CheinLink.to("report"), params: ["type": "activity"])
                 dismissDialog()
             }
             CheinButton(t("取消", "Cancel"), kind: .secondary) {
@@ -1023,7 +1023,7 @@ struct L11DialogOverlay: View {
         case .nonrefundable:
             store.confirmNonrefundable()
         case .pendingPay:
-            store.go(CheinLink.to("order-detail"))
+            store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
             dismissDialog()
         case .leaveWaitlist, .giveUpSpot:
             store.waitlist = .left

@@ -57,7 +57,7 @@ struct CheckoutView: View {
                     title: t("仅俱乐部成员可报名", "Only club members can sign up"),
                     detail: t("入会后可报名", "Can sign up after joining"),
                     actionTitle: t("去加入俱乐部", "Join a club"),
-                    action: { store.go(CheinLink.to("club-detail")) }
+                    action: { store.go(CheinLink.to("club-detail"), params: ["id": "c1"]) }
                 )
             case "quote":
                 quoteState
@@ -1017,7 +1017,7 @@ struct CheckoutView: View {
                     actionTitle: t("查看订单", "View order"),
                     busy: false
                 ) {
-                    store.go(CheinLink.to("order-detail"))
+                    store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
                 }
             }
             consent
@@ -1205,7 +1205,7 @@ struct CheckoutView: View {
                 } else {
                     CheinButton(t("去支付", "Pay")) {
                         self.notice = nil
-                        store.go(CheinLink.to("order-detail"))
+                        store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
                     }
                     CheinButton(t("取消旧订单", "Cancel old order"), kind: .secondary) {
                         self.notice = nil
