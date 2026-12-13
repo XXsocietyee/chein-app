@@ -599,7 +599,7 @@ struct L17TopicDetail: View {
 
     private var heroInfo: some View {
         VStack(alignment: .leading, spacing: L17Metric.tight) {
-            Button(action: { session.go(CheinLink.to("friend-profile")) }) {
+            Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": "城瘾官方"]) }) {
                 HStack(spacing: 6) {
                     L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
                         .frame(width: CheinSpace.titleToContent - 2, height: CheinSpace.titleToContent - 2)
@@ -1529,7 +1529,7 @@ struct L17TopicDetail: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.top, CheinSpace.side)
             .accessibilityElement(children: .combine)
-            Button(action: { session.go(CheinLink.to("roam-map")) }) {
+            Button(action: { session.go(CheinLink.to("roam-map"), params: ["topic": topic.id]) }) {
                 L17TdRouteMap(lit: done)
                     .frame(height: CheinSpace.rowHeight * 3 + 4)
                     .overlay(alignment: .bottomTrailing) {
@@ -1636,7 +1636,7 @@ struct L17TopicDetail: View {
     }
 
     private func nodeRow(_ node: L17Node, number: Int) -> some View {
-        Button(action: { session.go(CheinLink.to("poi-detail")) }) {
+        Button(action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
             HStack(spacing: CheinRadius.s) {
                 Text("\(number)")
                     .font(.chein(.footnote, weight: .heavy))
@@ -1877,7 +1877,13 @@ struct L17SessionSheet: View {
                         return
                     }
                     session.dismissSheets()
-                    session.go(CheinLink.to("checkout"))
+                    // topic.js sess-next: push checkout { topic, ticket, qty, day }.
+                    session.go(CheinLink.to("checkout"), params: [
+                        "topic": "t1",
+                        "ticket": picked?.1.zh ?? "",
+                        "qty": "\(qty)",
+                        "day": days[day].1
+                    ])
                 }
             }
             .padding(.horizontal, L17Metric.inset)
@@ -2123,7 +2129,8 @@ struct L17CheckoutSheet: View {
                 .padding(.top, CheinRadius.s)
                 CheinButton(L17Copy("在完整结算页打开", "Open on the full settlement page").text(lang), kind: .secondary) {
                     session.dismissSheets()
-                    session.go(CheinLink.to("checkout"))
+                    // topic.js buy sheet: push checkout { topic, sku, qty }.
+                    session.go(CheinLink.to("checkout"), params: ["topic": "t1", "sku": cart.name.zh, "qty": "\(cart.qty)"])
                 }
                 .padding(.top, CheinRadius.s - 2)
             }
@@ -2775,7 +2782,8 @@ struct L17RunHistorySheet: View {
                     let run = runs[index]
                     Button(action: {
                         session.dismissSheets()
-                        session.go(CheinLink.to("journey-report"))
+                        // zz-opt.js tto-history: read-only run report { readonly: 1, run: i }.
+                        session.go(CheinLink.to("journey-report"), params: ["readonly": "1", "run": "\(index)"])
                     }) {
                         HStack(spacing: CheinRadius.s) {
                             L17Icon(name: run.2)
