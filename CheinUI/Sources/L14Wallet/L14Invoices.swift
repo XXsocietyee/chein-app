@@ -121,6 +121,10 @@ struct L14InvoiceList: View {
             }
             .buttonStyle(L14Press())
 
+            // `.bt`: the amount row sits under a hairline.
+            L14Rule(inset: 0)
+                .padding(.top, CheinRadius.xs / 2)
+
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: CheinRadius.xs) {
                     amountButton(invoice, open: open)
@@ -287,7 +291,7 @@ struct L14InvoiceApply: View {
                 L14SectionTitle(text: session.t(L14Copy.invoiceAmount))
                 L14Group {
                     L14KV(key: session.t(L14Copy.selectedOrders), value: session.ordersPhrase(session.applyCount), rolls: true)
-                    L14KV(key: session.t(L14Copy.total), value: L14Money.full(session.applyTotal), strong: true, rolls: true)
+                    L14KV(key: session.t(L14Copy.total), value: L14Money.full(session.applyTotal), strong: true, rolls: true, rule: true)
                 }
                 .animation(CheinMotion.pop, value: session.applyCount)
             }
@@ -317,8 +321,10 @@ struct L14InvoiceApply: View {
             .padding(.bottom, CheinRadius.xs)
 
             L14Group {
-                ForEach(group.rows) { row in
+                ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
                     let on = session.selectedOrders.contains(row.id)
+                    // `.ticketing-b-pick + .ticketing-b-pick::before`: hairline from 50pt (past the radio).
+                    if index > 0 { L14Rule(inset: CheinSpace.side + CheinRadius.s + 22) }
                     Button {
                         session.toggleOrder(row.id, group: group.id, blocked: group.blocked)
                     } label: {
@@ -421,26 +427,26 @@ struct L14InvoiceDetail: View {
             L14SectionTitle(text: session.t(L14Copy.invoiceInfo))
             L14Group {
                 L14KV(key: session.t(L14Copy.invoiceTitles), value: title?.name(session.lang) ?? session.t(L14Copy.personalTitle)) { session.go(CheinLink.to("invoice-titles")) }
-                L14KV(key: session.t(L14Copy.titleType), value: title?.kind == .company ? session.t(L14Copy.company) : session.t(L14Copy.personal))
+                L14KV(key: session.t(L14Copy.titleType), value: title?.kind == .company ? session.t(L14Copy.company) : session.t(L14Copy.personal), rule: true)
                 if let masked = title?.masked {
-                    L14KV(key: session.t(L14Copy.taxID), value: masked)
+                    L14KV(key: session.t(L14Copy.taxID), value: masked, rule: true)
                 }
-                L14KV(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer))
+                L14KV(key: session.t(L14Copy.issuer), value: session.t(invoice.issuer), rule: true)
                 if let number = session.displayedNumber(for: invoice, key: key) {
-                    L14KV(key: session.t(L14Copy.invoiceNumber), value: number, showsCopy: true) {
+                    L14KV(key: session.t(L14Copy.invoiceNumber), value: number, showsCopy: true, rule: true) {
                         session.copyText(number, outcome: L14Copy.numberCopied)
                     }
                 }
                 if let issued = session.displayedIssued(for: invoice, key: key) {
-                    L14KV(key: session.t(L14Copy.issuedAt), value: session.t(issued))
+                    L14KV(key: session.t(L14Copy.issuedAt), value: session.t(issued), rule: true)
                 }
             }
             L14SectionTitle(text: session.t(L14Copy.includedOrders))
             L14Group {
-                ForEach(Array(invoice.orders.enumerated()), id: \.offset) { _, order in
-                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount)) { session.go(CheinLink.to("order-detail"), params: ["id": "o1"]) }
+                ForEach(Array(invoice.orders.enumerated()), id: \.offset) { index, order in
+                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount), rule: index > 0) { session.go(CheinLink.to("order-detail"), params: ["id": "o1"]) }
                 }
-                L14KV(key: session.t(L14Copy.invoiceAmount), value: L14Money.trim(invoice.total), strong: true)
+                L14KV(key: session.t(L14Copy.invoiceAmount), value: L14Money.trim(invoice.total), strong: true, rule: true)
             }
             VStack(spacing: CheinRadius.s) {
                 if key == "issued" {
@@ -581,9 +587,12 @@ struct L14InvoiceTitles: View {
                 L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: session.t(L14Copy.noTitlesDetail), framed: true)
             } else {
                 L14Group {
-                    ForEach(session.titles) { title in
-                        row(title)
-                            .transition(.l14Row)
+                    ForEach(Array(session.titles.enumerated()), id: \.element.id) { index, title in
+                        VStack(spacing: 0) {
+                            if index > 0 { L14Rule() }
+                            row(title)
+                        }
+                        .transition(.l14Row)
                     }
                 }
                 .animation(CheinMotion.push, value: session.titles.map(\.id))

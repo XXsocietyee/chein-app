@@ -361,6 +361,8 @@ struct L14WithdrawApply: View {
                 L14LinkRow(system: "clock", title: session.t(L14Copy.withdrawHistory)) {
                     session.go(CheinLink.to("withdraw-history"))
                 }
+                // `.cell.icon + .cell.icon::before`: the rule starts at the label, past the round icon.
+                L14Rule(inset: CheinSpace.side + CheinHit.minimum + CheinSpace.side)
                 L14LinkRow(system: "info.circle", title: session.t(L14Copy.stageGuide)) {
                     session.present(.stages)
                 }

@@ -75,8 +75,10 @@ public enum L14Wallet {
 public struct L14Screen: View {
     @StateObject private var session: L14Session
 
-    public init(pageID: String, state: String = "normal", lang: CheinLang = .zh) {
-        _session = StateObject(wrappedValue: L14Session(pageID: pageID, state: state, lang: lang))
+    /// `params` mirrors the prototype's push params: `id` for invoice-detail / invoice-title-edit, `order` for
+    /// invoice-apply (opened from an order, which then starts with that order ticked).
+    public init(pageID: String, state: String = "normal", lang: CheinLang = .zh, params: [String: String] = [:]) {
+        _session = StateObject(wrappedValue: L14Session(pageID: pageID, state: state, lang: lang, params: params))
     }
 
     public var body: some View {

@@ -128,7 +128,8 @@ struct L14SheetRouter: View {
                 L14StateBox(system: "doc.text", title: session.t(L14Copy.noTitles), detail: nil, framed: true)
             } else {
                 L14Group(inset: false) {
-                    ForEach(session.titles) { title in
+                    ForEach(Array(session.titles.enumerated()), id: \.element.id) { index, title in
+                        if index > 0 { L14Rule() }
                         Button { session.chooseTitle(title.id) } label: {
                             HStack(alignment: .center, spacing: CheinRadius.s) {
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -182,9 +183,9 @@ struct L14SheetRouter: View {
             if let point = session.pickedPoint() {
                 L14Group(inset: false) {
                     L14KV(key: session.t(L14Copy.reason), value: session.t(point.reason))
-                    L14KV(key: session.t(L14Copy.time), value: session.t(point.time))
-                    L14KV(key: session.t(L14Copy.change), value: session.deltaText(point.delta), valueColor: point.delta > 0 ? CheinColor.success : CheinColor.textPrimary)
-                    L14KV(key: session.t(L14Copy.balanceAfter), value: "\(point.after)")
+                    L14KV(key: session.t(L14Copy.time), value: session.t(point.time), rule: true)
+                    L14KV(key: session.t(L14Copy.change), value: session.deltaText(point.delta), valueColor: point.delta > 0 ? CheinColor.success : CheinColor.textPrimary, rule: true)
+                    L14KV(key: session.t(L14Copy.balanceAfter), value: "\(point.after)", rule: true)
                 }
                 switch point.link {
                 case .order(let orderID):
@@ -233,9 +234,9 @@ struct L14SheetRouter: View {
             L14StageTrack(stages: session.withdrawStages(item.status).map { (session.t($0.0), $0.1) })
             L14Group(inset: false) {
                 L14KV(key: session.t(L14Copy.bankCard), value: session.t(L14Copy.bankValue))
-                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
-                L14KV(key: session.t(L14Copy.appliedAt), value: item.time)
-                L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true) {
+                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue), rule: true)
+                L14KV(key: session.t(L14Copy.appliedAt), value: item.time, rule: true)
+                L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
                     session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
                 }
             }
@@ -400,7 +401,7 @@ struct L14SheetScrollKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// `.ticketing-b-stage`: dots joined by a line; reached stages are lit.
+/// `.ticketing-b-stage`: dots joined by a grey line; only reached dots turn green (the line never lights).
 struct L14StageTrack: View {
     let stages: [(String, Bool)]
 
@@ -408,13 +409,11 @@ struct L14StageTrack: View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(stages.indices, id: \.self) { index in
                 let on = stages[index].1
-                let prevOn = index > 0 && stages[index - 1].1
-                let nextOn = index + 1 < stages.count && stages[index + 1].1
                 VStack(spacing: CheinRadius.xs) {
                     ZStack {
                         HStack(spacing: 0) {
-                            segment(visible: index > 0, lit: on && prevOn)
-                            segment(visible: index + 1 < stages.count, lit: on && nextOn)
+                            segment(visible: index > 0)
+                            segment(visible: index + 1 < stages.count)
                         }
                         Circle()
                             .fill(on ? CheinColor.success : CheinColor.secondaryFill)
@@ -436,9 +435,9 @@ struct L14StageTrack: View {
         .padding(.vertical, CheinRadius.xs)
     }
 
-    private func segment(visible: Bool, lit: Bool) -> some View {
+    private func segment(visible: Bool) -> some View {
         Rectangle()
-            .fill(lit ? CheinColor.success : CheinColor.secondaryFill)
+            .fill(CheinColor.secondaryFill)
             .frame(maxWidth: .infinity)
             .frame(height: 2)
             .opacity(visible ? 1 : 0)

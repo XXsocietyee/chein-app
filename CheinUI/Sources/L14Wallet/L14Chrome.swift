@@ -46,17 +46,18 @@ struct L14Page<Content: View, Footer: View>: View {
     @ViewBuilder var footer: () -> Footer
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if showsLargeTitle {
-                        L14LargeTitle(text: session.largeTitle())
-                    }
-                    content()
+        // The footer is a bottom inset, so rows scroll on under its fade like the sticky `.ticketing-b-foot`.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if showsLargeTitle {
+                    L14LargeTitle(text: session.largeTitle())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, CheinSpace.sectionTop)
+                content()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             footer()
         }
     }
@@ -71,7 +72,31 @@ struct L14Footer<Content: View>: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinSpace.sectionTop)
             .frame(maxWidth: .infinity)
-            .background(CheinColor.ground)
+            .background {
+                // `.ticketing-b-foot`: content fades out under the bar (clear → page ground by 35%).
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0),
+                        Gradient.Stop(color: CheinColor.ground, location: 0.35)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .padding(.top, -CheinSpace.side)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
+    }
+}
+
+/// Row hairline (`.ticketing-b-row + .ticketing-b-row::before`): 0.5pt line, inset from the leading edge.
+struct L14Rule: View {
+    var inset: CGFloat = CheinSpace.side
+
+    var body: some View {
+        Divider()
+            .padding(.leading, inset)
+            .accessibilityHidden(true)
     }
 }
 
@@ -611,14 +636,19 @@ struct L14KV: View {
     var showsCopy = false
     /// Counts and totals roll to the new number (`.numericText`).
     var rolls = false
+    /// Draws the hairline above this row (every row after the first in a group).
+    var rule = false
     var action: (() -> Void)?
 
     var body: some View {
-        if let action {
-            Button(action: action) { label }
-                .buttonStyle(L14Press())
-        } else {
-            label
+        VStack(spacing: 0) {
+            if rule { L14Rule() }
+            if let action {
+                Button(action: action) { label }
+                    .buttonStyle(L14Press())
+            } else {
+                label
+            }
         }
     }
 
@@ -667,6 +697,9 @@ struct L14EndNote: View {
     }
 }
 
+/// `.field` after the Revolut pass (proto.css #12): the label floats inside the field at 18/10 in 12pt ink3,
+/// the input sits under it (30pt top, 12pt bottom, 62pt tall, radius 22), focus lifts the fill to
+/// `--strong`, and an error tints the fill red. The hint row sits 8pt under the field.
 struct L14FieldBlock: View {
     let title: String
     let required: Bool
@@ -680,46 +713,66 @@ struct L14FieldBlock: View {
 
     /// Sheet content is already inset. The page field supplies its own 16pt margin.
     var inset = true
+    @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            (Text(title).foregroundStyle(CheinColor.textTertiary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
-                .font(.chein(.footnote, weight: .medium))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.xs)
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
             field
             if !hint.isEmpty || !counter.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                     Text(hint)
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentTransition(.opacity)
                     if !counter.isEmpty {
                         Text(counter)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .font(.chein(.caption))
+                            .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textTertiary)
+                            .monospacedDigit()
                             .fixedSize(horizontal: true, vertical: true)
+                            .contentTransition(.numericText())
                     }
                 }
-                .padding(.horizontal, CheinRadius.xs)
+                .padding(.horizontal, CheinRadius.xs - 2)
             }
         }
         .padding(.horizontal, inset ? CheinSpace.side : 0)
         .padding(.top, CheinSpace.side)
+        .animation(CheinMotion.glass, value: bad)
+        .animation(CheinMotion.glass, value: focused)
+    }
+
+    private var fill: Color {
+        if bad { return CheinColor.destructive.opacity(0.2) }
+        return focused ? CheinColor.secondaryFill : CheinColor.surface
     }
 
     private var field: some View {
-        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(CheinColor.textTertiary))
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textPrimary)
-            .tint(CheinColor.textPrimary)
-            .l14Capital(capital)
-            .autocorrectionDisabled()
-            .disabled(locked)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
-            .background(bad ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+            (Text(title).foregroundStyle(CheinColor.textTertiary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
+                .font(.chein(.caption, weight: .medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            TextField("", text: text, prompt: Text(placeholder).foregroundStyle(CheinColor.textTertiary))
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .tint(CheinColor.textPrimary)
+                .l14Capital(capital)
+                .autocorrectionDisabled()
+                .focused($focused)
+                .disabled(locked)
+                .accessibilityLabel(Text(title))
+        }
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.top, CheinRadius.xs + 2)
+        .padding(.bottom, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .background(fill, in: CheinRadius.continuous(CheinRadius.card))
+        .contentShape(CheinRadius.continuous(CheinRadius.card))
+        .onTapGesture { if !locked { focused = true } }
+        .opacity(locked ? 0.6 : 1)
     }
 }
 
