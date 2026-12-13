@@ -26,7 +26,7 @@ final class L06PeopleBook {
 
     private init() {
         blocked = [
-            L06PeopleBlocked(id: "spam", name: CheinCopy(zh: "刷屏的小号", en: "Spam accounts"), detail: CheinCopy(zh: "12月3日 · 来自 #闲聊", en: "Dec 3 · from #chat"), letter: "刷", tint: CheinColor.destructive),
+            L06PeopleBlocked(id: "spam", name: CheinCopy(zh: "刷屏的小号", en: "Spam accounts"), detail: CheinCopy(zh: "12月3日 · 来自 #闲聊", en: "Dec 3 · from #chat"), letter: "刷", tint: CheinColor.sealInk),
             L06PeopleBlocked(id: "scalper", name: CheinCopy(zh: "路线黄牛", en: "Route scalper"), detail: CheinCopy(zh: "11月20日 · 来自私信", en: "Nov 20 · from a direct message"), letter: "路", tint: CheinColor.accent)
         ]
     }
@@ -93,14 +93,15 @@ struct L06PeopleAvatar: View {
 
 // MARK: - Grouped list (proto .group / .cell / .group-title / .group-foot)
 
+/// `.group-title` after the 12-12 spacing pass: 600 15 pt grey, 30 pt above, 20 pt side, 12 pt below.
 @MainActor
 struct L06PeopleGroupTitle: View {
     let copy: CheinCopy
     var body: some View {
-        L06Label(copy, style: .footnote, color: CheinColor.textSecondary)
-            .padding(.horizontal, CheinSpace.side * 2)
-            .padding(.top, CheinRadius.card)
-            .padding(.bottom, CheinRadius.xs)
+        L06Label(copy, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            .padding(.top, CheinSpace.sectionTop)
+            .padding(.bottom, CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }
@@ -112,7 +113,6 @@ struct L06PeopleFoot: View {
     var body: some View {
         L06Label(copy, style: .footnote, color: CheinColor.textSecondary)
             .padding(.horizontal, CheinSpace.side * 2)
-            .padding(.top, -CheinRadius.xs)
             .padding(.bottom, CheinSpace.cardGap)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -122,8 +122,9 @@ struct L06PeopleFoot: View {
 struct L06PeopleGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
+        // `.group{padding:6px 0;border-radius:22px;margin:0 16px 16px}`
         VStack(spacing: 0) { content() }
-            .padding(.vertical, CheinRadius.xs / 2)
+            .padding(.vertical, CheinRadius.xs - 2)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
@@ -131,17 +132,24 @@ struct L06PeopleGroup<Content: View>: View {
     }
 }
 
-/// Hairline between cells. Inset matches `.cell+.cell::before` (16 pt, 58 pt after an icon tile).
+/// Divider slot between cells. The 12-12 spacing pass hides `.cell+.cell::before` (opacity 0): Revolut cards have no
+/// hairlines, rows are separated by their 62 pt height alone, so this keeps the call sites and draws nothing.
 @MainActor
 struct L06PeopleHairline: View {
     var inset: CGFloat = CheinSpace.side
     var body: some View {
-        Rectangle()
-            .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(height: 0.5)
-            .padding(.leading, inset)
+        Color.clear
+            .frame(height: 0)
             .accessibilityHidden(true)
     }
+}
+
+/// `.cell{padding:12px 18px;gap:16px}` after the spacing pass.
+fileprivate enum L06PeopleCellMetrics {
+    static let side: CGFloat = CheinSpace.side + 2
+    static let gap: CGFloat = CheinRadius.m
+    /// `.cell .ic` 40 pt, radius 22 (a disc), white 8 %.
+    static let icon: CGFloat = CheinRadius.l + CheinRadius.s
 }
 
 /// One `ui.cell`: optional icon tile, title, subtitle, value, chevron (default whenever it is tappable).
@@ -156,25 +164,25 @@ struct L06PeopleCell: View {
     var separator = false
     var action: (() -> Void)?
 
-    static var iconInset: CGFloat { CheinSpace.side + CheinSpace.sectionTop + CheinRadius.s }
+    static var iconInset: CGFloat { L06PeopleCellMetrics.side + L06PeopleCellMetrics.icon + L06PeopleCellMetrics.gap }
 
     var body: some View {
         VStack(spacing: 0) {
             if separator { L06PeopleHairline(inset: icon == nil ? CheinSpace.side : L06PeopleCell.iconInset) }
             Button(action: { action?() }) {
-                HStack(spacing: CheinRadius.s) {
+                HStack(spacing: L06PeopleCellMetrics.gap) {
                     if let icon {
                         Image(systemName: icon)
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                            .frame(width: L06PeopleCellMetrics.icon, height: L06PeopleCellMetrics.icon)
+                            .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
                             .accessibilityHidden(true)
                     }
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         L06Label(title, weight: .medium, color: destructive ? CheinColor.destructive : CheinColor.textPrimary)
                         if let subtitle {
-                            L06Label(subtitle, style: .footnote, color: CheinColor.textSecondary)
+                            L06Label(subtitle, style: .subhead, color: CheinColor.textSecondary)
                         }
                     }
                     Spacer(minLength: CheinRadius.xs)
@@ -188,7 +196,7 @@ struct L06PeopleCell: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, L06PeopleCellMetrics.side)
                 .padding(.vertical, CheinRadius.s)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
@@ -222,16 +230,16 @@ struct L06PeopleToggleCell: View {
         VStack(spacing: 0) {
             if separator { L06PeopleHairline() }
             Toggle(isOn: Binding(get: { isOn }, set: { isOn = $0; onChange($0) })) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     L06Label(title, weight: .medium)
                     if let subtitle {
-                        L06Label(subtitle, style: .footnote, color: CheinColor.textSecondary)
+                        L06Label(subtitle, style: .subhead, color: CheinColor.textSecondary)
                     }
                 }
             }
             .tint(CheinColor.success)
             .disabled(disabled)
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, L06PeopleCellMetrics.side)
             .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         }
@@ -252,11 +260,11 @@ struct L06PeopleRadioCell: View {
         VStack(spacing: 0) {
             if separator { L06PeopleHairline() }
             Button(action: action) {
-                HStack(spacing: CheinRadius.s) {
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                HStack(spacing: L06PeopleCellMetrics.gap) {
+                    VStack(alignment: .leading, spacing: 3) {
                         L06Label(title, weight: subtitle == nil ? .medium : .semibold)
                         if let subtitle {
-                            L06Label(subtitle, style: .footnote, color: CheinColor.textSecondary)
+                            L06Label(subtitle, style: .subhead, color: CheinColor.textSecondary)
                         }
                     }
                     Spacer(minLength: CheinRadius.xs)
@@ -274,7 +282,7 @@ struct L06PeopleRadioCell: View {
                     .animation(CheinMotion.pop, value: selected)
                     .accessibilityHidden(true)
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, L06PeopleCellMetrics.side)
                 .padding(.vertical, CheinRadius.s)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
@@ -298,7 +306,8 @@ struct L06PeopleEmpty: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
+        // `.state-box` after the spacing pass: margin 28 16, padding 32 22, gap 14, radius 22.
+        VStack(spacing: CheinRadius.s + 2) {
             Image(systemName: icon)
                 .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -320,12 +329,12 @@ struct L06PeopleEmpty: View {
                 .padding(.top, CheinRadius.xs)
             }
         }
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs)
+        .padding(.horizontal, CheinRadius.card)
+        .padding(.vertical, CheinSpace.sectionTop + 2)
         .frame(maxWidth: .infinity)
         .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textTertiary.opacity(0.35), lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs)
-        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs + 2)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.l)
         .accessibilityElement(children: .combine)
     }
 }
