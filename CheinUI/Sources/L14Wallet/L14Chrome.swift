@@ -168,12 +168,13 @@ struct L14StateBox: View {
     var busy = false
 
     var body: some View {
-        let stack = VStack(spacing: framed ? CheinRadius.m : CheinSpace.side) {
+        let stack = VStack(spacing: framed ? CheinRadius.s - 2 : CheinSpace.side) {
             Image(systemName: system)
                 .font(.chein(.title2, weight: .semibold))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(CheinColor.textSecondary)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .frame(minWidth: framed ? CheinSpace.fieldHeight - 2 : CheinHit.minimum, minHeight: framed ? CheinSpace.fieldHeight - 2 : CheinHit.minimum)
+                .accessibilityHidden(true)
                 .background {
                     if framed {
                         Circle().fill(CheinColor.secondaryFill)
@@ -202,14 +203,20 @@ struct L14StateBox: View {
                 CheinButton(secondaryTitle, kind: .secondary, action: secondaryAction)
             }
         }
-        .padding(framed ? CheinRadius.card : CheinSpace.side)
+        .padding(.horizontal, framed ? CheinSpace.titleToContent - 4 : CheinSpace.side)
+        .padding(.vertical, framed ? CheinSpace.sectionTop + 6 : CheinSpace.side)
         .frame(maxWidth: .infinity)
 
         if framed {
+            // `.state-box`: hairline outline, no fill, 40pt above and below, 24pt in from the sides.
             stack
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinSpace.sectionTop)
+                .overlay {
+                    CheinRadius.continuous(CheinRadius.card)
+                        .stroke(CheinColor.secondaryFill, lineWidth: 0.5)
+                }
+                .padding(.horizontal, CheinSpace.titleToContent)
+                .padding(.vertical, CheinSpace.sectionTop + CheinRadius.s - 2)
+                .l14Arrive()
         } else {
             stack
         }

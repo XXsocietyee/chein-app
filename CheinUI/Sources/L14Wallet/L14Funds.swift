@@ -55,10 +55,11 @@ struct L14PointsHistory: View {
     private var ledger: some View {
         let groups = session.pointGroups()
         return VStack(alignment: .leading, spacing: 0) {
-            L14FundsSegment(
+            L14Choice(
                 titles: [L14Copy.all, L14Copy.earned, L14Copy.used].map { session.t($0) },
                 selected: session.pointFilter
             ) { session.pointFilter = $0 }
+            .padding(.horizontal, CheinSpace.side)
             if groups.isEmpty {
                 L14StateBox(system: "yensign.circle", title: filterEmptyTitle, detail: nil, framed: true)
                     .padding(.top, CheinSpace.side)
@@ -596,43 +597,6 @@ private struct L14FundsListSkeleton: View {
         .modifier(L14FundsShimmer())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
-    }
-}
-
-private struct L14FundsSegment: View {
-    let titles: [String]
-    let selected: Int
-    let onSelect: (Int) -> Void
-    @State private var taps = 0
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { index in
-                let on = selected == index
-                Button {
-                    taps += 1
-                    onSelect(index)
-                } label: {
-                    Text(titles[index])
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
-                        .l14Wrap(.center)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .padding(.horizontal, CheinRadius.xs)
-                        .background {
-                            if on {
-                                Capsule().fill(CheinColor.primaryFill)
-                            }
-                        }
-                }
-                .buttonStyle(L14Press())
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .background(CheinColor.surface, in: Capsule())
-        .padding(.horizontal, CheinSpace.side)
-        .animation(CheinMotion.glass, value: selected)
-        .cheinHaptic(.selection, trigger: taps)
     }
 }
 
