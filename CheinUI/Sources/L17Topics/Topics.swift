@@ -162,12 +162,18 @@ struct L17TopicDetail: View {
     @State private var pulse = false
     @State private var railIn = false
 
+    @State private var topicID: String
+
     init(session: Binding<L17Session>) {
         _session = session
         _tab = State(initialValue: session.wrappedValue.pageState == "route" ? 2 : 0)
+        let handed = L17Handoff.topicID
+        L17Handoff.topicID = nil
+        _topicID = State(initialValue: handed ?? "t1")
     }
 
-    private var topic: L17Topic { L17Data.topic("t1") }
+    /// topic.js `topicOf(params)`: the tapped topic, else t1.
+    private var topic: L17Topic { L17Data.topic(topicID) }
     private var state: String { session.pageState }
     private var blocked: Bool { state == "sold-out" || state == "ended" }
     private var applied: Bool { state == "applied" }
@@ -2719,7 +2725,10 @@ struct L17TopicTickets: View {
                         L17Text(L17Copy("一条步行路线 · \(topic.city.zh)", "A walking route · \(topic.city.en)"), style: .caption, color: CheinColor.textTertiary)
                     }
                     Spacer(minLength: L17Metric.tight)
-                    Button(action: { session.go(CheinLink.to("topic-detail")) }) {
+                    Button(action: {
+                        L17Handoff.topicID = topic.id
+                        session.go(CheinLink.to("topic-detail"), params: ["id": topic.id])
+                    }) {
                         L17Text(L17Copy("选择", "Select"), style: .subhead, weight: .bold, color: CheinColor.primaryText)
                             .padding(.horizontal, CheinSpace.titleToContent + 4)
                             .frame(minHeight: CheinHit.minimum + 2)

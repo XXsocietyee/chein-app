@@ -30,6 +30,8 @@ enum L17Handoff {
     static var docID = "d1"
     /// Set by an earnings-source tap. Income detail reads it once, because the page link cannot carry state.
     static var incomeFilter: Int?
+    /// Set by a topic-tickets 选择 tap (proto push topic-detail { id }); topic-detail reads it once.
+    static var topicID: String?
 }
 
 struct L17MenuItem: Identifiable, Equatable {
