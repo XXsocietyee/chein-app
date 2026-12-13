@@ -140,6 +140,8 @@ struct L03Map: View {
     var teams: [L03Team] = []
     var clusters: [L03Cluster] = []
     var viewport = L03Viewport.full
+    /// Live drifting mist instead of the dotted district fog (prototype zz-mist.js on roam-session / roam-map).
+    var mist = false
     /// The POI the walker just reached: its pin pulses until checked in (prototype `.pin.arrive`).
     var arriving: String? = nil
     var onPin: (L03POI) -> Void = { _ in }
@@ -171,6 +173,9 @@ struct L03Map: View {
                             .animation(CheinMotion.glass, value: on)
                             .allowsHitTesting(false)
                     }
+                }
+                if mist, showFog {
+                    L03MistLayer(holes: mistHoles(fit), radius: 46)
                 }
                 if clusters.isEmpty, showPins {
                     ForEach(pins) { poi in
@@ -238,6 +243,40 @@ struct L03Map: View {
         }
         .background(L03MapInk.street)
         .clipped()
+    }
+
+    /// Prototype `roamMap()` seed: five points around each lit district, the walked route every 2 %, and the dot.
+    private func mistHoles(_ fit: L03MapFit) -> [CGPoint] {
+        var out: [CGPoint] = []
+        for district in L03Data.districts where lit.contains(district.id) {
+            let quad = L03Geo.quad(district.id).map { fit.world($0) }
+            guard !quad.isEmpty else { continue }
+            let xs = quad.map(\.x)
+            let ys = quad.map(\.y)
+            let bw: CGFloat = (xs.max() ?? 0) - (xs.min() ?? 0)
+            let bh: CGFloat = (ys.max() ?? 0) - (ys.min() ?? 0)
+            let c = fit.world(L03Geo.centre(district.id))
+            for a in 0..<5 {
+                let ang = Double(a) * 1.3
+                out.append(CGPoint(x: c.x + CGFloat(cos(ang)) * bw * 0.25, y: c.y + CGFloat(sin(ang)) * bh * 0.25))
+            }
+        }
+        if showRoute {
+            let pts = L03Data.liveRoute
+            let walked = max(0, min(1, routeProgress))
+            var f = 0.0
+            while f <= walked, pts.count > 1 {
+                let scaled = f * Double(pts.count - 1)
+                let i = min(pts.count - 2, Int(scaled))
+                let local = scaled - Double(i)
+                let a = pts[i]
+                let b = pts[i + 1]
+                out.append(fit.unit(a.0 + (b.0 - a.0) * local, a.1 + (b.1 - a.1) * local))
+                f += 0.02
+            }
+        }
+        if let dot { out.append(fit.unit(dot.0, dot.1)) }
+        return out
     }
 
     private func clusterLabel(_ cluster: L03Cluster) -> String {
@@ -324,7 +363,7 @@ struct L03Map: View {
                 fogPath.addPath(path)
             }
         }
-        if showFog, !fogPath.isEmpty {
+        if showFog, !mist, !fogPath.isEmpty {
             context.drawLayer { layer in
                 layer.opacity = 0.92
                 layer.fill(fogPath, with: .color(L03MapInk.fog))
@@ -1111,5 +1150,162 @@ struct L03ArrivePulse: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// Prototype `noiseTex()` (zz-mist.js): 96×192 fbm value noise, cool blue-grey, alpha 150…245.
+enum L03MistNoise {
+    nonisolated(unsafe) static let image: CGImage? = {
+        let w = 96
+        let h = 192
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        func rnd(_ x: Double, _ y: Double, _ s: Double) -> Double {
+            let n = sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453
+            return n - n.rounded(.down)
+        }
+        func vn(_ x: Double, _ y: Double, _ s: Double) -> Double {
+            let xi = x.rounded(.down)
+            let yi = y.rounded(.down)
+            let xf = x - xi
+            let yf = y - yi
+            let u = xf * xf * (3 - 2 * xf)
+            let v = yf * yf * (3 - 2 * yf)
+            let a = rnd(xi, yi, s)
+            let b = rnd(xi + 1, yi, s)
+            let c = rnd(xi, yi + 1, s)
+            let d = rnd(xi + 1, yi + 1, s)
+            return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+        }
+        for y in 0..<h {
+            for x in 0..<w {
+                var f = 0.0
+                var amp = 0.55
+                var fr = 1.0 / 22.0
+                for o in 0..<4 {
+                    f += amp * vn(Double(x) * fr, Double(y) * fr, Double(o))
+                    amp *= 0.5
+                    fr *= 2.1
+                }
+                let v = max(0, min(1, (f - 0.25) * 1.6))
+                let alpha = (150 + v * 95) / 255
+                let i = (y * w + x) * 4
+                bytes[i] = UInt8(min(255, (150 + v * 70) * alpha))
+                bytes[i + 1] = UInt8(min(255, (158 + v * 70) * alpha))
+                bytes[i + 2] = UInt8(min(255, (176 + v * 66) * alpha))
+                bytes[i + 3] = UInt8(min(255, alpha * 255))
+            }
+        }
+        let space = CGColorSpaceCreateDeviceRGB()
+        let made: CGImage? = bytes.withUnsafeMutableBytes { raw -> CGImage? in
+            guard let ctx = CGContext(
+                data: raw.baseAddress,
+                width: w,
+                height: h,
+                bitsPerComponent: 8,
+                bytesPerRow: w * 4,
+                space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return nil }
+            return ctx.makeImage()
+        }
+        return made
+    }()
+}
+
+/// The drifting mist over the live map (prototype `P.mist`): dark wash, two noise layers sliding sideways,
+/// soft holes where the walker has been.
+struct L03MistLayer: View {
+    /// Points already cleared, in view coordinates.
+    var holes: [CGPoint]
+    var radius: CGFloat = 46
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let t: Double = reduceMotion ? 0 : timeline.date.timeIntervalSince(start)
+                draw(context: &context, size: size, t: t)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(context: inout GraphicsContext, size: CGSize, t: Double) {
+        let w = size.width
+        let h = size.height
+        let holes = self.holes
+        let radius = self.radius
+        context.drawLayer { layer in
+            layer.fill(Path(CGRect(origin: .zero, size: size)), with: .color(L03MapInk.rgb(18, 20, 28, 0.55)))
+            if let cg = L03MistNoise.image {
+                let tex = Image(decorative: cg, scale: 1)
+                let dx: CGFloat = CGFloat((t * 6).truncatingRemainder(dividingBy: Double(max(w, 1))))
+                let dy: CGFloat = CGFloat(sin(t * 0.2) * 12)
+                layer.opacity = 0.85
+                layer.draw(tex, in: CGRect(x: -dx, y: dy - 20, width: w * 1.6, height: h * 1.1))
+                layer.draw(tex, in: CGRect(x: w * 1.6 - dx, y: dy - 20, width: w * 1.6, height: h * 1.1))
+                layer.opacity = 0.5
+                layer.draw(tex, in: CGRect(x: dx * 0.6 - w * 0.4, y: -dy, width: w * 1.4, height: h * 1.05))
+                layer.opacity = 1
+            }
+            layer.blendMode = .destinationOut
+            for (index, p) in holes.enumerated() {
+                let rad: CGFloat = radius * (0.85 + 0.3 * CGFloat((index * 37) % 10) / 10)
+                let stops: [Gradient.Stop] = [
+                    .init(color: CheinColor.primaryText.opacity(0.95), location: 0),
+                    .init(color: CheinColor.primaryText.opacity(0.6), location: 0.6),
+                    .init(color: CheinColor.primaryText.opacity(0), location: 1)
+                ]
+                let rect = CGRect(x: p.x - rad, y: p.y - rad, width: rad * 2, height: rad * 2)
+                layer.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(stops: stops), center: p, startRadius: rad * 0.25, endRadius: rad))
+            }
+        }
+    }
+}
+
+/// "城市点亮" progress ring (prototype `.gp-mist-ring`): 76 pt dark glass disc, teal arc.
+struct L03MistRing: View {
+    var pct: Double
+    @Environment(\.cheinLang) private var lang
+    @State private var tick = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(CheinColor.primaryFill.opacity(0.16), lineWidth: 4)
+                .padding(4 + 2)
+            Circle()
+                .trim(from: 0, to: min(1, pct / 100))
+                .stroke(L03MapInk.rgb(127, 212, 198), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .padding(4 + 2)
+            VStack(spacing: 1) {
+                Text(String(format: "%.1f%%", pct))
+                    .font(.chein(.footnote, weight: .heavy).width(.condensed))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text(lang == .en ? "City lit" : "城市点亮")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .frame(width: 76, height: 76)
+        .background(L03MapInk.rgb(16, 16, 20, 0.62), in: Circle())
+        .background(.ultraThinMaterial, in: Circle())
+        .shadow(color: CheinColor.primaryText.opacity(0.35), radius: 12, y: 8)
+        .scaleEffect(tick ? 1.08 : 1)
+        .onChange(of: Int(pct)) { _, _ in
+            withAnimation(CheinMotion.pop) { tick = true }
+            Task {
+                try? await Task.sleep(for: .milliseconds(220))
+                withAnimation(CheinMotion.pop) { tick = false }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(lang == .en ? String(format: "City lit %.1f%%", pct) : String(format: "城市点亮 %.1f%%", pct))
     }
 }

@@ -425,6 +425,7 @@ struct L03Root: View {
         }
         .background(CheinColor.ground.ignoresSafeArea())
         .overlay(alignment: .bottom) { notice }
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.notice)
         .overlay { dialogLayer }
         .overlay { menuLayer }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.dialog?.id)
@@ -470,17 +471,19 @@ struct L03Root: View {
 
     @ViewBuilder private var notice: some View {
         if let notice = chrome.notice {
+            // Prototype `.toast`: black capsule, min 124 × 40, 20 pt sides, rising to 168 pt above the bottom edge.
             Text(notice)
-                .font(.chein(.subhead, weight: .semibold))
+                .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, 20)
                 .padding(.vertical, L03Measure.tight)
-                .frame(maxWidth: .infinity)
-                .background(CheinColor.surface, in: Capsule())
+                .frame(minWidth: 124, minHeight: 40)
+                .background(CheinColor.primaryText, in: Capsule())
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, 134)
+                .transition(.offset(y: 240).combined(with: .opacity))
                 .accessibilityAddTraits(.isStaticText)
         }
     }
@@ -1140,5 +1143,47 @@ struct L03SpotSheet: View {
         if checked { return L03Text.stampIn.text(lang) }
         if arrived { return L03Text.arrivedHere.text(lang) }
         return L03Text.about.text(lang) + "\(meters)" + L03Text.metersUnit.text(lang)
+    }
+}
+
+/// Left-aligned wrapping row (prototype `display:flex;flex-wrap:wrap;gap:8px`).
+struct L03FlowRow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var line: CGFloat = 0
+        var widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                y += line + spacing
+                x = 0
+                line = 0
+            }
+            x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x: CGFloat = bounds.minX
+        var y: CGFloat = bounds.minY
+        var line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                y += line + spacing
+                x = bounds.minX
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
     }
 }
