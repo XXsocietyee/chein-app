@@ -66,10 +66,23 @@ struct L19GameShell: View {
             #else
             missing
             #endif
+            edgeStrip
             gameBack
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
+    }
+
+    /// The prototype's velocity swipe-back works over the game iframe. WKWebView swallows touches before SwiftUI sees
+    /// them, so a 24 pt leading strip (the stage's edge-swipe start zone) stays SwiftUI-hit-testable above the web view;
+    /// touches there drive L19Stage's edge swipe, everywhere else reaches the game.
+    private var edgeStrip: some View {
+        Color.clear
+            .frame(width: CheinSpace.titleToContent)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 
     private var gameBack: some View {
