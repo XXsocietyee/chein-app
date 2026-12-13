@@ -38,7 +38,8 @@ struct AddressListScreen: View {
         }
         .task(id: phase) {
             guard phase == "refreshing" || phase == "retrying" else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            // proto address-list bind: 正在更新 clears after 1.2 s.
+            try? await Task.sleep(for: .seconds(1.2))
             if phase == "refreshing" || phase == "retrying" { phase = "normal" }
         }
         .modifier(LaneChrome())
@@ -79,11 +80,16 @@ struct AddressListScreen: View {
                 detail: C("添加后，报名时一键填入", "Once added, fill it in with one tap when signing up")
             )
         } else if phase == "normal" || phase == "refreshing" {
-            AccountGroup {
+            AccountGroup(rise: 0) {
                 ForEach(hub.addresses) { person in
                     row(person)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .move(edge: .top)),
+                            removal: .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                        ))
                 }
             }
+            .animation(CheinMotion.push, value: hub.addresses)
             AccountFoot(text: C("报名活动时可直接选择，手机号仅用于活动联系", "Choose one when signing up. Phone number is only used for event contact"))
         }
     }
@@ -229,7 +235,7 @@ struct AddressEditScreen: View {
                         limit: 11,
                         phone: true
                     )
-                    AccountGroup {
+                    AccountGroup(rise: 1) {
                         AccountRow(
                             title: C("使用本机号码", "Use this device's number"),
                             subtitle: C("138****8001", "138****8001"),
@@ -278,7 +284,7 @@ struct AddressEditScreen: View {
         .onAppear(perform: seed)
         .task(id: phase) {
             if phase == "submitting", state == "submitting" {
-                try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+                try? await Task.sleep(for: .seconds(1.2))
                 if phase == "submitting" { phase = "success" }
             } else if phase == "reloading" {
                 try? await Task.sleep(for: .seconds(AccountMetrics.settle))
@@ -287,7 +293,8 @@ struct AddressEditScreen: View {
         }
         .task(id: saving) {
             guard saving else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            // proto saveAddr: M.busy(900) on the save pill, then the page pops.
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard saving else { return }
             commitSave()
         }

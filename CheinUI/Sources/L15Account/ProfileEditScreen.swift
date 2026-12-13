@@ -50,14 +50,24 @@ struct ProfileEditScreen: View {
                         form
                     }
                 }
-                AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more)))
+                AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more)), hero: true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if showsSave {
                 CheinButton(
                     hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
                     enabled: phase != "submitting"
-                ) { phase = "submitting" }
+                ) {
+                    withAnimation(CheinMotion.glass) { phase = "submitting" }
+                }
+                .overlay(alignment: .trailing) {
+                    if phase == "submitting" {
+                        ProgressView()
+                            .tint(CheinColor.primaryText)
+                            .padding(.trailing, CheinSpace.titleToContent)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
                 .background(alignment: .top) {
@@ -75,7 +85,8 @@ struct ProfileEditScreen: View {
             guard phase == "submitting" else { return }
             try? await Task.sleep(for: .seconds(AccountMetrics.settle))
             guard phase == "submitting" else { return }
-            phase = "success"
+            withAnimation(CheinMotion.pop) { phase = "success" }
+            hub.pulse(.success)
         }
         .task(id: hub.profile.uploading) {
             guard hub.profile.uploading else { return }
@@ -88,7 +99,12 @@ struct ProfileEditScreen: View {
         .onAppear {
             guard !prepared else { return }
             prepared = true
-            if state == "editing" { intro() }
+            guard state == "editing" else { return }
+            // proto bind: the 个人介绍 sheet rises 480 ms after the page lands.
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.48))
+                if hub.sheet == nil, hub.stack.last?.pageID ?? "profile-edit" == "profile-edit" { intro() }
+            }
         }
     }
 
@@ -113,7 +129,7 @@ struct ProfileEditScreen: View {
                     phase = "submitting"
                 }
             }
-            AccountGroup {
+            AccountGroup(rise: 0) {
                 ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: nameSheet)
                 ProfileLine(
                     title: C("个人介绍", "Bio"),
@@ -123,16 +139,18 @@ struct ProfileEditScreen: View {
                     action: intro
                 )
             }
-            AccountGroup {
+            AccountGroup(rise: 1) {
                 ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, action: phoneSheet)
             }
-            AccountGroup {
+            AccountGroup(rise: 2) {
                 ProfileLine(title: C("探索作品", "Showcase"), marks: min(shown.pics.count, 3), trailing: shown.pics.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.pics.isEmpty, action: picsSheet)
                 ProfileLine(title: C("联系二维码", "Contact QR code"), marks: shown.wechat ? 1 : 0, trailing: shown.wechat ? nil : C("未填写", "Not set"), trailingEmpty: !shown.wechat, action: wechatSheet)
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
         }
         .padding(.bottom, CheinSpace.sectionTop)
+        .animation(CheinMotion.pop, value: phase)
+        .animation(CheinMotion.pop, value: hub.profile.avatarReview)
     }
 
     private var hero: some View {
@@ -175,24 +193,32 @@ struct ProfileEditScreen: View {
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .modifier(AccountHeroTitle(title: displayName))
+                        .contentTransition(.opacity)
+                        .animation(CheinMotion.glass, value: hub.text(displayName))
                     if hub.profile.avatarReview {
                         Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinColor.warning)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, CheinSpace.side)
                     }
+                    // zz-opt: 更换背景 is a full-width 44 pt row with 12 pt corners.
                     Button(action: backgroundSheet) {
                         Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.textSecondary)
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
                             .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(AccountPressStyle())
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, AccountMetrics.hair)
                 }
                 .offset(y: CheinSpace.sectionTop)
             }
@@ -340,6 +366,8 @@ private struct NameSheet: View {
     @State private var text = ""
     @State private var seeded = false
     @State private var batch = 0
+    @State private var saving = false
+    @State private var more = false
 
     private var trimmed: String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -355,7 +383,7 @@ private struct NameSheet: View {
     }
 
     private var suggestions: [String] {
-        guard taken else { return [] }
+        guard taken || more else { return [] }
         let pool = AccountSample.suggestions(for: text)
         guard !pool.isEmpty else { return [] }
         let start = batch % pool.count
@@ -380,10 +408,26 @@ private struct NameSheet: View {
                 isComplete: issue == nil && trimmed.count >= 2,
                 missing: hub.text(issue ?? C("昵称至少 2 个字", "Nickname must be at least 2 characters"))
             ) {
+                guard !saving else { return }
                 let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                hub.profile.name = value
-                hub.dismissOverlays()
-                hub.say(C("昵称已更新", "Nickname updated"))
+                saving = true
+                // proto M.busy(700): the check spins, then the sheet closes and the row updates.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.7))
+                    saving = false
+                    hub.profile.name = value
+                    hub.dismissOverlays()
+                    hub.say(C("昵称已更新", "Nickname updated"))
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if saving {
+                    ProgressView()
+                        .tint(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .padding(.trailing, CheinSpace.side)
+                }
             }
             TextField(hub.text(C("请输入昵称", "Enter a nickname")), text: $text)
                 .font(.chein(.body))
@@ -404,7 +448,9 @@ private struct NameSheet: View {
                         .foregroundStyle(CheinColor.textSecondary)
                     Spacer()
                     Button {
-                        batch += 1
+                        more = true
+                        withAnimation(CheinMotion.pop) { batch += 1 }
+                        hub.pulse(.selection)
                     } label: {
                         Text(hub.text(C("换一批", "Shuffle")))
                             .font(.chein(.footnote, weight: .semibold))
@@ -416,7 +462,9 @@ private struct NameSheet: View {
                 .padding(.horizontal, CheinSpace.side)
                 FlowChips(titles: suggestions) { pick in
                     text = pick
+                    hub.pulse(.selection)
                 }
+                .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
             Spacer(minLength: 0)
         }
