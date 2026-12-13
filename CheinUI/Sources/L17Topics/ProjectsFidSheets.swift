@@ -245,7 +245,7 @@ struct L17AppealBody: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: tile), spacing: L17Metric.tight, alignment: .leading)], alignment: .leading, spacing: L17Metric.tight) {
                 ForEach(Array(photos.enumerated()), id: \.element) { index, photo in
                     Button(action: { remove(photo) }) {
-                        L17Mark(symbol: symbols[photo % symbols.count])
+                        L17Mark(symbol: symbols[photo % symbols.count], picture: L17Pic.photoPool[photo % L17Pic.photoPool.count])
                             .frame(width: tile, height: tile)
                             .overlay(alignment: .topTrailing) {
                                 L17Icon(name: "xmark", style: .caption, color: CheinColor.textPrimary)

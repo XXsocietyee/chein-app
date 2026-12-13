@@ -132,7 +132,9 @@ struct L17TemplateShelf: View {
             withAnimation(reduceMotion ? nil : CheinMotion.pop) { session.shelfTab = value }
         }) {
             HStack(spacing: L17Metric.tight / 2) {
-                L17Icon(name: symbol, style: .footnote, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+                // roots.js `P.tplTabIcons` (colour SVG); the SF symbol stands in when it cannot be decoded.
+                L17PicIcon(symbol: symbol, picture: value == 0 ? "core/tpl-tab-topic.svg" : "core/tpl-tab-game.svg", style: .footnote, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .frame(width: CheinSpace.titleToContent - 6, height: CheinSpace.titleToContent - 6)
                 L17Text(title, style: .footnote, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
             }
             .padding(.horizontal, L17Metric.stack + 2)
@@ -213,7 +215,7 @@ struct L17TemplateShelf: View {
     private func featuredTopic(_ theme: L17Theme) -> some View {
         Button(action: { openTheme(theme) }) {
             ZStack(alignment: .bottomLeading) {
-                L17Mark(symbol: theme.symbol)
+                L17Mark(symbol: theme.symbol, picture: theme.cover)
                 LinearGradient(colors: [.clear, CheinColor.ground.opacity(0.78)], startPoint: .top, endPoint: .bottom)
                     .frame(height: L17Metric.cover + CheinSpace.titleToContent + L17Metric.stack)
                     .frame(maxHeight: .infinity, alignment: .bottom)
@@ -263,7 +265,7 @@ struct L17TemplateShelf: View {
     private func themeRow(_ theme: L17Theme, last: Bool) -> some View {
         Button(action: { openTheme(theme) }) {
             HStack(spacing: L17Metric.stack + 1) {
-                L17Mark(symbol: theme.symbol)
+                L17Mark(symbol: theme.symbol, picture: theme.cover)
                     .frame(width: L17Metric.cover + CheinSpace.titleToContent, height: CheinSpace.rowHeight + L17Metric.tight)
                 VStack(alignment: .leading, spacing: 2) {
                     L17Text(theme.title, style: .subhead, weight: .semibold)
@@ -301,11 +303,11 @@ struct L17TemplateShelf: View {
         let items = themes(for: session.topicFilter)
         let tag = L17ShelfCatalog.topic(session.topicFilter)
         return VStack(alignment: .leading, spacing: 0) {
-            filterHeader(tag, count: L17Copy("\(items.count) 个主题", "\(items.count) themes"))
+            filterHeader(tag, count: L17Copy("\(items.count) 个主题", "\(items.count) themes"), game: false)
             ForEach(Array(items.enumerated()), id: \.element.id) { offset, theme in
                 Button(action: { openTheme(theme) }) {
                     VStack(alignment: .leading, spacing: 0) {
-                        L17Mark(symbol: theme.symbol)
+                        L17Mark(symbol: theme.symbol, picture: theme.cover)
                             .frame(maxWidth: .infinity)
                             .frame(height: L17Metric.hero - CheinSpace.sectionTop - L17Metric.stack)
                             .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -342,7 +344,7 @@ struct L17TemplateShelf: View {
                     ForEach(Array(items.prefix(8))) { theme in
                         Button(action: { openTheme(theme) }) {
                             VStack(alignment: .leading, spacing: 2) {
-                                L17Mark(symbol: theme.symbol)
+                                L17Mark(symbol: theme.symbol, picture: theme.cover)
                                     .frame(width: L17Metric.hero - CheinSpace.titleToContent + 3, height: CheinSpace.rowHeight * 2 + 3)
                                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                                     .padding(.bottom, L17Metric.tight - 2)
@@ -403,12 +405,12 @@ struct L17TemplateShelf: View {
         let items = games(for: session.gameFilter)
         let tag = L17ShelfCatalog.game(session.gameFilter)
         return VStack(alignment: .leading, spacing: 0) {
-            filterHeader(tag, count: L17Copy("\(items.count) 个玩法", "\(items.count) games"))
+            filterHeader(tag, count: L17Copy("\(items.count) 个玩法", "\(items.count) games"), game: true)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: L17Metric.stack + 1), GridItem(.flexible(), spacing: L17Metric.stack + 1)], alignment: .leading, spacing: L17Metric.inset + 3) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { offset, game in
                     Button(action: { openGame(game) }) {
                         VStack(alignment: .leading, spacing: 2) {
-                            L17Mark(symbol: game.symbol)
+                            L17Mark(symbol: game.symbol, picture: game.cover)
                                 .aspectRatio(1, contentMode: .fit)
                                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                                 .padding(.bottom, L17Metric.tight - 2)
@@ -445,14 +447,14 @@ struct L17TemplateShelf: View {
                     .lineLimit(2, reservesSpace: true)
                     .fixedSize(horizontal: false, vertical: true)
                 ZStack(alignment: .bottom) {
-                    L17Mark(symbol: item.game.symbol)
+                    L17Mark(symbol: item.game.symbol, picture: item.game.cover)
                     Rectangle()
                         .fill(.ultraThinMaterial)
                         .mask(LinearGradient(colors: [.clear, CheinColor.ground], startPoint: .top, endPoint: .center))
                         .overlay(LinearGradient(colors: [.clear, item.tint.opacity(0.35)], startPoint: .top, endPoint: .bottom))
                         .frame(height: cardHeight * 0.46)
                     HStack(spacing: L17Metric.stack - 1) {
-                        L17Mark(symbol: item.game.symbol)
+                        L17Mark(symbol: item.game.symbol, picture: item.game.cover)
                             .frame(width: CheinHit.minimum - 1, height: CheinHit.minimum - 1)
                             .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         VStack(alignment: .leading, spacing: 0) {
@@ -506,7 +508,7 @@ struct L17TemplateShelf: View {
                             ForEach(items[start..<min(start + 3, items.count)]) { game in
                                 Button(action: { openGame(game) }) {
                                     HStack(spacing: L17Metric.stack + 1) {
-                                        L17Mark(symbol: game.symbol)
+                                        L17Mark(symbol: game.symbol, picture: game.cover)
                                             .frame(width: CheinSpace.rowHeight + 2, height: CheinSpace.rowHeight + 2)
                                             .clipShape(Circle())
                                             .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 4))
@@ -575,9 +577,10 @@ struct L17TemplateShelf: View {
         .padding(.top, L17Metric.block - 4)
     }
 
-    private func filterHeader(_ tag: L17ShelfTag, count: CheinCopy) -> some View {
+    private func filterHeader(_ tag: L17ShelfTag, count: CheinCopy, game: Bool) -> some View {
         HStack(spacing: L17Metric.stack + 1) {
-            L17Icon(name: tag.symbol, style: .title2)
+            L17PicIcon(symbol: tag.symbol, picture: L17Pic.tag(tag.key, game: game), style: .title2)
+                .padding(L17Metric.tight)
                 .frame(width: CheinSpace.rowHeight + 6, height: CheinSpace.rowHeight + 6)
                 .background(RadialGradient(colors: [CheinColor.secondaryFill, .clear], center: .center, startRadius: 0, endRadius: CheinSpace.sectionTop + 4), in: Circle())
             L17Text(tag.title, style: .title2, weight: .bold)

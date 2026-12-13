@@ -154,7 +154,7 @@ struct L17AppealSheet: View {
             HStack {
                 ForEach(0..<photos, id: \.self) { index in
                     Button(action: { photos = max(0, photos - 1) }) {
-                        L17Mark(symbol: "photo").frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                        L17Mark(symbol: "photo", picture: L17Pic.photoPool[index % L17Pic.photoPool.count]).frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     }
                     .buttonStyle(L17PressStyle())
                     .accessibilityLabel(Text(L17Copy("移除第\(index + 1)张申诉图片", "Remove appeal photo \(index + 1)").text(lang)))

@@ -59,7 +59,7 @@ struct L17TemplateDetail: View {
     }
 
     private var content: some View {
-        L17TplHeroScroll(symbol: game.symbol, title: game.title, trailing: { navRight }) {
+        L17TplHeroScroll(symbol: game.symbol, picture: game.cover, title: game.title, trailing: { navRight }) {
             VStack(alignment: .leading, spacing: 0) {
                 head
                     .padding(.horizontal, L17Metric.inset)
@@ -109,8 +109,11 @@ struct L17TemplateDetail: View {
 
     private var head: some View {
         HStack(alignment: .center, spacing: L17Metric.inset) {
-            Button(action: { session.present(.viewer(L17TplCaption.pack(game.title))) }) {
-                L17Mark(symbol: game.symbol)
+            Button(action: {
+                    L17TplHandoff.viewerPicture = game.cover
+                    session.present(.viewer(L17TplCaption.pack(game.title)))
+                }) {
+                L17Mark(symbol: game.symbol, picture: game.cover)
                     .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinSpace.sectionTop / 2, y: L17Metric.stack - 2)
@@ -330,7 +333,8 @@ struct L17TemplateDetail: View {
                                 session.go("template-shelf")
                             }) {
                                 VStack(spacing: L17Metric.tight - 2) {
-                                    L17Icon(name: detail.sceneIcons[index])
+                                    L17PicIcon(symbol: detail.sceneIcons[index], picture: L17Pic.scene(scene.zh))
+                                        .frame(width: CheinSpace.titleToContent + 6, height: CheinSpace.titleToContent + 6)
                                         .frame(width: CheinSpace.fieldHeight - 11, height: CheinSpace.fieldHeight - 11)
                                         .background(CheinColor.surface, in: Circle())
                                     L17Text(scene, style: .caption, alignment: .center)
@@ -355,9 +359,12 @@ struct L17TemplateDetail: View {
             }
             VStack(alignment: .leading, spacing: L17Metric.stack) {
                 section("shippingbox", L17Copy("包含内容", "What's included"))
-                Button(action: { session.present(.viewer(L17TplCaption.pack(game.title))) }) {
+                Button(action: {
+                    L17TplHandoff.viewerPicture = game.cover
+                    session.present(.viewer(L17TplCaption.pack(game.title)))
+                }) {
                     VStack(alignment: .leading, spacing: 0) {
-                        L17Mark(symbol: game.symbol)
+                        L17Mark(symbol: game.symbol, picture: game.cover)
                             .frame(maxWidth: .infinity)
                             .frame(height: L17Metric.hero + CheinSpace.titleToContent + 6)
                             .clipShape(Rectangle())
@@ -378,7 +385,7 @@ struct L17TemplateDetail: View {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
                 section("lightbulb", L17Copy("创作者说", "Creator's note"))
                 HStack(alignment: .center, spacing: L17Metric.stack) {
-                    L17Mark(symbol: game.symbol)
+                    L17Mark(symbol: game.symbol, picture: game.cover)
                         .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
                     VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
                         L17Text(publisher, style: .footnote, weight: .semibold)
@@ -532,8 +539,8 @@ struct L17TemplateDetail: View {
 
     private func section(_ symbol: String, _ title: CheinCopy) -> some View {
         HStack(spacing: L17Metric.tight) {
-            L17Icon(name: symbol, style: .body)
-                .frame(width: L17Metric.block - 3)
+            L17PicIcon(symbol: symbol, picture: L17Pic.section(symbol))
+                .frame(width: L17Metric.block - 3, height: L17Metric.block - 3)
             L17Text(title, style: .body, weight: .bold)
         }
         .accessibilityElement(children: .combine)
@@ -808,7 +815,7 @@ struct L17ViewerSheet: View {
     var body: some View {
         VStack(spacing: L17Metric.stack) {
             L17SheetHeader(title: L17Copy(" ", " "), onClose: { session.dismissSheet() })
-            L17Mark(symbol: "photo")
+            L17Mark(symbol: "photo", picture: L17TplHandoff.viewerPicture)
                 .frame(height: L17Metric.poster * 0.8)
                 .frame(maxWidth: .infinity)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -967,7 +974,7 @@ struct L17TopicTemplateDetail: View {
     }
 
     private var content: some View {
-        L17TplHeroScroll(symbol: theme.symbol, title: theme.title, trailing: {
+        L17TplHeroScroll(symbol: theme.symbol, picture: theme.cover, title: theme.title, trailing: {
             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                 session.present(.menu(L17Menu(id: "td-more", title: nil, items: [
                     L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template")),
@@ -1009,8 +1016,11 @@ struct L17TopicTemplateDetail: View {
 
     private var head: some View {
         HStack(alignment: .center, spacing: L17Metric.inset) {
-            Button(action: { session.present(.viewer(L17TplCaption.pack(theme.title))) }) {
-                L17Mark(symbol: theme.symbol)
+            Button(action: {
+                L17TplHandoff.viewerPicture = theme.cover
+                session.present(.viewer(L17TplCaption.pack(theme.title)))
+            }) {
+                L17Mark(symbol: theme.symbol, picture: theme.cover)
                     .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinSpace.sectionTop / 2, y: L17Metric.stack - 2)
@@ -1095,9 +1105,12 @@ struct L17TopicTemplateDetail: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: L17Metric.stack) {
                         ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
-                            Button(action: { session.present(.viewer(L17TplCaption.pack(L17Copy("\(stop.name.zh) · \(stop.game.zh)", "\(stop.name.en) · \(stop.game.en)")))) }) {
+                            Button(action: {
+                                L17TplHandoff.viewerPicture = stop.cover
+                                session.present(.viewer(L17TplCaption.pack(L17Copy("\(stop.name.zh) · \(stop.game.zh)", "\(stop.name.en) · \(stop.game.en)"))))
+                            }) {
                                 VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
-                                    L17Mark(symbol: stop.symbol)
+                                    L17Mark(symbol: stop.symbol, picture: stop.cover)
                                         .frame(width: L17Metric.cover + CheinSpace.sectionTop + 8, height: L17Metric.cover + CheinSpace.sectionTop + 8)
                                         .padding(.bottom, L17Metric.tight / 2)
                                     L17Text(stop.name, style: .footnote, weight: .semibold)
@@ -1125,7 +1138,7 @@ struct L17TopicTemplateDetail: View {
                 .accessibilityAddTraits(.isHeader)
                 Button(action: { session.go("badges") }) {
                     HStack(alignment: .center, spacing: L17Metric.stack) {
-                        L17Icon(name: "star.fill", style: .title2, color: CheinColor.warning)
+                        L17PicIcon(symbol: "star.fill", picture: L17Pic.icon("3d/star"), style: .title2, color: CheinColor.warning)
                             .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
                             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                         VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
@@ -1209,7 +1222,7 @@ struct L17TopicTemplateDetail: View {
                     session.go("template-detail")
                 }) {
                     HStack(spacing: L17Metric.tight - 2) {
-                        L17Mark(symbol: stop.symbol)
+                        L17Mark(symbol: stop.symbol, picture: stop.cover)
                             .frame(width: L17Metric.block - 4, height: L17Metric.block - 4)
                             .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         L17Text(stop.game, style: .footnote, weight: .medium)
@@ -1239,8 +1252,8 @@ struct L17TopicTemplateDetail: View {
 
     private func section(_ symbol: String, _ title: CheinCopy) -> some View {
         HStack(spacing: L17Metric.tight) {
-            L17Icon(name: symbol, style: .body)
-                .frame(width: L17Metric.block - 3)
+            L17PicIcon(symbol: symbol, picture: L17Pic.section(symbol))
+                .frame(width: L17Metric.block - 3, height: L17Metric.block - 3)
             L17Text(title, style: .body, weight: .bold)
         }
         .accessibilityElement(children: .combine)

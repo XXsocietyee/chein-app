@@ -110,7 +110,7 @@ struct L17TplFlipCard: View {
 
     private var front: some View {
         ZStack(alignment: .bottomLeading) {
-            L17Mark(symbol: L17TplStory.symbol(chapter))
+            L17Mark(symbol: L17TplStory.symbol(chapter), picture: chapter.cover)
             LinearGradient(colors: [.clear, CheinColor.ground.opacity(0.8)], startPoint: .center, endPoint: .bottom)
             L17Text(L17TplStory.split(chapter.title).key, style: .subhead, weight: .semibold)
                 .padding(L17Metric.stack + 2)
@@ -122,7 +122,7 @@ struct L17TplFlipCard: View {
         let mins = L17TplStory.minutes(chapter)
         return VStack(spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                L17Mark(symbol: L17TplStory.symbol(chapter))
+                L17Mark(symbol: L17TplStory.symbol(chapter), picture: chapter.cover)
                 LinearGradient(colors: [CheinColor.ground.opacity(0.1), CheinColor.surface.opacity(0.95)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
                     L17Text(parts.key, style: .caption, weight: .semibold, color: CheinColor.warning)
@@ -153,7 +153,7 @@ struct L17TplFlipCard: View {
                         HStack(alignment: .top, spacing: L17Metric.stack + 2) {
                             ForEach(L17TplStory.cast) { member in
                                 VStack(spacing: L17Metric.tight / 2) {
-                                    L17Mark(symbol: member.symbol)
+                                    L17Mark(symbol: member.symbol, picture: L17Pic.face(member.id))
                                         .frame(width: CheinSpace.titleToContent * 2 + 4, height: CheinSpace.titleToContent * 2 + 4)
                                         .clipShape(Circle())
                                     L17Text(member.name, style: .caption, color: CheinColor.textSecondary, alignment: .center)
@@ -288,7 +288,7 @@ struct L17TplWelcomeDeck: View {
         let parts = L17TplStory.split(chapter.title)
         let mins = L17TplStory.minutes(chapter)
         return ZStack {
-            L17Mark(symbol: L17TplStory.symbol(chapter))
+            L17Mark(symbol: L17TplStory.symbol(chapter), picture: chapter.cover)
             VStack(spacing: L17Metric.tight / 2) {
                 L17Text(parts.key, style: .caption, weight: .semibold, alignment: .center)
                     .tracking(2)

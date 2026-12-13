@@ -1,3 +1,4 @@
+import CheinAssets
 import SwiftUI
 import CheinDesign
 
@@ -63,7 +64,8 @@ struct L17TdFlipRequest: Identifiable, Equatable {
 @MainActor
 final class L17TdPhotoStore: ObservableObject {
     static let shared = L17TdPhotoStore()
-    @Published var symbol = "building.columns"
+    /// Picture path (`assets/…`) of the photo being viewed; proto default `C('topic-old-movie')`.
+    @Published var symbol: String = L17Pic.cover("topic-old-movie")
 }
 
 // MARK: - small pieces
@@ -84,16 +86,23 @@ struct L17TdDash: Shape {
     }
 }
 
-/// Full-bleed placeholder art (the lane has no photos): a symbol over the secondary fill.
+/// Full-bleed art: the prototype picture (aspect-fill, clipped), or a symbol over the secondary fill
+/// when that picture is not bundled.
 struct L17TdArt: View {
     let symbol: String
     var style: CheinTextStyle = .largeTitle
+    var picture: String? = nil
 
     var body: some View {
         ZStack {
             CheinColor.secondaryFill
-            L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+            if let path = L17Pic.usable(picture) {
+                CheinPicture(path)
+            } else {
+                L17Icon(name: symbol, style: style, color: CheinColor.textSecondary)
+            }
         }
+        .clipped()
         .accessibilityHidden(true)
     }
 }
@@ -219,6 +228,7 @@ struct L17TdSpoiler: View {
 /// proto `.topic-template-tpd-hticket`: white ticket, perforation, price, holo sweep.
 struct L17TdHoloTicket: View {
     let symbol: String
+    var picture: String? = nil
     let title: CheinCopy
     let price: String
     let option: CheinCopy
@@ -230,9 +240,14 @@ struct L17TdHoloTicket: View {
         HStack(spacing: 0) {
             ZStack {
                 CheinColor.secondaryFill
-                L17Icon(name: symbol, style: .title1, color: CheinColor.primaryText)
+                if let path = L17Pic.usable(picture) {
+                    CheinPicture(path)
+                } else {
+                    L17Icon(name: symbol, style: .title1, color: CheinColor.primaryText)
+                }
             }
             .frame(width: CheinSpace.rowHeight * 2)
+            .clipped()
             L17TdDash()
                 .stroke(CheinColor.primaryText.opacity(0.25), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
                 .frame(width: 2)
@@ -480,7 +495,7 @@ struct L17TdWelcomeDeck: View {
         let p = parts(chapter.title)
         let mins = chapter.nodes.reduce(0) { $0 + $1.minutes }
         return ZStack {
-            L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed")
+            L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", picture: chapter.cover)
             VStack(spacing: 4) {
                 L17Text(p.0, style: .caption, weight: .semibold, color: CheinColor.textSecondary, alignment: .center)
                 L17Text(p.1, style: .title3, weight: .bold, alignment: .center)
@@ -594,7 +609,7 @@ struct L17TdChapterFlip: View {
     private var front: some View {
         let p = L17TdSplit.title(chapter.title)
         return ZStack(alignment: .bottomLeading) {
-            L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed")
+            L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", picture: chapter.cover)
             LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.8)], startPoint: .center, endPoint: .bottom)
             L17Text(p.0, style: .subhead, weight: .semibold)
                 .padding(CheinRadius.s + 2)
@@ -607,7 +622,7 @@ struct L17TdChapterFlip: View {
         let mins = chapter.nodes.reduce(0) { $0 + $1.minutes }
         return VStack(spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed")
+                L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", picture: chapter.cover)
                 LinearGradient(colors: [CheinColor.surface.opacity(0.1), CheinColor.surface.opacity(0.95)], startPoint: .top, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 4) {
                     L17Text(p.0, style: .caption, weight: .semibold, color: CheinColor.warning)
@@ -641,9 +656,9 @@ struct L17TdChapterFlip: View {
                             HStack(spacing: CheinRadius.s + 2) {
                                 ForEach(L17Cast.all) { person in
                                     VStack(spacing: 4) {
-                                        L17Icon(name: person.symbol, style: .title3)
+                                        L17Mark(symbol: person.symbol, picture: person.face)
                                             .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                            .background(CheinColor.secondaryFill, in: Circle())
+                                            .clipShape(Circle())
                                         L17Text(person.name, style: .caption, color: CheinColor.textSecondary, alignment: .center)
                                     }
                                     .frame(width: CheinSpace.rowHeight + 2)
@@ -747,6 +762,7 @@ struct L17TdPoster: View {
     let title: CheinCopy
     let sub: CheinCopy
     let symbol: String
+    var picture: String? = nil
     let code: String
     let onClose: () -> Void
     let onShareTo: () -> Void
@@ -836,7 +852,7 @@ struct L17TdPoster: View {
 
     private var poster: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L17TdArt(symbol: symbol)
+            L17TdArt(symbol: symbol, picture: picture)
                 .frame(height: CheinSpace.rowHeight * 3 + 4)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {

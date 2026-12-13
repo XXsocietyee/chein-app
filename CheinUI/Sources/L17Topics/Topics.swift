@@ -91,7 +91,7 @@ fileprivate struct L17TdReview: Identifiable {
 
 fileprivate enum L17TdReviews {
     static let first: [L17TdReview] = [
-        L17TdReview(id: "r1", who: L17Copy("阿柚", "Ayou"), when: L17Copy("12月7日", "Dec 7"), rating: 5, verified: true, dims: [L17Copy("路线 5", "Route 5"), L17Copy("谜题 5", "Puzzles 5"), L17Copy("商家 4", "Shops 4")], tags: [L17Copy("适合拍照", "Good for photos"), L17Copy("节奏刚好", "The pace is right")], text: L17Copy("第一次知道门牌上能读出这么多故事，走到外滩那一章真的有点感动。", "I had no idea a doorplate could hold this much story. The Bund chapter actually moved me."), photos: ["building.columns", "camera"]),
+        L17TdReview(id: "r1", who: L17Copy("阿柚", "Ayou"), when: L17Copy("12月7日", "Dec 7"), rating: 5, verified: true, dims: [L17Copy("路线 5", "Route 5"), L17Copy("谜题 5", "Puzzles 5"), L17Copy("商家 4", "Shops 4")], tags: [L17Copy("适合拍照", "Good for photos"), L17Copy("节奏刚好", "The pace is right")], text: L17Copy("第一次知道门牌上能读出这么多故事，走到外滩那一章真的有点感动。", "I had no idea a doorplate could hold this much story. The Bund chapter actually moved me."), photos: [L17Pic.cover("topic-old-movie"), L17Pic.cover("topic-shanghai-slice")]),
         L17TdReview(id: "r2", who: L17Copy("城市漫步者", "City walker"), when: L17Copy("12月3日", "Dec 3"), rating: 5, verified: true, dims: [L17Copy("路线 4", "Route 4"), L17Copy("谜题 5", "Puzzles 5")], tags: [L17Copy("含剧透", "Contains spoilers")], text: L17Copy("最后的答案是把六个年份加起来，钟楼停摆那年就是密码……", "The last answer adds the six years. The year the bell stopped is the code…"), spoiler: true),
         L17TdReview(id: "r3", who: L17Copy("小林", "Xiao Lin"), when: L17Copy("11月29日", "Nov 29"), rating: 4, verified: false, dims: [], tags: [L17Copy("亲子友好", "Good with kids")], text: L17Copy("带孩子走了一半，剩下的下周接着玩，暂停很方便。", "I walked half of it with my kid and saved the rest for next week. Pausing was easy."))
     ]
@@ -127,7 +127,7 @@ fileprivate enum L17TdDetailData {
         L17Copy("通关得勋章「老建筑年份线索 · 通关」", "Finish to earn the badge “Old Building Date Hunt · clear”"),
         L17Copy("全程步行约 3.2 公里，请穿舒适的鞋", "About 3.2 km on foot. Wear comfortable shoes")
     ]
-    static let gallery = ["building.columns", "clock.arrow.circlepath", "film"]
+    static let gallery: [String] = L17Pic.gallery
     static let walks: [String: CheinCopy] = [
         "n2": L17Copy("直线约 450 米", "About 450 m in a straight line"),
         "n4": L17Copy("直线约 1.1 公里", "About 1.1 km in a straight line"),
@@ -447,6 +447,7 @@ struct L17TopicDetail: View {
                     title: topic.title,
                     sub: L17Copy("上海 · 城市定向 · 3 章", "Shanghai · City orienteering · 3 chapters"),
                     symbol: topic.symbol,
+                    picture: topic.cover,
                     code: posterCode,
                     onClose: { showsPoster = false },
                     onShareTo: {
@@ -470,7 +471,7 @@ struct L17TopicDetail: View {
         let chapter = L17Data.chapters[min(deck, L17Data.chapters.count - 1)]
         let key = L17TdSplit.title(chapter.title).0
         return ZStack(alignment: .bottomLeading) {
-            L17TdArt(symbol: chapter.nodes.first?.symbol ?? topic.symbol)
+            L17TdArt(symbol: chapter.nodes.first?.symbol ?? topic.symbol, picture: chapter.cover)
                 .modifier(L17KenBurns())
             LinearGradient(
                 stops: [
@@ -551,7 +552,7 @@ struct L17TopicDetail: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
                     ForEach(symbols.indices, id: \.self) { index in
-                        L17TdArt(symbol: symbols[index])
+                        L17TdArt(symbol: "photo", picture: symbols[index])
                             .containerRelativeFrame(.horizontal)
                             .id(index)
                     }
@@ -600,9 +601,9 @@ struct L17TopicDetail: View {
         VStack(alignment: .leading, spacing: L17Metric.tight) {
             Button(action: { session.go(CheinLink.to("friend-profile")) }) {
                 HStack(spacing: 6) {
-                    L17Icon(name: "person.fill", style: .caption, color: CheinColor.textSecondary)
+                    L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
                         .frame(width: CheinSpace.titleToContent - 2, height: CheinSpace.titleToContent - 2)
-                        .background(CheinColor.secondaryFill, in: Circle())
+                        .clipShape(Circle())
                     if lang == .en {
                         L17Text(L17Copy("Published by", "Published by"), style: .footnote, color: CheinColor.textSecondary)
                         L17Text(topic.author, style: .footnote, weight: .semibold)
@@ -737,7 +738,8 @@ struct L17TopicDetail: View {
                 Button(action: { session.report(L17Copy("通关得勋章「\(topic.title.zh) · 通关」", "Finish to earn the badge “\(topic.title.en) · clear”")) }) {
                     VStack(spacing: 3) {
                         L17Text(L17Copy("主题徽章", "Theme badge"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                        L17Icon(name: "star.fill", style: .title2, color: CheinColor.warning)
+                        L17PicIcon(symbol: "star.fill", picture: L17Pic.icon("3d/star"), style: .title2, color: CheinColor.warning)
+                            .frame(width: CheinSpace.titleToContent + 10, height: CheinSpace.titleToContent + 10)
                         L17Text(L17Copy("通关可得", "Earn on finish"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
                     }
                     .frame(width: L17Metric.hero / 2)
@@ -935,9 +937,9 @@ struct L17TopicDetail: View {
             heading(L17Copy("参与品牌", "Participating brands"))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinRadius.s + 2) {
-                    brand("person.3", L17Copy("外滩夜行俱乐部", "Bund Night Club"), L17Copy("俱乐部", "Club")) { session.go(CheinLink.to("club-detail")) }
-                    brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop")) { session.go(CheinLink.to("topic-merchant-info")) }
-                    brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop")) { session.go(CheinLink.to("topic-merchant-info")) }
+                    brand("person.3", L17Copy("外滩夜行俱乐部", "Bund Night Club"), L17Copy("俱乐部", "Club"), picture: L17Pic.clubHero) { session.go(CheinLink.to("club-detail")) }
+                    brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m1")) { session.go(CheinLink.to("topic-merchant-info")) }
+                    brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m2")) { session.go(CheinLink.to("topic-merchant-info")) }
                 }
             }
             heading(L17Copy("组队", "Team up"))
@@ -979,7 +981,7 @@ struct L17TopicDetail: View {
     private func merchantCard(_ merchant: L17TdMerchant) -> some View {
         Button(action: { session.go(CheinLink.to("topic-merchant-info")) }) {
             ZStack(alignment: .bottomLeading) {
-                L17TdArt(symbol: merchant.symbol)
+                L17TdArt(symbol: merchant.symbol, picture: L17Pic.merchant(merchant.id))
                 LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.25), endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 3) {
                     L17Text(merchant.name, style: .subhead, weight: .semibold)
@@ -1024,7 +1026,7 @@ struct L17TopicDetail: View {
             }
         }) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", style: .title3)
+                L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", style: .title3, picture: chapter.cover)
                     .frame(width: L17Metric.cover + 10, height: CheinSpace.rowHeight + 10)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: 4) {
@@ -1078,12 +1080,12 @@ struct L17TopicDetail: View {
         .buttonStyle(L17PressStyle())
     }
 
-    private func brand(_ symbol: String, _ name: CheinCopy, _ role: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func brand(_ symbol: String, _ name: CheinCopy, _ role: CheinCopy, picture: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                L17Icon(name: symbol, style: .title3)
+                L17Mark(symbol: symbol, picture: picture)
                     .frame(width: CheinSpace.titleToContent * 2 - 1, height: CheinSpace.titleToContent * 2 - 1)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .clipShape(Circle())
                     .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.18), lineWidth: 0.5))
                 L17Text(name, style: .caption, weight: .medium, alignment: .center)
                 L17Text(role, style: .caption, color: CheinColor.textTertiary, alignment: .center)
@@ -1314,7 +1316,7 @@ struct L17TopicDetail: View {
                             L17TdPhotoStore.shared.symbol = symbol
                             session.present(.photo)
                         }) {
-                            L17TdArt(symbol: symbol, style: .title3)
+                            L17TdArt(symbol: "photo", style: .title3, picture: symbol)
                                 .frame(width: L17Metric.cover - 2, height: L17Metric.cover - 2)
                                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         }
@@ -1407,7 +1409,7 @@ struct L17TopicDetail: View {
                 let chapter = L17Data.chapters[chapterIndex]
                 let key = slot == 0 ? L17TdSpace.fanKey : L17TdSpace.fanKey + 1 + chapterIndex
                 ZStack(alignment: .bottomLeading) {
-                    L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed")
+                    L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", picture: chapter.cover)
                     LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.8)], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom)
                     L17Text(L17TdSplit.title(chapter.title).0, style: .footnote, weight: .semibold)
                         .padding(CheinRadius.s)
@@ -1456,7 +1458,7 @@ struct L17TopicDetail: View {
             }
         }) {
             ZStack(alignment: .leading) {
-                L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed")
+                L17TdArt(symbol: chapter.nodes.first?.symbol ?? "book.closed", picture: chapter.cover)
                     .saturation(0.9)
                 LinearGradient(colors: [CheinColor.ground.opacity(0.8), CheinColor.ground.opacity(0.35)], startPoint: .leading, endPoint: .trailing)
                 HStack(alignment: .top) {
@@ -1486,9 +1488,9 @@ struct L17TopicDetail: View {
     private func cast(_ person: L17Character, caption: CheinCopy, size: CGFloat, width: CGFloat) -> some View {
         Button(action: { character = person }) {
             VStack(spacing: 4) {
-                L17Icon(name: person.symbol, style: .title2, color: CheinColor.textSecondary)
+                L17Mark(symbol: person.symbol, picture: person.face)
                     .frame(width: size, height: size)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .clipShape(Circle())
                 L17Text(person.name, style: .caption, weight: .medium, alignment: .center)
                 L17Text(caption, style: .caption, color: CheinColor.textTertiary, alignment: .center)
             }
@@ -1642,7 +1644,7 @@ struct L17TopicDetail: View {
                     .frame(width: CheinSpace.titleToContent + 3, height: CheinSpace.titleToContent + 3)
                     .background(CheinColor.warning, in: Circle())
                     .overlay(Circle().stroke(CheinColor.surface, lineWidth: 4))
-                L17TdArt(symbol: node.symbol, style: .title3)
+                L17TdArt(symbol: node.symbol, style: .title3, picture: node.cover)
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                 VStack(alignment: .leading, spacing: 3) {
@@ -1690,7 +1692,7 @@ struct L17BuySheet: View {
                     .animation(reduceMotion ? nil : CheinMotion.glass, value: cart.option)
                 L17Text(L17Copy("可玩至购买后 90 天，不用选场次", "Play for 90 days after purchase. No session to pick"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
                     .frame(maxWidth: .infinity)
-                L17TdHoloTicket(symbol: topic.symbol, title: topic.title, price: l17TdYuan(Double(unit)), option: cart.name)
+                L17TdHoloTicket(symbol: topic.symbol, picture: topic.cover, title: topic.title, price: l17TdYuan(Double(unit)), option: cart.name)
                     .animation(reduceMotion ? nil : CheinMotion.push, value: cart.option)
                 HStack(spacing: L17Metric.tight) {
                     ForEach(L17Cart.options.indices, id: \.self) { index in
@@ -1928,7 +1930,7 @@ struct L17CheckoutSheet: View {
                 }
                 .padding(.bottom, CheinRadius.s)
                 ZStack(alignment: .bottomLeading) {
-                    L17TdArt(symbol: topic.symbol)
+                    L17TdArt(symbol: topic.symbol, picture: topic.cover)
                     LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.8)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 6) {
                         L17Text(topic.title, style: .title3, weight: .bold)
@@ -2243,7 +2245,7 @@ struct L17VoteSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let pool = ["building.columns", "camera", "cup.and.saucer", "clock.arrow.circlepath"]
+    private static let pool = [L17Pic.cover("topic-old-movie"), L17Pic.cover("topic-shanghai-slice"), L17Pic.cover("topic-fe-craft"), L17Pic.cover("topic-time-pollution")]
 
     private var ready: Bool { stars >= 0 && !text.trimmingCharacters(in: .whitespaces).isEmpty }
     private var missing: CheinCopy {
@@ -2282,7 +2284,7 @@ struct L17VoteSheet: View {
                     .accessibilityLabel(Text(L17Copy("评价内容", "Review text").text(lang)))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: L17Metric.tight), count: 3), spacing: L17Metric.tight) {
                     ForEach(Array(photos.enumerated()), id: \.element.id) { offset, photo in
-                        L17TdArt(symbol: photo.symbol, style: .title2)
+                        L17TdArt(symbol: "photo", style: .title2, picture: photo.symbol)
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                             .overlay(alignment: .topTrailing) {
@@ -2477,7 +2479,7 @@ struct L17PhotoSheet: View {
     var body: some View {
         VStack(spacing: CheinRadius.s) {
             L17SheetHeader(title: L17Copy("评价图片", "Review photo"), onClose: { session.dismissSheet() })
-            L17TdArt(symbol: store.symbol)
+            L17TdArt(symbol: "photo", picture: store.symbol)
                 .frame(maxWidth: .infinity)
                 .frame(height: L17Metric.hero + CheinSpace.rowHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -2652,7 +2654,7 @@ struct L17TopicTickets: View {
         return VStack(alignment: .leading, spacing: 0) {
             Button(action: { open = index }) {
                 ZStack(alignment: .bottomLeading) {
-                    L17TdArt(symbol: topic.symbol)
+                    L17TdArt(symbol: topic.symbol, picture: topic.cover)
                     LinearGradient(colors: [CheinColor.ground.opacity(0.15), CheinColor.ground.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                     Text(String(format: "No.%03d", index + 1))
                         .font(.chein(.caption, weight: .semibold))
@@ -2889,7 +2891,7 @@ struct L17CharacterCard: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                L17TdArt(symbol: character.symbol)
+                L17TdArt(symbol: character.symbol, picture: character.face)
                     .frame(height: CheinSpace.rowHeight * 3 + CheinHit.minimum)
                     .overlay {
                         LinearGradient(colors: [CheinColor.surface.opacity(0), CheinColor.surface.opacity(0.95)], startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom)

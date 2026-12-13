@@ -153,7 +153,7 @@ struct L17InfoTemplateCard: View {
     var body: some View {
         Button(action: open) {
             HStack(alignment: .top, spacing: L17Metric.stack) {
-                L17Mark(symbol: game.symbol)
+                L17Mark(symbol: game.symbol, picture: game.cover)
                     .frame(width: L17Metric.cover, height: L17Metric.cover)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L17Text(game.title, style: .body, weight: .semibold)
