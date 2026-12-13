@@ -24,13 +24,16 @@ struct PlayHubPage: View {
         .cheinHaptic(.selection, trigger: cardTaps)
     }
 
-    private var showActive: Bool { session.state != "no-active" }
+    /// The active run (`S.active`); 未进行 when the state is no-active or the run was finished.
+    private var run: L20PlayRun? { session.state == "no-active" ? nil : session.playRun }
+    private var recent: [RecapFix] { Array(session.playHistory.prefix(4)) }
 
     private var hub: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s + 2) {
-            if showActive {
-                activeRow
+            if let run {
+                activeRow(run)
                     .modifier(FidDRise(index: 0, shown: shown))
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
             ForEach(Array(HubGames.all.enumerated()), id: \.offset) { index, game in
                 gameCard(game)
@@ -58,9 +61,9 @@ struct PlayHubPage: View {
             }
             .padding(.top, CheinRadius.xs)
             VStack(spacing: 0) {
-                ForEach(Array(HubGames.history.enumerated()), id: \.offset) { index, item in
-                    historyRow(item)
-                    if index < HubGames.history.count - 1 {
+                ForEach(Array(recent.enumerated()), id: \.offset) { index, item in
+                    historyRow(item, index: index)
+                    if index < recent.count - 1 {
                         CheinColor.secondaryFill.opacity(0.3).frame(height: 0.5)
                     }
                 }
@@ -68,18 +71,26 @@ struct PlayHubPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.titleToContent)
+        .animation(CheinMotion.push, value: run)
         .onAppear { shown = true }
     }
 
     // MARK: active run (.pf-active)
 
-    private var activeRow: some View {
-        Tap(action: { session.open("play-session", state: "leg", outcome: "已打开这一局") }, haptic: .selection) {
+    private func activeRow(_ run: L20PlayRun) -> some View {
+        let mode = L20PlayModes.name(run.mode)
+        let status = run.paused ? "已暂停" : "进行中"
+        let statusEN = run.paused ? "Paused" : "In progress"
+        let detailZH = run.chapter.isEmpty ? run.title : "\(run.title) · \(run.chapter)"
+        let titleEN = L20Copy.s(run.title).en
+        let detailEN = run.chapter.isEmpty ? titleEN : "\(titleEN) · \(run.chapterEN)"
+        return Tap(action: { session.playOpenActive() }, haptic: .selection) {
             HStack(spacing: CheinRadius.s) {
-                FidDLiveDot()
+                FidDLiveDot(paused: run.paused)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Txt("进行中 · 城市定向", weight: .semibold)
-                    Txt("外滩夜行计划 · 第 3 章", style: .caption, role: .secondary)
+                    Txt("\(status) · \(mode)", en: "\(statusEN) · \(L20Copy.s(mode).en)", weight: .semibold)
+                    Txt(detailZH, en: detailEN, style: .caption, role: .secondary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Text(L20Copy.s("继续").text(lang))
@@ -95,7 +106,7 @@ struct PlayHubPage: View {
             .background(CheinColor.surface.opacity(0.7), in: CheinRadius.continuous(CheinRadius.card))
             .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill.opacity(0.5), lineWidth: 0.5) }
         }
-        .accessibilityLabel(Text(L20Copy.both("继续 外滩夜行计划", "Continue Bund Night Walk").text(lang)))
+        .accessibilityLabel(Text(L20Copy.both("继续 \(run.title)", "Continue \(titleEN)").text(lang)))
     }
 
     // MARK: game cards (.pf-game)
@@ -109,7 +120,7 @@ struct PlayHubPage: View {
     }
 
     private func gameCard(_ game: HubGame) -> some View {
-        let active = showActive && game.mode == "orient"
+        let active = run?.matches(game.mode) ?? false
         let tall = CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.s
         let shape = CheinRadius.continuous(CheinRadius.l)
         return ZStack(alignment: .topTrailing) {
@@ -211,24 +222,28 @@ struct PlayHubPage: View {
         }
     }
 
+    /// `P.play.lastOf`: the newest finished run of this game (计分定向 counts as 城市定向).
     private func lastPlayed(_ mode: String) -> RecapFix? {
         if mode == "orient" {
-            return HubGames.history.first { $0.mode == "orient" || $0.mode == "score" }
+            return session.playHistory.first { $0.mode == "orient" || $0.mode == "score" }
         }
-        return HubGames.history.first { $0.mode == mode }
+        return session.playHistory.first { $0.mode == mode }
     }
 
+    /// The card's 开始 / 继续: the active game reopens; otherwise a new run replaces the active one.
     private func start(_ game: HubGame) {
-        if showActive && game.mode == "orient" {
-            session.open("play-session", state: "leg", outcome: "已打开这一局")
+        if let run, run.matches(game.mode) {
+            session.playOpenActive()
             return
         }
         switch game.mode {
         case "orient":
             session.sheet = .orientPick
         case "explore":
+            session.playStart("explore", title: ExplorePack.title, page: "fe-play")
             session.open("fe-play", state: "pack")
         default:
+            session.playStart("monopoly", title: "徐汇梧桐区", page: "monopoly")
             session.open("monopoly", outcome: "已打开城市大富翁")
         }
     }
@@ -262,8 +277,8 @@ struct PlayHubPage: View {
         .accessibilityLabel(Text(L20Copy.s("城市漫游 · 迷雾").text(lang)))
     }
 
-    private func historyRow(_ item: RecapFix) -> some View {
-        Tap(action: { session.open("play-recap", state: item.mode) }, haptic: .selection) {
+    private func historyRow(_ item: RecapFix, index: Int) -> some View {
+        Tap(action: { session.open("play-recap", state: "normal", params: ["i": "\(index)"]) }, haptic: .selection) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 Text(verbatim: String(L20Copy.s(item.modeName).text(lang).prefix(2)))
                     .font(.chein(.footnote, weight: .heavy))
@@ -352,10 +367,12 @@ struct OrientPickSheet: View {
             VStack(spacing: CheinRadius.s - 2) {
                 option("cover-9913601", "主题路线 · 剧情定向", "跟着故事按顺序走站点，到点打卡解锁下一章", trailing: .prism) {
                     session.sheet = nil
+                    session.playStart("orient", title: "老建筑年份线索", chapter: "第 1 章", page: "play-session")
                     session.open("play-session", state: "leg", outcome: "已开始主题路线")
                 }
                 option("cover-9914301", "计分定向 · 检查点", "5 个检查点，60 分钟，越快越高分", trailing: .flag) {
                     session.sheet = nil
+                    session.playStart("score", title: "徐汇梧桐区定向", page: "orienteering")
                     session.open("orienteering", outcome: "已开始计分定向")
                 }
                 option("cover-9914001", "换一条主题路线", "浏览全部城市主题", trailing: .chevron) {
@@ -433,7 +450,7 @@ struct PlayRecapPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
 
-    private var recap: RecapFix { Recaps.forState(session.state) }
+    private var recap: RecapFix { session.playRecap(for: session.state) }
 
     private var record: FidDReplayRecord {
         FidDReplayRecord(
@@ -441,7 +458,7 @@ struct PlayRecapPage: View {
             when: recap.when,
             km: Double(recap.km) ?? 0,
             mins: Int(recap.mins) ?? 0,
-            stamps: 5,
+            stamps: recap.seals ?? 5,
             pct: 12.9,
             glyph: recap.glyph
         )
@@ -451,7 +468,7 @@ struct PlayRecapPage: View {
         PlayScreen(navTitle: "本局回顾") {
             VStack(alignment: .leading, spacing: 0) {
                 FidDReplay(record: record)
-                    .id(session.state)
+                    .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L20Copy.s(recap.modeName).text(lang))
                         .font(.chein(.caption, weight: .bold))
@@ -481,7 +498,7 @@ struct PlayRecapPage: View {
                     if let stamps = recap.stamps {
                         Flow {
                             ForEach(Array(stamps.enumerated()), id: \.offset) { index, name in
-                                FidDStampDisc(name: name, on: index < 4)
+                                FidDStampDisc(name: name, on: index < (recap.seals ?? 4))
                             }
                         }
                         .padding(.top, CheinRadius.xs - 2)

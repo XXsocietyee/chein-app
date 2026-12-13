@@ -97,10 +97,16 @@ struct FEPlayPage: View {
                     if session.state == "all-done" {
                         PButton("集满了 · 领主题奖励", haptic: .success) {
                             let total = ExplorePack.nodes.count
-                            session.report(L20Copy.both(
-                                "\(total) 家全部体验 · 集满 \(total) 枚印章",
-                                "All \(total) shops tried · \(total) seals collected"
-                            ))
+                            // `P.play.finish`: the run lands at the top of the history; 本局回顾 opens on it.
+                            session.playFinish(
+                                "explore",
+                                title: ExplorePack.title,
+                                km: "2.6",
+                                line: "\(total) 家全部体验 · 集满 \(total) 枚印章",
+                                stats: [("\(total)", "枚印章"), ("\(total)/\(total)", "家已体验"), ("2.6", "公里")],
+                                stamps: ExplorePack.nodes.map { String($0.name.prefix(4)) },
+                                seals: total
+                            )
                             session.open(CheinLink.to("play-recap"), state: "explore")
                         }
                         .padding(.horizontal, CheinSpace.side)
