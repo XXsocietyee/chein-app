@@ -29,7 +29,8 @@ struct AboutScreen: View {
             ScrollView {
                 if phase == "normal" || phase == "update" {
                 AccountLargeTitle(title: C("关于", "About"))
-                VStack(spacing: AccountMetrics.tight) {
+                // proto .member-about: 6 pt stack, 10 pt above, 24 pt below.
+                VStack(spacing: AccountMetrics.stackGap) {
                     Button(action: logoTap) {
                         AboutLogo()
                             .padding(AccountMetrics.tight)
@@ -56,23 +57,19 @@ struct AboutScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.top, CheinRadius.s - 2)
+                .padding(.bottom, CheinSpace.titleToContent)
                 .accountRise(0)
                 if phase == "update" {
-                    ZStack(alignment: .trailing) {
-                        LaneBanner(
-                            text: C("发现新版本 1.0.1", "New version 1.0.1 available"),
-                            actionTitle: C("更新", "Update")
-                        ) {
-                            guard !updating else { return }
-                            updating = true
-                        }
-                        if updating {
-                            ProgressView()
-                                .tint(CheinColor.textSecondary)
-                                .padding(.trailing, CheinSpace.side * 2)
-                                .allowsHitTesting(false)
-                        }
+                    AccountBanner(
+                        tone: .info,
+                        text: C("发现新版本 1.0.1", "New version 1.0.1 available"),
+                        actionTitle: C("更新", "Update"),
+                        busy: updating
+                    ) {
+                        guard !updating else { return }
+                        updating = true
+                        hub.pulse(.light)
                     }
                     .padding(.bottom, CheinSpace.side)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -87,8 +84,7 @@ struct AboutScreen: View {
                             checking = true
                         })
                         if checking {
-                            ProgressView()
-                                .tint(CheinColor.textSecondary)
+                            AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
                                 .padding(.trailing, CheinSpace.side + CheinHit.minimum)
                                 .allowsHitTesting(false)
                         }
@@ -114,7 +110,7 @@ struct AboutScreen: View {
                         C("已复制 https://ansimuz.itch.io/", "Copied https://ansimuz.itch.io/")
                     )
                     Text(hub.text(C("Lucide 图标 · ISC License", "Lucide icons · ISC License")))
-                        .font(.chein(.footnote, weight: .semibold))
+                        .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,7 +125,7 @@ struct AboutScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(hub.text(C("龙藏体 Long Cang · SIL Open Font License 1.1", "Long Cang font · SIL Open Font License 1.1")))
-                        .font(.chein(.footnote, weight: .semibold))
+                        .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,8 +135,11 @@ struct AboutScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(CheinSpace.side)
-                .padding(.bottom, CheinSpace.sectionTop)
+                // proto .member-attr: margin 22 16 8, 12 pt at 1.6 line height.
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.card)
+                .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
+                .lineSpacing(AccountMetrics.stackGap)
                 .accountRise(2)
                 }
             }
@@ -168,7 +167,7 @@ struct AboutScreen: View {
     private func credit(_ title: CheinCopy, _ body: CheinCopy, _ button: CheinCopy, _ outcome: CheinCopy) -> some View {
         VStack(alignment: .leading, spacing: AccountMetrics.hair) {
             Text(hub.text(title))
-                .font(.chein(.footnote, weight: .semibold))
+                .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -223,43 +222,5 @@ struct AboutScreen: View {
 private struct AboutLogo: View {
     var body: some View {
         CheinPicture("member/logo.webp", mode: .fit)
-    }
-}
-
-private struct LaneBanner: View {
-    @EnvironmentObject private var hub: AccountHub
-    enum Tone { case info, success, failure }
-    var tone: Tone = .info
-    let text: CheinCopy
-    var actionTitle: CheinCopy?
-    var action: (() -> Void)?
-
-    var body: some View {
-        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
-        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
-        HStack(alignment: .center, spacing: AccountMetrics.tight) {
-            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(ink)
-            Text(hub.text(text))
-                .font(.chein(.footnote))
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let actionTitle, let action {
-                Button(action: action) {
-                    Text(hub.text(actionTitle))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(LanePressStyle())
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
-        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 }

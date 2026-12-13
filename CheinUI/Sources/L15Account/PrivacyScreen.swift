@@ -75,10 +75,23 @@ struct PrivacyScreen: View {
                     if agreed { consentNote = nil }
                     hub.pulse(.selection)
                 } label: {
-                    Image(systemName: agreed ? "checkmark.circle.fill" : "circle")
-                        .font(.chein(.title3))
-                        .foregroundStyle(agreed ? CheinColor.textPrimary : CheinColor.textSecondary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    // proto .member-cbox i: 22 pt ring at 35 % white; on = link-blue disc with a white tick.
+                    ZStack {
+                        Circle()
+                            .stroke(CheinColor.textPrimary.opacity(agreed ? 0 : 0.35), lineWidth: 1.5)
+                        Circle()
+                            .fill(CheinColor.accent)
+                            .scaleEffect(agreed ? 1 : 0.4)
+                            .opacity(agreed ? 1 : 0)
+                        Image(systemName: "checkmark")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .scaleEffect(agreed ? 1 : 0.4)
+                            .opacity(agreed ? 1 : 0)
+                    }
+                    .frame(width: CheinRadius.card, height: CheinRadius.card)
+                    .animation(CheinMotion.pop, value: agreed)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
                 .buttonStyle(LanePressStyle())
                 .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
@@ -88,6 +101,14 @@ struct PrivacyScreen: View {
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        // proto: the whole .member-cbox row is the checkbox.
+                        .onTapGesture {
+                            agreed.toggle()
+                            if agreed { consentNote = nil }
+                            hub.pulse(.selection)
+                        }
                     Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
                         Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
                             .font(.chein(.footnote, weight: .semibold))
@@ -122,7 +143,7 @@ struct PrivacyScreen: View {
     private var manageBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if phase == "error" {
-                LaneBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry")) {
+                AccountBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry"), glyph: "wifi.slash") {
                     withAnimation(CheinMotion.pop) { phase = "normal" }
                 }
             }
@@ -169,7 +190,7 @@ struct PrivacyScreen: View {
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
                             if busyID == "more" {
-                                ProgressView().tint(CheinColor.textPrimary)
+                                AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.m + 2)
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
@@ -332,9 +353,7 @@ struct PrivacyScreen: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if spinning {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(CheinColor.textPrimary)
+                    AccountSpinner(color: CheinColor.textPrimary, size: CheinRadius.s + 2)
                 }
             }
             .frame(minHeight: CheinHit.minimum)
@@ -380,8 +399,7 @@ struct PrivacyScreen: View {
                 }
                 .buttonStyle(LanePressStyle())
                 if phase == "submitting" {
-                    ProgressView()
-                        .tint(CheinColor.primaryText)
+                    AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.primaryFill, in: Capsule())
                 } else {
@@ -514,43 +532,5 @@ private struct WrappingRow: Layout {
             row = max(row, size.height)
             x += width + spacing
         }
-    }
-}
-
-private struct LaneBanner: View {
-    @EnvironmentObject private var hub: AccountHub
-    enum Tone { case info, success, failure }
-    var tone: Tone = .info
-    let text: CheinCopy
-    var actionTitle: CheinCopy?
-    var action: (() -> Void)?
-
-    var body: some View {
-        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
-        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
-        HStack(alignment: .center, spacing: AccountMetrics.tight) {
-            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(ink)
-            Text(hub.text(text))
-                .font(.chein(.footnote))
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let actionTitle, let action {
-                Button(action: action) {
-                    Text(hub.text(actionTitle))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(LanePressStyle())
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
-        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 }

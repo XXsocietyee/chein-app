@@ -57,21 +57,38 @@ struct FollowListScreen: View {
         .accessibilityInputLabels([Text(hub.text(C("关注与粉丝", "Following and followers")))])
     }
 
+    /// proto .searchf (zz override): 48 pt, 22 pt corners, rgba(118,118,128,.24) fill, 16 pt glyph 6 pt from the field.
     private var search: some View {
-        HStack(spacing: AccountMetrics.tight) {
+        HStack(spacing: AccountMetrics.stackGap) {
             Image(systemName: "magnifyingglass")
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textTertiary)
             TextField(hub.text(C("搜索", "Search")), text: $query)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
+                .submitLabel(.search)
                 .accessibilityLabel(Text(hub.text(C("搜索关注与粉丝", "Search following and followers"))))
+            if !query.isEmpty {
+                Button {
+                    withAnimation(CheinMotion.glass) { query = "" }
+                    hub.pulse(.selection)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(AccountPressStyle())
+                .accessibilityLabel(Text(hub.text(C("清除", "Clear"))))
+                .transition(.opacity)
+            }
         }
+        .padding(.leading, CheinRadius.s - 2)
+        .frame(minHeight: CheinSpace.cta - 4)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.cta)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, AccountMetrics.tight)
+        .padding(.top, CheinRadius.s - 2)
+        .padding(.bottom, AccountMetrics.hair)
     }
 
     @ViewBuilder private func list(fans: Bool) -> some View {
@@ -144,12 +161,13 @@ struct FollowListScreen: View {
             followButton(person, fans: fans)
                 .layoutPriority(1)
         }
-        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.vertical, CheinRadius.s - 2)
         .padding(.horizontal, CheinSpace.side)
         .overlay(alignment: .bottom) {
+            // proto .member-urow .tx: .5 pt --line under the text column only.
             Rectangle()
-                .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
-                .frame(height: AccountMetrics.rule)
+                .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
+                .frame(height: AccountMetrics.rule / 2)
                 .padding(.leading, CheinSpace.side + AccountMetrics.rowPhoto + AccountMetrics.tight)
         }
     }
@@ -172,23 +190,21 @@ struct FollowListScreen: View {
                 flip(person, to: true)
             }
         } label: {
-            ZStack {
-                Text(hub.text(title))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
-                    .opacity(busy ? 0 : 1)
-                    .contentTransition(.opacity)
-                if busy {
-                    ProgressView()
-                        .tint(on ? CheinColor.textPrimary : CheinColor.primaryText)
-                }
-            }
-            .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
-            .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
-            .background(on ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
-            .animation(CheinMotion.pop, value: on)
+            // proto .member-fbtn: 32 pt pill, 600 13 pt, 14 pt sides; .on = 10 % white; .busy dims to 60 %.
+            Text(hub.text(title))
+                .font(.chein(.footnote, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center)
+                .contentTransition(.opacity)
+                .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
+                .frame(minHeight: CheinSpace.hit - CheinRadius.s)
+                .padding(.horizontal, CheinRadius.s + 2)
+                .background(on ? CheinColor.textPrimary.opacity(0.1) : CheinColor.primaryFill, in: Capsule())
+                .opacity(busy ? 0.6 : 1)
+                .padding(.vertical, AccountMetrics.stackGap)
+                .contentShape(Rectangle())
+                .animation(CheinMotion.pop, value: on)
+                .animation(CheinMotion.press, value: busy)
         }
         .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text("\(hub.text(title)) \(hub.text(person.name))"))

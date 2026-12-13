@@ -22,11 +22,15 @@ struct LegalScreen: View {
             } else if state == "normal" || state == "deregister" {
                 ScrollView {
                     AccountLargeTitle(title: document.title, style: .title1)
+                    // proto .member-doc .intro: 15 pt --ink2 at 1.75 line height, 18 pt above the first section.
                     Text(hub.text(document.intro))
                         .font(.chein(.subhead))
+                        .lineSpacing(AccountMetrics.docLeading)
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.s + AccountMetrics.stackGap)
                     ForEach(document.sections.indices, id: \.self) { index in
                         section(document.sections[index], index: index)
                             .accountRise(index)
@@ -37,8 +41,10 @@ struct LegalScreen: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
-                        .padding(CheinSpace.side)
-                        .padding(.bottom, CheinSpace.sectionTop)
+                        // proto .meta: 24 pt above; the doc ends 40 pt lower.
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinSpace.titleToContent)
+                        .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
                 }
             }
         }
@@ -46,7 +52,7 @@ struct LegalScreen: View {
 
     private func section(_ section: LegalSection, index: Int) -> some View {
         let open = !closed.contains(index)
-        return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+        return VStack(alignment: .leading, spacing: 0) {
             Button {
                 withAnimation(CheinMotion.sheet) {
                     if open { closed.insert(index) } else { closed.remove(index) }
@@ -59,13 +65,16 @@ struct LegalScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    // proto h5 svg: 16 pt chevron at 50 %, turning -90° on the spring when closed.
                     Image(systemName: "chevron.down")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.5))
                         .rotationEffect(.degrees(open ? 0 : -90))
-                        .animation(CheinMotion.glass, value: open)
+                        .animation(CheinMotion.pop, value: open)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
+                .padding(.vertical, AccountMetrics.hair / 2)
+                .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
             .accessibilityLabel(Text(hub.text(section.heading)))
@@ -90,9 +99,11 @@ struct LegalScreen: View {
         }
         return Text(attr)
             .font(.chein(.subhead))
+            .lineSpacing(AccountMetrics.docLeading)
             .foregroundStyle(CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .padding(.bottom, AccountMetrics.hair)
             .environment(\.openURL, OpenURLAction { url in
                 guard url.host == "phone.chein" else { return .systemAction }
                 hub.choose(nil, [

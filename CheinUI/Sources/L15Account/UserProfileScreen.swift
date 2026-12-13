@@ -27,7 +27,8 @@ struct UserProfileScreen: View {
 
     var body: some View {
         AccountScreen(ground: .content) {
-            AccountNav(showsBack: true, trailing: phase == "missing-param" || isSelf ? nil : AnyView(navButtons))
+            // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
+            AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" ? nil : AnyView(navButtons))
             ScrollView {
                     if phase == "missing-param" {
                         AccountLargeTitle(title: C("个人主页", "Profile"))
@@ -73,7 +74,7 @@ struct UserProfileScreen: View {
     }
 
     private func header(dimmed: Bool) -> some View {
-        VStack(spacing: AccountMetrics.tight) {
+        VStack(spacing: AccountMetrics.stackGap) {
             // proto .member-ptop img: 96 pt round photo with a 2 pt accent ring; grayscale when blocked.
             AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: AccountMetrics.personPhoto, gray: dimmed)
                 .background(CheinColor.surface, in: Circle())
@@ -112,12 +113,13 @@ struct UserProfileScreen: View {
             hairline
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
             hairline
-            VStack(spacing: AccountMetrics.hair) {
+            VStack(spacing: 0) {
                 Text("1,024")
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.title2, weight: .bold))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(hub.text(C("获赞", "Likes received")))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
@@ -134,9 +136,8 @@ struct UserProfileScreen: View {
 
     private var hairline: some View {
         Rectangle()
-            .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
-            .frame(width: AccountMetrics.rule)
-            .padding(.vertical, AccountMetrics.tight)
+            .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
+            .frame(width: AccountMetrics.rule / 2)
     }
 
     private var fans: String {
@@ -146,12 +147,15 @@ struct UserProfileScreen: View {
 
     private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: AccountMetrics.hair) {
+            VStack(spacing: 0) {
                 Text(value)
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.title2, weight: .bold))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
+                    .contentTransition(.numericText())
+                    .animation(CheinMotion.pop, value: value)
                 Text(hub.text(label))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
@@ -308,8 +312,7 @@ struct UserProfileScreen: View {
         Button(action: action) {
             HStack(spacing: AccountMetrics.tight) {
                 if busy {
-                    ProgressView()
-                        .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                    AccountSpinner(color: primary ? CheinColor.primaryText : CheinColor.textPrimary, size: CheinRadius.m)
                 } else if let systemImage {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))

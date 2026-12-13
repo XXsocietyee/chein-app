@@ -25,14 +25,15 @@ struct CropScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
+            // proto .member-crop .title: 600 17 pt, 62 pt from the top, 10 pt above the stage.
             Text(hub.text(title))
-                .font(.chein(.title3, weight: .semibold))
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinSpace.rowHeight)
-                .padding(.bottom, CheinRadius.xs)
+                .padding(.bottom, CheinRadius.s - 2)
             stage
             bar
         }
@@ -63,8 +64,7 @@ struct CropScreen: View {
                 }
             case "loading":
                 VStack(spacing: AccountMetrics.tight) {
-                    ProgressView()
-                        .tint(CheinColor.textPrimary)
+                    AccountSpinner(color: CheinColor.textSecondary, size: CheinSpace.titleToContent + 4, line: AccountMetrics.thumb)
                     Text(hub.text(C("正在准备图片", "Preparing image")))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -88,7 +88,8 @@ struct CropScreen: View {
             ZStack {
                 // proto crop src: 背景 home-bg.jpg, 头像 avatar.jpg, drawn 520 pt wide under the frame.
                 CheinPicture(source)
-                    .frame(width: AccountMetrics.cropImage, height: AccountMetrics.cropImage)
+                    // home-bg.jpg is 520 × 386, avatar.jpg is square: keep each source's own aspect at 520 pt wide.
+                    .frame(width: AccountMetrics.cropImage, height: hero ? AccountMetrics.cropImage * 386 / 520 : AccountMetrics.cropImage)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(hub.text(C("待裁剪图片", "Image to crop"))))
                     .allowsHitTesting(false)
@@ -254,7 +255,8 @@ struct CropScreen: View {
                 }
             }
         }
-        .padding(.horizontal, CheinRadius.card)
+        .padding(.horizontal, CheinRadius.card - CheinRadius.s + 2)
+        .padding(.top, CheinSpace.side - CheinRadius.s + 2)
         .padding(.bottom, CheinSpace.titleToContent + CheinSpace.side)
     }
 
@@ -268,8 +270,7 @@ struct CropScreen: View {
         Button(action: action) {
             HStack(spacing: AccountMetrics.hair) {
                 if phase == "submitting" {
-                    ProgressView()
-                        .tint(CheinColor.primaryText)
+                    AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m)
                 }
                 Text(hub.text(title))
                     .font(.chein(.body, weight: .semibold))
@@ -277,7 +278,7 @@ struct CropScreen: View {
             }
             .foregroundStyle(CheinColor.primaryText)
             .frame(minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinRadius.card)
             .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(AccountPressStyle())
