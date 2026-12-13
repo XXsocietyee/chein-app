@@ -908,7 +908,6 @@ struct PublishActivityScreen: View {
                     }
                     CheinButton(CheinCopy(zh: "再发一场", en: "Host another").text(lang), kind: .secondary, haptic: .light) {
                         apply("normal")
-                        report(CheinCopy(zh: "已清空，可以再发一场", en: "Cleared. Ready for another event"))
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -1361,7 +1360,7 @@ struct PublishActivityScreen: View {
                 }
                 .accessibilityHint(Text(CheinCopy(zh: "该用户暂时无法邀请", en: "This user can't be invited right now").text(lang)))
             } else {
-                L18PASmallButton(title: on ? CheinCopy(zh: "已邀请", en: "Invited") : CheinCopy(zh: "邀请", en: "Invite"), tone: on ? .secondary : .primary, haptic: on ? .selection : .light) {
+                L18PASmallButton(title: on ? CheinCopy(zh: "已邀请", en: "Invited") : CheinCopy(zh: "邀请", en: "Invite"), tone: .secondary, haptic: on ? .selection : .light) {
                     withAnimation(CheinMotion.pop) {
                         if on {
                             collabs.removeAll { $0 == person.id }

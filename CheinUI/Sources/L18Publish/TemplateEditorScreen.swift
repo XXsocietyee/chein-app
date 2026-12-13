@@ -218,7 +218,7 @@ struct TemplateEditorScreen: View {
             sectionHead(CheinCopy(zh: "玩法", en: "Games"), remove: "finish").id("finish")
             VStack(alignment: .leading, spacing: 0) {
                 gameRow
-                if EditorGames.find(draft.game) != nil, draft.game != "album" {
+                if EditorGames.find(draft.game) != nil, draft.game != "album", draft.game != "bingo" {
                     choiceRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy) { overlay = .choice("present") }
                 }
             }
@@ -289,11 +289,12 @@ struct TemplateEditorScreen: View {
         } label: {
             HStack(spacing: CheinSpace.cardGap) {
                 if let game = EditorGames.find(draft.game) {
+                    // Prototype `.topic-template-pt-gi.<group tint>`: the chosen game's tile carries its group colour.
                     Image(systemName: game.symbol)
                         .font(.chein(.title3))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(game.tint)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .background(game.tint.opacity(0.16), in: CheinRadius.continuous(CheinRadius.s))
                     VStack(alignment: .leading, spacing: 2) {
                         L18Label(copy: game.title, style: .body, weight: .semibold)
                         L18Label(copy: CheinCopy(zh: "\(game.group.zh) · \(game.sub.zh)", en: "\(game.group.en) · \(game.sub.en)"), style: .footnote, color: CheinColor.textTertiary)
@@ -1079,7 +1080,8 @@ struct TemplateEditorScreen: View {
                 } else if item.id == "draft" {
                     saveDraft()
                 } else {
-                    confirmDiscard()
+                    // Prototype 更多 › 放弃编辑: the dialog keeps the default 取消.
+                    confirmDiscard(cancel: L18Copy.cancel)
                 }
             }
         case .share:
@@ -1102,7 +1104,7 @@ struct TemplateEditorScreen: View {
         let items = tabs[min(gameTab, tabs.count - 1)].items
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: CheinCopy(zh: "选择玩法", en: "Choose a game mode"), complete: !gamePick.isEmpty, missing: CheinCopy(zh: "选一个玩法", en: "Pick a game mode"), onClose: { overlay = nil }, onConfirm: commitGame)
+                L18SheetHeader(title: CheinCopy(zh: "选择玩法", en: "Choose a game mode"), onClose: { overlay = nil }, onConfirm: commitGame)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinRadius.xs) {
                         ForEach(tabs.indices, id: \.self) { index in
@@ -1388,10 +1390,17 @@ struct TemplateEditorScreen: View {
     }
 
     private var voiceSheet: some View {
-        ScrollView {
+        // Prototype SHEETS.mod('voice'): ✕ · title · ✓; once the module is gone the ✓ gives way to a blank slot.
+        let present = draft.modules.contains("voice")
+        let confirm: (() -> Void)? = present ? { overlay = nil } : nil
+        return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: CheinCopy(zh: "语音讲解", en: "Audio narration"), complete: draft.modules.contains("voice"), missing: CheinCopy(zh: "这个模块已移除", en: "This module has been removed"), onClose: { overlay = nil }, onConfirm: { overlay = nil })
-                if !draft.modules.contains("voice") {
+                L18SheetHeader(title: CheinCopy(zh: "语音讲解", en: "Audio narration"), onClose: { overlay = nil }, onConfirm: confirm)
+                if present {
+                    L18Label(copy: CheinCopy(zh: "上传一段音频导览", en: "Upload an audio guide"), style: .footnote, color: CheinColor.textTertiary)
+                        .padding(.horizontal, CheinSpace.side + 2)
+                }
+                if !present {
                     VStack(spacing: CheinSpace.cardGap) {
                         Image(systemName: "tray")
                             .font(.chein(.title2))
@@ -1837,9 +1846,9 @@ struct TemplateEditorScreen: View {
         reveal = beat.id.uuidString
     }
 
+    /// Prototype gamedone: ✓ always closes; a new pick is applied with a toast, and the 玩法 module comes back if it was removed.
     private func commitGame() {
-        guard !gamePick.isEmpty else { return }
-        if gamePick != draft.game {
+        if !gamePick.isEmpty, gamePick != draft.game {
             let name = EditorGames.find(gamePick)?.title
             draft.game = gamePick
             errors["finish"] = nil
@@ -1940,12 +1949,12 @@ struct TemplateEditorScreen: View {
         l18Leave(popAction, dismiss)
     }
 
-    private func confirmDiscard() {
+    private func confirmDiscard(cancel: CheinCopy = L18Copy.keepEditing) {
         ask = L18Ask(
             title: CheinCopy(zh: "放弃未保存的玩法？", en: "Discard unsaved game?"),
             message: CheinCopy(zh: "本次修改尚未保存为草稿。", en: "These changes haven't been saved as a draft."),
             confirm: L18Copy.giveUp,
-            cancel: L18Copy.keepEditing,
+            cancel: cancel,
             danger: true,
             action: .discard
         )
@@ -2475,6 +2484,7 @@ private struct EditorPreview: View {
 
     var body: some View {
         let step = play.steps.isEmpty ? "arrival" : play.steps[min(play.index, play.steps.count - 1)]
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack {
@@ -2517,6 +2527,12 @@ private struct EditorPreview: View {
                 }
             }
             .padding(CheinSpace.side)
+            .id("pv-top")
+        }
+        .onChange(of: play.index) { _, _ in
+            // Prototype pvnext: each new step starts at the top of the sheet.
+            proxy.scrollTo("pv-top", anchor: .top)
+        }
         }
         .cheinHaptic(.selection, trigger: pickTick)
         .l18Sheet()
@@ -2645,7 +2661,10 @@ private struct EditorPreview: View {
                 }
                 if let game = EditorGames.find(play.game) {
                     HStack(spacing: CheinSpace.cardGap) {
-                        Image(systemName: game.symbol).frame(width: CheinHit.minimum, height: CheinHit.minimum).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        Image(systemName: game.symbol)
+                            .foregroundStyle(game.tint)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(game.tint.opacity(0.16), in: CheinRadius.continuous(CheinRadius.s))
                         L18Label(copy: game.title, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                     }
                 }
@@ -2758,9 +2777,17 @@ private struct EditorPreview: View {
         case "check":
             L18Label(copy: CheinCopy(zh: "难度 \(tierZH)", en: "Difficulty \(tierEN)"), style: .body, color: CheinColor.textSecondary)
         case "random":
-            L18Label(copy: CheinCopy(zh: "卡池 \(draft.cards.count) 张", en: "\(draft.cards.count) cards in the deck"), style: .body, color: CheinColor.textSecondary)
+            // Prototype `.topic-template-pt-pvtile` (not tappable): gift glyph over 卡池 N 张.
+            VStack {
+                Image(systemName: "gift").font(.chein(.title2))
+                L18Label(copy: CheinCopy(zh: "卡池 \(draft.cards.count) 张", en: "\(draft.cards.count) cards in the deck"), style: .body, color: CheinColor.textSecondary, align: .center)
+            }
+            .foregroundStyle(CheinColor.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
+            .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
         case "estimate":
-            TextField(CheinCopy(zh: "猜一个数", en: "Guess a number").text(lang), text: $play.answer)
+            TextField(CheinCopy(zh: "猜一个数", en: "Guess a number").text(lang), text: digitsAnswer)
+                .l18TENumberPad()
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minHeight: CheinSpace.fieldHeight)
@@ -2779,6 +2806,14 @@ private struct EditorPreview: View {
                 .buttonStyle(L18PressStyle())
             }
         }
+    }
+
+    /// Prototype `data-num`: the guess keeps digits and the decimal point only.
+    private var digitsAnswer: Binding<String> {
+        Binding(
+            get: { play.answer },
+            set: { new in play.answer = new.filter { $0.isNumber || $0 == "." } }
+        )
     }
 
     private var tierZH: String { draft.tier == "easy" ? "简单" : draft.tier == "hard" ? "困难" : "中等" }
@@ -3117,6 +3152,15 @@ private struct EditorGame: Identifiable {
     var symbol: String
     var reason: CheinCopy? = nil
     var id: String { key }
+
+    /// Prototype group tints (`.gi.qa` green, `.gi.logic` blue, `.gi.play` teal-green, `.gi.challenge` amber).
+    var tint: Color {
+        switch group.zh {
+        case "推理": return CheinColor.accent
+        case "挑战": return CheinColor.warning
+        default: return CheinColor.success
+        }
+    }
 }
 
 private struct EditorGameTool: Identifiable {
@@ -3415,6 +3459,17 @@ private extension AnyTransition {
             insertion: .opacity.combined(with: .scale(scale: 0.97)).combined(with: .offset(y: CheinRadius.xs + 2)),
             removal: .opacity.combined(with: .offset(x: -CheinSpace.titleToContent))
         )
+    }
+}
+
+fileprivate extension View {
+    @ViewBuilder
+    func l18TENumberPad() -> some View {
+        #if os(iOS)
+        keyboardType(.decimalPad)
+        #else
+        self
+        #endif
     }
 }
 

@@ -276,7 +276,7 @@ struct PublishMapScreen: View {
                     name: CheinCopy(zh: "新节点", en: "New stop"),
                     chapter: chapter,
                     place: CheinCopy(zh: "还没选地点", en: "No place picked yet"),
-                    game: CheinCopy(zh: "细节观察", en: "Detail Watch"),
+                    game: CheinCopy(zh: "细节观察", en: "Detail spotting"),
                     x: 0.5,
                     y: 0.42
                 ))
@@ -332,20 +332,20 @@ struct PublishMapScreen: View {
     // MARK: sample draft (D.chapters → chapterFrom, positions from mapNodes())
 
     static let sampleChapters: [CheinCopy] = [
-        CheinCopy(zh: "第一章 · 门牌上的年份", en: "Chapter 1 · The year on the doorplate"),
-        CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished bell tower"),
-        CheinCopy(zh: "第三章 · 年轮的终点", en: "Chapter 3 · End of the rings")
+        CheinCopy(zh: "第一章 · 门牌上的年份", en: "Chapter 1 · The year on the house number"),
+        CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower"),
+        CheinCopy(zh: "第三章 · 年轮的终点", en: "Chapter 3 · End of the growth rings")
     ]
 
     static let sample: [MapStop] = {
         let c = sampleChapters
         let raw: [(String, CheinCopy, CheinCopy, CheinCopy, CheinCopy)] = [
-            ("n1", CheinCopy(zh: "思南公馆", en: "Sinan Mansions"), c[0], CheinCopy(zh: "复兴中路 505 号", en: "505 Fuxing Middle Road"), CheinCopy(zh: "细节观察", en: "Detail Watch")),
-            ("n2", CheinCopy(zh: "周公馆", en: "Zhou Residence"), c[0], CheinCopy(zh: "思南路 73 号", en: "73 Sinan Road"), CheinCopy(zh: "秘密问答", en: "Secret Question")),
-            ("n3", CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), c[1], CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road"), CheinCopy(zh: "细节观察", en: "Detail Watch")),
-            ("n4", CheinCopy(zh: "大世界", en: "Great World"), c[1], CheinCopy(zh: "西藏南路 1 号", en: "1 Xizang South Road"), CheinCopy(zh: "街头拼图", en: "Street Puzzle")),
-            ("n5", CheinCopy(zh: "和平饭店", en: "Peace Hotel"), c[2], CheinCopy(zh: "南京东路 20 号", en: "20 East Nanjing Road"), CheinCopy(zh: "暗号接头", en: "Code Drop")),
-            ("n6", CheinCopy(zh: "外滩信号塔", en: "The Bund Signal Tower"), c[2], CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"), CheinCopy(zh: "拍照时刻", en: "Photo Moment"))
+            ("n1", CheinCopy(zh: "思南公馆", en: "Sinan Mansions"), c[0], CheinCopy(zh: "复兴中路 505 号", en: "505 Middle Fuxing Road"), CheinCopy(zh: "细节观察", en: "Detail spotting")),
+            ("n2", CheinCopy(zh: "周公馆", en: "Zhou Residence"), c[0], CheinCopy(zh: "思南路 73 号", en: "73 Sinan Road"), CheinCopy(zh: "秘密问答", en: "Secret Q&A")),
+            ("n3", CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), c[1], CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road"), CheinCopy(zh: "细节观察", en: "Detail spotting")),
+            ("n4", CheinCopy(zh: "大世界", en: "The Great World"), c[1], CheinCopy(zh: "西藏南路 1 号", en: "1 Xizang South Road"), CheinCopy(zh: "街头拼图", en: "Street puzzle")),
+            ("n5", CheinCopy(zh: "和平饭店", en: "Peace Hotel"), c[2], CheinCopy(zh: "南京东路 20 号", en: "20 East Nanjing Road"), CheinCopy(zh: "暗号接头", en: "Secret code meetup")),
+            ("n6", CheinCopy(zh: "外滩信号塔", en: "Bund Signal Tower"), c[2], CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"), CheinCopy(zh: "拍照时刻", en: "Photo moment"))
         ]
         let span = CGFloat(max(1, raw.count - 1))
         return raw.enumerated().map { i, item in
