@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import Combine
 import SwiftUI
@@ -1155,6 +1156,10 @@ struct ExternalPage: View {
     @Environment(\.accountZoom) private var zoom
 
     var body: some View {
+        CheinRoutedPage(id: pageID, params: params) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         AccountScreen(ground: .content) {
             AccountNav()
             ScrollView {

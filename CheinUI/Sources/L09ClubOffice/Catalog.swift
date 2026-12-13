@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -67,7 +68,7 @@ public enum L09ClubOffice {
         case "club-governance":
             GovernanceScreen(state: state)
         default:
-            EmptyView()
+            CheinRoutedPage(id: id, state: state)
         }
     }
 }

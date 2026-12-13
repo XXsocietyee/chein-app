@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -505,7 +506,7 @@ struct L04Router: View {
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)
             case "tools-export": ExportPage(state: state)
-            default: PassportPage(state: "error")
+            default: CheinRoutedPage(id: pageID) { PassportPage(state: "error") }
             }
         }
         .toolbar(.hidden, for: .navigationBar)

@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -128,6 +129,10 @@ struct L11ExternalPage: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        CheinRoutedPage(id: id) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         L11Scroll {
             Text(L11Pages.title(for: id).text(lang))
                 .font(.chein(.title2, weight: .bold))

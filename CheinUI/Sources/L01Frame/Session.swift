@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -1194,6 +1195,10 @@ struct L01LinkedPage: View {
     @EnvironmentObject private var session: L01Session
 
     var body: some View {
+        CheinRoutedPage(id: id) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
             L01PushedHeader(title: L01Copy.title(id))
             L01Text(CheinCopy(zh: "打开了 \(id)", en: "Opened \(id)"))

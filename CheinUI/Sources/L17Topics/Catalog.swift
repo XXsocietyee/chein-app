@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -68,7 +69,7 @@ struct L17TopicsPage: View {
         case "topic-tickets":
             L17TopicTickets(session: $session)
         default:
-            L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane"))
+            CheinRoutedPage(id: pageID) { L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane")) }
         }
     }
 }

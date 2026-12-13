@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -89,7 +90,7 @@ public struct L18PublishScreen: View {
         case "topic-merchant-apply":
             TopicMerchantApplyScreen(state: state)
         default:
-            Color.clear.cheinGround(.content)
+            CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }
     }
 }

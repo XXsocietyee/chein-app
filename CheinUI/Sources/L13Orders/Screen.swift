@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -59,7 +60,9 @@ struct L13Page: View {
         case CheinLink.to("coupon-detail"):
             L13CouponDetailView(state: state)
         default:
-            L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
+            CheinRoutedPage(id: id, state: state) {
+                L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
+            }
         }
     }
 }

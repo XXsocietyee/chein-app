@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -178,12 +179,14 @@ public struct L02DiscoverScreen: View {
         case "notify-settings": L02NotifySettings(state: frame.state)
         case "scan-entry": L02ScanEntry(state: frame.state)
         default:
-            L02StateBox(
-                title: L02Copy.missingPage.text(lang),
-                detail: frame.id,
-                action: nil,
-                actionTitle: nil
-            )
+            CheinRoutedPage(id: frame.id, state: frame.state) {
+                L02StateBox(
+                    title: L02Copy.missingPage.text(lang),
+                    detail: frame.id,
+                    action: nil,
+                    actionTitle: nil
+                )
+            }
         }
     }
 }

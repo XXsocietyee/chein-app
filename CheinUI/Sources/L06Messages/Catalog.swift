@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -98,7 +99,7 @@ public struct L06MessagesScreen: View {
         case "channel-info": ChannelInfoView(state: route.state)
         case "post-detail": PostDetailView(state: route.state)
         case "post-compose": PostComposeView(state: route.state)
-        default: IMListView(state: "normal")
+        default: CheinRoutedPage(id: route.pageID, state: route.state) { IMListView(state: "normal") }
         }
     }
 }

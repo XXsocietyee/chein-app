@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
@@ -185,6 +186,10 @@ struct OfficeLinkedPage: View {
     @Environment(\.office) private var office
 
     var body: some View {
+        CheinRoutedPage(id: pageID) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         let route = OfficeRoutes.parse(pageID)
         if route.id == "club-customer-detail" {
             CustomerDetailScreen(state: "normal", memberId: route.memberId ?? 41)

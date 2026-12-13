@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -1403,11 +1404,13 @@ public struct L16Screen: View {
         case "invite":
             InvitePage(state: dest.state)
         default:
-            L16Status(
-                symbol: "questionmark",
-                title: CheinCopy(zh: "页面未完成", en: "This page is not ready"),
-                detail: CheinCopy(zh: dest.pageID, en: dest.pageID)
-            )
+            CheinRoutedPage(id: dest.pageID, state: dest.state) {
+                L16Status(
+                    symbol: "questionmark",
+                    title: CheinCopy(zh: "页面未完成", en: "This page is not ready"),
+                    detail: CheinCopy(zh: dest.pageID, en: dest.pageID)
+                )
+            }
         }
     }
 }

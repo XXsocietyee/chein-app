@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -102,6 +103,10 @@ struct L12HandoffScreen: View {
     }
 
     var body: some View {
+        CheinRoutedPage(id: pageID, params: params) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         L12Nav(title: "", showsBack: showsBack) {
             L12Status(symbol: "arrow.right", title: L12Copy.nextPage.text(lang), detail: detail)
         }

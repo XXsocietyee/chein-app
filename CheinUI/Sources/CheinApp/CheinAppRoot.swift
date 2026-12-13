@@ -1,0 +1,125 @@
+import CheinDesign
+import CheinRoute
+import L01Frame
+import L02Discover
+import L03RoamLive
+import L04Passport
+import L05Journey
+import L06Messages
+import L07Discord
+import L08Clubs
+import L09ClubOffice
+import L10Teams
+import L11Checkout
+import L12Passes
+import L13Orders
+import L14Wallet
+import L15Account
+import L16Growth
+import L17Topics
+import L18Publish
+import L19Games
+import L20Play
+import SwiftUI
+
+/// Which lane owns a page id. Built from every lane's `pages` catalogue (copied from `proto/pages`).
+public enum CheinLane: String, CaseIterable, Sendable {
+    case frame, discover, roamLive, passport, journey, messages, discord, clubs, clubOffice, teams
+    case checkout, passes, orders, wallet, account, growth, topics, publish, games, play
+
+    public var pages: [CheinPageSpec] {
+        switch self {
+        case .frame: L01Frame.pages
+        case .discover: L02Discover.pages
+        case .roamLive: L03RoamLive.pages
+        case .passport: L04Passport.pages
+        case .journey: L05Journey.pages
+        case .messages: L06Messages.pages
+        case .discord: L07Discord.pages
+        case .clubs: L08Clubs.pages
+        case .clubOffice: L09ClubOffice.pages
+        case .teams: L10Teams.pages
+        case .checkout: L11Checkout.pages
+        case .passes: L12Passes.pages
+        case .orders: L13Orders.pages
+        case .wallet: L14Wallet.pages
+        case .account: L15Account.pages
+        case .growth: L16Growth.pages
+        case .topics: L17Topics.pages
+        case .publish: L18Publish.pages
+        case .games: L19Games.pages
+        case .play: L20Play.pages
+        }
+    }
+
+    public static let owner: [String: CheinLane] = {
+        var map: [String: CheinLane] = [:]
+        for lane in CheinLane.allCases {
+            for page in lane.pages where map[page.id] == nil { map[page.id] = lane }
+        }
+        return map
+    }()
+
+    @MainActor
+    func screen(_ id: String, state: String, params: [String: String], lang: CheinLang) -> AnyView {
+        switch self {
+        case .frame: AnyView(L01FrameShell(page: id, state: state))
+        case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
+        case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
+        case .passport: AnyView(L04PassportScreen(pageID: id, state: state))
+        case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))
+        case .messages: AnyView(L06MessagesScreen(pageID: id, state: state))
+        case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
+        case .clubs: AnyView(L08Screen(pageID: id, state: state))
+        case .clubOffice: AnyView(L09ClubOffice.screen(id: id, state: state))
+        case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
+        case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state))
+        case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
+        case .orders: AnyView(L13OrdersRoot(pageID: id, state: state))
+        case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
+        case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
+        case .growth: AnyView(L16Screen(pageID: id, state: state, param: params["param"]))
+        case .topics: AnyView(L17TopicsScreen(pageID: id, state: state))
+        case .publish: AnyView(L18PublishScreen(pageID: id, state: state))
+        case .games: AnyView(L19GamesRoot(pageID: id, state: state))
+        case .play: AnyView(L20PlayHost(pageID: id, state: state))
+        }
+    }
+}
+
+@MainActor
+public enum CheinApp {
+    /// Call once at launch (the root view does it for you).
+    public static func install(lang: CheinLang = .zh) {
+        CheinRoute.resolver = { id, state, params in
+            // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
+            // itself, never a second shell.
+            guard let lane = CheinLane.owner[id] else { return nil }
+            return lane.screen(id, state: state, params: params, lang: lang)
+        }
+    }
+}
+
+/// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
+public struct CheinAppRoot: View {
+    private let page: String
+    private let state: String
+    private let lang: CheinLang
+
+    public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh) {
+        self.page = page
+        self.state = state
+        self.lang = lang
+        CheinApp.install(lang: lang)
+    }
+
+    public var body: some View {
+        L01FrameShell(page: page, state: state)
+            .environment(\.cheinLang, lang)
+            .preferredColorScheme(.dark)
+    }
+}
+
+#Preview("App") {
+    CheinAppRoot()
+}

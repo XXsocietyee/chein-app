@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -142,6 +143,10 @@ struct L05ExternalPage: View {
     let pageID: String
 
     var body: some View {
+        CheinRoutedPage(id: pageID) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         L05Screen(title: L05Outside.title(pageID)) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L05Text(

@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -541,6 +542,10 @@ struct L03HandoffPage: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        CheinRoutedPage(id: pageID) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 Text(title.text(lang))

@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -167,6 +168,10 @@ struct DiscordLinkLanding: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        CheinRoutedPage(id: pageID) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             DiscordText(copy: CheinCopy(zh: "已打开", en: "Opened"), style: .title2, weight: .bold)
             DiscordText(copy: CheinCopy(zh: pageID, en: pageID), style: .body, color: CheinColor.textSecondary)

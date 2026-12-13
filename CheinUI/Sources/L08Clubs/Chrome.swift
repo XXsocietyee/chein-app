@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -551,6 +552,10 @@ struct L08ExternalPage: View {
     let pageID: String
 
     var body: some View {
+        CheinRoutedPage(id: pageID) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         L08Scaffold(title: L08ExternalTitle.title(pageID), forceBack: true) {
             L08StateBox(
                 symbol: "arrow.right.circle",

@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -180,6 +181,10 @@ struct L10ExternalPage: View {
     let pageID: String
 
     var body: some View {
+        CheinRoutedPage(id: pageID) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         L10Scaffold(title: CheinCopy(zh: pageID, en: pageID)) {
             L10Status(
                 title: CheinCopy(zh: "已打开 \(pageID)", en: "Opened \(pageID)"),

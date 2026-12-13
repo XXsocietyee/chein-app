@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
@@ -314,6 +315,10 @@ struct L19Handoff: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        CheinRoutedPage(id: pageID) { laneFallback }
+    }
+
+    @ViewBuilder private var laneFallback: some View {
         VStack(alignment: .leading, spacing: 0) {
             L19TopBar(title: L19Games.title(for: pageID), back: { model.back() })
             L19Card {
