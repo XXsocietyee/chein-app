@@ -251,7 +251,7 @@ struct L06NewMessages: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             TextField(CheinCopy(zh: "搜索好友或俱乐部成员", en: "Search friends or club members").text(lang), text: $query)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .focused($searching)
                 .submitLabel(.search)
@@ -273,9 +273,10 @@ struct L06NewMessages: View {
                 .transition(.opacity)
             }
         }
+        // `.searchf{min-height:48px;border-radius:22px;padding:0 10px;gap:6px;font-size:15px}`
         .padding(.leading, CheinRadius.xs + 2)
-        .frame(minHeight: CheinHit.minimum)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .frame(minHeight: CheinHit.minimum + 4)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.glass, value: query.isEmpty)
     }
@@ -287,15 +288,15 @@ struct L06NewMessages: View {
                 searching = false
                 session.go(CheinLink.to("im-chat"), context: ["peer": person.id])
             } label: {
-                HStack(spacing: CheinRadius.s) {
+                HStack(spacing: CheinRadius.m) {
                     L06PeopleAvatar(id: person.id, letter: person.letter, picture: person.picture)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         L06Label(person.name, weight: .medium)
-                        L06Label(person.detail, style: .footnote, color: CheinColor.textSecondary)
+                        L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary)
                     }
                     Spacer(minLength: CheinRadius.xs)
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + 2)
                 .padding(.vertical, CheinRadius.s)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
