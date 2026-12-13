@@ -20,6 +20,10 @@ enum AccountMetrics {
     static let profilePhoto = CheinSpace.rowHeight + CheinSpace.fieldHeight
     static let personPhoto = CheinSpace.rowHeight + CheinRadius.l
     static let listPhoto = CheinSpace.cta
+    /// proto .member-urow img: 46 pt.
+    static let rowPhoto: CGFloat = 46
+    /// proto .member-about img: 80 pt tile.
+    static let aboutLogo: CGFloat = 80
     static let dim = 0.35
     static let scrim = 0.72
     static let cropMin: CGFloat = 1
@@ -54,6 +58,9 @@ enum AccountMetrics {
     /// proto .member-thumbs img: 30 pt, 4 pt gap.
     static let thumbSide: CGFloat = 30
     static let thumbGap: CGFloat = 4
+    /// proto .member-ptop ring (2 pt) and .pcard::after bottom scrim (.78).
+    static let ring: CGFloat = 2
+    static let cardScrim: Double = 0.78
 }
 
 /// Scroll position of one account screen, read by the nav bar (scroll edge, inline title) and the large title.

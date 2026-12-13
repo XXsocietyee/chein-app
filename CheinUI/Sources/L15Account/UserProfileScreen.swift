@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -73,12 +74,10 @@ struct UserProfileScreen: View {
 
     private func header(dimmed: Bool) -> some View {
         VStack(spacing: AccountMetrics.tight) {
-            Image(systemName: "person.crop.circle.fill")
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: AccountMetrics.personPhoto, height: AccountMetrics.personPhoto)
-                .background(CheinColor.secondaryFill, in: Circle())
-                .grayscale(dimmed ? 1 : 0)
+            // proto .member-ptop img: 96 pt round photo with a 2 pt accent ring; grayscale when blocked.
+            AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: AccountMetrics.personPhoto, gray: dimmed)
+                .background(CheinColor.surface, in: Circle())
+                .overlay(Circle().stroke(CheinColor.accent, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
             Text(hub.text(isSelf ? selfName : person.name))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -335,7 +334,7 @@ struct UserProfileScreen: View {
 private struct PostCard: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.accountZoom) private var zoom
-    let post: (id: String, whereWhen: CheinCopy, text: CheinCopy)
+    let post: (id: String, whereWhen: CheinCopy, text: CheinCopy, picture: String)
 
     var body: some View {
         Button {
@@ -378,14 +377,18 @@ private struct PostCard: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
-            RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                .fill(CheinColor.secondaryFill)
+            // proto .pcard: the post's own cover, 150 pt, 16 pt corners, bottom scrim to 78 %.
+            CheinPicture(post.picture)
+                .frame(maxWidth: .infinity)
                 .frame(height: CheinSpace.sectionTop * 5)
-                .overlay {
-                    Image(systemName: "photo")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textSecondary)
-                }
+                .overlay(
+                    LinearGradient(
+                        stops: [.init(color: CheinColor.primaryText.opacity(0), location: 0.35), .init(color: CheinColor.primaryText.opacity(AccountMetrics.cardScrim), location: 1)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)

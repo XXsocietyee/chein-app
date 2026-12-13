@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -123,10 +124,9 @@ struct FollowListScreen: View {
                 hub.go("user-profile", params: ["id": person.id])
             } label: {
                 HStack(spacing: AccountMetrics.tight) {
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: AccountMetrics.listPhoto, height: AccountMetrics.listPhoto)
+                    // proto .member-urow img: the person's own 46 pt round avatar.
+                    AccountAvatar(path: person.avatar, size: AccountMetrics.rowPhoto)
+                        .background(CheinColor.surface, in: Circle())
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                         Text(hub.text(person.name))
                             .font(.chein(.body, weight: .semibold))
@@ -150,7 +150,7 @@ struct FollowListScreen: View {
             Rectangle()
                 .fill(CheinColor.textTertiary.opacity(AccountMetrics.dim))
                 .frame(height: AccountMetrics.rule)
-                .padding(.leading, CheinSpace.side + AccountMetrics.listPhoto + AccountMetrics.tight)
+                .padding(.leading, CheinSpace.side + AccountMetrics.rowPhoto + AccountMetrics.tight)
         }
     }
 
