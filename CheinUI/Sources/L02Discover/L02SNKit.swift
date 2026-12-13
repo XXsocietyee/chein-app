@@ -47,6 +47,134 @@ struct L02SNScrollProbe: View {
     }
 }
 
+/// Reports the scroll offset (≥ 0 when scrolled up) for the large-title glide.
+struct L02SNOffsetProbe: View {
+    let space: String
+    @Binding var offset: CGFloat
+
+    var body: some View {
+        GeometryReader { geo in
+            let y: CGFloat = max(0, -geo.frame(in: .named(space)).minY)
+            Color.clear
+                .onAppear { offset = y }
+                .onChange(of: y) { _, next in offset = next }
+        }
+        .frame(height: 0)
+    }
+}
+
+/// proto.js bindLargeTitle: the `.lt` title starts big at the top-left and, over the first 56 pt of scroll, glides
+/// toward the centred nav title while scaling to half size; past 92 % it fades and the nav title takes over.
+struct L02SNLargeTitle: View {
+    let title: String
+    let space: String
+    let offset: CGFloat
+    @State private var rowWidth: CGFloat = 0
+    @State private var textWidth: CGFloat = 0
+    @State private var baseMid: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// proto `D = 56`: scroll distance of the glide.
+    static let travel: CGFloat = CheinSpace.fieldHeight - 2
+    /// Centre of the nav title line inside the scroll view's space (nav row: 8 pt inset + 44 pt buttons).
+    private var navMid: CGFloat { CheinRadius.xs + CheinHit.minimum / 2 }
+
+    /// True once the nav bar should show the small centred title.
+    static func navShown(_ offset: CGFloat) -> Bool { offset >= travel * 0.92 }
+
+    private var progress: CGFloat {
+        let p: CGFloat = offset / Self.travel
+        return min(1, max(0, p))
+    }
+
+    var body: some View {
+        let p: CGFloat = reduceMotion ? 0 : progress
+        let dx: CGFloat = (rowWidth / 2 - (CheinSpace.side + textWidth / 2)) * p
+        let dy: CGFloat = baseMid == 0 ? 0 : (navMid - (baseMid - Self.travel)) * p
+        let fade: Double = reduceMotion ? (Self.navShown(offset) ? 0 : 1) : (p < 0.92 ? 1 : Double(max(0, (1 - p) / 0.08)))
+        return Text(title)
+            .font(.chein(.largeTitle, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { textWidth = geo.size.width }
+                        .onChange(of: geo.size.width) { _, next in textWidth = next }
+                }
+            }
+            .scaleEffect(1 - 0.5 * p)
+            .offset(x: dx, y: dy)
+            .opacity(fade)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear {
+                            rowWidth = geo.size.width
+                            baseMid = geo.frame(in: .named(space)).midY + offset
+                        }
+                        .onChange(of: geo.size.width) { _, next in rowWidth = next }
+                }
+            }
+            .zIndex(1)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// MARK: - Tabs (P.ui.seg 'fill': equal-width labels, 36 × 3 pt bar that springs to the selected tab)
+
+struct L02SNTabs: View {
+    let titles: [String]
+    @Binding var selection: Int
+    @Namespace private var bar
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                let on: Bool = selection == index
+                Button {
+                    guard selection != index else { return }
+                    taps += 1
+                    withAnimation(CheinMotion.pop) { selection = index }
+                } label: {
+                    Text(title)
+                        .font(.chein(.subhead, weight: on ? .bold : .semibold))
+                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, CheinRadius.xs / 4)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .overlay(alignment: .bottom) {
+                            if on {
+                                RoundedRectangle(cornerRadius: CheinRadius.xs / 4, style: .continuous)
+                                    .fill(CheinColor.textPrimary)
+                                    .frame(width: CheinSpace.sectionTop + CheinRadius.xs - 2, height: 3)
+                                    .matchedGeometryEffect(id: "l02sn.tab.bar", in: bar)
+                                    .offset(y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L02PressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.08))
+                .frame(height: 1)
+                .allowsHitTesting(false)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
 // MARK: - Glass buttons + nav
 
 struct L02SNGlassButton: View {
@@ -54,6 +182,8 @@ struct L02SNGlassButton: View {
     let label: CheinCopy
     var tint: Color = CheinColor.textPrimary
     var haptic: CheinHaptic = .selection
+    /// `.glass-btn` is 44 pt; the saved-card actions (`.home-search-fav .ac .glass-btn`) are 40 pt.
+    var size: CGFloat = CheinHit.minimum
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -64,9 +194,9 @@ struct L02SNGlassButton: View {
             action()
         } label: {
             Image(systemName: system)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(size < CheinHit.minimum ? .subhead : .body, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: size, height: size)
                 .background(.ultraThinMaterial, in: Circle())
                 .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
                 .contentShape(Circle())
@@ -83,10 +213,13 @@ struct L02SNNav<Trailing: View>: View {
     var scrolled = false
     let onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
-            L02SNGlassButton(system: "chevron.left", label: L02Copy.back, action: onBack)
+            // owner 12-12: on a plain dark page the back button is a bare chevron, never a glass circle
+            CheinBackButton(action: onBack)
+                .accessibilityLabel(Text(L02Copy.back.text(lang)))
             Spacer(minLength: CheinSpace.side)
             trailing()
         }

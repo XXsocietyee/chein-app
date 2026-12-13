@@ -16,7 +16,7 @@ struct L02MyLikes: View {
     @State private var recommend = false
     @State private var liked: Set<String> = []
     @State private var scrolled = false
-    @State private var titleGone = false
+    @State private var offset: CGFloat = 0
     @State private var likeTaps = 0
     @State private var successTaps = 0
 
@@ -30,12 +30,13 @@ struct L02MyLikes: View {
     var body: some View {
         ZStack(alignment: .top) {
             scroll
-            L02SNNav(title: L02SNCopy.saved.text(lang), titleShown: titleGone, scrolled: scrolled, onBack: { session.pop() }) {
+            L02SNNav(title: L02SNCopy.saved.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 EmptyView()
             }
             overlays
         }
         .l02Screen()
+        .onAppear(perform: openTab)
         .cheinHaptic(.light, trigger: likeTaps)
         .cheinHaptic(.success, trigger: successTaps)
         .task(id: live) {
@@ -51,13 +52,11 @@ struct L02MyLikes: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L02SNScrollProbe(space: space, scrolled: $scrolled)
-                L02SNScrollProbe(space: space, scrolled: $titleGone, threshold: CheinSpace.sectionTop + CheinSpace.cardGap)
-                L02LargeTitle(title: L02SNCopy.saved.text(lang))
-                    .opacity(titleGone ? 0 : 1)
-                    .animation(CheinMotion.glass, value: titleGone)
-                    .accessibilityAddTraits(.isHeader)
-                L02FillTabs(titles: tabs, selection: $tab)
+                L02SNOffsetProbe(space: space, offset: $offset)
+                L02SNLargeTitle(title: L02SNCopy.saved.text(lang), space: space, offset: offset)
                     .padding(.top, CheinRadius.xs)
+                L02SNTabs(titles: tabs, selection: $tab)
+                    .padding(.top, CheinSpace.titleToContent)
                     .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 4)
                 if showNote { noteButton }
                 pane
@@ -310,8 +309,8 @@ struct L02MyLikes: View {
             .padding(.trailing, CheinSpace.rowHeight * 2 - CheinRadius.s)
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
-                L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)")) { share = true }
-                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinColor.sealInk, haptic: .light) { unsave(item.id) }
+                L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { share = true }
+                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinColor.sealInk, haptic: .light, size: L02SNMetric.favAction) { unsave(item.id) }
             }
             .padding(CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .bottomTrailing)
@@ -363,6 +362,12 @@ struct L02MyLikes: View {
 
     // MARK: actions
 
+    /// settings.js / me push `my-likes` with `params: { tab }` (0 帖文 · 1 主题 · 2 据点).
+    private func openTab() {
+        guard let raw = session.stack.last(where: { $0.id == "my-likes" })?.params["tab"], let index = Int(raw) else { return }
+        tab = min(max(index, 0), 2)
+    }
+
     private func openFav(_ item: L02Fav) {
         session.open(CheinLink.to(item.kind == "node" ? "poi-detail" : "topic-detail"), item: item.id)
     }
@@ -392,6 +397,11 @@ struct L02MyLikes: View {
         if live == "partial" || live == "error" { phase = "normal" }
         session.say(L02SNCopy.refreshed, lang)
     }
+}
+
+fileprivate enum L02SNMetric {
+    /// `.home-search-fav .ac .glass-btn{width:40px;height:40px}`
+    static let favAction: CGFloat = CheinHit.minimum - CheinRadius.xs / 2
 }
 
 // MARK: - 通知 (notifications) — social.js + zz-discover.js push card + zz-ix swipe rows
