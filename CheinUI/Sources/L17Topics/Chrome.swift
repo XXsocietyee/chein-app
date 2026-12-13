@@ -11,19 +11,20 @@ struct L17ScrollKey: PreferenceKey {
 
 struct L17Ground: View {
     var body: some View {
-        ZStack {
-            CheinColor.ground
-            VStack {
+        // The glow is wider than the phone (558 pt). It is drawn as an overlay of the
+        // ground so it never widens the host ZStack; a sized child here pushed every
+        // L17 page ~156 pt past the right edge (wave 6 native shots).
+        CheinColor.ground
+            .overlay(alignment: .top) {
                 Circle()
                     .fill(CheinColor.secondaryFill)
                     .frame(width: L17Metric.poster, height: L17Metric.poster)
                     .blur(radius: CheinSpace.sectionTop)
                     .offset(y: -L17Metric.cover)
-                Spacer()
             }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
+            .clipped()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
     }
 }
 
