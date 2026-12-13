@@ -1500,7 +1500,7 @@ struct L04MotionSheet<Content: View>: View {
                 },
                 end: { value, predicted in
                     dragging = false
-                    if predicted > travel * 0.5 || value > travel * 0.5 {
+                    if predicted > travel * 0.45 || value > travel * 0.45 {
                         close(travel)
                     } else {
                         drag = 0
