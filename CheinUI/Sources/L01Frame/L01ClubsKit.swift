@@ -1,0 +1,312 @@
+import CheinDesign
+import SwiftUI
+
+/// Prototype values for the 俱乐部 / 帖文 roots that CheinMotion and CheinSpace do not tokenise.
+enum L01ClubsTime {
+    /// Pull distance that arms a refresh, `proto/pages/core/zz-flow.js` (PULL = 64).
+    static let pullArm: CGFloat = 64
+    /// Indicator travel cap, zz-flow.js (min(d, 110)).
+    static let pullCap: CGFloat = 110
+    /// Seal ring spins this long before the page springs back, zz-flow.js.
+    static let pullSpin: TimeInterval = 0.7
+    /// `.sk` shimmer period, proto.css.
+    static let shimmer: TimeInterval = 1.4
+    /// The `refreshing` state settles to `normal` after this, threads.js.
+    static let refreshSettle: TimeInterval = 1.2
+}
+
+struct L01ClubsPullKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Root scroll view for 俱乐部 and 帖文: reports scroll to the dock (like `L01Scroll`) and adds the prototype's
+/// pull-to-refresh. Pull down at the top: the seal ring inks in with the pull, arms at 64 pt with a light haptic,
+/// spins on release, toasts 已刷新 and lands with a success haptic.
+struct L01ClubsPullScroll<Content: View>: View {
+    var onRefresh: () -> Void = {}
+    @ViewBuilder var content: () -> Content
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var base: CGFloat?
+    @State private var pull: CGFloat = 0
+    @State private var armed = false
+    @State private var spinning = false
+    @State private var armTicks = 0
+    @State private var doneTicks = 0
+
+    var body: some View {
+        ScrollView {
+            content()
+                .background(alignment: .top) {
+                    GeometryReader { geo in
+                        Color.clear.preference(
+                            key: L01ClubsPullKey.self,
+                            value: geo.frame(in: .named("l01clubspull")).minY
+                        )
+                    }
+                }
+                .padding(.bottom, CheinSpace.rowHeight * 2)
+        }
+        .coordinateSpace(name: "l01clubspull")
+        .onPreferenceChange(L01ClubsPullKey.self) { y in
+            session.updateScroll(y)
+            track(y)
+        }
+        .overlay(alignment: .top) { indicator }
+        .cheinHaptic(.light, trigger: armTicks)
+        .cheinHaptic(.success, trigger: doneTicks)
+    }
+
+    private func track(_ y: CGFloat) {
+        let rest: CGFloat
+        if let base {
+            rest = base
+        } else {
+            base = y
+            rest = y
+        }
+        let distance = max(0, y - rest)
+        pull = distance
+        guard !spinning else { return }
+        if distance >= L01ClubsTime.pullArm {
+            if !armed {
+                armed = true
+                armTicks += 1
+            }
+        } else if armed && distance < L01ClubsTime.pullArm * 0.5 {
+            armed = false
+            fire()
+        }
+    }
+
+    private func fire() {
+        spinning = true
+        session.toast(CheinCopy(zh: "已刷新", en: "Up to date"))
+        onRefresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + L01ClubsTime.pullSpin) {
+            withAnimation(CheinMotion.pop) { spinning = false }
+            doneTicks += 1
+        }
+    }
+
+    @ViewBuilder
+    private var indicator: some View {
+        let progress = spinning ? 1 : min(1, pull / L01ClubsTime.pullArm)
+        let travel = spinning ? L01ClubsTime.pullArm : min(pull, L01ClubsTime.pullCap)
+        if spinning || pull > 0 {
+            L01ClubsSeal(progress: progress, spinning: spinning && !reduceMotion)
+                .scaleEffect(0.6 + 0.4 * progress)
+                .opacity(spinning ? 1 : Double(min(1, pull / (CheinSpace.hit * 0.55))))
+                .offset(y: travel * 0.6)
+                .allowsHitTesting(false)
+                .accessibilityLabel(Text(spinning ? "Refreshing" : "Pull to refresh"))
+        }
+    }
+}
+
+/// The 印 seal ring that inks in as the page is pulled.
+struct L01ClubsSeal: View {
+    let progress: CGFloat
+    let spinning: Bool
+
+    var body: some View {
+        let ring = CheinRadius.l + CheinRadius.xs * 0.75
+        let size = CheinSpace.hit * 0.78
+        TimelineView(.animation(paused: !spinning)) { context in
+            let angle = spinning
+                ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: L01ClubsTime.pullSpin) / L01ClubsTime.pullSpin * 360
+                : 0
+            ZStack {
+                Circle()
+                    .stroke(CheinColor.secondaryFill, lineWidth: CheinRadius.xs * 0.3)
+                Circle()
+                    .trim(from: 0, to: spinning ? 0.72 : progress)
+                    .stroke(CheinColor.sealInk, style: StrokeStyle(lineWidth: CheinRadius.xs * 0.3, lineCap: .round))
+                    .rotationEffect(.degrees(-90 + angle))
+                Text("印")
+                    .font(.chein(.footnote, weight: .heavy))
+                    .foregroundStyle(CheinColor.sealInk)
+                    .opacity(Double(progress))
+            }
+            .frame(width: ring, height: ring)
+            .frame(width: size, height: size)
+        }
+    }
+}
+
+/// `.sk` shimmer from proto.css: a soft band sweeping across every 1.4 s. Still under Reduce Motion.
+struct L01ClubsShimmer: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content.overlay {
+                TimelineView(.animation) { context in
+                    GeometryReader { geo in
+                        let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: L01ClubsTime.shimmer) / L01ClubsTime.shimmer
+                        let band = geo.size.width * 0.6
+                        LinearGradient(
+                            colors: [Color.clear, CheinColor.textPrimary.opacity(0.07), Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: band)
+                        .offset(x: -band + (geo.size.width + band) * CGFloat(t))
+                    }
+                }
+                .mask(content)
+                .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+extension View {
+    func l01ClubsShimmer() -> some View { modifier(L01ClubsShimmer()) }
+}
+
+/// `ui.skeleton('cards')` and `ui.skeleton('list')` from proto.js.
+struct L01ClubsSkeleton: View {
+    enum Kind { case cards, list }
+    let kind: Kind
+
+    var body: some View {
+        Group {
+            switch kind {
+            case .cards:
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        CheinRadius.continuous(CheinRadius.s)
+                            .fill(CheinColor.surface)
+                            .frame(height: CheinSpace.rowHeight * 3 - CheinRadius.xs)
+                            .l01ClubsShimmer()
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            case .list:
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<5, id: \.self) { _ in
+                        HStack(alignment: .top, spacing: CheinRadius.s) {
+                            CheinRadius.continuous(CheinRadius.s)
+                                .fill(CheinColor.surface)
+                                .frame(width: CheinSpace.rowHeight * 1.8, height: CheinSpace.rowHeight + CheinRadius.xs)
+                                .l01ClubsShimmer()
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                CheinRadius.continuous(CheinRadius.s)
+                                    .fill(CheinColor.surface)
+                                    .frame(height: CheinSpace.side)
+                                    .padding(.trailing, CheinSpace.side * 2)
+                                    .l01ClubsShimmer()
+                                CheinRadius.continuous(CheinRadius.s)
+                                    .fill(CheinColor.surface)
+                                    .frame(height: CheinRadius.s)
+                                    .padding(.trailing, CheinSpace.rowHeight * 1.4)
+                                    .l01ClubsShimmer()
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, CheinRadius.xs / 2)
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                    }
+                }
+            }
+        }
+        .padding(.top, CheinSpace.side)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading"))
+    }
+}
+
+/// `stateBox` from proto.js: centred, hairline-bordered card with a round icon, bold title, grey detail
+/// and an auto-width white pill.
+struct L01ClubsStateBox: View {
+    let symbol: String
+    let title: CheinCopy
+    var detail: CheinCopy? = nil
+    var actionTitle: CheinCopy? = nil
+    var action: (() -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.displayScale) private var displayScale
+    @State private var taps = 0
+
+    var body: some View {
+        VStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
+            Image(systemName: symbol)
+                .font(.chein(.title3, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
+                .background(CheinColor.surface, in: Circle())
+                .accessibilityHidden(true)
+            L01Text(title)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+            if let detail {
+                L01Text(detail)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: CheinSpace.rowHeight * 4.4)
+            }
+            if let actionTitle, let action {
+                Button {
+                    taps += 1
+                    action()
+                } label: {
+                    Text(actionTitle.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(L01PressStyle())
+                .padding(.top, CheinRadius.xs + CheinRadius.xs / 4)
+                .cheinHaptic(.medium, trigger: taps)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CheinSpace.side * 2 + CheinRadius.xs / 2)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .strokeBorder(CheinColor.secondaryFill, lineWidth: 1 / max(displayScale, 1))
+        }
+        .padding(.horizontal, CheinSpace.titleToContent)
+        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs + CheinRadius.xs / 4)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+    }
+}
+
+/// `ui.signedOut` with the page's own detail line.
+struct L01ClubsSignedOut: View {
+    let detail: CheinCopy
+    @EnvironmentObject private var session: L01Session
+
+    var body: some View {
+        L01ClubsStateBox(
+            symbol: "person",
+            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+            detail: detail,
+            actionTitle: CheinCopy(zh: "登录", en: "Log in")
+        ) { session.open("login") }
+    }
+}
+
+/// Hairline separator (`border-bottom: .5px rgba(255,255,255,.09)`).
+struct L01ClubsHairline: View {
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Rectangle()
+            .fill(CheinColor.secondaryFill.opacity(0.45))
+            .frame(height: 1 / max(displayScale, 1))
+            .accessibilityHidden(true)
+    }
+}
