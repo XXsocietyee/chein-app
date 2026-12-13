@@ -588,7 +588,8 @@ struct TopicMerchantApplyScreen: View {
         case .poi:
             sheetFrame(CheinCopy(zh: "选择承接地点", en: "Choose a hosting location")) {
                 ForEach(Self.places.indices, id: \.self) { index in
-                    option(icon: "mappin", title: Self.places[index].0, sub: Self.places[index].1, on: place == index) {
+                    // The prototype's poi list carries no check mark (only the time list does).
+                    option(icon: "mappin", title: Self.places[index].0, sub: Self.places[index].1, on: false) {
                         pickTick += 1
                         place = index
                         sheet = nil
