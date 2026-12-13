@@ -5,7 +5,9 @@ struct JourneyXmasPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
+    @State private var risen = false
 
     private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.s }
     private var titleShown: Bool { offset < -(CheinSpace.rowHeight * 3 + CheinRadius.s) }
@@ -58,6 +60,7 @@ struct JourneyXmasPage: View {
             }
             .coordinateSpace(name: "xmas")
             .onPreferenceChange(XmasScrollKey.self) { offset = $0 }
+            .onAppear { risen = true }
             nav
         }
     }
@@ -127,6 +130,9 @@ struct JourneyXmasPage: View {
             .aspectRatio(1 / 0.92, contentMode: .fit)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
+        .opacity(reduce || risen ? 1 : 0)
+        .offset(y: reduce || risen ? 0 : CheinSpace.side)
+        .animation(reduce ? nil : CheinMotion.push.delay(Double(index) * 0.05), value: risen)
         .accessibilityLabel(Text(lang == .en
             ? "\(city.name.en), \(city.trees.count) trees, \(city.routes.count) routes"
             : "\(city.name.zh)，\(city.trees.count) 棵树，\(city.routes.count) 条路线"))
@@ -137,14 +143,26 @@ struct JourneyXmasCityPage: View {
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var routeIndex = 0
     @State private var book = false
     @State private var ask: L05Ask?
     @State private var bookToast: CheinCopy?
+    @State private var dockIn = false
+    @State private var glassIn = false
+    @State private var flipOn = false
 
     private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
     private var picked: Bool { state == "picked" || state == "chosen" }
     private var route: L05Route { city.routes[min(routeIndex, max(city.routes.count - 1, 0))] }
+
+    private var walkLine: String {
+        let count = route.stops.count
+        if lang == .en {
+            return "Walk \(route.kilometers) km · about \(L05Format.hours(route.minutes, lang)) · \(count) \(count == 1 ? "tree" : "trees")"
+        }
+        return "走路 \(route.kilometers) 公里 · 约 \(L05Format.hours(route.minutes, lang)) · \(count) 棵树"
+    }
     private var navCopy: CheinCopy {
         CheinCopy(zh: "\(city.name.zh) · 圣诞寻树", en: "\(city.name.en) · Christmas Tree Hunt")
     }
@@ -159,8 +177,18 @@ struct JourneyXmasCityPage: View {
                 mapScreen
             }
         }
-        .sheet(isPresented: $book) { bookSheet.l05Detent(full: true) }
-        .l05AskOverlay($ask)
+        .overlay {
+            if book {
+                L05SheetHost(full: true, token: "book", onDismiss: { book = false }) {
+                    bookSheet
+                }
+            }
+        }
+        .l05PopAsk($ask)
+        .onAppear { raiseDock() }
+        .onChange(of: state) { _, value in
+            if value == "chosen" { openFlip() }
+        }
     }
 
     private var mapScreen: some View {
@@ -214,14 +242,22 @@ struct JourneyXmasCityPage: View {
             .padding(CheinSpace.side)
         }
         .background {
-            CheinRadius.continuous(CheinRadius.l)
-                .fill(.ultraThinMaterial)
-                .background(CheinColor.ground.opacity(0.86), in: CheinRadius.continuous(CheinRadius.l))
+            ZStack {
+                CheinRadius.continuous(CheinRadius.l)
+                    .fill(.ultraThinMaterial)
+                    .opacity(glassIn ? 1 : 0)
+                CheinRadius.continuous(CheinRadius.l)
+                    .fill(CheinColor.ground.opacity(glassIn ? 0.86 : 0))
+            }
+            .animation(reduce ? nil : CheinMotion.glass, value: glassIn)
         }
         .overlay {
             CheinRadius.continuous(CheinRadius.l)
                 .stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
         }
+        .offset(y: dockIn ? 0 : CheinSpace.sectionTop)
+        .opacity(dockIn ? 1 : 0)
+        .animation(reduce ? nil : CheinMotion.sheet, value: dockIn)
     }
 
     @ViewBuilder
@@ -330,9 +366,7 @@ struct JourneyXmasCityPage: View {
                     .background(L05Tone.color(routeIndex), in: Circle())
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L05Text(copy: route.name, style: .title3, weight: .bold)
-                    Text(lang == .en
-                         ? "Walk \(route.kilometers) km · about \(L05Format.hours(route.minutes, lang)) · \(route.stops.count) trees"
-                         : "走路 \(route.kilometers) 公里 · 约 \(L05Format.hours(route.minutes, lang)) · \(route.stops.count) 棵树")
+                    Text(walkLine)
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -344,12 +378,12 @@ struct JourneyXmasCityPage: View {
             )
             fact(CheinCopy(
                 zh: "故事约 \(L05Format.hours(route.story, .zh))，比走路长，可以坐下来听；中途可「今天先到这儿」，改天接着走",
-                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. Sit and listen, or stop with “That's enough for today” and pick it up another day"
+                en: "About \(L05Format.hours(route.story, .en)) of story, longer than the walk. You can sit and listen, pause with “Stop here for today,” and pick it up another day"
             ), paid: false)
             if route.rests > 0 {
                 fact(CheinCopy(
                     zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                    en: "\(route.rests) places to rest, use the restroom, and warm up"
+                    en: "\(route.rests) places where you can rest, use the restroom, and warm up"
                 ), paid: false)
             }
             fact(CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), paid: false)
@@ -421,13 +455,13 @@ struct JourneyXmasCityPage: View {
     private var flip: some View {
         L05HitButton { l05.open(CheinLink.to("xmas-hunt")) } label: {
             ZStack {
-                CheinColor.primaryText.opacity(0.4).ignoresSafeArea()
+                CheinColor.primaryText.opacity(flipOn ? 0.4 : 0).ignoresSafeArea()
                 VStack(spacing: CheinRadius.s) {
                     L05Text(copy: route.name, style: .title2, weight: .bold, align: .center)
                     L05Text(
                         copy: CheinCopy(
                             zh: "\(city.name.zh) · \(route.stops.count) 棵树 · 一个狄更斯的圣诞故事",
-                            en: "\(city.name.en) · \(route.stops.count) trees · one Dickens Christmas story"
+                            en: "\(city.name.en) · \(route.stops.count) trees · A Dickens Christmas story"
                         ),
                         style: .subhead,
                         align: .center
@@ -449,10 +483,25 @@ struct JourneyXmasCityPage: View {
                     }
                 }
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .rotation3DEffect(.degrees(flipOn ? 0 : -95), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.5)
+                .animation(reduce ? nil : CheinMotion.push, value: flipOn)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityLabel(Text(CheinCopy(zh: "出发", en: "Go").text(lang)))
+    }
+
+    private func raiseDock() {
+        withAnimation(reduce ? nil : CheinMotion.glass) { glassIn = true }
+        withAnimation(reduce ? nil : CheinMotion.sheet) { dockIn = true }
+        if state == "chosen" { openFlip() }
+    }
+
+    private func openFlip() {
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { flipOn = false }
+        withAnimation(reduce ? nil : CheinMotion.push) { flipOn = true }
     }
 
     private var bookSheet: some View {
