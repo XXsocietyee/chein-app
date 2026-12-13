@@ -65,24 +65,24 @@ struct L14PointsHistory: View {
             } else {
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 0) {
-                    L14SectionTitle(text: session.t(group.month))
-                    L14FundsRows {
-                        ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
-                            if index > 0 {
-                                Divider().padding(.leading, CheinSpace.side)
-                            }
-                            L14FundsRow(
-                                title: session.t(L14FundsCopy.reason(row)),
-                                subtitle: session.t(row.time),
-                                value: session.deltaText(row.delta),
-                                valueColor: row.delta > 0 ? CheinColor.success : CheinColor.textPrimary,
-                                meta: session.balanceLabel(row.after)
-                            ) {
-                                session.pickedPointID = row.id
-                                session.present(.point)
+                        L14SectionTitle(text: session.t(group.month))
+                        L14FundsRows {
+                            ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
+                                if index > 0 {
+                                    Divider().padding(.leading, CheinSpace.side)
+                                }
+                                L14FundsRow(
+                                    title: session.t(L14FundsCopy.reason(row)),
+                                    subtitle: session.t(row.time),
+                                    value: session.deltaText(row.delta),
+                                    valueColor: row.delta > 0 ? CheinColor.success : CheinColor.textPrimary,
+                                    meta: session.balanceLabel(row.after)
+                                ) {
+                                    session.pickedPointID = row.id
+                                    session.present(.point)
+                                }
                             }
                         }
-                    }
                     }
                     .transition(.l14Rise)
                 }
@@ -169,20 +169,20 @@ struct L14WithdrawHistory: View {
                 ForEach(Array(session.withdrawals().enumerated()), id: \.element.id) { index, item in
                     let status = session.withdrawStatus(item.status)
                     VStack(spacing: 0) {
-                    if index > 0 {
-                        Divider().padding(.leading, CheinSpace.side)
-                    }
-                    L14FundsRow(
-                        title: session.t(L14Copy.toBank),
-                        subtitle: item.time,
-                        value: L14Money.full(item.amount),
-                        valueColor: CheinColor.textPrimary,
-                        meta: session.t(status.0),
-                        metaColor: toneColor(status.1)
-                    ) {
-                        session.pickedWithdrawID = item.id
-                        session.present(.withdrawal)
-                    }
+                        if index > 0 {
+                            Divider().padding(.leading, CheinSpace.side)
+                        }
+                        L14FundsRow(
+                            title: session.t(L14Copy.toBank),
+                            subtitle: item.time,
+                            value: L14Money.full(item.amount),
+                            valueColor: CheinColor.textPrimary,
+                            meta: session.t(status.0),
+                            metaColor: toneColor(status.1)
+                        ) {
+                            session.pickedWithdrawID = item.id
+                            session.present(.withdrawal)
+                        }
                     }
                     .transition(.l14Rise)
                 }

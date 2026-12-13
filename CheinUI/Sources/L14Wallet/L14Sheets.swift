@@ -80,7 +80,7 @@ struct L14SheetRouter: View {
     }
 
     private var headerDrag: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .global)
             .onChanged { value in
                 guard tracksDrag else { return }
                 let raw = value.translation.height
@@ -179,7 +179,7 @@ struct L14SheetRouter: View {
             CheinButton(session.t(L14Copy.earnInGrowth)) { session.go("growth") }
         case .point:
             if let point = session.pickedPoint() {
-                L14Group {
+                L14Group(inset: false) {
                     L14KV(key: session.t(L14Copy.reason), value: session.t(point.reason))
                     L14KV(key: session.t(L14Copy.time), value: session.t(point.time))
                     L14KV(key: session.t(L14Copy.change), value: session.deltaText(point.delta), valueColor: point.delta > 0 ? CheinColor.success : CheinColor.textPrimary)
@@ -230,7 +230,7 @@ struct L14SheetRouter: View {
             }
             .frame(maxWidth: .infinity)
             L14StageTrack(stages: session.withdrawStages(item.status).map { (session.t($0.0), $0.1) })
-            L14Group {
+            L14Group(inset: false) {
                 L14KV(key: session.t(L14Copy.bankCard), value: session.t(L14Copy.bankValue))
                 L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
                 L14KV(key: session.t(L14Copy.appliedAt), value: item.time)
@@ -404,18 +404,16 @@ struct L14StageTrack: View {
     let stages: [(String, Bool)]
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinRadius.xs / 2) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(stages.indices, id: \.self) { index in
                 let on = stages[index].1
+                let prevOn = index > 0 && stages[index - 1].1
                 let nextOn = index + 1 < stages.count && stages[index + 1].1
                 VStack(spacing: CheinRadius.xs) {
                     ZStack {
-                        if index + 1 < stages.count {
-                            Capsule()
-                                .fill(on && nextOn ? CheinColor.success : CheinColor.secondaryFill)
-                                .frame(height: 2)
-                                .offset(x: CheinSpace.cta * 0.75)
-                                .padding(.leading, CheinRadius.xs)
+                        HStack(spacing: 0) {
+                            segment(visible: index > 0, lit: on && prevOn)
+                            segment(visible: index + 1 < stages.count, lit: on && nextOn)
                         }
                         Circle()
                             .fill(on ? CheinColor.success : CheinColor.secondaryFill)
@@ -427,6 +425,7 @@ struct L14StageTrack: View {
                         .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinRadius.xs / 4)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
@@ -434,6 +433,14 @@ struct L14StageTrack: View {
             }
         }
         .padding(.vertical, CheinRadius.xs)
+    }
+
+    private func segment(visible: Bool, lit: Bool) -> some View {
+        Rectangle()
+            .fill(lit ? CheinColor.success : CheinColor.secondaryFill)
+            .frame(maxWidth: .infinity)
+            .frame(height: 2)
+            .opacity(visible ? 1 : 0)
     }
 }
 
@@ -685,7 +692,7 @@ struct L14Host: View {
     }
 
     private var edgeSwipe: some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .global)
             .onChanged { value in
                 guard canSwipe, value.startLocation.x <= CheinSpace.side + CheinRadius.xs else { return }
                 let dx = value.translation.width

@@ -358,11 +358,13 @@ struct L14Result: View {
                 .font(.chein(.largeTitle, weight: .bold))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(tone == .err ? CheinColor.destructive : CheinColor.success)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .frame(width: CheinSpace.cta + CheinSpace.sectionTop, height: CheinSpace.cta + CheinSpace.sectionTop)
                 .background(
                     (tone == .err ? CheinColor.destructive : CheinColor.success).opacity(0.18),
                     in: Circle()
                 )
+                .l14PopIn()
+                .accessibilityHidden(true)
             Text(title)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -600,6 +602,8 @@ struct L14KV: View {
     var valueColor = CheinColor.textPrimary
     var strong = false
     var showsCopy = false
+    /// Counts and totals roll to the new number (`.numericText`).
+    var rolls = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -622,8 +626,10 @@ struct L14KV: View {
                 Text(value)
                     .font(.chein(.body, weight: strong ? .bold : .regular))
                     .foregroundStyle(strong ? CheinColor.textPrimary : valueColor)
+                    .monospacedDigit()
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(rolls ? .numericText() : .identity)
                 if showsCopy {
                     Image(systemName: "doc.on.doc")
                         .font(.chein(.footnote))
@@ -800,9 +806,11 @@ struct L14DialogLayer: View {
                     dialogConfirm(dialog)
                     CheinButton(cancelTitle(dialog), kind: .secondary) { session.closeDialog() }
                 }
-                .padding(CheinSpace.side)
+                .padding(.top, CheinSpace.sectionTop)
+                .padding(.horizontal, CheinSpace.titleToContent - 2)
+                .padding(.bottom, CheinSpace.titleToContent - 2)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + 2)
             }
             .transition(.scale(scale: 1.08).combined(with: .opacity))
         }
