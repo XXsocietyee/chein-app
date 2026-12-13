@@ -182,7 +182,7 @@ struct MarketGiftScreen: View {
                 if busy {
                     L12BusyButton()
                 } else {
-                    GiftRedeemButton(title: L12Copy.redeem.text(lang), ready: ready) {
+                    L12GiftRedeemButton(title: L12Copy.redeem.text(lang), ready: ready) {
                         if ready {
                             claimCode()
                         } else {
@@ -233,7 +233,7 @@ struct MarketGiftScreen: View {
 }
 
 /// 兑换: stays dim (opacity .45) until a code is typed; a tap while dim toasts 请输入兑换码 instead of doing nothing.
-fileprivate struct GiftRedeemButton: View {
+fileprivate struct L12GiftRedeemButton: View {
     @Environment(\.cheinLang) private var lang
     let title: String
     let ready: Bool

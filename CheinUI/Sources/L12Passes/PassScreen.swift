@@ -269,7 +269,7 @@ struct MarketPassScreen: View {
     }
 
     private var unlockCover: some View {
-        PassUnlockCover(
+        L12PassUnlockCover(
             eyebrow: product.kind.text(lang),
             title: product.name.text(lang),
             lines: (unlock ?? []).map { $0.text(lang) }
@@ -354,7 +354,7 @@ private enum PassDialog: Identifiable {
 
 /// The unlock overlay (ticketing-a-unlock): black 95 % scrim fades in over .3 s, the pass flips in
 /// (scale .4 + rotateY 180° → 1.08 → 1, spring), and each check line rises in at 600 + i × 350 ms.
-fileprivate struct PassUnlockCover: View {
+fileprivate struct L12PassUnlockCover: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let eyebrow: String
     let title: String

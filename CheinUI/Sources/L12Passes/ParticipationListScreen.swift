@@ -17,11 +17,11 @@ struct ParticipationListScreen: View {
         _live = State(initialValue: state)
     }
 
-    private var logInTitle: CheinCopy { CheinCopy(zh: "登录后查看", en: "Log in to view") }
+    private var logInTitle: CheinCopy { CheinCopy(zh: "登录后查看", en: "Sign in to view") }
     private var logInDetail: CheinCopy {
-        CheinCopy(zh: "登录后查看你参与过的活动", en: "Log in to view events you’ve joined")
+        CheinCopy(zh: "登录后查看你参与过的活动", en: "Sign in to view events you’ve joined")
     }
-    private var logIn: CheinCopy { CheinCopy(zh: "登录", en: "Log in") }
+    private var logIn: CheinCopy { CheinCopy(zh: "登录", en: "Sign in") }
 
     private var records: [L12Record] {
         guard live != "empty" else { return [] }
