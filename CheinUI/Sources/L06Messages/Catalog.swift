@@ -3,7 +3,7 @@ import CheinDesign
 
 public enum L06Messages {
     /// Page order matches the L06 contract. Titles and states are the prototype registrations.
-    /// im-list is the tabbed inbox registered in proto/pages/channel/im-list.js.
+    /// im-list is the single consolidated 消息 list (proto/pages/channel/zz-messages.js, owner 12-12).
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "im-list", title: "消息", states: ["normal", "loading", "empty", "error", "signed-out", "refresh-error", "offline", "outbox"]),
         CheinPageSpec(id: "im-chat", title: "聊天", states: ["normal", "loading", "empty", "error", "missing", "ended", "no-permission", "blocked", "failed", "offline", "keyboard", "voice", "load-more", "system"]),

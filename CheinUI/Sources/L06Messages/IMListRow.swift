@@ -1,0 +1,346 @@
+import SwiftUI
+import CheinDesign
+
+/// One swipe action behind a 消息 row (`.msgx-acts` buttons, 72 pt each).
+struct L06IMListSwipe: Identifiable {
+    let id: String
+    let title: CheinCopy
+    let symbol: String
+    let tint: Color
+    let run: () -> Void
+}
+
+enum L06IMListMetric {
+    /// `.msgx-acts button { width: 72px }`
+    static let action: CGFloat = CheinHit.minimum + CheinRadius.l
+    /// `.msgx-kb` 20 pt badge with a 2.5 pt ring.
+    static let kindBadge: CGFloat = CheinRadius.m
+    /// `.msgx-dot` 10 pt unread dot.
+    static let dot: CGFloat = CheinRadius.s - 2
+}
+
+/// A 消息 row: tap opens, long-press (0.48 s) opens the full action list, swipe left reveals the actions
+/// with the prototype's rubber band (x0.25 past the right edge, x0.3 past the action width) and snaps open past 40 %.
+@MainActor
+struct L06IMListRow: View {
+    let item: L06IMListItem
+    let actions: [L06IMListSwipe]
+    let isOpen: Bool
+    let highlighted: Bool
+    let onOpenChange: (Bool) -> Void
+    let onTap: () -> Void
+    let onHold: () -> Void
+
+    @Environment(\.cheinLang) private var lang
+    @State private var offset: CGFloat = 0
+    @State private var start: CGFloat = 0
+    @State private var axis = 0
+    @State private var pressing = false
+
+    private var reveal: CGFloat { CGFloat(actions.count) * L06IMListMetric.action }
+
+    var body: some View {
+        card
+            .offset(x: offset)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .trailing) {
+                strip
+                    .opacity(offset < 0 ? 1 : 0)
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.s)
+                    .stroke(CheinColor.accent, lineWidth: 1.5)
+                    .opacity(highlighted ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            .animation(CheinMotion.glass, value: highlighted)
+            .onChange(of: isOpen) { _, open in
+                if !open, offset != 0 {
+                    withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(Text(accessibilityText))
+            .accessibilityAction { onTap() }
+            .accessibilityActions {
+                ForEach(actions) { action in
+                    Button(action.title.text(lang)) { action.run() }
+                }
+            }
+    }
+
+    private var accessibilityText: String {
+        var parts = [item.title.text(lang), item.preview.text(lang), L06IMListClock.label(item.at).text(lang)]
+        if item.unread > 0 { parts.append(CheinCopy(zh: "未读", en: "Unread").text(lang)) }
+        if item.muted { parts.append(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)) }
+        if let invite = item.invite { parts.append(invite.status.text(lang)) }
+        if let delivery = item.delivery { parts.append(delivery.label.text(lang)) }
+        return parts.joined(separator: "，")
+    }
+
+    // MARK: swipe actions
+
+    private var strip: some View {
+        HStack(spacing: 0) {
+            ForEach(actions) { action in
+                Button {
+                    withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                    onOpenChange(false)
+                    action.run()
+                } label: {
+                    VStack(spacing: CheinRadius.xs / 2) {
+                        Image(systemName: action.symbol)
+                            .font(.chein(.body, weight: .semibold))
+                        Text(action.title.text(lang))
+                            .font(.chein(.caption, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinRadius.xs / 2)
+                    .frame(width: L06IMListMetric.action)
+                    .frame(maxHeight: .infinity)
+                    .background(action.tint)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L06PressStyle())
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    // MARK: the row
+
+    private var card: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            avatar
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75) {
+                    L06Label(item.title, style: .subhead, weight: .semibold)
+                        .layoutPriority(1)
+                    tags
+                    Spacer(minLength: CheinRadius.xs / 2)
+                    Text(L06IMListClock.label(item.at).text(lang))
+                        .font(.chein(.caption))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize()
+                }
+                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                    previewText
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    trailing
+                }
+            }
+        }
+        .padding(.horizontal, CheinRadius.xs)
+        .padding(.vertical, CheinRadius.xs + 1)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 2, alignment: .leading)
+        .background(CheinColor.surface)
+        .overlay {
+            CheinColor.secondaryFill
+                .opacity(pressing ? 0.45 : 0)
+                .allowsHitTesting(false)
+        }
+        .animation(CheinMotion.press, value: pressing)
+        .contentShape(Rectangle())
+        .onTapGesture { tap() }
+        .onLongPressGesture(minimumDuration: 0.48, maximumDistance: 8, perform: { hold() }, onPressingChanged: { pressing = $0 })
+        .simultaneousGesture(drag)
+    }
+
+    private var previewText: some View {
+        let ink = item.unread > 0 ? CheinColor.textSecondary : CheinColor.textTertiary
+        let body = Text(item.preview.text(lang)).foregroundStyle(ink)
+        let line = item.mineLast ? Text(CheinCopy(zh: "你：", en: "You: ").text(lang)).foregroundStyle(CheinColor.textSecondary) + body : body
+        return line
+            .font(.chein(.footnote))
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var tags: some View {
+        if item.official {
+            tag(CheinCopy(zh: "官方", en: "Official"))
+        }
+        if item.muted {
+            Image(systemName: "bell.slash")
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)))
+        }
+        if item.system {
+            tag(CheinCopy(zh: "系统", en: "System"))
+        }
+        if item.kind == .invite {
+            tag(CheinCopy(zh: "邀请", en: "Invite"))
+        }
+        if item.isSent {
+            tag(CheinCopy(zh: "已发送", en: "Sent"), symbol: "paperplane")
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        switch item.kind {
+        case .conv:
+            if item.unread > 0 {
+                Text(item.unread > 99 ? "99+" : "\(item.unread)")
+                    .font(.chein(.caption, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinRadius.xs * 0.75)
+                    .frame(minWidth: CheinRadius.m + 4, minHeight: CheinRadius.m + 4)
+                    .background(item.muted ? CheinColor.secondaryFill : CheinColor.accent, in: Capsule())
+                    .fixedSize()
+                    .transition(.scale.combined(with: .opacity))
+            } else if item.mineLast, item.lastRead {
+                pill(CheinCopy(zh: "已读", en: "Read"), tone: .neutral)
+            }
+        case .note:
+            if item.unread > 0 {
+                Circle()
+                    .fill(CheinColor.accent)
+                    .frame(width: L06IMListMetric.dot, height: L06IMListMetric.dot)
+                    .accessibilityLabel(Text(CheinCopy(zh: "未读", en: "Unread").text(lang)))
+                    .transition(.scale.combined(with: .opacity))
+            }
+        case .invite, .outvite:
+            if let invite = item.invite {
+                pill(invite.status, tone: invite.tone)
+            }
+        case .sent:
+            if let delivery = item.delivery {
+                pill(delivery.label, tone: delivery.tone, symbol: delivery == .failed ? "exclamationmark.triangle.fill" : nil)
+            }
+        }
+    }
+
+    private func tag(_ copy: CheinCopy, symbol: String? = nil) -> some View {
+        HStack(spacing: 3) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .imageScale(.small)
+            }
+            Text(copy.text(lang))
+        }
+        .font(.chein(.caption, weight: .semibold))
+        .foregroundStyle(CheinColor.textSecondary)
+        .padding(.horizontal, CheinRadius.xs * 0.75)
+        .padding(.vertical, 1)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
+        .fixedSize()
+    }
+
+    private func pill(_ copy: CheinCopy, tone: L06IMListTone, symbol: String? = nil) -> some View {
+        HStack(spacing: 3) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .imageScale(.small)
+            }
+            Text(copy.text(lang))
+        }
+        .font(.chein(.caption, weight: .semibold))
+        .foregroundStyle(tone.ink)
+        .padding(.horizontal, CheinRadius.xs * 0.75)
+        .padding(.vertical, 1)
+        .background(tone.fill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
+        .fixedSize()
+        .contentTransition(.opacity)
+    }
+
+    private var avatar: some View {
+        face
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .overlay(alignment: .bottomTrailing) {
+                if let badge = item.kindBadge {
+                    Image(systemName: badge.symbol)
+                        .font(.chein(.caption, weight: .bold))
+                        .imageScale(.small)
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: L06IMListMetric.kindBadge, height: L06IMListMetric.kindBadge)
+                        .background(badge.tint, in: Circle())
+                        .padding(2.5)
+                        .background(CheinColor.surface, in: Circle())
+                        .offset(x: 3, y: 3)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var face: some View {
+        switch item.face {
+        case .person(let id):
+            L06Avatar(id: id)
+        case .symbol(let name, let tint):
+            ZStack {
+                Circle().fill(tint)
+                Image(systemName: name)
+                    .font(.chein(.title3, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+        case .letter(let letter, let tint):
+            ZStack {
+                Circle().fill(tint)
+                Text(letter)
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+        }
+    }
+
+    // MARK: gestures
+
+    private func tap() {
+        if offset != 0 || isOpen {
+            withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+            onOpenChange(false)
+            return
+        }
+        onTap()
+    }
+
+    private func hold() {
+        pressing = false
+        if offset != 0 {
+            withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+            onOpenChange(false)
+        }
+        onHold()
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .onChanged { value in
+                let dx = value.translation.width
+                let dy = value.translation.height
+                if axis == 0 {
+                    if abs(dx) > abs(dy) * 1.3 {
+                        axis = 1
+                        start = offset
+                        pressing = false
+                        onOpenChange(true)
+                    } else {
+                        axis = 2
+                    }
+                }
+                guard axis == 1 else { return }
+                var x = start + dx
+                if x > 0 { x *= 0.25 }
+                if x < -reveal { x = -reveal + (x + reveal) * 0.3 }
+                offset = x
+            }
+            .onEnded { _ in
+                let wasSwiping = axis == 1
+                axis = 0
+                guard wasSwiping else { return }
+                let open = offset < -reveal * 0.4
+                withAnimation(CheinMotion.swipeBackCancel) { offset = open ? -reveal : 0 }
+                onOpenChange(open)
+            }
+    }
+}
