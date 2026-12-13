@@ -669,12 +669,13 @@ struct L10Segment: View {
     let titles: [CheinCopy]
     @Binding var index: Int
     @Environment(\.cheinLang) private var lang
+    @Namespace private var thumb
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(titles.indices, id: \.self) { item in
                 Button {
-                    index = item
+                    withAnimation(CheinMotion.glass) { index = item }
                 } label: {
                     Text(titles[item].text(lang))
                         .font(.chein(.subhead, weight: .semibold))
@@ -683,7 +684,14 @@ struct L10Segment: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .padding(.horizontal, CheinRadius.xs)
-                        .background(index == item ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                        .background {
+                            if index == item {
+                                // Prototype `.seg .thumb`: one pill slides between segments.
+                                Capsule()
+                                    .fill(CheinColor.primaryFill)
+                                    .matchedGeometryEffect(id: "thumb", in: thumb)
+                            }
+                        }
                 }
                 .buttonStyle(L10Press())
                 .accessibilityAddTraits(index == item ? .isSelected : [])

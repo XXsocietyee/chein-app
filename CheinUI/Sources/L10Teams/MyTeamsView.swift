@@ -12,11 +12,14 @@ struct MyTeamsView: View {
     @State private var dialog: MyDialog?
     @State private var createTaps = 0
     @State private var retrying = false
+    @State private var tab: Int
+    @State private var doneTick = 0
 
     init(state: String) {
         _phase = State(initialValue: state)
         _groups = State(initialValue: TeamGroup.sample)
         _nearby = State(initialValue: NearbyTeam.sample)
+        _tab = State(initialValue: state.hasPrefix("nearby") ? 1 : 0)
     }
 
     private var nearbyTab: Bool { phase.hasPrefix("nearby") }
@@ -32,16 +35,12 @@ struct MyTeamsView: View {
                 }
                 L10Segment(
                     titles: [
-                        CheinCopy(zh: "我的", en: "Profile"),
+                        CheinCopy(zh: "我的", en: "Mine"),
                         nearbyTitle
                     ],
                     index: Binding(
-                        get: { nearbyTab ? 1 : 0 },
-                        set: { index in
-                            let next = index == 1 ? "nearby" : "normal"
-                            guard phase != next else { return }
-                            phase = next
-                        }
+                        get: { tab },
+                        set: { index in switchTab(index) }
                     )
                 )
                 .padding(.top, CheinRadius.s)
@@ -53,6 +52,19 @@ struct MyTeamsView: View {
             if let dialog {
                 dialogView(dialog)
             }
+        }
+        .cheinHaptic(.success, trigger: doneTick)
+    }
+
+    /// Prototype `mtTab`: the thumb slides first, the pane re-renders 260 ms later.
+    private func switchTab(_ index: Int) {
+        guard tab != index else { return }
+        tab = index
+        let next = index == 1 ? "nearby" : "normal"
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 260_000_000)
+            guard tab == index else { return }
+            withAnimation(CheinMotion.push) { phase = next }
         }
     }
 
@@ -81,7 +93,7 @@ struct MyTeamsView: View {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "map")
                         .font(.chein(.body, weight: .semibold))
-                    Text(CheinCopy(zh: "地图", en: "Maps").text(lang))
+                    Text(CheinCopy(zh: "地图", en: "Map").text(lang))
                         .font(.chein(.subhead, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -106,8 +118,8 @@ struct MyTeamsView: View {
         let labels = [
             "ok": CheinCopy(zh: "已通过", en: "Approved"),
             "wait": CheinCopy(zh: "审核中", en: "Under review"),
-            "lead": CheinCopy(zh: "带队", en: "Lead a team"),
-            "bad": CheinCopy(zh: "未通过", en: "Didn't pass")
+            "lead": CheinCopy(zh: "带队", en: "Leading"),
+            "bad": CheinCopy(zh: "未通过", en: "Not approved")
         ]
         return HStack(alignment: .top, spacing: 0) {
             ForEach(order, id: \.self) { key in
@@ -157,13 +169,19 @@ struct MyTeamsView: View {
                 Task { @MainActor in
                     try? await Task.sleep(nanoseconds: 900_000_000)
                     retrying = false
-                    phase = "normal"
+                    doneTick += 1
+                    withAnimation(CheinMotion.push) { phase = "normal" }
                 }
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.destructive)
+                    if retrying {
+                        ProgressView()
+                            .tint(CheinColor.destructive)
+                    } else {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.destructive)
+                    }
                     L10Text(
                         copy: CheinCopy(zh: "队伍获取失败 · 轻点重试", en: "Couldn't get teams · Tap to retry"),
                         style: .footnote,
@@ -290,6 +308,7 @@ struct MyTeamsView: View {
                 HStack(spacing: CheinRadius.xs) {
                     L10Text(copy: row.members, style: .footnote, color: CheinColor.textSecondary)
                     if let pending = row.pending {
+                        L10Text(copy: CheinCopy(zh: "·", en: "·"), style: .footnote, color: CheinColor.textSecondary)
                         L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
                     }
                 }
@@ -303,7 +322,10 @@ struct MyTeamsView: View {
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .contentShape(CheinRadius.continuous(CheinRadius.card))
+        .onTapGesture { open(row, group: group) }
         .padding(.horizontal, CheinSpace.side)
+        .transition(.opacity.combined(with: .move(edge: .trailing)))
         .accessibilityElement(children: .contain)
     }
 
@@ -382,7 +404,7 @@ struct MyTeamsView: View {
         case .enter:
             router.to(CheinLink.to("team-detail"), state: row.id == 31 ? "normal" : "member")
         case .nearby:
-            phase = "nearby"
+            switchTab(1)
         case .withdraw:
             dialog = .withdraw(row.id)
         }
@@ -400,10 +422,15 @@ struct MyTeamsView: View {
                 danger: true,
                 onConfirm: {
                     dialog = nil
-                    if let index = groups.firstIndex(where: { $0.id == "wait" }) {
-                        groups[index].rows.removeAll { $0.id == id }
-                    }
                     session.say(CheinCopy(zh: "已撤回申请", en: "Application withdrawn"), lang)
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        withAnimation(CheinMotion.push) {
+                            if let index = groups.firstIndex(where: { $0.id == "wait" }) {
+                                groups[index].rows.removeAll { $0.id == id }
+                            }
+                        }
+                    }
                 },
                 onCancel: { dialog = nil }
             )
@@ -414,8 +441,13 @@ struct MyTeamsView: View {
                 confirm: CheinCopy(zh: "申请", en: "Apply"),
                 onConfirm: {
                     dialog = nil
-                    if let index = nearby.firstIndex(where: { $0.id == id }) {
-                        nearby[index].applied = true
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        withAnimation(CheinMotion.pop) {
+                            if let index = nearby.firstIndex(where: { $0.id == id }) {
+                                nearby[index].applied = true
+                            }
+                        }
                     }
                     session.feel(.success)
                     session.say(CheinCopy(zh: "已申请 · 队长同意后会通知你", en: "Requested · We'll notify you once the captain approves"), lang)
@@ -429,7 +461,8 @@ struct MyTeamsView: View {
                 confirm: CheinCopy(zh: "允许", en: "Allow"),
                 onConfirm: {
                     dialog = nil
-                    phase = "nearby"
+                    session.feel(.success)
+                    withAnimation(CheinMotion.push) { phase = "nearby" }
                 },
                 onCancel: { dialog = nil }
             )
@@ -467,7 +500,7 @@ private struct TeamGroup: Identifiable {
                 tone: .lead,
                 members: CheinCopy(zh: "已组 2/4", en: "Teamed 2/4"),
                 pending: CheinCopy(zh: "2 条入队申请", en: "2 join requests"),
-                action: CheinCopy(zh: "进入队伍", en: "Join team"),
+                action: CheinCopy(zh: "进入队伍", en: "Open team"),
                 actionPrimary: true,
                 kind: .enter,
                 faceCount: 2
@@ -481,7 +514,7 @@ private struct TeamGroup: Identifiable {
                 badge: CheinCopy(zh: "已通过", en: "Approved"),
                 tone: .ok,
                 members: CheinCopy(zh: "已组 2/4", en: "Teamed 2/4"),
-                action: CheinCopy(zh: "进入队伍", en: "Join team"),
+                action: CheinCopy(zh: "进入队伍", en: "Open team"),
                 actionPrimary: true,
                 kind: .enter,
                 faceCount: 2
@@ -500,12 +533,12 @@ private struct TeamGroup: Identifiable {
                 faceCount: 3
             )
         ]),
-        TeamGroup(id: "bad", title: CheinCopy(zh: "未通过", en: "Didn't pass"), rows: [
+        TeamGroup(id: "bad", title: CheinCopy(zh: "未通过", en: "Not approved"), rows: [
             MyTeam(
                 id: 34,
                 name: CheinCopy(zh: "江边慢慢走", en: "Walk slowly by the river"),
                 subtitle: CheinCopy(zh: "不能再申请这支队伍", en: "You can't apply to this team again"),
-                badge: CheinCopy(zh: "未通过", en: "Didn't pass"),
+                badge: CheinCopy(zh: "未通过", en: "Not approved"),
                 tone: .danger,
                 members: CheinCopy(zh: "已组 4/4", en: "Teamed 4/4"),
                 action: CheinCopy(zh: "看附近队伍", en: "See nearby teams"),

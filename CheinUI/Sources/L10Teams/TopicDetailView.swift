@@ -74,6 +74,9 @@ struct TopicDetailView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if live { ctaBar }
+        }
         .topicSwipeBack(enabled: pile.isEmpty && dialog == nil) { router.back() }
         .overlay(alignment: .topTrailing) {
             TopicShareButton { present(.share) }
@@ -135,6 +138,13 @@ struct TopicDetailView: View {
             if phase == "confirmed" {
                 L10Foot(copy: CheinCopy(zh: "暂未开售 · 开始准备后玩家可以看到集合信息", en: "Not on sale yet · Players see meetup info once prep begins"))
             }
+            Color.clear.frame(height: CheinSpace.sectionTop)
+        }
+    }
+
+    /// Sticky bottom bar (prototype `.cta`: position sticky, fades from clear into the ground).
+    private var ctaBar: some View {
+        VStack(spacing: CheinRadius.xs) {
             Button { present(.rules) } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "info.circle")
@@ -147,10 +157,23 @@ struct TopicDetailView: View {
             }
             .buttonStyle(L10Press())
             .accessibilityLabel(Text(CheinCopy(zh: "查看退出与暂停规则", en: "View leave and pause rules").text(lang)))
-            .padding(.top, CheinSpace.sectionTop)
             cta
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
+                .animation(CheinMotion.glass, value: phase)
+        }
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinRadius.xs)
+        .frame(maxWidth: .infinity)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0), location: 0),
+                    .init(color: CheinColor.ground, location: 0.4)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 
@@ -683,6 +706,7 @@ struct TopicDetailView: View {
                 L10Foot(copy: CheinCopy(zh: "开放商家对接", en: "Open merchant partnerships"))
                 L10Card(raised: true) {
                     L10ToggleRow(title: CheinCopy(zh: "开放商家承接", en: "Open to merchants"), isOn: $coopOpen) { on in
+                        session.feel(.selection)
                         session.say(on ? CheinCopy(zh: "已开启", en: "On") : CheinCopy(zh: "已关闭", en: "Off"), lang)
                     }
                     merchantLine(CheinCopy(zh: "第一章 · 外滩起点", en: "Chapter 1 · Bund starting point"), CheinCopy(zh: "巷屿咖啡 已承接", en: "Xiangyu Coffee taken"), .neutral, CheinCopy(zh: "第一章 · 外滩起点 · 巷屿咖啡 已承接", en: "Chapter 1 · Bund starting point · Xiangyu Coffee taken"))
@@ -692,9 +716,11 @@ struct TopicDetailView: View {
                 L10Foot(copy: CheinCopy(zh: "在俱乐部页的展示", en: "Shown on the club page"))
                 L10Card(raised: true) {
                     L10ToggleRow(title: CheinCopy(zh: "置顶在俱乐部主页", en: "Pin to club home"), isOn: $pinned) { on in
+                        session.feel(.selection)
                         session.say(on ? CheinCopy(zh: "已开启", en: "On") : CheinCopy(zh: "已关闭", en: "Off"), lang)
                     }
                     L10ToggleRow(title: CheinCopy(zh: "只对成员可见", en: "Visible to members only"), isOn: $memberOnly) { on in
+                        session.feel(.selection)
                         session.say(on ? CheinCopy(zh: "已开启", en: "On") : CheinCopy(zh: "已关闭", en: "Off"), lang)
                     }
                 }
@@ -918,6 +944,7 @@ struct TopicDetailView: View {
                 Rectangle()
                     .fill(CheinColor.success)
                     .frame(height: CheinRadius.xs / 2)
+                    .shadow(color: CheinColor.success, radius: CheinRadius.s / 2)
                     .padding(.horizontal, CheinSpace.side)
                     .offset(y: scanDown ? L10Layout.mark / 2 - CheinSpace.side : -(L10Layout.mark / 2 - CheinSpace.side))
                     .animation(CheinMotion.push.repeatForever(autoreverses: true), value: scanDown)
@@ -1662,6 +1689,7 @@ private struct TopicDanger: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.topicClose) private var topicClose
+    @State private var confirms = 0
 
     var body: some View {
         ScrollView {
@@ -1685,7 +1713,11 @@ private struct TopicDanger: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 VStack(spacing: CheinRadius.s) {
-                    SpinButton(title: confirm.text(lang), spinning: spinning, danger: true, action: onConfirm)
+                    SpinButton(title: confirm.text(lang), spinning: spinning, danger: true) {
+                        confirms += 1
+                        onConfirm()
+                    }
+                    .cheinHaptic(.warning, trigger: confirms)
                     Button {
                         topicClose()
                     } label: {
@@ -1963,6 +1995,8 @@ struct TopicDeck<Item: Identifiable, Content: View>: View {
 
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    /// Prototype sheet drag: flicking a half sheet up past 40 pt raises it to the large detent.
+    @State private var raised = false
 
     var body: some View {
         GeometryReader { geo in
@@ -2003,7 +2037,11 @@ struct TopicDeck<Item: Identifiable, Content: View>: View {
                             if items.count == snapshot, !items.isEmpty { items.removeLast() }
                         }
                     } else {
-                        withAnimation(CheinMotion.sheet) { drag = 0 }
+                        let up = min(translation, predicted)
+                        withAnimation(CheinMotion.sheet) {
+                            drag = 0
+                            if up < -(CheinSpace.titleToContent + CheinRadius.m), let last = items.last, !full(last) { raised = true }
+                        }
                         onRelease(false)
                     }
                 }
@@ -2013,13 +2051,15 @@ struct TopicDeck<Item: Identifiable, Content: View>: View {
         .animation(CheinMotion.sheet, value: items.count)
         .animation(CheinMotion.sheet, value: sunk)
         .animation(CheinMotion.glass, value: items.isEmpty)
+        .animation(CheinMotion.sheet, value: raised)
+        .onChange(of: items.count) { _, _ in raised = false }
         .ignoresSafeArea()
         .allowsHitTesting(!items.isEmpty)
     }
 
     private func panel(_ item: Item, height: CGFloat, top: Bool) -> some View {
         content(item)
-            .frame(maxWidth: .infinity, maxHeight: full(item) ? height : height * 0.62, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: full(item) || (top && raised) ? height : height * 0.62, alignment: .top)
             .background(Material.ultraThin)
             .background(CheinColor.ground.opacity(0.94))
             .clipShape(CheinRadius.continuous(CheinRadius.sheet))
