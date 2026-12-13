@@ -4,6 +4,8 @@ import CheinDesign
 struct RoamStartPage: View {
     var state: String
     var isRoot: Bool
+    /// Prototype `params.id`: a topic id renames the first route to the topic's title.
+    var topicID: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
@@ -73,7 +75,7 @@ struct RoamStartPage: View {
                     ForEach(Array(L03Data.choices.enumerated()), id: \.element.id) { index, choice in
                         Button {
                             picked = index
-                            let name = choice.name.text(lang)
+                            let name = choiceName(index, choice).text(lang)
                             let prefix = L03Text.selected.text(lang)
                             chrome.say(lang == .en ? prefix + " " + name : prefix + name)
                         } label: {
@@ -84,7 +86,7 @@ struct RoamStartPage: View {
                                     .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
                                     .background(routeTint(index), in: CheinRadius.continuous(CheinRadius.s))
                                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
-                                    Text(choice.name.text(lang))
+                                    Text(choiceName(index, choice).text(lang))
                                         .font(.chein(.body, weight: .semibold))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -213,8 +215,8 @@ struct RoamStartPage: View {
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.ground.opacity(0.72), in: Capsule())
-            .padding(L03Measure.tight)
+            .background(CheinColor.ground.opacity(0.6), in: Capsule())
+            .padding(CheinSpace.cardGap)
         }
     }
 
@@ -236,6 +238,11 @@ struct RoamStartPage: View {
         .tint(CheinColor.success)
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    private func choiceName(_ index: Int, _ choice: L03StartChoice) -> CheinCopy {
+        guard index == 0, let topicID, let title = L03StartTopics.titles[topicID] else { return choice.name }
+        return title
     }
 
     private func routeTint(_ index: Int) -> Color {
@@ -319,4 +326,16 @@ enum StartSheet: Identifiable, Equatable {
         case .pin(let id): "pin-\(id)"
         }
     }
+}
+
+/// `P.data.topics` titles (proto/data.js) — roam-start shows the picked topic as its first route.
+enum L03StartTopics {
+    static let titles: [String: CheinCopy] = [
+        "t1": CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"),
+        "t2": CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"),
+        "t3": CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"),
+        "t4": CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"),
+        "t5": CheinCopy(zh: "中年的一天", en: "A day in midlife"),
+        "t6": CheinCopy(zh: "城市相机", en: "City Camera")
+    ]
 }

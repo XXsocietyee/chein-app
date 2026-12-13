@@ -208,8 +208,7 @@ struct OfficialRoutePage: View {
             if shown == "normal" || shown == "no-nodes" {
                 CheinButton(L03Text.along.text(lang)) {
                     chrome.routeID = route.id
-                    chrome.preferredPick = route.id == "r1" ? 2 : 0
-                    chrome.go(CheinLink.to("roam-start"))
+                    chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
                 }
                 .padding(CheinSpace.side)
                 .background(CheinColor.ground)

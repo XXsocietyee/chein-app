@@ -28,6 +28,11 @@ public enum L03RoamLive {
     public static func screen(id: String, state: String) -> some View {
         L03Root(pageID: id, state: state)
     }
+
+    /// Same as `screen(id:state:)` with the prototype's `data-params` (e.g. roam-start `id` = topic, poi-detail `id`).
+    public static func screen(id: String, state: String, params: [String: String]) -> some View {
+        L03Root(pageID: id, state: state, params: params)
+    }
 }
 
 #Preview("开始漫游") { L03RoamLive.screen(id: "roam-start", state: "normal") }
