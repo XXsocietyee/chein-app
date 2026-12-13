@@ -7,7 +7,7 @@ public enum L01Frame {
         CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out"]),
         CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "no-permission", "empty", "signed-out"]),
         CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "signed-out"]),
-        CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "signed-out"]),
+        CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "signed-out", "refreshing"]),
         CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty"]),
         CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "signed-out"]),
         CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out"]),

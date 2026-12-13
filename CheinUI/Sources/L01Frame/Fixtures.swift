@@ -94,11 +94,11 @@ enum L01Fixtures {
     static let playerCode = "CHEIN-7Q4K"
 
     static let topics: [Topic] = [
-        Topic(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), sub: CheinCopy(zh: "一条巷子一口味道", en: "One alley, one flavor"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 4 小时", en: "1 game · 4 hours")),
-        Topic(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), sub: CheinCopy(zh: "沿苏州河寻找四个镜头", en: "Find four shots along Suzhou Creek"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 5 小时", en: "1 game · 5 hours")),
-        Topic(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), sub: CheinCopy(zh: "浦东四座室内方舟", en: "Four indoor arks in Pudong"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 6 小时", en: "1 game · 6 hours")),
-        Topic(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), sub: CheinCopy(zh: "今天偏离标准答案一次", en: "Strayed from the standard answer once today"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 3 小时", en: "1 game · 3 hours")),
-        Topic(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), sub: CheinCopy(zh: "把一天过成一部短片", en: "Turn a day into a short film"), tag: CheinCopy(zh: "城市剧情", en: "City story"), meta: CheinCopy(zh: "2 个玩法 · 3 小时", en: "2 games · 3 hours")),
+        Topic(id: "t1", title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), sub: CheinCopy(zh: "一条巷子一口味道", en: "One alley, one flavor"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 4 小时", en: "1 game · 4h")),
+        Topic(id: "t2", title: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), sub: CheinCopy(zh: "沿苏州河寻找四个镜头", en: "Find four shots along Suzhou Creek"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 5 小时", en: "1 game · 5h")),
+        Topic(id: "t3", title: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), sub: CheinCopy(zh: "浦东四座室内方舟", en: "Four indoor arks in Pudong"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 6 小时", en: "1 game · 6h")),
+        Topic(id: "t4", title: CheinCopy(zh: "反预制人生实验", en: "Anti-prefab Life Experiment"), sub: CheinCopy(zh: "今天偏离标准答案一次", en: "Strayed from the standard answer once today"), tag: CheinCopy(zh: "自由探索", en: "Free Explore"), meta: CheinCopy(zh: "1 个玩法 · 3 小时", en: "1 game · 3h")),
+        Topic(id: "t5", title: CheinCopy(zh: "中年的一天", en: "A day in midlife"), sub: CheinCopy(zh: "把一天过成一部短片", en: "Turn a day into a short film"), tag: CheinCopy(zh: "城市剧情", en: "City story"), meta: CheinCopy(zh: "2 个玩法 · 3 小时", en: "2 games · 3h")),
         Topic(id: "t6", title: CheinCopy(zh: "城市相机", en: "City Camera"), sub: CheinCopy(zh: "用一卷胶片记住一座城", en: "Remember a city with a roll of film"), tag: CheinCopy(zh: "玩法", en: "Games"), meta: CheinCopy(zh: "拍照 · 2 小时", en: "Photo · 2 hours"))
     ]
 
@@ -136,13 +136,13 @@ enum L01Fixtures {
     static let posts: [Post] = [
         Post(id: "official", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), whereText: CheinCopy(zh: "城瘾", en: "Chein"), when: CheinCopy(zh: "2 分钟", en: "2 min"), body: CheinCopy(zh: "外滩夜行路线本周更新：第 3 站换成老码头，夜里灯光最好看。今晚 19:30 集合 👇", en: "Bund Night Walk route update this week: stop 3 moves to Old Dock, where the lights look best at night. Meet tonight at 19:30 👇"), likes: 391, comments: 36, verified: true, photoCount: 3),
         Post(id: "p1", name: meName, whereText: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), when: CheinCopy(zh: "2 小时前", en: "2 hours ago"), body: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock."), likes: 23, comments: 5, verified: false, photoCount: 1),
-        Post(id: "p2", name: CheinCopy(zh: "阿柚", en: "Ayou"), whereText: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), body: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), likes: 41, comments: 9, verified: false, photoCount: 1)
+        Post(id: "p2", name: CheinCopy(zh: "阿柚", en: "A-You"), whereText: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), body: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), likes: 41, comments: 9, verified: false, photoCount: 1)
     ]
 
     static let channels: [Channel] = [
         Channel(id: "night", mark: "夜", name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), time: CheinCopy(zh: "21:04", en: "21:04"), preview: CheinCopy(zh: "群主：今晚 19:30 老码头集合", en: "Group owner: meet at the Old Dock at 19:30 tonight"), unread: 3),
         Channel(id: "photo", mark: "摄", name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), preview: CheinCopy(zh: "阿柚：第二站的照片已上传", en: "Ayou: photos for stop 2 are uploaded"), unread: 0),
-        Channel(id: "carol", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · city night"), time: CheinCopy(zh: "周一", en: "Monday"), preview: CheinCopy(zh: "活动通知：线索更新", en: "Event notice: clue updated"), unread: 1),
+        Channel(id: "carol", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), time: CheinCopy(zh: "周一", en: "Monday"), preview: CheinCopy(zh: "活动通知：线索更新", en: "Event notice: clue updated"), unread: 1),
         Channel(id: "official", mark: "印", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), preview: CheinCopy(zh: "新的城市主题上线了", en: "A new city theme is live"), unread: 0)
     ]
 
@@ -178,7 +178,7 @@ enum L01Fixtures {
     ]
 
     static let contacts: [Contact] = [
-        Contact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), role: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), glyph: "柚"),
+        Contact(id: "you", name: CheinCopy(zh: "阿柚", en: "A-You"), role: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), glyph: "柚"),
         Contact(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), role: CheinCopy(zh: "常一起走", en: "Walks with you often"), glyph: "林"),
         Contact(id: "mom", name: CheinCopy(zh: "妈妈", en: "Mum"), role: CheinCopy(zh: "紧急联系人", en: "Emergency contact"), glyph: "妈"),
         Contact(id: "host", name: CheinCopy(zh: "老周", en: "Lao Zhou"), role: CheinCopy(zh: "俱乐部主理人", en: "Club host"), glyph: "周")
@@ -314,17 +314,17 @@ enum L01Fixtures {
 
     static let directs: [Direct] = [
         Direct(id: "sys", mark: "助", name: CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), preview: CheinCopy(zh: "[系统卡片] 报名成功", en: "[Card] You're in"), time: CheinCopy(zh: "10:02", en: "10:02"), unread: 2, startsMuted: false),
-        Direct(id: "you", mark: "柚", name: CheinCopy(zh: "阿柚", en: "Ayou"), preview: CheinCopy(zh: "[位置] 四行仓库", en: "[Location] Sihang Warehouse"), time: CheinCopy(zh: "21:04", en: "21:04"), unread: 2, startsMuted: false),
+        Direct(id: "you", mark: "柚", name: CheinCopy(zh: "阿柚", en: "A-You"), preview: CheinCopy(zh: "[位置] 四行仓库", en: "[Location] Sihang Warehouse"), time: CheinCopy(zh: "21:04", en: "21:04"), unread: 2, startsMuted: false),
         Direct(id: "lin", mark: "林", name: CheinCopy(zh: "林野", en: "Lin Ye"), preview: CheinCopy(zh: "这个角度绝了", en: "This angle is perfect"), time: CheinCopy(zh: "昨天", en: "Yesterday"), unread: 0, startsMuted: false),
         Direct(id: "hubdm", mark: "官", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), preview: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Monday"), unread: 1, startsMuted: false),
-        Direct(id: "bei", mark: "北", name: CheinCopy(zh: "小北", en: "Xiaobei"), preview: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), unread: 4, startsMuted: true)
+        Direct(id: "bei", mark: "北", name: CheinCopy(zh: "小北", en: "Xiao Bei"), preview: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), unread: 4, startsMuted: true)
     ]
 
     static let invitees: [Contact] = [
         Contact(id: "lin", name: CheinCopy(zh: "林野", en: "Lin Ye"), role: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), glyph: "林"),
-        Contact(id: "you", name: CheinCopy(zh: "阿柚", en: "Ayou"), role: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), glyph: "柚"),
-        Contact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiaobei"), role: CheinCopy(zh: "杭州", en: "Hangzhou"), glyph: "北"),
-        Contact(id: "mo", name: CheinCopy(zh: "墨墨", en: "Momo"), role: CheinCopy(zh: "上海", en: "Shanghai"), glyph: "墨")
+        Contact(id: "you", name: CheinCopy(zh: "阿柚", en: "A-You"), role: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), glyph: "柚"),
+        Contact(id: "bei", name: CheinCopy(zh: "小北", en: "Xiao Bei"), role: CheinCopy(zh: "杭州", en: "Hangzhou"), glyph: "北"),
+        Contact(id: "mo", name: CheinCopy(zh: "墨墨", en: "Mo Mo"), role: CheinCopy(zh: "上海", en: "Shanghai"), glyph: "墨")
     ]
 
     static let servers: [Server] = [
@@ -354,13 +354,13 @@ enum L01Fixtures {
                 Room(id: "c2~voice", name: CheinCopy(zh: "外拍语音", en: "Outdoor shoot voice"), kind: "voice", unread: 0, mention: 0, speaking: [])
             ])
         ]),
-        Server(id: "c3", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · city night"), members: 4, online: 3, hasClub: false, blurb: CheinCopy(zh: "城瘾官方服务器 · 活动与更新。", en: "Chein Official Server · Events and updates."), boost: nil, events: 1, groups: [
+        Server(id: "c3", mark: "圣", name: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), members: 4, online: 3, hasClub: false, blurb: CheinCopy(zh: "城瘾官方服务器 · 活动与更新。", en: "Chein Official Server · Events and updates."), boost: nil, events: 1, groups: [
             RoomGroup(id: "c3-act", title: CheinCopy(zh: "活动", en: "Events"), rooms: [
                 Room(id: "c3", name: CheinCopy(zh: "线索广播", en: "Clue broadcast"), kind: "text", unread: 1, mention: 0, speaking: []),
                 Room(id: "c3~team", name: CheinCopy(zh: "组队大厅", en: "Team lobby"), kind: "text", unread: 4, mention: 0, speaking: [])
             ]),
             RoomGroup(id: "c3-voice", title: CheinCopy(zh: "语音", en: "Voice"), rooms: [
-                Room(id: "c3~voice", name: CheinCopy(zh: "夜游语音", en: "Night tour voice"), kind: "voice", unread: 0, mention: 0, speaking: [CheinCopy(zh: "阿柚", en: "Ayou")])
+                Room(id: "c3~voice", name: CheinCopy(zh: "夜游语音", en: "Night tour voice"), kind: "voice", unread: 0, mention: 0, speaking: [CheinCopy(zh: "阿柚", en: "A-You")])
             ])
         ]),
         Server(id: "c4", mark: "印", name: CheinCopy(zh: "城瘾官方", en: "Chein Official"), members: 2, online: 2, hasClub: false, blurb: CheinCopy(zh: "城瘾官方服务器 · 活动与更新。", en: "Chein Official Server · Events and updates."), boost: nil, events: 0, groups: [
@@ -378,6 +378,104 @@ enum L01Fixtures {
         (CheinCopy(zh: "成为商家", en: "Partner with Chein"), "MERCHANTS", "merchant-intro", false),
         (CheinCopy(zh: "圣诞颂歌", en: "Christmas Carol"), "CHRISTMAS CAROL", "xmas-intro", false)
     ]
+
+    struct FeedAct {
+        let title: CheinCopy
+        let page: String
+    }
+
+    struct FeedPlay {
+        let kind: CheinCopy
+        let title: CheinCopy
+        let sub: CheinCopy
+        let aria: CheinCopy
+        let actions: [FeedAct]
+        let host: CheinCopy?
+        let hostTitle: CheinCopy?
+    }
+
+    struct FeedCard: Identifiable {
+        let id: String
+        let name: CheinCopy
+        let follow: CheinCopy?
+        let topic: CheinCopy?
+        let when: CheinCopy
+        let body: CheinCopy
+        let likes: Int
+        let comments: Int
+        let reposts: Int
+        let shares: Int
+        let verified: Bool
+        let photos: Int
+        let play: FeedPlay?
+        let mine: Bool
+    }
+
+    struct FeedRec: Identifiable {
+        let id: String
+        let name: CheinCopy
+        let bio: CheinCopy
+    }
+
+    static let feedRecs: [FeedRec] = [
+        FeedRec(id: "zhou", name: CheinCopy(zh: "老周", en: "Lao Zhou"), bio: CheinCopy(zh: "外滩夜行俱乐部主理人 · 带队 120 次", en: "Bund Night Walk Club host · Led 120 groups")),
+        FeedRec(id: "kiki", name: CheinCopy(zh: "Kiki", en: "Kiki"), bio: CheinCopy(zh: "苏州河摄影社 · 胶片和夜景", en: "Suzhou Creek Photo Club · film and night views")),
+        FeedRec(id: "man", name: CheinCopy(zh: "小满", en: "Xiao Man"), bio: CheinCopy(zh: "城市寻宝 / 解谜爱好者", en: "City treasure hunt / puzzle fans")),
+        FeedRec(id: "bei-rec", name: CheinCopy(zh: "阿北", en: "A-Bei"), bio: CheinCopy(zh: "杭州 · 周末城市漫游", en: "Hangzhou · Weekend city roam"))
+    ]
+
+    static let feed: [FeedCard] = [
+        FeedCard(id: "th-a", name: CheinCopy(zh: "chein.official", en: "chein.official"), follow: CheinCopy(zh: "关注 chein.official", en: "Following chein.official"), topic: CheinCopy(zh: "城市夜行", en: "City night walk"), when: CheinCopy(zh: "23小时", en: "23h"), body: CheinCopy(zh: "外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？", en: "Bund Night Walk update this week: stop 3 moves to Old Dock, where the river lights look best at night. Remember what day you first walked this route?"), likes: 2935, comments: 50, reposts: 136, shares: 476, verified: true, photos: 3, play: nil, mine: false),
+        FeedCard(id: "p1", name: meName, follow: nil, topic: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), when: CheinCopy(zh: "2小时", en: "2h"), body: CheinCopy(zh: "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。", en: "Last night's Bund Night Walk route was so much fun. The third clue was at Old Dock."), likes: 23, comments: 5, reposts: 4, shares: 3, verified: false, photos: 1, play: nil, mine: true),
+        FeedCard(id: "p2", name: CheinCopy(zh: "阿柚", en: "A-You"), follow: CheinCopy(zh: "关注 阿柚", en: "Following A-You"), topic: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), when: CheinCopy(zh: "昨天", en: "Yesterday"), body: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), likes: 41, comments: 9, reposts: 7, shares: 5, verified: false, photos: 1, play: nil, mine: false),
+        FeedCard(id: "th-b", name: CheinCopy(zh: "ayou.film", en: "ayou.film"), follow: CheinCopy(zh: "关注 ayou.film", en: "Following ayou.film"), topic: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), when: CheinCopy(zh: "17小时", en: "17h"), body: CheinCopy(zh: "The morning after", en: "The morning after"), likes: 1483, comments: 15, reposts: 31, shares: 19, verified: false, photos: 1, play: nil, mine: false),
+        FeedCard(id: "th-c", name: CheinCopy(zh: "lin.walks", en: "lin.walks"), follow: CheinCopy(zh: "关注 lin.walks", en: "Following lin.walks"), topic: nil, when: CheinCopy(zh: "4小时", en: "4h"), body: CheinCopy(zh: "研究了半个小时终于把「异常事务局」第二关解开了！提示：看路牌的背面。", en: "Spent half an hour and finally solved Level 2 of “Bureau of Anomalies”! Hint: look at the back of the street sign."), likes: 1197, comments: 45, reposts: 3, shares: 18, verified: false, photos: 0, play: FeedPlay(kind: CheinCopy(zh: "主题", en: "Themes"), title: CheinCopy(zh: "异常事务局：不存在的坐标", en: "Bureau of Anomalies: Coordinates That Don't Exist"), sub: CheinCopy(zh: "城市定向 · 3 章 · 约 3 小时", en: "City Orienteering · 3 chapters · about 3 hours"), aria: CheinCopy(zh: "主题：异常事务局：不存在的坐标", en: "Themes: Bureau of Anomalies: Coordinates That Don't Exist"), actions: [FeedAct(title: CheinCopy(zh: "试玩", en: "Try it"), page: "play-hub"), FeedAct(title: CheinCopy(zh: "看看模板", en: "Browse templates"), page: "template")], host: nil, hostTitle: nil), mine: false),
+        FeedCard(id: "th-d", name: CheinCopy(zh: "chein.market", en: "chein.market"), follow: CheinCopy(zh: "关注 chein.market", en: "Following chein.market"), topic: nil, when: CheinCopy(zh: "赞助内容", en: "Sponsored content"), body: CheinCopy(zh: "城市通行证上线：一张卡解锁 130+ 条城市路线和限定印章。", en: "City Pass is live: one card unlocks 130+ city routes and limited stamps."), likes: 20, comments: 0, reposts: 0, shares: 0, verified: true, photos: 0, play: FeedPlay(kind: CheinCopy(zh: "赞助内容", en: "Sponsored content"), title: CheinCopy(zh: "城瘾通行证 · 130+ 路线", en: "Chein Pass · 130+ routes"), sub: CheinCopy(zh: "打开应用", en: "Open app"), aria: CheinCopy(zh: "城瘾通行证 · 130+ 路线", en: "Chein Pass · 130+ routes"), actions: [FeedAct(title: CheinCopy(zh: "打开应用", en: "Open app"), page: "play-hub")], host: CheinCopy(zh: "打开应用", en: "Open app"), hostTitle: CheinCopy(zh: "城瘾通行证 · 130+ 路线", en: "Chein Pass · 130+ routes")), mine: false),
+        FeedCard(id: "th-e", name: CheinCopy(zh: "mo.hunts", en: "mo.hunts"), follow: CheinCopy(zh: "关注 mo.hunts", en: "Following mo.hunts"), topic: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), when: CheinCopy(zh: "1天", en: "1 day"), body: CheinCopy(zh: "南翔小笼窗口排了 20 分钟，值。下一站去吃葱油拌面 🍜", en: "The Nanxiang soup dumpling window had a 20-minute line. Worth it. Next stop: scallion oil noodles 🍜"), likes: 4843, comments: 31, reposts: 325, shares: 240, verified: false, photos: 3, play: FeedPlay(kind: CheinCopy(zh: "玩法模板", en: "Gameplay templates"), title: CheinCopy(zh: "招牌菜猜猜看", en: "Guess the signature dish"), sub: CheinCopy(zh: "玩法模板 · 拍照 + 答题 · 已被改编 38 次", en: "Gameplay template · Photo + quiz · Remixed 38 times"), aria: CheinCopy(zh: "玩法模板：招牌菜猜猜看", en: "Gameplay templates: Guess the signature dish"), actions: [FeedAct(title: CheinCopy(zh: "改编", en: "Remix"), page: "post-compose")], host: nil, hostTitle: nil), mine: false)
+    ]
+
+    struct InboxItem: Identifiable {
+        let id: String
+        let title: CheinCopy
+        let body: CheinCopy
+        let time: CheinCopy
+        let tag: CheinCopy?
+        let status: CheinCopy?
+        let page: String
+        let kind: String
+        let actions: [CheinCopy]
+    }
+
+    static let inbox: [InboxItem] = {
+        let read = CheinCopy(zh: "标已读", en: "Mark read")
+        let mute = CheinCopy(zh: "免打扰", en: "Mute")
+        let unmute = CheinCopy(zh: "恢复提醒", en: "Restore reminders")
+        let delete = CheinCopy(zh: "删除", en: "Delete")
+        let sent = CheinCopy(zh: "已发送", en: "Sent")
+        let system = CheinCopy(zh: "系统", en: "System")
+        return [
+            InboxItem(id: "n1", title: CheinCopy(zh: "阿柚 赞了你的帖文", en: "A-You liked your post"), body: CheinCopy(zh: "外滩夜行：第三个线索在老码头", en: "Bund Night Walk: the third clue is at Old Dock"), time: CheinCopy(zh: "2 分钟前", en: "2 min ago"), tag: nil, status: nil, page: "square", kind: "note", actions: [read, delete]),
+            InboxItem(id: "n2", title: CheinCopy(zh: "林野 评论了你的帖文", en: "Lin Ye commented on your post"), body: CheinCopy(zh: "「第三个线索我也找到了！老码头那家咖啡店门口。」", en: #""I found the third clue too! In front of the coffee shop at Old Dock.""#), time: CheinCopy(zh: "18 分钟前", en: "18 min ago"), tag: nil, status: nil, page: "square", kind: "note", actions: [read, delete]),
+            InboxItem(id: "you", title: CheinCopy(zh: "阿柚", en: "A-You"), body: CheinCopy(zh: "[位置] 四行仓库", en: "[ Location] Four Banks Warehouse"), time: CheinCopy(zh: "26 分钟前", en: "26 min ago"), tag: nil, status: nil, page: "im-chat", kind: "conv", actions: [read, mute, delete]),
+            InboxItem(id: "n9", title: CheinCopy(zh: "群主 在 #闲聊 提到了你", en: "The owner mentioned you in #chat"), body: CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight @Explorer remember to bring last time's clear card"), time: CheinCopy(zh: "27 分钟前", en: "27 min ago"), tag: nil, status: nil, page: "channel-chat", kind: "note", actions: [read, delete]),
+            InboxItem(id: "s1", title: CheinCopy(zh: "阿柚", en: "A-You"), body: CheinCopy(zh: "组队邀请 · 苏州河胶片计划 · 周六 14:00", en: "Team invite · Suzhou Creek Film Project · Sat 14:00"), time: CheinCopy(zh: "42 分钟前", en: "42 min ago"), tag: sent, status: CheinCopy(zh: "已读", en: "Read"), page: "im-chat", kind: "sent", actions: [delete]),
+            InboxItem(id: "n3", title: CheinCopy(zh: "外滩夜行 明晚 19:30 开始", en: "Bund Night Walk starts tomorrow at 19:30"), body: CheinCopy(zh: "请提前 15 分钟到老码头集合，电子票已在票夹里。", en: "Meet at Old Dock 15 minutes early. Your e-ticket is in your wallet."), time: CheinCopy(zh: "20:28", en: "20:28"), tag: system, status: nil, page: "ticket-detail", kind: "note", actions: [read, delete]),
+            InboxItem(id: "s2", title: CheinCopy(zh: "林野", en: "Lin Ye"), body: CheinCopy(zh: "服务器邀请 · 外滩夜行俱乐部 · 48 小时内有效", en: "Server invite · Bund Night Walk Club · valid for 48 hours"), time: CheinCopy(zh: "15:10", en: "15:10"), tag: sent, status: CheinCopy(zh: "待接受", en: "Awaiting reply"), page: "im-chat", kind: "sent", actions: [CheinCopy(zh: "撤回", en: "Withdraw"), delete]),
+            InboxItem(id: "iv1", title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), body: CheinCopy(zh: "邀请你合作", en: "invited you to collaborate"), time: CheinCopy(zh: "14:30", en: "14:30"), tag: CheinCopy(zh: "邀请", en: "Invite"), status: CheinCopy(zh: "待确认", en: "Pending"), page: "invite", kind: "invite", actions: [CheinCopy(zh: "拒绝", en: "Decline"), CheinCopy(zh: "接受", en: "Accept")]),
+            InboxItem(id: "sys", title: CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), body: CheinCopy(zh: "[系统卡片] 报名成功", en: "[ System card] You're in"), time: CheinCopy(zh: "10:02", en: "10:02"), tag: nil, status: nil, page: "im-chat", kind: "conv", actions: [read, mute, delete]),
+            InboxItem(id: "lin", title: CheinCopy(zh: "林野", en: "Lin Ye"), body: CheinCopy(zh: "这个角度绝了", en: "This angle is perfect"), time: CheinCopy(zh: "昨天", en: "Yesterday"), tag: nil, status: nil, page: "im-chat", kind: "conv", actions: [read, mute, delete]),
+            InboxItem(id: "n10", title: CheinCopy(zh: "退款已到账 ¥68", en: "Refund of ¥68 received"), body: CheinCopy(zh: "苏州河胶片计划 · 已原路退回微信支付", en: "Suzhou Creek Film Project · Refunded to WeChat Pay"), time: CheinCopy(zh: "昨天", en: "Yesterday"), tag: system, status: nil, page: "order-list", kind: "note", actions: [delete]),
+            InboxItem(id: "n4", title: CheinCopy(zh: "小北 关注了你", en: "Xiao Bei followed you"), body: CheinCopy(zh: "来自 苏州河摄影社", en: "From Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), tag: nil, status: nil, page: "friend-profile", kind: "note", actions: [delete]),
+            InboxItem(id: "n5", title: CheinCopy(zh: "外滩夜行俱乐部 通过了你的加入申请", en: "Bund Night Walk Club approved your join request"), body: CheinCopy(zh: "现在可以在频道里和成员聊天、报名近期团了。", en: "You can now chat with members and sign up for upcoming groups in the channel."), time: CheinCopy(zh: "昨天", en: "Yesterday"), tag: system, status: nil, page: "club-detail", kind: "note", actions: [delete]),
+            InboxItem(id: "s3", title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "杭州的路线我整理好了，发你看看", en: "I've put together the Hangzhou route, sending it over"), time: CheinCopy(zh: "周三", en: "Wed"), tag: sent, status: CheinCopy(zh: "发送失败", en: "Not sent"), page: "im-chat", kind: "sent", actions: [CheinCopy(zh: "重发", en: "Resend"), delete]),
+            InboxItem(id: "n7", title: CheinCopy(zh: "商家入驻申请 审核中", en: "Merchant application Under review"), body: CheinCopy(zh: "河畔咖啡 · 资料初审预计 1–3 个工作日。", en: "Riverside Cafe · Initial review takes 1-3 business days."), time: CheinCopy(zh: "周二", en: "Tue"), tag: system, status: nil, page: "merchant-intro", kind: "note", actions: [delete]),
+            InboxItem(id: "bei", title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "[语音]", en: "[ Voice]"), time: CheinCopy(zh: "周二", en: "Tue"), tag: CheinCopy(zh: "已开启免打扰", en: "Muted"), status: nil, page: "im-chat", kind: "conv", actions: [read, unmute, delete]),
+            InboxItem(id: "n6", title: CheinCopy(zh: "圣诞颂歌 · 城市夜游 即将开放报名", en: "Christmas Carol · City night walk opens for sign-up soon"), body: CheinCopy(zh: "12月15日 10:00 开放报名，先收藏不错过。", en: "Dec 15 10:00 开放 Sign up ，先 Save 不错过。"), time: CheinCopy(zh: "周一", en: "Monday"), tag: system, status: nil, page: "activity-list", kind: "note", actions: [delete]),
+            InboxItem(id: "hubdm", title: CheinCopy(zh: "城瘾官方", en: "Chein Official"), body: CheinCopy(zh: "[路线] 高温末日逃生", en: "[ Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Monday"), tag: CheinCopy(zh: "官方", en: "Official"), status: nil, page: "im-chat", kind: "conv", actions: [read, mute, delete]),
+            InboxItem(id: "iv2", title: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), body: CheinCopy(zh: "合作邀请", en: "Collaboration invite"), time: CheinCopy(zh: "周日", en: "Sunday"), tag: sent, status: CheinCopy(zh: "已接受", en: "Accepted"), page: "invite", kind: "outvite", actions: [delete]),
+            InboxItem(id: "iv3", title: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), body: CheinCopy(zh: "合作邀请", en: "Collaboration invite"), time: CheinCopy(zh: "11月30日", en: "Nov 30"), tag: sent, status: CheinCopy(zh: "已拒绝", en: "Declined"), page: "invite", kind: "outvite", actions: [delete])
+        ]
+    }()
 }
 
 enum L01Copy {
