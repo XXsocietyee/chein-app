@@ -186,7 +186,9 @@ struct L19Stage: View {
                     if edge != 0 { withAnimation(CheinMotion.swipeBackCancel) { edge = 0 } }
                     return
                 }
-                let go = value.translation.width > width * 0.5
+                // P.nav velocity swipe-back: past half the width, or a flick whose projected end clears the screen
+                let flick: Bool = value.predictedEndTranslation.width > width && value.translation.width > CheinSpace.titleToContent
+                let go: Bool = value.translation.width > width * 0.5 || flick
                 if go {
                     withAnimation(CheinMotion.swipeBackFinish) { edge = width }
                     model.back()
