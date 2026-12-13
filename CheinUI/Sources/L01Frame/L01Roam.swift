@@ -145,7 +145,7 @@ struct RoamPage: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: CheinRadius.s) {
                     ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
-                        L01Hold(make: { session.ticketHoldMenu() }) {
+                        L01Hold(make: { session.ticketHoldMenu(params: ["id": topic.id]) }) {
                             Button {
                                 session.consumeTap {
                                     taps += 1
@@ -253,7 +253,7 @@ struct RoamPage: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: CheinRadius.s) {
                 ForEach(Array(L01Fixtures.activities.enumerated()), id: \.element.id) { index, activity in
-                    L01Hold(make: { session.cardHoldMenu(page: "activity-detail") }) {
+                    L01Hold(make: { session.cardHoldMenu(page: "activity-detail", params: ["id": activity.id]) }) {
                         Button {
                             session.consumeTap {
                                 taps += 1

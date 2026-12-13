@@ -198,9 +198,9 @@ private struct L01ClubsCard: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        L01Hold(make: { session.cardHoldMenu(page: "club-detail") }) {
+        L01Hold(make: { session.cardHoldMenu(page: "club-detail", params: ["id": club.id]) }) {
             Button {
-                session.consumeTap { session.open("club-detail", fromCard: true) }
+                session.consumeTap { session.open("club-detail", params: ["id": club.id], fromCard: true) }
             } label: {
                 ZStack(alignment: .bottomLeading) {
                     cover

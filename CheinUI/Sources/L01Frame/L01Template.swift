@@ -111,8 +111,8 @@ struct TemplateRoot: View {
     }
 
     private func carouselCard(_ topic: L01Fixtures.Topic, index: Int) -> some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "template-detail") }) {
-            Button { session.consumeTap { session.open("template-detail", fromCard: true) } } label: {
+        L01TplLift(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
+            Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     L01TplCover(tint: L01TplTint.of(index), picture: topic.picture)
                     // proto `.pcard::after`: clear to 78% black from 35% down.
@@ -235,8 +235,8 @@ struct TemplateRoot: View {
     }
 
     private func row(_ topic: L01Fixtures.Topic, rank: Int) -> some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "template-detail") }) {
-            Button { session.consumeTap { session.open("template-detail", fromCard: true) } } label: {
+        L01TplLift(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
+            Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture)
                         .frame(width: CheinSpace.rowHeight * 1.8, height: CheinSpace.rowHeight + CheinRadius.xs)

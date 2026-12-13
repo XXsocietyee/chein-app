@@ -652,19 +652,21 @@ final class L01Session: ObservableObject {
         ])
     }
 
-    func cardHoldMenu(page: String) -> L01Menu {
+    /// zz-ix.js: 预览 replays the card's own push, params included.
+    func cardHoldMenu(page: String, params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
             L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
             L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
             L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
-            L01MenuItem(title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page) },
+            L01MenuItem(title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) },
             L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
         ])
     }
 
-    func ticketHoldMenu() -> L01Menu {
+    /// zz-ix.js: 出示核销码 replays the ticket's own push (`play-hub` with the topic id).
+    func ticketHoldMenu(params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub") },
+            L01MenuItem(title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params, fromCard: true) },
             L01MenuItem(title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
             L01MenuItem(title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
             L01MenuItem(title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in

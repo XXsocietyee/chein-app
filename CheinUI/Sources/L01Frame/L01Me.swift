@@ -251,8 +251,8 @@ struct MeRoot: View {
     }
 
     private var orderCard: some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "order-detail") }) {
-            Button { session.consumeTap { session.open("order-detail", fromCard: true) } } label: {
+        L01TplLift(make: { session.cardHoldMenu(page: "order-detail", params: ["id": "o1"]) }) {
+            Button { session.consumeTap { session.open("order-detail", params: ["id": "o1"], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     CheinPicture(L01Pictures.bOrderCover)
                     LinearGradient(
