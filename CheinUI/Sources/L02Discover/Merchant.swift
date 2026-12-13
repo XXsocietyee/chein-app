@@ -105,7 +105,7 @@ struct L02MerchantIntro: View {
                         }
                     }
             }
-            .coordinateSpace(name: L02MIScrollKey.space)
+            .coordinateSpace(.named(L02MIScrollKey.space))
             .onPreferenceChange(L02MIScrollKey.self) { y in
                 let next = y < -1
                 if next != scrolled {
