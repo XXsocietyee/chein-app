@@ -80,8 +80,19 @@ struct AddressListScreen: View {
             )
         } else if phase == "normal" || phase == "refreshing" {
             AccountGroup(rise: 0) {
-                ForEach(hub.addresses) { person in
+                ForEach(Array(hub.addresses.enumerated()), id: \.element.id) { index, person in
                     row(person)
+                        // proto .member-row+.member-row::before: 0.5 pt --line rule inset 16 pt on the left.
+                        .overlay(alignment: .top) {
+                            if index > 0 {
+                                Rectangle()
+                                    .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5))
+                                    .frame(height: AccountMetrics.rule / 2)
+                                    .padding(.leading, CheinSpace.side)
+                            }
+                        }
+                        // proto .member-row: member-in .35 s spring on every row as the list renders.
+                        .accountRise(index + 1)
                         .transition(.asymmetric(
                             insertion: .opacity.combined(with: .offset(y: 8)).combined(with: .scale(scale: 0.98)),
                             // proto .member-row.leaving: slides 40 pt left while fading and collapsing.
@@ -118,13 +129,17 @@ struct AddressListScreen: View {
             Button {
                 hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
             } label: {
+                // proto .btn.secondary.small: 36 pt pill, 16 pt sides, 600 13 pt, 8 % white with a 0.5 pt 14 % rim; 44 pt hit.
                 Text(hub.text(C("编辑", "Edit")))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .fixedSize(horizontal: true, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .frame(minHeight: CheinSpace.sectionTop + AccountMetrics.tight / 2)
+                    .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                    .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: AccountMetrics.rule / 2))
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
             Button {
