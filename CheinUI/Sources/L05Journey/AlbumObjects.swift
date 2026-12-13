@@ -265,6 +265,8 @@ private struct L05AlbCategorySheet: View {
 struct ObjectDetailSheet: View {
     let object: L05Object
     var rename: () -> Void
+    /// Closes the whole sheet stack (prototype `run()` closes overlays before a push).
+    var leave: () -> Void = {}
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -302,7 +304,10 @@ struct ObjectDetailSheet: View {
             L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
                 .padding(.top, -CheinSpace.cardGap)
             L05Group {
-                L05HitButton { l05.open(CheinLink.to("poi-detail?id=p1")) } label: {
+                L05HitButton {
+                    leave()
+                    l05.open(CheinLink.to("poi-detail?id=p1"))
+                } label: {
                     row(symbol: "mappin", tone: CheinColor.success, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
                 }
             }
@@ -488,7 +493,7 @@ private struct ObjectSheetStack: View {
                     L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }) {
                         ScrollView {
                             if let object = L05Objects.all.first(where: { $0.id == id }) {
-                                ObjectDetailSheet(object: object) { sheet = .rename(id) }
+                                ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
                             }
                         }
                     }

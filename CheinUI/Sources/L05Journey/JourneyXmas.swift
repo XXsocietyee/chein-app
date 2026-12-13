@@ -633,6 +633,8 @@ fileprivate struct L05XmsBookSheet: View {
             ? CheinCopy(zh: "已点亮", en: "Lit up")
             : (tree.paid ? CheinCopy(zh: "需购票", en: "Ticket required") : CheinCopy(zh: "未点亮", en: "Not lit"))
         return L05XmsTap(scale: 0.96) {
+            // Prototype `run()`: a data-toast inside a sheet closes the sheet, then the toast reports the tree.
+            dismiss()
             say(CheinCopy(
                 zh: "\(tree.name.zh) · \(lit ? "已点亮" : "还没去过")",
                 en: "\(tree.name.en) · \(lit ? "Lit up" : "Haven't been")"
