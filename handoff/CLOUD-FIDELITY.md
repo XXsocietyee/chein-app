@@ -27,3 +27,23 @@ You finish ONE SwiftUI lane of the 城瘾 (Chein) iOS app so it matches the appr
 
 ## Deliver
 Commit often. Push `cloud/fid-<LANE>`. Open a DRAFT PR into `swift/integrate-1212` titled `fid <LANE>: match prototype`, body = per-page list of what was added. Never merge; never push to `swift/*`. Keep going until every contract page is done.
+
+---
+
+## Wave 2 (2026-12-13) — pictures, unfinished pages, cross-lane links
+
+Wave 1 is merged into `swift/integrate-1212` and builds green for iOS. Start from the **current** `swift/integrate-1212` and work on a new branch **`cloud/fid2-<LANE>`** (draft PR into `swift/integrate-1212`; never merge, never push to `swift/*`).
+
+What changed since wave 1 (use these, do not edit them):
+- `CheinUI/Sources/CheinAssets` — every file of `proto/assets` is bundled. `CheinPicture("fe-night.jpg")` (path relative to `assets/`, exactly as the prototype writes it after `assets/`) is an aspect-fill, clipped picture view; `CheinAssets.exists(path)`. Your lane module already depends on it: add `import CheinAssets`.
+- `CheinUI/Sources/CheinRoute` — `CheinRoutedPage(id:state:params:)` renders a page owned by another lane; `CheinRoute.canOpen(id)`. Your lane's "external/handoff/linked page" placeholder already routes through it. Any remaining place that shows a toast like "已打开…/Opened…" instead of opening another lane's page must push the real page (`CheinRoutedPage`) the way the prototype does.
+- `CheinUI/Sources/CheinApp`, `CheinHost/` — app root and review host. Do not edit.
+- `CheinUI/Sources/CheinDesign` — still frozen. Do not edit.
+
+Tasks, in order, for every page in your lane's `pages.txt`:
+1. **Pictures.** Find every `<img src="assets/…">`, `background:url(assets/…)`, `img: 'assets/…'`, `cover`, `avatar`, map tile (`map:assets/…`) the prototype page uses (page JS under `proto/pages/**`, fixtures in `proto/data.js`, CSS in `proto/proto.css`). Replace each gradient / SF-symbol / seeded placeholder that stands in for it with `CheinPicture("<same path>")`, same crop (aspect-fill unless the prototype uses contain), same corner radius, same scrims/gradients on top. Per-item pictures must follow the item's own fixture (e.g. 外滩夜行 → its own cover), not a seed index.
+2. **Unfinished work.** Anything wave 1 left as WIP/TODO/"not ready" status boxes in your lane: finish it to the prototype.
+3. **Re-diff** each page against the prototype (states, sheets, motion, gestures, copy zh+en) as in the main brief and fix what differs.
+
+Compile safety rules from the main brief still apply (you cannot compile; keep changes type-checkable: explicit types in long expressions, no new top-level names that collide with other lanes — prefix with your lane id).
+Commit small, push often, write a short PR summary listing pages touched and anything still open.
