@@ -121,3 +121,38 @@ struct L01AThreadsMark: View {
             .accessibilityHidden(true)
     }
 }
+
+/// `.amb > i` with no picture (proto.css:99): the default wash behind every non-photo screen — a cool blue glow
+/// from the top-left, a warm one top-right and a faint one from below, on #0A0A0B.
+struct L01ADefaultAmbient: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w: CGFloat = geo.size.width
+            let h: CGFloat = geo.size.height
+            ZStack {
+                CheinColor.ground
+                RadialGradient(
+                    colors: [Color(red: 92 / 255, green: 104 / 255, blue: 150 / 255).opacity(0.30), Color.clear],
+                    center: .topLeading,
+                    startRadius: 0,
+                    endRadius: max(w * 1.2, h * 0.55) * 0.62
+                )
+                RadialGradient(
+                    colors: [Color(red: 160 / 255, green: 118 / 255, blue: 84 / 255).opacity(0.24), Color.clear],
+                    center: UnitPoint(x: 1, y: 0.06),
+                    startRadius: 0,
+                    endRadius: max(w * 0.9, h * 0.45) * 0.6
+                )
+                RadialGradient(
+                    colors: [Color(red: 70 / 255, green: 80 / 255, blue: 104 / 255).opacity(0.22), Color.clear],
+                    center: UnitPoint(x: 0.5, y: 1.05),
+                    startRadius: 0,
+                    endRadius: max(w * 1.1, h * 0.5) * 0.7
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
