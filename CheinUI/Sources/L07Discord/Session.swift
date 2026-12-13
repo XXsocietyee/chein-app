@@ -454,6 +454,58 @@ enum DiscordData {
     }
 }
 
+/// A pushed page as the prototype pushes it: `P.nav.push(id, params, state)`.
+/// Encoded into the navigation path as `id#state?key=value&…` so every push can carry its state and params.
+enum DiscordLink {
+    struct Target: Equatable {
+        let id: String
+        let state: String
+        let params: [String: String]
+    }
+
+    static func encode(_ id: String, state: String = "normal", params: [String: String] = [:]) -> String {
+        var link = id
+        if state != "normal" { link += "#" + escape(state) }
+        if !params.isEmpty {
+            let pairs: [String] = params.keys.sorted().map { key in
+                escape(key) + "=" + escape(params[key] ?? "")
+            }
+            link += "?" + pairs.joined(separator: "&")
+        }
+        return link
+    }
+
+    static func decode(_ link: String) -> Target {
+        var head = link
+        var query = ""
+        if let mark = link.firstIndex(of: "?") {
+            head = String(link[link.startIndex..<mark])
+            query = String(link[link.index(after: mark)...])
+        }
+        var id = head
+        var state = "normal"
+        if let hash = head.firstIndex(of: "#") {
+            id = String(head[head.startIndex..<hash])
+            state = unescape(String(head[head.index(after: hash)...]))
+        }
+        var params: [String: String] = [:]
+        for pair in query.split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            guard let key = parts.first, !key.isEmpty else { continue }
+            params[unescape(key)] = parts.count > 1 ? unescape(parts[1]) : ""
+        }
+        return Target(id: id, state: state.isEmpty ? "normal" : state, params: params)
+    }
+
+    private static func escape(_ text: String) -> String {
+        text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? text
+    }
+
+    private static func unescape(_ text: String) -> String {
+        text.removingPercentEncoding ?? text
+    }
+}
+
 enum DiscordCalendar {
     struct Day: Identifiable, Equatable {
         let index: Int
@@ -825,8 +877,9 @@ final class DiscordSession: ObservableObject {
         toast = copy
     }
 
-    func open(_ pageID: String) {
-        path.append(CheinLink.to(pageID))
+    /// Prototype `data-push` / `P.nav.push(id, params, state)`: own pages and other lanes' pages alike.
+    func open(_ pageID: String, state: String = "normal", params: [String: String] = [:]) {
+        path.append(DiscordLink.encode(CheinLink.to(pageID), state: state, params: params))
     }
 
     func pop() {

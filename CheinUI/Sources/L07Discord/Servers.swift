@@ -11,11 +11,18 @@ struct DiscordServerCreatePage: View {
     @State private var showSetup = false
     @State private var sealed = false
 
-    private var phase: String { session.phase(for: state) }
-    private var saving: Bool { phase == "saving" || session.isBusy("server") }
+    /// Prototype: each step is its own push (`data-pstate="step2"`, then `P.nav.push(…, 'step3')`),
+    /// so swipe-back walks step3 → step2 → templates.
+    private var phase: String {
+        switch state {
+        case "step3": return "step3"
+        case "step2", "saving": return "step2"
+        default: return "normal"
+        }
+    }
+    private var saving: Bool { state == "saving" || session.isBusy("server") }
     private var ready: Bool { true }
     private var missing: CheinCopy { CheinCopy(zh: "请填写服务器名称", en: "Enter a server name") }
-    private var steppedBack: Bool { state == "normal" && session.serverPhase == "step2" }
 
     var body: some View {
         ScrollView {
@@ -23,20 +30,15 @@ struct DiscordServerCreatePage: View {
                 switch phase {
                 case "step3":
                     created
-                case "step2", "saving":
+                case "step2":
                     form
                 default:
                     templates
                 }
             }
-            .id(phase == "saving" ? "step2" : phase)
-            .transition(.asymmetric(
-                insertion: .move(edge: .trailing).combined(with: .opacity),
-                removal: .move(edge: .leading).combined(with: .opacity)
-            ))
         }
         .safeAreaInset(edge: .bottom) {
-            if phase == "step2" || phase == "saving" {
+            if phase == "step2" {
                 DiscordPrimaryBar(
                     title: CheinCopy(zh: "创建服务器", en: "Create server"),
                     isComplete: ready,
@@ -52,17 +54,13 @@ struct DiscordServerCreatePage: View {
         }
         .discordChrome(
             title: CheinCopy(zh: "创建服务器", en: "Create server").text(lang),
-            showsBack: showsBack && !steppedBack
+            showsBack: showsBack
         )
-        .discordEdgeBack(enabled: showsBack && !steppedBack) { session.pop() }
-        .animation(CheinMotion.push, value: phase)
         .overlay { DiscordSetupSheet(presented: $showSetup) }
         .toolbar { toolbar }
         .onAppear {
-            switch state {
-            case "normal":
-                session.serverNameError = false
-            case "step2", "saving":
+            switch phase {
+            case "step2":
                 if session.serverName.isEmpty {
                     session.serverName = DiscordData.serverName(template: session.serverTemplateID).text(lang)
                 }
@@ -71,20 +69,12 @@ struct DiscordServerCreatePage: View {
             default:
                 session.serverNameError = false
             }
-            if phase == "step3" {
-                openSetup()
-            }
         }
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if steppedBack {
-            ToolbarItem(placement: DiscordBar.leading) {
-                CheinBackButton { session.serverPhase = "" }
-            }
-        }
-        if phase == "step2" || phase == "saving" {
+        if phase == "step2" {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
                     submitServer()
@@ -101,16 +91,15 @@ struct DiscordServerCreatePage: View {
             ))
             ForEach(DiscordData.templates) { template in
                 Button {
-                    withAnimation(CheinMotion.push) {
-                        session.pickTemplate(template.id)
-                        session.serverName = DiscordData.serverName(template: template.id).text(lang)
-                    }
+                    session.pickTemplate(template.id)
+                    session.serverName = DiscordData.serverName(template: template.id).text(lang)
+                    session.open("dc-server-create", state: "step2", params: ["tpl": templateName(template.id).zh])
                 } label: {
                     HStack(spacing: CheinRadius.s) {
                         Text(templateMark(template.id))
                             .font(.chein(.title3))
                             .frame(width: DiscordMeasure.tile, height: DiscordMeasure.tile)
-                            .background(discordTint(template.tint), in: CheinRadius.continuous(CheinRadius.s))
+                            .background(templateFill(template.id), in: CheinRadius.continuous(CheinRadius.s))
                         DiscordText(copy: templateName(template.id), style: .body, weight: .semibold)
                         Spacer(minLength: CheinRadius.s)
                         Image(systemName: "chevron.right")
@@ -180,9 +169,11 @@ struct DiscordServerCreatePage: View {
             .accessibilityLabel(CheinCopy(zh: "上传图标", en: "Upload icon").text(lang))
             .padding(.top, CheinSpace.cardGap)
 
-            DiscordField(label: CheinCopy(zh: "服务器名称", en: "Server name")) {
+            DiscordField(label: CheinCopy(zh: "服务器名称", en: "Server name"), insetLabel: true) {
                 TextField("", text: session.binding(\.serverName))
-                    .discordInput()
+                    .submitLabel(.done)
+                    .onSubmit { submitServer() }
+                    .discordInsetInput()
                     .onChange(of: session.serverName) { value in
                         if value.count > 30 { session.serverName = String(value.prefix(30)) }
                         if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -227,6 +218,18 @@ struct DiscordServerCreatePage: View {
         }
     }
 
+    /// Prototype `TPL` swatches: one bright blurple, then muted club colours and a grey.
+    private func templateFill(_ id: Int) -> Color {
+        switch id {
+        case 0: return CheinColor.accent
+        case 1: return CheinColor.success.opacity(0.4)
+        case 2: return CheinColor.accent.opacity(0.4)
+        case 3: return CheinColor.warning.opacity(0.4)
+        case 4: return CheinColor.destructive.opacity(0.4)
+        default: return CheinColor.textTertiary
+        }
+    }
+
     private func templateName(_ id: Int) -> CheinCopy {
         switch id {
         case 0: CheinCopy(zh: "从零开始创建", en: "Create from scratch")
@@ -250,11 +253,8 @@ struct DiscordServerCreatePage: View {
     private func submitServer() {
         session.createServer(lang: lang) {
             session.sheet = nil
-            session.didAutoSetup = true
-            sealed = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                showSetup = true
-            }
+            session.didAutoSetup = false
+            session.open("dc-server-create", state: "step3")
         }
     }
 
@@ -562,13 +562,14 @@ struct DiscordJoinPage: View {
                         zh: "邀请链接看起来像这样：chein.cn/i/c1x7Kz、c1x7Kz",
                         en: "An invite link looks like this: chein.cn/i/c1x7Kz or c1x7Kz"
                     ),
-                    error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil
+                    error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil,
+                    insetLabel: true
                 ) {
                     TextField("chein.cn/i/c1x7Kz", text: session.binding(\.joinLink))
                         .autocorrectionDisabled()
                         .submitLabel(.join)
                         .onSubmit { submitJoin() }
-                        .discordInput(error: showError)
+                        .discordInsetInput(error: showError)
                         .onChange(of: session.joinLink) { _ in
                             if DiscordData.linkIsValid(session.joinLink) { session.joinTried = false }
                         }
@@ -579,7 +580,7 @@ struct DiscordJoinPage: View {
                         session.show(CheinCopy(zh: "打开扫码", en: "Open scanner"))
                     }
                     DiscordHairline()
-                    DiscordRow(title: CheinCopy(zh: "去发现俱乐部", en: "Discover clubs"), symbol: "location.north.line", chevron: true) {
+                    DiscordRow(title: CheinCopy(zh: "去发现俱乐部", en: "Discover clubs"), symbol: "safari", chevron: true) {
                         session.open(CheinLink.to("clubs"))
                     }
                 }
@@ -600,7 +601,6 @@ struct DiscordJoinPage: View {
             .background(CheinColor.ground)
         }
         .discordChrome(title: CheinCopy(zh: "加入服务器", en: "Join server").text(lang), showsBack: showsBack)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !joining, missing: missing) {

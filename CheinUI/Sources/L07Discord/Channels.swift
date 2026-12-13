@@ -61,6 +61,7 @@ struct DiscordChannelCreatePage: View {
                         Image(systemName: DiscordData.channelKinds[session.channelType].symbol)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textSecondary)
+                            .contentTransition(.symbolEffect(.replace))
                         TextField(CheinCopy(zh: "新频道", en: "New channel").text(lang), text: session.binding(\.channelName))
                             .focused($nameFocused)
                             .submitLabel(.done)
@@ -69,7 +70,7 @@ struct DiscordChannelCreatePage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
-                    .discordInput(error: session.channelNameError)
+                    .discordPrefixInput(error: session.channelNameError)
                     .onChange(of: session.channelName) { value in
                         if value.count > 20 { session.channelName = String(value.prefix(20)) }
                         if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -128,7 +129,6 @@ struct DiscordChannelCreatePage: View {
         }
         .discordChrome(title: CheinCopy(zh: "创建频道", en: "Create channel").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .animation(CheinMotion.push, value: session.channelType)
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
@@ -174,12 +174,12 @@ struct DiscordCategoryCreatePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: CheinCopy(zh: "在 \(DiscordData.server.zh) 中", en: "In \(DiscordData.server.en)"))
-                DiscordField(label: CheinCopy(zh: "分类名称", en: "Category name"), error: session.categoryNameError ? missing : nil) {
+                DiscordField(label: CheinCopy(zh: "分类名称", en: "Category name"), error: session.categoryNameError ? missing : nil, insetLabel: true) {
                     TextField(CheinCopy(zh: "例如：路线讨论", en: "e.g. Route discussion").text(lang), text: session.binding(\.categoryName))
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .onSubmit { submitCategory() }
-                        .discordInput(error: session.categoryNameError)
+                        .discordInsetInput(error: session.categoryNameError)
                         .onChange(of: session.categoryName) { value in
                             if value.count > 20 { session.categoryName = String(value.prefix(20)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -207,7 +207,6 @@ struct DiscordCategoryCreatePage: View {
         }
         .discordChrome(title: CheinCopy(zh: "创建分类", en: "Create category").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .onAppear {
             switch state {
             case "saving":
@@ -265,19 +264,21 @@ struct DiscordChannelSettingsPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
-                    .discordInput()
+                    .discordPrefixInput(error: session.settingsNameError)
                 }
-                DiscordField(label: CheinCopy(zh: "频道主题", en: "Channel theme")) {
+                DiscordField(label: CheinCopy(zh: "频道主题", en: "Channel theme"), insetLabel: true) {
                     TextField(
                         CheinCopy(zh: "让大家知道这个频道聊什么", en: "Let everyone know what this channel is about").text(lang),
                         text: session.binding(\.settingsTopic),
                         axis: .vertical
                     )
-                    .lineLimit(3...6)
-                    .discordInput()
+                    .lineLimit(4...8)
+                    // Prototype `.field textarea`: at least 110 pt tall, label inside the box.
+                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, alignment: .topLeading)
+                    .discordInsetInput()
                 }
                 DiscordGroup {
-                    DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin", chevron: true) {
+                    DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin.fill", chevron: true) {
                         session.show(CheinCopy(zh: "打开已标记消息", en: "Open marked message"))
                     }
                     DiscordHairline()
@@ -332,7 +333,6 @@ struct DiscordChannelSettingsPage: View {
             .background(CheinColor.settingsGround)
         }
         .discordChrome(title: CheinCopy(zh: "频道设置", en: "Channel settings").text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .overlay { DiscordInviteSheet(presented: $showInvite) }
         .overlay {
             DiscordPopConfirm(

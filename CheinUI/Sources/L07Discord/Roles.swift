@@ -85,9 +85,10 @@ struct DiscordRolesPage: View {
                             openRole(name: row.name)
                         } label: {
                             HStack(spacing: CheinRadius.s) {
+                                // Prototype `.dcx-role i`: a 14 pt colour dot.
                                 Circle()
                                     .fill(roleSwatch(DiscordData.colorIndex(for: row.name)))
-                                    .frame(width: CheinSpace.side, height: CheinSpace.side)
+                                    .frame(width: 14, height: 14)
                                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                                     DiscordText(
                                         copy: shownRole(row.name),
@@ -136,14 +137,13 @@ struct DiscordRolesPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .discordChrome(title: CheinCopy(zh: "频道和身份组", en: "Channels and roles").text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .onAppear {
             guard session.rootPage == "dc-roles", session.rootState == "normal" else { return }
             session.editingCategory = nil
         }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "新建身份组", en: "New role group")) {
+                DiscordIconButton(systemName: "plus", label: CheinCopy(zh: "新建身份组", en: "New role group"), plate: .glass) {
                     openRole(name: "")
                 }
             }
@@ -220,14 +220,19 @@ struct DiscordRoleEditPage: View {
                                 guard !locked else { return }
                                 session.roleColor = index
                             } label: {
+                                // Prototype `.dre-col button`: 34 pt swatch, 3 pt white ring when chosen, 44 pt hit area.
                                 Circle()
                                     .fill(roleSwatch(index))
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                    .frame(width: 34, height: 34)
                                     .overlay {
-                                        if session.roleColor == index {
-                                            Circle().strokeBorder(CheinColor.textPrimary, lineWidth: CheinRadius.xs / 2)
-                                        }
+                                        Circle()
+                                            .strokeBorder(CheinColor.textPrimary, lineWidth: 3)
+                                            .opacity(session.roleColor == index ? 1 : 0)
                                     }
+                                    .scaleEffect(session.roleColor == index ? 1 : 0.94)
+                                    .animation(CheinMotion.pop, value: session.roleColor)
+                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                    .contentShape(Circle())
                             }
                             .buttonStyle(DiscordPress())
                             .disabled(locked)
@@ -253,7 +258,7 @@ struct DiscordRoleEditPage: View {
                         .disabled(locked)
                     }
                 }
-                .opacity(locked ? 0.45 : 1)
+                // Prototype `.toggle[disabled]`: only the switches dim; the rows stay readable.
                 DiscordFoot(copy: locked
                     ? CheinCopy(zh: "群主拥有全部权限，不能修改。", en: "The owner has all permissions, which can't be changed.")
                     : CheinCopy(zh: "改动只影响这个俱乐部服务器。", en: "Changes only affect this club's server."))
@@ -295,7 +300,6 @@ struct DiscordRoleEditPage: View {
             }
         }
         .discordChrome(title: navTitle.text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .overlay {
             DiscordPopConfirm(
                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -449,10 +453,12 @@ struct DiscordServerProfilePage: View {
 
                 DiscordField(
                     label: CheinCopy(zh: "服务器昵称", en: "Server nickname"),
-                    error: session.profileError ? missing : nil
+                    error: session.profileError ? missing : nil,
+                    insetLabel: true
                 ) {
                     TextField("", text: session.binding(\.profileName))
-                        .discordInput()
+                        .submitLabel(.done)
+                        .discordInsetInput(error: session.profileError)
                         .onChange(of: session.profileName) { value in
                             if value.count > 32 { session.profileName = String(value.prefix(32)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -460,14 +466,16 @@ struct DiscordServerProfilePage: View {
                             }
                         }
                 }
-                DiscordField(label: CheinCopy(zh: "个人简介", en: "Bio")) {
+                DiscordField(label: CheinCopy(zh: "个人简介", en: "Bio"), insetLabel: true) {
                     TextField(
                         CheinCopy(zh: "在这个服务器里介绍一下自己", en: "Introduce yourself in this server").text(lang),
                         text: session.binding(\.profileBio),
                         axis: .vertical
                     )
-                    .lineLimit(3...6)
-                    .discordInput()
+                    .lineLimit(4...8)
+                    // Prototype `.field textarea`: at least 110 pt tall.
+                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, alignment: .topLeading)
+                    .discordInsetInput()
                 }
                 DiscordGroup {
                     DiscordRow(
@@ -487,7 +495,6 @@ struct DiscordServerProfilePage: View {
             .background(CheinColor.settingsGround)
         }
         .discordChrome(title: CheinCopy(zh: "服务器个人资料", en: "Server profile").text(lang), showsBack: showsBack, settings: true)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
                 DiscordFormCheck(isComplete: ready && !saving, missing: missing) {

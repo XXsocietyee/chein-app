@@ -117,7 +117,8 @@ struct DiscordEventPage: View {
             title: heroPast ? CheinCopy(zh: "活动详情", en: "Event details").text(lang) : " ",
             large: false,
             showsBack: showsBack,
-            heroBack: false
+            // Prototype `nav: { clear: true }`: the back button is a glass plate over the cover, like 分享 / 更多.
+            heroBack: true
         )
         .discordNavVisible(heroPast)
         .toolbar { toolbar }
@@ -654,7 +655,13 @@ struct DiscordEventCard: View {
                             }
                             .padding(.horizontal, CheinRadius.s)
                             .padding(.vertical, CheinRadius.xs)
-                            .background(CheinColor.settingsGround.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+                            // Prototype `.dce .cov .when`: dark wash over a light blur of the cover.
+                            .background {
+                                ZStack {
+                                    CheinRadius.continuous(CheinRadius.xs).fill(.ultraThinMaterial)
+                                    CheinRadius.continuous(CheinRadius.xs).fill(CheinColor.settingsGround.opacity(0.55))
+                                }
+                            }
                             Spacer(minLength: CheinRadius.s)
                             if event.live {
                                 DiscordText(copy: CheinCopy(zh: "今天", en: "Today"), style: .caption, weight: .bold, color: CheinColor.primaryText)
@@ -901,8 +908,9 @@ struct DiscordCalendarPage: View {
                     if cell.hasEvent {
                         Circle()
                             .fill(selected ? CheinColor.textPrimary : CheinColor.accent)
-                            .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                            .padding(.bottom, CheinRadius.xs)
+                            // Prototype `.dcal .gd button i`: a 5 pt dot, 5 pt above the cell's bottom edge.
+                            .frame(width: 5, height: 5)
+                            .padding(.bottom, 5)
                     }
                 }
             .background(selected ? CheinColor.accent : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
@@ -993,7 +1001,7 @@ struct DiscordEventCreatePage: View {
                     TextField(CheinCopy(zh: "例如：周五外滩夜行", en: "e.g. Friday Bund Night Walk").text(lang), text: session.binding(\.eventName))
                         .focused($nameFocused)
                         .submitLabel(.done)
-                        .insetField(error: session.eventNameError)
+                        .discordInsetInput(error: session.eventNameError)
                         .onChange(of: session.eventName) { value in
                             if value.count > 40 { session.eventName = String(value.prefix(40)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1020,7 +1028,7 @@ struct DiscordEventCreatePage: View {
                         axis: .vertical
                     )
                     .lineLimit(3...6)
-                    .insetField(error: false)
+                    .discordInsetInput()
                 }
                 DiscordGroup {
                     DiscordRow(
@@ -1148,17 +1156,6 @@ private struct DiscordEventHeading: View {
     }
 }
 
-private extension View {
-    func insetField(error: Bool) -> some View {
-        font(.chein(.body))
-            .foregroundStyle(CheinColor.textPrimary)
-            .padding(.top, CheinSpace.sectionTop)
-            .padding(.bottom, CheinRadius.s)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-    }
-}
 
 private struct DiscordScrollOffset: PreferenceKey {
     static var defaultValue: CGFloat = 0
