@@ -34,15 +34,26 @@ struct L19XmasHUD: View {
                     withAnimation(CheinMotion.glass) { glass = true }
                 }
             Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(L19XmasInk.ink)
+                .lineLimit(1)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.s)
         .padding(.vertical, CheinSpace.side / 2)
+        // `.gameplay-hud` on the Christmas pages: linear-gradient(#1A2550 40%, transparent)
+        .background(
+            LinearGradient(
+                stops: [.init(color: L19XmasInk.bg, location: 0.4), .init(color: L19XmasInk.bg.opacity(0), location: 1)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+        )
     }
 }
 
@@ -54,33 +65,35 @@ struct L19Knit: View {
     var body: some View {
         ZStack {
             Canvas { context, size in
-                let stripe = CheinSpace.side
-                let gap = CheinSpace.side / 8
+                // `.gameplay-knit`: repeating-linear-gradient(90deg, #B8333A 0 14px, #EFE7D6 14px 16px)
+                let stripe: CGFloat = 14
+                let gap: CGFloat = 2
                 var x: CGFloat = 0
                 var red = true
                 while x < size.width {
                     let width = red ? stripe : gap
                     let rect = CGRect(x: x, y: 0, width: width, height: size.height)
-                    context.fill(Path(rect), with: .color(red ? CheinColor.sealInk : CheinColor.primaryFill))
+                    context.fill(Path(rect), with: .color(red ? L19XmasInk.knitRed : L19XmasInk.knitCream))
                     x += width
                     red.toggle()
                 }
-                var y = CheinSpace.side
+                // `::before`: repeating-linear-gradient(0deg, transparent 0 20px, rgba(239,231,214,.85) 20px 26px, transparent 26px 60px)
+                var y: CGFloat = 20
                 while y < size.height {
-                    let rect = CGRect(x: 0, y: y, width: size.width, height: CheinSpace.side / 4)
-                    context.fill(Path(rect), with: .color(CheinColor.primaryFill.opacity(0.85)))
-                    y += CheinSpace.rowHeight / 2
+                    let rect = CGRect(x: 0, y: size.height - y - 6, width: size.width, height: 6)
+                    context.fill(Path(rect), with: .color(L19XmasInk.knitCream.opacity(0.85)))
+                    y += 60
                 }
             }
             if showsLabel, !title.isEmpty {
                 VStack(spacing: CheinSpace.side / 4) {
-                    L19Text(text: title, style: .title2, weight: .bold, color: CheinColor.sealInk, align: .center)
+                    L19Text(text: title, style: .title2, weight: .heavy, color: L19XmasInk.knitRed, align: .center)
                     if let subtitle, !subtitle.isEmpty {
-                        L19Text(text: subtitle, style: .footnote, color: CheinColor.primaryText, align: .center)
+                        L19Text(text: subtitle, style: .footnote, color: L19XmasInk.bg, align: .center)
                     }
                 }
                 .padding(CheinSpace.side)
-                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .background(L19XmasInk.card, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(CheinSpace.side)
             }
         }
@@ -102,8 +115,10 @@ struct L19XmasIntro: View {
                 L19XmasHUD(title: huntTitle, back: { model.back(quietly: true) })
                 ScrollView {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        L19Text(text: L19Copy.pickCity.text(lang), style: .title3, weight: .bold)
-                        L19Text(text: L19Proto.text(L19Copy.pickCityDetail, lang), style: .footnote, color: CheinColor.textSecondary)
+                        VStack(alignment: .leading, spacing: CheinSpace.side * 3 / 8) {
+                            L19Text(text: L19Copy.pickCity.text(lang), style: .title3, weight: .bold, color: L19XmasInk.ink)
+                            L19Text(text: L19Proto.text(L19Copy.pickCityDetail, lang), style: .footnote, color: L19XmasInk.mute)
+                        }
                         bodyContent
                         if model.state == "normal" {
                             friends
@@ -151,21 +166,20 @@ struct L19XmasIntro: View {
     /// Prototype film: xm-sh.jpg blurred 3px at 75% saturation under a navy scrim (.6 → .86 at 38% → .95).
     private var film: some View {
         ZStack {
-            CheinColor.ground
+            L19XmasInk.bg
             L19Photo(name: L19XmasArt.cityPhoto("sh"))
                 .blur(radius: 3)
                 .saturation(0.75)
                 .scaleEffect(1.08)
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.ground.opacity(0.6), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.86), location: 0.38),
-                    .init(color: CheinColor.ground.opacity(0.95), location: 1),
+                    .init(color: L19XmasInk.scrim.opacity(0.6), location: 0),
+                    .init(color: L19XmasInk.scrim.opacity(0.86), location: 0.38),
+                    .init(color: L19XmasInk.scrim.opacity(0.95), location: 1),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            CheinColor.accent.opacity(0.08)
         }
         .allowsHitTesting(false)
     }
@@ -176,15 +190,15 @@ struct L19XmasIntro: View {
         case "loading":
             LazyVGrid(
                 columns: [
-                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
-                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                    GridItem(.flexible(), spacing: L19XmasArt.gridGap),
+                    GridItem(.flexible(), spacing: L19XmasArt.gridGap),
                 ],
-                spacing: CheinSpace.cardGap
+                spacing: L19XmasArt.gridGap
             ) {
                 ForEach(0..<6, id: \.self) { _ in
                     CheinRadius.continuous(CheinRadius.m)
-                        .fill(CheinColor.surface)
-                        .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent)
+                        .fill(L19XmasInk.ink.opacity(0.08))
+                        .frame(height: L19XmasArt.cityHeight)
                 }
             }
         case "empty":
@@ -192,6 +206,7 @@ struct L19XmasIntro: View {
                 title: L19Proto.text(L19Copy.treesOnTheWay, lang),
                 detail: L19Proto.text(L19Copy.treesOnTheWayDetail, lang),
                 actionTitle: L19Copy.back.text(lang),
+                icon: "tree",
                 action: { model.back(quietly: true) }
             )
         default:
@@ -200,36 +215,37 @@ struct L19XmasIntro: View {
             }
             LazyVGrid(
                 columns: [
-                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
-                    GridItem(.flexible(), spacing: CheinSpace.cardGap),
+                    GridItem(.flexible(), spacing: L19XmasArt.gridGap),
+                    GridItem(.flexible(), spacing: L19XmasArt.gridGap),
                 ],
-                spacing: CheinSpace.cardGap
+                spacing: L19XmasArt.gridGap
             ) {
                 ForEach(Array(L19Content.cities.enumerated()), id: \.element.id) { index, city in
                     cityCard(city, index: index)
                 }
             }
-            L19Text(text: L19Proto.text(L19Copy.credit, lang), style: .caption, color: CheinColor.textSecondary)
+            L19Text(text: L19Proto.text(L19Copy.credit, lang), style: .caption, color: L19XmasInk.mute)
                 .padding(.top, CheinSpace.side)
         }
     }
 
+    /// One row: 上次走到 (gold kicker) + 北外滩到外滩源 · 第二节, then small 重新开始 (secondary) and 继续 (cream).
     private var resumeCard: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Text(text: L19Proto.text(L19Copy.lastReached, lang), style: .caption, weight: .semibold, color: CheinColor.warning)
-            L19Text(text: L19Proto.text(L19Copy.lastStop, lang), style: .body, weight: .bold)
-            HStack(spacing: CheinSpace.side) {
-                CheinButton(L19Copy.startOver.text(lang), kind: .secondary) {
-                    clearing = true
-                }
-                CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
-                    openHunt("sh", state: "hunting")
-                }
+        HStack(alignment: .center, spacing: CheinRadius.s - 2) {
+            VStack(alignment: .leading, spacing: 2) {
+                L19Text(text: L19Proto.text(L19Copy.lastReached, lang), style: .caption, weight: .semibold, color: L19XmasInk.gold)
+                L19Text(text: L19Proto.text(L19Copy.lastStop, lang), style: .body, weight: .bold, color: L19XmasInk.ink)
+            }
+            L19XmasSmallButton(title: L19Copy.startOver.text(lang), primary: false) {
+                clearing = true
+            }
+            L19XmasSmallButton(title: L19Copy.continueWalk.text(lang), primary: true, haptic: .success) {
+                openHunt("sh", state: "hunting")
             }
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.warning.opacity(0.12), in: CheinRadius.continuous(CheinRadius.card))
+        .background(L19XmasInk.gold.opacity(0.12), in: CheinRadius.continuous(CheinRadius.card))
     }
 
     private func cityCard(_ city: L19XmasCity, index: Int) -> some View {
@@ -242,10 +258,10 @@ struct L19XmasIntro: View {
                     if let lit = model.xmasLit[city.id], lit > 0 {
                         Text(CheinCopy(zh: "\(L19Copy.lit.zh) \(lit)", en: "Lit up \(lit)").text(lang))
                             .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.primaryText)
+                            .foregroundStyle(L19XmasInk.bg)
                             .padding(.horizontal, CheinSpace.side / 2)
-                            .padding(.vertical, CheinSpace.side / 4)
-                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                            .padding(.vertical, 2)
+                            .background(L19XmasInk.cream, in: CheinRadius.continuous(CheinRadius.xs))
                     }
                 }
                 Spacer(minLength: CheinSpace.side)
@@ -256,7 +272,7 @@ struct L19XmasIntro: View {
                         en: "\(city.trees) \(city.trees == 1 ? "tree" : "trees") · \(city.routes.count) \(city.routes.count == 1 ? "route" : "routes")"
                     ).text(lang),
                     style: .caption,
-                    color: CheinColor.textPrimary.opacity(0.82)
+                    color: L19XmasInk.ink.opacity(0.82)
                 )
             }
             .padding(CheinSpace.side)
@@ -267,11 +283,14 @@ struct L19XmasIntro: View {
             )
             .background {
                 ZStack {
-                    cityWash(index).opacity(0.5)
+                    L19XmasInk.tile
                     L19Photo(name: L19XmasArt.cityPhoto(city.id))
                     LinearGradient(
-                        colors: [Color.clear, CheinColor.ground.opacity(0.85)],
-                        startPoint: .center,
+                        stops: [
+                            .init(color: .clear, location: 0.4),
+                            .init(color: L19XmasInk.scrim.opacity(0.85), location: 1),
+                        ],
+                        startPoint: .top,
                         endPoint: .bottom
                     )
                 }
@@ -284,26 +303,69 @@ struct L19XmasIntro: View {
         .accessibilityLabel(Text(city.name.text(lang)))
     }
 
+    /// 和朋友一起走 (17 pt, 26 above / 10 below) and a `.group` of two icon cells: 22 pt card, 6 pt inset, 62 pt rows,
+    /// 40 pt round icon wells, no separators, chevron at 45 %. Both push Journey's pages.
     private var friends: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L19Text(text: L19Copy.withFriends.text(lang), style: .title3, weight: .bold)
-                .padding(.top, CheinSpace.titleToContent)
+        VStack(alignment: .leading, spacing: 0) {
+            L19Text(text: L19Copy.withFriends.text(lang), style: .body, weight: .bold, color: L19XmasInk.ink)
+                .padding(.top, CheinSpace.titleToContent + 2 - CheinSpace.cardGap / 2)
+                .padding(.bottom, CheinRadius.s - 2)
             VStack(spacing: 0) {
-                CheinRow(L19Proto.text(L19Copy.invite, lang), subtitle: L19Copy.inviteDetail.text(lang)) {
+                L19XmasCell(icon: "person.2.fill", title: L19Proto.text(L19Copy.invite, lang), subtitle: L19Copy.inviteDetail.text(lang)) {
                     model.go(CheinLink.to("journey-landing"))
                 }
-                Rectangle().fill(CheinColor.textTertiary).frame(height: 1).padding(.horizontal, CheinSpace.side)
-                CheinRow(L19Proto.text(L19Copy.inviteEarnings, lang), subtitle: L19Proto.text(L19Copy.inviteEarningsDetail, lang)) {
+                L19XmasCell(icon: "gift.fill", title: L19Proto.text(L19Copy.inviteEarnings, lang), subtitle: L19Proto.text(L19Copy.inviteEarningsDetail, lang)) {
                     model.go(CheinLink.to("journey-promo"))
                 }
             }
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.vertical, CheinSpace.side * 3 / 8)
+            .background(L19XmasInk.ink.opacity(0.07), in: CheinRadius.continuous(CheinRadius.card))
         }
     }
+}
 
-    private func cityWash(_ index: Int) -> Color {
-        let colors = [CheinColor.sealInk, CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.textSecondary]
-        return colors[index % colors.count]
+fileprivate struct L19XmasCell: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinSpace.side) {
+                Image(systemName: icon)
+                    .font(.chein(.body))
+                    .foregroundStyle(L19XmasInk.ink)
+                    .frame(width: 40, height: 40)
+                    .background(L19XmasInk.ink.opacity(0.08), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    L19Text(text: title, style: .body, weight: .medium, color: L19XmasInk.ink)
+                    L19Text(text: subtitle, style: .subhead, color: L19XmasInk.mute)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(L19XmasInk.ink.opacity(0.45))
+            }
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L19XmasRowPress())
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+/// `.cell:active{background:rgba(255,255,255,.06)}`
+fileprivate struct L19XmasRowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(L19XmasInk.ink.opacity(configuration.isPressed ? 0.06 : 0))
+            .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -355,11 +417,11 @@ struct L19XmasHunt: View {
                         L19Knit(title: L19Copy.merry.text(lang))
                             .frame(height: CheinSpace.rowHeight * 4)
                         HStack(spacing: CheinSpace.side) {
-                            CheinButton(L19Copy.saveAlbum.text(lang), kind: .secondary) {
+                            L19XmasButton(L19Copy.saveAlbum.text(lang), kind: .secondary) {
                                 cardOn = false
                                 model.saveImage()
                             }
-                            CheinButton(L19Copy.sendFriend.text(lang), haptic: .success) {
+                            L19XmasButton(L19Copy.sendFriend.text(lang), haptic: .success) {
                                 shareOn = true
                             }
                         }
@@ -465,7 +527,7 @@ struct L19XmasHunt: View {
     @ViewBuilder
     private var mapLayer: some View {
         if model.state == "map-failed" {
-            L19Text(text: L19Proto.text(L19Copy.mapFailed, lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+            L19Text(text: L19Proto.text(L19Copy.mapFailed, lang), style: .footnote, color: L19XmasInk.mute, align: .center)
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 .padding(.bottom, CheinSpace.rowHeight * 3)
@@ -510,22 +572,22 @@ struct L19XmasHunt: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
-                    L19Text(text: L19Proto.text(L19Copy.lastReached, lang), style: .caption, weight: .semibold, color: CheinColor.warning)
+                    L19Text(text: L19Proto.text(L19Copy.lastReached, lang), style: .caption, weight: .semibold, color: L19XmasInk.gold)
                     L19Text(
                         text: resumeStop(city),
                         style: .footnote,
                         weight: .bold
                     )
                 }
-                CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
+                L19XmasButton(L19Copy.continueWalk.text(lang), haptic: .success) {
                     model.show("hunting")
                 }
                 .frame(maxWidth: CheinSpace.rowHeight * 2)
             }
             .padding(CheinSpace.side)
-            .background(CheinColor.warning.opacity(0.12), in: CheinRadius.continuous(CheinRadius.m))
+            .background(L19XmasInk.gold.opacity(0.12), in: CheinRadius.continuous(CheinRadius.m))
             L19Text(text: city.blurb.text(lang), style: .footnote, weight: .semibold)
-            L19Text(text: bestLine(city), style: .caption, color: CheinColor.textSecondary)
+            L19Text(text: bestLine(city), style: .caption, color: L19XmasInk.mute)
             ForEach(Array(city.routes.enumerated()), id: \.offset) { index, route in
                 Button { openRoute(index) } label: {
                     HStack(alignment: .top, spacing: 0) {
@@ -541,7 +603,7 @@ struct L19XmasHunt: View {
                                 L19Text(
                                     text: routeLine(route, includePaid: true),
                                     style: .caption,
-                                    color: CheinColor.textSecondary
+                                    color: L19XmasInk.mute
                                 )
                                 L19Text(text: fitLine(index), style: .caption, color: CheinColor.success)
                             }
@@ -554,10 +616,10 @@ struct L19XmasHunt: View {
                 .buttonStyle(L19PressStyle())
             }
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                CheinButton(collectionCount(got: model.xmasGot, trees: city.trees), kind: .secondary) {
+                L19XmasButton(collectionCount(got: model.xmasGot, trees: city.trees), kind: .secondary) {
                     model.show("book")
                 }
-                L19Text(text: L19Proto.text(L19Copy.tapRoute, lang), style: .caption, color: CheinColor.textSecondary)
+                L19Text(text: L19Proto.text(L19Copy.tapRoute, lang), style: .caption, color: L19XmasInk.mute)
             }
         }
     }
@@ -572,7 +634,7 @@ struct L19XmasHunt: View {
                     .background(routeTint(model.xmasRoute), in: Circle())
                 VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                     L19Text(text: route.name.text(lang), style: .body, weight: .bold)
-                    L19Text(text: routeLine(route, includePaid: false), style: .caption, color: CheinColor.textSecondary)
+                    L19Text(text: routeLine(route, includePaid: false), style: .caption, color: L19XmasInk.mute)
                 }
             }
             L19Text(
@@ -582,7 +644,7 @@ struct L19XmasHunt: View {
                 ).text(lang),
                 style: .footnote
             )
-            L19Text(text: L19Proto.text(L19Copy.storyLonger, lang), style: .footnote, color: CheinColor.textSecondary)
+            L19Text(text: L19Proto.text(L19Copy.storyLonger, lang), style: .footnote, color: L19XmasInk.mute)
             if let city = model.city {
                 L19Text(
                     text: CheinCopy(
@@ -590,7 +652,7 @@ struct L19XmasHunt: View {
                         en: "Suggestion: \(L19XmasBest.english(city.best))"
                     ).text(lang),
                     style: .footnote,
-                    color: CheinColor.textSecondary
+                    color: L19XmasInk.mute
                 )
             }
             feeLine(route)
@@ -606,15 +668,15 @@ struct L19XmasHunt: View {
                         .overlay(Circle().stroke(routeTint(model.xmasRoute), lineWidth: CheinSpace.side / 8))
                     VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                         L19Text(text: stop.name.text(lang), style: .footnote, weight: .semibold)
-                        L19Text(text: addressLine(stop), style: .caption, color: CheinColor.textSecondary)
+                        L19Text(text: addressLine(stop), style: .caption, color: L19XmasInk.mute)
                     }
                 }
             }
             HStack(spacing: CheinSpace.side) {
-                CheinButton(L19Copy.back.text(lang), kind: .secondary) {
+                L19XmasButton(L19Copy.back.text(lang), kind: .secondary) {
                     model.show("normal")
                 }
-                CheinButton(L19Copy.chooseRoute.text(lang), haptic: .success) {
+                L19XmasButton(L19Copy.chooseRoute.text(lang), haptic: .success) {
                     model.xmasStep = 0
                     model.show("flip")
                 }
@@ -642,7 +704,7 @@ struct L19XmasHunt: View {
         let stop = route.stops.indices.contains(index) ? route.stops[index] : nil
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             if model.state == "xmas-finale" {
-                L19Text(text: L19Proto.text(L19Copy.theEnd, lang), style: .caption, weight: .semibold, color: CheinColor.warning, align: .center)
+                L19Text(text: L19Proto.text(L19Copy.theEnd, lang), style: .caption, weight: .semibold, color: L19XmasInk.gold, align: .center)
                 L19Text(
                     text: CheinCopy(
                         zh: "这一晚，你们走过 \(route.stops.count) 棵树，拍下 \(route.stops.count) 张",
@@ -652,21 +714,21 @@ struct L19XmasHunt: View {
                     weight: .bold,
                     align: .center
                 )
-                CheinButton(L19Proto.text(L19Copy.makeCard, lang), haptic: .success) {
+                L19XmasButton(L19Proto.text(L19Copy.makeCard, lang), haptic: .success) {
                     cardOn = true
                 }
                 HStack(spacing: CheinSpace.side) {
-                    CheinButton(finaleBook, kind: .secondary) {
+                    L19XmasButton(finaleBook, kind: .secondary) {
                         model.show("book")
                     }
-                    CheinButton(L19Proto.text(L19Copy.anotherRoute, lang), kind: .secondary) { walkAnother() }
+                    L19XmasButton(L19Proto.text(L19Copy.anotherRoute, lang), kind: .secondary) { walkAnother() }
                 }
                 Button {
                     model.report(CheinCopy(zh: "已参加圣诞抽奖 · 12月25日开奖", en: "Entered the Christmas draw · Winners announced Dec 25"), haptic: .success)
                 } label: {
                     Text(L19Proto.text(L19Copy.raffle, lang))
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.warning)
+                        .foregroundStyle(L19XmasInk.gold)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
@@ -680,7 +742,7 @@ struct L19XmasHunt: View {
                             en: "Tree \(model.xmasStep + 1) of \(route.stops.count)"
                         ).text(lang),
                         style: .caption,
-                        color: CheinColor.textSecondary
+                        color: L19XmasInk.mute
                     )
                     Button {
                         leaving = true
@@ -705,10 +767,10 @@ struct L19XmasHunt: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
                 L19Text(text: stop.name.text(lang), style: .body, weight: .bold)
-                L19Text(text: L19XmasLine.say(stop.say, lang), style: .footnote, color: CheinColor.textSecondary)
-                L19Text(text: badgeLine(stop), style: .footnote, color: CheinColor.warning)
+                L19Text(text: L19XmasLine.say(stop.say, lang), style: .footnote, color: L19XmasInk.mute)
+                L19Text(text: badgeLine(stop), style: .footnote, color: L19XmasInk.gold)
                 HStack(spacing: CheinSpace.side) {
-                    CheinButton(L19Copy.howToWalk.text(lang), kind: .secondary) {
+                    L19XmasButton(L19Copy.howToWalk.text(lang), kind: .secondary) {
                         model.report(CheinCopy(zh: "已在地图打开步行导航", en: "Walking directions opened in Maps"))
                     }
                     L19SealHold(
@@ -756,7 +818,7 @@ struct L19XmasHunt: View {
                         en: "\(model.xmasGot) / \(city?.trees ?? 0) trees lit"
                     ).text(lang),
                     style: .caption,
-                    color: CheinColor.textSecondary
+                    color: L19XmasInk.mute
                 )
                 LazyVGrid(
                     columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())],
@@ -782,14 +844,14 @@ struct L19XmasHunt: View {
                                 L19Text(
                                     text: index < model.xmasGot ? L19Proto.text(L19Copy.lit, lang) : (stop.free ? L19Proto.text(L19Copy.notLit, lang) : L19Proto.text(L19Copy.needTicket, lang)),
                                     style: .caption,
-                                    color: index < model.xmasGot ? CheinColor.success : (stop.free ? CheinColor.textSecondary : CheinColor.sealInk)
+                                    color: index < model.xmasGot ? CheinColor.success : (stop.free ? L19XmasInk.mute : CheinColor.sealInk)
                                 )
                             }
                         }
                         .buttonStyle(L19PressStyle())
                     }
                 }
-                CheinButton(L19Copy.ok.text(lang)) { closeBook() }
+                L19XmasButton(L19Copy.ok.text(lang)) { closeBook() }
             }
             .padding(CheinSpace.side)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
@@ -811,7 +873,7 @@ struct L19XmasHunt: View {
                 .frame(minHeight: CheinSpace.rowHeight * 4)
                 .contentShape(Rectangle())
                 .onTapGesture { beginWalk() }
-                CheinButton(L19Copy.go.text(lang), haptic: .success) { beginWalk() }
+                L19XmasButton(L19Copy.go.text(lang), haptic: .success) { beginWalk() }
                     .modifier(L19Rise(delay: 1.1))
             }
             .padding(CheinSpace.side)
@@ -954,14 +1016,9 @@ struct L19XmasHunt: View {
         return name
     }
 
+    /// `RC` route colours A–E.
     private func routeTint(_ index: Int) -> Color {
-        switch index % 5 {
-        case 0: return CheinColor.sealInk
-        case 1: return CheinColor.success
-        case 2: return CheinColor.warning
-        case 3: return CheinColor.accent
-        default: return CheinColor.textSecondary
-        }
+        L19XmasInk.route(index)
     }
 }
 
@@ -1504,6 +1561,7 @@ private struct L19XmasMap: View {
 /// Photos the prototype data ships (src/data/xmas/trees.json → assets/gameplay/xm-*.jpg), and their CSS heights.
 fileprivate enum L19XmasArt {
     static let cityHeight: CGFloat = 150
+    static let gridGap: CGFloat = 11
     static let stopHeight: CGFloat = 120
     static let bookHeight: CGFloat = 84
 
@@ -1519,5 +1577,80 @@ fileprivate enum L19XmasArt {
         case "宝格丽酒店 · 47楼酒吧节日树": return "xm-sh-bulgari"
         default: return nil
         }
+    }
+}
+
+/// The Christmas pages' buttons: primary = cream pill with navy ink (`background:var(--xm-cream);color:#1A2550`),
+/// secondary = white-12 % pill (`background:rgba(255,255,255,.12)`). Same press + haptic contract as CheinButton.
+struct L19XmasButton: View {
+    enum Kind { case primary, secondary }
+
+    let title: String
+    var kind: Kind = .primary
+    var haptic: CheinHaptic = .medium
+    var busy: Bool = false
+    let action: () -> Void
+    @State private var taps = 0
+
+    init(_ title: String, kind: Kind = .primary, haptic: CheinHaptic = .medium, busy: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.kind = kind
+        self.haptic = haptic
+        self.busy = busy
+        self.action = action
+    }
+
+    var body: some View {
+        Button {
+            guard !busy else { return }
+            taps += 1
+            action()
+        } label: {
+            ZStack {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .opacity(busy ? 0 : 1)
+                if busy {
+                    ProgressView().tint(kind == .primary ? L19XmasInk.bg : L19XmasInk.ink)
+                }
+            }
+            .foregroundStyle(kind == .primary ? L19XmasInk.bg : L19XmasInk.ink)
+            .padding(.horizontal, CheinSpace.side / 2)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(kind == .primary ? L19XmasInk.cream : L19XmasInk.ink.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(L19PressStyle())
+        .cheinHaptic(haptic, trigger: taps)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+/// `.btn.small`: 36 pt pill (44 pt hit), 16 pt in, 13 pt semibold; xmas primary = cream / navy, secondary = white-12 %.
+struct L19XmasSmallButton: View {
+    let title: String
+    var primary: Bool = true
+    var haptic: CheinHaptic = .light
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.footnote, weight: .semibold))
+                .lineLimit(1)
+                .foregroundStyle(primary ? L19XmasInk.bg : L19XmasInk.ink)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: 36)
+                .background(primary ? L19XmasInk.cream : L19XmasInk.ink.opacity(0.12), in: Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L19PressStyle())
+        .fixedSize()
+        .cheinHaptic(haptic, trigger: taps)
     }
 }

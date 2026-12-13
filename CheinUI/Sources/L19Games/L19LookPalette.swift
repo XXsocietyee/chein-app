@@ -68,3 +68,32 @@ enum L19LookPalette {
         }
     }
 }
+
+/// The 圣诞寻树 navy token set (`.gameplay-xm`, from xm-tokens.wxss) — the Christmas theme's content palette.
+enum L19XmasInk {
+    static let bg = L19LookColor.rgb(26, 37, 80)          // --xm-bg #1A2550
+    static let ink = L19LookColor.rgb(244, 246, 252)      // --xm-ink #F4F6FC
+    static let mute = L19LookColor.rgb(174, 184, 214)     // --xm-mute #AEB8D6
+    static let cream = L19LookColor.rgb(242, 230, 207)    // --xm-cream #F2E6CF
+    static let gold = L19LookColor.rgb(242, 204, 107)     // --xm-gold #F2CC6B
+    static let mint = L19LookColor.rgb(155, 232, 207)     // --xm-mint #9BE8CF
+    static let pink = L19LookColor.rgb(242, 160, 164)     // --xm-pink #F2A0A4
+    static let scrim = L19LookColor.rgb(10, 14, 34)       // film / tile scrims rgba(10,14,34,…)
+    static let map = L19LookColor.rgb(20, 29, 68)         // map ground #141d44
+    static let deep = L19LookColor.rgb(16, 22, 51)        // flip ground, pin ink #101633
+    static let tile = L19LookColor.rgb(34, 48, 92)        // city tile ground #22305C
+    static let sheet = L19LookColor.rgb(18, 26, 58, 0.72) // .gameplay-xmsheet
+    static let book = L19LookColor.rgb(30, 40, 80, 0.92)  // 图鉴 card
+    static let knitRed = L19LookColor.rgb(184, 51, 58)    // sweater #B8333A
+    static let knitCream = L19LookColor.rgb(239, 231, 214) // sweater #EFE7D6
+    static let card = L19LookColor.rgb(247, 241, 227)     // card face #F7F1E3
+    static let water = L19LookColor.rgb(42, 58, 122)      // map river #2a3a7a
+    static let routeCase = L19LookColor.rgb(11, 18, 48)   // route casing #0b1230
+    /// `RC`: route colours A–E.
+    static let routes: [Color] = [
+        L19LookColor.rgb(242, 160, 164), L19LookColor.rgb(155, 232, 207), L19LookColor.rgb(242, 204, 107),
+        L19LookColor.rgb(143, 184, 255), L19LookColor.rgb(201, 167, 255),
+    ]
+
+    static func route(_ index: Int) -> Color { routes[abs(index) % routes.count] }
+}
