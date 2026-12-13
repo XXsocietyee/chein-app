@@ -190,7 +190,7 @@ enum L03Data {
 
     static let choices: [L03StartChoice] = [
         .init(id: "live", name: CheinCopy(zh: "外滩源一小圈", en: "Rockbund mini loop"), detail: CheinCopy(zh: "3.2 km · 约 1 小时 · 4 个据点", en: "3.2 km · about 1 hour · 4 stops"), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .success),
-        .init(id: "free", name: CheinCopy(zh: "自由漫游", en: "Free roam"), detail: CheinCopy(zh: "不设路线，走到哪亮到哪", en: "No route; it lights up wherever you walk"), symbol: "location.north.line", tone: .accent),
+        .init(id: "free", name: CheinCopy(zh: "自由漫游", en: "Free roam"), detail: CheinCopy(zh: "不设路线，走到哪亮到哪", en: "No route; it lights up wherever you walk"), symbol: "safari", tone: .accent),
         .init(id: "r1", name: CheinCopy(zh: "老城慢行", en: "Old town stroll"), detail: CheinCopy(zh: "官方线路 · 4 km · 1 小时 30 分", en: "Official route · 4 km · 1 hr 30 min"), symbol: "flag", tone: .warning)
     ]
 

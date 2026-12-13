@@ -819,12 +819,26 @@ struct L03SectionTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.chein(prominent ? .title3 : .subhead, weight: .bold))
+            .font(.chein(prominent ? .title3 : .subhead, weight: prominent ? .bold : .semibold))
             .foregroundStyle(prominent ? CheinColor.textPrimary : CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, prominent ? CheinSpace.side : 20)
             .padding(.top, CheinSpace.sectionTop)
+    }
+}
+
+/// Grouped-cell icon: 40 pt grey circle with a 20 pt glyph (prototype `.cell .ic` override).
+struct L03CellIcon: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.chein(.title3))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: 40, height: 40)
+            .background(CheinColor.primaryFill.opacity(0.08), in: Circle())
+            .accessibilityHidden(true)
     }
 }
 
