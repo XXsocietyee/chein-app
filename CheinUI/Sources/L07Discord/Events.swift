@@ -460,6 +460,7 @@ struct DiscordInviteCard: View {
 
             if open {
                 inviteBody
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -789,6 +790,7 @@ struct DiscordCalendarPage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
                 .padding(.bottom, CheinRadius.s)
+                Group {
                 if listed.isEmpty {
                     VStack(spacing: CheinRadius.s) {
                         DiscordText(
@@ -816,6 +818,9 @@ struct DiscordCalendarPage: View {
                         DiscordEventCard(event: event, settleDelay: Double(index) * 0.05)
                     }
                 }
+                }
+                // A new day re-runs the prototype's staggered `.rise` on its cards.
+                .id("\(session.monthOffset)-\(session.selectedDay)")
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }

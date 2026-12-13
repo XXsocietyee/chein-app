@@ -1019,7 +1019,7 @@ final class DiscordSession: ObservableObject {
     /// Prototype: empty name falls back to 我的服务器; spinner 0.8 s; then 服务器已创建 and the setup sheet 0.35 s later.
     func createServer(lang: CheinLang, then: @escaping () -> Void) {
         if serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            serverName = CheinCopy(zh: "我的服务器", en: "My server").text(lang)
+            serverName = CheinCopy(zh: "我的服务器", en: "My servers").text(lang)
         }
         runBusy("server", seconds: 0.8) { [weak self] in
             guard let self else { return }

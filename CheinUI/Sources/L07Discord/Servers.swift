@@ -527,7 +527,6 @@ private struct DiscordSetupTick: View {
             .background(CheinColor.success, in: Circle())
             .scaleEffect(popped ? 1 : 0.4)
             .onAppear { withAnimation(CheinMotion.pop) { popped = true } }
-            .cheinHaptic(.success, trigger: popped)
     }
 }
 
