@@ -5,17 +5,20 @@ import CheinDesign
 public struct L13OrdersRoot: View {
     private let pageID: String
     private let state: String
+    private let params: [String: String]
     @StateObject private var session = L13Session()
     @Environment(\.cheinLang) private var lang
 
-    public init(pageID: String, state: String = "normal") {
+    /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon).
+    public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
+        self.params = params
     }
 
     public var body: some View {
         NavigationStack(path: $session.path) {
-            L13Page(id: pageID, state: state)
+            L13Page(id: pageID, state: state, params: params)
                 .navigationDestination(for: L13Hop.self) { hop in
                     L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
                         .id(hop)
@@ -38,10 +41,15 @@ struct L13Page: View {
     var zoom = false
     var params: [String: String] = [:]
 
+    @EnvironmentObject private var session: L13Session
+
     var body: some View {
         page
             .modifier(L13PushSettle(zoom: zoom))
+            .onAppear { session.adopt(page: id, params: params) }
     }
+
+    private var ref: String? { params["id"] }
 
     @ViewBuilder
     private var page: some View {
@@ -49,17 +57,17 @@ struct L13Page: View {
         case CheinLink.to("order-list"):
             L13OrderListView(state: state)
         case CheinLink.to("order-detail"):
-            L13OrderDetailView(state: state)
+            L13OrderDetailView(state: state, ref: ref)
         case CheinLink.to("refund"):
-            L13RefundView(state: state)
+            L13RefundView(state: state, ref: ref)
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state)
         case CheinLink.to("ticket-detail"):
-            L13TicketDetailView(state: state)
+            L13TicketDetailView(state: state, ref: ref)
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
         case CheinLink.to("coupon-detail"):
-            L13CouponDetailView(state: state)
+            L13CouponDetailView(state: state, ref: ref)
         default:
             CheinRoutedPage(id: id, state: state, params: params) {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
@@ -558,7 +566,7 @@ struct L13SheetHost: View {
     private var serviceRows: some View {
         VStack(spacing: 0) {
             service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
-                session.go("channel-chat")
+                session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
             }
             service(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
                 session.sheet = nil

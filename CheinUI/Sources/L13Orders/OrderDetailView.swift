@@ -19,12 +19,16 @@ struct L13OrderDetailView: View {
     @State private var showTitle = false
     @State private var retrying = false
 
-    init(state: String) {
+    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
+    let ref: String?
+
+    init(state: String, ref: String? = nil) {
         self.state = state
+        self.ref = ref
         _live = State(initialValue: state)
     }
 
-    private var order: L13Order { session.order() }
+    private var order: L13Order { session.order(id: ref) }
     private var status: L13OrderStatus { L13Fixtures.status(for: live, order: order) }
     private var paid: Bool { status != .pendingPayment && status != .cancelled }
     private var showsOrder: Bool { live != "loading" && live != "error" && live != "signed-out" }

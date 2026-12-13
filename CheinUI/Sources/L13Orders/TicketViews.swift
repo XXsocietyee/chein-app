@@ -1156,13 +1156,17 @@ struct L13TicketDetailView: View {
     @State private var brightTold: Date?
     @State private var covers: [L13Cover] = []
 
-    init(state: String) {
+    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
+    let ref: String?
+
+    init(state: String, ref: String? = nil) {
         self.state = state
+        self.ref = ref
         _live = State(initialValue: state)
         _land = State(initialValue: state == "landscape")
     }
 
-    private var ticket: L13Ticket { L13Fixtures.ticket(session.ticketID) }
+    private var ticket: L13Ticket { L13Fixtures.ticket(ref ?? session.ticketID) }
     private var order: L13Order { session.order(id: ticket.orderID) }
     var body: some View {
         Group {
@@ -1821,7 +1825,7 @@ struct L13CoverHost: View {
         VStack(spacing: 0) {
             serviceRow(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
                 closeTop(panel)
-                session.go(CheinLink.to("channel-chat"))
+                session.go(CheinLink.to("channel-chat"), params: ["name": L13Copy.cheinSupport.zh])
             }
             serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
                 stack.append(L13Cover(body: .call))

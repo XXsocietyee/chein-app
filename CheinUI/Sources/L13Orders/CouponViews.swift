@@ -312,13 +312,17 @@ struct L13CouponDetailView: View {
     @State private var live: String
     @State private var covers: [L13Cover] = []
 
-    init(state: String) {
+    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
+    let ref: String?
+
+    init(state: String, ref: String? = nil) {
         self.state = state
+        self.ref = ref
         _live = State(initialValue: state)
         _land = State(initialValue: state == "landscape")
     }
 
-    private var coupon: L13Coupon { L13Fixtures.coupon(session.couponID) }
+    private var coupon: L13Coupon { L13Fixtures.coupon(ref ?? session.couponID) }
     private var counting: Bool { live == "normal" || live == "landscape" || live == "poll-error" }
 
     var body: some View {

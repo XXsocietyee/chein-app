@@ -131,8 +131,31 @@ final class L13Session: ObservableObject {
     }
 
     func go(_ pageID: String, state: String = "normal", zoom: Bool = false, params: [String: String] = [:]) {
-        path.append(L13Hop(id: CheinLink.to(pageID), state: state, zoom: zoom, params: params))
+        let id = CheinLink.to(pageID)
+        var carried = params
+        // `P.nav.push(id, { id })`: each of this lane's item pages carries its own item, so popping back
+        // to an earlier detail still shows that page's order, ticket or coupon.
+        if carried["id"] == nil {
+            switch id {
+            case CheinLink.to("order-detail"), CheinLink.to("refund"): carried["id"] = orderID
+            case CheinLink.to("ticket-detail"): carried["id"] = ticketID
+            case CheinLink.to("coupon-detail"): carried["id"] = couponID
+            default: break
+            }
+        }
+        path.append(L13Hop(id: id, state: state, zoom: zoom, params: carried))
         pulse(.light)
+    }
+
+    /// Makes the page's own item current for sheets and menus (`ctx.params.id`).
+    func adopt(page: String, params: [String: String]) {
+        guard let ref = params["id"], !ref.isEmpty else { return }
+        switch page {
+        case CheinLink.to("order-detail"), CheinLink.to("refund"): orderID = ref
+        case CheinLink.to("ticket-detail"): ticketID = ref
+        case CheinLink.to("coupon-detail"): couponID = ref
+        default: break
+        }
     }
 
     func back() {

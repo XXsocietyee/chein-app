@@ -16,12 +16,16 @@ struct L13RefundView: View {
     @State private var refreshing = false
     @State private var settle: CGFloat = 1
 
-    init(state: String) {
+    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
+    let ref: String?
+
+    init(state: String, ref: String? = nil) {
         self.state = state
+        self.ref = ref
         _live = State(initialValue: state)
     }
 
-    private var order: L13Order { session.order() }
+    private var order: L13Order { session.order(id: ref) }
     private var calc: (gross: Double, points: Int, cash: Double) { L13Fixtures.refund(order: order, qty: qty) }
 
     var body: some View {
