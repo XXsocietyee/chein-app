@@ -260,6 +260,7 @@ struct HistoryPage: View {
                     .padding(.horizontal, CheinSpace.side)
             }
         }
+        .l04Shimmer()
     }
 
     private func loadMore() {

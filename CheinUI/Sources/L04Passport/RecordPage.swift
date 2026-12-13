@@ -289,7 +289,7 @@ struct RecordPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityHidden(true)
+        .l04Shimmer()
     }
 
     private var detailSkeleton: some View {
@@ -317,7 +317,7 @@ struct RecordPage: View {
                 .frame(height: CheinSpace.rowHeight + CheinSpace.fieldHeight)
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityHidden(true)
+        .l04Shimmer()
     }
 
     private var recordSheets: some View {

@@ -357,6 +357,7 @@ struct PassportPage: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
+                .l04Shimmer()
             }
         }
     }
