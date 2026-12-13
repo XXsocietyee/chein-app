@@ -2369,7 +2369,7 @@ struct PrivacyNearbyPage: View {
                         Text(verbatim: "200 m")
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textSecondary)
-                        L01NearbyScaleBar()
+                        L01SafetyScaleBar()
                             .stroke(CheinColor.textPrimary.opacity(0.6), lineWidth: 1.5)
                             .frame(width: CheinSpace.cta, height: CheinRadius.xs / 2 + 1)
                     }
@@ -2449,7 +2449,7 @@ struct PrivacyNearbyPage: View {
 }
 
 /// The ⊔-shaped 200 m scale bar (`.sfy-scale i`).
-private struct L01NearbyScaleBar: Shape {
+private struct L01SafetyScaleBar: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
