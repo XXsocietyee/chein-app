@@ -455,9 +455,9 @@ struct PlayProofPage: View {
 
     private var task: some View {
         PlayCard {
-            Txt("任务", style: .caption, weight: .semibold, role: .secondary)
-            Txt("拍下门牌上的年份", style: .title3, weight: .bold)
-            Txt("门牌在老码头 3 号门左侧，铜色，数字要清楚。")
+            FidBTag(zh: "任务", tone: .primary)
+            Txt("拍下门牌上的年份", weight: .bold)
+            Txt("门牌在老码头 3 号门左侧，铜色，数字要清楚。", role: .secondary)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -466,8 +466,8 @@ struct PlayProofPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             task
             PlayCard {
-                Txt("照片怎么用", style: .title3, weight: .bold)
-                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。")
+                Txt("照片怎么用", weight: .bold)
+                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。", role: .secondary)
             }
             .padding(.horizontal, CheinSpace.side)
         }
@@ -476,29 +476,44 @@ struct PlayProofPage: View {
     private var captureScreen: some View {
         ZStack(alignment: .top) {
             FidBCameraBackdrop()
-            VStack(spacing: CheinSpace.cardGap) {
-                Spacer()
+            VStack(spacing: 0) {
+                Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.side)
                 Txt("把门牌放进框里", style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
-                Txt("数字清楚、不要反光", role: .secondary, align: .center).frame(maxWidth: .infinity)
-                ZStack {
-                    CheinColor.ground.opacity(0.45)
-                    CornerFrame()
-                }
-                .frame(width: 250, height: 180)
-                Spacer()
-                HStack(spacing: CheinSpace.sectionTop) {
+                Txt("数字清楚、不要反光", style: .footnote, role: .secondary, align: .center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinRadius.xs)
+                CornerFrame()
+                    .frame(width: L20PlayScanFrame.side, height: 180)
+                    .anchorPreference(key: L20PlayScanHoleKey.self, value: .bounds) { $0 }
+                    .padding(.vertical, CheinSpace.titleToContent)
+                Spacer(minLength: CheinSpace.side)
+                HStack(spacing: CheinSpace.sectionTop - 2) {
                     proofIcon("photo", "从相册选") { session.report("已打开相册") }
                     Tap(action: { session.setState("scoring") }, haptic: .rigid) {
                         Circle().fill(CheinColor.primaryFill)
-                            .frame(width: CheinSpace.rowHeight + CheinRadius.s + 2, height: CheinSpace.rowHeight + CheinRadius.s + 2)
-                            .padding(5)
-                            .background(CheinColor.textPrimary.opacity(0.35), in: Circle())
+                            .frame(width: 76, height: 76)
+                            .overlay { Circle().stroke(CheinColor.textPrimary.opacity(0.35), lineWidth: 5).padding(-2.5) }
                     }
                     .accessibilityLabel(Text(L20Copy.s("拍照").text(lang)))
                     proofIcon("camera.rotate", "切换镜头") { session.report("已切换镜头") }
                 }
                 .foregroundStyle(CheinColor.textPrimary)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
+            }
+            .padding(.horizontal, CheinSpace.titleToContent)
+            .backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
+                GeometryReader { geo in
+                    if let anchor {
+                        let hole = geo[anchor]
+                        Path { path in
+                            path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
+                            path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
+                        }
+                        .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                        .allowsHitTesting(false)
+                    }
+                }
+                .accessibilityHidden(true)
             }
             PlayNav(title: "拍照证明")
         }
@@ -513,7 +528,7 @@ struct PlayProofPage: View {
             PlayCard {
                 SpinMark()
                     .frame(maxWidth: .infinity)
-                Txt(title, style: .title3, weight: .bold, align: .center).frame(maxWidth: .infinity)
+                Txt(title, weight: .bold, align: .center).frame(maxWidth: .infinity)
                 Txt(body, role: .secondary, align: .center).frame(maxWidth: .infinity)
                 if retry {
                     FidBBusyButton("现在重试", kind: .secondary, small: true) { session.setState("pass") }
@@ -548,8 +563,8 @@ struct PlayProofPage: View {
                     FidBScoreRing(score: score, pass: pass)
                         .id(score)
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Txt(pass ? "参考分 86 · 通过" : "参考分 42 · 再拍一张", style: .title3, weight: .bold)
-                        Txt(pass ? "70 分以上就算完成这一站" : "70 分以上算完成。换个角度避开反光试试。")
+                        Txt(pass ? "参考分 86 · 通过" : "参考分 42 · 再拍一张", weight: .bold)
+                        Txt(pass ? "70 分以上就算完成这一站" : "70 分以上算完成。换个角度避开反光试试。", role: .secondary)
                     }
                 }
                 ForEach(Array(checks.enumerated()), id: \.offset) { _, check in
@@ -557,11 +572,12 @@ struct PlayProofPage: View {
                         Image(systemName: check.0 ? "checkmark" : "exclamationmark")
                             .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(check.0 ? CheinColor.success : CheinColor.destructive)
-                            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                            .frame(width: 22, height: 22)
                             .background((check.0 ? CheinColor.success : CheinColor.destructive).opacity(0.2), in: Circle())
                         Txt(check.1)
                     }
-                    .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text((check.0 ? L20Copy.s(check.1) : L20Copy.both("未通过：\(check.1)", "Not passed: \(L20Copy.s(check.1).en)")).text(lang)))
                 }
@@ -680,6 +696,10 @@ struct AppealPhotoSheet: View {
             Txt("我们会请人工再看一次照片，24 小时内给结果。")
             Txt("补充说明（选填）", style: .footnote, weight: .semibold, role: .secondary)
             NoteField(prompt: "例如：年份在门牌最下面一行", text: $note)
+            PButton("提交", haptic: .success) {
+                session.sheet = nil
+                session.report("已提交申诉 · 结果会通知你")
+            }
         }
     }
 }
