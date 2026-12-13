@@ -362,10 +362,25 @@ struct L10Badge: View {
         Text(text)
             .font(.chein(.caption, weight: .semibold))
             .foregroundStyle(color)
-            .padding(.horizontal, CheinRadius.s)
-            .padding(.vertical, CheinRadius.xs)
-            .background(CheinColor.secondaryFill, in: Capsule())
-            .fixedSize(horizontal: false, vertical: true)
+            .lineLimit(1)
+            // Prototype .clubs-b-badge: 600 12px, padding 3px 9px, tone-tinted capsule.
+            .padding(.horizontal, compact ? 6 : 9)
+            .padding(.vertical, compact ? 1 : 3)
+            .background(fill, in: Capsule())
+            .fixedSize()
+    }
+
+    /// Smaller padding for the badge pinned under an avatar (prototype `padding:1px 6px`).
+    var compact: Bool = false
+
+    private var fill: Color {
+        switch tone {
+        case .neutral: CheinColor.textPrimary.opacity(0.1)
+        case .ok: CheinColor.success.opacity(0.16)
+        case .warn: CheinColor.warning.opacity(0.16)
+        case .danger: CheinColor.destructive.opacity(0.16)
+        case .lead: CheinColor.accent.opacity(0.24)
+        }
     }
 
     private var color: Color {

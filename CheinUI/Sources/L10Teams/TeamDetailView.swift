@@ -208,8 +208,8 @@ struct TeamDetailView: View {
                             L10Avatar(name: member.name.text(lang), picture: member.avatar)
                                 .overlay(alignment: .bottom) {
                                     if member.leader {
-                                        L10Badge(text: CheinCopy(zh: "队长", en: "Captain").text(lang), tone: .lead)
-                                            .offset(y: CheinRadius.s)
+                                        L10Badge(text: CheinCopy(zh: "队长", en: "Captain").text(lang), tone: .lead, compact: true)
+                                            .offset(y: 6)
                                     }
                                 }
                                 .padding(.bottom, member.leader ? CheinRadius.s : 0)
