@@ -24,13 +24,18 @@ struct PassportPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
                 L04Header(title: L04Copy.passport, showsShare: true)
-                if mode == "normal" || mode == "mist" { streak }
+                // The approved boot render has no streak card in `normal`: `zz-roam-opt` only wraps the
+                // passport after first paint, so it appears only once 城市迷雾 is switched on.
+                if mode == "mist" { streak }
                 if mode == "mist" { mist }
                 if mode == "loading" { loading }
                 if mode == "error" { failed }
                 if showsBody {
-                    if guest == false { stats }
-                    tiles
+                    // `.rpp-stats` sits 17pt above the tile row; the photo row starts a section below it.
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        if guest == false { stats }
+                        tiles
+                    }
                     photos
                 }
             }
@@ -94,7 +99,7 @@ struct PassportPage: View {
 
     private var tiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+            HStack(alignment: .top, spacing: CheinRadius.s) {
                 ForEach(PassportTile.deck(guest: guest)) { tile in
                     tileButton(tile)
                 }
@@ -107,7 +112,7 @@ struct PassportPage: View {
 
     private func tileButton(_ tile: PassportTile) -> some View {
         L04Hit(haptic: .light) { openTile(tile) } label: {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 // `.rpp-box`: white square, the 3D icon picture contained at 74% (探索目标 at 58% with a soft drop shadow).
                 ZStack {
                     CheinPicture(tile.icon, mode: .fit)
@@ -134,7 +139,7 @@ struct PassportPage: View {
 
     private var photos: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.cardGap) {
+            HStack(spacing: CheinRadius.s) {
                 photo(L04Copy.officialEvent, L04Copy.timedRewards, "roam-journey/passport/event.webp", CheinLink.to("official-detail"))
                 photo(L04Copy.officialRoute, L04Copy.routes6, "roam-journey/passport/routes.webp", CheinLink.to("official-routes"))
                 photo(L04Copy.discoverShops, L04Copy.whereNow, "roam-journey/passport/discover.webp", CheinLink.to("roam-nearby"))

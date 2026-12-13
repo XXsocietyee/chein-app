@@ -545,7 +545,10 @@ struct L04Header: View {
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .contentShape(Rectangle())
+                            // The prototype's nav share control is a dark round button with a hairline rim.
+                            .background(CheinColor.surface.opacity(0.72), in: Circle())
+                            .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.10), lineWidth: 0.5))
+                            .contentShape(Circle())
                     }
                     .accessibilityLabel(Text(L04Copy.share.text(lang)))
                 }
