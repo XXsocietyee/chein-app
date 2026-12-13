@@ -533,6 +533,8 @@ struct DiscordRow: View {
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .padding(.trailing, CheinSpace.side)
                     }
+                    .onChange(of: toggle.wrappedValue) { _ in taps += 1 }
+                    .cheinHaptic(.selection, trigger: taps)
             } else if let action {
                 Button {
                     taps += 1

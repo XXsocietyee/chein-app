@@ -704,6 +704,8 @@ final class DiscordSession: ObservableObject {
     @Published var channelNameError = false
     @Published var extraCategories: [CheinCopy] = []
 
+    /// Name of the channel just created; the new category chip / row flashes in (prototype `.dc-new`).
+    @Published var justCreatedChannel: String?
     @Published var categoryName = ""
     @Published var categoryPrivate = false
     @Published var categoryNameError = false
@@ -750,6 +752,13 @@ final class DiscordSession: ObservableObject {
     @Published var inviteQuery = ""
     @Published var didAutoCalendar = false
 
+    /// The form whose primary button is spinning (prototype `.btn.busy`), e.g. "event", "channel".
+    @Published var busyKey: String?
+    /// Bumps when a busy action lands; the root plays the prototype's success haptic.
+    @Published var busyDone = 0
+    /// Bumps when a form refuses to submit; the root plays a warning haptic.
+    @Published var refusal = 0
+
     init(pageID: String, state: String) {
         rootPage = pageID
         rootState = state
@@ -785,6 +794,20 @@ final class DiscordSession: ObservableObject {
 
     func binding<T>(_ keyPath: ReferenceWritableKeyPath<DiscordSession, T>) -> Binding<T> {
         Binding(get: { self[keyPath: keyPath] }, set: { self[keyPath: keyPath] = $0 })
+    }
+
+    func isBusy(_ key: String) -> Bool { busyKey == key }
+
+    /// Prototype busy buttons: spinner for `seconds`, then the outcome. Ignores taps while one is running.
+    func runBusy(_ key: String, seconds: Double, success: Bool = true, then: @escaping () -> Void) {
+        guard busyKey == nil else { return }
+        busyKey = key
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self else { return }
+            self.busyKey = nil
+            if success { self.busyDone += 1 }
+            then()
+        }
     }
 
     func show(_ copy: CheinCopy) {
@@ -874,8 +897,15 @@ final class DiscordSession: ObservableObject {
         let name = eventName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             eventNameError = true
+            refusal += 1
             return
         }
+        runBusy("event", seconds: 0.8) { [weak self] in
+            self?.landEvent(name: name)
+        }
+    }
+
+    private func landEvent(name: String) {
         let voice = eventVoice
         let about = eventAbout.trimmingCharacters(in: .whitespacesAndNewlines)
         let event = DiscordEvent(
@@ -924,30 +954,45 @@ final class DiscordSession: ObservableObject {
         let name = channelName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             channelNameError = true
+            refusal += 1
             return
         }
-        show(CheinCopy(zh: "已创建 #\(name)", en: "Created #\(name)"))
+        runBusy("channel", seconds: 0.7) { [weak self] in
+            guard let self else { return }
+            self.justCreatedChannel = name
+            self.channelName = ""
+            self.show(CheinCopy(zh: "已创建 #\(name)", en: "Created #\(name)"))
+            self.pop()
+        }
     }
 
     func createCategory() {
         let name = categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             categoryNameError = true
+            refusal += 1
             return
         }
-        extraCategories.append(CheinCopy(zh: name, en: name))
-        show(CheinCopy(zh: "已创建分类「\(name)」", en: "Created the “\(name)” category"))
-        pop()
+        runBusy("category", seconds: 0.6) { [weak self] in
+            guard let self else { return }
+            self.extraCategories.append(CheinCopy(zh: name, en: name))
+            self.categoryName = ""
+            self.show(CheinCopy(zh: "已创建分类「\(name)」", en: "Created category “\(name)”"))
+            self.pop()
+        }
     }
 
     func saveSettings() {
         let name = settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             settingsNameError = true
+            refusal += 1
             return
         }
-        show(CheinCopy(zh: "已保存", en: "Saved"))
-        pop()
+        runBusy("settings", seconds: 0.9) { [weak self] in
+            self?.show(CheinCopy(zh: "已保存", en: "Saved"))
+            self?.pop()
+        }
     }
 
     func presentDeleteChannel() {
@@ -967,51 +1012,61 @@ final class DiscordSession: ObservableObject {
         serverPhase = "step2"
     }
 
-    func createServer(lang: CheinLang) {
-        let name = serverName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallback = DiscordData.serverName(template: serverTemplateID).text(lang)
-        if name.isEmpty && fallback.isEmpty {
-            serverNameError = true
-            return
-        }
+    /// Prototype: empty name falls back to 我的服务器; spinner 0.8 s; then 服务器已创建 and the setup sheet 0.35 s later.
+    func createServer(lang: CheinLang, then: @escaping () -> Void) {
         if serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            serverName = fallback
+            serverName = CheinCopy(zh: "我的服务器", en: "My server").text(lang)
         }
-        serverPhase = "step3"
-        didAutoSetup = false
-        sheet = .setup
+        runBusy("server", seconds: 0.8) { [weak self] in
+            guard let self else { return }
+            self.serverPhase = "step3"
+            self.setupDone = []
+            self.setupFold = false
+            then()
+        }
     }
 
     func joinServer() {
         let text = joinLink.trimmingCharacters(in: .whitespacesAndNewlines)
         guard DiscordData.linkIsValid(text) else {
             joinTried = true
+            refusal += 1
             return
         }
+        joinTried = false
         let server = DiscordData.joinedServer(from: text)
-        show(CheinCopy(zh: "已加入「\(server.zh)」", en: "Joined “\(server.en)”"))
+        runBusy("join", seconds: 0.8) { [weak self] in
+            self?.show(CheinCopy(zh: "已加入「\(server.zh)」", en: "Joined “\(server.en)”"))
+            self?.pop()
+        }
     }
 
     func saveProfile() {
         let name = profileName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             profileError = true
+            refusal += 1
             return
         }
-        show(CheinCopy(zh: "已保存", en: "Saved"))
-        pop()
+        runBusy("profile", seconds: 0.9) { [weak self] in
+            self?.show(CheinCopy(zh: "已保存", en: "Saved"))
+            self?.pop()
+        }
     }
 
-    func saveRole() {
-        if editingCategory == nil {
+    /// Prototype: `data-busy` then back — no toast of its own.
+    func saveRole(needsName: Bool) {
+        if needsName {
             let name = roleNameText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else {
                 roleNameError = true
+                refusal += 1
                 return
             }
         }
-        show(CheinCopy(zh: "已保存", en: "Saved"))
-        pop()
+        runBusy("role", seconds: 0.9) { [weak self] in
+            self?.pop()
+        }
     }
 
     func ask(_ dialog: DiscordDialog) {

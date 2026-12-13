@@ -929,7 +929,9 @@ struct DiscordEventCreatePage: View {
     @State private var dateDraft = ""
     @State private var timeDraft = "19:30"
 
-    private var saving: Bool { state == "saving" }
+    @FocusState private var nameFocused: Bool
+
+    private var saving: Bool { state == "saving" || session.isBusy("event") }
     private var nameReady: Bool { !session.eventName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missing: CheinCopy { CheinCopy(zh: "请填写活动名称", en: "Enter an event name") }
 
@@ -960,6 +962,8 @@ struct DiscordEventCreatePage: View {
                     insetLabel: true
                 ) {
                     TextField(CheinCopy(zh: "例如：周五外滩夜行", en: "e.g. Friday Bund Night Walk").text(lang), text: session.binding(\.eventName))
+                        .focused($nameFocused)
+                        .submitLabel(.done)
                         .insetField(error: session.eventNameError)
                         .onChange(of: session.eventName) { value in
                             if value.count > 40 { session.eventName = String(value.prefix(40)) }
@@ -1016,7 +1020,10 @@ struct DiscordEventCreatePage: View {
                 isComplete: nameReady,
                 missing: missing,
                 saving: saving,
-                onIncomplete: { session.eventNameError = true }
+                onIncomplete: {
+                    session.eventNameError = true
+                    nameFocused = true
+                }
             ) {
                 session.createEvent()
             }

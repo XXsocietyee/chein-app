@@ -104,6 +104,8 @@ public struct L07DiscordRoot: View {
         .animation(CheinMotion.pop, value: session.dialog?.id)
         .animation(CheinMotion.sheet, value: systemSheet.wrappedValue?.id)
         .animation(CheinMotion.push, value: session.path)
+        .cheinHaptic(.success, trigger: session.busyDone)
+        .cheinHaptic(.warning, trigger: session.refusal)
         .task(id: session.toastToken) {
             guard session.toast != nil else { return }
             try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
@@ -212,6 +214,14 @@ struct DiscordSheetHost: View {
 
 #Preview("创建频道") {
     L07DiscordRoot(pageID: "dc-channel-create", state: "normal")
+}
+
+#Preview("创建分类") {
+    L07DiscordRoot(pageID: "dc-category-create", state: "normal")
+}
+
+#Preview("身份组编辑") {
+    L07DiscordRoot(pageID: "dc-role-edit", state: "normal")
 }
 
 #Preview("频道设置") {

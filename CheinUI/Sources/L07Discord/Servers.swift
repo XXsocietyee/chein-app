@@ -11,21 +11,28 @@ struct DiscordServerCreatePage: View {
     @State private var sealed = false
 
     private var phase: String { session.phase(for: state) }
-    private var saving: Bool { phase == "saving" }
+    private var saving: Bool { phase == "saving" || session.isBusy("server") }
     private var ready: Bool { true }
     private var missing: CheinCopy { CheinCopy(zh: "请填写服务器名称", en: "Enter a server name") }
     private var steppedBack: Bool { state == "normal" && session.serverPhase == "step2" }
 
     var body: some View {
         ScrollView {
-            switch phase {
-            case "step3":
-                created
-            case "step2", "saving":
-                form
-            default:
-                templates
+            Group {
+                switch phase {
+                case "step3":
+                    created
+                case "step2", "saving":
+                    form
+                default:
+                    templates
+                }
             }
+            .id(phase == "saving" ? "step2" : phase)
+            .transition(.asymmetric(
+                insertion: .move(edge: .trailing).combined(with: .opacity),
+                removal: .move(edge: .leading).combined(with: .opacity)
+            ))
         }
         .safeAreaInset(edge: .bottom) {
             if phase == "step2" || phase == "saving" {
@@ -93,8 +100,7 @@ struct DiscordServerCreatePage: View {
             ))
             ForEach(DiscordData.templates) { template in
                 Button {
-                    let page = CheinLink.to("dc-server-create")
-                    if page == "dc-server-create" {
+                    withAnimation(CheinMotion.push) {
                         session.pickTemplate(template.id)
                         session.serverName = DiscordData.serverName(template: template.id).text(lang)
                     }
@@ -235,17 +241,20 @@ struct DiscordServerCreatePage: View {
         guard !session.didAutoSetup else { return }
         session.didAutoSetup = true
         session.sheet = nil
-        showSetup = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            showSetup = true
+        }
     }
 
     private func submitServer() {
-        if session.serverName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            session.serverName = CheinCopy(zh: "我的服务器", en: "My servers").text(lang)
+        session.createServer(lang: lang) {
+            session.sheet = nil
+            session.didAutoSetup = true
+            sealed = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                showSetup = true
+            }
         }
-        session.serverPhase = "step3"
-        session.sheet = nil
-        session.didAutoSetup = true
-        showSetup = true
     }
 
     private var created: some View {
@@ -513,9 +522,10 @@ struct DiscordJoinPage: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
 
-    private var joining: Bool { state == "joining" }
-    private var ready: Bool { DiscordData.linkIsValid(session.joinLink) }
-    private var showError: Bool { state == "invalid" || session.joinTried }
+    private var joining: Bool { state == "joining" || session.isBusy("join") }
+    /// Prototype: the button is live as soon as something is typed; a bad link shows the error on tap.
+    private var ready: Bool { !session.joinLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var showError: Bool { session.joinTried }
     private var missing: CheinCopy {
         if session.joinLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return CheinCopy(zh: "请填写邀请链接", en: "Enter an invite link")
@@ -539,7 +549,10 @@ struct DiscordJoinPage: View {
                     error: showError ? CheinCopy(zh: "邀请链接无效或已过期", en: "Invite link is invalid or expired") : nil
                 ) {
                     TextField("chein.cn/i/c1x7Kz", text: session.binding(\.joinLink))
-                        .discordInput()
+                        .autocorrectionDisabled()
+                        .submitLabel(.join)
+                        .onSubmit { submitJoin() }
+                        .discordInput(error: showError)
                         .onChange(of: session.joinLink) { _ in
                             if DiscordData.linkIsValid(session.joinLink) { session.joinTried = false }
                         }
@@ -595,14 +608,6 @@ struct DiscordJoinPage: View {
     }
 
     private func submitJoin() {
-        let text = session.joinLink.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard DiscordData.linkIsValid(text) else {
-            session.joinTried = true
-            return
-        }
         session.joinServer()
-        let server = DiscordData.joinedServer(from: text)
-        session.show(CheinCopy(zh: "已加入「\(server.zh)」", en: "Joined “\(server.en)”"))
-        session.pop()
     }
 }
