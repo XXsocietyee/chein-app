@@ -31,7 +31,8 @@ struct L19SectionTitle: View {
     let text: String
 
     var body: some View {
-        L19Text(text: text, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+        // `.group-title`: 15 pt semibold ink2, section-top above
+        L19Text(text: text, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
             .padding(.top, CheinSpace.sectionTop)
     }
 }
