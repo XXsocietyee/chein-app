@@ -34,7 +34,9 @@ struct MeRoot: View {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "主页", en: "Profile")) {
                     L01IconButton(system: "gearshape", label: CheinCopy(zh: "设置", en: "Settings")) { session.open("settings") }
+                        .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.presentSheet(.qr) }
+                        .background(.ultraThinMaterial, in: Circle())
                 }
                 .padding(.bottom, CheinRadius.xs)
                 if state == "signed-out" {
@@ -157,6 +159,10 @@ struct MeRoot: View {
     private var stats: some View {
         HStack(spacing: 0) {
             stat(empty ? 0 : L01Fixtures.following, CheinCopy(zh: "关注", en: "Following")) { session.open("follow-list") }
+            // Prototype: a hairline between the two counts.
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.12))
+                .frame(width: 0.5, height: CheinSpace.cta)
             stat(empty ? 0 : L01Fixtures.fans, CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list", params: ["tab": "1"]) }
         }
         .padding(.horizontal, CheinSpace.side)

@@ -448,7 +448,7 @@ struct ChannelRoot: View {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "bolt.fill")
                     .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.accent)
+                    .foregroundStyle(L01ChanLook.boostPink)
                 L01Text(boost)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -458,7 +458,7 @@ struct ChannelRoot: View {
             .padding(.horizontal, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .background(
-                LinearGradient(colors: [CheinColor.sealInk.opacity(0.14), CheinColor.accent.opacity(0.14)], startPoint: .leading, endPoint: .trailing),
+                LinearGradient(colors: [L01ChanLook.boostPink.opacity(0.16), CheinColor.accent.opacity(0.14)], startPoint: .leading, endPoint: .trailing),
                 in: CheinRadius.continuous(CheinRadius.s)
             )
             .contentShape(Rectangle())
@@ -1222,11 +1222,14 @@ fileprivate struct L01ChanItem: Identifiable {
 
 /// Server and person looks. The prototype uses photos and hex tints; here every tint is a CheinColor token.
 fileprivate enum L01ChanLook {
+    /// `.dc-boost` pink (#FF73FA). Not in CheinDesign (frozen); kept lane-local and only used by the boost bar.
+    static let boostPink = Color(red: 1, green: 115 / 255, blue: 250 / 255)
+
     static func tint(_ server: String) -> Color {
         switch server {
         case "c1": CheinColor.success
         case "c2": CheinColor.accent
-        case "c3": CheinColor.sealInk
+        case "c3": CheinColor.sealInk.opacity(0.45) // prototype `color: '#7A3A3A'` (muted seal red on the dark rail)
         case "c4": CheinColor.warning
         default: CheinColor.accent
         }
@@ -1516,7 +1519,7 @@ fileprivate struct L01ChanProgress: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(CheinColor.secondaryFill)
                 Capsule()
-                    .fill(LinearGradient(colors: [CheinColor.sealInk, CheinColor.accent], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [L01ChanLook.boostPink, CheinColor.accent], startPoint: .leading, endPoint: .trailing))
                     .frame(width: geo.size.width * (shown ? fraction : 0))
             }
         }

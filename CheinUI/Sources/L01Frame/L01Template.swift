@@ -30,6 +30,7 @@ struct TemplateRoot: View {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "模板", en: "Templates")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                        .background(.ultraThinMaterial, in: Circle())
                 }
                 L01TplFolderTabs(
                     titles: [CheinCopy(zh: "主题", en: "Themes"), CheinCopy(zh: "玩法", en: "Games")],
