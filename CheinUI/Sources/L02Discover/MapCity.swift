@@ -681,7 +681,9 @@ struct L02CityPicker: View {
     @State private var scrubTaps = 0
     @State private var pickTaps = 0
     @State private var choosing = false
+    @State private var offset: CGFloat = 0
 
+    private let space = "l02mc.city"
     private var live: String { mode.isEmpty ? state : mode }
     private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -698,19 +700,33 @@ struct L02CityPicker: View {
     private var letters: [String] { groups("").map(\.0) }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             ScrollViewReader { proxy in
-                VStack(spacing: 0) {
-                    navBar
-                    ScrollView {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        L02SNOffsetProbe(space: space, offset: $offset)
+                        // proto.js bindLargeTitle: 选择城市 starts big top-left and glides into the centred nav title
+                        L02SNLargeTitle(title: L02MCCopy.chooseCity.l02(lang), space: space, offset: offset)
+                            .padding(.bottom, CheinRadius.s + 2)
                         content
                     }
-                    .scrollDismissesKeyboard(.immediately)
+                    .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
                 }
-                .overlay(alignment: .topTrailing) {
+                .coordinateSpace(.named(space))
+                .scrollDismissesKeyboard(.immediately)
+                // proto.css: the A–Z index sits in its own 44 pt column, grey, 120 pt above the bottom edge
+                .overlay(alignment: .bottomTrailing) {
                     indexStrip(proxy)
-                        .padding(.top, CheinHit.minimum + CheinSpace.titleToContent * 2 + CheinSpace.cardGap)
+                        .padding(.bottom, CheinSpace.rowHeight + CheinSpace.titleToContent)
                 }
+            }
+            L02SNNav(
+                title: L02MCCopy.chooseCity.l02(lang),
+                titleShown: L02SNLargeTitle.navShown(offset),
+                scrolled: offset > 4,
+                onBack: { session.pop() }
+            ) {
+                EmptyView()
             }
             if ask {
                 L02ConfirmCard(
@@ -733,7 +749,10 @@ struct L02CityPicker: View {
         .l02Screen()
         .cheinHaptic(.selection, trigger: pickTaps)
         .cheinHaptic(.selection, trigger: scrubTaps)
-        .onAppear { if mode.isEmpty { mode = state } }
+        .onAppear {
+            if mode.isEmpty { mode = state }
+            recent = L02MCRecent.cities
+        }
         .onChange(of: state) { mode = state }
         .task(id: live) {
             guard live == "locating" else { return }
@@ -742,28 +761,11 @@ struct L02CityPicker: View {
         }
     }
 
-    private var navBar: some View {
-        ZStack {
-            Text(L02MCCopy.chooseCity.l02(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                CheinBackButton { session.pop() }
-                    .accessibilityLabel(Text(L02Copy.back.l02(lang)))
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.horizontal, CheinRadius.xs)
-        .frame(minHeight: CheinHit.minimum)
-    }
-
     private var content: some View {
         let recentCities = recent.filter { !L02City.hot.contains($0) }
         return VStack(alignment: .leading, spacing: 0) {
             searchField
-            groupTitle(L02MCCopy.current.l02(lang), first: true)
+            groupTitle(L02MCCopy.current.l02(lang))
             current
             if !recentCities.isEmpty {
                 groupTitle(L02MCCopy.recent.l02(lang))
@@ -772,7 +774,6 @@ struct L02CityPicker: View {
             groupTitle(L02MCCopy.hot.l02(lang))
             chipGrid(L02City.hot, marksCurrent: true)
             cityList
-                .padding(.top, CheinRadius.xs)
                 .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
         }
     }
@@ -784,7 +785,7 @@ struct L02CityPicker: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             TextField(L02MCCopy.searchCity.l02(lang), text: $query)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -797,14 +798,15 @@ struct L02CityPicker: View {
         .padding(.top, CheinRadius.xs / 2)
     }
 
-    private func groupTitle(_ title: String, first: Bool = false) -> some View {
+    /// `.group-title` (owner spacing block): 600 15 pt grey, 30 pt above, 20 pt in, 12 pt below; 44 pt clear of the index.
+    private func groupTitle(_ title: String) -> some View {
         Text(title)
             .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinColor.textSecondary)
             .l02Wrap()
             .padding(.leading, CheinSpace.side + 4)
             .padding(.trailing, CheinHit.minimum)
-            .padding(.top, first ? CheinSpace.titleToContent : CheinSpace.sectionTop)
+            .padding(.top, CheinSpace.sectionTop)
             .padding(.bottom, CheinRadius.s)
             .accessibilityAddTraits(.isHeader)
     }
@@ -815,7 +817,7 @@ struct L02CityPicker: View {
         case "locating":
             L02MCBreathDot()
             Text(L02MCCopy.locating.l02(lang))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case "no-permission":
@@ -823,17 +825,17 @@ struct L02CityPicker: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             Text(L02MCCopy.permOff.l02(lang))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             L02MCSmallPill(title: L02Copy.settings.l02(lang)) { ask = true }
         case "error":
             Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(CheinColor.destructive)
+                .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text(L02MCCopy.locateFail.l02(lang))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.destructive)
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -845,7 +847,7 @@ struct L02CityPicker: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text(L02City.shanghai.name.l02(lang))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -859,7 +861,9 @@ struct L02CityPicker: View {
         HStack(spacing: CheinRadius.s - 2) {
             currentInner
         }
+        .font(.chein(.body))
         .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.xs / 2)
         .frame(minHeight: CheinSpace.rowHeight)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.leading, CheinSpace.side)
@@ -880,11 +884,11 @@ struct L02CityPicker: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
                         .overlay {
                             if !on {
                                 CheinRadius.continuous(CheinRadius.s)
-                                    .stroke(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5)
+                                    .stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
                             }
                         }
                         .contentShape(Rectangle())
@@ -910,19 +914,26 @@ struct L02CityPicker: View {
         } else {
             ForEach(found, id: \.0) { group in
                 groupTitle(group.0)
-                    .id(group.0)
+                    // scroll target sits a nav bar above the title so a jump lands it below the nav (proto offsetTop − 110)
+                    .background(alignment: .bottom) {
+                        Color.clear
+                            .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
+                            .id(group.0)
+                            .accessibilityHidden(true)
+                    }
                 cityGroup(group.1)
             }
         }
     }
 
+    /// `.group` + `.cell` (owner spacing block): 22 pt card, 6 pt inner padding, 62 pt rows, 500 17 pt, no separators.
     private func cityGroup(_ cities: [L02City]) -> some View {
         VStack(spacing: 0) {
-            ForEach(Array(cities.enumerated()), id: \.element.id) { index, city in
+            ForEach(cities) { city in
                 Button { choose(city) } label: {
-                    HStack(spacing: CheinRadius.s) {
+                    HStack(spacing: CheinSpace.side) {
                         Text(city.name.l02(lang))
-                            .font(.chein(.body, weight: .semibold))
+                            .font(.chein(.body, weight: .medium))
                             .foregroundStyle(CheinColor.textPrimary)
                             .lineLimit(1)
                         Spacer(minLength: CheinSpace.side)
@@ -936,17 +947,12 @@ struct L02CityPicker: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(L02PressStyle(scale: 0.98))
+                .buttonStyle(L02PressStyle(scale: 0.97))
                 .accessibilityAddTraits(city.zh == session.city.zh ? [.isSelected, .isButton] : .isButton)
-                if index < cities.count - 1 {
-                    Rectangle()
-                        .fill(CheinColor.secondaryFill)
-                        .frame(height: 0.5)
-                        .padding(.leading, CheinSpace.side + 2)
-                }
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.vertical, CheinRadius.xs - 2)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.leading, CheinSpace.side)
         .padding(.trailing, CheinHit.minimum)
     }
@@ -961,7 +967,7 @@ struct L02CityPicker: View {
             ForEach(rows, id: \.self) { letter in
                 Text(letter)
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.textSecondary)
+                    .foregroundStyle(scrub == letter ? CheinColor.textPrimary : CheinColor.textTertiary)
                     .frame(width: CheinHit.minimum, height: row)
             }
         }
@@ -1028,8 +1034,7 @@ struct L02CityPicker: View {
         guard !choosing else { return }
         choosing = true
         pickTaps += 1
-        recent = [city.zh] + recent.filter { $0 != city.zh }
-        if recent.count > 4 { recent = Array(recent.prefix(4)) }
+        recent = L02MCRecent.push(city.zh)
         session.city = city
         session.say(CheinCopy(zh: "已切换到\(city.zh)", en: "Switched to \(city.en)"), lang)
         Task {

@@ -754,6 +754,17 @@ struct L02MCAddressSheet: View {
 
 // MARK: - Compact city sheet (owner 12-12 #25, zz-citysheet.js)
 
+/// `hs.recent`: one recent-cities list shared by the city sheet and city-picker (newest first, at most 4).
+@MainActor
+enum L02MCRecent {
+    static var cities: [String] = L02City.recentSeed
+
+    static func push(_ zh: String) -> [String] {
+        cities = Array(([zh] + cities.filter { $0 != zh }).prefix(4))
+        return cities
+    }
+}
+
 /// The compact city switcher every city button opens: current location, recent, hot cities, then 全部城市 → city-picker.
 /// Present it as an overlay; it animates itself in and out and calls `onClose` when gone.
 struct L02MCCitySheet: View {
@@ -782,10 +793,11 @@ struct L02MCCitySheet: View {
                 }
                 .padding(.top, CheinSpace.side + 2)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.titleToContent)
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.bottom, CheinSpace.side + 6)
         }
         .cheinHaptic(.selection, trigger: taps)
+        .onAppear { recent = L02MCRecent.cities }
     }
 
     private var locationRow: some View {
@@ -796,7 +808,7 @@ struct L02MCCitySheet: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L02City.shanghai.name.l02(lang))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(L02MCCopy.current.l02(lang))
                         .font(.chein(.footnote))
@@ -810,11 +822,13 @@ struct L02MCCitySheet: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s + 2)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
             .contentShape(Rectangle())
         }
-        .buttonStyle(L02PressStyle(scale: 0.98))
+        .buttonStyle(L02PressStyle(scale: 0.97))
+        .accessibilityAddTraits(session.city.zh == L02City.shanghai.zh ? [.isButton, .isSelected] : .isButton)
     }
 
     private func header(_ copy: CheinCopy) -> some View {
@@ -836,7 +850,7 @@ struct L02MCCitySheet: View {
                         .foregroundStyle(city.zh == session.city.zh ? CheinColor.primaryText : CheinColor.textPrimary)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .background(city.zh == session.city.zh ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                        .background(city.zh == session.city.zh ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
                 }
                 .buttonStyle(L02PressStyle())
                 .accessibilityAddTraits(city.zh == session.city.zh ? .isSelected : [])
@@ -846,8 +860,7 @@ struct L02MCCitySheet: View {
 
     private func pick(_ city: L02City) {
         taps += 1
-        recent = [city.zh] + recent.filter { $0 != city.zh }
-        if recent.count > 4 { recent = Array(recent.prefix(4)) }
+        recent = L02MCRecent.push(city.zh)
         session.city = city
         session.say(CheinCopy(zh: "已切换到\(city.short(.zh))", en: "Switched to \(city.en)"), lang)
         closeToken += 1
