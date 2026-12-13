@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -109,8 +110,8 @@ struct FidBArrivalMap: View {
         VStack(spacing: 0) {
             GeometryReader { geo in
                 ZStack {
-                    LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                    FidBMapGrid()
+                    CheinPicture("gameplay/map-9914601-dark.jpg")
+                        .frame(width: geo.size.width, height: geo.size.height)
                     Circle()
                         .fill(fix.highlight ? CheinColor.success.opacity(0.12) : .clear)
                         .overlay {
@@ -195,7 +196,7 @@ struct FidBArrivalMap: View {
     }
 }
 
-/// Faint street grid standing in for the dark map tile.
+/// Faint street grid (kept for offline previews of the map tile).
 fileprivate struct FidBMapGrid: View {
     @ViewBuilder var body: some View {
         Canvas { ctx, size in
@@ -226,7 +227,9 @@ struct FidBCameraBackdrop: View {
     @ViewBuilder var body: some View {
         ZStack {
             CheinColor.ground
-            RadialGradient(colors: [CheinColor.surface, CheinColor.ground], center: .center, startRadius: 20, endRadius: 420)
+            CheinPicture("fe-night.jpg")
+                .saturation(0.8)
+                .overlay(CheinColor.ground.opacity(0.3))
             if torch {
                 RadialGradient(colors: [CheinColor.primaryFill.opacity(0.18), .clear], center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: 260)
                     .transition(.opacity)

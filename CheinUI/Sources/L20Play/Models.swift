@@ -44,6 +44,7 @@ struct ShopSpot: Identifiable {
     let id: Int
     let name: String
     let perk: String
+    let photo: String
     var crowd: String { id == 1 ? "排队中，建议先去别家" : "可前往" }
     var waiting: String { id == 1 ? "6" : "2" }
     var minutes: String { id == 1 ? "25" : "—" }
@@ -51,12 +52,12 @@ struct ShopSpot: Identifiable {
 
 enum Shops {
     static let all: [ShopSpot] = [
-        ShopSpot(id: 0, name: "一只猫咖啡", perk: "白袜团长的第一个饭碗"),
-        ShopSpot(id: 1, name: "慎成里面包房", perk: "红砖里弄口的老面包"),
-        ShopSpot(id: 2, name: "嘉澜庭花店", perk: "第 48 页的花"),
-        ShopSpot(id: 3, name: "步高里书店", perk: ""),
-        ShopSpot(id: 4, name: "永嘉路照相馆", perk: "拍一张合照"),
-        ShopSpot(id: 5, name: "老洋房茶室", perk: "")
+        ShopSpot(id: 0, name: "一只猫咖啡", perk: "白袜团长的第一个饭碗", photo: "ch-9914611"),
+        ShopSpot(id: 1, name: "慎成里面包房", perk: "红砖里弄口的老面包", photo: "ch-9914612"),
+        ShopSpot(id: 2, name: "嘉澜庭花店", perk: "第 48 页的花", photo: "ch-9914613"),
+        ShopSpot(id: 3, name: "步高里书店", perk: "", photo: "cover-9913601"),
+        ShopSpot(id: 4, name: "永嘉路照相馆", perk: "拍一张合照", photo: "cover-9914301"),
+        ShopSpot(id: 5, name: "老洋房茶室", perk: "", photo: "cover-9914001")
     ]
 }
 
@@ -77,6 +78,18 @@ struct ExploreNode: Identifiable {
     let gameBody: String
     let kind: String
     let crowd: String?
+
+    /// `img` of the node in `zz-platform.js` FE.nodes (path under `assets/`).
+    var photo: String {
+        switch id {
+        case "n1": return "gameplay/ch-9914611.jpg"
+        case "n2": return "gameplay/ch-9914612.jpg"
+        case "n3": return "gameplay/ch-9914613.jpg"
+        case "n4": return "gameplay/cover-9914301.jpg"
+        case "n5": return "gameplay/cover-9914001.jpg"
+        default: return "gameplay/cover-9913601.jpg"
+        }
+    }
 
     var actions: [String] {
         switch kind {

@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -101,9 +102,10 @@ struct PlayMerchantPage: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
             .coordinateSpace(name: "merchant-scroll")
+            .ignoresSafeArea(edges: .top)
             .onPreferenceChange(PlayScrollKey.self) { y in
                 // proto.js: the clear nav takes the hero title once it passes offsetTop - 70.
-                let next = y < -(PlayMeasure.hero - CheinSpace.rowHeight - CheinSpace.side)
+                let next = y < -(352 - CheinSpace.rowHeight - CheinSpace.side)
                 if next != scrolled { scrolled = next }
             }
             bar
@@ -115,10 +117,20 @@ struct PlayMerchantPage: View {
 
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            LinearGradient(colors: [CheinColor.surface, CheinColor.accent.opacity(0.45), CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            LinearGradient(colors: [CheinColor.ground.opacity(0.2), .clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            CheinColor.surface
+            CheinPicture("gameplay/\(session.shop.photo).jpg")
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.35), location: 0),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.3),
+                    .init(color: CheinColor.ground, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
         }
-        .frame(height: PlayMeasure.hero)
+        .frame(height: 352)
+        .frame(maxWidth: .infinity)
+        .clipped()
         .accessibilityHidden(true)
     }
 

@@ -1,55 +1,18 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
-/// Prototype photos (`proto/assets/gameplay/*.jpg`) for the hub cards, the orient picker and the replay maps.
-/// Falls back to the surface colour when the file is not bundled.
-enum FidDMedia {
-    static func file(_ name: String) -> URL? {
-        let relative = "proto/assets/gameplay/\(name).jpg"
-        let starts = [
-            URL(fileURLWithPath: #filePath).deletingLastPathComponent(),
-            URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        ]
-        for start in starts {
-            var directory = start
-            for _ in 0..<8 {
-                let candidate = directory.appendingPathComponent(relative)
-                if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
-                directory.deleteLastPathComponent()
-            }
-        }
-        return nil
-    }
-}
-
+/// Prototype photos (`assets/gameplay/<name>.jpg`) for the hub cards, the orient picker and the replay maps.
 struct FidDPhoto: View {
     let name: String
 
     @ViewBuilder var body: some View {
         ZStack {
             CheinColor.surface
-            shot
+            CheinPicture("gameplay/\(name).jpg")
         }
         .clipped()
         .accessibilityHidden(true)
-    }
-
-    @ViewBuilder
-    private var shot: some View {
-        #if canImport(UIKit)
-        if let url = FidDMedia.file(name), let image = UIImage(contentsOfFile: url.path) {
-            Image(uiImage: image).resizable().scaledToFill()
-        }
-        #elseif canImport(AppKit)
-        if let url = FidDMedia.file(name), let image = NSImage(contentsOf: url) {
-            Image(nsImage: image).resizable().scaledToFill()
-        }
-        #endif
     }
 }
 

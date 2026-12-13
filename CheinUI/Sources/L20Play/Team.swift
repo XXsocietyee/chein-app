@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -207,12 +208,10 @@ struct PlayLeadPage: View {
     }
 
     private func avatar(_ name: String) -> some View {
-        Text(String(L20Copy.s(name).text(lang).prefix(1)))
-            .font(.chein(.caption, weight: .bold))
-            .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            .background(CheinColor.secondaryFill, in: Circle())
-            .overlay { Circle().stroke(SquadMap.ink(name), lineWidth: 2) }
+        CheinPicture(L20PlayFace.path(name))
+            .frame(width: 36, height: 36)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
     }
 
     private func tile(_ system: String, _ title: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -270,7 +269,8 @@ private struct SquadMap: View {
             let h = geo.size.height
             ZStack {
                 CheinColor.surface
-                LinearGradient(colors: [CheinColor.ground.opacity(0.35), CheinColor.surface, CheinColor.ground.opacity(0.2)], startPoint: .top, endPoint: .bottom)
+                CheinPicture("gameplay/map-9914601-dark.jpg")
+                    .frame(width: w, height: h)
                 trail(w, h)
                 VStack(spacing: 0) {
                     LinearGradient(colors: [CheinColor.ground.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
@@ -282,11 +282,9 @@ private struct SquadMap: View {
                 .allowsHitTesting(false)
                 ForEach(spots, id: \.0) { name, x, y in
                     VStack(spacing: 2) {
-                        Text(String(L20Copy.s(name).text(lang).prefix(1)))
-                            .font(.chein(.caption, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                        CheinPicture(L20PlayFace.path(name))
                             .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                            .background(CheinColor.secondaryFill, in: Circle())
+                            .clipShape(Circle())
                             .overlay { Circle().stroke(Self.ink(name), lineWidth: 2) }
                         Text(L20Copy.s(name).text(lang))
                             .font(.chein(.caption, weight: .semibold))
@@ -299,7 +297,7 @@ private struct SquadMap: View {
                 }
             }
         }
-        .frame(height: PlayMeasure.map)
+        .frame(height: 280)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(label))
@@ -890,7 +888,7 @@ struct TiltTask: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             brief("翻转卡片", "把手机翻过来，看卡的背面")
             ZStack {
-                LinearGradient(colors: [CheinColor.surface, CheinColor.accent.opacity(0.65), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                CheinPicture("fe-night.jpg")
                     .opacity(flipped ? 0 : 1)
                 Text("印")
                     .font(.chein(.largeTitle, weight: .bold))
@@ -950,5 +948,17 @@ private func brief(_ title: String, _ detail: String) -> some View {
     PlayCard {
         Txt(title, weight: .bold)
         Txt(detail)
+    }
+}
+
+/// Team member faces from the prototype fixture (`opt-play-team.js` TEAM[].a).
+enum L20PlayFace {
+    static func path(_ name: String) -> String {
+        switch name {
+        case "老周": return "member/memoji-3.webp"
+        case "阿柚": return "member/memoji-2.webp"
+        case "林野": return "member/memoji-1.webp"
+        default: return "avatar.jpg"
+        }
     }
 }

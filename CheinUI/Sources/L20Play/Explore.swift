@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -113,14 +114,25 @@ struct FEPlayPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDisabled(session.state == "pack")
+        .background(alignment: .top) { FEPlayBlurBackdrop(path: "gameplay/ch-9914611.jpg", pack: session.state == "pack") }
     }
 
     private var cover: some View {
         ZStack {
-            LinearGradient(colors: [CheinColor.accent.opacity(0.9), CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-            LinearGradient(colors: [CheinColor.ground.opacity(session.state == "pack" ? 0.2 : 0.28), .clear, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            CheinPicture("gameplay/ch-9914611.jpg")
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.25), location: 0),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.3),
+                    .init(color: CheinColor.ground.opacity(0.55), location: 0.7),
+                    .init(color: CheinColor.ground, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
         }
-        .frame(height: PlayMeasure.hero)
+        .frame(height: 300)
+        .frame(maxWidth: .infinity)
+        .clipped()
         .accessibilityHidden(true)
     }
 
@@ -237,10 +249,18 @@ private struct ExploreTile: View {
             action()
         } label: {
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [wash, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                CheinColor.surface
+                CheinPicture(node.photo)
                     .saturation(shownDone ? 0.15 : 1)
-                    .brightness(shownDone ? -0.28 : 0)
-                LinearGradient(colors: [CheinColor.ground.opacity(0.08), CheinColor.ground.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+                    .overlay(CheinColor.ground.opacity(shownDone ? 0.45 : 0))
+                    .animation(CheinMotion.glass, value: shownDone)
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0.08), location: 0.3),
+                        .init(color: CheinColor.ground.opacity(0.78), location: 1)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     mark(node.chapter, bold: true)
                     if !shownDone {
@@ -308,17 +328,6 @@ private struct ExploreTile: View {
             "\(node.chapter)，\(node.name)\(shownDone ? "，已体验" : "")",
             "\(L20Copy.s(node.chapter).en), \(L20Copy.s(node.name).en)\(shownDone ? ", tried" : "")"
         ).text(lang)))
-    }
-
-    private var wash: Color {
-        switch node.id {
-        case "n1": CheinColor.accent
-        case "n2": CheinColor.warning
-        case "n3": CheinColor.success
-        case "n4": CheinColor.sealInk
-        case "n5": CheinColor.textSecondary
-        default: CheinColor.destructive
-        }
     }
 
     private var dot: Color {
@@ -548,9 +557,9 @@ struct FEHero: View {
                     .allowsHitTesting(fade > 0.4 && !showSeal)
                 if lift > cardH * 0.6 {
                     HStack(spacing: CheinSpace.cardGap) {
-                        CheinRadius.continuous(CheinRadius.xs)
-                            .fill(wash)
+                        CheinPicture(node.photo)
                             .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
+                            .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         Txt(node.name, weight: .semibold)
                     }
                     .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
@@ -605,16 +614,30 @@ struct FEHero: View {
         }
     }
 
+    /// `.feh-bg`: the node's own photo, blurred 34 / saturate 1.25 / scale 1.2, under a dark wash.
     private var backdrop: some View {
         ZStack {
             CheinColor.ground
-            LinearGradient(colors: [CheinColor.accent.opacity(0.55), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            CheinPicture(node.photo)
+                .scaleEffect(1.2)
+                .blur(radius: 34)
+                .saturation(1.25)
+                .padding(-40)
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.35), location: 0),
+                    .init(color: CheinColor.ground.opacity(0.82), location: 0.55),
+                    .init(color: CheinColor.ground, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
         }
+        .clipped()
     }
 
     private func card(width: CGFloat, height: CGFloat) -> some View {
         ZStack {
-            LinearGradient(colors: [wash, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            CheinPicture(node.photo)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .opacity(showBack ? 0 : 1)
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -650,17 +673,6 @@ struct FEHero: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private var wash: Color {
-        switch node.id {
-        case "n1": CheinColor.accent
-        case "n2": CheinColor.warning
-        case "n3": CheinColor.success
-        case "n4": CheinColor.sealInk
-        case "n5": CheinColor.textSecondary
-        default: CheinColor.destructive
-        }
-    }
-
     private var hook: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             Txt("小瘾说", style: .caption, weight: .bold, role: .accent)
@@ -676,9 +688,9 @@ struct FEHero: View {
         let openEn = done ? "Redeemed · today 10:00–21:00" : "\(L20Copy.s(node.open).en) · today 10:00–21:00"
         return VStack(spacing: 0) {
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                CheinRadius.continuous(CheinRadius.s)
-                    .fill(wash)
+                CheinPicture(node.photo)
                     .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                    .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                     Txt(node.name, weight: .semibold)
                     HStack(spacing: 6) {
@@ -859,7 +871,7 @@ struct FEHero: View {
 
     private var codeRow: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            PButton("出示核销码") { session.open(CheinLink.to("citynode-code")) }
+            PButton("出示核销码") { session.open(CheinLink.to("citynode-code"), params: ["poiId": node.id]) }
             Button {
                 session.sheet = .poster
             } label: {
@@ -1486,7 +1498,7 @@ struct FreeExplorePage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
-            PButton("购买权益包") { session.open(CheinLink.to("topic-pricing")) }
+            PButton("购买权益包") { session.open(CheinLink.to("topic-pricing"), params: ["id": "t1"]) }
                 .padding(.horizontal, CheinSpace.side)
         }
     }
@@ -1736,5 +1748,37 @@ struct ReserveActionsSheet: View {
             ("商家评价", false, { laneClose(session, laneNav); laneOpen(session, laneNav, .exploreReview) }),
             ("取消", false, { laneClose(session, laneNav) })
         ])
+    }
+}
+
+/// `.fe-bg`: the pack cover blurred 36 / saturate 1.2 behind the board, 900 pt tall; the wash lightens while the pack is shut.
+fileprivate struct FEPlayBlurBackdrop: View {
+    let path: String
+    let pack: Bool
+
+    @ViewBuilder var body: some View {
+        ZStack {
+            CheinPicture(path)
+                .scaleEffect(1.2)
+                .blur(radius: 36)
+                .saturation(1.2)
+                .padding(-40)
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.35), location: 0),
+                    .init(color: CheinColor.ground.opacity(0.7), location: 0.6),
+                    .init(color: CheinColor.ground, location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .opacity(pack ? 0.45 : 1)
+            .animation(CheinMotion.glass, value: pack)
+        }
+        .frame(height: 900)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .ignoresSafeArea(edges: .top)
     }
 }
