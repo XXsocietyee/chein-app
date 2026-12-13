@@ -67,7 +67,7 @@ struct StampAlbumPage: View {
                     state: state,
                     hidden: openStamp?.id,
                     retry: { state = "normal" },
-                    fly: open
+                    fly: present
                 )
             }
         }
@@ -125,7 +125,7 @@ struct StampAlbumPage: View {
         }
     }
 
-    private func open(_ stamp: L05Stamp) {
+    private func present(_ stamp: L05Stamp) {
         guard openStamp == nil else { return }
         veilOn = false
         openStamp = stamp

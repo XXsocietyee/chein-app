@@ -28,10 +28,12 @@ struct L05SheetHost<Content: View>: View {
     @State private var closing = false
     @State private var dismisses = 0
     @State private var seen = ""
+    @State private var large = false
+    @State private var expands = 0
 
     var body: some View {
         GeometryReader { geo in
-            let travel = full ? max(geo.size.height - CheinSpace.hit, 1) : geo.size.height * 0.62
+            let travel = full ? max(geo.size.height - CheinSpace.hit, 1) : geo.size.height * (large ? 0.92 : 0.62)
             let shift = presented ? L05SheetMath.rubber(drag) : travel
             let fade = L05SheetMath.fade(shift, travel)
             ZStack(alignment: .bottom) {
@@ -49,12 +51,13 @@ struct L05SheetHost<Content: View>: View {
                     enabled: true,
                     onDrag: { follow($0) },
                     onRelease: { release($0, travel) },
-                    content: content
+                    content: { content().environment(\.l05DismissSheet, { close(travel) }) }
                 )
             }
         }
         .ignoresSafeArea()
         .cheinHaptic(.light, trigger: dismisses)
+        .cheinHaptic(.selection, trigger: expands)
         .onAppear { play(token) }
         .onChange(of: token) { _, value in play(value) }
     }
@@ -65,11 +68,19 @@ struct L05SheetHost<Content: View>: View {
         withTransaction(tx) { drag = raw }
     }
 
+    /// Prototype sheet drag: a projected drop past 45 % dismisses; a fling up from the medium detent opens the large
+    /// one (92 %, selection haptic); anything else springs back.
     private func release(_ predicted: CGFloat, _ travel: CGFloat) {
-        if predicted > travel / 2 {
+        if predicted > travel * 0.45 {
             close(travel)
+        } else if predicted < -(CheinSpace.sectionTop + CheinRadius.s - 2), !full, !large {
+            expands += 1
+            withAnimation(reduce ? nil : CheinMotion.pop) {
+                large = true
+                drag = 0
+            }
         } else {
-            withAnimation(reduce ? nil : CheinMotion.sheet) { drag = 0 }
+            withAnimation(reduce ? nil : CheinMotion.pop) { drag = 0 }
         }
     }
 
@@ -82,6 +93,7 @@ struct L05SheetHost<Content: View>: View {
         withTransaction(tx) {
             presented = false
             drag = 0
+            large = false
         }
         withAnimation(reduce ? nil : CheinMotion.sheet) { presented = true }
     }
@@ -124,11 +136,15 @@ struct L05SheetPanel<Content: View>: View {
         .frame(maxHeight: full ? nil : travel, alignment: .top)
         .background { glass }
         .clipShape(shape)
+        .overlay {
+            // `.sheet.behind { filter: brightness(.62) }`
+            shape.fill(CheinColor.primaryText.opacity(sunk ? 0.38 : 0)).allowsHitTesting(false)
+        }
         .padding(.horizontal, full ? 0 : CheinRadius.xs)
         .padding(.bottom, full ? 0 : CheinRadius.xs)
-        .offset(y: sunk ? CheinRadius.xs : shift)
-        .scaleEffect(sunk ? 0.92 : 1, anchor: .bottom)
-        .brightness(sunk ? -0.2 : 0)
+        // `.sheet.behind { transform: translateY(-14px) scale(.95) }`
+        .offset(y: sunk ? -(CheinRadius.s + 2) : shift)
+        .scaleEffect(sunk ? 0.95 : 1, anchor: .top)
         .animation(reduce ? nil : CheinMotion.sheet, value: sunk)
         .allowsHitTesting(enabled && !sunk)
     }
