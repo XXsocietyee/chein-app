@@ -17,7 +17,7 @@ public struct L13OrdersRoot: View {
         NavigationStack(path: $session.path) {
             L13Page(id: pageID, state: state)
                 .navigationDestination(for: L13Hop.self) { hop in
-                    L13Page(id: hop.id, state: hop.state, zoom: hop.zoom)
+                    L13Page(id: hop.id, state: hop.state, zoom: hop.zoom, params: hop.params)
                         .id(hop)
                 }
         }
@@ -36,6 +36,7 @@ struct L13Page: View {
     let id: String
     let state: String
     var zoom = false
+    var params: [String: String] = [:]
 
     var body: some View {
         page
@@ -60,7 +61,7 @@ struct L13Page: View {
         case CheinLink.to("coupon-detail"):
             L13CouponDetailView(state: state)
         default:
-            CheinRoutedPage(id: id, state: state) {
+            CheinRoutedPage(id: id, state: state, params: params) {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
             }
         }
@@ -616,7 +617,7 @@ struct L13SheetHost: View {
             .frame(maxWidth: .infinity)
             ForEach([2, 3, 4, 6], id: \.self) { count in
                 Button {
-                    session.go("team-create")
+                    session.go("team-create", params: ["size": String(count), "order": session.orderID])
                 } label: {
                     HStack(spacing: CheinSpace.side) {
                         Image(systemName: "person.2")
@@ -699,6 +700,7 @@ struct L13SheetHost: View {
     private var companionSeats: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack(spacing: CheinSpace.side) {
+                L13Avatar(path: L13Pictures.linAvatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L13Text(copy: L13Copy.linGift, style: .body, weight: .semibold)
                     L13Text(copy: L13Copy.linEvent, style: .footnote, color: CheinColor.textSecondary)
@@ -709,6 +711,7 @@ struct L13SheetHost: View {
                 }
             }
             HStack(spacing: CheinSpace.side) {
+                L13Avatar(path: L13Pictures.ayouAvatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L13Text(copy: L13Copy.ayouGift, style: .body, weight: .semibold)
                     L13Text(copy: L13Copy.ayouEvent, style: .footnote, color: CheinColor.textSecondary)
@@ -754,6 +757,8 @@ struct L13SheetHost: View {
 
     private var seatClaim: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L13Avatar(path: L13Pictures.linAvatar, size: 64)
+                .frame(maxWidth: .infinity)
             L13Text(copy: L13Copy.linGift, style: .title3, weight: .bold, alignment: .center)
                 .frame(maxWidth: .infinity)
             L13Text(copy: L13Copy.linEvent, style: .subhead, color: CheinColor.textSecondary, alignment: .center)

@@ -7,7 +7,8 @@ public enum L13Orders {
     ///
     /// Token notes, where CheinDesign has no nearer value:
     /// - Informational status uses `accent`. Route-mode chips and ticket art use `warning`, `success`, or `secondaryFill`.
-    /// - Cover art is a tone panel. The order hero is a 300 pt tone wash. The prototype photographs are not in this target.
+    /// - Covers, the 300 pt order hero, ticket art, the wallet backdrop and seat avatars use the prototype's own
+    ///   pictures through `CheinPicture` (per fixture, see `L13Pictures`), with the prototype scrims on top.
     /// - Cards use the 22 pt card radius and rows use the 62 pt row, from the spacing tokens.
     /// - The timeline draws a hairline between the status dots. The current step pulses.
     /// - The half-refund confirm is a white primary. The prototype painted that one control warning orange.

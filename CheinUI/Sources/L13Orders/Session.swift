@@ -10,6 +10,8 @@ struct L13Hop: Hashable {
     var id: String
     var state: String
     var zoom = false
+    /// Prototype push params (`P.nav.push(id, params)`), forwarded to other lanes' pages.
+    var params: [String: String] = [:]
 }
 
 struct L13Presented: Identifiable, Equatable {
@@ -128,8 +130,8 @@ final class L13Session: ObservableObject {
         }
     }
 
-    func go(_ pageID: String, state: String = "normal", zoom: Bool = false) {
-        path.append(L13Hop(id: CheinLink.to(pageID), state: state, zoom: zoom))
+    func go(_ pageID: String, state: String = "normal", zoom: Bool = false, params: [String: String] = [:]) {
+        path.append(L13Hop(id: CheinLink.to(pageID), state: state, zoom: zoom, params: params))
         pulse(.light)
     }
 

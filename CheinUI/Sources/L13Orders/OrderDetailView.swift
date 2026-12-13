@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L13TimelineStep: Identifiable {
     let id: String
@@ -149,34 +150,46 @@ struct L13OrderDetailView: View {
     }
 
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            LinearGradient(
-                colors: [L13ToneColor.ink(order.modeTone).opacity(0.45), CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                Text(L13Money.exact(order.wechat))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(order.title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(order.when.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(status.text.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(L13ToneColor.ink(status.tone))
-                    .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, CheinRadius.xs)
-                    .background(L13ToneColor.ink(status.tone).opacity(0.2), in: Capsule())
-            }
-            .padding(CheinSpace.side)
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Text(L13Money.exact(order.wechat))
+                .font(.chein(.largeTitle, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(order.title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(order.when.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(status.text.text(lang))
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(L13ToneColor.ink(status.tone))
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, CheinRadius.xs)
+                .background(L13ToneColor.ink(status.tone).opacity(0.2), in: Capsule())
         }
+        .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
+        .background {
+            ZStack {
+                CheinPicture(L13Pictures.order(order.id))
+                    .background(CheinColor.surface)
+                // `.ticketing-b-hero::after` scrim: .35 → .1 (35%) → .85 (88%) → ground.
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.35), location: 0),
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.1), location: 0.35),
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.85), location: 0.88),
+                        Gradient.Stop(color: CheinColor.ground, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .accessibilityHidden(true)
+        }
+        .clipped()
     }
 
     private var notice: some View {
@@ -309,11 +322,11 @@ struct L13OrderDetailView: View {
                 if mode == "can" {
                     kv(L13Copy.requestInvoice, L13Copy.goApply.text(lang), valueColor: CheinColor.accent) {
                         session.orderID = order.id
-                        session.go("invoice-apply")
+                        session.go("invoice-apply", params: ["order": order.id])
                     }
                 } else {
                     kv(L13Copy.invoiceRequest, L13Copy.viewRequest.text(lang), valueColor: CheinColor.accent) {
-                        session.go("invoice-detail")
+                        session.go("invoice-detail", params: ["id": mode == "issued" ? "i2" : "i5"])
                     }
                 }
             }
@@ -351,7 +364,7 @@ struct L13OrderDetailView: View {
 
     private func benefit(_ title: CheinCopy, done: Bool) -> some View {
         kv(title, (done ? L13Copy.redeemed : L13Copy.notStartedYet).text(lang), valueColor: done ? CheinColor.success : CheinColor.textTertiary) {
-            session.go("poi-detail")
+            session.go("poi-detail", params: ["name": title.zh])
         }
     }
 
@@ -424,11 +437,11 @@ struct L13OrderDetailView: View {
                             (session.following ? L13Copy.following : L13Copy.follow).text(lang),
                             kind: session.following ? .secondary : .primary
                         ) { session.toggleFollow() }
-                        CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply") }
+                        CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
                     }
                 }
                 .padding(CheinSpace.side)
-                kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail") }
+                kv(L13Copy.nextSession, L13Copy.takeALook.text(lang), valueColor: CheinColor.accent) { session.go("activity-detail", params: ["id": "a1"]) }
             }
         }
     }
@@ -490,13 +503,13 @@ struct L13OrderDetailView: View {
                 ) { pay() }
             }
         } else if status == .completed {
-            bar { CheinButton(L13Copy.viewRecord.text(lang)) { session.go("roam-history") } }
+            bar { CheinButton(L13Copy.viewRecord.text(lang)) { session.go("roam-history", params: ["order": order.id]) } }
         } else if status == .notStarted || status == .inProgress {
             bar {
                 L13Pill(title: L13Copy.viewTickets.text(lang), symbol: "ticket") { session.go("ticket-wallet") }
             }
         } else if status == .refunding || status == .refunded || status == .cancelled {
-            bar { CheinButton(L13Copy.signUpAgain.text(lang), kind: .secondary) { session.go("activity-detail") } }
+            bar { CheinButton(L13Copy.signUpAgain.text(lang), kind: .secondary) { session.go("activity-detail", params: ["id": "a1"]) } }
         }
     }
 
