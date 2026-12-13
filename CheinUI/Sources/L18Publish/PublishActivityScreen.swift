@@ -119,6 +119,8 @@ struct PublishActivityScreen: View {
                     permission
                 case "success", "review":
                     result
+                case "normal", "step2", "step3", "submitting", "failed":
+                    wizard
                 default:
                     wizard
                 }
@@ -127,7 +129,10 @@ struct PublishActivityScreen: View {
             if coverAsk { coverSheet }
         }
         .overlay(alignment: .bottom) { if let toast { L18Toast(copy: toast).padding(.bottom, CheinSpace.sectionTop) } }
-        .sheet(item: $sheet) { sheetBody($0) }
+        .l18Stage(item: $sheet) { sheetBody($0) }
+        .l18SwipeBack(enabled: sheet == nil && ask == nil && !coverAsk, perform: back)
+        .animation(CheinMotion.pop, value: ask)
+        .animation(CheinMotion.pop, value: coverAsk)
         .onChange(of: state) { _, new in apply(new) }
         .task(id: submitToken) { await finishSubmit() }
         .accessibilityIdentifier(opened ?? "publish-activity")
@@ -203,7 +208,7 @@ struct PublishActivityScreen: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .accessibilityAddTraits(index == step ? .isSelected : [])
     }
 
@@ -240,7 +245,7 @@ struct PublishActivityScreen: View {
     private var stepBasic: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             fieldBlock("name", CheinCopy(zh: "活动标题", en: "Event title"), required: true) {
-                TextField(CheinCopy(zh: "活动标题", en: "Event title").text(lang), text: edited($name, limit: 30, clear: "name"))
+                TextField(CheinCopy(zh: "活动标题", en: "Event title").text(lang), text: edited($name, limit: 30, clear: "name", showEnglish: true))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
             }
@@ -309,14 +314,14 @@ struct PublishActivityScreen: View {
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     .background(CheinColor.ground.opacity(0.72), in: Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .foregroundStyle(CheinColor.textPrimary)
-                            .accessibilityLabel(Text(CheinCopy(zh: "删除活动封面", en: "Remove the event cover").text(lang)))
+                            .accessibilityLabel(Text(CheinCopy(zh: "删除活动封面", en: "Delete event cover").text(lang)))
                         }
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(CheinCopy(zh: cover ? "更换活动封面" : "上传活动封面", en: cover ? "Change the event cover" : "Upload an event cover").text(lang)))
+                .buttonStyle(L18PressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: cover ? "更换活动封面" : "上传活动封面", en: cover ? "Change event cover" : "Upload event cover").text(lang)))
                 if let err = errors["cover"] { L18ErrorLine(copy: err) }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -351,7 +356,7 @@ struct PublishActivityScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .overlay(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).strokeBorder(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(CheinSpace.side)
                 }
@@ -385,11 +390,13 @@ struct PublishActivityScreen: View {
                     TextField(CheinCopy(zh: "与身份证一致", en: "Matches your ID card").text(lang), text: edited($realName, limit: 20, clear: "realName"))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityLabel(Text(CheinCopy(zh: "真实姓名，必填", en: "Real name, required").text(lang)))
                 }
                 fieldBlock("idCard", CheinCopy(zh: "身份证号", en: "ID number"), required: true) {
                     TextField(CheinCopy(zh: "18 位", en: "18 digits").text(lang), text: edited($idCard, limit: 18, clear: "idCard"))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityLabel(Text(CheinCopy(zh: "身份证号，必填", en: "ID number, required").text(lang)))
                 }
                 Button {
                     consent.toggle()
@@ -405,7 +412,7 @@ struct PublishActivityScreen: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityAddTraits(consent ? .isSelected : [])
                 if let err = errors["consent"] {
@@ -447,7 +454,7 @@ struct PublishActivityScreen: View {
                         .foregroundStyle(CheinColor.destructive)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "移除合作者 \(name.zh)", en: "Remove collaborator \(name.en)").text(lang)))
             }
         }
@@ -458,14 +465,14 @@ struct PublishActivityScreen: View {
     private func ticketCard(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack {
-                L18Req(copy: CheinCopy(zh: "票单名称\(index + 1)", en: "Ticket \(index + 1)"), style: .body, color: CheinColor.textPrimary)
+                L18Req(copy: CheinCopy(zh: "票单名称\(index + 1)", en: "Ticket name \(index + 1)"), style: .body, color: CheinColor.textPrimary)
                 Spacer(minLength: CheinSpace.side)
                 if index > 0 {
                     Button { askRemove(index) } label: {
                         L18Label(copy: L18Copy.delete, style: .footnote, weight: .semibold, color: CheinColor.destructive)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                 }
             }
             TextField(CheinCopy(zh: "请输入票单名称", en: "Enter a ticket list name").text(lang), text: ticketName(index))
@@ -478,7 +485,7 @@ struct PublishActivityScreen: View {
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 VStack(alignment: .leading, spacing: 6) {
                     L18Req(copy: CheinCopy(zh: "票面价格（元）", en: "Ticket price (CNY)"), style: .caption)
-                    numberBox($tickets[index].price, label: CheinCopy(zh: "票面价格", en: "Ticket price"))
+                    numberBox($tickets[index].price, label: CheinCopy(zh: "票面价格", en: "Face value"))
                     if let err = errors["tp\(index)"] { L18ErrorLine(copy: err) }
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -499,7 +506,7 @@ struct PublishActivityScreen: View {
             } label: {
                 Text("−").font(.chein(.title3)).frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             TextField(label.text(lang), text: Binding(
                 get: { text.wrappedValue },
                 set: { text.wrappedValue = $0; dirty = true }
@@ -513,7 +520,7 @@ struct PublishActivityScreen: View {
             } label: {
                 Text("+").font(.chein(.title3)).frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
         }
         .foregroundStyle(CheinColor.textPrimary)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
@@ -573,7 +580,7 @@ struct PublishActivityScreen: View {
                         .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                         .overlay { Image(systemName: "photo").foregroundStyle(CheinColor.textSecondary) }
                     VStack(alignment: .leading, spacing: 2) {
-                        L18Label(copy: CheinCopy(zh: name.isEmpty ? "外滩夜行 · 周五场" : name, en: name.isEmpty ? "Bund Night Walk · Friday session" : name), style: .body, weight: .semibold)
+                        L18Label(copy: CheinCopy(zh: name.isEmpty ? "外滩夜行 · 周五场" : name, en: name.isEmpty ? "Bund Night Walk · Friday session" : L18English.of(name)), style: .body, weight: .semibold)
                         L18Label(copy: resultMeta, style: .footnote, color: CheinColor.textTertiary)
                     }
                     Spacer(minLength: CheinSpace.side)
@@ -583,7 +590,7 @@ struct PublishActivityScreen: View {
                 .frame(minHeight: CheinSpace.rowHeight)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L18PressStyle())
             CheinButton(L18Copy.projects.text(lang)) {
                 opened = CheinLink.to("my-projects")
                 report(CheinCopy(zh: "已打开我的项目", en: "Opened my projects"))
@@ -646,7 +653,7 @@ struct PublishActivityScreen: View {
                 if let err = errors[id] { L18ErrorLine(copy: err) }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
         .padding(.horizontal, CheinSpace.side)
         .id(id)
     }
@@ -686,7 +693,7 @@ struct PublishActivityScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L18PressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                 }
             }
@@ -703,7 +710,7 @@ struct PublishActivityScreen: View {
                     if !cats.isEmpty { errors["cats"] = nil }
                     sheet = nil
                 })
-                L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multiple choice · \(catPick.count) selected"), style: .footnote, color: CheinColor.textTertiary, align: .center)
+                L18Label(copy: CheinCopy(zh: "可多选 · 已选 \(catPick.count) 个", en: "Multi-select · Selected \(catPick.count)"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                 L18Flow(spacing: CheinSpace.cardGap) {
                     ForEach(ActivityData.cats, id: \.zh) { item in
@@ -720,7 +727,7 @@ struct PublishActivityScreen: View {
                             .background(on ? CheinColor.success.opacity(0.16) : CheinColor.secondaryFill, in: Capsule())
                             .overlay(Capsule().strokeBorder(on ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L18PressStyle())
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -789,27 +796,11 @@ struct PublishActivityScreen: View {
             }
             .opacity(locked ? 0.5 : 1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L18PressStyle())
     }
 
     private func wheel(count: Int, selected: Int, label: @escaping (Int) -> String, pick: @escaping (Int) -> Void) -> some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(0..<count, id: \.self) { index in
-                    Button { pick(index) } label: {
-                        Text(label(index))
-                            .font(.chein(index == selected ? .body : .footnote, weight: index == selected ? .semibold : .medium))
-                            .foregroundStyle(index == selected ? CheinColor.textPrimary : CheinColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: CheinSpace.rowHeight * 3)
+        ActivityWheel(count: count, selected: selected, label: label, pick: pick)
     }
 
     private func setWheel(_ key: WritableKeyPath<ActivityClock.Stamp, Int>, _ value: Int) {
@@ -885,7 +876,7 @@ struct PublishActivityScreen: View {
                                 }
                                 .opacity(item.review ? 0.6 : 1)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L18PressStyle())
                             .accessibilityAddTraits(tplPick == item.id ? .isSelected : [])
                         }
                     }
@@ -986,6 +977,7 @@ struct PublishActivityScreen: View {
                 },
                 onCancel: { coverAsk = false }
             )
+            .l18Pop()
         }
     }
 
@@ -1156,13 +1148,15 @@ struct PublishActivityScreen: View {
                 pendingDelete = nil
                 ask = nil
             })
+            .l18Pop()
         }
     }
 
-    private func edited(_ source: Binding<String>, limit: Int, clear: String) -> Binding<String> {
+    private func edited(_ source: Binding<String>, limit: Int, clear: String, showEnglish: Bool = false) -> Binding<String> {
         Binding(
-            get: { source.wrappedValue },
+            get: { showEnglish && lang == .en ? L18English.of(source.wrappedValue) : source.wrappedValue },
             set: { new in
+                if showEnglish, lang == .en, new == L18English.of(source.wrappedValue) { return }
                 source.wrappedValue = limit > 0 ? String(new.prefix(limit)) : new
                 dirty = true
                 errors[clear] = nil
@@ -1172,9 +1166,14 @@ struct PublishActivityScreen: View {
 
     private func ticketName(_ index: Int) -> Binding<String> {
         Binding(
-            get: { tickets.indices.contains(index) ? tickets[index].name : "" },
+            get: {
+                guard tickets.indices.contains(index) else { return "" }
+                let name = tickets[index].name
+                return lang == .en ? L18English.of(name) : name
+            },
             set: { new in
                 guard tickets.indices.contains(index) else { return }
+                if lang == .en, new == L18English.of(tickets[index].name) { return }
                 tickets[index].name = new
                 dirty = true
                 errors["tn\(index)"] = nil
@@ -1271,7 +1270,8 @@ private enum ActivityClock {
         calendar.date(from: DateComponents(year: 2026, month: 12, day: 11)) ?? Date()
     }()
 
-    private static let weekZH = ["", "日", "一", "二", "三", "四", "五", "六"]
+    private static let weekSource = "日一二三四五六"
+    private static let weekZH = [""] + weekSource.map(String.init)
     private static let weekEN = ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     private static let months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -1295,6 +1295,74 @@ private enum ActivityClock {
         let week = min(max(part.weekday, 1), 7)
         if lang == .en { return "\(weekEN[week]), \(months[part.month]) \(part.day)" }
         return "\(part.month)月\(part.day)日 周\(weekZH[week])"
+    }
+}
+
+/// Dragging the column changes the selected index and keeps that row in the center band.
+private struct ActivityWheel: View {
+    var count: Int
+    var selected: Int
+    var label: (Int) -> String
+    var pick: (Int) -> Void
+    @State private var origin: Int?
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: CheinSpace.rowHeight)
+                    ForEach(0..<count, id: \.self) { index in
+                        Button { pick(index) } label: {
+                            Text(label(index))
+                                .font(.chein(index == selected ? .body : .footnote, weight: index == selected ? .semibold : .medium))
+                                .foregroundStyle(index == selected ? CheinColor.textPrimary : CheinColor.textTertiary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(L18PressStyle())
+                        .id(index)
+                    }
+                    Color.clear.frame(height: CheinSpace.rowHeight)
+                }
+            }
+            .scrollIndicators(.hidden)
+            .onAppear { proxy.scrollTo(selected, anchor: .center) }
+            .onChange(of: selected) { _, value in
+                withAnimation(CheinMotion.sheet) { proxy.scrollTo(value, anchor: .center) }
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: CheinRadius.xs)
+                    .onChanged { value in
+                        let base = origin ?? selected
+                        if origin == nil { origin = selected }
+                        let delta = Int((-value.translation.height / CheinHit.minimum).rounded())
+                        let next = min(max(base + delta, 0), count - 1)
+                        if next != selected { pick(next) }
+                    }
+                    .onEnded { _ in origin = nil }
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: CheinSpace.rowHeight * 3)
+        .mask(
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.28),
+                    .init(color: .black, location: 0.72),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                .strokeBorder(CheinColor.textTertiary.opacity(0.45), lineWidth: 1)
+                .frame(height: CheinHit.minimum)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -1360,13 +1428,13 @@ private enum ActivityData {
     }
 
     static let people: [Person] = [
-        Person(id: "u1", name: CheinCopy(zh: "阿柚", en: "阿柚"), follow: CheinCopy(zh: "互相关注", en: "Mutual follows")),
-        Person(id: "u2", name: CheinCopy(zh: "小林同学", en: "小林同学"), follow: CheinCopy(zh: "已关注", en: "Following")),
+        Person(id: "u1", name: CheinCopy(zh: "阿柚", en: "Ayou"), follow: CheinCopy(zh: "互相关注", en: "Mutual follows")),
+        Person(id: "u2", name: CheinCopy(zh: "小林同学", en: "Classmate Xiao Lin"), follow: CheinCopy(zh: "已关注", en: "Following")),
         Person(id: "u3", name: CheinCopy(zh: "Momo", en: "Momo"), follow: CheinCopy(zh: "互相关注", en: "Mutual follows")),
-        Person(id: "u4", name: CheinCopy(zh: "城市漫步者", en: "城市漫步者"), follow: CheinCopy(zh: "已关注", en: "Following")),
-        Person(id: "u5", name: CheinCopy(zh: "陈一", en: "陈一"), follow: CheinCopy(zh: "粉丝", en: "Followers")),
-        Person(id: "u6", name: CheinCopy(zh: "老周的相机", en: "老周的相机"), follow: CheinCopy(zh: "互相关注", en: "Mutual follows")),
-        Person(id: "u7", name: CheinCopy(zh: "外滩夜行俱乐部", en: "外滩夜行俱乐部"), follow: CheinCopy(zh: "已关注", en: "Following"), blocked: true)
+        Person(id: "u4", name: CheinCopy(zh: "城市漫步者", en: "City stroller"), follow: CheinCopy(zh: "已关注", en: "Following")),
+        Person(id: "u5", name: CheinCopy(zh: "陈一", en: "Chen Yi"), follow: CheinCopy(zh: "粉丝", en: "Followers")),
+        Person(id: "u6", name: CheinCopy(zh: "老周的相机", en: "Lao Zhou’s camera"), follow: CheinCopy(zh: "互相关注", en: "Mutual follows")),
+        Person(id: "u7", name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), follow: CheinCopy(zh: "已关注", en: "Following"), blocked: true)
     ]
 
     static func personCopy(_ id: String) -> CheinCopy {
