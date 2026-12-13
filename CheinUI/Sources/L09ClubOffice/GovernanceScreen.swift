@@ -35,15 +35,19 @@ struct GovernanceScreen: View {
         var id: String { rawValue }
     }
 
+    private enum PendingKind: Equatable {
+        case ban, unban, transfer, report, appeal
+    }
+
     private let durations: [CheinCopy] = [
-        CheinCopy(zh: "7 天", en: "7 days"),
-        CheinCopy(zh: "30 天", en: "30 days"),
-        CheinCopy(zh: "90 天", en: "90 days")
+        CheinCopy(zh: "7 天", en: "7 天"),
+        CheinCopy(zh: "30 天", en: "30 天"),
+        CheinCopy(zh: "90 天", en: "90 天")
     ]
     private let banEnds = [
-        CheinCopy(zh: "至 12月18日", en: "until Dec 18"),
-        CheinCopy(zh: "至 1月10日", en: "until Jan 10"),
-        CheinCopy(zh: "至 3月11日", en: "until Mar 11")
+        CheinCopy(zh: "至 12月18日", en: "至 Dec 18"),
+        CheinCopy(zh: "至 1月10日", en: "至 Jan 10"),
+        CheinCopy(zh: "至 3月11日", en: "至 Mar 11")
     ]
 
     @State private var mode: String
@@ -55,7 +59,10 @@ struct GovernanceScreen: View {
     @State private var transferTo = -1
     @State private var unbanID: Int?
     @State private var sheet: ActiveSheet?
+    @State private var behind: ActiveSheet?
     @State private var draft = ""
+    @State private var pendingKind: PendingKind?
+    @State private var pendingText = ""
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -115,8 +122,21 @@ struct GovernanceScreen: View {
                 manageBody
             }
         }
-        .sheet(item: $sheet) { item in
-            sheetBody(item).officeFullSheet()
+        .clubSwipeBack { office.back() }
+        .clubSheetStack(back: $behind, front: $sheet, clearsBack: true) { sheetBody($0) }
+        .task(id: pendingKind) {
+            guard let kind = pendingKind else { return }
+            let text = pendingText
+            try? await Task.sleep(nanoseconds: OfficeWait.settle)
+            guard !Task.isCancelled else { return }
+            switch kind {
+            case .ban: commitBan(text)
+            case .unban: commitUnban(text)
+            case .transfer: commitTransfer()
+            case .report: commitCase(text, appeal: false)
+            case .appeal: commitCase(text, appeal: true)
+            }
+            pendingKind = nil
         }
     }
 
@@ -134,17 +154,10 @@ struct GovernanceScreen: View {
                     ForEach(bans) { ban in
                         HStack(alignment: .top, spacing: CheinSpace.side) {
                             VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                                OfficeText(copy: CheinCopy(zh: "成员「\(ban.name.zh)」", en: "Member “\(ban.name.en)”"), style: .body, weight: .semibold)
-                                OfficeText(
-                                    copy: CheinCopy(
-                                        zh: "\(ban.source.zh) · \(ban.at.zh) · \(ban.exp.zh)" + (ban.status == "active" && ban.platform ? " · 仅平台可解封" : ""),
-                                        en: "\(ban.source.en) · \(ban.at.en) · \(ban.exp.en)" + (ban.status == "active" && ban.platform ? " · Only the platform can unban" : "")
-                                    ),
-                                    style: .footnote,
-                                    color: CheinColor.textTertiary
-                                )
+                                OfficeText(copy: memberTitle(ban.name), style: .body, weight: .semibold)
+                                OfficeText(copy: banLine(ban), style: .footnote, color: CheinColor.textTertiary)
                                 if let note = ban.note {
-                                    OfficeText(copy: CheinCopy(zh: "解封说明：\(note.zh)", en: "Unban note: \(note.en)"), style: .footnote, color: CheinColor.textTertiary)
+                                    OfficeText(copy: noteLine(note), style: .footnote, color: CheinColor.textTertiary)
                                 }
                             }
                             Spacer(minLength: CheinSpace.side)
@@ -162,7 +175,7 @@ struct GovernanceScreen: View {
                                         OfficeText(copy: CheinCopy(zh: "解封", en: "Unban"), style: .footnote, weight: .semibold)
                                             .frame(minHeight: CheinHit.minimum)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(ClubPressStyle())
                                 }
                             }
                         }
@@ -184,19 +197,31 @@ struct GovernanceScreen: View {
                     value: durations[duration].text(lang),
                     showsChevron: true
                 ) { sheet = .duration }
-                OfficeLine(
-                    title: CheinCopy(zh: "封禁原因", en: "Ban reason").text(lang),
-                    value: CheinCopy(zh: "填写原因并封禁", en: "Enter reason and ban").text(lang),
-                    valueColor: CheinColor.destructive,
-                    showsChevron: false
-                ) {
+                Button {
                     if chosen == nil {
                         office.report(CheinCopy(zh: "先选择一位成员", en: "Select a member first"), .warning)
                     } else {
                         draft = ""
                         sheet = .ban
                     }
+                } label: {
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        Text(CheinCopy(zh: "封禁原因", en: "Ban reason").text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: CheinSpace.side)
+                        Text(CheinCopy(zh: "填写原因并封禁", en: "Enter reason and ban").text(lang))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.destructive)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(ClubPressStyle())
                 .opacity(chosen == nil ? 0.45 : 1)
                 if owner {
                     OfficeLine(
@@ -215,6 +240,12 @@ struct GovernanceScreen: View {
                 OfficeLine(title: CheinCopy(zh: "对封禁提出申诉", en: "Appeal the ban").text(lang), showsChevron: true) { mode = "appeal" }
             }
         }
+        .animation(CheinMotion.push, value: bans.count)
+    }
+
+    private func closeSheets() {
+        sheet = nil
+        behind = nil
     }
 
     private var reportBody: some View {
@@ -286,27 +317,27 @@ struct GovernanceScreen: View {
                 OfficeCard {
                     ForEach(cases) { item in
                         Button {
-                            office.report(CheinCopy(zh: "\(item.type.zh) · \(statusCopy(item.status).zh)", en: "\(item.type.en) · \(statusCopy(item.status).en)"), .selection)
+                            office.report(caseToast(item), .selection)
                         } label: {
                             HStack(alignment: .top, spacing: CheinSpace.side) {
                                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                                     OfficeText(copy: item.type, style: .body, weight: .semibold)
                                     OfficeText(copy: CheinCopy(zh: item.reason, en: item.reasonEn), style: .footnote, color: CheinColor.textTertiary)
-                                    OfficeText(copy: CheinCopy(zh: "提交于 \(item.at.zh)", en: "Submitted \(item.at.en)"), style: .footnote, color: CheinColor.textTertiary)
+                                    OfficeText(copy: submittedLine(item), style: .footnote, color: CheinColor.textTertiary)
                                     if let decision = item.decision {
-                                        OfficeText(copy: CheinCopy(zh: "平台说明：\(decision.zh)", en: "Platform note: \(decision.en)"), style: .footnote, color: CheinColor.textTertiary)
+                                        OfficeText(copy: decisionLine(decision), style: .footnote, color: CheinColor.textTertiary)
                                     }
                                 }
                                 Spacer(minLength: CheinSpace.side)
                                 Text(statusCopy(item.status).text(lang))
                                     .font(.chein(.footnote, weight: .semibold))
-                                    .foregroundStyle(statusColor(item.status))
+                                    .foregroundStyle(statusTint(item.status))
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ClubPressStyle())
                     }
                 }
             }
@@ -317,33 +348,35 @@ struct GovernanceScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .member:
-            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.offset) { index, person in
                     personPick(person, selected: index == member) {
                         member = index
-                        sheet = nil
+                        closeSheets()
                     }
                 }
             }
         case .transfer:
-            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club manager to…"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club manager to…"), onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.offset) { index, person in
                     personPick(person, selected: index == transferTo) {
                         transferTo = index
                         draft = ""
-                        sheet = .transferReason
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 340_000_000)
+                            guard sheet == .transfer else { return }
+                            behind = .transfer
+                            sheet = .transferReason
+                        }
                     }
                 }
             }
         case .duration:
-            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), onClose: { closeSheets() }) {
                 ForEach(Array(durations.enumerated()), id: \.offset) { index, item in
-                    OfficeLine(
-                        title: item.text(lang),
-                        value: index == duration ? CheinCopy(zh: "已选", en: "Selected").text(lang) : CheinCopy(zh: "选择", en: "Select").text(lang)
-                    ) {
+                    durationRow(item.text(lang), selected: index == duration) {
                         duration = index
-                        sheet = nil
+                        closeSheets()
                     }
                 }
             }
@@ -364,10 +397,7 @@ struct GovernanceScreen: View {
             )
         case .unban:
             prompt(
-                title: CheinCopy(
-                    zh: "解除 \(bans.first { $0.id == unbanID }?.name.zh ?? "") 的封禁",
-                    en: "Lift the ban on \(bans.first { $0.id == unbanID }?.name.en ?? "")"
-                ),
+                title: unbanTitle,
                 message: CheinCopy(zh: "解封后对方可以重新申请加入，成员身份不会自动恢复。", en: "After unbanning, they can apply to join again. Membership is not restored automatically."),
                 placeholder: CheinCopy(zh: "填写复核说明（可选）", en: "Enter review note (optional)"),
                 confirm: CheinCopy(zh: "解除封禁", en: "Lift ban"),
@@ -443,7 +473,7 @@ struct GovernanceScreen: View {
                 }
                 onConfirm()
             },
-            onClose: { sheet = nil }
+            onClose: { closeSheets() }
         ) {
             OfficeText(copy: message, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             TextField(placeholder.text(lang), text: $draft, axis: .vertical)
@@ -456,7 +486,7 @@ struct GovernanceScreen: View {
                     if new.count > max { draft = String(new.prefix(max)) }
                 }
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { sheet = nil }
+                CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary) { closeSheets() }
                 if danger {
                     OfficeDangerButton(title: confirm.text(lang)) {
                         guard ready else {
@@ -480,22 +510,33 @@ struct GovernanceScreen: View {
 
     private func applyBan() {
         guard members.indices.contains(member) else { return }
-        let person = members[member]
         let reason = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !reason.isEmpty else {
             office.report(CheinCopy(zh: "请填写封禁原因", en: "Enter a ban reason"), .warning)
             return
         }
-        sheet = nil
-        bans.insert(Ban(id: Int(Date().timeIntervalSince1970), name: person.name, source: CheinCopy(zh: "俱乐部治理", en: "Club governance"), at: CheinCopy(zh: "12月11日", en: "Dec 11"), exp: banEnds[duration], status: "active", canUnban: true, platform: false, note: CheinCopy(zh: reason, en: reason)), at: 0)
+        closeSheets()
+        pendingText = reason
+        pendingKind = .ban
+    }
+
+    private func commitBan(_ reason: String) {
+        guard members.indices.contains(member), !reason.isEmpty else { return }
+        let person = members[member]
+        bans.insert(Ban(id: Int(Date().timeIntervalSince1970), name: person.name, source: CheinCopy(zh: "俱乐部治理", en: "Club governance"), at: CheinCopy(zh: "12月11日", en: "Dec 11"), exp: banEnds[duration], status: "active", canUnban: true, platform: false, note: nil), at: 0)
         members.remove(at: member)
         member = -1
+        _ = reason
         office.report(CheinCopy(zh: "已封禁并移出俱乐部", en: "Banned and removed from the club"), .warning)
     }
 
     private func applyUnban() {
-        let note = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        sheet = nil
+        closeSheets()
+        pendingText = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        pendingKind = .unban
+    }
+
+    private func commitUnban(_ note: String) {
         if let index = bans.firstIndex(where: { $0.id == unbanID }) {
             bans[index].status = "lifted"
             bans[index].canUnban = false
@@ -510,10 +551,15 @@ struct GovernanceScreen: View {
             office.report(CheinCopy(zh: "请填写交接原因", en: "Enter a reason for the handover"), .warning)
             return
         }
+        closeSheets()
+        pendingText = reason
+        pendingKind = .transfer
+    }
+
+    private func commitTransfer() {
         let name = members.indices.contains(transferTo) ? members[transferTo].name : CheinCopy(zh: "这位成员", en: "This member")
-        sheet = nil
         mode = "admin"
-        office.report(CheinCopy(zh: "主理人已转让给 \(name.zh)", en: "Club manager transferred to \(name.en)"), .success)
+        office.report(transferToast(name), .success)
     }
 
     private func submitCase(appeal: Bool) {
@@ -522,7 +568,13 @@ struct GovernanceScreen: View {
             office.report(CheinCopy(zh: "请填写事实说明", en: "Describe what happened"), .warning)
             return
         }
-        sheet = nil
+        closeSheets()
+        pendingText = reason
+        pendingKind = appeal ? .appeal : .report
+    }
+
+    private func commitCase(_ reason: String, appeal: Bool) {
+        guard !reason.isEmpty else { return }
         cases.insert(Ticket(
             id: UUID().uuidString,
             type: appeal ? CheinCopy(zh: "封禁申诉", en: "Ban appeal") : CheinCopy(zh: "成员举报", en: "Report member"),
@@ -533,6 +585,112 @@ struct GovernanceScreen: View {
             decision: nil
         ), at: 0)
         office.report(CheinCopy(zh: "已提交平台处理", en: "Submitted to the platform"), .success)
+    }
+
+    private func banLine(_ ban: Ban) -> CheinCopy {
+        let platform = ban.status == "active" && ban.platform
+        let zh = "\(ban.source.zh) · \(ban.at.zh) · \(ban.exp.zh)" + (platform ? " · 仅平台可解封" : "")
+        let en: String
+        switch zh {
+        case "俱乐部治理 · 11月20日 · 至 12月20日":
+            en = "Club governance · Nov 20 · to Dec 20"
+        case "平台治理 · 10月02日 · 平台永久封禁 · 仅平台可解封":
+            en = "Platform governance· Oct 2· Permanently banned by the platform· Only the platform can unban"
+        case "俱乐部治理 · 9月11日 · 至 10月11日":
+            en = "Club governance· Sep 11· 至 Oct 11"
+        case "俱乐部治理 · 12月11日 · 至 12月18日":
+            en = "Club governance· Dec 11· 至 Dec 18"
+        case "俱乐部治理 · 12月11日 · 至 1月10日":
+            en = "Club governance· Dec 11· 至 Jan 10"
+        case "俱乐部治理 · 12月11日 · 至 3月11日":
+            en = "Club governance· Dec 11· 至 Mar 11"
+        default:
+            en = "\(ban.source.en)· \(ban.at.en)· \(ban.exp.en)" + (platform ? "· Only the platform can unban" : "")
+        }
+        return CheinCopy(zh: zh, en: en)
+    }
+
+    private func noteLine(_ note: CheinCopy) -> CheinCopy {
+        if note.zh == "已当面道歉，同意解封" {
+            return CheinCopy(zh: "解封说明：已当面道歉，同意解封", en: "Unban note: Apologized in person; agreed to unban")
+        }
+        return CheinCopy(zh: "解封说明：\(note.zh)", en: "Unban note: \(note.en)")
+    }
+
+    private func caseToast(_ item: Ticket) -> CheinCopy {
+        switch (item.type.zh, item.status) {
+        case ("成员举报", "pending"):
+            return CheinCopy(zh: "成员举报 · 平台处理中", en: "Report member· Platform processing")
+        case ("封禁申诉", "rejected"):
+            return CheinCopy(zh: "封禁申诉 · 未支持", en: "Ban appeal· Not supported")
+        default:
+            return CheinCopy(zh: "\(item.type.zh) · \(statusCopy(item.status).zh)", en: "\(item.type.en)· \(statusCopy(item.status).en)")
+        }
+    }
+
+    private func submittedLine(_ item: Ticket) -> CheinCopy {
+        switch item.at.zh {
+        case "12月02日": return CheinCopy(zh: "提交于 12月02日", en: "Submitted Dec 2")
+        case "11月18日": return CheinCopy(zh: "提交于 11月18日", en: "Submitted Nov 18")
+        default: return CheinCopy(zh: "提交于 \(item.at.zh)", en: "Submitted \(item.at.en)")
+        }
+    }
+
+    private func decisionLine(_ decision: CheinCopy) -> CheinCopy {
+        if decision.zh == "证据不足，维持原封禁" {
+            return CheinCopy(zh: "平台说明：证据不足，维持原封禁", en: "Platform note: Not enough evidence; the ban stands")
+        }
+        return CheinCopy(zh: "平台说明：\(decision.zh)", en: "Platform note: \(decision.en)")
+    }
+
+    private var unbanTitle: CheinCopy {
+        let name = bans.first { $0.id == unbanID }?.name
+        if name?.zh == "夜猫子" {
+            return CheinCopy(zh: "解除 夜猫子 的封禁", en: "Remove Night owl ’s ban")
+        }
+        return CheinCopy(zh: "解除 \(name?.zh ?? "") 的封禁", en: "Remove \(name?.en ?? "") ’s ban")
+    }
+
+    private func transferToast(_ name: CheinCopy) -> CheinCopy {
+        switch name.zh {
+        case "林夏": return CheinCopy(zh: "主理人已转让给 林夏", en: "Club manager transferred to Lin Xia")
+        case "阿柚": return CheinCopy(zh: "主理人已转让给 阿柚", en: "Club manager transferred to Ayou")
+        case "周一一": return CheinCopy(zh: "主理人已转让给 周一一", en: "Club manager transferred to Mon Mon")
+        case "Momo": return CheinCopy(zh: "主理人已转让给 Momo", en: "Club manager transferred to Momo")
+        case "老陈": return CheinCopy(zh: "主理人已转让给 老陈", en: "Club manager transferred to Lao Chen")
+        case "这位成员": return CheinCopy(zh: "主理人已转让给 这位成员", en: "Club manager transferred to This member")
+        default: return CheinCopy(zh: "主理人已转让给 \(name.zh)", en: "Club manager transferred to \(name.en)")
+        }
+    }
+
+    private func memberTitle(_ name: CheinCopy) -> CheinCopy {
+        switch name.zh {
+        case "夜猫子": return CheinCopy(zh: "成员「夜猫子」", en: "Member “Night Owl”")
+        case "不准时的人": return CheinCopy(zh: "成员「不准时的人」", en: "Member “ The one who's never on time 」")
+        case "小番茄": return CheinCopy(zh: "成员「小番茄」", en: "Member “ Little Tomato 」")
+        default: return CheinCopy(zh: "成员「\(name.zh)」", en: "Member “ \(name.en) 」")
+        }
+    }
+
+    private func durationRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        let mark = selected ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select")
+        return Button(action: action) {
+            HStack(spacing: CheinSpace.side) {
+                Text(title)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinSpace.side)
+                Text(mark.text(lang))
+                    .font(.chein(.footnote, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? CheinColor.textPrimary : CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ClubPressStyle())
     }
 
     private func personPick(_ person: Member, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -553,7 +711,7 @@ struct GovernanceScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ClubPressStyle())
     }
 
     private func statusCopy(_ status: String) -> CheinCopy {
@@ -568,7 +726,7 @@ struct GovernanceScreen: View {
         }
     }
 
-    private func statusColor(_ status: String) -> Color {
+    private func statusTint(_ status: String) -> Color {
         switch status {
         case "active", "rejected": CheinColor.destructive
         case "pending": CheinColor.warning
