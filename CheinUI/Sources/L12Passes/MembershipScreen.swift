@@ -166,7 +166,8 @@ struct MarketMembershipScreen: View {
                 }
             }
         }
-        .buttonStyle(L12PressStyle())
+        // .ticketing-a-plan:active → scale(.97) on the pass spring
+        .buttonStyle(L12LibraryPressStyle(scale: 0.97))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -248,11 +249,8 @@ struct MarketMembershipScreen: View {
             .modifier(L12Shake(token: consentTick))
             .accessibilityLabel(L12Copy.consent.text(lang))
             .accessibilityAddTraits(session.agreed ? .isSelected : [])
-            if busy {
-                CheinButton(L12Copy.processing.text(lang), enabled: false) {}
-            } else {
-                CheinButton(buyLabel.text(lang)) { buy() }
-            }
+            // .ticketing-a-pill: gold gradient pill, dark ink, scale .96 on press; busy = 处理中… at 70 % opacity
+            L12MemberPill(title: busy ? L12Copy.processing.text(lang) : buyLabel.text(lang), busy: busy) { buy() }
         }
     }
 
@@ -282,5 +280,54 @@ struct MarketMembershipScreen: View {
             live = "normal"
             settled += 1
         }
+    }
+}
+
+/// `.ticketing-a-pill` — the pass purchase pill: gold gradient (#F2CF63 → #D4A72C stands in as the pass gold),
+/// dark ink, 52 pt, spring press to .96; while busy it dims to .7 and ignores taps.
+fileprivate struct L12MemberPill: View {
+    let title: String
+    let busy: Bool
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            guard !busy else { return }
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background {
+                    Capsule().fill(
+                        LinearGradient(
+                            colors: [CheinColor.warning.opacity(0.78), CheinColor.warning],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .background(Capsule().fill(CheinColor.primaryFill))
+                }
+                .clipShape(Capsule())
+                .opacity(busy ? 0.7 : 1)
+                .animation(CheinMotion.glass, value: busy)
+        }
+        .buttonStyle(L12MemberPillPress())
+        .allowsHitTesting(!busy)
+        .cheinHaptic(.medium, trigger: taps)
+        .accessibilityLabel(title)
+    }
+}
+
+fileprivate struct L12MemberPillPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(configuration.isPressed ? CheinMotion.press : CheinMotion.pop, value: configuration.isPressed)
     }
 }
