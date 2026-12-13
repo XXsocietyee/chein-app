@@ -67,6 +67,8 @@ struct L18IconButton: View {
     var system: String
     var label: CheinCopy
     var haptic: CheinHaptic = .selection
+    /// Prototype `.glass-btn` (not `.plain`): a 44 pt glass circle with a hairline edge.
+    var glass: Bool = false
     var action: () -> Void
     @State private var taps = 0
 
@@ -78,6 +80,13 @@ struct L18IconButton: View {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if glass {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                            .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L18PressStyle(scale: 0.88))
@@ -752,15 +761,18 @@ struct L18Stepper: View {
     var range: ClosedRange<Int>
     var label: CheinCopy
     var display: String? = nil
+    /// Prototype `.topic-template-pr-stp .stepper`: 32 pt tall, 30 pt number column.
+    var compact: Bool = false
     @State private var taps = 0
 
     var body: some View {
         HStack(spacing: 0) {
             stepButton(down: true)
             Text(display ?? "\(value)")
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(compact ? .subhead : .body, weight: .semibold))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(minWidth: CheinSpace.rowHeight)
+                .frame(minWidth: compact ? 30 : CheinSpace.rowHeight)
                 .multilineTextAlignment(.center)
             stepButton(down: false)
         }
@@ -779,7 +791,8 @@ struct L18Stepper: View {
         } label: {
             Text(down ? "−" : "+")
                 .font(.chein(.title3))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: compact ? 28 : CheinHit.minimum, height: compact ? 32 : CheinHit.minimum)
+                .contentShape(Rectangle().inset(by: compact ? -6 : 0))
         }
         .buttonStyle(L18PressStyle())
         .foregroundStyle(CheinColor.textPrimary)

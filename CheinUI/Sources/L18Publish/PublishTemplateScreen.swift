@@ -98,7 +98,7 @@ struct PublishTemplateScreen: View {
         HStack {
             CheinBackButton { leave() }
             Spacer(minLength: CheinSpace.side)
-            L18IconButton(system: "info.circle", label: CheinCopy(zh: "说明", en: "Description")) {
+            L18IconButton(system: "info.circle", label: CheinCopy(zh: "说明", en: "Description"), glass: true) {
                 info = true
             }
         }

@@ -323,8 +323,8 @@ struct TopicEditorScreen: View {
             }
             Spacer(minLength: CheinSpace.side)
             if !["signed-out", "no-permission", "loading", "error", "step2"].contains(live) {
-                L18IconButton(system: "eye", label: c("预览", "Preview")) { openSheet(.preview) }
-                L18IconButton(system: "ellipsis", label: L18Copy.more) { menu = .more }
+                L18IconButton(system: "eye", label: c("预览", "Preview"), glass: true) { openSheet(.preview) }
+                L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { menu = .more }
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -456,7 +456,7 @@ struct TopicEditorScreen: View {
                 openSheet(.mode)
             } label: {
                 miniCard(
-                    icon: form.playMode == 2 ? "safari" : "flag",
+                    icon: form.playMode == 2 ? "safari.fill" : "flag.fill",
                     eyebrow: c("模式", "Mode"),
                     name: modeName(form.playMode),
                     action: c("切换", "Switch"),
@@ -467,7 +467,7 @@ struct TopicEditorScreen: View {
             .accessibilityLabel(c("切换创作模式", "Switch creation mode").text(lang))
             Button { go("step3") } label: {
                 miniCard(
-                    icon: "ticket",
+                    icon: "ticket.fill",
                     eyebrow: c("票务", "Tickets"),
                     name: c("票务设置", "Ticketing settings"),
                     action: ticketGapTotal > 0 ? missCount(ticketGapTotal) : c("编辑", "Edit"),
@@ -587,7 +587,7 @@ struct TopicEditorScreen: View {
 
     private var emptyChapters: some View {
         VStack(spacing: CheinRadius.s) {
-            Image(systemName: "mappin.and.ellipse")
+            Image(systemName: "mappin")
                 .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: 52, height: 52)

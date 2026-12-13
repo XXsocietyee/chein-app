@@ -310,7 +310,7 @@ struct TopicPricingScreen: View {
                     .accessibilityLabel(CheinCopy(zh: "终价", en: "Final price").text(lang))
                     .accessibilityValue(Text("¥\(price)"))
                 if !locked {
-                    L18Stepper(value: $price, range: 0...999, label: CheinCopy(zh: "终价", en: "Final price"))
+                    L18Stepper(value: $price, range: 0...999, label: CheinCopy(zh: "终价", en: "Final price"), compact: true)
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }
@@ -340,6 +340,7 @@ struct TopicPricingScreen: View {
                 )
                 Spacer(minLength: CheinRadius.xs)
                 L18Label(copy: math.delta, style: .caption, color: CheinColor.accent, align: .trailing)
+                    .fixedSize()
             }
             .padding(.vertical, CheinRadius.s - 2)
             .padding(.horizontal, CheinRadius.s)
