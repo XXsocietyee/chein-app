@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -19,6 +20,7 @@ struct CropScreen: View {
 
     private var hero: Bool { params["from"] == "hero" }
     private var round: Bool { params["round"] == "1" }
+    private var source: String { hero ? "home-bg.jpg" : "avatar.jpg" }
     private var title: CheinCopy { hero ? C("裁剪背景", "Crop background") : C("裁剪头像", "Crop avatar") }
 
     var body: some View {
@@ -84,11 +86,10 @@ struct CropScreen: View {
                 height: side
             )
             ZStack {
-                Image(systemName: hero ? "photo" : "person.crop.circle")
-                    .font(.chein(.largeTitle))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: side, height: side)
-                    .background(CheinColor.surface)
+                // proto crop src: 背景 home-bg.jpg, 头像 avatar.jpg, drawn 520 pt wide under the frame.
+                CheinPicture(source)
+                    .frame(width: AccountMetrics.cropImage, height: AccountMetrics.cropImage)
+                    .allowsHitTesting(false)
                     .scaleEffect(scale)
                     .offset(offset)
                 scrim(in: geo.size, hole: frame)
@@ -284,8 +285,10 @@ struct CropScreen: View {
     private func finish() {
         hub.pulse(.success)
         if hero {
+            hub.profile.hero = source
             hub.say(C("背景已更新", "Background updated"))
         } else {
+            hub.profile.avatar = source
             hub.profile.avatarReview = true
             hub.say(C("头像已上传，审核中", "Avatar uploaded, under review"))
         }
