@@ -383,10 +383,14 @@ struct ClubGroupCodePage: View {
     @State private var fading = false
     @State private var token = UUID()
     @State private var pop: L08Dialog?
+    @State private var name: CheinCopy
+    @State private var saves = 0
 
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
+        // `params.name` (活动 card › 出示团码 / 选择场次) names the session; otherwise SESSIONS[0].
+        _name = State(initialValue: L08OpLaunch.codeName ?? L08GroupSession.name)
     }
 
     private let sessions: [CheinCopy] = [
@@ -452,12 +456,15 @@ struct ClubGroupCodePage: View {
                 if left <= 0 { refresh() }
             }
         }
+        .onAppear { L08OpLaunch.codeName = nil }
         .onDisappear { token = UUID() }
+        .cheinHaptic(.success, trigger: saves)
     }
 
     /// Picking a session replaces this screen with its code (prototype: pop, then push the ready state).
     private func pick(_ item: CheinCopy) {
         L08GroupSession.name = item
+        L08OpLaunch.codeName = item
         let next = L08Route(pageID: "club-group-code", state: "ready")
         if session.path.isEmpty {
             session.path.append(next)
@@ -487,10 +494,13 @@ struct ClubGroupCodePage: View {
                                 confirmTitle: CheinCopy(zh: "保存", en: "Save"),
                                 cancelTitle: L08Strings.cancel,
                                 destructive: false,
-                                onConfirm: { session.say(L08Strings.savedPhotos) }
+                                onConfirm: {
+                                    saves += 1
+                                    session.say(L08Strings.savedPhotos)
+                                }
                             )
                         }
-                        L08OpPill(title: CheinCopy(zh: "刷新", en: "Refresh"), symbol: "arrow.clockwise", haptic: .light) { refresh() }
+                        L08OpPill(title: CheinCopy(zh: "刷新", en: "Refresh"), haptic: .light) { refresh() }
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .l08OpRise(1)
@@ -507,7 +517,7 @@ struct ClubGroupCodePage: View {
 
     private var card: some View {
         VStack(alignment: .center, spacing: CheinRadius.xs) {
-            L08Text(copy: CheinCopy(zh: "\(L08GroupSession.name.zh) · 团核销码", en: "\(L08GroupSession.name.en) · Group redemption code"), style: .body, weight: .bold)
+            L08Text(copy: CheinCopy(zh: "\(name.zh) · 团核销码", en: "\(name.en) · Group redemption code"), style: .body, weight: .bold)
                 .multilineTextAlignment(.center)
             L08Text(copy: CheinCopy(zh: "合作商家扫码登记", en: "Partner merchants scan to register"), style: .footnote, color: CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
@@ -517,10 +527,16 @@ struct ClubGroupCodePage: View {
             } else if phase == "error" {
                 VStack(spacing: CheinRadius.xs) {
                     Image(systemName: "exclamationmark.triangle")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.warning)
+                        .font(.chein(.title1))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .accessibilityHidden(true)
                     L08Text(copy: CheinCopy(zh: "出码失败", en: "Couldn't generate code"), style: .body)
-                    L08OpMini(title: L08Strings.retry) {
+                        .padding(.bottom, CheinRadius.xs / 2)
+                    // `btn secondary small` → data-state="ready": the code comes back with its 30 s countdown.
+                    L08OpPill(title: L08Strings.retry, compact: true, haptic: .light) {
+                        left = 30
+                        seed = UUID().uuidString
+                        code = String(Int.random(in: 100000...999999))
                         withAnimation(CheinMotion.glass) { phase = "ready" }
                     }
                 }
