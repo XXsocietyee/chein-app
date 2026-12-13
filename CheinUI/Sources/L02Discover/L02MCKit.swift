@@ -391,17 +391,19 @@ struct L02MCBaseMap: View {
             let scale = max(size.width / box.width, size.height / box.height)
             ctx.translateBy(x: (size.width - box.width * scale) / 2, y: (size.height - box.height * scale) / 2)
             ctx.scaleBy(x: scale, y: scale)
+            // `#16181d` base: the raised surface laid over the black ground.
             ctx.fill(Path(CGRect(origin: .zero, size: box)), with: .color(CheinColor.ground))
+            ctx.fill(Path(CGRect(origin: .zero, size: box)), with: .color(CheinColor.surface.opacity(0.8)))
             ctx.fill(Self.creek, with: .color(CheinColor.accent.opacity(0.22)))
             ctx.fill(Self.river, with: .color(CheinColor.accent.opacity(0.22)))
             ctx.fill(Path(ellipseIn: CGRect(x: 100, y: 572, width: 140, height: 96)), with: .color(CheinColor.success.opacity(0.14)))
             ctx.fill(Path(ellipseIn: CGRect(x: 298, y: 784, width: 104, height: 72)), with: .color(CheinColor.success.opacity(0.14)))
-            ctx.stroke(Self.streets, with: .color(CheinColor.surface), style: StrokeStyle(lineWidth: 10, lineCap: .round))
-            ctx.stroke(Self.arterials, with: .color(CheinColor.secondaryFill), style: StrokeStyle(lineWidth: 16, lineCap: .round))
+            ctx.stroke(Self.streets, with: .color(CheinColor.textPrimary.opacity(0.1)), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+            ctx.stroke(Self.arterials, with: .color(CheinColor.textPrimary.opacity(0.17)), style: StrokeStyle(lineWidth: 16, lineCap: .round))
             for label in Self.labels {
                 let text = Text(label.0.l02(lang))
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.42))
                 var layer = ctx
                 layer.translateBy(x: label.1.x, y: label.1.y)
                 if label.2 != 0 { layer.rotate(by: .degrees(label.2)) }
