@@ -393,7 +393,6 @@ fileprivate struct L06ChannelToggleCell: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -636,7 +635,7 @@ fileprivate struct L06ChannelProfileSkeleton: View {
 
 // MARK: - channel-create
 
-fileprivate enum L06ChannelNameIssue { case none, short, sensitive }
+fileprivate enum L06ChannelNameIssue { case clear, short, sensitive }
 
 fileprivate struct L06ChannelCreated {
     var id: String
@@ -672,7 +671,7 @@ struct ChannelCreateView: View {
         self.state = state
         _phase = State(initialValue: state)
         _name = State(initialValue: state == "failed" ? "免费送票群" : "")
-        _issue = State(initialValue: state == "failed" ? .sensitive : .none)
+        _issue = State(initialValue: state == "failed" ? .sensitive : .clear)
     }
 
     private var working: Bool { busy || phase == "submitting" }
@@ -860,13 +859,13 @@ struct ChannelCreateView: View {
             text: $name,
             hint: hintCopy,
             counter: "\(name.count)/20",
-            error: issue != .none,
+            error: issue != .clear,
             focusTick: focusTick
         )
         .padding(.horizontal, CheinSpace.side)
         .onChange(of: name) { _, value in
             if value.count > 20 { name = String(value.prefix(20)) }
-            if issue != .none { withAnimation(CheinMotion.press) { issue = .none } }
+            if issue != .clear { withAnimation(CheinMotion.press) { issue = .clear } }
         }
     }
 
@@ -874,7 +873,7 @@ struct ChannelCreateView: View {
         switch issue {
         case .sensitive: return CheinCopy(zh: "请换一个群名称", en: "Choose a different group name")
         case .short: return CheinCopy(zh: "请填写 2–20 个字的群名称", en: "Enter a group name of 2–20 characters")
-        case .none: return CheinCopy(zh: "2–20 个字", en: "2–20 characters")
+        case .clear: return CheinCopy(zh: "2–20 个字", en: "2–20 characters")
         }
     }
 
@@ -1726,7 +1725,7 @@ struct ChannelInfoView: View {
                 .padding(.horizontal, CheinSpace.side)
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(filteredMembers, id: \.self) { id in memberLine(id) }
+                    ForEach(filteredMembers, id: \.self) { id in memberRow(id) }
                 }
                 .padding(.bottom, CheinSpace.side)
             }
@@ -1734,7 +1733,7 @@ struct ChannelInfoView: View {
     }
 
     @ViewBuilder
-    private func memberLine(_ id: String) -> some View {
+    private func memberRow(_ id: String) -> some View {
         if id == "me" {
             memberLineBody(id)
         } else {

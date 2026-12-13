@@ -456,3 +456,33 @@ enum L06ChatText {
         return piece
     }
 }
+
+/// One row of the long-press lift menu.
+struct L06ChatMenuItem: Identifiable {
+    let id: String
+    let title: CheinCopy
+    let icon: String
+    var destructive = false
+}
+
+/// Reaction emoji press: pops up to 1.3× (prototype `.channel-ctx .reacts button:active`).
+struct L06ChatReactStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 1.3 : 1)
+            .animation(CheinMotion.pop, value: configuration.isPressed)
+    }
+}
+
+/// The curved line that links a Discord reply to the message it answers (prototype `.dc-reply::before`).
+struct L06ChatReplyHook: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = min(7, rect.height)
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return path
+    }
+}
