@@ -53,8 +53,8 @@ struct OrientScorePage: View {
     ]
 
     private let sessions: [ScoreSession] = [
-        ScoreSession(id: "s1", title: CheinCopy(zh: "外滩夜行 · 进行中", en: "Bund Night Walk · In progress"), when: CheinCopy(zh: "12月10日 19:32 开始", en: "Started Dec 10, 19:32")),
-        ScoreSession(id: "s0", title: CheinCopy(zh: "外滩夜行 · 已结束", en: "Bund Night Walk · Ended"), when: CheinCopy(zh: "12月6日 19:30 开始", en: "Started Dec 6, 19:30")),
+        ScoreSession(id: "s1", title: CheinCopy(zh: "外滩夜行 · 进行中", en: "Bund Night Walk · In progress"), when: CheinCopy(zh: "12月10日 19:32 开始", en: "Dec 10 19:32 Start")),
+        ScoreSession(id: "s0", title: CheinCopy(zh: "外滩夜行 · 已结束", en: "Bund Night Walk · Ended"), when: CheinCopy(zh: "12月6日 19:30 开始", en: "Dec 6 19:30 Start")),
     ]
 
     init(state: String) {
@@ -80,13 +80,15 @@ struct OrientScorePage: View {
                 L16Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "计分没有加载出来", en: "Couldn't load scores"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重新读取", en: "Reload")) { reload() }
             case "choosing":
                 choosing
-            default:
+            case "normal", "settled", "pending":
                 scoreBody
+            default:
+                EmptyView()
             }
         }
         .overlay { L16Confetti(token: burst) }
         .cheinHaptic(.success, trigger: done)
-        .sheet(item: $sheet) { item in
+        .l16Sheet(item: $sheet, full: true) { item in
             switch item {
             case .review(let kind, let entry, let index):
                 reviewSheet(kind: kind, entry: entry, index: index)
@@ -129,8 +131,7 @@ struct OrientScorePage: View {
             appealCard
             disputeCard
             if refreshing {
-                ProgressView()
-                    .tint(CheinColor.textPrimary)
+                L16Spin()
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else {
                 L16Link(title: CheinCopy(zh: "刷新计分", en: "Refresh scoring").text(lang), centered: true) {
@@ -282,8 +283,7 @@ struct OrientScorePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if loadingBoard {
-                ProgressView()
-                    .tint(CheinColor.textPrimary)
+                L16Spin()
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else {
                 CheinButton(CheinCopy(zh: "看本场榜单", en: "View this round’s leaderboard").text(lang), kind: .secondary) {
@@ -496,7 +496,6 @@ struct OrientScorePage: View {
                 action: commitReview
             )
         }
-        .l16SheetChrome(full: true)
         .onAppear {
             draftKind = kind
             draftIndex = index
