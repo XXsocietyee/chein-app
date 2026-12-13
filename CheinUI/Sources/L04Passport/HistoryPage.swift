@@ -87,7 +87,8 @@ struct HistoryPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 Text("13.6")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(L04Font(.largeTitle, weight: .black, italic: true))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(L04Copy.kmUnit.text(lang))
                     .font(.chein(.title3))
@@ -209,10 +210,12 @@ struct HistoryPage: View {
                             }
                             if run.stamps > 0 {
                                 Text(L04Copy.stamps(run.stamps).text(lang))
-                                    .font(.chein(.caption, weight: .semibold))
+                                    .font(.chein(.caption, weight: .medium))
                                     .foregroundStyle(CheinColor.textPrimary)
-                                    .padding(.horizontal, CheinSpace.side)
-                                    .frame(minHeight: CheinHit.minimum)
+                                    .lineLimit(1)
+                                    // .chip: a 26 pt pill, not a tap target (the whole card is).
+                                    .padding(.horizontal, CheinRadius.xs)
+                                    .padding(.vertical, CheinRadius.xs / 2)
                                     .background(CheinColor.secondaryFill, in: Capsule())
                             }
                         }
