@@ -838,9 +838,9 @@ struct TopicDetailView: View {
                 }
                 L10Foot(copy: CheinCopy(zh: "按参与日期 · 报名人数", en: "By participation date · sign-ups"))
                 L10Card(raised: true) {
-                    valueRow(CheinCopy(zh: "12月13日", en: "Dec 13"), CheinCopy(zh: "8 人", en: "8 people"), .neutral, note: .text(CheinCopy(zh: "12月13日 · 8 人", en: "Dec 13 · 8 people")))
-                    valueRow(CheinCopy(zh: "12月20日", en: "Dec 20"), CheinCopy(zh: "0 人", en: "0 people"), .neutral, note: .text(CheinCopy(zh: "12月20日 · 0 人", en: "Dec 20 · 0 people")))
-                    valueRow(CheinCopy(zh: "12月6日", en: "Dec 6"), CheinCopy(zh: "16 人", en: "16 people"), .neutral, note: .text(CheinCopy(zh: "12月6日 · 16 人", en: "Dec 6 · 16 people")))
+                    valueRow(CheinCopy(zh: "12月13日", en: "Dec 13"), CheinCopy(zh: "8 人", en: "8 people"), .neutral, note: .text(CheinCopy(zh: "12月13日 · 8 人", en: "Dec 13 · 8 people")), closes: true)
+                    valueRow(CheinCopy(zh: "12月20日", en: "Dec 20"), CheinCopy(zh: "0 人", en: "0 people"), .neutral, note: .text(CheinCopy(zh: "12月20日 · 0 人", en: "Dec 20 · 0 people")), closes: true)
+                    valueRow(CheinCopy(zh: "12月6日", en: "Dec 6"), CheinCopy(zh: "16 人", en: "16 people"), .neutral, note: .text(CheinCopy(zh: "12月6日 · 16 人", en: "Dec 6 · 16 people")), closes: true)
                 }
             }
             .padding(.bottom, CheinSpace.side)
@@ -977,6 +977,7 @@ struct TopicDetailView: View {
             }
             .padding(.horizontal, CheinSpace.side)
             CheinButton(CheinCopy(zh: "手动输入核销码", en: "Enter redemption code manually").text(lang), kind: .secondary) {
+                closeAll()
                 session.say(CheinCopy(zh: "已打开输码核销", en: "Enter-code redemption opened"), lang)
             }
             .padding(.horizontal, CheinSpace.side)
@@ -1094,6 +1095,7 @@ struct TopicDetailView: View {
                     ForEach(teams.indices, id: \.self) { index in
                         let team = teams[index]
                         Button {
+                            closeAll()
                             session.say(team.2, lang)
                         } label: {
                             HStack(alignment: .center, spacing: CheinRadius.s) {
@@ -1453,8 +1455,10 @@ struct TopicDetailView: View {
 
     private var broadcastLimit: Int { 200 }
 
-    private func valueRow(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone, note: RowNote = .pair, action: @escaping () -> Void = {}) -> some View {
+    /// `closes`: prototype `run()` closes the sheet stack before a declarative toast fired from inside a sheet.
+    private func valueRow(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone, note: RowNote = .pair, closes: Bool = false, action: @escaping () -> Void = {}) -> some View {
         Button {
+            if closes { closeAll() }
             switch note {
             case .pair:
                 session.say(CheinCopy(zh: "\(title.zh) · \(value.zh)", en: "\(title.en) · \(value.en)"), lang)
@@ -1481,7 +1485,7 @@ struct TopicDetailView: View {
     }
 
     private func merchantLine(_ title: CheinCopy, _ value: CheinCopy, _ tone: L10Badge.Tone, _ outcome: CheinCopy) -> some View {
-        valueRow(title, value, tone, note: .text(outcome))
+        valueRow(title, value, tone, note: .text(outcome), closes: true)
     }
 
     private func merchantContact(_ name: CheinCopy, _ sub: CheinCopy, _ phone: String?) -> some View {
@@ -1501,6 +1505,7 @@ struct TopicDetailView: View {
             Spacer(minLength: CheinRadius.xs)
             if phone != nil {
                 L10MiniButton(title: CheinCopy(zh: "复制", en: "Copy").text(lang)) {
+                    L10Pasteboard.copy(phone ?? "")
                     session.say(CheinCopy(zh: "手机号已复制", en: "Phone number copied"), lang)
                     session.feel(.success)
                 }
