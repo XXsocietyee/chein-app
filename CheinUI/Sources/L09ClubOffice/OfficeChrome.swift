@@ -313,15 +313,18 @@ struct OfficePage<Content: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if showsLargeTitle {
                         HStack(alignment: .center, spacing: CheinSpace.side) {
-                            OfficeText(copy: title, style: .largeTitle, weight: .bold)
+                            // `.clubs-b-pt`: 700 28px, margin 4px 16px 14px — the club host tools use a
+                            // 28 pt page title, not the 34 pt `.lt` large title.
+                            OfficeText(copy: title, style: .title1, weight: .bold)
+                                .accessibilityAddTraits(.isHeader)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if let titleAccessory {
                                 titleAccessory
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.titleToContent)
+                        .padding(.top, CheinRadius.xs / 2)
+                        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
                     }
                     content()
                     Color.clear.frame(height: CheinSpace.sectionTop)
