@@ -44,6 +44,8 @@ struct TemplateEditorScreen: View {
     @FocusState private var focus: String?
     @GestureState private var holding = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l18PopAction) private var popAction
 
     init(state: String) {
         self.state = state
@@ -1929,7 +1931,13 @@ struct TemplateEditorScreen: View {
 
     private func back() {
         if guardedBack, dirty { confirmDiscard() }
-        else { report(CheinCopy(zh: "已返回", en: "Went back")) }
+        else { leave() }
+    }
+
+    /// Prototype `P.nav.pop()` (ACTS.back with nothing unsaved, ACTS.discard). Leaving never toasts.
+    private func leave() {
+        opened = CheinLink.to("back")
+        l18Leave(popAction, dismiss)
     }
 
     private func confirmDiscard() {
@@ -2042,10 +2050,11 @@ struct TemplateEditorScreen: View {
             L18DialogCard(title: box.title, message: box.message, confirm: box.confirm, cancel: box.cancel, danger: box.danger, onConfirm: {
                 switch box.action {
                 case .discard:
+                    // ACTS.discard: ED = freshED(); P.nav.pop()
                     draft = EditorDraft()
                     dirty = false
                     errors = [:]
-                    report(CheinCopy(zh: "已放弃这次编辑", en: "Edits discarded"))
+                    leave()
                 case .goError:
                     goError()
                 case .remove(let key):

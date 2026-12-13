@@ -9,6 +9,8 @@ struct TopicEditorScreen: View {
     var mode: TopicEditorMode
     var state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l18PopAction) private var popAction
     @State private var live: String
     @State private var form: Draft
     @State private var soldLocked: Bool
@@ -196,9 +198,7 @@ struct TopicEditorScreen: View {
         .animation(CheinMotion.glass, value: drag != nil)
         .animation(CheinMotion.pop, value: undo)
         .animation(CheinMotion.push, value: opened)
-        .l18SwipeBack(enabled: pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil) {
-            report(c("已返回", "Went back"))
-        }
+        .l18SwipeBack(enabled: pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil) { leave() }
         .overlay(alignment: .bottom) {
             if let toast {
                 L18Toast(copy: toast)
@@ -277,6 +277,11 @@ struct TopicEditorScreen: View {
         .l18Push($pushed)
     }
 
+    /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.
+    private func leave() {
+        l18Leave(popAction, dismiss)
+    }
+
     /// Pushes another page the way the prototype's `data-push` / `P.nav.push` does.
     private func openPage(_ id: String, params: [String: String] = [:]) {
         opened = CheinLink.to(id)
@@ -304,7 +309,7 @@ struct TopicEditorScreen: View {
 
     private var nav: some View {
         HStack {
-            CheinBackButton { report(c("已返回", "Went back")) }
+            CheinBackButton { leave() }
             Spacer(minLength: CheinSpace.side)
             if live == "step2" {
                 L18Label(copy: c("故事流", "Story flow"), style: .body, weight: .semibold, align: .center)

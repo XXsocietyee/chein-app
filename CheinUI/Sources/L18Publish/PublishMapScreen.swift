@@ -13,6 +13,7 @@ struct PublishMapScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.l18PopAction) private var popAction
     @State private var live: String
     @State private var toast: CheinCopy?
     @State private var toastSeq = 0
@@ -320,7 +321,7 @@ struct PublishMapScreen: View {
     /// `data-back`: pops to the editor, which shows the moved and added stops. Leaving never toasts.
     private func goBack() {
         opened = CheinLink.to("publish-topic")
-        dismiss()
+        l18Leave(popAction, dismiss)
     }
 
     private func report(_ copy: CheinCopy) {
