@@ -14,6 +14,8 @@ struct L02MerchantIntro: View {
     @State private var menu: PhotoMenu?
     @State private var dialog: Dialog?
     @State private var rechecking = false
+    /// proto `.screen.scrolled > .nav::before`: the nav gets its blurred gradient only once the page scrolls.
+    @State private var scrolled = false
     @State private var nextTaps = 0
     @State private var failTaps = 0
     @State private var doneTaps = 0
@@ -95,6 +97,18 @@ struct L02MerchantIntro: View {
             ScrollView {
                 content
                     .padding(.bottom, CheinSpace.side)
+                    .background(alignment: .top) {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: L02MIScrollKey.self, value: proxy.frame(in: .named(L02MIScrollKey.space)).minY)
+                        }
+                    }
+            }
+            .coordinateSpace(name: L02MIScrollKey.space)
+            .onPreferenceChange(L02MIScrollKey.self) { y in
+                let next = y < -1
+                if next != scrolled {
+                    withAnimation(CheinMotion.glass) { scrolled = next }
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) { bar }
@@ -154,7 +168,9 @@ struct L02MerchantIntro: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.xs / 2)
         .frame(maxWidth: .infinity)
-        .background(CheinColor.ground)
+        .background(alignment: .top) {
+            L02MINavScrim(shown: scrolled)
+        }
     }
 
     @ViewBuilder
@@ -236,8 +252,9 @@ struct L02MerchantIntro: View {
             .ignoresSafeArea()
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
+                // proto `nav.clear`: the back button is a round glass button over the hero.
                 HStack {
-                    CheinBackButton { leave() }
+                    L02MIGlassBack(label: L02Copy.back.text(lang)) { leave() }
                     Spacer(minLength: 0)
                 }
                 Text(CheinCopy(zh: "把你的店\n放进玩家的路线里", en: "Put your shop\non players' routes").text(lang))
@@ -246,14 +263,14 @@ struct L02MerchantIntro: View {
                     .lineSpacing(CheinRadius.xs / 2)
                     .l02Wrap()
                     .padding(.horizontal, CheinRadius.xs / 2)
-                    .padding(.top, CheinSpace.rowHeight)
+                    .padding(.top, CheinSpace.hit)
                     .accessibilityAddTraits(.isHeader)
                     .l02miRise()
                 Spacer(minLength: CheinSpace.side)
                 introFoot
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.titleToContent)
+            .padding(.bottom, CheinRadius.xs * 0.75)
         }
     }
 
@@ -510,7 +527,7 @@ struct L02MerchantIntro: View {
             groupTitle(CheinCopy(zh: "营业执照", en: "Business license"))
             group {
                 L02MIPhoto(index: 0, license: true)
-                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .aspectRatio(L02MIMetric.licenseRatio, contentMode: .fit)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     .padding(CheinRadius.s)
                     .accessibilityLabel(Text(CheinCopy(zh: "营业执照", en: "Business license").text(lang)))
@@ -570,15 +587,16 @@ struct L02MerchantIntro: View {
     }
 
     private var failedBanner: some View {
-        HStack(alignment: .top, spacing: CheinRadius.xs) {
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.subhead))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text(CheinCopy(zh: "申请暂未提交", en: "Application not submitted").text(lang))
                     .font(.chein(.footnote, weight: .bold))
                     .l02Wrap()
                 Text(CheinCopy(zh: "网络中断，资料已保留，点「重新提交」再试一次。", en: "Network lost. Your details are saved — tap \u{201C}Resubmit\u{201D} to try again.").text(lang))
-                    .font(.chein(.caption))
+                    .font(.chein(.footnote))
                     .l02Wrap()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -604,13 +622,14 @@ struct L02MerchantIntro: View {
             .padding(.bottom, CheinRadius.xs)
     }
 
-    private func groupTitle(_ title: CheinCopy) -> some View {
+    /// proto `.mi-gt{margin:24px 32px 8px}`; the default top assumes the 8 pt bottom of the group above.
+    private func groupTitle(_ title: CheinCopy, top: CGFloat = CheinSpace.titleToContent - CheinRadius.xs) -> some View {
         Text(title.text(lang))
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textTertiary)
             .l02Wrap()
             .padding(.horizontal, CheinSpace.side * 2)
-            .padding(.top, CheinSpace.titleToContent - CheinRadius.xs)
+            .padding(.top, top)
             .padding(.bottom, CheinRadius.xs)
             .accessibilityAddTraits(.isHeader)
     }
@@ -763,7 +782,6 @@ struct L02MerchantIntro: View {
         VStack(spacing: CheinRadius.xs) { inner() }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
-            .padding(.bottom, CheinRadius.s)
             .background(
                 LinearGradient(
                     stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.4)],
@@ -831,7 +849,7 @@ struct L02MerchantIntro: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 Image(systemName: "checkmark")
-                    .font(.chein(.title1, weight: .bold))
+                    .font(.chein(.largeTitle, weight: .semibold))
                     .foregroundStyle(CheinColor.success)
                     .frame(width: L02MIMetric.ring, height: L02MIMetric.ring)
                     .background(CheinColor.success.opacity(0.16), in: Circle())
@@ -876,8 +894,8 @@ struct L02MerchantIntro: View {
     private var status: some View {
         VStack(alignment: .leading, spacing: 0) {
             if mode == "has-clubs" { handover }
-            groupTitle(CheinCopy(zh: "商家入驻申请", en: "Merchant application"))
-                .padding(.top, CheinRadius.xs)
+            // proto `margin-top:8px`; after the hand-over card its 12 pt bottom margin wins (margins collapse).
+            groupTitle(CheinCopy(zh: "商家入驻申请", en: "Merchant application"), top: mode == "has-clubs" ? 0 : CheinRadius.xs)
             statusCard
             group {
                 kv(CheinCopy(zh: "店铺名称", en: "Shop name"), L02MIText.value(draft.name, lang))
@@ -914,7 +932,7 @@ struct L02MerchantIntro: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineSpacing(CheinRadius.xs / 4)
                 .l02Wrap()
-                .padding(.bottom, CheinRadius.xs / 2)
+                .padding(.bottom, CheinRadius.s)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -965,8 +983,7 @@ struct L02MerchantIntro: View {
     /// proto `.mi-xfer` — 主理人身份处理: clubs must be handed over before the merchant account goes live.
     private var handover: some View {
         VStack(alignment: .leading, spacing: 0) {
-            groupTitle(CheinCopy(zh: "主理人身份处理", en: "Club manager handover"))
-                .padding(.top, CheinRadius.xs)
+            groupTitle(CheinCopy(zh: "主理人身份处理", en: "Club manager handover"), top: CheinRadius.xs)
             VStack(alignment: .leading, spacing: 0) {
                 Text(CheinCopy(zh: "商家账号生效前，须完成俱乐部移交", en: "Hand over your clubs before the merchant account goes live").text(lang))
                     .font(.chein(.subhead, weight: .semibold))
@@ -1000,7 +1017,7 @@ struct L02MerchantIntro: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if canMove {
                 L02Pill(title: CheinCopy(zh: "前往移交", en: "Hand over").text(lang), filled: false) {
-                    session.open(CheinLink.to("club-detail"))
+                    session.open("club-detail", item: "c1")
                 }
                 .fixedSize()
             }
@@ -1146,12 +1163,16 @@ struct L02MerchantIntro: View {
             L02MIClaimSheet(
                 onPick: { store in
                     sheet = nil
-                    dialog = Dialog(
+                    let ask = Dialog(
                         title: store.ask,
                         message: CheinCopy(zh: "提交后需上传营业执照，审核通过即可管理这家门店。", en: "After submitting, upload your business license. Once approved, you can manage this store."),
                         confirm: CheinCopy(zh: "去认领", en: "Claim"),
                         claim: true
                     )
+                    Task {
+                        try? await Task.sleep(nanoseconds: L02Timing.beat * 2 / 3)
+                        dialog = ask
+                    }
                 },
                 onClose: { sheet = nil }
             )
@@ -1169,6 +1190,8 @@ enum L02MIMetric {
     static let box: CGFloat = CheinSpace.titleToContent * 4
     /// `.mi-ok .ring{width:76px}`
     static let ring: CGFloat = CheinSpace.rowHeight + CheinRadius.s + CheinRadius.xs / 4
+    /// The license sample `fe-night.jpg` is 520 × 325 (`<img style="width:100%">` keeps its own ratio).
+    static let licenseRatio: CGFloat = 520 / 325
 }
 
 /// The proto's model `M` (merchant.js): blank() / filled(), validation `canNext` / `missing`.

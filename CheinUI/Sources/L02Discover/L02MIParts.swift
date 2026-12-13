@@ -194,7 +194,9 @@ struct L02MISkeleton: View {
     }
 }
 
-/// proto `ui.error` / `ui.signedOut` state box: icon, title, detail, a white pill (busy spinner while re-checking).
+/// proto `ui.error` / `ui.signedOut` `.state-box` (Revolut overrides): hairline card, radius 22, margin 28/16,
+/// padding 32/22, gap 14; 56 pt round icon well; 20 pt bold title; 15 pt ink2 detail; a 44 pt auto-width white pill
+/// (busy spinner while re-checking).
 struct L02MIStateBox: View {
     let symbol: String
     let title: String
@@ -205,12 +207,12 @@ struct L02MIStateBox: View {
     @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Image(systemName: symbol)
                 .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: Circle())
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.cta + CheinRadius.xs / 2, height: CheinSpace.cta + CheinRadius.xs / 2)
+                .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
             Text(title)
                 .font(.chein(.title3, weight: .bold))
@@ -227,16 +229,32 @@ struct L02MIStateBox: View {
                 taps += 1
                 action()
             } label: {
-                L02MIPillLabel(title: actionTitle, busy: busy)
-                    .frame(maxWidth: CheinSpace.rowHeight * 3)
+                ZStack {
+                    Text(actionTitle)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .opacity(busy ? 0 : 1)
+                    if busy {
+                        ProgressView()
+                            .tint(CheinColor.primaryText)
+                    }
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs * 0.75)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .contentShape(Capsule())
             }
-            .buttonStyle(L02MIPress(scale: 0.98))
-            .padding(.top, CheinRadius.xs)
+            .buttonStyle(L02MIPress(scale: 0.96))
+            .padding(.top, CheinRadius.xs / 4)
+            .accessibilityLabel(Text(actionTitle))
             .cheinHaptic(.medium, trigger: taps)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.side * 2)
-        .padding(.top, CheinSpace.rowHeight * 2)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs * 0.75)
+        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs / 4)
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: l02MIHairline))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent + CheinRadius.xs / 2)
     }
 }
 
@@ -390,6 +408,77 @@ struct L02MIStreet: View {
         layer.fill(Path(roundedRect: CGRect(x: -13, y: -13, width: 26, height: 26), cornerRadius: 4), with: .color(CheinColor.sealInk))
         let mark = layer.resolve(Text("印").font(.system(size: 14, weight: .heavy)).foregroundColor(CheinColor.textPrimary))
         layer.draw(mark, at: .zero)
+    }
+}
+
+/// Scroll offset of the merchant wizard / status scroll view (drives the nav scrim).
+struct L02MIScrollKey: PreferenceKey {
+    static let space = "l02mi-scroll"
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+/// proto `.screen.scrolled > .nav::before`: blurred glass that fades out 22 pt below the bar; transparent at rest.
+struct L02MINavScrim: View {
+    let shown: Bool
+
+    var body: some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .overlay(
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0.72), location: 0),
+                        .init(color: CheinColor.ground.opacity(0.5), location: 0.45),
+                        .init(color: CheinColor.ground.opacity(0), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground, location: 0),
+                        .init(color: CheinColor.ground.opacity(0.6), location: 0.75),
+                        .init(color: CheinColor.ground.opacity(0), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .padding(.bottom, -(CheinSpace.side + CheinRadius.xs * 0.75))
+            .ignoresSafeArea(edges: .top)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// proto `.glass-btn` (clear nav over a hero): 44 pt round glass back button, `:active` scale .9.
+struct L02MIGlassBack: View {
+    let label: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: l02MIHairline))
+                .contentShape(Circle())
+        }
+        .buttonStyle(L02MIPress(scale: 0.9))
+        .accessibilityLabel(Text(label))
+        .cheinHaptic(.selection, trigger: taps)
     }
 }
 
