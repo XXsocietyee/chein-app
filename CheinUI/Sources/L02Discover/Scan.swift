@@ -109,6 +109,8 @@ struct L02ScanEntry: View {
 
     private var viewfinder: some View {
         VStack(spacing: 0) {
+            Spacer()
+                .frame(height: L02SCMetric.frameTop)
             L02SCFrame(found: found, invalid: invalid)
             Text(hint)
                 .font(.chein(.subhead))
@@ -120,6 +122,7 @@ struct L02ScanEntry: View {
                 .id(mode)
                 .transition(.opacity)
                 .animation(CheinMotion.glass, value: mode)
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
         .frame(height: L02SCMetric.camera)
@@ -271,17 +274,18 @@ struct L02ScanEntry: View {
                     let upper = next.uppercased()
                     if upper != next { code = upper }
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinSpace.fieldHeight - CheinRadius.xs)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                // proto.css token block: `.field input{border-radius:22px;padding:18px;min-height:58px;font-size:17px}`
+                .padding(.horizontal, CheinSpace.side + 2)
+                .frame(minHeight: CheinSpace.fieldHeight)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
                 .accessibilityLabel(Text(CheinCopy(zh: "城瘾码", en: "Chein code").l02(lang)))
                 .padding(.horizontal, CheinSpace.side)
             Text(CheinCopy(zh: "印在门店桌牌、活动海报和主题卡上", en: "Printed on shop table cards, event posters, and theme cards").l02(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .l02Wrap()
-                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                .padding(.top, CheinRadius.xs - 2)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
+                .padding(.top, CheinRadius.xs)
             CheinButton(
                 CheinCopy(zh: "确认", en: "Confirm").l02(lang),
                 enabled: codeReady,
@@ -292,10 +296,10 @@ struct L02ScanEntry: View {
             }
             .opacity(codeReady ? 1 : 0.45)
             .animation(CheinMotion.glass, value: codeReady)
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + 2)
             .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
         }
-        .padding(.bottom, CheinSpace.side)
+        .padding(.bottom, CheinSpace.titleToContent - 2)
     }
 
     private func acceptCode(_ close: @escaping L02SCClose) {
@@ -344,7 +348,10 @@ struct L02ScanEntry: View {
 // MARK: - metrics (proto zz-discover.js css: .se-cam 560, .se-frame 236, corners 40 × 4, .se-row .glass-btn 96 × 72)
 
 fileprivate enum L02SCMetric {
-    static let camera: CGFloat = CheinSpace.rowHeight * 9
+    /// `.se-cam{height:560px;margin-top:-106px}` measured from the top of the screen; below the 54 pt status bar
+    /// that leaves 506 pt, with the flex-centred frame starting 87 pt under it.
+    static let camera: CGFloat = CheinSpace.rowHeight * 8 + CheinRadius.xs + 2
+    static let frameTop: CGFloat = CheinSpace.rowHeight + CheinSpace.titleToContent + 1
     static let frame: CGFloat = CheinHit.minimum * 5 + CheinSpace.side
     static let corner: CGFloat = CheinHit.minimum - CheinRadius.xs / 2
     static let stroke: CGFloat = CheinRadius.xs / 2
@@ -356,7 +363,8 @@ fileprivate enum L02SCMetric {
     static let toolWidth: CGFloat = CheinSpace.titleToContent * 4
     static let toolHeight: CGFloat = CheinSpace.titleToContent * 3
     static let thumb: CGFloat = CheinHit.minimum + CheinSpace.side + CheinRadius.xs / 2
-    static let noCameraTop: CGFloat = CheinSpace.rowHeight * 2 - CheinRadius.xs / 2
+    /// nav (46 pt under the status bar) + the 120 pt spacer − the 44 pt back row (= 122), before the box's 28 pt margin
+    static let noCameraTop: CGFloat = CheinSpace.rowHeight * 2 - 2
 }
 
 fileprivate typealias L02SCClose = (@escaping () -> Void) -> Void
@@ -530,7 +538,7 @@ fileprivate struct L02SCLockBox: View {
     let onAction: () -> Void
 
     var body: some View {
-        VStack(spacing: CheinRadius.xs + 2) {
+        VStack(spacing: CheinRadius.s + 2) {
             Image(systemName: "lock")
                 .font(.chein(.title3, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -550,14 +558,16 @@ fileprivate struct L02SCLockBox: View {
             L02Pill(title: action, filled: true, haptic: .medium, action: onAction)
                 .padding(.top, CheinRadius.xs + 2)
         }
+        // proto.css token block: `.state-box{margin:28px 16px;padding:32px 22px;gap:14px}`
         .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs / 4 * 3)
-        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.vertical, CheinSpace.sectionTop + 2)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
         .overlay(
             CheinRadius.continuous(CheinRadius.card)
                 .strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5)
         )
-        .padding(.horizontal, CheinSpace.titleToContent)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.sectionTop - 2)
         .l02Rise()
     }
 }

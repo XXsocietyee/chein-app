@@ -41,17 +41,18 @@ struct L02MISheetHead: View {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.s)
         .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s)
+        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
     }
 }
 
 extension View {
     /// Shared presentation for the merchant sheets: glass, sheet radius, medium ↔ large.
-    func l02miSheetChrome() -> some View {
+    /// proto openSheet: a sheet holding a form field (`<input>`) never opens at half height — it opens full (`full`).
+    func l02miSheetChrome(full: Bool = false) -> some View {
         self
-            .presentationDetents([.medium, .large])
+            .presentationDetents(full ? [.large] : [.medium, .large])
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(CheinRadius.sheet)
             .presentationBackground(.ultraThinMaterial)
@@ -184,7 +185,7 @@ struct L02MIHoursSheet: View {
             start = L02MIClock.date(draft.start)
             end = L02MIClock.date(draft.end)
         }
-        .l02miSheetChrome()
+        .l02miSheetChrome(full: true)
     }
 
     private func caption(_ title: CheinCopy) -> some View {
@@ -325,25 +326,27 @@ struct L02MISearchField: View {
     @Binding var text: String
 
     var body: some View {
-        HStack(spacing: CheinRadius.xs) {
+        HStack(spacing: CheinRadius.xs * 0.75) {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
-            TextField(placeholder, text: $text)
-                .font(.chein(.body))
+            TextField("", text: $text, prompt: Text(placeholder).foregroundColor(CheinColor.textSecondary))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
+                .autocorrectionDisabled()
                 .accessibilityLabel(Text(placeholder))
         }
-        .padding(.horizontal, CheinRadius.s)
-        .frame(minHeight: CheinHit.minimum - CheinRadius.xs / 2)
+        .padding(.horizontal, CheinRadius.xs + CheinRadius.xs / 4)
+        .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
     }
 }
 
-/// proto `ui.cell` inside a `.group`: optional icon tile, bold title, sub line, chevron.
+/// proto `ui.cell` inside a `.group` (Revolut-card overrides): 62 pt row, padding 12/18, gap 16, optional 40 pt
+/// round icon well, 17 pt medium title, 15 pt sub line in ink3 (wraps), chevron; no separators.
 struct L02MICell: View {
     let title: String
     let sub: String
@@ -356,23 +359,23 @@ struct L02MICell: View {
             taps += 1
             action()
         } label: {
-            HStack(spacing: CheinRadius.s) {
+            HStack(spacing: CheinSpace.side) {
                 if let icon {
                     Image(systemName: icon)
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinSpace.titleToContent + CheinRadius.xs / 2, height: CheinSpace.titleToContent + CheinRadius.xs / 2)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .frame(width: L02MISheetMetric.icon, height: L02MISheetMetric.icon)
+                        .background(CheinColor.secondaryFill.opacity(0.6), in: Circle())
                         .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs * 3 / 8) {
                     Text(title)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l02Wrap()
                     Text(sub)
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
                         .l02Wrap()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -381,13 +384,31 @@ struct L02MICell: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
             .padding(.vertical, CheinRadius.s)
-            .frame(minHeight: CheinSpace.rowHeight - CheinRadius.xs / 2)
+            .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(L02MIPress(scale: 1, wash: true))
         .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+enum L02MISheetMetric {
+    /// `.cell .ic{width:40px;height:40px;border-radius:22px}`
+    static let icon: CGFloat = CheinSpace.titleToContent + CheinSpace.side
+}
+
+extension View {
+    /// proto `.group` (Revolut card): radius 22, 6 pt inner top/bottom padding, 16 pt side margin.
+    /// `empty` (a search with no match) hides the card instead of leaving an empty pill.
+    func l02miSheetGroup(empty: Bool = false) -> some View {
+        self
+            .padding(.vertical, empty ? 0 : CheinRadius.xs * 0.75)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .opacity(empty ? 0 : 1)
+            .padding(.horizontal, CheinSpace.side)
     }
 }
 
@@ -418,21 +439,18 @@ struct L02MIPlaceSheet: View {
                 L02MISheetHead(title: CheinCopy(zh: "选择店铺位置", en: "Choose the store location").text(lang), onClose: onClose)
                 L02MISearchField(placeholder: CheinCopy(zh: "搜索地址或店名", en: "Search address or shop").text(lang), text: $query)
                 VStack(spacing: 0) {
-                    ForEach(Array(shown.enumerated()), id: \.offset) { index, place in
-                        if index > 0 { L02MIRule() }
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, place in
                         L02MICell(title: L02MIText.value(place.0, lang), sub: L02MIText.value(place.1, lang), icon: "mappin.and.ellipse") {
                             onPick(place.1)
                         }
                     }
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
-                .padding(.horizontal, CheinSpace.side)
+                .l02miSheetGroup(empty: shown.isEmpty)
                 .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
                 .animation(CheinMotion.glass, value: query)
             }
         }
-        .l02miSheetChrome()
+        .l02miSheetChrome(full: true)
     }
 }
 
@@ -473,16 +491,14 @@ struct L02MIClaimSheet: View {
                 L02MISheetHead(title: CheinCopy(zh: "认领已有门店", en: "Claim an existing store").text(lang), onClose: onClose)
                 L02MISearchField(placeholder: CheinCopy(zh: "搜索门店名称", en: "Search store name").text(lang), text: $query)
                 VStack(spacing: 0) {
-                    ForEach(Array(shown.enumerated()), id: \.offset) { index, store in
-                        if index > 0 { L02MIRule() }
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, store in
                         L02MICell(title: store.name.text(lang), sub: store.sub.text(lang)) {
                             onPick(store)
                         }
                     }
                 }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
-                .padding(.horizontal, CheinSpace.side)
+                .l02miSheetGroup(empty: shown.isEmpty)
+                .padding(.bottom, CheinRadius.s * 5 / 6 - CheinRadius.xs)
                 .animation(CheinMotion.glass, value: query)
                 Text(CheinCopy(zh: "找不到你的店？关闭后点「开始入驻」新建。", en: "Can't find your shop? Close this and tap \u{201C}Get started\u{201D} to create it.").text(lang))
                     .font(.chein(.footnote))
@@ -490,10 +506,10 @@ struct L02MIClaimSheet: View {
                     .l02Wrap()
                     .padding(.horizontal, CheinSpace.side * 2)
                     .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinSpace.titleToContent)
+                    .padding(.bottom, CheinSpace.titleToContent - CheinRadius.xs / 4)
             }
         }
-        .l02miSheetChrome()
+        .l02miSheetChrome(full: true)
     }
 }
 

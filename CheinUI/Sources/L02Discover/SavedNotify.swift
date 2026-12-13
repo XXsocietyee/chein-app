@@ -16,7 +16,7 @@ struct L02MyLikes: View {
     @State private var recommend = false
     @State private var liked: Set<String> = []
     @State private var scrolled = false
-    @State private var titleGone = false
+    @State private var offset: CGFloat = 0
     @State private var likeTaps = 0
     @State private var successTaps = 0
 
@@ -30,12 +30,13 @@ struct L02MyLikes: View {
     var body: some View {
         ZStack(alignment: .top) {
             scroll
-            L02SNNav(title: L02SNCopy.saved.text(lang), titleShown: titleGone, scrolled: scrolled, onBack: { session.pop() }) {
+            L02SNNav(title: L02SNCopy.saved.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 EmptyView()
             }
             overlays
         }
         .l02Screen()
+        .onAppear(perform: openTab)
         .cheinHaptic(.light, trigger: likeTaps)
         .cheinHaptic(.success, trigger: successTaps)
         .task(id: live) {
@@ -51,13 +52,11 @@ struct L02MyLikes: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L02SNScrollProbe(space: space, scrolled: $scrolled)
-                L02SNScrollProbe(space: space, scrolled: $titleGone, threshold: CheinSpace.sectionTop + CheinSpace.cardGap)
-                L02LargeTitle(title: L02SNCopy.saved.text(lang))
-                    .opacity(titleGone ? 0 : 1)
-                    .animation(CheinMotion.glass, value: titleGone)
-                    .accessibilityAddTraits(.isHeader)
-                L02FillTabs(titles: tabs, selection: $tab)
+                L02SNOffsetProbe(space: space, offset: $offset)
+                L02SNLargeTitle(title: L02SNCopy.saved.text(lang), space: space, offset: offset)
                     .padding(.top, CheinRadius.xs)
+                L02SNTabs(titles: tabs, selection: $tab)
+                    .padding(.top, CheinSpace.titleToContent)
                     .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 4)
                 if showNote { noteButton }
                 pane
@@ -310,8 +309,8 @@ struct L02MyLikes: View {
             .padding(.trailing, CheinSpace.rowHeight * 2 - CheinRadius.s)
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
-                L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)")) { share = true }
-                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinColor.sealInk, haptic: .light) { unsave(item.id) }
+                L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { share = true }
+                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinColor.sealInk, haptic: .light, size: L02SNMetric.favAction) { unsave(item.id) }
             }
             .padding(CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .bottomTrailing)
@@ -363,6 +362,12 @@ struct L02MyLikes: View {
 
     // MARK: actions
 
+    /// settings.js / me push `my-likes` with `params: { tab }` (0 帖文 · 1 主题 · 2 据点).
+    private func openTab() {
+        guard let raw = session.stack.last(where: { $0.id == "my-likes" })?.params["tab"], let index = Int(raw) else { return }
+        tab = min(max(index, 0), 2)
+    }
+
     private func openFav(_ item: L02Fav) {
         session.open(CheinLink.to(item.kind == "node" ? "poi-detail" : "topic-detail"), item: item.id)
     }
@@ -394,6 +399,11 @@ struct L02MyLikes: View {
     }
 }
 
+fileprivate enum L02SNMetric {
+    /// `.home-search-fav .ac .glass-btn{width:40px;height:40px}`
+    static let favAction: CGFloat = CheinHit.minimum - CheinRadius.xs / 2
+}
+
 // MARK: - 通知 (notifications) — social.js + zz-discover.js push card + zz-ix swipe rows
 
 struct L02Notifications: View {
@@ -406,8 +416,8 @@ struct L02Notifications: View {
     @State private var menu = false
     @State private var rowMenu: String?
     @State private var askPush = false
-    @State private var pushDismissed = false
     @State private var scrolled = false
+    @State private var offset: CGFloat = 0
     @State private var successTaps = 0
     @State private var selectTaps = 0
 
@@ -417,12 +427,13 @@ struct L02Notifications: View {
         [L02Copy.all.text(lang), CheinCopy(zh: "互动", en: "Social").text(lang), L02Copy.events.text(lang), CheinCopy(zh: "系统", en: "System").text(lang)]
     }
     private var rows: [L02Notice] { session.notices.filter { tab == 0 || $0.kind == tab } }
-    private var showPushCard: Bool { live == "normal" && !session.pushOn && !pushDismissed }
+    /// zz-discover.js: the card shows on `normal` until 打开 is tapped once (`pushOn = true` whatever the answer).
+    private var showPushCard: Bool { live == "normal" && !session.pushOn }
 
     var body: some View {
         ZStack(alignment: .top) {
             scroll
-            L02SNNav(title: L02SNCopy.notifications.text(lang), scrolled: scrolled, onBack: { session.pop() }) {
+            L02SNNav(title: L02SNCopy.notifications.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 L02SNGlassButton(system: "gearshape", label: L02SNCopy.settings) {
                     session.open(CheinLink.to("notify-settings"))
                 }
@@ -439,6 +450,10 @@ struct L02Notifications: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L02SNScrollProbe(space: space, scrolled: $scrolled)
+                L02SNOffsetProbe(space: space, offset: $offset)
+                L02SNLargeTitle(title: L02SNCopy.notifications.text(lang), space: space, offset: offset)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.titleToContent)
                 if live == "signed-out" {
                     L02SNStateBox(
                         symbol: "person",
@@ -456,7 +471,7 @@ struct L02Notifications: View {
                         L02SNBanner(symbol: "wifi.slash", text: L02Copy.offline.text(lang))
                             .padding(.bottom, CheinRadius.s)
                     }
-                    L02FillTabs(titles: tabs, selection: $tab)
+                    L02SNTabs(titles: tabs, selection: $tab)
                     stateBody
                 }
             }
@@ -500,7 +515,12 @@ struct L02Notifications: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(rows) { item in
-                        L02SNSwipe(onRead: { markRead(item.id, toast: true) }, onDelete: { delete(item.id) }) {
+                        L02SNSwipe(
+                            onRead: { markRead(item.id, toast: true) },
+                            onPin: { pin(item.id) },
+                            onMute: { session.say(L02SNCopy.muted, lang) },
+                            onDelete: { delete(item.id) }
+                        ) {
                             L02SNNoticeRow(
                                 item: item,
                                 thumb: ["n1", "n2", "n6"].contains(item.id),
@@ -567,7 +587,7 @@ struct L02Notifications: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             L02SNPill(title: CheinCopy(zh: "打开", en: "Open").text(lang), kind: .primary, compact: true) {
-                withAnimation(CheinMotion.push) { pushDismissed = true }
+                withAnimation(CheinMotion.push) { session.pushOn = true }
                 askPush = true
             }
             .fixedSize()
@@ -609,7 +629,6 @@ struct L02Notifications: View {
                 ok: L02Copy.allow,
                 cancel: L02Copy.dontAllow,
                 onOK: {
-                    session.pushOn = true
                     successTaps += 1
                     session.say(CheinCopy(zh: "已打开推送通知", en: "Push notifications turned on"), lang)
                 },
@@ -642,6 +661,19 @@ struct L02Notifications: View {
             selectTaps += 1
             session.say(L02SNCopy.markedRead, lang)
         }
+    }
+
+    /// zz-ix `pin`: the row moves to the top of the list.
+    private func pin(_ id: String) {
+        guard let index = session.notices.firstIndex(where: { $0.id == id }), index > 0 else {
+            session.say(L02SNCopy.pinned, lang)
+            return
+        }
+        withAnimation(CheinMotion.push) {
+            let item = session.notices.remove(at: index)
+            session.notices.insert(item, at: 0)
+        }
+        session.say(L02SNCopy.pinned, lang)
     }
 
     private func markAll() {
@@ -694,7 +726,7 @@ private struct L02SNNoticeRow: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum - 2, height: CheinHit.minimum - 2)
-                .background(tint, in: Circle())
+                .background { iconFill.clipShape(Circle()) }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -786,10 +818,19 @@ private struct L02SNNoticeRow: View {
         case "heart": return CheinColor.sealInk
         case "bubble.left": return CheinColor.accent
         case "ticket": return CheinColor.success
-        case "person": return CheinColor.accent.opacity(0.6)
         case "person.3": return CheinColor.warning
-        case "calendar": return CheinColor.destructive.opacity(0.7)
         default: return CheinColor.secondaryFill
+        }
+    }
+
+    /// social.js `tint`: #FF375F · #0A84FF · #30D158 · #7B5BD6 · #FF9F0A · #B3141D · #636366.
+    @ViewBuilder
+    private var iconFill: some View {
+        switch item.symbol {
+        case "person": L02SNFill(kind: .purple)
+        case "calendar": L02SNFill(kind: .darkRed)
+        case "storefront", "megaphone": L02SNFill(kind: .grey)
+        default: tint
         }
     }
 }
@@ -805,6 +846,7 @@ struct L02NotifySettings: View {
     @State private var quietSheet = false
     @State private var askSystem = false
     @State private var scrolled = false
+    @State private var offset: CGFloat = 0
     @State private var warnTaps = 0
     @State private var successTaps = 0
 
@@ -818,6 +860,10 @@ struct L02NotifySettings: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L02SNScrollProbe(space: space, scrolled: $scrolled)
+                    L02SNOffsetProbe(space: space, offset: $offset)
+                    L02SNLargeTitle(title: L02SNCopy.settings.text(lang), space: space, offset: offset)
+                        .padding(.top, CheinRadius.xs)
+                        .padding(.bottom, CheinSpace.titleToContent)
                     if denied {
                         deniedBanner
                             .padding(.bottom, CheinRadius.s)
@@ -825,7 +871,7 @@ struct L02NotifySettings: View {
                     }
                     topGroup
                     ForEach(Array(L02NotifyGroups.rows.enumerated()), id: \.offset) { _, group in
-                        groupTitle(group.0)
+                        L02SNGroupTitle(title: group.0.text(lang))
                         groupCard(group.1)
                     }
                     Text(CheinCopy(zh: "提醒和小程序的订阅消息一致；在 App 里通过推送送达，进行中的漫游会显示在灵动岛。", en: "Reminders match the mini program's subscription messages. In the app they arrive as push, and an ongoing roam shows in the Dynamic Island.").text(lang))
@@ -833,14 +879,13 @@ struct L02NotifySettings: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .l02Wrap()
                         .padding(.horizontal, CheinSpace.side * 2)
-                        .padding(.top, CheinRadius.xs)
                 }
                 .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
                 .padding(.bottom, CheinSpace.sectionTop * 2)
                 .animation(CheinMotion.push, value: denied)
             }
             .coordinateSpace(.named(space))
-            L02SNNav(title: L02SNCopy.settings.text(lang), scrolled: scrolled, onBack: { session.pop() }) {
+            L02SNNav(title: L02SNCopy.settings.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
             overlays
@@ -862,7 +907,7 @@ struct L02NotifySettings: View {
     }
 
     private var topGroup: some View {
-        VStack(spacing: 0) {
+        L02SNGroup {
             L02SNToggleCell(
                 title: CheinCopy(zh: "允许推送通知", en: "Allow push notifications").text(lang),
                 sub: (denied ? CheinCopy(zh: "已在系统设置中关闭", en: "Turned off in system Settings") : CheinCopy(zh: "锁屏、横幅和灵动岛", en: "Lock Screen, banners, and Dynamic Island")).text(lang),
@@ -871,7 +916,6 @@ struct L02NotifySettings: View {
                 locked: denied,
                 onLocked: lockedReason
             )
-            L02SNSeparator(inset: CheinSpace.side + CheinSpace.sectionTop + CheinRadius.s)
             L02SNValueCell(
                 title: CheinCopy(zh: "勿扰时段", en: "Do Not Disturb hours").text(lang),
                 symbol: "clock",
@@ -879,25 +923,11 @@ struct L02NotifySettings: View {
                 action: { quietSheet = true }
             )
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
-    }
-
-    private func groupTitle(_ title: CheinCopy) -> some View {
-        Text(title.text(lang))
-            .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textTertiary)
-            .l02Wrap()
-            .padding(.horizontal, CheinSpace.side * 2)
-            .padding(.top, CheinSpace.titleToContent - 2)
-            .padding(.bottom, CheinRadius.xs - 1)
-            .accessibilityAddTraits(.isHeader)
     }
 
     private func groupCard(_ rows: [(CheinCopy, CheinCopy, Bool)]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { L02SNSeparator() }
+        L02SNGroup {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 L02SNToggleCell(
                     title: row.0.text(lang),
                     sub: row.1.zh.isEmpty ? nil : row.1.text(lang),
@@ -907,8 +937,6 @@ struct L02NotifySettings: View {
                 )
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 
     @ViewBuilder

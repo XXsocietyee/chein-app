@@ -19,6 +19,10 @@ enum L02SNCopy {
     static let markRead = CheinCopy(zh: "标为已读", en: "Mark as read")
     static let markedRead = CheinCopy(zh: "已标为已读", en: "Marked as read")
     static let read = CheinCopy(zh: "已读", en: "Read")
+    static let pin = CheinCopy(zh: "置顶", en: "Pin")
+    static let pinned = CheinCopy(zh: "已置顶", en: "Pinned")
+    static let mute = CheinCopy(zh: "静音", en: "Mute")
+    static let muted = CheinCopy(zh: "已静音，@提及仍会提醒", en: "Muted. @mentions still notify you")
     static let deleteNotice = CheinCopy(zh: "删除这条通知", en: "Delete this notification")
     static let unsave = CheinCopy(zh: "取消收藏", en: "Remove from favorites")
     static let unsaved = CheinCopy(zh: "已取消收藏", en: "Removed from saved")
@@ -47,6 +51,134 @@ struct L02SNScrollProbe: View {
     }
 }
 
+/// Reports the scroll offset (≥ 0 when scrolled up) for the large-title glide.
+struct L02SNOffsetProbe: View {
+    let space: String
+    @Binding var offset: CGFloat
+
+    var body: some View {
+        GeometryReader { geo in
+            let y: CGFloat = max(0, -geo.frame(in: .named(space)).minY)
+            Color.clear
+                .onAppear { offset = y }
+                .onChange(of: y) { _, next in offset = next }
+        }
+        .frame(height: 0)
+    }
+}
+
+/// proto.js bindLargeTitle: the `.lt` title starts big at the top-left and, over the first 56 pt of scroll, glides
+/// toward the centred nav title while scaling to half size; past 92 % it fades and the nav title takes over.
+struct L02SNLargeTitle: View {
+    let title: String
+    let space: String
+    let offset: CGFloat
+    @State private var rowWidth: CGFloat = 0
+    @State private var textWidth: CGFloat = 0
+    @State private var baseMid: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// proto `D = 56`: scroll distance of the glide.
+    static let travel: CGFloat = CheinSpace.fieldHeight - 2
+    /// Centre of the nav title line inside the scroll view's space (nav row: 8 pt inset + 44 pt buttons).
+    private var navMid: CGFloat { CheinRadius.xs + CheinHit.minimum / 2 }
+
+    /// True once the nav bar should show the small centred title.
+    static func navShown(_ offset: CGFloat) -> Bool { offset >= travel * 0.92 }
+
+    private var progress: CGFloat {
+        let p: CGFloat = offset / Self.travel
+        return min(1, max(0, p))
+    }
+
+    var body: some View {
+        let p: CGFloat = reduceMotion ? 0 : progress
+        let dx: CGFloat = (rowWidth / 2 - (CheinSpace.side + textWidth / 2)) * p
+        let dy: CGFloat = baseMid == 0 ? 0 : (navMid - (baseMid - Self.travel)) * p
+        let fade: Double = reduceMotion ? (Self.navShown(offset) ? 0 : 1) : (p < 0.92 ? 1 : Double(max(0, (1 - p) / 0.08)))
+        return Text(title)
+            .font(.chein(.largeTitle, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { textWidth = geo.size.width }
+                        .onChange(of: geo.size.width) { _, next in textWidth = next }
+                }
+            }
+            .scaleEffect(1 - 0.5 * p)
+            .offset(x: dx, y: dy)
+            .opacity(fade)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear {
+                            rowWidth = geo.size.width
+                            baseMid = geo.frame(in: .named(space)).midY + offset
+                        }
+                        .onChange(of: geo.size.width) { _, next in rowWidth = next }
+                }
+            }
+            .zIndex(1)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// MARK: - Tabs (P.ui.seg 'fill': equal-width labels, 36 × 3 pt bar that springs to the selected tab)
+
+struct L02SNTabs: View {
+    let titles: [String]
+    @Binding var selection: Int
+    @Namespace private var bar
+    @State private var taps = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                let on: Bool = selection == index
+                Button {
+                    guard selection != index else { return }
+                    taps += 1
+                    withAnimation(CheinMotion.pop) { selection = index }
+                } label: {
+                    Text(title)
+                        .font(.chein(.subhead, weight: on ? .bold : .semibold))
+                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, CheinRadius.xs / 4)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .overlay(alignment: .bottom) {
+                            if on {
+                                RoundedRectangle(cornerRadius: CheinRadius.xs / 4, style: .continuous)
+                                    .fill(CheinColor.textPrimary)
+                                    .frame(width: CheinSpace.sectionTop + CheinRadius.xs - 2, height: 3)
+                                    .matchedGeometryEffect(id: "l02sn.tab.bar", in: bar)
+                                    .offset(y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L02PressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(0.08))
+                .frame(height: 1)
+                .allowsHitTesting(false)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
 // MARK: - Glass buttons + nav
 
 struct L02SNGlassButton: View {
@@ -54,6 +186,8 @@ struct L02SNGlassButton: View {
     let label: CheinCopy
     var tint: Color = CheinColor.textPrimary
     var haptic: CheinHaptic = .selection
+    /// `.glass-btn` is 44 pt; the saved-card actions (`.home-search-fav .ac .glass-btn`) are 40 pt.
+    var size: CGFloat = CheinHit.minimum
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -64,9 +198,9 @@ struct L02SNGlassButton: View {
             action()
         } label: {
             Image(systemName: system)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(size < CheinHit.minimum ? .subhead : .body, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: size, height: size)
                 .background(.ultraThinMaterial, in: Circle())
                 .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
                 .contentShape(Circle())
@@ -83,10 +217,13 @@ struct L02SNNav<Trailing: View>: View {
     var scrolled = false
     let onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
-            L02SNGlassButton(system: "chevron.left", label: L02Copy.back, action: onBack)
+            // owner 12-12: on a plain dark page the back button is a bare chevron, never a glass circle
+            CheinBackButton(action: onBack)
+                .accessibilityLabel(Text(L02Copy.back.text(lang)))
             Spacer(minLength: CheinSpace.side)
             trailing()
         }
@@ -128,8 +265,15 @@ struct L02SNPill: View {
     var busy = false
     var compact = false
     var haptic: CheinHaptic = .medium
+    /// `.state-box .btn{height:44px;padding:0 22px}`
+    var boxed = false
     let action: () -> Void
     @State private var taps = 0
+
+    private var minHeight: CGFloat {
+        if boxed { return CheinHit.minimum }
+        return compact ? CheinHit.minimum - CheinRadius.xs : CheinSpace.cta
+    }
 
     private var fill: Color {
         switch kind {
@@ -164,8 +308,8 @@ struct L02SNPill: View {
                     ProgressView().tint(ink)
                 }
             }
-            .padding(.horizontal, compact ? CheinSpace.side : CheinSpace.titleToContent)
-            .frame(maxWidth: compact ? nil : CGFloat.infinity, minHeight: compact ? CheinHit.minimum - CheinRadius.xs : CheinSpace.cta)
+            .padding(.horizontal, boxed ? CheinSpace.side + CheinRadius.xs - 2 : (compact ? CheinSpace.side : CheinSpace.titleToContent))
+            .frame(maxWidth: compact ? nil : CGFloat.infinity, minHeight: minHeight)
             .background(fill, in: Capsule())
             .contentShape(Capsule())
         }
@@ -361,12 +505,13 @@ struct L02SNStateBox: View {
     var busy = false
     var action: (() -> Void)?
 
+    // `.state-box{margin:28px 16px;padding:32px 22px;border-radius:22px;gap:14px}`, `.ico` 56 pt
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: CheinRadius.s + 2) {
             Image(systemName: symbol)
                 .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
                 .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
             Text(title)
@@ -382,16 +527,16 @@ struct L02SNStateBox: View {
                     .l02Wrap()
             }
             if let actionTitle, let action {
-                L02SNPill(title: actionTitle, kind: primary ? .primary : .grey, busy: busy, compact: true, action: action)
-                    .padding(.top, CheinRadius.xs)
+                L02SNPill(title: actionTitle, kind: primary ? .primary : .grey, busy: busy, compact: true, boxed: true, action: action)
+                    .padding(.top, CheinRadius.xs + 2)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, CheinSpace.sectionTop + CheinSpace.cardGap / 2)
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.sectionTop + 2)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs - 2)
         .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-        .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.vertical, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.sectionTop - 2)
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 }
@@ -512,10 +657,44 @@ struct L02SNArt: View {
     }
 }
 
-// MARK: - Swipe row (zz-ix: right = 已读, left = 删除, long left swipe deletes)
+// MARK: - Swipe row (zz-ix.js swipeable: drag right → 已读 (84 pt); drag left → 置顶 · 静音 · 删除 (3 × 72 pt);
+// a left swipe past 62 % of the row deletes, the red action stretching across the row first)
+
+/// Fills for the swipe actions and notification icons that have no single token (#5E5CE6 / #7B5BD6 purple, #636366 grey).
+struct L02SNFill: View {
+    enum Kind {
+        case purple
+        case grey
+        case darkRed
+    }
+
+    let kind: Kind
+
+    var body: some View {
+        switch kind {
+        case .purple:
+            ZStack {
+                CheinColor.accent
+                CheinColor.sealInk.opacity(0.42)
+            }
+        case .grey:
+            ZStack {
+                CheinColor.surface
+                CheinColor.textTertiary
+            }
+        case .darkRed:
+            ZStack {
+                CheinColor.ground
+                CheinColor.destructive.opacity(0.72)
+            }
+        }
+    }
+}
 
 struct L02SNSwipe<Content: View>: View {
     let onRead: () -> Void
+    var onPin: (() -> Void)?
+    var onMute: (() -> Void)?
     let onDelete: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
@@ -525,11 +704,21 @@ struct L02SNSwipe<Content: View>: View {
     @State private var width: CGFloat = 0
     @State private var full = false
     @State private var readTaps = 0
+    @State private var pinTaps = 0
+    @State private var muteTaps = 0
     @State private var deleteTaps = 0
     @State private var armTaps = 0
 
-    private var reveal: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent - CheinRadius.xs / 4 }
-    private var snap: CGFloat { CheinSpace.rowHeight }
+    /// `.sw-wrap .b{width:72px}`
+    private var button: CGFloat { CheinSpace.fieldHeight + CheinRadius.s + 2 }
+    /// left reveal (`to = 84`) and rubber-band start (90)
+    private var readReveal: CGFloat { button + CheinRadius.s }
+    private var rubber: CGFloat { readReveal + CheinRadius.xs - 2 }
+    /// right reveal (`to = -216`, or one button when only delete is offered)
+    private var trailingReveal: CGFloat { button * CGFloat(trailingCount) }
+    private var trailingCount: Int { 1 + (onPin == nil ? 0 : 1) + (onMute == nil ? 0 : 1) }
+    /// `x < -60` / `x > 60` snap thresholds
+    private var snap: CGFloat { CheinSpace.fieldHeight + 2 }
 
     var body: some View {
         content()
@@ -553,9 +742,13 @@ struct L02SNSwipe<Content: View>: View {
         }
         .simultaneousGesture(drag)
         .cheinHaptic(.selection, trigger: readTaps)
+        .cheinHaptic(.light, trigger: pinTaps)
+        .cheinHaptic(.selection, trigger: muteTaps)
         .cheinHaptic(.medium, trigger: deleteTaps)
         .cheinHaptic(.light, trigger: armTaps)
         .accessibilityAction(named: Text(L02SNCopy.markRead.text(lang))) { onRead() }
+        .accessibilityAction(named: Text(L02SNCopy.pin.text(lang))) { onPin?() }
+        .accessibilityAction(named: Text(L02SNCopy.mute.text(lang))) { onMute?() }
         .accessibilityAction(named: Text(L02Copy.delete.text(lang))) { commitDelete() }
     }
 
@@ -567,32 +760,68 @@ struct L02SNSwipe<Content: View>: View {
                     settle(0)
                     onRead()
                 } label: {
-                    actionFace(L02SNCopy.read, "checkmark", CheinColor.accent)
-                        .frame(width: max(reveal, offset))
+                    actionFace(L02SNCopy.read, "checkmark", AnyView(CheinColor.accent))
+                        .frame(width: max(readReveal, offset))
                 }
                 .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
             if offset < 0 {
-                Button { commitDelete() } label: {
-                    actionFace(L02Copy.delete, "trash", CheinColor.destructive)
-                        .frame(width: max(reveal, -offset))
+                if full {
+                    deleteButton
+                        .frame(width: max(trailingReveal, -offset))
+                        .transition(.opacity)
+                } else {
+                    if let onPin {
+                        Button {
+                            pinTaps += 1
+                            settle(0)
+                            onPin()
+                        } label: {
+                            actionFace(L02SNCopy.pin, "pin.fill", AnyView(L02SNFill(kind: .grey)))
+                                .frame(width: button)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let onMute {
+                        Button {
+                            muteTaps += 1
+                            settle(0)
+                            onMute()
+                        } label: {
+                            actionFace(L02SNCopy.mute, "bell.slash.fill", AnyView(L02SNFill(kind: .purple)))
+                                .frame(width: button)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    deleteButton
+                        .frame(width: max(button, -offset - button * CGFloat(trailingCount - 1)))
                 }
-                .buttonStyle(.plain)
             }
         }
+        .animation(CheinMotion.glass, value: full)
     }
 
-    private func actionFace(_ title: CheinCopy, _ symbol: String, _ fill: Color) -> some View {
+    private var deleteButton: some View {
+        Button { commitDelete() } label: {
+            actionFace(L02Copy.delete, "trash.fill", AnyView(CheinColor.destructive), trailing: full)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func actionFace(_ title: CheinCopy, _ symbol: String, _ fill: AnyView, trailing: Bool = false) -> some View {
         VStack(spacing: CheinRadius.xs / 2) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
             Text(title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .frame(maxHeight: .infinity)
+        // `.sw-full .b.red{align-items:flex-end;padding-right:24px}`
+        .padding(.trailing, trailing ? CheinSpace.titleToContent : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trailing ? .trailing : .center)
         .background(fill)
         .contentShape(Rectangle())
     }
@@ -600,15 +829,15 @@ struct L02SNSwipe<Content: View>: View {
     private var drag: some Gesture {
         DragGesture(minimumDistance: CheinRadius.s)
             .onChanged { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
+                let dx: CGFloat = value.translation.width
+                let dy: CGFloat = value.translation.height
                 if !locked {
-                    guard abs(dx) > CheinRadius.xs, abs(dx) > abs(dy) * 1.4 else { return }
+                    guard abs(dx) > CheinRadius.xs + 2, abs(dx) > abs(dy) * 1.4 else { return }
                     locked = true
                 }
-                var x = base + dx
-                if x > reveal { x = reveal + (x - reveal) * 0.3 }
-                let past = width > 0 && x < -width * 0.62
+                var x: CGFloat = base + dx
+                if x > rubber { x = rubber + (x - rubber) * 0.3 }
+                let past: Bool = width > 0 && x < -width * 0.62
                 if past != full {
                     full = past
                     armTaps += 1
@@ -626,9 +855,9 @@ struct L02SNSwipe<Content: View>: View {
                     return
                 }
                 if offset < -snap {
-                    settle(-reveal)
+                    settle(-trailingReveal)
                 } else if offset > snap {
-                    settle(reveal)
+                    settle(readReveal)
                 } else {
                     settle(0)
                 }
@@ -647,22 +876,53 @@ struct L02SNSwipe<Content: View>: View {
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.beat / 3)
             onDelete()
+            full = false
             offset = 0
         }
     }
 }
 
-// MARK: - Settings cells (.group / .cell)
+// MARK: - Settings cells (.group / .cell, Revolut rhythm from the proto.css token block: 62 pt rows, 12 × 18 padding,
+// 16 pt gap, 40 pt round icon wells, no separators; groups are 22 pt cards with 6 pt inner padding)
+
+/// `.group{margin:0 16px 16px;border-radius:22px;padding:6px 0}`
+struct L02SNGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0, content: content)
+            .padding(.vertical, CheinRadius.xs - 2)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.cardGap)
+    }
+}
+
+/// `.group-title{margin:30px 20px 12px;font:600 15px;color:var(--ink2)}`
+struct L02SNGroupTitle: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textSecondary)
+            .l02Wrap()
+            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+            .padding(.top, CheinSpace.sectionTop - CheinSpace.cardGap)
+            .padding(.bottom, CheinRadius.s)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
 
 struct L02SNCellIcon: View {
     let system: String
 
     var body: some View {
         Image(systemName: system)
-            .font(.chein(.subhead, weight: .semibold))
+            .font(.chein(.body, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary)
-            .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+            .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum - CheinRadius.xs / 2)
+            .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -672,14 +932,14 @@ struct L02SNCellText: View {
     var sub: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
             Text(title)
                 .font(.chein(.body, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l02Wrap()
             if let sub, !sub.isEmpty {
                 Text(sub)
-                    .font(.chein(.footnote))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textTertiary)
                     .l02Wrap()
             }
@@ -697,7 +957,7 @@ struct L02SNToggleCell: View {
     var onLocked: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: CheinRadius.s) {
+        HStack(spacing: CheinSpace.side) {
             if let symbol { L02SNCellIcon(system: symbol) }
             L02SNCellText(title: title, sub: sub)
             Toggle(title, isOn: $isOn)
@@ -706,9 +966,9 @@ struct L02SNToggleCell: View {
                 .allowsHitTesting(!locked)
                 .opacity(locked ? 0.45 : 1)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + 2)
         .padding(.vertical, CheinRadius.s)
-        .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
+        .frame(minHeight: CheinSpace.rowHeight)
         .contentShape(Rectangle())
         .onTapGesture {
             if locked { onLocked() }
@@ -730,7 +990,7 @@ struct L02SNValueCell: View {
             taps += 1
             action()
         } label: {
-            HStack(spacing: CheinRadius.s) {
+            HStack(spacing: CheinSpace.side) {
                 if let symbol { L02SNCellIcon(system: symbol) }
                 L02SNCellText(title: title)
                 Text(value)
@@ -743,9 +1003,9 @@ struct L02SNValueCell: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + 2)
             .padding(.vertical, CheinRadius.s)
-            .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
+            .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(L02SNCellPress())

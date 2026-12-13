@@ -27,7 +27,7 @@ enum L02MIText {
     }
 }
 
-/// proto `@keyframes rise` — fade + 14 px lift + .985 scale, spring, optional delay (intro button: .1 s).
+/// proto `@keyframes rise` — fade + 14 pt lift + .985 scale, spring, optional delay (intro button: .1 s).
 struct L02MIRise: ViewModifier {
     var delay: Double = 0
     @State private var on = false
@@ -35,7 +35,7 @@ struct L02MIRise: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : CheinSpace.side)
+            .offset(y: on ? 0 : CheinRadius.s + CheinRadius.xs / 4)
             .scaleEffect(on ? 1 : 0.985)
             .onAppear { withAnimation(CheinMotion.push.delay(delay)) { on = true } }
     }
@@ -194,7 +194,9 @@ struct L02MISkeleton: View {
     }
 }
 
-/// proto `ui.error` / `ui.signedOut` state box: icon, title, detail, a white pill (busy spinner while re-checking).
+/// proto `ui.error` / `ui.signedOut` `.state-box` (Revolut overrides): hairline card, radius 22, margin 28/16,
+/// padding 32/22, gap 14; 56 pt round icon well; 20 pt bold title; 15 pt ink2 detail; a 44 pt auto-width white pill
+/// (busy spinner while re-checking).
 struct L02MIStateBox: View {
     let symbol: String
     let title: String
@@ -205,12 +207,12 @@ struct L02MIStateBox: View {
     @State private var taps = 0
 
     var body: some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Image(systemName: symbol)
                 .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: Circle())
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.cta + CheinRadius.xs / 2, height: CheinSpace.cta + CheinRadius.xs / 2)
+                .background(CheinColor.secondaryFill, in: Circle())
                 .accessibilityHidden(true)
             Text(title)
                 .font(.chein(.title3, weight: .bold))
@@ -227,16 +229,32 @@ struct L02MIStateBox: View {
                 taps += 1
                 action()
             } label: {
-                L02MIPillLabel(title: actionTitle, busy: busy)
-                    .frame(maxWidth: CheinSpace.rowHeight * 3)
+                ZStack {
+                    Text(actionTitle)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .opacity(busy ? 0 : 1)
+                    if busy {
+                        ProgressView()
+                            .tint(CheinColor.primaryText)
+                    }
+                }
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs * 0.75)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .contentShape(Capsule())
             }
-            .buttonStyle(L02MIPress(scale: 0.98))
-            .padding(.top, CheinRadius.xs)
+            .buttonStyle(L02MIPress(scale: 0.96))
+            .padding(.top, CheinRadius.xs / 4)
+            .accessibilityLabel(Text(actionTitle))
             .cheinHaptic(.medium, trigger: taps)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, CheinSpace.side * 2)
-        .padding(.top, CheinSpace.rowHeight * 2)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs * 0.75)
+        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs / 4)
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: l02MIHairline))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent + CheinRadius.xs / 2)
     }
 }
 
@@ -345,13 +363,24 @@ struct L02MIStreet: View {
     private func sky(_ ctx: inout GraphicsContext, _ box: CGSize) {
         let rect = CGRect(origin: .zero, size: box)
         ctx.fill(Path(rect), with: .color(CheinColor.ground))
-        let glow = Gradient(stops: [
-            .init(color: CheinColor.accent.opacity(0.28), location: 0),
-            .init(color: CheinColor.sealInk.opacity(0.08), location: 0.6),
-            .init(color: CheinColor.ground.opacity(0), location: 1)
+        // `#mi-sky`: #3a2d52 → #1a1822 (.6) → #141418 — a dusk violet, mixed from the blue and seal-red tokens.
+        let center = CGPoint(x: box.width / 2, y: box.height * 0.2)
+        let blue = Gradient(stops: [
+            .init(color: CheinColor.accent.opacity(0.24), location: 0),
+            .init(color: CheinColor.accent.opacity(0.05), location: 0.6),
+            .init(color: CheinColor.accent.opacity(0.02), location: 1)
         ])
-        ctx.fill(Path(rect), with: .radialGradient(glow, center: CGPoint(x: box.width / 2, y: box.height * 0.2), startRadius: 0, endRadius: box.height * 0.8))
-        ctx.fill(Path(ellipseIn: CGRect(x: 294, y: 64, width: 52, height: 52)), with: .color(CheinColor.warning.opacity(0.75)))
+        let red = Gradient(stops: [
+            .init(color: CheinColor.sealInk.opacity(0.18), location: 0),
+            .init(color: CheinColor.sealInk.opacity(0.04), location: 0.6),
+            .init(color: CheinColor.sealInk.opacity(0.01), location: 1)
+        ])
+        ctx.fill(Path(rect), with: .radialGradient(blue, center: center, startRadius: 0, endRadius: box.height * 0.8))
+        ctx.fill(Path(rect), with: .radialGradient(red, center: center, startRadius: 0, endRadius: box.height * 0.8))
+        // moon: `<circle cx=320 cy=90 r=26 fill=#F6D88A opacity=.9>`
+        let moon = Path(ellipseIn: CGRect(x: 294, y: 64, width: 52, height: 52))
+        ctx.fill(moon, with: .color(CheinColor.textPrimary.opacity(0.9)))
+        ctx.fill(moon, with: .color(CheinColor.warning.opacity(0.35)))
     }
 
     private func front(_ ctx: inout GraphicsContext, x: CGFloat, base: CGFloat, tint: Color, glyph: String) {
@@ -368,7 +397,10 @@ struct L02MIStreet: View {
         }
         scallop.closeSubpath()
         ctx.fill(scallop, with: .color(tint))
-        ctx.fill(Path(roundedRect: CGRect(x: x + 12, y: base - 96, width: 54, height: 40), cornerRadius: 3), with: .color(CheinColor.warning.opacity(0.55)))
+        // lit window `#F6D88A` at .85: cream with a warm wash
+        let window = Path(roundedRect: CGRect(x: x + 12, y: base - 96, width: 54, height: 40), cornerRadius: 3)
+        ctx.fill(window, with: .color(CheinColor.textPrimary.opacity(0.85)))
+        ctx.fill(window, with: .color(CheinColor.warning.opacity(0.35)))
         ctx.fill(Path(roundedRect: CGRect(x: x + 28, y: base - 48, width: 22, height: 48), cornerRadius: 2), with: .color(CheinColor.ground))
         ctx.fill(Path(ellipseIn: CGRect(x: x + 24, y: base - 183, width: 30, height: 30)), with: .color(CheinColor.textPrimary))
         let mark = ctx.resolve(Text(glyph).font(.system(size: 16, weight: .bold)).foregroundColor(tint))
@@ -390,6 +422,77 @@ struct L02MIStreet: View {
         layer.fill(Path(roundedRect: CGRect(x: -13, y: -13, width: 26, height: 26), cornerRadius: 4), with: .color(CheinColor.sealInk))
         let mark = layer.resolve(Text("印").font(.system(size: 14, weight: .heavy)).foregroundColor(CheinColor.textPrimary))
         layer.draw(mark, at: .zero)
+    }
+}
+
+/// Scroll offset of the merchant wizard / status scroll view (drives the nav scrim).
+struct L02MIScrollKey: PreferenceKey {
+    static let space = "l02mi-scroll"
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+/// proto `.screen.scrolled > .nav::before`: blurred glass that fades out 22 pt below the bar; transparent at rest.
+struct L02MINavScrim: View {
+    let shown: Bool
+
+    var body: some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .overlay(
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0.72), location: 0),
+                        .init(color: CheinColor.ground.opacity(0.5), location: 0.45),
+                        .init(color: CheinColor.ground.opacity(0), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground, location: 0),
+                        .init(color: CheinColor.ground.opacity(0.6), location: 0.75),
+                        .init(color: CheinColor.ground.opacity(0), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .padding(.bottom, -(CheinSpace.side + CheinRadius.xs * 0.75))
+            .ignoresSafeArea(edges: .top)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// proto `.glass-btn` (clear nav over a hero): 44 pt round glass back button, `:active` scale .9.
+struct L02MIGlassBack: View {
+    let label: String
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: l02MIHairline))
+                .contentShape(Circle())
+        }
+        .buttonStyle(L02MIPress(scale: 0.9))
+        .accessibilityLabel(Text(label))
+        .cheinHaptic(.selection, trigger: taps)
     }
 }
 
