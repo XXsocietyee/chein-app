@@ -6,6 +6,8 @@ import CheinAssets
 // search.js, zz-discover.js, zz-citysheet.js, zz-fix.js; proto.js sheetDrag).
 
 enum L02MCMetric {
+    /// Index jumps land the group title ~110 pt below the top (under the nav), proto `offsetTop − 110`.
+    static let letterAnchor = UnitPoint(x: 0.5, y: 110.0 / 874.0)
     /// Map pin body (prototype 38 pt teardrop).
     static let pin: CGFloat = CheinHit.minimum - CheinRadius.xs * 0.75
     /// "Me" dot (prototype 18 pt) and its pulse ring spread (22 pt).
