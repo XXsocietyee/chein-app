@@ -431,7 +431,7 @@ private struct ParticipantField: View {
                     .padding(.horizontal, CheinRadius.card - 4)
                     #if os(iOS)
                     .keyboardType(phone ? .phonePad : .default)
-                    .textContentType(phone ? .telephoneNumber : .name)
+                    .textContentType(phone ? UITextContentType.telephoneNumber : UITextContentType.name)
                     #endif
                     .onChange(of: text) { _, newValue in
                         if newValue.count > limit {
