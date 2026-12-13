@@ -71,7 +71,7 @@ struct POIDetailPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(L03Ambient())
         .navigationTitle(shown == "catalog" ? poi.name.text(lang) : L03Text.spot.text(lang))
-        .l03LargeNav()
+        .l03PoiNav(large: shown == "catalog" || !interactive)
         .l03Back(isRoot: isRoot)
         .toolbar {
             ToolbarItem(placement: .l03Trail) {
@@ -138,7 +138,7 @@ struct POIDetailPage: View {
 
     private var main: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 2) {
                 if shown != "merchant-error" { hero }
                 section(L03Text.album.text(lang)) { gallery }
                 section(L03Text.featured.text(lang)) { featuredRow }
@@ -249,7 +249,7 @@ struct POIDetailPage: View {
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L03L03MapPressStyle())
     }
@@ -257,12 +257,12 @@ struct POIDetailPage: View {
     private var challengeCard: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight) {
             Text(CheinCopy(zh: "漫游 · 到店互动", en: "Roam · In-store interaction").text(lang))
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .font(.chein(.caption, weight: .medium))
+                .foregroundStyle(CheinColor.accent)
                 .l03Fit()
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.accent, in: Capsule())
+                .padding(.horizontal, L03Measure.tight + 1)
+                .padding(.vertical, L03Measure.tight / 2)
+                .background(CheinColor.accent.opacity(0.18), in: Capsule())
             Text(L03Text.coffeeTitle.text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -305,7 +305,7 @@ struct POIDetailPage: View {
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -373,7 +373,7 @@ struct POIDetailPage: View {
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .l03SwipeDelete(L03Text.delete.text(lang)) { swipeDelete(review) }
             }
             if shown == "completed" {
@@ -526,7 +526,7 @@ struct POIDetailPage: View {
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 VStack(alignment: .leading, spacing: L03Measure.tight) {
                     Text(CheinCopy(zh: "② 观察题：吧台上方挂着几盏灯？", en: "② Observation question: how many lamps hang above the bar?").text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -535,21 +535,25 @@ struct POIDetailPage: View {
                     ForEach(Array(L03Data.answers.enumerated()), id: \.offset) { index, choice in
                         Button {
                             answer = index
+                            photoTaps += 1
                         } label: {
+                            // Prototype data-pickgroup: the picked answer turns into the white pill.
                             Text(choice.text(lang))
                                 .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
+                                .foregroundStyle(answer == index ? CheinColor.primaryText : CheinColor.textPrimary)
                                 .l03Fit()
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                 .padding(.horizontal, CheinSpace.side)
-                                .background(CheinColor.secondaryFill, in: Capsule())
+                                .background(answer == index ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                                .animation(CheinMotion.glass, value: answer)
                         }
+                        .accessibilityAddTraits(answer == index ? .isSelected : [])
                         .buttonStyle(L03L03MapPressStyle())
                     }
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 CheinButton(L03Text.submit.text(lang), enabled: !sending) {
                     sending = true
                     Task {
@@ -608,7 +612,7 @@ struct POIDetailPage: View {
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: L03Measure.tight) {
+        VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
             Text(title)
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -622,12 +626,13 @@ struct POIDetailPage: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: L03Measure.tight) {
                 ForEach(tags, id: \.zh) { tag in
+                    // Prototype `.chip`: 12 pt medium label, 9 × 3 padding, static.
                     Text(tag.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
+                        .font(.chein(.caption, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l03Fit()
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.horizontal, L03Measure.tight + 1)
+                        .padding(.vertical, L03Measure.tight / 2)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
             }
@@ -729,5 +734,12 @@ struct POIDetailPage: View {
         }, commit: {
             removed = nil
         }))
+    }
+}
+
+fileprivate extension View {
+    /// Prototype: the catalog variant (and the state boxes) open with a large title; the shop page starts with its hero photo under an inline bar.
+    @ViewBuilder func l03PoiNav(large: Bool) -> some View {
+        if large { self.l03LargeNav() } else { self.l03InlineNav() }
     }
 }
