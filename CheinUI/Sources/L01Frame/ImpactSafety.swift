@@ -2188,8 +2188,8 @@ struct PrivacyNearbyPage: View {
                 .fontDesign(.serif)
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.s + 2)
+                .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro sits a section gap under the large title
+                .padding(.bottom, CheinRadius.s + 4)
             HStack(spacing: CheinRadius.xs) {
                 fuzzTile(real: true)
                 fuzzTile(real: false)
@@ -2198,13 +2198,13 @@ struct PrivacyNearbyPage: View {
             .animation(reduce ? nil : CheinMotion.pop, value: session.nearbyWho == 0)
             L01Text(CheinCopy(zh: "别人只能看到一个约 200 米的范围，圆心还会随机偏移，看不出你在哪栋楼；位置每 15 分钟才更新一次，看不出你往哪走。", en: "Others only see an area about 200 m across, with its centre randomly shifted, so no one can tell which building you're in. It updates only every 15 minutes, so no one can tell which way you're going."))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .padding(.top, CheinRadius.xs + 2)
             L01ImpactGroupTitle(title: CheinCopy(zh: "谁可以在附近看到我", en: "Who can see me nearby"))
             L01ImpactGroup {
+                // `.sfy-who` radio cells run without hairlines in the prototype
                 ForEach(who.indices, id: \.self) { i in
-                    if i > 0 { L01ImpactDivider(inset: CheinSpace.side + CheinRadius.xs / 4) }
                     whoRow(i)
                 }
             }
@@ -2376,7 +2376,7 @@ struct PrivacyNearbyPage: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(CheinRadius.s)
                 }
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L01Text(real ? CheinCopy(zh: "你的真实位置", en: "Your exact location") : CheinCopy(zh: "别人看到的", en: "What others see"))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -2398,8 +2398,8 @@ struct PrivacyNearbyPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinRadius.s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CheinColor.ground.opacity(0.62)) // `.hide`: rgba(10,10,11,.62) over a 6 px blur
                     .background(.ultraThinMaterial)
-                    .background(CheinColor.ground.opacity(0.4))
                     .transition(.opacity)
                 }
             }
