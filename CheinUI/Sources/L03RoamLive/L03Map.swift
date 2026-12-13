@@ -53,6 +53,8 @@ struct L03Map: View {
     var teams: [L03Team] = []
     var clusters: [L03Cluster] = []
     var viewport = L03Viewport.full
+    /// The POI the walker just reached: its pin pulses until checked in (prototype `.pin.arrive`).
+    var arriving: String? = nil
     var onPin: (L03POI) -> Void = { _ in }
     var onRunner: (L03Runner) -> Void = { _ in }
     var onTeam: (L03Team) -> Void = { _ in }
@@ -85,10 +87,11 @@ struct L03Map: View {
                         Button { onPin(poi) } label: {
                             pinFace(poi)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                .background { if arriving == poi.id { L03ArrivePulse() } }
                         }
                         .buttonStyle(L03L03MapPressStyle())
                         .position(point(poi.x, poi.y, size))
-                        .accessibilityLabel(poi.name.text(lang))
+                        .accessibilityLabel(poi.name.text(lang) + (done.contains(poi.id) ? L03Text.checkedSuffix.text(lang) : ""))
                     }
                 }
                 ForEach(clusters) { cluster in
@@ -938,5 +941,25 @@ struct L03LiveGlass: View {
         .l03GlassIn()
         .accessibilityLabel(label)
         .cheinHaptic(.light, trigger: taps)
+    }
+}
+
+/// Expanding ring under an arrived pin, repeating until the check-in lands.
+struct L03ArrivePulse: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var out = false
+
+    var body: some View {
+        Circle()
+            .stroke(CheinColor.warning, lineWidth: 3)
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .scaleEffect(out ? 1.5 : 0.7)
+            .opacity(out ? 0 : 0.9)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.sheet.repeatForever(autoreverses: false)) { out = true }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

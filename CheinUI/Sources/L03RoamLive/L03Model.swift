@@ -412,6 +412,7 @@ enum L03Text {
     static let next = CheinCopy(zh: "下一站 · ", en: "Next stop · ")
     static let almost = CheinCopy(zh: "快到终点了", en: "Almost at the finish")
     static let checked = CheinCopy(zh: "已打卡", en: "Checked in")
+    static let checkedSuffix = CheinCopy(zh: "，已打卡", en: ", checked in")
     static let arrivedHere = CheinCopy(zh: "你已到达这里", en: "You've arrived here")
     static let stampIn = CheinCopy(zh: "已打卡 · 印章已收进护照", en: "Checked in · Stamp added to your passport")
     static let stampReason = CheinCopy(zh: "印章已收进护照", en: "The stamp is already in your passport")

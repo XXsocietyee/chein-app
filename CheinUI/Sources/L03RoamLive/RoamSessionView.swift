@@ -48,6 +48,9 @@ struct RoamSessionPage: View {
     @State private var savingCard = false
     @State private var livePulse = false
     @State private var shareAcc = 0.0
+    @State private var seal: L03SealRequest?
+    @State private var sealing: String?
+    @State private var dimDot = false
 
     private var shown: String { mode ?? state }
     private static let holds: Set<String> = ["signed-out", "recap", "no-permission"]
@@ -78,6 +81,12 @@ struct RoamSessionPage: View {
         .onChange(of: live.challengeAccepted) { _, _ in syncHold(shown) }
         .task { await loop() }
         .cheinHaptic(.heavy, trigger: stampTaps)
+        .l03SealStage($seal) {
+            if let id = sealing {
+                sealing = nil
+                checkIn(id)
+            }
+        }
     }
 
     private var liveMap: some View {
@@ -91,7 +100,9 @@ struct RoamSessionPage: View {
                 pins: live.layers.pins ? L03Data.livePOIs.map(L03Data.poi) : [],
                 done: live.done,
                 dot: shown == "no-permission" ? nil : dotPoint,
+                dimDot: dimDot,
                 runners: (live.visible && shown != "no-permission") ? L03Data.runners : [],
+                arriving: live.waiting,
                 onPin: { openSheet(.poi($0.id)) },
                 onRunner: { openSheet(.runner($0.id)) }
             )
@@ -544,7 +555,7 @@ struct RoamSessionPage: View {
                     chrome.say(L03Text.laterToast, lang)
                 }
                 .frame(maxWidth: .infinity)
-                CheinButton(L03Text.checkShort.text(lang), haptic: .heavy) { checkIn(id) }
+                L03SealHoldButton(title: L03Text.checkShort.text(lang)) { beginSeal(id) }
                     .frame(maxWidth: .infinity)
             }
         }
@@ -576,7 +587,12 @@ struct RoamSessionPage: View {
                     L03GlassButton(symbol: "shield", label: (sharing ? L03Text.manageA11y : L03Text.safetyA11y).text(lang), lit: sharing) { openSheet(.safety) }
                     L03GlassButton(symbol: "map", label: L03Text.layers.text(lang)) { openSheet(.layers) }
                     L03GlassButton(symbol: "location", label: L03Text.locate.text(lang)) {
+                        dimDot = true
                         chrome.say(L03Text.backHere, lang)
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(220))
+                            dimDot = false
+                        }
                     }
                     L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp")) }
                     Button {
@@ -603,6 +619,10 @@ struct RoamSessionPage: View {
     private var recap: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                L03ReplayBlock(
+                    record: L03ReplayRecord(title: L03ReplayText.title.text(lang), when: L03ReplayText.today.text(lang), km: 3.2, mins: 58, stamps: 3, pct: 13.4, glyph: "游"),
+                    lit: recapLit
+                ) { openSheet(.shareMenu) }
                 ZStack(alignment: .bottom) {
                     L03Map(lit: recapLit, showRoute: true, routeProgress: 1, pins: L03Data.livePOIs.map(L03Data.poi), done: recapDone, viewport: L03Viewport(x: 0.1, y: 0.275, w: 0.8, h: 0.59), onPin: { openSheet(.poi($0.id)) })
                         .frame(height: L03Measure.recapMap)
@@ -648,7 +668,7 @@ struct RoamSessionPage: View {
                 L03SectionTitle(text: L03Text.collected.text(lang), prominent: true)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinSpace.cardGap) {
-                        ForEach(Array(recapDone), id: \.self) { id in
+                        ForEach(Array(recapDone.sorted().enumerated()), id: \.element) { index, id in
                             let poi = L03Data.poi(id)
                             Button { chrome.go(CheinLink.to("poi-detail")) } label: {
                                 VStack(spacing: L03Measure.tight) {
@@ -668,6 +688,7 @@ struct RoamSessionPage: View {
                                 .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side)
                             }
                             .buttonStyle(L03PressStyle())
+                            .l03Settle(stagger: 0.1 * Double(index))
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -832,7 +853,7 @@ struct RoamSessionPage: View {
             if shown == "recap" {
                 L03SpotSheet(poi: L03Data.poi(id), onClose: { closeSheet() }, onLeave: { closeAllSheets() })
             } else {
-                L03SpotSheet(poi: L03Data.poi(id), session: true, arrived: live.arrived.contains(id), checked: live.done.contains(id), meters: L03Data.meters(progress: live.progress, along: L03Data.poi(id).along), onCheckIn: { checkIn(id) }, onClose: { closeSheet() }, onLeave: { closeAllSheets() })
+                L03SpotSheet(poi: L03Data.poi(id), session: true, arrived: live.arrived.contains(id), checked: live.done.contains(id), meters: L03Data.meters(progress: live.progress, along: L03Data.poi(id).along), onCheckIn: { beginSeal(id) }, onClose: { closeSheet() }, onLeave: { closeAllSheets() })
             }
         case .runner(let id):
             runnerSheet(L03Data.runners.first { $0.id == id } ?? L03Data.runners[0])
@@ -1448,6 +1469,19 @@ struct RoamSessionPage: View {
             try? await Task.sleep(for: .milliseconds(400))
             mode = "reward"
         }
+    }
+
+    /// The hold closed: play 落印, then the check-in lands (stamp, toast, reward chooser).
+    private func beginSeal(_ id: String) {
+        guard seal == nil else { return }
+        closeAllSheets()
+        sealing = id
+        seal = L03SealRequest(
+            glyph: "游",
+            title: L03SealText.arriveTitle.text(lang),
+            sub: L03Data.poi(id).name.text(lang),
+            label: L03SealText.label.text(lang)
+        )
     }
 
     private func greet(_ id: String) {

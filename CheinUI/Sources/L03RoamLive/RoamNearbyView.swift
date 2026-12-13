@@ -28,6 +28,9 @@ struct RoamNearbyPage: View {
     @State private var confirm: L03Confirm?
     @State private var zoomPlace = false
     @State private var zoomActivity = false
+    @State private var panelDrag: CGFloat = 0
+    @State private var dragging = false
+    @State private var snapTaps = 0
 
     private var shown: String { mode ?? state }
     private var expanded: Bool { shown == "list" }
@@ -58,7 +61,9 @@ struct RoamNearbyPage: View {
                     }
                     Spacer(minLength: 0)
                     panel
-                        .frame(maxHeight: geo.size.height * (expanded ? 0.62 : 0.40), alignment: .top)
+                        .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
+                        .animation(dragging ? nil : CheinMotion.sheet, value: expanded)
+                        .animation(dragging ? nil : CheinMotion.sheet, value: panelDrag)
                 }
                 navBar
                 sideButtons
@@ -84,6 +89,7 @@ struct RoamNearbyPage: View {
         }
         .l03EdgeBack(enabled: !isRoot)
         .cheinHaptic(.selection, trigger: filter)
+        .cheinHaptic(.light, trigger: snapTaps)
     }
 
     private var navBar: some View {
@@ -143,6 +149,7 @@ struct RoamNearbyPage: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             Button {
+                snapTaps += 1
                 mode = expanded ? "normal" : "list"
             } label: {
                 VStack(spacing: L03Measure.tight) {
@@ -158,6 +165,8 @@ struct RoamNearbyPage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
             .buttonStyle(L03L03MapPressStyle())
+            .simultaneousGesture(panelGesture)
+            .accessibilityHint(expanded ? L03Text.pullDown.text(lang) : L03Text.swipeUp.text(lang))
             ScrollView {
                 panelBody
             }
@@ -167,6 +176,36 @@ struct RoamNearbyPage: View {
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
         .padding(.horizontal, CheinRadius.s)
         .padding(.bottom, CheinSpace.side)
+    }
+
+    /// The dock follows the finger between 40 % and 62 % and snaps by velocity (prototype grabber).
+    private func panelHeight(_ total: CGFloat) -> CGFloat {
+        let base = total * (expanded ? 0.62 : 0.40)
+        let raw = base - panelDrag
+        let low = total * 0.40
+        let high = total * 0.62
+        if raw < low { return low - pow(low - raw, 0.7) }
+        if raw > high { return high + pow(raw - high, 0.7) }
+        return raw
+    }
+
+    private var panelGesture: some Gesture {
+        DragGesture(minimumDistance: L03Measure.tight)
+            .onChanged { value in
+                dragging = true
+                panelDrag = value.translation.height
+            }
+            .onEnded { value in
+                dragging = false
+                let predicted = value.predictedEndTranslation.height
+                let next: String
+                if predicted < -CheinSpace.rowHeight { next = "list" }
+                else if predicted > CheinSpace.rowHeight { next = "normal" }
+                else { next = expanded ? "list" : "normal" }
+                if (next == "list") != expanded { snapTaps += 1 }
+                mode = next
+                panelDrag = 0
+            }
     }
 
     @ViewBuilder private var panelBody: some View {
@@ -179,7 +218,11 @@ struct RoamNearbyPage: View {
             }
         case "error":
             L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.nearbyFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
-                mode = "normal"
+                mode = "loading"
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    mode = "normal"
+                }
             }
         case "denied":
             L03StateBox(symbol: "lock", title: L03Text.cantView.text(lang), actionTitle: L03Text.back.text(lang)) {

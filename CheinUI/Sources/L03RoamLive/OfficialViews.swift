@@ -7,7 +7,7 @@ struct OfficialRoutesPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
-    @State private var snowing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var shown: String { mode ?? state }
 
@@ -17,7 +17,11 @@ struct OfficialRoutesPage: View {
                 L03Skeleton(rows: 3)
             } else if shown == "error" {
                 L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
-                    mode = "normal"
+                    mode = "loading"
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(700))
+                        mode = "normal"
+                    }
                 }
             } else if shown == "empty" {
                 L03StateBox(symbol: "tray", title: L03Text.noRoutes.text(lang))
@@ -91,22 +95,26 @@ struct OfficialRoutesPage: View {
         }
     }
 
+    /// Falling snow over the 圣诞寻树 card: 14 flakes, 4–8 s each, staggered by 0.7 s (prototype .§snow).
     private var snow: some View {
-        GeometryReader { geo in
-            ForEach(0..<14, id: \.self) { index in
-                Circle()
-                    .fill(CheinColor.textPrimary)
-                    .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
-                    .position(
-                        x: geo.size.width * CGFloat((index * 37) % 100) / 100,
-                        y: geo.size.height * CGFloat((index * 17) % 80 + 10) / 100
-                    )
-                    .offset(y: snowing ? geo.size.height : -L03Measure.tight)
-                    .animation(CheinMotion.sheet.repeatForever(autoreverses: true).delay(Double(index) * 0.08), value: snowing)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            GeometryReader { geo in
+                ForEach(0..<14, id: \.self) { index in
+                    let duration = 4.0 + Double(index % 5)
+                    let phase = reduceMotion ? Double((index * 17) % 80 + 10) / 100 : ((t + Double(index) * 0.7) / duration).truncatingRemainder(dividingBy: 1)
+                    Circle()
+                        .fill(CheinColor.textPrimary.opacity(0.85))
+                        .frame(width: L03Measure.tight / 2, height: L03Measure.tight / 2)
+                        .position(
+                            x: geo.size.width * CGFloat((index * 37) % 100) / 100 + CGFloat(sin(phase * .pi * 2)) * L03Measure.tight,
+                            y: -L03Measure.tight + (geo.size.height + L03Measure.tight * 2) * CGFloat(phase)
+                        )
+                }
             }
         }
         .allowsHitTesting(false)
-        .onAppear { snowing = true }
+        .accessibilityHidden(true)
     }
 
     private func viewLabel(_ route: L03Official) -> String {
@@ -151,7 +159,13 @@ struct OfficialRoutePage: View {
             if shown == "loading" {
                 L03Skeleton()
             } else if shown == "error" {
-                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) { mode = "normal" }
+                L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
+                    mode = "loading"
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(700))
+                        mode = "normal"
+                    }
+                }
             } else if shown == "notfound" {
                 L03StateBox(symbol: "tray", title: L03Text.gone.text(lang))
             } else {
