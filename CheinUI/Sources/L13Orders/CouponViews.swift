@@ -340,7 +340,7 @@ struct L13CouponDetailView: View {
                 }
             case "not-started":
                 L13BusyStatus(title: L13Copy.notYet, detail: L13Copy.notYetDetail, symbol: "clock", actionTitle: L13Copy.fetchAgain) {
-                    session.toast(L13Copy.notYet, haptic: .success)
+                    session.toast(L13Copy.notYet, haptic: .warning)
                 }
             case "loading":
                 RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
