@@ -12,7 +12,7 @@ struct JourneyPromoPage: View {
             if state == "normal" {
                 ScrollView { live }
             } else {
-                blockedBody
+                ScrollView { blockedBody }
             }
         }
         .overlay {
@@ -27,7 +27,7 @@ struct JourneyPromoPage: View {
     private var blockedBody: some View {
         switch state {
         case "loading":
-            L05Skeleton(rows: 5)
+            L05InvSkeleton(kind: .list)
         case "signed-out":
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) {
                 l05.open(CheinLink.to("login"))
@@ -65,18 +65,17 @@ struct JourneyPromoPage: View {
                 )
                 L05Cell(title: CheinCopy(zh: "待核算", en: "Awaiting calculation"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
             }
-            L05GroupLabel(title: CheinCopy(zh: "成交", en: "Deal"))
+            L05InvGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
             L05Group {
                 L05Cell(title: CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol"), subtitle: CheinCopy(zh: "来源 5 · 已付 3 · 退款 1", en: "Sources 5 · Paid 3 · Refunded 1"))
                 L05Cell(title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), subtitle: CheinCopy(zh: "来源 2 · 已付 1", en: "Sources 2 · Paid 1"))
             }
-            L05GroupLabel(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
+            L05InvGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
             L05Group {
                 L05Cell(
                     title: CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol"),
                     subtitle: CheinCopy(zh: "12月20日 过期", en: "Expires Dec 20"),
                     value: CheinCopy(zh: "有效", en: "Valid"),
-                    strong: true,
                     chevron: true
                 ) { covers.append(L05Cover(kind: "share", full: false, title: CheinCopy(zh: "分享", en: "Share"))) }
                 L05Cell(
@@ -85,7 +84,7 @@ struct JourneyPromoPage: View {
                     value: CheinCopy(zh: "已过期", en: "Expired")
                 )
             }
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.bottom, CheinSpace.titleToContent)
         }
     }
 }
