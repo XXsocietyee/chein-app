@@ -173,34 +173,159 @@ struct L08OpPill: View {
     }
 }
 
-/// `.state-box` with a busy primary (P.ui.error: 重新加载 spins 900 ms before the page comes back).
+/// `.state-box` (proto.css + the v36 patch): a centred, hairline-bordered card — 56 pt icon disc, 20 pt bold title,
+/// 15 pt grey detail and an auto-width 44 pt pill. P.ui.error's 重新加载 spins 900 ms before the page comes back.
 struct L08OpStateBox: View {
     let symbol: String
     let title: CheinCopy
     var detail: CheinCopy?
     var primary: CheinCopy?
+    /// `btn secondary` instead of `btn primary` (e.g. 入会申请 empty 返回).
+    var secondaryStyle: Bool = false
+    /// zz-club3 club-transfer `done` draws the bare check icon without the `.ico` disc.
+    var bare: Bool = false
     var busy: Bool = false
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .center, spacing: CheinRadius.s + 2) {
+            icon
+            L08Text(copy: title, style: .title3, weight: .bold)
+                .multilineTextAlignment(.center)
+            if let detail {
+                L08Text(copy: detail, style: .subhead, color: CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let primary, let action {
+                L08OpPill(title: primary, kind: secondaryStyle ? .secondary : .primary, compact: true, busy: busy, haptic: secondaryStyle ? .light : .medium, action: action)
+                    .padding(.top, CheinRadius.xs + 2)
+            }
+        }
+        .padding(.vertical, CheinSpace.sectionTop + 2)
+        .padding(.horizontal, CheinRadius.card)
+        .frame(maxWidth: .infinity)
+        .overlay(
+            CheinRadius.continuous(CheinRadius.card)
+                .strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5)
+        )
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.l)
+        .accessibilityElement(children: .contain)
+        .l08OpRise()
+    }
+
+    @ViewBuilder private var icon: some View {
+        if bare {
             Image(systemName: symbol)
                 .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.surface, in: Circle())
-            L08Text(copy: title, style: .title2, weight: .bold)
-            if let detail {
-                L08Text(copy: detail, style: .body, color: CheinColor.textSecondary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: symbol)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// `A.inlineErr`: a red-tinted alert row (warn icon, bold title, detail) with an optional retry capsule.
+struct L08OpInlineErr: View {
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var action: CheinCopy?
+    var busy: Bool = false
+    var onAction: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CheinRadius.xs + 2) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.destructive)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                L08Text(copy: title, style: .footnote, weight: .bold, color: CheinColor.destructive)
+                if let detail {
+                    L08Text(copy: detail, style: .footnote, color: CheinColor.destructive.opacity(0.85))
+                }
             }
-            if let primary, let action {
-                L08OpPill(title: primary, kind: .primary, busy: busy, action: action)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let action, let onAction {
+                L08OpMini(title: action, tone: .red, busy: busy, action: onAction)
+                    .padding(.vertical, -CheinRadius.s)
             }
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinRadius.s + 2)
+        .padding(.vertical, CheinRadius.s)
+        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
         .l08OpRise()
     }
+}
+
+/// `.btn.danger`: a red-tinted full-width pill with red ink (not a solid red slab); warning haptic on tap.
+struct L08OpDangerPill: View {
+    @Environment(\.cheinLang) private var lang
+    let title: CheinCopy
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.destructive)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.destructive.opacity(0.16), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(L08OpPressStyle(scale: 0.97))
+        .cheinHaptic(.warning, trigger: taps)
+    }
+}
+
+/// `.cta` / `.clubs-a-bottom`: a sticky bottom bar fading from transparent into the ground at 40 %.
+struct L08OpBottomBar<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: CheinRadius.xs) {
+            content()
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.l - CheinRadius.xs - 2)
+        .padding(.bottom, CheinRadius.xs)
+        .background(
+            LinearGradient(
+                stops: [
+                    Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0),
+                    Gradient.Stop(color: CheinColor.ground, location: 0.4)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        )
+    }
+}
+
+/// The prototype's push params for the owner tools. A caller sets these right before `session.open(...)`;
+/// the page reads them once when it is created and clears them on appear.
+enum L08OpLaunch {
+    /// club-roles `params.member` (club-members › 权限): the zh name preselected under 选择成员.
+    static var member: String = ""
+    /// club-notify `params.activityId` (场次工具 › 通知本场成员): session notice mode.
+    static var activity: Bool = false
+    /// club-group-code `params.name` (活动 card › 出示团码): the session the code is for.
+    static var codeName: CheinCopy?
 }
 
 /// `ui.skeleton('list')`: five rows of a thumbnail block plus two text bars, pulsing.

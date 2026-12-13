@@ -19,7 +19,7 @@ struct ClubRolesPage: View {
     let state: String
     @State private var phase: String
     @State private var reloading = false
-    @State private var memberID = ""
+    @State private var memberID: String
     @State private var role = ""
     @State private var phoneVisible = false
     @State private var assigned: [L08OpAssigned]
@@ -35,6 +35,10 @@ struct ClubRolesPage: View {
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
+        // `params.member` from club-members › 权限 preselects 选择成员.
+        let pre = L08OpLaunch.member
+        let preID = L08Data.people.first { $0.name.zh == pre && $0.role != "owner" }?.id ?? ""
+        _memberID = State(initialValue: preID)
         if state == "event-scope" {
             _assigned = State(initialValue: [
                 L08OpAssigned(name: CheinCopy(zh: "Kiki", en: "Kiki"), role: CheinCopy(zh: "活动领队", en: "Event leader"))
@@ -55,12 +59,14 @@ struct ClubRolesPage: View {
     var body: some View {
         L08Scaffold(title: CheinCopy(zh: "角色与权限", en: "Roles and permissions"), forceBack: true) {
             if eventScope {
-                L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .footnote, color: CheinColor.textSecondary)
+                L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinRadius.s)
             }
             content
         }
         .animation(CheinMotion.push, value: phase)
+        .onAppear { L08OpLaunch.member = "" }
         .onDisappear { token = UUID() }
         .l08EdgeBack()
         .l08Pop($pop)
@@ -120,7 +126,7 @@ struct ClubRolesPage: View {
             HStack(spacing: CheinRadius.s) {
                 L08OpAvatar(name: CheinCopy(zh: "阿柚", en: "Ayou"))
                 VStack(alignment: .leading, spacing: 0) {
-                    L08Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .semibold)
+                    L08Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .medium)
                     L08Text(copy: L08Strings.host, style: .footnote, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
@@ -173,7 +179,7 @@ struct ClubRolesPage: View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             L08OpAvatar(name: item.name)
             VStack(alignment: .leading, spacing: 0) {
-                L08Text(copy: item.name, style: .body, weight: .semibold)
+                L08Text(copy: item.name, style: .body, weight: .medium)
                 L08Text(copy: item.role, style: .footnote, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -294,7 +300,7 @@ struct ClubRolesPage: View {
                                 HStack(spacing: CheinRadius.s) {
                                     L08OpAvatar(name: person.name)
                                     VStack(alignment: .leading, spacing: 0) {
-                                        L08Text(copy: person.name, style: .body, weight: .semibold)
+                                        L08Text(copy: person.name, style: .body, weight: .medium)
                                         L08Text(copy: person.joined, style: .footnote, color: CheinColor.textSecondary)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -331,7 +337,7 @@ struct ClubRolesPage: View {
                             } label: {
                                 HStack(alignment: .center, spacing: CheinRadius.s) {
                                     VStack(alignment: .leading, spacing: 0) {
-                                        L08Text(copy: item.1, style: .body, weight: .semibold)
+                                        L08Text(copy: item.1, style: .body, weight: .medium)
                                         L08Text(copy: item.2, style: .footnote, color: CheinColor.textSecondary)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
