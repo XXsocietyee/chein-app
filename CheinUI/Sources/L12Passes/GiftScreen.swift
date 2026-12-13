@@ -19,7 +19,7 @@ struct MarketGiftScreen: View {
         self.showsBack = showsBack
         self.mode = mode
         _live = State(initialValue: state)
-        _popped = State(initialValue: state == "claimed")
+        _popped = State(initialValue: false)
     }
 
     private var codeMode: Bool {
@@ -34,16 +34,22 @@ struct MarketGiftScreen: View {
     private var claimed: Bool { live == "claimed" }
 
     var body: some View {
-        L12Nav(title: (codeMode ? L12Copy.redeemCode : L12Copy.claimGift).text(lang), showsBack: showsBack) {
-            ZStack {
-                L12Wash()
+        L12Nav(title: "", showsBack: showsBack) {
+            Group {
                 if live == "missing-param" {
-                    L12Status(symbol: "exclamationmark.triangle", title: L12Copy.linkDead.text(lang), actionTitle: L12Copy.back.text(lang)) {
-                        session.back()
+                    VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
+                        giftTitle
+                            .padding(.horizontal, CheinSpace.side)
+                        L12Status(symbol: "exclamationmark.triangle", title: L12Copy.linkDead.text(lang), actionTitle: L12Copy.back.text(lang)) {
+                            session.back()
+                        }
+                        Spacer(minLength: L12Metric.none)
                     }
+                    .padding(.top, L12Metric.tight)
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                        VStack(alignment: .leading, spacing: CheinSpace.titleToContent + CheinSpace.side) {
+                            giftTitle
                             VStack(spacing: CheinSpace.side) {
                                 mark
                                 Text(headline)
@@ -63,11 +69,15 @@ struct MarketGiftScreen: View {
                             actions
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinSpace.sectionTop)
+                        .padding(.top, L12Metric.tight)
                         .padding(.bottom, CheinSpace.sectionTop)
                     }
                 }
             }
+        }
+        .onAppear {
+            guard claimed else { return }
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { popped = true }
         }
         .onChange(of: live) { _, newValue in
             guard newValue == "claimed" else { return }
@@ -76,6 +86,11 @@ struct MarketGiftScreen: View {
                 popped = true
             }
         }
+        .l12EdgeBack(enabled: showsBack) { session.back() }
+    }
+
+    private var giftTitle: some View {
+        L12LargeTitle(text: (codeMode ? L12Copy.redeemCode : L12Copy.claimGift).text(lang))
     }
 
     private var headline: String {
@@ -105,13 +120,13 @@ struct MarketGiftScreen: View {
                     .scaleEffect(glow ? 1.18 : 1)
                     .onAppear {
                         guard !reduceMotion else { return }
-                        withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                        withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
                             glow = true
                         }
                     }
             }
             Image(systemName: claimed ? "checkmark" : "gift")
-                .font(.system(size: CheinSpace.fieldHeight - L12Metric.hair, weight: .regular))
+                .font(.chein(.largeTitle))
                 .foregroundStyle(markInk)
                 .frame(width: L12PassMetric.gift, height: L12PassMetric.gift)
                 .background(markFill, in: Circle())
@@ -148,9 +163,9 @@ struct MarketGiftScreen: View {
             } else if claimed {
                 CheinButton(codeMode ? L12Copy.play.text(lang) : L12Copy.view.text(lang)) {
                     if codeMode {
-                        session.open("market-library")
+                        session.open(CheinLink.to("market-library"))
                     } else {
-                        session.open("market-pass-order", params: ["no": "gift"])
+                        session.open(CheinLink.to("market-pass-order"), params: ["no": "gift"])
                     }
                 }
             } else if codeMode {
@@ -158,7 +173,7 @@ struct MarketGiftScreen: View {
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
-                    .tracking(1)
+                    .tracking(2)
                     .frame(minHeight: CheinSpace.fieldHeight)
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
