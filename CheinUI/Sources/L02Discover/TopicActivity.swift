@@ -40,7 +40,7 @@ struct L02TopicList: View {
             trailing: {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     L02TAGlassButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
-                    L02TAGlassButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open(CheinLink.to("search-map")) }
+                    L02TAGlassButton(system: "map.fill", label: CheinCopy(zh: "地图", en: "Map")) { session.open(CheinLink.to("search-map")) }
                 }
             },
             content: {
@@ -64,7 +64,7 @@ struct L02TopicList: View {
             Text("EDITOR'S PICKS · \(session.city.short(lang))")
                 .font(.chein(.subhead, weight: .bold).width(.condensed))
                 .tracking(0.3)
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                 .l02Wrap()
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, L02TALayout.subtitleGap)
