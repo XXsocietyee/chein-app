@@ -99,7 +99,7 @@ struct L17MyProjects: View {
                             // projects.js topicTplCard: push topic-template-detail { id: t.id }; an id the
                             // shelf does not know (tt1, tt-pj…) opens the default theme, like findTopicAny.
                             L17TplHandoff.themeID = item.id
-                            session.go("topic-template-detail")
+                            session.go("topic-template-detail", params: ["id": item.id])
                         }) {
                             topicTemplateCard(item)
                         }

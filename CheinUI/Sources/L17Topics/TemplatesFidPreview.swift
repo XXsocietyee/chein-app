@@ -164,7 +164,7 @@ struct L17TopicPreview: View {
             HStack(spacing: L17Metric.stack - 2) {
                 CheinButton(L17Copy("查看详情", "View details").text(lang), kind: .secondary) {
                     L17TplHandoff.themeID = theme.id
-                    session.go("topic-template-detail")
+                    session.go("topic-template-detail", params: ["id": theme.id])
                 }
                 L17TplBusyButton(title: L17Copy("用这个模板", "Use this template")) {
                     L17TplHandoff.themeID = theme.id

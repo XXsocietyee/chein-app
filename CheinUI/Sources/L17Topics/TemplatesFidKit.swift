@@ -15,8 +15,15 @@ enum L17TplHandoff {
     static var viewerPicture: String?
 
     static func theme() -> L17Theme {
-        if let id = themeID, L17Data.themes.contains(where: { $0.id == id }) {
-            return L17Data.theme(id)
+        theme(nil)
+    }
+
+    /// proto `findTopicAny(params.id)`: the pushed id first, then the handoff, else the default theme.
+    static func theme(_ pushed: String?) -> L17Theme {
+        for candidate in [pushed, themeID] {
+            if let id = candidate, L17Data.themes.contains(where: { $0.id == id }) {
+                return L17Data.theme(id)
+            }
         }
         return L17Data.previewTheme
     }
