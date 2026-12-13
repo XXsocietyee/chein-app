@@ -243,6 +243,7 @@ struct L13OrderCard: View {
                         Text(order.title.text(lang))
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                         Label(order.when.text(lang), systemImage: "clock")
                             .font(.chein(.caption))

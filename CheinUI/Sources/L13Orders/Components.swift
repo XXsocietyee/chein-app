@@ -620,7 +620,7 @@ struct L13Rise: ViewModifier {
     }
 
     private func play() {
-        let delay = Double(min(index, 8)) * 0.04
+        let delay = Double(min(index, 9)) * 0.04
         withAnimation((reduceMotion ? CheinMotion.glass : CheinMotion.pop).delay(reduceMotion ? 0 : delay)) {
             shown = true
         }

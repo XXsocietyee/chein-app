@@ -246,16 +246,29 @@ struct L13OrderDetailView: View {
             section(L13Copy.merchantMessages) {
                 Button(action: session.toggleConsent) {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        Image(systemName: session.consent == .idle ? "square" : "checkmark.square.fill")
-                            .font(.chein(.title3))
-                            .foregroundStyle(session.consent == .idle ? CheinColor.textTertiary : CheinColor.success)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        let on = session.consent != .idle
+                        ZStack {
+                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                .fill(on ? CheinColor.success : Color.clear)
+                            RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                .strokeBorder(on ? CheinColor.success : CheinColor.textTertiary, lineWidth: 1.5)
+                            if on {
+                                Image(systemName: "checkmark")
+                                    .font(.chein(.footnote, weight: .bold))
+                                    .foregroundStyle(CheinColor.primaryText)
+                                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+                            }
+                        }
+                        .frame(width: 22, height: 22)
+                        .animation(CheinMotion.pop, value: on)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         L13Text(copy: L13Copy.merchantOptIn(order.org.text(lang)), style: .subhead, color: CheinColor.textSecondary)
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(session.consent == .saved ? .isSelected : [])
                 if session.consent == .saving {
                     L13Text(copy: L13Copy.saving, style: .footnote, color: CheinColor.textSecondary)
                         .padding(.horizontal, CheinSpace.side)
@@ -671,20 +684,32 @@ struct L13Timeline: View {
 
 private struct L13TimelineDot: View {
     let phase: L13TimelineStep.Phase
-    @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathe = false
 
+    /// `.st.current .dot`: a 4 pt orange halo at 22 % that breathes out to 7 pt and fades (`ticketing-b-pulse`, 1.6 s).
     var body: some View {
         Circle()
             .fill(color)
             .frame(width: CheinRadius.s, height: CheinRadius.s)
-            .opacity(phase == .current && dim ? 0.45 : 1)
-            .padding(.top, CheinRadius.xs)
-            .onAppear {
-                guard phase == .current else { return }
-                withAnimation(CheinMotion.pop.repeatForever(autoreverses: true)) {
-                    dim = true
+            .background {
+                if phase == .current {
+                    Circle()
+                        .fill(CheinColor.warning.opacity(breathe ? 0 : 0.22))
+                        .frame(
+                            width: CheinRadius.s + (breathe ? 14 : CheinRadius.xs),
+                            height: CheinRadius.s + (breathe ? 14 : CheinRadius.xs)
+                        )
                 }
             }
+            .padding(.top, CheinRadius.xs / 2)
+            .onAppear {
+                guard phase == .current, !reduceMotion else { return }
+                withAnimation(CheinMotion.sheet.speed(0.4).repeatForever(autoreverses: true)) {
+                    breathe = true
+                }
+            }
+            .accessibilityHidden(true)
     }
 
     private var color: Color {
