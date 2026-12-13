@@ -27,17 +27,19 @@ struct MarketingScreen: View {
             ScrollView {
                 AccountLargeTitle(
                     title: C("营销消息与优惠券", "Marketing messages and coupons"),
-                    subtitle: C("按商家选择是否接收活动消息与优惠券", "Choose per merchant whether to receive event messages and coupons")
+                    subtitle: C("按商家选择是否接收活动消息与优惠券", "Choose per merchant whether to receive event messages and coupons"),
+                    style: .title1
                 )
                 content
             }
         }
         .task(id: retrying) {
             guard retrying else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard retrying else { return }
             retrying = false
-            phase = "normal"
+            withAnimation(CheinMotion.pop) { phase = "normal" }
+            hub.pulse(.success)
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
@@ -82,7 +84,7 @@ struct MarketingScreen: View {
             if phase == "failed" {
                 LaneBanner(tone: .failure, text: C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored"))
             }
-            ForEach(merchants, id: \.id) { merchant in
+            ForEach(Array(merchants.enumerated()), id: \.element.id) { index, merchant in
                 HStack(spacing: AccountMetrics.tight) {
                     Text(merchant.mark)
                         .font(.chein(.footnote, weight: .bold))
@@ -97,7 +99,7 @@ struct MarketingScreen: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.sectionTop)
-                AccountGroup {
+                AccountGroup(rise: index) {
                     toggle(
                         C("站内活动消息", "In-app event messages"),
                         key: "\(merchant.id)-event",
@@ -122,31 +124,19 @@ struct MarketingScreen: View {
             get: { hub.marketing[key] ?? false },
             set: { hub.marketing[key] = $0 }
         )
-        let onText = merchantReceipt(name.zh, coupon: coupon, on: true)
-        let offText = merchantReceipt(name.zh, coupon: coupon, on: false)
+        let onText = merchantReceipt(name, coupon: coupon, on: true)
+        let offText = merchantReceipt(name, coupon: coupon, on: false)
         return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText)
     }
 }
 
-private func merchantReceipt(_ name: String, coupon: Bool, on: Bool) -> CheinCopy {
-    switch (name, coupon, on) {
-    case ("外滩老码头咖啡", false, true): return C("已接收 外滩老码头咖啡 的活动消息", "Received Bund Old Dock Coffee ’s event messages")
-    case ("外滩老码头咖啡", false, false): return C("不再接收 外滩老码头咖啡 的活动消息", "Stop receiving Bund Old Dock Coffee ’s event messages")
-    case ("外滩老码头咖啡", true, true): return C("已接收 外滩老码头咖啡 的优惠券", "Received Bund Old Dock Coffee ’s coupons")
-    case ("外滩老码头咖啡", true, false): return C("不再接收 外滩老码头咖啡 的优惠券", "Stop receiving Bund Old Dock Coffee ’s coupons")
-    case ("寻味弄堂小馆", false, true): return C("已接收 寻味弄堂小馆 的活动消息", "Received Taste Seeker Alley Diner ’s event messages")
-    case ("寻味弄堂小馆", false, false): return C("不再接收 寻味弄堂小馆 的活动消息", "Stop receiving Taste Seeker Alley Diner ’s event messages")
-    case ("寻味弄堂小馆", true, true): return C("已接收 寻味弄堂小馆 的优惠券", "Received Taste Seeker Alley Diner ’s coupons")
-    case ("寻味弄堂小馆", true, false): return C("不再接收 寻味弄堂小馆 的优惠券", "Stop receiving Taste Seeker Alley Diner ’s coupons")
-    case ("苏州河胶片冲印", false, true): return C("已接收 苏州河胶片冲印 的活动消息", "Received Suzhou Creek film lab ’s event messages")
-    case ("苏州河胶片冲印", false, false): return C("不再接收 苏州河胶片冲印 的活动消息", "Stop receiving Suzhou Creek film lab ’s event messages")
-    case ("苏州河胶片冲印", true, true): return C("已接收 苏州河胶片冲印 的优惠券", "Received Suzhou Creek film lab ’s coupons")
-    case ("苏州河胶片冲印", true, false): return C("不再接收 苏州河胶片冲印 的优惠券", "Stop receiving Suzhou Creek film lab ’s coupons")
-    default:
-        return on
-            ? C("已接收 \(name) 的\(coupon ? "优惠券" : "活动消息")", "Received \(name) ’s \(coupon ? "coupons" : "event messages")")
-            : C("不再接收 \(name) 的\(coupon ? "优惠券" : "活动消息")", "Stop receiving \(name) ’s \(coupon ? "coupons" : "event messages")")
-    }
+/// Toast after a merchant switch flips. zh is the prototype's 已接收 / 不再接收 line; en is written as English.
+private func merchantReceipt(_ name: CheinCopy, coupon: Bool, on: Bool) -> CheinCopy {
+    let zhKind = coupon ? "优惠券" : "活动消息"
+    let enKind = coupon ? "coupons" : "event messages"
+    return on
+        ? C("已接收 \(name.zh) 的\(zhKind)", "You'll get \(enKind) from \(name.en)")
+        : C("不再接收 \(name.zh) 的\(zhKind)", "You'll no longer get \(enKind) from \(name.en)")
 }
 
 private struct LaneBanner: View {

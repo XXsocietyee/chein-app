@@ -21,7 +21,7 @@ struct SettingsScreen: View {
                 if phase == "offline" {
                     LaneBanner(tone: .failure, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"))
                 }
-                AccountGroup {
+                AccountGroup(rise: 0) {
                     firstRow
                     identity
                     AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "location.north", action: howto)
@@ -30,7 +30,7 @@ struct SettingsScreen: View {
                     AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2", action: { hub.go(CheinLink.to("address-list")) })
                 }
                 AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"))
-                AccountGroup {
+                AccountGroup(rise: 1) {
                     AccountRow(title: C("隐私与定位", "Privacy & location"), systemImage: "lock", action: { hub.go(CheinLink.to("privacy")) })
                     AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: {
                         hub.pulse(.light)
@@ -43,7 +43,7 @@ struct SettingsScreen: View {
                     })
                 }
                 AccountSectionTitle(title: C("通知", "Notifications"))
-                AccountGroup {
+                AccountGroup(rise: 2) {
                     AccountToggleRow(title: C("活动提醒", "Event reminders"), subtitle: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"))
                     AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"))
                     AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"))
@@ -52,26 +52,26 @@ struct SettingsScreen: View {
                 }
                 AccountFoot(text: C("系统通知权限可在 iPhone 设置中修改", "System permission is managed in iPhone Settings"))
                 AccountSectionTitle(title: C("通用", "General"))
-                AccountGroup {
-                    AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "Simplified Chinese"), systemImage: "globe", action: language)
+                AccountGroup(rise: 3) {
+                    AccountRow(title: C("语言", "Language"), value: hub.lang == .en ? C("English", "English") : C("简体中文", "简体中文"), systemImage: "globe", action: language)
                     AccountRow(title: C("外观", "Appearance"), value: C("深色", "Dark"), systemImage: "moon", action: {
                         hub.say(C("城瘾玩家端仅提供深色外观", "The player app is dark-only"), haptic: .light)
                     })
                     AccountRow(title: C("清除缓存", "Clear cache"), value: hub.cacheCleared ? C("0 KB", "0 KB") : C("23.4 MB", "23.4 MB"), systemImage: "trash", action: clearCache)
                 }
-                AccountGroup {
+                AccountGroup(rise: 4) {
                     AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
                     AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north", action: { hub.go(CheinLink.to("onb-hero")) })
                 }
                 .padding(.top, CheinSpace.cardGap)
                 AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"))
-                AccountGroup {
+                AccountGroup(rise: 5) {
                     AccountRow(title: C("投诉建议", "Feedback"), systemImage: "megaphone", action: { hub.go(CheinLink.to("complaint")) })
                     AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield", action: { hub.go(CheinLink.to("appeal")) })
                     AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle", action: { hub.go(CheinLink.to("report-list")) })
                     AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text", action: { hub.go(CheinLink.to("invoice-list")) })
                 }
-                AccountGroup {
+                AccountGroup(rise: 6) {
                     AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
                     AccountRow(title: C("账号注销", "Delete account"), systemImage: "person.crop.circle.badge.xmark", action: { hub.go(CheinLink.to("deregister")) })
                     AccountRow(title: C("关于", "About"), systemImage: "info.circle", action: { hub.go(CheinLink.to("about")) })
@@ -105,9 +105,10 @@ struct SettingsScreen: View {
         }
         .task(id: refreshingPermission) {
             guard refreshingPermission else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            // proto data-busy: 900 ms spinner, success haptic, then the busy-then state + toast.
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard refreshingPermission else { return }
-            phase = "normal"
+            withAnimation(CheinMotion.pop) { phase = "normal" }
             refreshingPermission = false
             hub.say(C("已刷新", "Refreshed"))
         }
@@ -154,12 +155,12 @@ struct SettingsScreen: View {
     private func language() {
         hub.pulse(.light)
         deck.menu(C("选择语言", "Choose language"), [
-            LaneItem(title: C("简体中文", "Simplified Chinese")) {
-                hub.lang = .zh
-                hub.say(C("已切换为简体中文", "Switched to Simplified Chinese"))
+            LaneItem(title: C("简体中文", "简体中文")) {
+                withAnimation(CheinMotion.glass) { hub.lang = .zh }
+                hub.say(C("已切换为简体中文", "已切换为简体中文"))
             },
             LaneItem(title: C("English", "English")) {
-                hub.lang = .en
+                withAnimation(CheinMotion.glass) { hub.lang = .en }
                 hub.say(C("Language set to English", "Language set to English"))
             }
         ])
@@ -171,7 +172,7 @@ struct SettingsScreen: View {
             message: C("会清除已下载的图片和地图，不影响账号数据", "Downloaded images and maps will be removed"),
             confirm: C("清除", "Clear")
         ) {
-            hub.cacheCleared = true
+            withAnimation(CheinMotion.pop) { hub.cacheCleared = true }
             hub.say(C("已清除 23.4 MB", "Cleared 23.4 MB"))
         }
     }
@@ -276,7 +277,7 @@ private struct AIHistorySheet: View {
                             confirm: C("清空", "Clear"),
                             destructive: true
                         ) {
-                            hub.aiCleared = true
+                            withAnimation(CheinMotion.pop) { hub.aiCleared = true }
                             hub.say(C("已清空", "Cleared"))
                         }
                     } label: {

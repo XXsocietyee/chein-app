@@ -21,13 +21,7 @@ struct LegalScreen: View {
                 legalSkeleton
             } else if state == "normal" || state == "deregister" {
                 ScrollView {
-                    Text(hub.text(document.title))
-                        .font(.chein(.title1, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.titleToContent)
+                    AccountLargeTitle(title: document.title, style: .title1)
                     Text(hub.text(document.intro))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -35,6 +29,7 @@ struct LegalScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                     ForEach(document.sections.indices, id: \.self) { index in
                         section(document.sections[index], index: index)
+                            .accountRise(index)
                     }
                     Text(hub.text(document.meta))
                         .font(.chein(.caption))
@@ -53,7 +48,9 @@ struct LegalScreen: View {
         let open = !closed.contains(index)
         return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             Button {
-                if open { closed.insert(index) } else { closed.remove(index) }
+                withAnimation(CheinMotion.sheet) {
+                    if open { closed.insert(index) } else { closed.remove(index) }
+                }
                 hub.pulse(.selection)
             } label: {
                 HStack(alignment: .center, spacing: AccountMetrics.tight) {
@@ -72,11 +69,14 @@ struct LegalScreen: View {
             }
             .buttonStyle(AccountPressStyle())
             .accessibilityLabel(Text(hub.text(section.heading)))
+            .accessibilityValue(Text(hub.text(open ? C("已展开", "Expanded") : C("已收起", "Collapsed"))))
             if open {
                 bodyText(section.body)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        .clipped()
     }
 
     private func bodyText(_ copy: CheinCopy) -> some View {

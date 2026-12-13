@@ -56,6 +56,7 @@ struct AboutScreen: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, CheinSpace.sectionTop)
+                .accountRise(0)
                 if phase == "update" {
                     ZStack(alignment: .trailing) {
                         LaneBanner(
@@ -73,8 +74,9 @@ struct AboutScreen: View {
                         }
                     }
                     .padding(.bottom, CheinSpace.side)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                AccountGroup {
+                AccountGroup(rise: 1) {
                     AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
                     AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text", action: privacy)
                     AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", action: contact)
@@ -138,23 +140,24 @@ struct AboutScreen: View {
                 }
                 .padding(CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
+                .accountRise(2)
                 }
             }
         }
         .task(id: updating) {
             guard updating else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard updating else { return }
             updating = false
-            phase = "normal"
+            withAnimation(CheinMotion.pop) { phase = "normal" }
             hub.say(C("已更新到最新版本", "Updated to the latest version"))
         }
         .task(id: checking) {
             guard checking else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard checking else { return }
             checking = false
-            hub.say(C("已是最新版本", "Up to date"), haptic: .light)
+            hub.say(C("已是最新版本", "Up to date"))
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
