@@ -141,7 +141,7 @@ struct L19SheetHost: View {
             tool(L19Copy.clues.text(lang), L19Copy.cluesDetail.text(lang)) { model.sheet = .clues }
             tool(L19Copy.rewards.text(lang), L19Copy.bagAndTasks.text(lang)) { model.sheet = .bag }
             tool(L19Copy.roundTime.text(lang), lang == .en ? "0:42 · \(model.points) \(L19Copy.pointsWord.en)" : "0:42 · \(model.points) \(L19Copy.pointsWord.zh)") {
-                model.go("orient-score", outcome: CheinCopy(zh: "成绩在这里", en: "The result is here"))
+                model.go("orient-score")
             }
             tool(L19Copy.scanArrive.text(lang), L19Copy.scanOnSite.text(lang)) { model.scanArrive() }
             toggleRow(L19Copy.footprints.text(lang), L19Copy.footprintsDetail.text(lang), model.footprints) { model.toggleFootprints() }
@@ -150,7 +150,7 @@ struct L19SheetHost: View {
             toggleRow(L19Copy.narration.text(lang), L19Copy.narrationDetail.text(lang), model.narration) { model.toggleNarration() }
             toggleRow(L19Copy.motion.text(lang), L19Copy.motionDetail.text(lang), model.motionOn) { model.toggleMotion() }
             tool(L19Copy.lookRow.text(lang), "\(L19LookTable.familyName(model.look.family).text(lang)) · \(L19LookTable.name(family: model.look.family, palette: model.look.palette).text(lang))") {
-                model.go("theme-editor", outcome: CheinCopy(zh: "去改外观", en: "Opening the look"))
+                model.go("theme-editor")
             }
         }
     }
@@ -461,7 +461,7 @@ struct L19SheetHost: View {
     private var freeMenu: some View {
         VStack(spacing: CheinSpace.side) {
             CheinButton(L19Copy.myPerks.text(lang), kind: .secondary) {
-                model.go("free-explore", outcome: CheinCopy(zh: "已打开自由探索权益", en: "Opened Free Explore perks"))
+                model.go("free-explore")
             }
             CheinButton(L19Copy.entryCode.text(lang), kind: .secondary) { model.sheet = .qr }
             CheinButton(L19Copy.journal.text(lang), kind: .secondary) {
@@ -534,7 +534,7 @@ struct L19SheetHost: View {
                 L19Text(text: meta, style: .footnote, color: CheinColor.textSecondary)
             }
             CheinButton(L19Copy.sayHello.text(lang), kind: .secondary) {
-                model.go("im-chat", outcome: CheinCopy(zh: "去和\(name)打招呼", en: "Saying hello to \(name)"))
+                model.go("im-chat")
             }
         }
     }

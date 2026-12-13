@@ -14,15 +14,15 @@ struct L19PlaySession: View {
                 L19Mask(message: L19Copy.linkExpired.text(lang), primary: L19Copy.backToEvent.text(lang), primaryAction: { model.back() }, back: { model.back() })
             case "need-pass":
                 L19Mask(message: L19Copy.needPass.text(lang), primary: L19Copy.getPass.text(lang), primaryAction: {
-                    model.go("topic-pricing", outcome: CheinCopy(zh: "去看自玩通行证", en: "Opening the solo pass"))
+                    model.go("topic-pricing")
                 }, back: { model.back() })
             case "signed-out":
                 L19Mask(message: L19Copy.signedOut.text(lang), primary: L19Copy.signIn.text(lang), primaryAction: {
-                    model.go("login", outcome: CheinCopy(zh: "去重新登录", en: "Opening sign-in"))
+                    model.go("login")
                 }, back: { model.back() })
             case "signup":
                 L19Mask(message: L19Copy.notSignedUp.text(lang), primary: L19Copy.goSignUp.text(lang), primaryAction: {
-                    model.go("activity-detail", outcome: CheinCopy(zh: "去报名这个场次", en: "Opening sign-up for this session"))
+                    model.go("activity-detail")
                 }, back: { model.back() })
             case "empty":
                 L19Mask(message: L19Copy.routeSettingUp.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
@@ -684,17 +684,17 @@ struct L19PlaySession: View {
                     model.report(CheinCopy(zh: "手记翻开了", en: "The notes are open"))
                 }
                 finishLink(L19Copy.thisScore.text(lang), detail: L19Copy.rankThird.text(lang)) {
-                    model.go("orient-score", outcome: CheinCopy(zh: "成绩在这里", en: "The result is here"))
+                    model.go("orient-score")
                 }
                 finishLink(L19Copy.myHistory.text(lang)) {
-                    model.go("order-list", outcome: CheinCopy(zh: "游玩记录在这里", en: "Play history is here"))
+                    model.go("order-list")
                 }
                 finishLink(L19Copy.playAgain.text(lang)) {
                     model.ask(.replay, title: L19Copy.playAgainTitle, message: L19Copy.playAgainMessage, confirm: L19Copy.startNew, cancel: L19Copy.cancel)
                 }
                 L19SectionTitle(text: L19Copy.nearbyNext.text(lang))
                 Button {
-                    model.go("topic-detail", outcome: CheinCopy(zh: "去看七封信", en: "Opening Seven Letters"))
+                    model.go("topic-detail", params: ["id": "t2"])
                 } label: {
                     L19Card {
                         HStack(alignment: .top, spacing: CheinSpace.side) {
@@ -722,7 +722,7 @@ struct L19PlaySession: View {
                     CheinButton(L19Copy.continueWalk.text(lang)) { model.back() }
                 } else {
                     CheinButton(L19Copy.viewScore.text(lang), haptic: .success) {
-                        model.go("orient-score", outcome: CheinCopy(zh: "成绩在这里", en: "The result is here"))
+                        model.go("orient-score")
                     }
                     Button { model.back() } label: {
                         Text(L19Copy.continueWalk.text(lang))
@@ -877,7 +877,7 @@ struct L19PlaySession: View {
             if shop.status == "locked" {
                 model.ask(.scanLocked, title: L19Copy.unknownRoad, message: L19Copy.unknownRoadMessage, confirm: L19Copy.scanUnlock, cancel: CheinCopy(zh: "", en: ""))
             } else {
-                model.go("play-merchant", outcome: CheinCopy(zh: "已打开\(shop.name.zh)", en: "Opened \(shop.name.en)"))
+                model.go("play-merchant", params: ["id": "\(index)"])
             }
         } label: {
             ZStack(alignment: .bottomLeading) {

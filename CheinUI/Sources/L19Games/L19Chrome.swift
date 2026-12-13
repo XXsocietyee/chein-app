@@ -316,7 +316,7 @@ struct L19Handoff: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        CheinRoutedPage(id: pageID) { laneFallback }
+        CheinRoutedPage(id: pageID, state: model.state, params: model.routeParams) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {
