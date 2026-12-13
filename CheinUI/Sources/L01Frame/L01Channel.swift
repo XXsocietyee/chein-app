@@ -162,16 +162,16 @@ struct ChannelRoot: View {
                     .padding(.vertical, 2)
                 if state != "empty" {
                     ForEach(session.visibleServers) { server in
-                        let totals = totals(server)
+                        let sums = totals(server)
                         let muted = session.mutedServers.contains(server.id)
                         L01ChanRailButton(
                             content: .mark(server.mark),
                             tint: L01ChanLook.tint(server.id),
                             selected: selection == server.id,
-                            unread: totals.unread > 0,
-                            badge: totals.mention,
+                            unread: sums.unread > 0,
+                            badge: sums.mention,
                             muted: muted,
-                            label: railLabel(server, totals),
+                            label: railLabel(server, sums),
                             dm: false
                         ) { select(server.id) }
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -846,7 +846,8 @@ struct ChannelRoot: View {
                 }
                 if let badge = item.badge {
                     Image(systemName: badge)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.chein(.caption, weight: .bold))
+                        .imageScale(.small)
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: 20, height: 20)
                         .background(item.badgeTint, in: Circle())
@@ -920,19 +921,19 @@ struct ChannelRoot: View {
     // MARK: message actions
 
     private func swipeActs(_ item: L01ChanItem) -> [L01ChanAct] {
-        let read = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.accent) { markRead(item) }
-        let delete = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive, deletes: true) { delete(item) }
+        let readAct = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.accent) { markRead(item) }
+        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive, deletes: true) { delete(item) }
         switch item.kind {
         case .conv:
             let muted = isMuted(item)
-            let mute = L01ChanAct(
+            let muteAct = L01ChanAct(
                 title: muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb"),
                 symbol: muted ? "bell.fill" : "bell.slash.fill",
                 fill: CheinColor.accent.opacity(0.55)
             ) { toggleMute(item) }
-            return [read, mute, delete]
+            return [readAct, muteAct, deleteAct]
         case .note:
-            return [read, delete]
+            return [readAct, deleteAct]
         case .invite:
             if status(item) == .wait {
                 return [
@@ -940,9 +941,9 @@ struct ChannelRoot: View {
                     L01ChanAct(title: CheinCopy(zh: "接受", en: "Accept"), symbol: "checkmark", fill: CheinColor.accent) { answer(item, ok: true) }
                 ]
             }
-            return [delete]
+            return [deleteAct]
         case .outvite:
-            return [delete]
+            return [deleteAct]
         case .sent:
             var acts: [L01ChanAct] = []
             if status(item) == .pending {
@@ -951,7 +952,7 @@ struct ChannelRoot: View {
             if status(item) == .failed {
                 acts.append(L01ChanAct(title: CheinCopy(zh: "重发", en: "Resend"), symbol: "arrow.clockwise", fill: CheinColor.accent) { resend(item) })
             }
-            acts.append(delete)
+            acts.append(deleteAct)
             return acts
         }
     }
@@ -1425,7 +1426,7 @@ fileprivate struct L01ChanTag: View {
     var body: some View {
         HStack(spacing: 3) {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+                Image(systemName: symbol).font(.chein(.caption, weight: .semibold)).imageScale(.small)
             }
             Text(title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
@@ -1449,7 +1450,7 @@ fileprivate struct L01ChanStatusChip: View {
                     .controlSize(.mini)
                     .tint(CheinColor.textSecondary)
             } else if status == .failed {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10, weight: .semibold))
+                Image(systemName: "exclamationmark.triangle.fill").font(.chein(.caption, weight: .semibold)).imageScale(.small)
             }
             Text(status.title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
@@ -1774,7 +1775,7 @@ fileprivate struct L01ChanRoomButton<Content: View>: View {
         content()
             .background(pressing ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.xs))
             .scaleEffect(pressing && !reduce ? 0.97 : 1)
-            .animation(reduce ? nil : .easeOut(duration: L01Time.pressHold), value: pressing)
+            .animation(reduce ? nil : CheinMotion.sheet, value: pressing)
             .contentShape(Rectangle())
             .onTapGesture { onTap() }
             .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
@@ -1998,46 +1999,46 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     private var fullAt: CGFloat { max(revealWidth + CheinSpace.cta, rowWidth * 0.62) }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            if offset < 0 {
-                actionStrip
-                    .frame(width: max(-offset, 0))
-                    .frame(maxHeight: .infinity)
+        content()
+            .background(pressed ? CheinColor.secondaryFill.opacity(0.6) : Color.clear)
+            .background(CheinColor.surface)
+            .clipShape(UnevenRoundedRectangle(
+                topLeadingRadius: CheinRadius.s,
+                bottomLeadingRadius: CheinRadius.s,
+                bottomTrailingRadius: offset < 0 ? 0 : CheinRadius.s,
+                topTrailingRadius: offset < 0 ? 0 : CheinRadius.s,
+                style: .continuous
+            ))
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if offset != 0 {
+                    settle(0)
+                    return
+                }
+                if openRow != nil {
+                    openRow = nil
+                    return
+                }
+                onTap()
             }
-            content()
-                .background(pressed ? CheinColor.secondaryFill.opacity(0.6) : Color.clear)
-                .background(CheinColor.surface)
-                .clipShape(UnevenRoundedRectangle(
-                    topLeadingRadius: CheinRadius.s,
-                    bottomLeadingRadius: CheinRadius.s,
-                    bottomTrailingRadius: offset < 0 ? 0 : CheinRadius.s,
-                    topTrailingRadius: offset < 0 ? 0 : CheinRadius.s,
-                    style: .continuous
-                ))
-                .offset(x: offset)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if offset != 0 {
-                        settle(0)
-                        return
-                    }
-                    if openRow != nil {
-                        openRow = nil
-                        return
-                    }
-                    onTap()
+            .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
+                pressed = false
+                guard offset == 0 else { return }
+                holds += 1
+                onHold()
+            } onPressingChanged: { down in
+                withAnimation(CheinMotion.press) { pressed = down && offset == 0 }
+            }
+            .simultaneousGesture(drag)
+            .offset(x: offset)
+            .background(alignment: .trailing) {
+                if offset < 0 {
+                    actionStrip
+                        .frame(width: max(-offset, 0))
+                        .frame(maxHeight: .infinity)
                 }
-                .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
-                    pressed = false
-                    guard offset == 0 else { return }
-                    holds += 1
-                    onHold()
-                } onPressingChanged: { down in
-                    withAnimation(CheinMotion.press) { pressed = down && offset == 0 }
-                }
-                .simultaneousGesture(drag)
-        }
-        .clipShape(CheinRadius.continuous(CheinRadius.s))
+            }
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
         .background(
             GeometryReader { geo in
                 Color.clear

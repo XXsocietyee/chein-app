@@ -39,7 +39,6 @@ fileprivate enum L01OnbM {
 }
 
 /// First-run hand-offs between page states (the prototype's FR object; the rest lives on L01Session).
-@MainActor
 fileprivate enum L01OnbFlow {
     /// Set when the seal ceremony finishes so the passport page shows the "漫游护照 1 枚" chip once.
     static var justSealed = false
@@ -642,7 +641,7 @@ struct OnbLocationPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L01OnbTopBar(step: 2)
-                        .padding(.horizontal, -CheinSpace.side + (L01OnbM.pageInset - CheinSpace.side))
+                        .padding(.horizontal, -L01OnbM.pageInset)
                         .padding(.bottom, 14)
                     content
                 }
@@ -925,7 +924,7 @@ struct OnbLocationPage: View {
     private var why: some View {
         VStack(alignment: .leading, spacing: 10) {
             whyRow("location.fill", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
-            whyRow("point.topleft.down.to.point.bottomright.curvepath", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
+            whyRow("point.topleft.down.curvedto.point.bottomright.up", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
             whyRow("lock.fill", CheinCopy(zh: "只用来玩", en: "Only for play"), nil, CheinCopy(zh: "位置不出售、不做广告。你的足迹默认只有你自己看得到。", en: "Your location is never sold or used for ads. By default, only you can see your trail."), tint: false)
         }
         .padding(.top, 14)
@@ -1665,7 +1664,8 @@ fileprivate struct L01OnbHoldSeal: View {
                 .padding(L01OnbM.holdFace)
             ZStack {
                 ghost.fill(CheinColor.sealInk.opacity(0.85 * Double(p)))
-                ghost.strokeBorder(CheinColor.sealInk.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
+                ghost.stroke(CheinColor.sealInk.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
+                    .padding(1.25)
                 Text(glyph)
                     .font(.chein(.largeTitle, weight: .black))
                     .fontDesign(.serif)
@@ -1721,33 +1721,20 @@ fileprivate struct L01OnbSealFrame {
     var x: CGFloat = 0
     var y: CGFloat = 0
     var opacity: Double = 0
-    var paper: Double = 0
-    var bleedScale: CGFloat = 0.6
-    var bleedOpacity: Double = 0
 }
 
-fileprivate struct L01OnbSealArt: View {
+fileprivate struct L01OnbBleed {
+    var scale: CGFloat = 0.6
+    var opacity: Double = 0
+}
+
+/// The inked seal face: red block, glyph, 城瘾 label.
+fileprivate struct L01OnbSealFace: View {
     let glyph: String
-    let f: L01OnbSealFrame
 
     var body: some View {
         let ink = l01OnbInkShape(22)
         return ZStack {
-            L01OnbPaper(radius: CheinRadius.l)
-                .padding(-26)
-                .rotationEffect(.degrees(-3))
-                .shadow(color: CheinColor.ground.opacity(0.45), radius: 25, y: 18)
-                .opacity(f.paper)
-            Circle()
-                .fill(RadialGradient(
-                    colors: [CheinColor.sealInk.opacity(0.38), CheinColor.sealInk.opacity(0)],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: L01OnbM.seal * 0.6
-                ))
-                .padding(-10)
-                .scaleEffect(f.bleedScale)
-                .opacity(f.bleedOpacity)
             ink.fill(CheinColor.sealInk)
                 .overlay(ink.stroke(CheinColor.primaryText.opacity(0.3), lineWidth: 8).blur(radius: 8).clipShape(ink))
                 .padding(5)
@@ -1767,10 +1754,28 @@ fileprivate struct L01OnbSealArt: View {
             }
         }
         .frame(width: L01OnbM.seal, height: L01OnbM.seal)
-        .scaleEffect(f.scale)
-        .rotationEffect(.degrees(f.angle))
-        .offset(x: f.x, y: f.y)
-        .opacity(f.opacity)
+    }
+}
+
+fileprivate struct L01OnbSealPaper: View {
+    var body: some View {
+        L01OnbPaper(radius: CheinRadius.l)
+            .padding(-26)
+            .rotationEffect(.degrees(-3))
+            .shadow(color: CheinColor.ground.opacity(0.45), radius: 25, y: 18)
+    }
+}
+
+fileprivate struct L01OnbSealBleed: View {
+    var body: some View {
+        Circle()
+            .fill(RadialGradient(
+                colors: [CheinColor.sealInk.opacity(0.38), CheinColor.sealInk.opacity(0)],
+                center: .center,
+                startRadius: 0,
+                endRadius: L01OnbM.seal * 0.6
+            ))
+            .padding(-10)
     }
 }
 
@@ -1791,71 +1796,13 @@ fileprivate struct L01OnbSealCeremony: View {
 
     var body: some View {
         GeometryReader { geo in
-            let dx = geo.size.width / 2 - 40
-            let dy = 80 - geo.size.height * 0.46
             ZStack {
                 Rectangle()
                     .fill(.ultraThinMaterial)
                     .overlay(CheinColor.ground.opacity(0.62))
                     .opacity(on ? 1 : 0)
-                if reduce {
-                    L01OnbSealArt(glyph: glyph, f: L01OnbSealFrame(scale: 1, angle: -2, x: 0, y: 0, opacity: go ? 1 : 0, paper: 1, bleedScale: 1, bleedOpacity: 0))
-                        .position(x: geo.size.width / 2, y: geo.size.height * 0.46)
-                } else {
-                    let g = glyph
-                    Color.clear
-                        .frame(width: L01OnbM.seal, height: L01OnbM.seal)
-                        .keyframeAnimator(initialValue: L01OnbSealFrame(), trigger: go) { _, f in
-                            L01OnbSealArt(glyph: g, f: f)
-                        } keyframes: { _ in
-                            KeyframeTrack(\.scale) {
-                                LinearKeyframe(1.4, duration: 0.026)
-                                CubicKeyframe(0.96, duration: 0.2)
-                                CubicKeyframe(1, duration: 0.094)
-                                LinearKeyframe(1, duration: 0.93)
-                                CubicKeyframe(0.62, duration: 0.28)
-                                CubicKeyframe(0.16, duration: 0.34)
-                            }
-                            KeyframeTrack(\.angle) {
-                                LinearKeyframe(-8, duration: 0.026)
-                                CubicKeyframe(-2, duration: 0.2)
-                                LinearKeyframe(-2, duration: 1.024)
-                                CubicKeyframe(6, duration: 0.28)
-                                CubicKeyframe(14, duration: 0.34)
-                            }
-                            KeyframeTrack(\.x) {
-                                LinearKeyframe(0, duration: 1.25)
-                                CubicKeyframe(dx * 0.35, duration: 0.28)
-                                CubicKeyframe(dx, duration: 0.34)
-                            }
-                            KeyframeTrack(\.y) {
-                                LinearKeyframe(0, duration: 1.25)
-                                CubicKeyframe(dy * 0.15 - 90, duration: 0.28)
-                                CubicKeyframe(dy, duration: 0.34)
-                            }
-                            KeyframeTrack(\.opacity) {
-                                LinearKeyframe(1, duration: 0.026)
-                                LinearKeyframe(1, duration: 1.5)
-                                LinearKeyframe(0.9, duration: 0.344)
-                            }
-                            KeyframeTrack(\.paper) {
-                                LinearKeyframe(1, duration: 0.18)
-                                LinearKeyframe(1, duration: 1.07)
-                                LinearKeyframe(0, duration: 0.2)
-                            }
-                            KeyframeTrack(\.bleedOpacity) {
-                                LinearKeyframe(0, duration: 0.3)
-                                LinearKeyframe(0.9, duration: 0.01)
-                                CubicKeyframe(0, duration: 0.7)
-                            }
-                            KeyframeTrack(\.bleedScale) {
-                                LinearKeyframe(0.6, duration: 0.3)
-                                LinearKeyframe(0.7, duration: 0.01)
-                                CubicKeyframe(1.6, duration: 0.7)
-                            }
-                        }
-                        .position(x: geo.size.width / 2, y: geo.size.height * 0.46)
-                }
+                seal(dx: geo.size.width / 2 - 40, dy: 80 - geo.size.height * 0.46)
+                    .position(x: geo.size.width / 2, y: geo.size.height * 0.46)
                 VStack(spacing: 2) {
                     L01Text(title)
                         .font(.chein(.body, weight: .bold))
@@ -1881,18 +1828,101 @@ fileprivate struct L01OnbSealCeremony: View {
         .task { await run() }
     }
 
+    @ViewBuilder
+    private func seal(dx: CGFloat, dy: CGFloat) -> some View {
+        if reduce {
+            ZStack {
+                L01OnbSealPaper()
+                L01OnbSealFace(glyph: glyph)
+            }
+            .rotationEffect(.degrees(-2))
+            .opacity(go ? 1 : 0)
+        } else {
+            ZStack {
+                L01OnbSealPaper()
+                    .keyframeAnimator(initialValue: 0.0, trigger: go) { content, v in
+                        content.opacity(v)
+                    } keyframes: { _ in
+                        KeyframeTrack {
+                            LinearKeyframe(1, duration: 0.18)
+                            LinearKeyframe(1, duration: 1.07)
+                            LinearKeyframe(0, duration: 0.2)
+                        }
+                    }
+                L01OnbSealBleed()
+                    .keyframeAnimator(initialValue: L01OnbBleed(), trigger: go) { content, b in
+                        content.scaleEffect(b.scale).opacity(b.opacity)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.opacity) {
+                            LinearKeyframe(0, duration: 0.3)
+                            LinearKeyframe(0.9, duration: 0.01)
+                            CubicKeyframe(0, duration: 0.7)
+                        }
+                        KeyframeTrack(\.scale) {
+                            LinearKeyframe(0.6, duration: 0.3)
+                            LinearKeyframe(0.7, duration: 0.01)
+                            CubicKeyframe(1.6, duration: 0.7)
+                        }
+                    }
+                L01OnbSealFace(glyph: glyph)
+            }
+            .frame(width: L01OnbM.seal, height: L01OnbM.seal)
+            .keyframeAnimator(initialValue: L01OnbSealFrame(), trigger: go) { content, f in
+                content
+                    .scaleEffect(f.scale)
+                    .rotationEffect(.degrees(f.angle))
+                    .offset(x: f.x, y: f.y)
+                    .opacity(f.opacity)
+            } keyframes: { _ in
+                KeyframeTrack(\.scale) {
+                    LinearKeyframe(1.4, duration: 0.026)
+                    CubicKeyframe(0.96, duration: 0.2)
+                    CubicKeyframe(1, duration: 0.094)
+                    LinearKeyframe(1, duration: 0.93)
+                    CubicKeyframe(0.62, duration: 0.28)
+                    CubicKeyframe(0.16, duration: 0.34)
+                }
+                KeyframeTrack(\.angle) {
+                    LinearKeyframe(-8, duration: 0.026)
+                    CubicKeyframe(-2, duration: 0.2)
+                    LinearKeyframe(-2, duration: 1.024)
+                    CubicKeyframe(6, duration: 0.28)
+                    CubicKeyframe(14, duration: 0.34)
+                }
+                KeyframeTrack(\.x) {
+                    LinearKeyframe(0, duration: 1.25)
+                    CubicKeyframe(dx * 0.35, duration: 0.28)
+                    CubicKeyframe(dx, duration: 0.34)
+                }
+                KeyframeTrack(\.y) {
+                    LinearKeyframe(0, duration: 1.25)
+                    CubicKeyframe(dy * 0.15 - 90, duration: 0.28)
+                    CubicKeyframe(dy, duration: 0.34)
+                }
+                KeyframeTrack(\.opacity) {
+                    LinearKeyframe(1, duration: 0.026)
+                    LinearKeyframe(1, duration: 1.5)
+                    LinearKeyframe(0.9, duration: 0.344)
+                }
+            }
+        }
+    }
+
     private func run() async {
         guard await l01OnbSleep(0.01) else { return }
-        go = true
-        withAnimation(CheinMotion.glass) { on = true }
         if reduce {
-            withAnimation(CheinMotion.glass) { go = true }
+            withAnimation(CheinMotion.glass) {
+                go = true
+                on = true
+            }
             guard await l01OnbSleep(1.1) else { return }
             withAnimation(CheinMotion.glass) { fadeOut = true }
             guard await l01OnbSleep(0.26) else { return }
             onDone()
             return
         }
+        go = true
+        withAnimation(CheinMotion.glass) { on = true }
         guard await l01OnbSleep(0.3) else { return }
         onContact()
         guard await l01OnbSleep(0.12) else { return }
@@ -1922,7 +1952,7 @@ struct OnbAccountPage: View {
                     CheinBackButton { session.back() }
                     Spacer()
                 }
-                .padding(.horizontal, L01OnbM.pageInset - CheinSpace.side + CheinRadius.xs / 2)
+                .padding(.horizontal, CheinRadius.xs)
                 VStack(alignment: .leading, spacing: 0) {
                     L01Text(CheinCopy(zh: "保存你的印章", en: "Save your stamps"))
                         .font(.chein(.largeTitle, weight: .heavy))
