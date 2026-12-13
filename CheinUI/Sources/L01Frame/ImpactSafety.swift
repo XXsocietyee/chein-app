@@ -450,7 +450,7 @@ struct ImpactMonthPage: View {
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinSpace.titleToContent - 6) // prototype: date line sits well under the large title
                 if state == "empty" {
                     emptyBody
                 } else {
@@ -1148,8 +1148,8 @@ struct ImpactMemoryPage: View {
                     .fontDesign(.serif)
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+                    .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro a section gap under the large title
+                    .padding(.bottom, CheinRadius.s + 4)
                 map
                 legend.padding(.top, CheinRadius.s)
                 L01ImpactSegmented(
@@ -1163,7 +1163,7 @@ struct ImpactMemoryPage: View {
                 ) { _ in
                     withAnimation(reduce ? nil : CheinMotion.pop) { session.memoryID = nil }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side * 2) // prototype shot: era track inset 32 pt
                 .padding(.top, CheinSpace.side)
                 stats.padding(.top, CheinSpace.side + 2)
                 histogram
@@ -1596,7 +1596,18 @@ private struct L01SafetyAvatar: View {
                 .font(.chein(size > CheinSpace.hit ? .title3 : .footnote, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: size, height: size)
-                .background(fill, in: Circle())
+                .background {
+                    if contact.id == "mom" {
+                        // #B5577B: rose = seal ink laid over accent blue
+                        ZStack {
+                            CheinColor.accent
+                            CheinColor.sealInk.opacity(0.65)
+                        }
+                        .clipShape(Circle())
+                    } else {
+                        Circle().fill(fill)
+                    }
+                }
                 .accessibilityHidden(true)
         }
     }
@@ -1682,7 +1693,7 @@ struct SafetySharePage: View {
                 ],
                 index: $session.safetyDur
             )
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side * 2) // prototype shot: track inset 32 pt from the screen edge
             L01Text(durationNote)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
@@ -1695,7 +1706,7 @@ struct SafetySharePage: View {
             label(CheinCopy(zh: "对方能看到", en: "They can see"))
             L01ImpactGroup {
                 L01SafetyToggleRow(
-                    symbol: "point.topleft.down.curvedto.point.bottomright.up",
+                    symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
                     title: CheinCopy(zh: "实时路线", en: "Live route"),
                     subtitle: CheinCopy(zh: "你走过的路和现在的位置", en: "Where you've walked and where you are now"),
                     locked: true,
@@ -1772,7 +1783,7 @@ struct SafetySharePage: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.top, CheinRadius.xs - 2)
+        .padding(.top, CheinSpace.sectionTop) // prototype: badge sits ~30 pt under the large title
         .padding(.bottom, CheinRadius.xs)
     }
 
@@ -1811,6 +1822,7 @@ struct SafetySharePage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .frame(width: CheinSpace.fieldHeight + 2, height: CheinSpace.fieldHeight + 2)
                                 .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                                .frame(height: CheinSpace.fieldHeight + 2)
                             L01Text(CheinCopy(zh: "更多", en: "More"))
                                 .font(.chein(.footnote, weight: .medium))
                                 .foregroundStyle(CheinColor.textPrimary)
@@ -1818,7 +1830,7 @@ struct SafetySharePage: View {
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
-                        .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2)
+                        .frame(width: CheinSpace.fieldHeight + 6)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L01ImpactSpringPress(scale: 0.92))
@@ -1854,10 +1866,11 @@ struct SafetySharePage: View {
                 L01Text(item.role)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2) // `.sfy-p small` max-width 72
             }
-            .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2)
+            .frame(width: CheinSpace.fieldHeight + 6) // `.sfy-p` width 64
             .contentShape(Rectangle())
         }
         .buttonStyle(L01ImpactSpringPress(scale: 0.92))
@@ -2175,8 +2188,8 @@ struct PrivacyNearbyPage: View {
                 .fontDesign(.serif)
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.s + 2)
+                .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro sits a section gap under the large title
+                .padding(.bottom, CheinRadius.s + 4)
             HStack(spacing: CheinRadius.xs) {
                 fuzzTile(real: true)
                 fuzzTile(real: false)
@@ -2185,13 +2198,13 @@ struct PrivacyNearbyPage: View {
             .animation(reduce ? nil : CheinMotion.pop, value: session.nearbyWho == 0)
             L01Text(CheinCopy(zh: "别人只能看到一个约 200 米的范围，圆心还会随机偏移，看不出你在哪栋楼；位置每 15 分钟才更新一次，看不出你往哪走。", en: "Others only see an area about 200 m across, with its centre randomly shifted, so no one can tell which building you're in. It updates only every 15 minutes, so no one can tell which way you're going."))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .padding(.top, CheinRadius.xs + 2)
             L01ImpactGroupTitle(title: CheinCopy(zh: "谁可以在附近看到我", en: "Who can see me nearby"))
             L01ImpactGroup {
+                // `.sfy-who` radio cells run without hairlines in the prototype
                 ForEach(who.indices, id: \.self) { i in
-                    if i > 0 { L01ImpactDivider(inset: CheinSpace.side + CheinRadius.xs / 4) }
                     whoRow(i)
                 }
             }
@@ -2363,7 +2376,7 @@ struct PrivacyNearbyPage: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(CheinRadius.s)
                 }
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L01Text(real ? CheinCopy(zh: "你的真实位置", en: "Your exact location") : CheinCopy(zh: "别人看到的", en: "What others see"))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -2385,8 +2398,8 @@ struct PrivacyNearbyPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinRadius.s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CheinColor.ground.opacity(0.62)) // `.hide`: rgba(10,10,11,.62) over a 6 px blur
                     .background(.ultraThinMaterial)
-                    .background(CheinColor.ground.opacity(0.4))
                     .transition(.opacity)
                 }
             }

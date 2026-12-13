@@ -27,13 +27,29 @@ public enum L01Frame {
 }
 
 public struct L01FrameShell: View {
-    @StateObject private var session = L01Session()
+    @StateObject private var session: L01Session
     private let bootPage: String
     private let bootState: String
 
     public init(page: String = "home", state: String = "normal") {
         bootPage = page
         bootState = state
+        _session = StateObject(wrappedValue: L01FrameShell.l01Preboot(page: page, state: state))
+    }
+
+    /// A deep-linked page is on screen from the first frame: the stack is set before the shell
+    /// renders, so home no longer flashes (and pushes in) underneath a booted page. `boot` still
+    /// runs on appear for the page's own side effects (sheets, toggles), which need a live view.
+    private static func l01Preboot(page: String, state: String) -> L01Session {
+        let session = L01Session()
+        session.states[page] = state
+        if L01Frame.rootIDs.contains(page) {
+            session.rootID = page
+        } else {
+            session.rootID = "home"
+            session.stack = [page]
+        }
+        return session
     }
 
     public var body: some View {

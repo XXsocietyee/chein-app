@@ -820,9 +820,11 @@ struct WidgetsGalleryPage: View {
 
     // MARK: widgets
 
+    /// `logo(14)`: the 城瘾 hexagon-with-C mark, not a plain hexagon.
     private var logo: some View {
-        Image(systemName: "hexagon.fill")
-            .font(.chein(.footnote, weight: .bold))
+        L01HomeLogo()
+            .fill(style: FillStyle(eoFill: true))
+            .frame(width: 14, height: 14)
             .opacity(0.8)
             .accessibilityHidden(true)
     }
@@ -1072,7 +1074,9 @@ struct WidgetsGalleryPage: View {
                 }
                 Spacer(minLength: CheinRadius.xs)
                 HStack(spacing: CheinRadius.xs / 2 + 1) {
-                    Image(systemName: "hexagon.fill").font(.chein(.caption, weight: .bold))
+                    L01HomeLogo()
+                        .fill(style: FillStyle(eoFill: true))
+                        .frame(width: 15, height: 15)
                     Text(verbatim: "PASSPORT")
                 }
                 .font(.chein(.caption, weight: .bold))
@@ -1212,6 +1216,11 @@ struct WidgetsGalleryPage: View {
                 Image(systemName: symbol)
                     .symbolRenderingMode(.multicolor)
                     .font(.chein(.title1))
+            } else if symbol == "hexagon.fill" {
+                // `logo(34)`: the 城瘾 app icon carries the real mark
+                L01HomeLogo()
+                    .fill(appInk(tint), style: FillStyle(eoFill: true))
+                    .frame(width: 34, height: 34)
             } else {
                 Image(systemName: symbol)
                     .font(.chein(.title1))
@@ -1347,8 +1356,9 @@ struct WidgetsGalleryPage: View {
                         .padding(.top, CheinRadius.xs / 2)
                         Spacer(minLength: CheinSpace.side)
                         HStack(spacing: CheinRadius.xs + 2) {
-                            Image(systemName: "hexagon.fill")
-                                .font(.chein(.footnote, weight: .bold))
+                            L01HomeLogo()
+                                .fill(style: FillStyle(eoFill: true))
+                                .frame(width: 16, height: 16)
                                 .frame(width: CheinSpace.sectionTop + CheinRadius.xs, height: CheinSpace.sectionTop + CheinRadius.xs)
                                 .background(
                                     RadialGradient(colors: [CheinColor.accent.opacity(0.5), CheinColor.ground], center: UnitPoint(x: 0.7, y: 0.2), startRadius: 0, endRadius: CheinSpace.sectionTop),
