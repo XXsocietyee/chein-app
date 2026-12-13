@@ -147,7 +147,8 @@ struct L17TemplateDetail: View {
                     session.go("login")
                 } else {
                     L17TplHandoff.gameID = game.id
-                    session.go("template-editor")
+                    // template.js: 继续编辑 → { id, scope: 'my' }; 应用 → { from: id }.
+                    session.go("template-editor", params: mine ? ["id": game.id, "scope": "my"] : ["from": game.id])
                 }
             }
             L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享玩法", "Share game"), haptic: .medium) {
@@ -218,12 +219,12 @@ struct L17TemplateDetail: View {
             ownStrip(L17TplStatusPill(title: L17Copy("未通过", "Didn't pass"), tone: CheinColor.destructive), L17Copy("修改后可重新提交", "Edit it, then submit again")) {
                 smallPill(L17Copy("去修改", "Edit it"), primary: true) {
                     L17TplHandoff.gameID = game.id
-                    session.go("template-editor")
+                    session.go("template-editor", params: ["id": game.id, "scope": "my"])
                 }
             }
         } else if mine {
             ownStrip(L17TplStatusPill(title: L17Copy("已上架", "Listed"), tone: CheinColor.success), L17Copy("\(game.uses) 次采用 · 96 次浏览", "\(game.uses) adoptions · 96 views")) {
-                smallPill(L17Copy("我的模板", "My templates"), primary: false) { session.go("my-projects") }
+                smallPill(L17Copy("我的模板", "My templates"), primary: false) { session.go("my-projects", params: ["tab": "template"], state: "templates") }
             }
         }
     }
@@ -601,7 +602,7 @@ struct L17TemplateDetail: View {
         switch session.menuPick {
         case "tpl-edit":
             L17TplHandoff.gameID = game.id
-            session.go("template-editor")
+            session.go("template-editor", params: ["id": game.id, "scope": "my"])
         case "tpl-copy":
             session.ask(L17Dialog(
                 title: L17Copy("复制为新模板？", "Copy as a new template?"),
@@ -653,9 +654,11 @@ struct L17TemplateDetail: View {
             session.report(L17Copy("已下架，可随时重新上架", "Unlisted; you can relist anytime"))
         case "tpl-copy-go":
             L17TplHandoff.gameID = game.id
-            session.go("template-editor")
+            session.go("template-editor", params: ["from": game.id, "copy": "1"])
         case "tpl-delete-go":
+            // template.js: 删除 confirms, then leaves the page (`then: { back: '' }`).
             session.report(L17Copy("已删除", "Deleted"))
+            session.back()
         default:
             break
         }
