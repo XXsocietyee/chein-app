@@ -261,7 +261,8 @@ struct PostDetailView: View {
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             Spacer()
-            Button { open("notifications") } label: {
+            // threads.js 查看动态 pushes `notifications`, which zz-messages.js redirects to the one 消息 list.
+            Button { open("im-list") } label: {
                 HStack(spacing: CheinRadius.xs / 2) {
                     L06Label(CheinCopy(zh: "查看动态", en: "View updates"), style: .footnote, color: CheinColor.textTertiary)
                     Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)

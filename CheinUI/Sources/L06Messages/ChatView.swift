@@ -892,7 +892,7 @@ struct L06ChatView: View {
     }
 
     func openCard(_ bubble: L06Bubble) {
-        session.go(bubble.topicID ?? "notifications", zoom: true)
+        session.go(bubble.topicID ?? "im-list", zoom: true)
     }
 
     func playVoice(_ bubble: L06Bubble) {
