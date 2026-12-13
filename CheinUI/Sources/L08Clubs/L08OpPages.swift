@@ -625,6 +625,10 @@ struct ClubNotifyPage: View {
     @State private var token = UUID()
     @State private var localized = false
     @State private var successes = 0
+    /// `params.activityId`: opened from 场次工具 › 通知本场成员 — the three 本场 audiences are selectable.
+    @State private var eventMode: Bool
+    /// The notice went out; 发送 stays dim until the content or audience changes.
+    @State private var sent = false
 
     private static let sampleTitle = "周五集合点改到老码头东门"
     private static let sampleBody = "本周五 19:30 老码头东门集合，记得带充电宝和一件外套，江边风大。"
@@ -646,20 +650,27 @@ struct ClubNotifyPage: View {
         _bodyText = State(initialValue: filled ? ClubNotifyPage.sampleBody : "")
         _previewed = State(initialValue: filled)
         _phase = State(initialValue: state)
+        _eventMode = State(initialValue: L08OpLaunch.activity)
     }
 
     private var count: Int { audiences[audience].2 }
-    private var canSend: Bool { previewed && count > 0 && !sending }
+    private var canSend: Bool { previewed && count > 0 && !sending && !sent }
     private var showsForm: Bool { ["normal", "previewed", "sending", "delivered", "partial-failed"].contains(phase) }
 
     var body: some View {
         L08Scaffold(title: CheinCopy(zh: "群发通知", en: "Broadcast notification"), forceBack: true) {
+            if eventMode {
+                L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinRadius.s)
+            }
             content
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsForm { bottomBar }
         }
         .onAppear {
+            L08OpLaunch.activity = false
             localize()
             if state == "sending" || state == "delivered" || state == "partial-failed" {
                 beginDelivery(fail: state == "partial-failed", announce: false)
@@ -710,20 +721,22 @@ struct ClubNotifyPage: View {
         L08SectionTitle(copy: CheinCopy(zh: "选择受众", en: "Choose an audience"))
         L08WrapLayout(spacing: CheinRadius.xs) {
             ForEach(Array(audiences.enumerated()), id: \.offset) { index, item in
-                L08OpChip(title: item.0, on: audience == index, disabled: item.1) {
-                    if item.1 {
+                L08OpChip(title: item.0, on: audience == index, disabled: item.1 && !eventMode) {
+                    if item.1 && !eventMode {
                         session.say(CheinCopy(zh: "仅在场次通知里可选", en: "Selectable only in session notices"))
                     } else if audience != index {
                         audience = index
                         invalidatePreview()
                     }
                 }
-                .accessibilityHint(item.1 ? Text(CheinCopy(zh: "仅在场次通知里可选", en: "Selectable only in session notices").text(lang)) : Text(""))
+                .accessibilityHint(item.1 && !eventMode ? Text(CheinCopy(zh: "仅在场次通知里可选", en: "Selectable only in session notices").text(lang)) : Text(""))
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .l08OpRise(0)
-        L08Foot(copy: CheinCopy(zh: "「本场」三类受众只在场次工具里发通知时可选", en: "The three \"this session\" audiences are only available when sending from session tools"))
+        if !eventMode {
+            L08Foot(copy: CheinCopy(zh: "「本场」三类受众只在场次工具里发通知时可选", en: "The three \"this session\" audiences are only available when sending from session tools"))
+        }
         L08SectionTitle(copy: CheinCopy(zh: "内容", en: "Content"))
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L08Text(copy: CheinCopy(zh: "标题", en: "Title"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
@@ -764,7 +777,7 @@ struct ClubNotifyPage: View {
                 .transition(.opacity)
         }
         if let previewNote {
-            L08InlineNote(title: CheinCopy(zh: "受众预览失败", en: "Audience preview failed"), detail: previewNote, action: L08Strings.retry, onAction: preview)
+            L08OpInlineErr(title: CheinCopy(zh: "受众预览失败", en: "Audience preview failed"), detail: previewNote, action: L08Strings.retry, busy: previewing, onAction: preview)
                 .transition(.l08OpRow)
         }
         if previewed {
@@ -918,6 +931,7 @@ struct ClubNotifyPage: View {
 
     private func invalidatePreview() {
         previewed = false
+        sent = false
         previewNote = nil
         previewing = false
         previewToken = UUID()
@@ -960,6 +974,10 @@ struct ClubNotifyPage: View {
     private func send() {
         guard canSend else {
             if sending { return }
+            if sent {
+                session.say(CheinCopy(zh: "这条通知已发出，改动内容或受众后才能再发", en: "This notice was sent. Change the content or audience to send again"))
+                return
+            }
             if !valid() {
                 session.say(titleBad ? CheinCopy(zh: "标题需为 1–80 字", en: "Title must be 1–80 characters") : CheinCopy(zh: "内容需为 1–1000 字", en: "Content must be 1–1000 characters"))
             } else if previewed && count == 0 {
@@ -1002,7 +1020,7 @@ struct ClubNotifyPage: View {
             guard ticket == token else { return }
             failedCount = bad
             sending = false
-            previewed = false
+            sent = true
             deliveryStatus = bad > 0 ? CheinCopy(zh: "部分失败", en: "Partly failed") : CheinCopy(zh: "已送达", en: "Delivered")
             phase = bad > 0 ? "partial-failed" : "delivered"
             if bad == 0 {
