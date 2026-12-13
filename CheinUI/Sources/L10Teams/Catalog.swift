@@ -42,6 +42,7 @@ public struct L10TeamsRoot: View {
     private let state: String
     @State private var path: [String] = []
     @State private var landing: [String: String] = [:]
+    @State private var routeParams: [String: [String: String]] = [:]
     @State private var drag: CGFloat = 0
     @State private var pageWidth: CGFloat = 1
     @State private var edgeArmed = false
@@ -71,9 +72,12 @@ public struct L10TeamsRoot: View {
         }
         .environment(\.l10Router, L10Router(
             openPage: { id, next in
-                push(id, state: next)
+                push(id, state: next, params: [:])
             },
-            back: { pop() }
+            back: { pop() },
+            openWithParams: { id, next, params in
+                push(id, state: next, params: params)
+            }
         ))
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
@@ -103,8 +107,9 @@ public struct L10TeamsRoot: View {
         underID == pageID ? state : (landing[underID] ?? "normal")
     }
 
-    private func push(_ id: String, state next: String) {
+    private func push(_ id: String, state next: String, params: [String: String]) {
         landing[id] = next
+        routeParams[id] = params
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -172,16 +177,18 @@ public struct L10TeamsRoot: View {
         case "club-topic-story":
             TopicStoryView(state: state)
         default:
-            L10ExternalPage(pageID: id)
+            L10ExternalPage(pageID: id, state: state, params: routeParams[id] ?? [:])
         }
     }
 }
 
 struct L10ExternalPage: View {
     let pageID: String
+    var state: String = "normal"
+    var params: [String: String] = [:]
 
     var body: some View {
-        CheinRoutedPage(id: pageID) { laneFallback }
+        CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {
