@@ -14,6 +14,7 @@ struct TeamDetailView: View {
     @State private var busyID: Int?
     @State private var reloading = false
     @State private var qrCopied = false
+    @State private var leaving: Set<Int> = []
 
     init(state: String) {
         _phase = State(initialValue: state)
@@ -222,7 +223,7 @@ struct TeamDetailView: View {
                 }
                 L10Wrap(spacing: CheinRadius.xs) {
                     chip(CheinCopy(zh: "持有效票", en: "With a valid ticket"), count: team.members.count)
-                    chip(CheinCopy(zh: "待审申请", en: "Requests under review"), count: team.applicants.count)
+                    chip(CheinCopy(zh: "待审申请", en: "Pending requests"), count: team.applicants.count)
                     chip(CheinCopy(zh: "还可加入", en: "Can still join"), count: openSeats)
                     chip(CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"), system: "clock")
                 }
@@ -237,7 +238,7 @@ struct TeamDetailView: View {
         if team.codeOpen {
             L10Card {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    Button { team.codeOpen = false } label: {
+                    Button { withAnimation(CheinMotion.pop) { team.codeOpen = false } } label: {
                         L10Text(copy: CheinCopy(zh: "你的队伍邀请码", en: "Your team invite code"), style: .footnote, color: CheinColor.textSecondary)
                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
                     }
@@ -261,7 +262,7 @@ struct TeamDetailView: View {
             }
             .padding(.top, CheinRadius.s)
         } else {
-            Button { team.codeOpen = true } label: {
+            Button { withAnimation(CheinMotion.pop) { team.codeOpen = true } } label: {
                 HStack {
                     L10Text(copy: CheinCopy(zh: "队伍邀请码已生成", en: "Team invite code generated"), style: .body)
                     Spacer(minLength: CheinRadius.xs)
@@ -276,7 +277,7 @@ struct TeamDetailView: View {
             }
             .buttonStyle(L10Press())
             .padding(.top, CheinRadius.s)
-                    .accessibilityLabel(Text(CheinCopy(zh: "展开队伍邀请码", en: "Expand team invite code").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "展开队伍邀请码", en: "Expand team invite code").text(lang)))
         }
     }
 
@@ -330,7 +331,7 @@ struct TeamDetailView: View {
             L10SectionTitle(
                 title: CheinCopy(
                     zh: team.applicants.isEmpty ? "入队申请" : "入队申请 · \(team.applicants.count)",
-                    en: team.applicants.isEmpty ? "Team join request" : "Team join request · \(team.applicants.count)"
+                    en: team.applicants.isEmpty ? "Join requests" : "Join requests · \(team.applicants.count)"
                 ),
                 compact: true
             )
@@ -347,8 +348,11 @@ struct TeamDetailView: View {
             } else {
                 L10Card {
                     VStack(spacing: 0) {
-                        ForEach(team.applicants) { person in
+                        ForEach(Array(team.applicants.enumerated()), id: \.element.id) { index, person in
                             applicantRow(person)
+                                .l10Settle(index: index)
+                                .modifier(L10TeamsLeave(gone: leaving.contains(person.id)))
+                                .transition(.asymmetric(insertion: .opacity, removal: .opacity.combined(with: .move(edge: .trailing))))
                             if person.id != team.applicants.last?.id {
                                 Divider().padding(.leading, CheinSpace.side).overlay(CheinColor.textTertiary)
                             }
@@ -375,11 +379,11 @@ struct TeamDetailView: View {
             ) { present(.reject(person)) }
             .accessibilityLabel(Text(CheinCopy(zh: "拒绝 \(person.name.text(lang))", en: "Decline \(person.name.text(lang))").text(lang)))
             L10MiniButton(
-                title: busyID == person.id ? "" : CheinCopy(zh: "同意", en: "Agree").text(lang),
+                title: busyID == person.id ? "" : CheinCopy(zh: "同意", en: "Approve").text(lang),
                 kind: .primary,
                 enabled: openSeats > 0 && busyID != person.id
             ) { approve(person) }
-            .accessibilityLabel(Text(CheinCopy(zh: "同意 \(person.name.text(lang))", en: "Agree \(person.name.text(lang))").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "同意 \(person.name.text(lang))", en: "Approve \(person.name.text(lang))").text(lang)))
             .overlay {
                 if busyID == person.id {
                     ProgressView()
@@ -424,6 +428,11 @@ struct TeamDetailView: View {
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.vertical, CheinRadius.xs)
+                        .modifier(L10TeamsLeave(gone: leaving.contains(member.id)))
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.98)),
+                            removal: .opacity.combined(with: .move(edge: .trailing))
+                        ))
                         if member.id != team.members.last?.id {
                             Divider().padding(.leading, CheinSpace.side).overlay(CheinColor.textTertiary)
                         }
@@ -463,7 +472,7 @@ struct TeamDetailView: View {
                     Divider().overlay(CheinColor.textTertiary)
                     rank(
                         "2",
-                        CheinCopy(zh: "探索者的队伍 · 我的队伍", en: "Explorer's team · My teams"),
+                        CheinCopy(zh: "探索者的队伍 · 我的队伍", en: "Explorer's team · My team"),
                         phase == "ended" ? "5 / 5" : "2 / 5"
                     )
                     Divider().overlay(CheinColor.textTertiary)
@@ -602,13 +611,13 @@ struct TeamDetailView: View {
     private func kickTitle(_ member: Member) -> CheinCopy {
         switch member.name.zh {
         case "林夏":
-            return CheinCopy(zh: "把「林夏」移出队伍？", en: "把「 Lin Xia 」 Remove from team?")
+            return CheinCopy(zh: "把「林夏」移出队伍？", en: "Remove “Lin Xia” from the team?")
         case "":
-            return CheinCopy(zh: "把「这名队员」移出队伍？", en: "把「 This teammate 」 Remove from team?")
+            return CheinCopy(zh: "把「这名队员」移出队伍？", en: "Remove this teammate from the team?")
         default:
             return CheinCopy(
                 zh: "把「\(member.name.zh)」移出队伍？",
-                en: "把「 \(member.name.en) 」 Remove from team?"
+                en: "Remove “\(member.name.en)” from the team?"
             )
         }
     }
@@ -616,15 +625,15 @@ struct TeamDetailView: View {
     private func rejectTitle(_ person: Applicant) -> CheinCopy {
         switch person.name.zh {
         case "阿柚":
-            return CheinCopy(zh: "拒绝「阿柚」的申请？", en: #"Decline " A-You 」 ’s request?"#)
+            return CheinCopy(zh: "拒绝「阿柚」的申请？", en: "Decline A-You’s request?")
         case "周一一":
-            return CheinCopy(zh: "拒绝「周一一」的申请？", en: #"Decline " Mon Mon 」 ’s request?"#)
+            return CheinCopy(zh: "拒绝「周一一」的申请？", en: "Decline Mon Mon’s request?")
         case "":
-            return CheinCopy(zh: "拒绝「这位玩家」的申请？", en: #"Decline " This player 」 ’s request?"#)
+            return CheinCopy(zh: "拒绝「这位玩家」的申请？", en: "Decline this player’s request?")
         default:
             return CheinCopy(
                 zh: "拒绝「\(person.name.zh)」的申请？",
-                en: "Decline \" \(person.name.en) 」 ’s request?"
+                en: "Decline \(person.name.en)’s request?"
             )
         }
     }
@@ -632,11 +641,11 @@ struct TeamDetailView: View {
     private func agreedCopy(_ person: Applicant) -> CheinCopy {
         switch person.name.zh {
         case "阿柚":
-            return CheinCopy(zh: "已同意 阿柚 入队", en: "Agreed A-You Join team")
+            return CheinCopy(zh: "已同意 阿柚 入队", en: "A-You is in the team")
         case "周一一":
-            return CheinCopy(zh: "已同意 周一一 入队", en: "Agreed Mon Mon Join team")
+            return CheinCopy(zh: "已同意 周一一 入队", en: "Mon Mon is in the team")
         default:
-            return CheinCopy(zh: "已同意 \(person.name.zh) 入队", en: "Agreed \(person.name.en) Join team")
+            return CheinCopy(zh: "已同意 \(person.name.zh) 入队", en: "\(person.name.en) is in the team")
         }
     }
 
@@ -689,9 +698,10 @@ struct TeamDetailView: View {
                 ],
                 confirm: CheinCopy(zh: "移出队员", en: "Remove team member")
             ) {
-                team.members.removeAll { $0.id == member.id }
-                session.feel(.warning)
-                session.say(CheinCopy(zh: "队员已移出 · 对方已收到站内通知", en: "Member removed · They've been notified in the app"), lang)
+                slideOut(member.id) {
+                    team.members.removeAll { $0.id == member.id }
+                    session.say(CheinCopy(zh: "队员已移出 · 对方已收到站内通知", en: "Member removed · They've been notified in the app"), lang)
+                }
             }
         case .reject(let person):
             L10DangerSheet(
@@ -702,9 +712,10 @@ struct TeamDetailView: View {
                 ],
                 confirm: CheinCopy(zh: "拒绝申请", en: "Decline request")
             ) {
-                team.applicants.removeAll { $0.id == person.id }
-                session.feel(.warning)
-                session.say(CheinCopy(zh: "已拒绝 · 这条申请已处理", en: "Declined · This request was handled"), lang)
+                slideOut(person.id) {
+                    team.applicants.removeAll { $0.id == person.id }
+                    session.say(CheinCopy(zh: "已拒绝 · 这条申请已处理", en: "Declined · This request was handled"), lang)
+                }
             }
         case .report:
             reportSheet
@@ -781,7 +792,8 @@ struct TeamDetailView: View {
                         ("exclamationmark.triangle", CheinCopy(zh: "此操作不可撤销", en: "This can't be undone"))
                     ],
                     confirm: CheinCopy(zh: "退出队伍", en: "Leave team"),
-                    onConfirm: leave
+                    onConfirm: leave,
+                    busyFirst: true
                 )
             } else {
                 L10DangerSheet(
@@ -791,7 +803,8 @@ struct TeamDetailView: View {
                         ("person", CheinCopy(zh: "你会失去队伍群聊入口", en: "You'll lose access to the team group chat"))
                     ],
                     confirm: CheinCopy(zh: "退出队伍", en: "Leave team"),
-                    onConfirm: leave
+                    onConfirm: leave,
+                    busyFirst: true
                 )
             }
         }
@@ -812,7 +825,8 @@ struct TeamDetailView: View {
                 session.say(CheinCopy(zh: "队伍已解散 · 队员已收到通知", en: "Team disbanded · Members have been notified"), lang)
                 router.to(CheinLink.to("my-teams"))
             },
-            onAlternate: { sheets.append(.quit) }
+            onAlternate: { sheets.append(.quit) },
+            busyFirst: true
         )
     }
 
@@ -861,11 +875,26 @@ struct TeamDetailView: View {
         busyID = person.id
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 600_000_000)
-            team.applicants.removeAll { $0.id == person.id }
-            team.members.append(Member(id: person.id, name: person.name, leader: false))
+            withAnimation(CheinMotion.pop) {
+                team.applicants.removeAll { $0.id == person.id }
+                team.members.append(Member(id: person.id, name: person.name, leader: false))
+            }
             busyID = nil
             session.feel(.success)
             session.say(agreedCopy(person), lang)
+        }
+    }
+
+    /// Prototype `clubs-b-out`: the row slides 30 pt right and fades (0.3 s), then the list closes the gap (0.38 s).
+    private func slideOut(_ id: Int, then commit: @escaping () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            withAnimation(CheinMotion.sheet) { _ = leaving.insert(id) }
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            withAnimation(CheinMotion.push) {
+                commit()
+                leaving.remove(id)
+            }
         }
     }
 
@@ -947,5 +976,16 @@ private enum DetailSheet: Identifiable, Equatable {
         case .quit, .disband, .kick, .reject, .report: true
         case .invite, .qr: false
         }
+    }
+}
+
+/// Prototype `.clubs-b-out` keyframe: slide right and fade before the row is removed.
+private struct L10TeamsLeave: ViewModifier {
+    let gone: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: gone ? CheinSpace.titleToContent + CheinRadius.xs / 2 : 0)
+            .opacity(gone ? 0 : 1)
     }
 }

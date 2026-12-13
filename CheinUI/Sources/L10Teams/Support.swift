@@ -742,23 +742,33 @@ struct L10FormButton: View {
 
 struct L10DangerButton: View {
     let title: String
+    var busy = false
     let action: () -> Void
     @State private var taps = 0
 
     var body: some View {
         Button {
+            guard !busy else { return }
             taps += 1
             action()
         } label: {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.destructive, in: Capsule())
+            ZStack {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .opacity(busy ? 0 : 1)
+                if busy {
+                    ProgressView()
+                        .tint(CheinColor.textPrimary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.destructive, in: Capsule())
         }
         .buttonStyle(L10Press())
+        .allowsHitTesting(!busy)
         .cheinHaptic(.warning, trigger: taps)
     }
 }
@@ -1185,10 +1195,14 @@ struct L10DangerSheet: View {
     var alternateHint: CheinCopy?
     let onConfirm: () -> Void
     var onAlternate: (() -> Void)?
+    /// Prototype `data-busy`: the confirm button spins ~0.9 s before the action runs.
+    var busyFirst = false
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l10Close) private var l10Close
+    @State private var busy = false
+    @State private var doneTick = 0
 
     var body: some View {
         ScrollView {
@@ -1212,9 +1226,20 @@ struct L10DangerSheet: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 VStack(spacing: CheinRadius.s) {
-                    L10DangerButton(title: confirm.text(lang), action: {
-                        onConfirm()
-                        l10Close()
+                    L10DangerButton(title: confirm.text(lang), busy: busy, action: {
+                        guard busyFirst else {
+                            onConfirm()
+                            l10Close()
+                            return
+                        }
+                        busy = true
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 900_000_000)
+                            busy = false
+                            doneTick += 1
+                            onConfirm()
+                            l10Close()
+                        }
                     })
                     if let alternate, let onAlternate {
                         CheinButton(alternate.text(lang), kind: .secondary, action: onAlternate)
@@ -1232,9 +1257,11 @@ struct L10DangerSheet: View {
                     .buttonStyle(L10Press())
                 }
                 .padding(CheinSpace.side)
+                .disabled(busy)
             }
         }
         .background(CheinColor.ground)
+        .cheinHaptic(.success, trigger: doneTick)
     }
 }
 
