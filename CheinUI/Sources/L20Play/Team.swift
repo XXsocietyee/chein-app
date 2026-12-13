@@ -27,6 +27,7 @@ struct PlayLeadPage: View {
             bar
         }
         .onAppear { _ = CheinLink.to("channel-chat") }
+        .cheinHaptic(.success, trigger: session.state == "settled")
         .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.broadcast, .releaseStops])
@@ -36,7 +37,7 @@ struct PlayLeadPage: View {
     @ViewBuilder private var bar: some View {
         switch session.state {
         case "not-started":
-            PButton("开局", haptic: .success) {
+            FidCBusyPill(zh: "开局", haptic: .medium) {
                 session.roundStarted = true
                 session.report("已开局 · 第一章对全队放出")
                 session.setState("leader")
@@ -147,11 +148,16 @@ struct PlayLeadPage: View {
                         Spacer(minLength: 0)
                         if session.verified.contains(mate.name) {
                             Txt("已核销", style: .caption, weight: .semibold, role: .success)
+                                .padding(.horizontal, CheinSpace.cardGap / 2)
+                                .frame(minHeight: CheinSpace.side + CheinRadius.xs)
+                                .background(CheinColor.success.opacity(0.16), in: Capsule())
+                                .transition(.scale(scale: 0.8).combined(with: .opacity))
                         } else {
-                            PButton("核销", haptic: .success) {
-                                session.verified.insert(mate.name)
+                            FidCBusyPill(zh: "核销", compact: true, busy: false, haptic: .success) {
+                                withAnimation(CheinMotion.pop) { _ = session.verified.insert(mate.name) }
                                 session.report(L20Copy.both("已核销 \(mate.name)", "\(L20Copy.s(mate.name).en) is redeemed"))
                             }
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
                     }
                 }
@@ -206,7 +212,7 @@ struct PlayLeadPage: View {
     }
 
     private func tile(_ system: String, _ title: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Tap(action: action, haptic: .medium) {
+        FidCTile(action: action) {
             VStack(spacing: CheinSpace.cardGap / 2) {
                 Image(systemName: system)
                     .font(.chein(.title3, weight: .semibold))
@@ -216,8 +222,32 @@ struct PlayLeadPage: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.cardGap + CheinRadius.xs)
             .padding(CheinSpace.side)
             .background(on ? CheinColor.success.opacity(0.16) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.m)
+                    .stroke(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5)
+            }
+            .animation(CheinMotion.pop, value: on)
         }
         .accessibilityLabel(Text(L20Copy.s(title).text(lang)))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// `.tl-grid button:active { transform: scale(.95) }` with the prototype spring.
+fileprivate struct FidCTile<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder var label: () -> Label
+    @State private var taps = 0
+
+    @ViewBuilder var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            label()
+        }
+        .buttonStyle(FidCPressStyle(scale: 0.95))
+        .cheinHaptic(.medium, trigger: taps)
     }
 }
 
@@ -349,30 +379,40 @@ struct ReleaseSheet: View {
         LaneSheetCard(title: "放出站点") {
             ForEach(Array(Squad.stops.enumerated()), id: \.offset) { index, name in
                 let open = session.released.contains(index)
-                Tap(action: {
-                    if open {
-                        session.released.remove(index)
-                        session.report(L20Copy.both("已收回 \(name)", "\(L20Copy.s(name).en) is held back"))
-                    } else {
+                FidCReleaseRow(index: index, name: name, open: open) { next in
+                    if next {
                         session.released.insert(index)
                         session.report(L20Copy.both("已放出 \(name)", "\(L20Copy.s(name).en) is released"))
+                    } else {
+                        session.released.remove(index)
+                        session.report(L20Copy.both("已收回 \(name)", "\(L20Copy.s(name).en) is held back"))
                     }
-                }, haptic: .selection) {
-                    HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
-                            Txt("第 \(index + 1) 站 · \(name)", en: "Stop \(index + 1) · \(L20Copy.s(name).en)", weight: .semibold)
-                            Txt(open ? "已放出" : "未放出 · 队员看不到", style: .footnote, role: .secondary)
-                        }
-                        Spacer(minLength: CheinSpace.side)
-                        Image(systemName: open ? "checkmark.circle.fill" : "circle")
-                            .font(.chein(.title3))
-                            .foregroundStyle(open ? CheinColor.success : CheinColor.textSecondary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    }
-                    .frame(minHeight: CheinSpace.rowHeight)
                 }
             }
         }
+    }
+}
+
+/// `ui.cell({ toggle })` — a native switch row, the whole row toggles.
+fileprivate struct FidCReleaseRow: View {
+    @Environment(\.cheinLang) private var lang
+    let index: Int
+    let name: String
+    let open: Bool
+    let change: (Bool) -> Void
+
+    @ViewBuilder var body: some View {
+        Toggle(isOn: Binding(get: { open }, set: { change($0) })) {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
+                Txt("第 \(index + 1) 站 · \(name)", en: "Stop \(index + 1) · \(L20Copy.s(name).en)", weight: .semibold)
+                Txt(open ? "已放出" : "未放出 · 队员看不到", style: .footnote, role: .secondary)
+                    .contentTransition(.opacity)
+            }
+        }
+        .tint(CheinColor.success)
+        .frame(minHeight: CheinSpace.rowHeight)
+        .animation(CheinMotion.glass, value: open)
+        .cheinHaptic(.selection, trigger: open)
     }
 }
 
@@ -400,25 +440,47 @@ struct PlaySensorPage: View {
     @EnvironmentObject private var session: L20Session
     @State private var cleared = 0
     @State private var sealTitle: String?
+    @State private var kitWin = 0
+    @State private var thump: CGFloat = 0
+    @State private var chip: Int?
 
     @ViewBuilder var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             sensor
+                .offset(y: thump)
             if let sealTitle {
-                SensorSeal(title: sealTitle)
-                    .cheinHaptic(.heavy, trigger: sealTitle)
+                FidCSealCeremony(glyph: "感", title: sealTitle, sub: "体感小游戏 · 完成", onImpact: {
+                    withAnimation(CheinMotion.press) { thump = 3 }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 80_000_000)
+                        withAnimation(CheinMotion.pop) { thump = 0 }
+                    }
+                }, done: {
+                    self.sealTitle = nil
+                    withAnimation(CheinMotion.pop) { chip = FidCPassport.count }
+                    if session.pageID == "play-sensor" { session.setState("done") }
+                })
+                .transition(.opacity)
+                .zIndex(2)
+            }
+            if let chip {
+                FidCPassportChip(count: chip)
+                    .padding(.leading, CheinSpace.side)
+                    .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop)
+                    .transition(.offset(y: 6).combined(with: .scale(scale: 0.9)).combined(with: .opacity))
+                    .zIndex(3)
+                    .task(id: chip) {
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        if Task.isCancelled { return }
+                        withAnimation(CheinMotion.glass) { self.chip = nil }
+                    }
             }
         }
         .environment(\.sensorSeal) { title in
-            sealTitle = title
+            kitWin += 1
+            withAnimation(CheinMotion.glass) { sealTitle = title }
         }
-        .task(id: sealTitle) {
-            guard let title = sealTitle else { return }
-            try? await Task.sleep(nanoseconds: 1_100_000_000)
-            guard sealTitle == title, session.pageID == "play-sensor" else { return }
-            session.setState("done")
-            sealTitle = nil
-        }
+        .cheinHaptic(.success, trigger: kitWin)
         .modifier(LaneSwipeBack())
     }
 
@@ -446,7 +508,6 @@ struct PlaySensorPage: View {
         .onChange(of: session.state) { _, next in
             if next == "done" { cleared += 1 }
         }
-        .cheinHaptic(.success, trigger: cleared)
     }
 
     private var nav: String {
@@ -490,34 +551,6 @@ struct PlaySensorPage: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, CheinSpace.sectionTop)
-    }
-}
-
-private struct SensorSeal: View {
-    @Environment(\.cheinLang) private var lang
-    let title: String
-
-    @ViewBuilder var body: some View {
-        ZStack {
-            CheinColor.ground.opacity(0.62).ignoresSafeArea()
-            VStack(spacing: CheinSpace.cardGap) {
-                VStack(spacing: CheinSpace.cardGap / 4) {
-                    Text("感")
-                        .font(.chein(.largeTitle, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                    Text(L20Copy.s("城瘾").text(lang))
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryFill)
-                }
-                .frame(width: CheinSpace.rowHeight * 2 + CheinSpace.side, height: CheinSpace.rowHeight * 2 + CheinSpace.side)
-                .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.card))
-                .accessibilityHidden(true)
-                Txt(title, weight: .bold, align: .center)
-                Txt("体感小游戏 · 完成", en: "Motion game · done", style: .footnote, role: .secondary, align: .center)
-            }
-            .padding(CheinSpace.side)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 
