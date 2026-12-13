@@ -451,7 +451,7 @@ struct PlayRecapPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
 
-    private var recap: RecapFix { Recaps.forState(session.state) }
+    private var recap: RecapFix { session.playRecap(for: session.state) }
 
     private var record: FidDReplayRecord {
         FidDReplayRecord(
@@ -459,7 +459,7 @@ struct PlayRecapPage: View {
             when: recap.when,
             km: Double(recap.km) ?? 0,
             mins: Int(recap.mins) ?? 0,
-            stamps: 5,
+            stamps: recap.seals ?? 5,
             pct: 12.9,
             glyph: recap.glyph
         )
@@ -469,7 +469,7 @@ struct PlayRecapPage: View {
         PlayScreen(navTitle: "本局回顾") {
             VStack(alignment: .leading, spacing: 0) {
                 FidDReplay(record: record)
-                    .id(session.state)
+                    .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L20Copy.s(recap.modeName).text(lang))
                         .font(.chein(.caption, weight: .bold))
@@ -499,7 +499,7 @@ struct PlayRecapPage: View {
                     if let stamps = recap.stamps {
                         Flow {
                             ForEach(Array(stamps.enumerated()), id: \.offset) { index, name in
-                                FidDStampDisc(name: name, on: index < 4)
+                                FidDStampDisc(name: name, on: index < (recap.seals ?? 4))
                             }
                         }
                         .padding(.top, CheinRadius.xs - 2)
