@@ -34,6 +34,29 @@ struct TeamDetailView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Prototype team.js:133 — status 2 shows a sticky `.clubs-b-cta` 回到游戏.
+            if status == 2 {
+                CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
+                    router.to(CheinLink.to("play-session"))
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+                .padding(.bottom, CheinRadius.xs)
+                .frame(maxWidth: .infinity)
+                .background {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CheinColor.ground.opacity(0), location: 0),
+                            .init(color: CheinColor.ground, location: 0.4)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+                }
+            }
+        }
         .overlay {
             ZStack {
                 ForEach(Array(sheets.enumerated()), id: \.element.id) { index, item in
@@ -93,7 +116,6 @@ struct TeamDetailView: View {
                 detail: CheinCopy(zh: "这个页面只对成员开放", en: "This page is members only"),
                 systemImage: "lock",
                 primary: L10Word.backPrevious,
-                primaryKind: .secondary,
                 boxed: true,
                 onPrimary: { router.back() }
             )
@@ -174,13 +196,6 @@ struct TeamDetailView: View {
             if status >= 2 { board }
             if joined && status < 2 { leaveRow }
             if !isLeader { reportLink }
-            if status == 2 {
-                CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
-                    router.to(CheinLink.to("play-session"))
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.sectionTop)
-            }
         }
     }
 

@@ -37,11 +37,6 @@ struct TeamCreateView: View {
     var body: some View {
         L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team"), collapsesTitle: true) {
             VStack(alignment: .leading, spacing: 0) {
-                if phase == "signed-out" || phase == "no-ticket" || phase == "success" {
-                    L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .title1, weight: .bold)
-                        .padding(.horizontal, CheinSpace.side)
-                        .accessibilityAddTraits(.isHeader)
-                }
                 if phase == "signed-out" {
                     signedOut
                 } else if phase == "no-ticket" {
@@ -53,6 +48,14 @@ struct TeamCreateView: View {
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Prototype `.clubs-b-cta`: sticky bottom bar (flex row, 10 pt gap).
+            if phase == "success" {
+                TeamCreateCTABar { successActions }
+            } else if phase != "signed-out" && phase != "no-ticket" {
+                TeamCreateCTABar { createAction }
+            }
         }
         .overlay {
             ZStack {
@@ -181,20 +184,31 @@ struct TeamCreateView: View {
                 }
                 .padding(.top, CheinSpace.side)
             }
+        }
+    }
 
-            VStack(spacing: CheinRadius.s) {
-                if phase == "submitting" {
-                    ProgressView()
-                        .tint(CheinColor.primaryText)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                        .accessibilityLabel(Text(CheinCopy(zh: "正在创建队伍", en: "Creating the team").text(lang)))
-                } else {
-                    CheinButton(createTitle.text(lang)) { phase = "submitting" }
-                }
+    @ViewBuilder private var createAction: some View {
+        if phase == "submitting" {
+            ProgressView()
+                .tint(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .accessibilityLabel(Text(CheinCopy(zh: "正在创建队伍", en: "Creating the team").text(lang)))
+        } else {
+            CheinButton(createTitle.text(lang)) { phase = "submitting" }
+        }
+    }
+
+    private var successActions: some View {
+        HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
+            L10IconPrimaryButton(title: L10Word.invite.text(lang), systemImage: "square.and.arrow.up") {
+                sheet = .invite
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop)
+            .frame(maxWidth: .infinity)
+            CheinButton(CheinCopy(zh: "进入队伍", en: "Join team").text(lang), kind: .secondary) {
+                router.to(CheinLink.to("team-detail"), state: "normal")
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -239,16 +253,6 @@ struct TeamCreateView: View {
                 }
                 .padding(CheinSpace.side)
             }
-
-            VStack(spacing: CheinRadius.s) {
-                L10IconPrimaryButton(title: L10Word.invite.text(lang), systemImage: "square.and.arrow.up") {
-                    sheet = .invite
-                }
-                CheinButton(CheinCopy(zh: "进入队伍", en: "Join team").text(lang), kind: .secondary) {
-                    router.to(CheinLink.to("team-detail"), state: "normal")
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
         }
     }
 
@@ -376,4 +380,28 @@ private struct Ticket {
 private enum CreateSheet: String, Identifiable {
     case activity, size, invite
     var id: String { rawValue }
+}
+
+/// Prototype `.clubs-b-cta`: sticky bottom action bar over a fade to the page ground.
+fileprivate struct TeamCreateCTABar<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.xs)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0), location: 0),
+                        .init(color: CheinColor.ground, location: 0.4)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .bottom)
+            }
+    }
 }
