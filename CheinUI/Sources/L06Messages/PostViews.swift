@@ -434,7 +434,7 @@ struct PostDetailView: View {
             L06MenuItem("收藏", "Save") { session.toast("已收藏，可在「我的收藏」查看", "Saved. Find it in My Saved") },
             L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
-            L06MenuItem("举报", "Report", destructive: true) { open("report") }
+            L06MenuItem("举报", "Report", destructive: true) { session.report() }
         ])
     }
 
@@ -449,7 +449,7 @@ struct PostDetailView: View {
         if reply.authorID == "me" {
             items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
         } else {
-            items.append(L06MenuItem("举报", "Report", destructive: true) { open("report") })
+            items.append(L06MenuItem("举报", "Report", destructive: true) { session.report() })
         }
         stageMenu(reply.who, items: items)
     }
@@ -682,7 +682,7 @@ struct PostDetailView: View {
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)))
                         } else {
-                            Button { open("report") } label: {
+                            Button { session.report() } label: {
                                 L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote, color: CheinColor.textSecondary)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
@@ -975,7 +975,7 @@ struct PostDetailView: View {
         stageMenu(nil, items: [
             L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
-            L06MenuItem("举报", "Report", destructive: true) { open("report") }
+            L06MenuItem("举报", "Report", destructive: true) { session.report() }
         ])
     }
 
@@ -998,7 +998,7 @@ struct PostDetailView: View {
             L06MenuItem("复制链接", "Copy link") { session.copyLink() },
             L06MenuItem("不感兴趣", "Not interested") { session.toast("将减少此类内容", "You'll see less of this") },
             L06MenuItem("屏蔽", "Block") { session.toast("已屏蔽", "Blocked") },
-            L06MenuItem("举报", "Report", destructive: true) { open("report") }
+            L06MenuItem("举报", "Report", destructive: true) { session.report() }
         ])
     }
 
@@ -1008,7 +1008,7 @@ struct PostDetailView: View {
             L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
             L06MenuItem("举报", "Report") {
                 showViewer = false
-                open("report")
+                session.report()
             }
         ])
     }
@@ -1752,7 +1752,7 @@ struct PostComposeView: View {
             L06MenuItem("识别图中二维码", "Scan QR code in image") { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) },
             L06MenuItem("举报", "Report") {
                 showViewer = false
-                session.go(CheinLink.to("report"))
+                session.report()
             }
         ])
     }

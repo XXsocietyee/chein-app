@@ -1494,7 +1494,7 @@ struct ChannelInfoView: View {
                 askClear()
             }
             L06ChannelCell(title: CheinCopy(zh: "举报", en: "Report"), chevron: false) {
-                session.go("report")
+                session.report()
             }
             L06ChannelCell(title: owner ? CheinCopy(zh: "解散频道", en: "Disband channel") : CheinCopy(zh: "退出频道", en: "Leave channel"), chevron: false, destructive: true) {
                 askLeave()

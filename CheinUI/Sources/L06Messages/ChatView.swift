@@ -1658,8 +1658,8 @@ struct L06ChatView: View {
                 model.muted.toggle()
                 session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
             },
-            L06MenuItem("举报这条消息", "Report this message") { reportReasons() },
-            L06MenuItem("举报对方", "Report them") { session.go("report", context: ["person": model.peer]) },
+            L06MenuItem("举报这条消息", "Report this message") { session.report(CheinCopy(zh: "这条消息", en: "this message")) },
+            L06MenuItem("举报对方", "Report them") { session.report(CheinCopy(zh: "对方", en: "them")) },
             L06MenuItem(blocked ? "解除拉黑" : "拉黑", blocked ? "Unblock" : "Block", destructive: !blocked) {
                 if blocked {
                     confirmUnblock()
