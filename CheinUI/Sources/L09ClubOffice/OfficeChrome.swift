@@ -43,6 +43,13 @@ struct OfficeHost<Content: View>: View {
     @State private var noticeTick = 0
     @State private var pushed: String?
     @State private var shareItem: OfficeShareItem?
+    @State private var arrived = false
+    @State private var drag: CGFloat = 0
+    @State private var leaving = false
+    @State private var trackingEdge = false
+    @State private var sheetOpen = false
+    @State private var swipeTick = 0
+    @State private var swipeHaptic = CheinHaptic.light
 
     var body: some View {
         let actions = OfficeActions(
@@ -51,19 +58,38 @@ struct OfficeHost<Content: View>: View {
                 noticeHaptic = haptic
                 noticeTick += 1
             },
-            open: { pushed = CheinLink.to($0) },
-            back: { pushed = nil },
+            open: { id in
+                arrived = false
+                drag = 0
+                leaving = false
+                trackingEdge = false
+                pushed = CheinLink.to(id)
+            },
+            back: { beginBack(CheinMotion.push) },
             share: { shareItem = OfficeShareItem(text: $0) }
         )
-        ZStack {
-            content()
-                .environment(\.office, actions)
-            if let pushed {
-                OfficeLinkedPage(pageID: pushed)
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            ZStack {
+                content()
                     .environment(\.office, actions)
+                    .offset(x: behindX(width))
+                    .brightness(behindDim(width))
+                if let pushed {
+                    OfficeLinkedPage(pageID: pushed)
+                        .environment(\.office, actions)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .background(CheinColor.ground.ignoresSafeArea())
+                        .offset(x: frontX(width))
+                        .simultaneousGesture(edgeSwipe(width))
+                        .onAppear {
+                            withAnimation(CheinMotion.push) { arrived = true }
+                        }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onPreferenceChange(OfficeSheetCoverKey.self) { sheetOpen = $0 }
         .overlay(alignment: .bottom) {
             if let notice {
                 OfficeText(copy: notice, style: .footnote, weight: .semibold)
@@ -89,6 +115,68 @@ struct OfficeHost<Content: View>: View {
             notice = nil
         }
         .cheinHaptic(noticeHaptic, trigger: noticeTick)
+        .cheinHaptic(swipeHaptic, trigger: swipeTick)
+    }
+
+    private func beginBack(_ motion: Animation) {
+        guard pushed != nil, !leaving else { return }
+        withAnimation(motion) {
+            leaving = true
+        } completion: {
+            pushed = nil
+            leaving = false
+            arrived = false
+            drag = 0
+            trackingEdge = false
+        }
+    }
+
+    private func frontX(_ width: CGFloat) -> CGFloat {
+        if leaving { return width }
+        if !arrived { return width }
+        return drag
+    }
+
+    private func behindX(_ width: CGFloat) -> CGFloat {
+        guard pushed != nil else { return 0 }
+        let traveled = min(max(frontX(width), 0), width)
+        return -width * 0.3 * (1 - traveled / width)
+    }
+
+    private func behindDim(_ width: CGFloat) -> Double {
+        guard pushed != nil else { return 0 }
+        let traveled = min(max(frontX(width), 0), width)
+        return -0.2 * (1 - traveled / width)
+    }
+
+    private func edgeSwipe(_ width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard !sheetOpen else { return }
+                if !trackingEdge {
+                    guard value.startLocation.x <= CheinSpace.titleToContent else { return }
+                    trackingEdge = true
+                }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                let raw = value.translation.width
+                withTransaction(transaction) {
+                    drag = raw < 0 ? raw / 3 : raw
+                }
+            }
+            .onEnded { value in
+                guard trackingEdge else { return }
+                trackingEdge = false
+                if value.predictedEndTranslation.width > width / 2 {
+                    swipeHaptic = .light
+                    swipeTick += 1
+                    beginBack(CheinMotion.swipeBackFinish)
+                } else {
+                    swipeHaptic = .selection
+                    swipeTick += 1
+                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                }
+            }
     }
 }
 
@@ -131,11 +219,13 @@ enum OfficeRoutes {
     static func title(_ pageID: String) -> CheinCopy {
         switch parse(pageID).id {
         case "club-detail":
-            CheinCopy(zh: "俱乐部详情", en: "Club details")
+            CheinCopy(zh: "俱乐部", en: "Club")
         case "club-customer-detail", "club-customers":
             CheinCopy(zh: "客户", en: "Customers")
-        case "club-topic-detail", "topic-detail":
-            CheinCopy(zh: "活动", en: "Event")
+        case "club-topic-detail":
+            CheinCopy(zh: "活动详情", en: "Event details")
+        case "topic-detail":
+            CheinCopy(zh: "主题详情", en: "Theme details")
         case "club-payout":
             CheinCopy(zh: "个人收款", en: "Personal payments")
         case "club-create":
@@ -259,23 +349,34 @@ struct OfficeCard<Content: View>: View {
 struct OfficeDangerButton: View {
     let title: String
     var enabled: Bool = true
+    var busy: Bool = false
+    var closesSheet: Bool = false
     let action: () -> Void
+    @Environment(\.officeSheetDismiss) private var dismissSheet
     @State private var taps = 0
 
     var body: some View {
         Button(action: {
             taps += 1
             action()
+            if closesSheet { dismissSheet() }
         }) {
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryFill)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            HStack(spacing: CheinSpace.side) {
+                if busy {
+                    ProgressView()
+                        .tint(CheinColor.destructive)
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.destructive)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.destructive.opacity(0.16), in: Capsule())
+            .opacity(enabled ? 1 : 0.4)
         }
-        .buttonStyle(.plain)
-        .background(CheinColor.destructive, in: Capsule())
+        .buttonStyle(OfficePressStyle())
         .disabled(!enabled)
         .cheinHaptic(.warning, trigger: taps)
     }
@@ -303,7 +404,7 @@ struct OfficeMiniButton: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(prominent ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OfficePressStyle())
         .disabled(!enabled)
         .cheinHaptic(.medium, trigger: taps)
     }
@@ -328,7 +429,7 @@ struct OfficeIconButton: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OfficePressStyle())
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
     }
@@ -353,7 +454,7 @@ struct OfficeLine: View {
                 }) {
                     row(chevron: showsChevron || true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(OfficePressStyle())
                 .cheinHaptic(.selection, trigger: taps)
             } else {
                 row(chevron: showsChevron)
@@ -406,12 +507,16 @@ struct OfficeKV: View {
     var valueColor: Color = CheinColor.textPrimary
     var strike: Bool = false
     var strong: Bool = false
+    /// Check-in rows follow the prototype's 9pt key-value padding. Other office rows stay 44pt.
+    var tall: Bool = true
+    /// Check-in keys use the faint ink. Other office rows keep the secondary ink.
+    var keyColor: Color = CheinColor.textSecondary
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
             Text(key)
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(keyColor)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: CheinSpace.side)
             Text(value)
@@ -421,7 +526,8 @@ struct OfficeKV: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.vertical, tall ? 0 : CheinRadius.xs)
+        .frame(minHeight: tall ? CheinHit.minimum : 0)
     }
 }
 
@@ -439,7 +545,7 @@ struct OfficeStat: View {
             }) {
                 stack
             }
-            .buttonStyle(.plain)
+            .buttonStyle(OfficePressStyle())
             .cheinHaptic(.selection, trigger: taps)
         } else {
             stack
@@ -478,27 +584,36 @@ struct OfficeLoading: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             switch kind {
             case .list:
-                ForEach(0..<4, id: \.self) { _ in
-                    bar(minHeight: CheinSpace.rowHeight)
+                ForEach(0..<5, id: \.self) { _ in
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        bar(minHeight: CheinSpace.rowHeight + CheinRadius.xs)
+                            .frame(width: CheinSpace.rowHeight + CheinSpace.fieldHeight - CheinRadius.xs)
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            bar(minHeight: CheinSpace.side)
+                            bar(minHeight: CheinRadius.s)
+                        }
+                    }
                 }
             case .cards:
                 ForEach(0..<3, id: \.self) { _ in
-                    bar(minHeight: CheinSpace.rowHeight + CheinSpace.fieldHeight)
+                    bar(minHeight: CheinSpace.rowHeight + CheinSpace.fieldHeight + CheinSpace.sectionTop + CheinSpace.sectionTop)
                 }
             case .profile:
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Circle()
                         .fill(CheinColor.surface)
-                        .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        .frame(width: CheinSpace.fieldHeight + CheinSpace.side, height: CheinSpace.fieldHeight + CheinSpace.side)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        bar(minHeight: CheinSpace.side + CheinRadius.xs)
+                            .frame(maxWidth: .infinity)
                         bar(minHeight: CheinSpace.side)
-                        bar(minHeight: CheinSpace.side)
+                            .frame(maxWidth: .infinity)
                     }
                 }
-                bar(minHeight: CheinSpace.fieldHeight)
-                bar(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop)
+                bar(minHeight: CheinSpace.cta)
+                bar(minHeight: CheinSpace.rowHeight + CheinSpace.rowHeight + CheinSpace.side)
             }
-            OfficeText(copy: label, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+            OfficeText(copy: label, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                 .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, CheinSpace.side)
@@ -520,8 +635,11 @@ struct OfficeStatus: View {
     var actionTitle: CheinCopy?
     var primary: Bool = true
     var busy: Bool = false
+    /// State-box actions hug their label at 44pt. Full-width 52pt stays the default for other office pages.
+    var hugAction: Bool = false
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
@@ -535,12 +653,39 @@ struct OfficeStatus: View {
                 OfficeText(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             }
             if busy {
-                ProgressView()
-                    .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                HStack(spacing: CheinSpace.side) {
+                    if hugAction, let actionTitle {
+                        Text(actionTitle.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ProgressView()
+                        .tint(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                }
+                .frame(maxWidth: hugAction ? nil : .infinity, minHeight: hugAction ? CheinHit.minimum : CheinSpace.cta)
+                .padding(.horizontal, hugAction ? CheinSpace.titleToContent : 0)
+                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             } else if let actionTitle, let action {
-                if primary {
+                if hugAction {
+                    Button(action: {
+                        taps += 1
+                        action()
+                    }) {
+                        Text(actionTitle.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.titleToContent)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                    }
+                    .buttonStyle(OfficePressStyle())
+                    .fixedSize(horizontal: true, vertical: true)
+                    .cheinHaptic(.medium, trigger: taps)
+                } else if primary {
                     CheinButton(actionTitle.text(lang), action: action)
                 } else {
                     CheinButton(actionTitle.text(lang), kind: .secondary, action: action)
@@ -598,12 +743,9 @@ struct OfficeInlineError: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if busy {
-                ProgressView()
-                    .tint(warning ? CheinColor.warning : CheinColor.destructive)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            } else if let actionTitle, let action {
-                OfficeMiniButton(title: actionTitle.text(lang), prominent: false, action: action)
+            if let actionTitle, let action {
+                OfficeMiniButton(title: actionTitle.text(lang), prominent: false, enabled: !busy, action: action)
+                    .opacity(busy ? 0.4 : 1)
             }
         }
         .padding(CheinSpace.side)
@@ -710,7 +852,7 @@ struct OfficeShareSheet: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(OfficePressStyle())
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 CheinButton(item.0.text(lang), kind: .secondary) {
                     if item.0.zh == "复制链接" {
@@ -848,11 +990,228 @@ struct OfficeCallButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.success)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
+                .background(CheinColor.success.opacity(0.16), in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(OfficePressStyle())
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct OfficePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct OfficeSettle<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var shown = false
+
+    var body: some View {
+        content()
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown ? 1 : 0.98)
+            .offset(y: shown ? 0 : -CheinRadius.xs)
+            .onAppear {
+                withAnimation(CheinMotion.push) { shown = true }
+            }
+    }
+}
+
+private struct OfficeSheetDismissKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var officeSheetDismiss: () -> Void {
+        get { self[OfficeSheetDismissKey.self] }
+        set { self[OfficeSheetDismissKey.self] = newValue }
+    }
+}
+
+struct OfficeSheetCoverKey: PreferenceKey {
+    static var defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+private struct OfficeCardHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+enum OfficeSurfaceKind {
+    case sheet
+    case menu
+}
+
+struct OfficePresenter<Content: View>: View {
+    var kind: OfficeSurfaceKind = .sheet
+    let onDismiss: () -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var presented = false
+    @State private var drag: CGFloat = 0
+    @State private var leaving = false
+    @State private var cardHeight: CGFloat = 0
+    @State private var covered = false
+    @State private var lightTick = 0
+
+    private var motion: Animation {
+        kind == .menu ? CheinMotion.pop : CheinMotion.sheet
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                CheinColor.ground
+                    .opacity(0.72 * scrimFade)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { dismiss() }
+                surface
+                    .background { face }
+                    .padding(CheinSpace.side)
+                    .background {
+                        GeometryReader { card in
+                            Color.clear.preference(key: OfficeCardHeightKey.self, value: card.size.height)
+                        }
+                    }
+                    .onPreferenceChange(OfficeCardHeightKey.self) { cardHeight = $0 }
+                    .onPreferenceChange(OfficeSheetCoverKey.self) { next in
+                        guard next != covered else { return }
+                        withAnimation(CheinMotion.sheet) { covered = next }
+                    }
+                    .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
+                    .brightness(covered ? -0.2 : 0)
+                    .offset(y: yOffset(geo.size.height))
+                    .simultaneousGesture(sheetDrag)
+                    .preference(key: OfficeSheetCoverKey.self, value: true)
+                    .environment(\.officeSheetDismiss, { dismiss() })
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            DispatchQueue.main.async {
+                withAnimation(motion) { presented = true }
+            }
+        }
+        .cheinHaptic(.light, trigger: lightTick)
+    }
+
+    private var surface: some View {
+        content()
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var face: some View {
+        if kind == .sheet {
+            ZStack {
+                CheinRadius.continuous(CheinRadius.sheet)
+                    .fill(.ultraThinMaterial)
+                CheinRadius.continuous(CheinRadius.sheet)
+                    .fill(CheinColor.surface.opacity(0.66))
+            }
+            .opacity(presented && !leaving ? 1 : 0)
+            .animation(CheinMotion.glass, value: presented)
+            .animation(CheinMotion.glass, value: leaving)
+        } else {
+            CheinRadius.continuous(CheinRadius.sheet)
+                .fill(CheinColor.surface)
+        }
+    }
+
+    private var scrimFade: Double {
+        if !presented || leaving { return 0 }
+        let height = max(cardHeight, 1)
+        let remain = max(CGFloat(0), CGFloat(1) - max(CGFloat(0), drag) / height)
+        return Double(remain)
+    }
+
+    private func yOffset(_ container: CGFloat) -> CGFloat {
+        if covered { return -CheinRadius.xs }
+        if leaving || !presented { return container }
+        return drag
+    }
+
+    private func dismiss() {
+        guard !leaving else { return }
+        guard presented else {
+            onDismiss()
+            return
+        }
+        lightTick += 1
+        withAnimation(motion) {
+            leaving = true
+        } completion: {
+            onDismiss()
+        }
+    }
+
+    private var sheetDrag: some Gesture {
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
+            .onChanged { value in
+                guard !covered else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                let raw = value.translation.height
+                withTransaction(transaction) {
+                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                }
+            }
+            .onEnded { value in
+                guard !covered else { return }
+                let height = max(cardHeight, 1)
+                if value.predictedEndTranslation.height > height / 2 {
+                    dismiss()
+                } else {
+                    withAnimation(motion) { drag = 0 }
+                }
+            }
+    }
+}
+
+struct OfficeSheetCancel: View {
+    var filled: Bool = false
+    @Environment(\.officeSheetDismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            dismiss()
+        } label: {
+            Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: filled ? CheinSpace.cta : CheinHit.minimum)
+                .background(filled ? CheinColor.primaryFill.opacity(0.07) : Color.clear, in: Capsule())
+        }
+        .buttonStyle(OfficePressStyle())
+        .cheinHaptic(.light, trigger: taps)
+    }
+}
+
+private struct OfficeSheetItem: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.officeSheetDismiss) private var dismiss
+
+    var body: some View {
+        CheinButton(title, kind: .secondary) {
+            action()
+            dismiss()
+        }
     }
 }
 
@@ -861,13 +1220,9 @@ struct OfficeActionCard: View {
     let actions: [(CheinCopy, () -> Void)]
     let onCancel: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var cancelTaps = 0
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onCancel)
+        OfficePresenter(kind: .menu, onDismiss: onCancel) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Capsule()
                     .fill(CheinColor.textTertiary)
@@ -878,30 +1233,11 @@ struct OfficeActionCard: View {
                         .frame(maxWidth: .infinity)
                 }
                 ForEach(Array(actions.enumerated()), id: \.offset) { _, item in
-                    CheinButton(item.0.text(lang), kind: .secondary, action: item.1)
+                    OfficeSheetItem(title: item.0.text(lang), action: item.1)
                 }
-                Button(action: {
-                    cancelTaps += 1
-                    onCancel()
-                }) {
-                    Text(CheinCopy(zh: "取消", en: "Cancel").text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                        .background(CheinColor.secondaryFill, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .cheinHaptic(.light, trigger: cancelTaps)
+                OfficeSheetCancel(filled: true)
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CheinColor.ground.opacity(0.72).ignoresSafeArea())
     }
 }
 

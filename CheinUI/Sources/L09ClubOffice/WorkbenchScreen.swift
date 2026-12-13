@@ -26,6 +26,7 @@ struct WorkbenchScreen: View {
                     detail: CheinCopy(zh: "暂时无法进入俱乐部管理，请重试或返回俱乐部", en: "Can't open club management right now. Retry or go back to the club"),
                     actionTitle: CheinCopy(zh: "重试进入", en: "Retry joining"),
                     busy: retrying,
+                    hugAction: true,
                     action: { retrying = true }
                 )
                 HStack {
@@ -39,13 +40,13 @@ struct WorkbenchScreen: View {
                             Text(CheinCopy(zh: "返回俱乐部", en: "Back to club").text(lang))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(OfficePressStyle())
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, CheinSpace.side)
