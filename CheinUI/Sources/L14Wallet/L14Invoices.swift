@@ -438,7 +438,7 @@ struct L14InvoiceDetail: View {
             L14SectionTitle(text: session.t(L14Copy.includedOrders))
             L14Group {
                 ForEach(Array(invoice.orders.enumerated()), id: \.offset) { _, order in
-                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount)) { session.go(CheinLink.to("order-detail")) }
+                    L14KV(key: session.t(order.name), value: L14Money.trim(order.amount)) { session.go(CheinLink.to("order-detail"), params: ["id": "o1"]) }
                 }
                 L14KV(key: session.t(L14Copy.invoiceAmount), value: L14Money.trim(invoice.total), strong: true)
             }
