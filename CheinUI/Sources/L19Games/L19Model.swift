@@ -24,6 +24,7 @@ struct L19Look: Equatable {
 struct L19Frame: Equatable {
     var pageID: String
     var state: String
+    var params: [String: String] = [:]
 }
 
 enum L19Sheet: String, Identifiable {
@@ -144,6 +145,8 @@ enum L19Shops {
 final class L19Session: ObservableObject {
     @Published var pageID: String
     @Published var state: String
+    /// Params for a page another lane owns (prototype `data-params`), passed to `CheinRoutedPage`.
+    @Published var routeParams: [String: String] = [:]
     @Published private(set) var stack: [L19Frame] = []
     @Published var covered: [L19Sheet] = []
     @Published var sheet: L19Sheet? {
@@ -283,9 +286,10 @@ final class L19Session: ObservableObject {
         seal = nil
     }
 
-    func go(_ id: String, state: String = "normal", outcome: CheinCopy? = nil) {
+    func go(_ id: String, state: String = "normal", params: [String: String] = [:], outcome: CheinCopy? = nil) {
         let target = CheinLink.to(id)
-        stack.append(L19Frame(pageID: pageID, state: self.state))
+        stack.append(L19Frame(pageID: pageID, state: self.state, params: routeParams))
+        routeParams = params
         pageID = target
         self.state = L19Session.known(target, state)
         shutSheets()
@@ -304,6 +308,7 @@ final class L19Session: ObservableObject {
         }
         pageID = last.pageID
         state = last.state
+        routeParams = last.params
         if !quietly { report(L19Copy.wentBack) }
     }
 

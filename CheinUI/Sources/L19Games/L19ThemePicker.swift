@@ -193,7 +193,7 @@ struct L19ThemePicker: View {
             .clipped()
             .contentShape(Rectangle())
             .onTapGesture {
-                model.go(CheinLink.to("template-detail"))
+                model.go(CheinLink.to("template-detail"), params: ["id": theme.id])
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(Text(theme.name.text(lang)))
