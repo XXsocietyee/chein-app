@@ -50,13 +50,13 @@ struct L06ChatDots: View {
 struct L06ChatBars: View {
     var tint: Color
     var playing: Bool
-    private let heights: [CGFloat] = [6, 12, 9, 15, 7, 11, 5]
+    static let heights: [CGFloat] = [6, 12, 9, 15, 7, 11, 5]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !playing)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2) {
-                ForEach(Array(heights.enumerated()), id: \.offset) { index, height in
+                ForEach(Array(L06ChatBars.heights.enumerated()), id: \.offset) { index, height in
                     let wave = playing ? 0.45 + 0.55 * abs(sin(time * 5 + Double(index) * 0.8)) : 1
                     Capsule()
                         .fill(tint)
@@ -114,7 +114,7 @@ struct L06ChatRecorder: View {
 struct L06ChatSkeleton: View {
     var discord = false
     @Environment(\.cheinLang) private var lang
-    private let shares: [CGFloat] = [0.7, 0.52, 0.8, 0.44]
+    static let shares: [CGFloat] = [0.7, 0.52, 0.8, 0.44]
 
     var body: some View {
         GeometryReader { geo in
@@ -122,7 +122,7 @@ struct L06ChatSkeleton: View {
             TimelineView(.animation) { context in
                 let pulse = 0.6 + 0.4 * (sin(context.date.timeIntervalSinceReferenceDate * 4.5) + 1) / 2
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    ForEach(Array(shares.enumerated()), id: \.offset) { index, share in
+                    ForEach(Array(L06ChatSkeleton.shares.enumerated()), id: \.offset) { index, share in
                         if discord {
                             discordRow(width: width, share: share)
                         } else {
