@@ -31,11 +31,12 @@ struct MonthlyPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            // .§mrnav / .§hero / .chips / .§chart sit 16–18 pt apart, not a section gap.
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L04Header(title: L04Copy.monthly)
                 monthBar
                 if mode == "error" {
-                    L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry) { mode = "normal" }
+                    L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginToUse, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -56,7 +57,7 @@ struct MonthlyPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .l04Wrap(.center)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, CheinSpace.sectionTop)
+                        .padding(.vertical, CheinSpace.sectionTop + CheinSpace.side)
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -102,21 +103,26 @@ struct MonthlyPage: View {
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: 0) {
             Text("\(counts[0])")
-                .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                .font(L04Font(.largeTitle, weight: .black, italic: true))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Counter(counts[0])
+                .padding(.top, CheinRadius.xs)
             Text(L04Copy.routesDone.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
+                .padding(.top, CheinRadius.xs / 2)
+                .padding(.bottom, CheinSpace.side)
             HStack(alignment: .top, spacing: CheinSpace.side + CheinSpace.side + CheinSpace.titleToContent + CheinRadius.xs / 2) {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        // .§hero / .§stats are inset 20 pt.
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
     }
 
     private func sideStat(_ value: Int, _ label: CheinCopy) -> some View {
@@ -165,7 +171,14 @@ struct MonthlyPage: View {
                             Text("\(count)")
                                 .font(.chein(.footnote, weight: .bold))
                                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
-                            CheinRadius.continuous(CheinRadius.xs)
+                            // .§bar: 8 pt top corners, 4 pt bottom corners.
+                            UnevenRoundedRectangle(
+                                topLeadingRadius: CheinRadius.xs,
+                                bottomLeadingRadius: CheinRadius.xs / 2,
+                                bottomTrailingRadius: CheinRadius.xs / 2,
+                                topTrailingRadius: CheinRadius.xs,
+                                style: .continuous
+                            )
                                 .fill(on ? CheinColor.primaryFill : CheinColor.secondaryFill)
                                 .frame(height: barHeight(count, peak: peak))
                             Text(weekName(index + 1).text(lang))
@@ -363,7 +376,7 @@ struct GoalsPage: View {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
                 L04Header(title: L04Copy.goals)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry) { mode = "normal" }
+                    L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -749,7 +762,7 @@ struct AnniversaryPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry) { mode = "normal" }
+                    L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -918,10 +931,11 @@ struct ExportPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            // chips → 12 → group → 20 → button; .§card blocks 12 apart.
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L04Header(title: L04Copy.exportTitle)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry) { mode = "normal" }
+                    L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -939,6 +953,7 @@ struct ExportPage: View {
                         mode = "prepared"
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs / 2)
                 } else {
                     progressCard
                     if mode == "no-records" {
@@ -948,7 +963,10 @@ struct ExportPage: View {
                             .l04Wrap(.center)
                             .frame(maxWidth: .infinity)
                     }
-                    if mode == "ready" { fileCard }
+                    if mode == "ready" {
+                        fileCard
+                            .transition(.scale(scale: 0.96).combined(with: .opacity))
+                    }
                     actions
                 }
             }
@@ -959,6 +977,7 @@ struct ExportPage: View {
         .overlay { shareLayer }
         .l04SwipeBack { session.pop() }
         .task(id: mode) { await readForward() }
+        .animation(CheinMotion.push, value: mode)
     }
 
     @ViewBuilder private var exportDateLayer: some View {
@@ -1001,16 +1020,19 @@ struct ExportPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(percent)%")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(L04Font(.largeTitle, weight: .black, italic: true))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Counter(percent)
                 Spacer()
                 Text(readLabel(read, total).text(lang))
                     .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l04Wrap(.trailing)
+                    .contentTransition(.numericText(value: Double(read)))
             }
-            L04Bar(fraction: CGFloat(percent) / 100)
+            // .§tbar: a 6 pt track, the fill slides with the spring.
+            L04Bar(fraction: CGFloat(percent) / 100, height: CheinRadius.xs * 0.75)
                 .animation(CheinMotion.push, value: read)
         }
         .padding(CheinSpace.side)
@@ -1019,7 +1041,7 @@ struct ExportPage: View {
     }
 
     private var fileCard: some View {
-        HStack(spacing: CheinRadius.s) {
+        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text(L04Copy.explorationLog.text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
