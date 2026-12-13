@@ -53,7 +53,7 @@ struct EventOpsScreen: View {
         case custom = "CUSTOM_DATES"
         var copy: CheinCopy {
             switch self {
-            case .once: CheinCopy(zh: "单次", en: "Once")
+            case .once: CheinCopy(zh: "单次", en: "Single use")
             case .weekly: CheinCopy(zh: "每周", en: "Weekly")
             case .custom: CheinCopy(zh: "自定义日期", en: "Custom dates")
             }
@@ -81,9 +81,9 @@ struct EventOpsScreen: View {
     @State private var count = "4"
     @State private var time = "19:30"
     @State private var leads: [CheinCopy] = [
-        CheinCopy(zh: "主理人（默认）", en: "Club manager (default)"),
+        CheinCopy(zh: "主理人（默认）", en: "Club host (default)"),
         CheinCopy(zh: "林夏", en: "Lin Xia"),
-        CheinCopy(zh: "阿柚", en: "Ayou")
+        CheinCopy(zh: "阿柚", en: "A-You")
     ]
     @State private var lead = 0
     @State private var capacity = ""
@@ -118,12 +118,12 @@ struct EventOpsScreen: View {
         _roster = State(initialValue: [
             "registered": [
                 Person(id: 1, name: CheinCopy(zh: "林夏", en: "Lin Xia"), phone: CheinCopy(zh: "138****5621", en: "138****5621")),
-                Person(id: 2, name: CheinCopy(zh: "阿柚", en: "Ayou"), phone: CheinCopy(zh: "139****0218", en: "139****0218")),
+                Person(id: 2, name: CheinCopy(zh: "阿柚", en: "A-You"), phone: CheinCopy(zh: "139****0218", en: "139****0218")),
                 Person(id: 3, name: CheinCopy(zh: "周一一", en: "Mon Mon"), phone: CheinCopy(zh: "", en: ""))
             ],
             "waitlist": [
                 Person(id: 4, name: CheinCopy(zh: "Momo", en: "Momo"), phone: CheinCopy(zh: "", en: ""), wait: CheinCopy(zh: "候补第 1 位 · 等待空位", en: "Waitlist spot 1 · Waiting for an opening")),
-                Person(id: 5, name: CheinCopy(zh: "老陈", en: "Lao Chen"), phone: CheinCopy(zh: "", en: ""), wait: CheinCopy(zh: "已发放名额 · 30 分钟内认领", en: "Spot offered · Claim within 30 min"))
+                Person(id: 5, name: CheinCopy(zh: "老陈", en: "Lao Chen"), phone: CheinCopy(zh: "", en: ""), wait: CheinCopy(zh: "已发放名额 · 30 分钟内认领", en: "Spots issued · Claim within 30 minutes"))
             ],
             "arrived": [
                 Person(id: 6, name: CheinCopy(zh: "小鹿", en: "Xiao Lu"), phone: CheinCopy(zh: "186****3321", en: "186****3321"))
@@ -139,9 +139,9 @@ struct EventOpsScreen: View {
                 Occurrence(id: "a", when: CheinCopy(zh: "12月6日 周六 19:30", en: "Sat, Dec 6 19:30"), meta: CheinCopy(zh: "12 人已报名 · 不可编辑", en: "12 signed up · Can't edit"), badge: CheinCopy(zh: "已锁定", en: "Locked"), tone: CheinColor.textSecondary),
                 Occurrence(id: "b", when: CheinCopy(zh: "12月13日 周六 19:30", en: "Sat, Dec 13 19:30"), meta: CheinCopy(zh: "8 人已报名", en: "8 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success),
                 Occurrence(id: "c", when: CheinCopy(zh: "12月20日 周六 19:30", en: "Sat, Dec 20 19:30"), meta: CheinCopy(zh: "0 人已报名", en: "0 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success),
-                Occurrence(id: "d", when: CheinCopy(zh: "11月29日 周六 19:30", en: "Sat, Nov 29 19:30"), meta: CheinCopy(zh: "已退款 6 单", en: "6 orders refunded"), badge: CheinCopy(zh: "本场已取消", en: "Session canceled"), tone: CheinColor.destructive)
+                Occurrence(id: "d", when: CheinCopy(zh: "11月29日 周六 19:30", en: "Sat, Nov 29 19:30"), meta: CheinCopy(zh: "已退款 6 单", en: "6 orders refunded"), badge: CheinCopy(zh: "本场已取消", en: "This session canceled"), tone: CheinColor.destructive)
             ]),
-            Series(id: "s2", title: CheinCopy(zh: "苏州河夜航 · 自定义日期", en: "Suzhou Creek night cruise · Custom dates"), from: CheinCopy(zh: "12月14日起", en: "From Dec 14"), waitlist: false, occurrences: [
+            Series(id: "s2", title: CheinCopy(zh: "苏州河夜航 · 自定义日期", en: "Suzhou Creek night cruise · custom dates"), from: CheinCopy(zh: "12月14日起", en: "From Dec 14"), waitlist: false, occurrences: [
                 Occurrence(id: "e", when: CheinCopy(zh: "12月14日 周日 20:00", en: "Sun, Dec 14 20:00"), meta: CheinCopy(zh: "3 人已报名", en: "3 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success)
             ])
         ])
@@ -209,9 +209,9 @@ struct EventOpsScreen: View {
             OfficeDialog(
                 title: CheinCopy(zh: "放弃未提交的排期？", en: "Discard unsubmitted schedule?"),
                 message: CheinCopy(zh: "已填写的排期不会保留。", en: "The schedule you've entered won't be kept."),
-                confirm: CheinCopy(zh: "放弃", en: "Discard"),
+                confirm: CheinCopy(zh: "放弃", en: "Give up"),
                 destructive: true,
-                cancelTitle: CheinCopy(zh: "继续编辑", en: "Keep editing"),
+                cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
                 onConfirm: {
                     discard = false
                     office.back()
@@ -509,14 +509,14 @@ struct EventOpsScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             OfficeSection(CheinCopy(zh: "本场管理", en: "Session management"))
             OfficeCard {
-                OfficeLine(title: CheinCopy(zh: "主持小费", en: "Host tip").text(lang), value: CheinCopy(zh: "暂不可开通", en: "Not available yet").text(lang), showsChevron: true) {
+                OfficeLine(title: CheinCopy(zh: "主持小费", en: "Host tip").text(lang), value: CheinCopy(zh: "暂不可开通", en: "Can't be enabled yet").text(lang), showsChevron: true) {
                     office.report(CheinCopy(zh: "主持小费暂不可开通", en: "Host tips can't be enabled yet"), .warning)
                 }
                 Divider()
                     .padding(.leading, CheinSpace.side)
                 if mode == "cancelled" {
                     OfficeLine(
-                        title: CheinCopy(zh: "本场已取消", en: "Session canceled").text(lang),
+                        title: CheinCopy(zh: "本场已取消", en: "This session canceled").text(lang),
                         subtitle: CheinCopy(zh: "原因：讲解员临时生病\n退款任务已受理；通知已进入队列", en: "Reason: Guide suddenly ill\nRefunds accepted; notices queued").text(lang),
                         value: CheinCopy(zh: "本场已取消", en: "Canceled").text(lang),
                         valueColor: CheinColor.destructive
@@ -525,8 +525,8 @@ struct EventOpsScreen: View {
                 } else if mode == "cancel-failed" {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         OfficeInlineError(
-                            title: CheinCopy(zh: "本场取消未完成", en: "Cancellation didn't finish"),
-                            detail: CheinCopy(zh: "退款通道繁忙，请重试", en: "The refund channel is busy. Please try again"),
+                            title: CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
+                            detail: CheinCopy(zh: "退款通道繁忙，请重试", en: "Refund channel busy. Try again"),
                             inset: false
                         )
                         OfficeDangerButton(title: CheinCopy(zh: "重试取消本场", en: "Retry canceling this session").text(lang)) { openCancel() }
@@ -562,7 +562,7 @@ struct EventOpsScreen: View {
                 .buttonStyle(ClubPressStyle())
             }
             OfficeText(
-                copy: CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-ins can be corrected from the start until 48 h after the end. This session: Dec 13, 19:30 – Dec 15, 22:30"),
+                copy: CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: Dec 13, 19:30 – Dec 15, 22:30"),
                 style: .caption,
                 color: CheinColor.warning
             )
@@ -646,7 +646,7 @@ struct EventOpsScreen: View {
                         .transition(.opacity)
                 } else {
                     OfficeMiniButton(
-                        title: (arrivedTab ? CheinCopy(zh: "更正未到", en: "Mark no-show") : CheinCopy(zh: "标记到场", en: "Mark arrived")).text(lang),
+                        title: (arrivedTab ? CheinCopy(zh: "更正未到", en: "Mark no-show") : CheinCopy(zh: "标记到场", en: "Mark as arrived")).text(lang),
                         prominent: !arrivedTab,
                         enabled: !locked && markingID == nil
                     ) { beginMark(person) }
@@ -676,7 +676,7 @@ struct EventOpsScreen: View {
                 OfficeFieldLabel(
                     title: CheinCopy(zh: "集合时刻", en: "Meetup time"),
                     required: true,
-                    hint: CheinCopy(zh: "集合前 24 小时停止退款", en: "Refunds stop 24 h before meetup")
+                    hint: CheinCopy(zh: "集合前 24 小时停止退款", en: "Refunds stop 24 hours before meetup")
                 )
                 .padding(.horizontal, CheinSpace.side)
                 Button {
@@ -687,7 +687,7 @@ struct EventOpsScreen: View {
                 } label: { pickerLabel(time) }
                     .buttonStyle(ClubPressStyle())
                 if !editingNow {
-                    OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default lead"))
+                    OfficeFieldLabel(title: CheinCopy(zh: "默认负责人", en: "Default owner"))
                         .padding(.horizontal, CheinSpace.side)
                     Button { sheet = .lead } label: { pickerLabel(leads[lead].text(lang)) }
                         .buttonStyle(ClubPressStyle())
@@ -842,7 +842,7 @@ struct EventOpsScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                     .transition(L09EventOpsMotion.appear)
                 numberField(
-                    placeholder: CheinCopy(zh: "沿用票种", en: "Same as ticket type"),
+                    placeholder: CheinCopy(zh: "沿用票种", en: "Reuse ticket types"),
                     text: $capacity,
                     label: CheinCopy(zh: "容量", en: "Capacity")
                 )
@@ -996,7 +996,7 @@ struct EventOpsScreen: View {
         if recur == .weekly {
             let n = Int(count) ?? 0
             if !(n >= 1 && n <= 64) {
-                return CheinCopy(zh: "每周场次数需为 1–64", en: "Weekly session count must be 1–64")
+                return CheinCopy(zh: "每周场次数需为 1–64", en: "Sessions per week must be 1-64")
             }
         }
         if !capacity.isEmpty {
@@ -1008,7 +1008,7 @@ struct EventOpsScreen: View {
         if waitlist {
             let n = Int(offer) ?? 0
             if !(n >= 5 && n <= 1440) {
-                return CheinCopy(zh: "候补窗口需为 5–1440 分钟", en: "Waitlist window must be 5–1440 min")
+                return CheinCopy(zh: "候补窗口需为 5–1440 分钟", en: "Waitlist window must be 5–1440 minutes")
             }
         }
         return nil
@@ -1051,7 +1051,7 @@ struct EventOpsScreen: View {
             recur = item.id == "s2" ? .custom : .weekly
             mode = "editing"
         }
-        office.report(CheinCopy(zh: "已载入系列，修改只影响明天及之后的场次", en: "Series loaded. Changes only affect sessions from tomorrow on"), .success)
+        office.report(CheinCopy(zh: "已载入系列，修改只影响明天及之后的场次", en: "Series loaded; edits only affect tomorrow's and later sessions"), .success)
     }
 
     private func exitEditing() {
@@ -1191,7 +1191,7 @@ struct EventOpsScreen: View {
             series.insert(created, at: 0)
             submitting = false
         }
-        office.report(CheinCopy(zh: "系列场次已创建", en: "Series sessions created"), .success)
+        office.report(CheinCopy(zh: "系列场次已创建", en: "Series session created"), .success)
     }
 
     // MARK: - Sheets
@@ -1209,7 +1209,7 @@ struct EventOpsScreen: View {
                 }
             }
         case .lead:
-            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default lead"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default owner"), onClose: { sheet = nil }) {
                 ForEach(Array(leads.enumerated()), id: \.offset) { index, item in
                     choiceRow(title: item.text(lang), selected: index == lead) {
                         lead = index
@@ -1245,9 +1245,9 @@ struct EventOpsScreen: View {
 
     /// The prototype's cancel sheet holds a textarea, so it opens full height (owner 12-12).
     private var cancelSheet: some View {
-        let missing = CheinCopy(zh: "取消原因 2–255 字必填", en: "A cancellation reason of 2–255 characters is required")
+        let missing = CheinCopy(zh: "取消原因 2–255 字必填", en: "Cancellation reason required, 2–255 characters")
         return OfficeSheet(title: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?"), onClose: { cancelOpen = false }) {
-            OfficeText(copy: CheinCopy(zh: "会下架本场、处理退款并终止候补。已核销的部分不退。", en: "This unpublishes the session, processes refunds and ends the waitlist. Redeemed tickets aren't refunded."), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            OfficeText(copy: CheinCopy(zh: "会下架本场、处理退款并终止候补。已核销的部分不退。", en: "This unpublishes the session, processes refunds and ends the waitlist. Redeemed portions aren't refunded."), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
                 .frame(maxWidth: .infinity)
             VStack(alignment: .trailing, spacing: CheinRadius.xs) {
                 TextField(CheinCopy(zh: "取消原因（2–255 字，会随通知发给已报名的人）", en: "Cancellation reason (2–255 characters, sent with the notice to people who signed up)").text(lang), text: $cancelReason, axis: .vertical)
@@ -1268,7 +1268,7 @@ struct EventOpsScreen: View {
             }
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { cancelOpen = false }
-                OfficeDangerButton(title: CheinCopy(zh: "取消本场", en: "Cancel session").text(lang)) { confirmCancel(missing) }
+                OfficeDangerButton(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang)) { confirmCancel(missing) }
                     .opacity(cancelReady ? 1 : 0.5)
             }
         }
