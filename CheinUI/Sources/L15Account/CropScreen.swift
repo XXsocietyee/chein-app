@@ -89,6 +89,8 @@ struct CropScreen: View {
                 // proto crop src: 背景 home-bg.jpg, 头像 avatar.jpg, drawn 520 pt wide under the frame.
                 CheinPicture(source)
                     .frame(width: AccountMetrics.cropImage, height: AccountMetrics.cropImage)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(hub.text(C("待裁剪图片", "Image to crop"))))
                     .allowsHitTesting(false)
                     .scaleEffect(scale)
                     .offset(offset)
