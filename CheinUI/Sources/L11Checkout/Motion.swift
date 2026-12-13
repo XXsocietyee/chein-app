@@ -80,7 +80,30 @@ struct L11Roll: ViewModifier {
     }
 }
 
+/// The prototype's `taPop` on result rings: scale .3 → 1 with the pop spring.
+struct L11PopIn: ViewModifier {
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(on ? 1 : 0.3)
+            .opacity(on ? 1 : 0)
+            .onAppear {
+                if reduceMotion {
+                    on = true
+                } else {
+                    withAnimation(CheinMotion.pop) { on = true }
+                }
+            }
+    }
+}
+
 extension View {
+    func l11PopIn() -> some View {
+        modifier(L11PopIn())
+    }
+
     func l11Stagger(_ index: Int, step: Double = 0.06, fromX: Bool = false) -> some View {
         modifier(L11Stagger(index: index, step: step, fromX: fromX))
     }
