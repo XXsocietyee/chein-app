@@ -2031,6 +2031,8 @@ final class L06ChatBox: ObservableObject {
     @Published var followed = false
     /// Name of a group just made in channel-create (`channel: "new"`); overrides the seeded room name.
     @Published var createdName: CheinCopy?
+    /// The people channel-create invited (members = me + picks).
+    var createdPicks: [String] = []
     /// Message to keep at the top after older history is prepended.
     var keepTop: String?
     /// Skip the next auto-scroll (an undo re-inserting a deleted message).
@@ -2049,7 +2051,7 @@ final class L06ChatBox: ObservableObject {
 
     var roomName: CheinCopy { createdName ?? Self.room(roomID).name }
     var notice: CheinCopy? { createdName == nil ? Self.room(roomID).notice : nil }
-    var members: [String] { createdName == nil ? Self.room(roomID).members : ["me"] }
+    var members: [String] { createdName == nil ? Self.room(roomID).members : ["me"] + createdPicks }
     var roomReadonly: Bool { phase == "readonly" || Self.room(roomID).readonly }
     var serverID: String { Self.server(roomID) }
     var isSub: Bool { roomID.contains("~") }
@@ -2096,10 +2098,19 @@ final class L06ChatBox: ObservableObject {
         guard !["loading", "error", "missing", "signed-out", "not-member"].contains(phase) else { return }
         if kind == .direct, ["ended", "no-permission"].contains(phase) { return }
         if createdName != nil, kind == .room {
-            let title = createdName ?? CheinCopy(zh: "", en: "")
-            messages = [L06Bubble(id: "new-sys", author: "me", kind: .system, text: CheinCopy(zh: "你创建了群聊「\(title.zh)」", en: "You created the group “\(title.en)”"), time: CheinCopy(zh: "刚刚", en: "Just now"))]
+            // channel-admin.js createFinish: "你创建了群聊，并邀请了 阿柚、林野", then the scripted replies.
+            let invited: [String] = session.createdPicks.isEmpty ? ["you"] : session.createdPicks
+            createdPicks = invited
+            let zhNames: String = invited.map { L06People.name($0).zh }.joined(separator: "、")
+            let enNames: String = invited.map { L06People.name($0).en }.joined(separator: ", ")
+            let opening = L06Bubble(id: "new-sys", author: "me", kind: .system, text: CheinCopy(zh: "你创建了群聊，并邀请了 \(zhNames)", en: "You created the group and invited \(enNames)"), time: CheinCopy(zh: "刚刚", en: "Just now"))
+            messages = [opening] + logLines(session, room: "new")
             noMore = true
-            replies = []
+            replies = [
+                ("you", CheinCopy(zh: "来了来了 🙌", en: "Here we come 🙌")),
+                ("lin", CheinCopy(zh: "这个群名不错", en: "Nice group name")),
+                ("mo", CheinCopy(zh: "大家好！", en: "Hi everyone!"))
+            ]
             return
         }
         if session.clearedRooms.contains(roomID), kind == .room {
@@ -2112,9 +2123,17 @@ final class L06ChatBox: ObservableObject {
             replies = Self.replies(for: kind == .direct ? peer : serverID)
             return
         }
-        messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID)
+        messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID) + logLines(session, room: roomID)
         replies = Self.replies(for: kind == .direct ? peer : serverID)
         if phase == "blocked" { peer = session.context["peer"] ?? peer }
+    }
+
+    /// System lines channel-info wrote into this room (notice posted, member invited / removed).
+    private func logLines(_ session: L06Session, room: String) -> [L06Bubble] {
+        let lines: [CheinCopy] = session.roomLog[room] ?? []
+        return lines.enumerated().map { index, line in
+            L06Bubble(id: "log-\(room)-\(index)", author: "me", kind: .system, text: line)
+        }
     }
 
     func sendDraft(_ session: L06Session, warnIfEmpty: Bool = false) {

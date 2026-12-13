@@ -104,6 +104,11 @@ final class L06Session: ObservableObject {
     @Published var haptic: CheinHaptic = .selection
     @Published var hapticTick = 0
     @Published var clearedRooms: Set<String> = []
+    /// System lines channel-create / channel-info append to a room's message flow (prototype `c.msgs.push({ type: 'sysline' })`):
+    /// 你创建了群聊，并邀请了… / 你发布了新的置顶公告 / 你把 X 移出了频道 / 你邀请 X 加入了频道.
+    @Published var roomLog: [String: [CheinCopy]] = [:]
+    /// People a freshly created group invited (CH.draft.picks, else 阿柚).
+    var createdPicks: [String] = []
     var lang: CheinLang = .zh
 
     init(pageID: String, state: String) {
@@ -112,6 +117,10 @@ final class L06Session: ObservableObject {
     }
 
     func text(_ copy: CheinCopy) -> String { copy.text(lang) }
+
+    func logRoom(_ roomID: String, _ line: CheinCopy) {
+        roomLog[roomID, default: []].append(line)
+    }
 
     func bump(_ kind: CheinHaptic) {
         haptic = kind

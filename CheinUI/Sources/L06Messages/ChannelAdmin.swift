@@ -1103,6 +1103,8 @@ struct ChannelCreateView: View {
         guard busy else { return }
         let value = trimmed
         let invited = picks.isEmpty ? ["you"] : picks
+        session.createdPicks = invited
+        session.roomLog["new"] = []
         created = L06ChannelCreated(
             id: "new",
             name: value.isEmpty ? CheinCopy(zh: "周末城市漫游小队", en: "Weekend City Roam Squad") : CheinCopy(zh: value, en: value),
@@ -1945,6 +1947,7 @@ struct ChannelInfoView: View {
             choices: [
                 L06ChannelChoice("移出", "Remove", destructive: true) {
                     withAnimation(CheinMotion.pop) { members.removeAll { $0 == id } }
+                    session.logRoom(roomID, CheinCopy(zh: "你把 \(person.zh) 移出了频道", en: "You removed \(person.en) from the channel"))
                     session.toast("已移出", "Removed", haptic: .medium)
                 }
             ]
@@ -1981,6 +1984,7 @@ struct ChannelInfoView: View {
             if !members.contains(id) { members.append(id) }
         }
         let person = L06People.name(id)
+        session.logRoom(roomID, CheinCopy(zh: "你邀请 \(person.zh) 加入了频道", en: "You invited \(person.en) to the channel"))
         session.toast("已邀请 \(person.zh)", "Invited \(person.en)")
     }
 
@@ -1995,6 +1999,7 @@ struct ChannelInfoView: View {
                 return
             }
             notice = CheinCopy(zh: text, en: text)
+            session.logRoom(roomID, CheinCopy(zh: "你发布了新的置顶公告", en: "You posted a new pinned announcement"))
             session.toast("公告已发布，已通知全体成员", "Announcement posted; all members notified")
         }
         closeSheet()
@@ -2028,6 +2033,7 @@ struct ChannelInfoView: View {
             choices: [
                 L06ChannelChoice("清空", "Clear", destructive: true) {
                     session.clearedRooms.insert(roomID)
+                    session.roomLog[roomID] = []
                     session.toast("已清空聊天记录", "Chat history cleared", haptic: .medium)
                 }
             ]
