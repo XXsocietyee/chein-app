@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
@@ -280,7 +281,7 @@ final class L14Session: ObservableObject {
     func go(_ pageID: String, state: String = "normal", invoiceID: String? = nil, titleID: String? = nil) {
         lastLink = CheinLink.to(pageID)
         pushing = true
-        let known = L14Wallet.pages.contains(where: { $0.id == pageID })
+        let known = L14Wallet.pages.contains(where: { $0.id == pageID }) || CheinRoute.canOpen(pageID)
         withAnimation(known ? CheinMotion.push : CheinMotion.sheet) {
             sheet = nil
             sheetBehind.removeAll()

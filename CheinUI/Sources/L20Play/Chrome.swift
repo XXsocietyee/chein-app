@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -182,7 +183,7 @@ final class L20Session: ObservableObject {
 
     func open(_ id: String, state next: String? = nil, outcome zh: String? = nil) {
         link = CheinLink.to(id)
-        if L20Play.pages.contains(where: { $0.id == id }) {
+        if L20Play.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
             stack.append((pageID, state))
             pageID = id
             let resolved = next ?? L20Play.pages.first { $0.id == id }?.states.first ?? "normal"
@@ -1300,7 +1301,7 @@ struct L20Router: View {
         case "fe-play": FEPlayPage()
         case "free-explore": FreeExplorePage()
         case "poi-challenge": PoiChallengePage()
-        default: PlayHubPage()
+        default: CheinRoutedPage(id: session.pageID, state: session.state) { PlayHubPage() }
         }
     }
 }

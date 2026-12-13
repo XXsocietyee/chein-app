@@ -7,6 +7,10 @@ public enum CheinRoute {
     public typealias Resolver = @MainActor (_ id: String, _ state: String, _ params: [String: String]) -> AnyView?
 
     public static var resolver: Resolver?
+    /// True when some lane owns `id` (set by the app together with `resolver`).
+    nonisolated(unsafe) public static var owns: ((String) -> Bool)?
+
+    nonisolated public static func canOpen(_ id: String) -> Bool { owns?(id) ?? false }
 
     public static func view(_ id: String, state: String = "normal", params: [String: String] = [:]) -> AnyView? {
         resolver?(id, state, params)

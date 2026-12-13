@@ -91,6 +91,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
 public enum CheinApp {
     /// Call once at launch (the root view does it for you).
     public static func install(lang: CheinLang = .zh) {
+        CheinRoute.owns = { CheinLane.owner[$0] != nil }
         CheinRoute.resolver = { id, state, params in
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.

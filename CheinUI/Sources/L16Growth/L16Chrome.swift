@@ -106,7 +106,7 @@ final class L16Bus: ObservableObject {
 
     func push(_ pageID: String, state: String = "normal", param: String? = nil, lang: CheinLang) {
         let id = CheinLink.to(pageID)
-        if L16Growth.pages.contains(where: { $0.id == id }) {
+        if L16Growth.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
             pending = L16Dest(pageID: id, state: state, param: param)
             pushToken += 1
         } else {
