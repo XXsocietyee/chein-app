@@ -80,7 +80,7 @@ struct ActivityDetailView: View {
     private var tools: some View {
         if hidesTools == false {
             HStack(spacing: CheinRadius.xs) {
-                L11GlassIcon(systemImage: "heart", label: pair("收藏", "Save")) {
+                L11GlassIcon(systemImage: "heart.fill", label: pair("收藏", "Save")) {
                     store.toast(pair("已收藏活动", "Event saved"))
                 }
                 L11GlassIcon(systemImage: "ellipsis", label: pair("更多", "More")) {
