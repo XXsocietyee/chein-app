@@ -1360,6 +1360,7 @@ struct ClubAIPlanPage: View {
                     in: CheinRadius.continuous(CheinRadius.card)
                 )
                 .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textTertiary.opacity(0.4), lineWidth: 0.5))
+                .padding(.top, CheinRadius.xs / 2)
                 .l08OpRise(0)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L08Text(copy: CheinCopy(zh: "活动想法", en: "Event idea"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
