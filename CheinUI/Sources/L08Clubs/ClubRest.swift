@@ -140,7 +140,7 @@ struct ClubMembersPage: View {
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, person in
                     memberRow(person)
                         .opacity(leaving.contains(person.id) ? 0 : 1)
-                        .offset(x: leaving.contains(person.id) ? -CheinSpace.sectionTop : 0)
+                        .offset(x: leaving.contains(person.id) ? CheinSpace.sectionTop + CheinRadius.s - 2 : 0)
                         .l08RsRise(index, step: 0.04)
                         .listRowBackground(CheinColor.surface)
                         .listRowSeparatorTint(CheinColor.secondaryFill)
