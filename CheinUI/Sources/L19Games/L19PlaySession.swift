@@ -319,7 +319,7 @@ struct L19PlaySession: View {
                         model.show("normal")
                         model.report(L19Copy.reloaded, haptic: .success)
                     } label: {
-                        L19Banner(text: L19Copy.routeUnsynced.text(lang), tone: CheinColor.destructive)
+                        L19Banner(text: L19Copy.routeUnsynced.text(lang), tone: CheinColor.destructive, icon: "exclamationmark.triangle")
                     }
                     .buttonStyle(L19Press())
                     .padding(.horizontal, CheinSpace.side)

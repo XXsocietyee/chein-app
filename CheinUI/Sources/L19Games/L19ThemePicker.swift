@@ -24,7 +24,7 @@ struct L19ThemePicker: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("theme-top")
                         if model.state == "offline" {
-                            L19Banner(text: L19Proto.text(L19Copy.offline, lang))
+                            L19Banner(text: L19Proto.text(L19Copy.offline, lang), tone: CheinColor.destructive, icon: "wifi.slash")
                                 .padding(.bottom, L19PickerMetric.heroGap)
                         }
                         content

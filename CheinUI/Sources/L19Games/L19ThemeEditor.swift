@@ -22,9 +22,9 @@ struct L19ThemeEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     if model.state == "success" {
-                        L19Banner(text: L19Proto.text(L19Copy.lookSaved, lang), tone: CheinColor.success)
+                        L19Banner(text: L19Proto.text(L19Copy.lookSaved, lang), tone: CheinColor.success, icon: "checkmark")
                     } else if model.state == "error" {
-                        L19Banner(text: L19Proto.text(L19Copy.lookFailed, lang), tone: CheinColor.destructive, actionTitle: L19Copy.retry.text(lang)) {
+                        L19Banner(text: L19Proto.text(L19Copy.lookFailed, lang), tone: CheinColor.destructive, icon: "exclamationmark.triangle", actionTitle: L19Copy.retry.text(lang)) {
                             model.beginSave()
                         }
                     }

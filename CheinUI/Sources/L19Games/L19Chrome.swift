@@ -52,28 +52,47 @@ struct L19Card<Content: View>: View {
     }
 }
 
+/// proto.css `.banner`: 12 pt radius, 12/14 padding, the tone at 14 % behind tone-coloured 13 pt text, 16 pt leading icon,
+/// an optional trailing link pushed right (`margin-left:auto`). Default tone is the amber warning banner.
 struct L19Banner: View {
     let text: String
-    var tone: Color = CheinColor.textPrimary
+    var tone: Color = CheinColor.warning
+    var icon: String? = nil
     var actionTitle: String?
     var action: (() -> Void)?
 
+    init(text: String, tone: Color = CheinColor.warning, icon: String? = nil, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+        self.text = text
+        self.tone = tone
+        self.icon = icon
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            L19Text(text: text, style: .footnote, weight: .semibold, color: tone)
+        HStack(alignment: .center, spacing: CheinSpace.side / 2) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(tone)
+                    .accessibilityHidden(true)
+            }
+            L19Text(text: text, style: .footnote, color: tone)
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(actionTitle)
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(minHeight: CheinHit.minimum)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L19Press())
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinRadius.s + 2)
+        .padding(.vertical, actionTitle == nil ? CheinRadius.s : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tone.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
     }
 }
 
