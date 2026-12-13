@@ -7,6 +7,10 @@ struct DiscordSearchPage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @Namespace private var zoom
+    @State private var viewing: Int?
+    @State private var viewerDrag: CGFloat = 0
+    @State private var viewerTaps = 0
 
     private let tabs: [CheinCopy] = [
         CheinCopy(zh: "消息", en: "Messages"),
@@ -69,6 +73,9 @@ struct DiscordSearchPage: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+        .overlay { viewer }
+        .cheinHaptic(.light, trigger: viewing != nil)
+        .cheinHaptic(.selection, trigger: viewerTaps)
         .discordChrome(title: CheinCopy(zh: "搜索", en: "Search").text(lang), showsBack: showsBack)
         .discordEdgeBack(enabled: showsBack) { session.pop() }
         .animation(CheinMotion.push, value: session.searchTab)
@@ -121,7 +128,7 @@ struct DiscordSearchPage: View {
                 )
             } else {
                 VStack(spacing: 0) {
-                    ForEach(hits) { hit in
+                    ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
                         Button {
                             session.open(CheinLink.to("channel-chat"))
                         } label: {
@@ -146,6 +153,7 @@ struct DiscordSearchPage: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(DiscordPress())
+                        .discordRise(index, token: session.searchTab)
                     }
                 }
             }
@@ -161,7 +169,7 @@ struct DiscordSearchPage: View {
 
     private var people: some View {
         VStack(spacing: 0) {
-            ForEach(DiscordData.people) { person in
+            ForEach(Array(DiscordData.people.enumerated()), id: \.element.id) { index, person in
                 Button {
                     if !person.isMe { session.open(CheinLink.to("friend-profile")) }
                 } label: {
@@ -179,6 +187,7 @@ struct DiscordSearchPage: View {
                 }
                 .buttonStyle(DiscordPress())
                 .disabled(person.isMe)
+                .discordRise(index, token: session.searchTab)
             }
         }
     }
@@ -191,22 +200,74 @@ struct DiscordSearchPage: View {
         return role
     }
 
+    private static let mediaFills = [CheinColor.success, CheinColor.accent, CheinColor.warning]
+
     private var media: some View {
-        let fills = [CheinColor.success, CheinColor.accent, CheinColor.warning]
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
-            ForEach(fills.indices, id: \.self) { index in
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+            ForEach(Self.mediaFills.indices, id: \.self) { index in
                 Button {
-                    session.show(CheinCopy(zh: "查看大图", en: "View full-size image"))
+                    withAnimation(CheinMotion.push) { viewing = index }
                 } label: {
-                    LinearGradient(colors: [fills[index], CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                    mediaTile(index)
                         .aspectRatio(1, contentMode: .fit)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                        .matchedGeometryEffect(id: "media\(index)", in: zoom, isSource: viewing != index)
+                        .opacity(viewing == index ? 0 : 1)
                 }
                 .buttonStyle(DiscordPress())
                 .accessibilityLabel(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang))
+                .discordRise(index, token: session.searchTab)
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func mediaTile(_ index: Int) -> some View {
+        LinearGradient(colors: [Self.mediaFills[index], CheinColor.ground], startPoint: .top, endPoint: .bottom)
+    }
+
+    /// Prototype `viewImg`: the tapped thumbnail zooms to full screen; tap or drag down to put it back.
+    @ViewBuilder
+    private var viewer: some View {
+        if let index = viewing {
+            ZStack {
+                CheinColor.settingsGround
+                    .opacity(max(0, 1 - abs(viewerDrag) / (CheinSpace.rowHeight * 4)))
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+                mediaTile(index)
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .matchedGeometryEffect(id: "media\(index)", in: zoom, isSource: true)
+                    .scaleEffect(1 - min(abs(viewerDrag), CheinSpace.rowHeight * 4) / (CheinSpace.rowHeight * 16))
+                    .offset(y: viewerDrag)
+                    .padding(.horizontal, CheinRadius.s)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { closeViewer() }
+            .gesture(
+                DragGesture()
+                    .onChanged { viewerDrag = $0.translation.height }
+                    .onEnded { value in
+                        if abs(value.predictedEndTranslation.height) > CheinSpace.rowHeight * 2 {
+                            closeViewer()
+                        } else {
+                            withAnimation(CheinMotion.swipeBackCancel) { viewerDrag = 0 }
+                        }
+                    }
+            )
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(CheinCopy(zh: "关闭大图", en: "Close image").text(lang))
+            .zIndex(2)
+        }
+    }
+
+    private func closeViewer() {
+        viewerTaps += 1
+        withAnimation(CheinMotion.push) {
+            viewing = nil
+            viewerDrag = 0
+        }
     }
 
     private var searchSkeleton: some View {
@@ -382,7 +443,7 @@ struct DiscordNotifyPage: View {
                                         session.show(CheinCopy(zh: "已标为已读", en: "Marked as read"))
                                     },
                                     pin: {
-                                        pinnedIDs.insert(notice.id)
+                                        withAnimation(CheinMotion.push) { _ = pinnedIDs.insert(notice.id) }
                                         pinTaps += 1
                                         session.show(CheinCopy(zh: "已置顶", en: "Pinned"))
                                     },
@@ -397,6 +458,8 @@ struct DiscordNotifyPage: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
+                .animation(CheinMotion.push, value: session.notices)
+                .animation(CheinMotion.push, value: readIDs)
                 .cheinHaptic(.medium, trigger: session.deleteHaptic)
                 .cheinHaptic(.selection, trigger: readTaps)
                 .cheinHaptic(.light, trigger: pinTaps)
@@ -542,15 +605,15 @@ private extension View {
         #if os(iOS)
         self
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                Button(action: read) { Text(readTitle) }
+                Button(action: read) { Label(readTitle, systemImage: "checkmark") }
                     .tint(CheinColor.accent)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive, action: delete) { Text(deleteTitle) }
-                Button(action: mute) { Text(muteTitle) }
+                Button(role: .destructive, action: delete) { Label(deleteTitle, systemImage: "trash") }
+                Button(action: mute) { Label(muteTitle, systemImage: "bell.slash") }
                     .tint(CheinColor.sealInk)
-                Button(action: pin) { Text(pinTitle) }
-                    .tint(CheinColor.warning)
+                Button(action: pin) { Label(pinTitle, systemImage: "pin") }
+                    .tint(CheinColor.textTertiary)
             }
         #else
         self.modifier(DiscordNoticeDrag(
