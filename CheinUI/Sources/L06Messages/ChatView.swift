@@ -150,7 +150,7 @@ struct L06ChatView: View {
         if kind == .room {
             roomTrailing
         } else {
-            HStack(spacing: CheinRadius.xs / 2) {
+            HStack(spacing: CheinRadius.xs) {
                 if !isSystem {
                     L06IconButton(systemName: "person", label: CheinCopy(zh: "查看主页", en: "View profile"), glass: true) { openProfile(model.peer) }
                 }
