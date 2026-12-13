@@ -4,6 +4,8 @@ import CheinAssets
 
 /// Sizes taken from the ticket and coupon present screens. CheinDesign has no token for them.
 enum L13PresentMetrics {
+    /// Prototype viewport width; the review shots scale it to the phone width.
+    static let designWidth: CGFloat = 375
     static let deckWidth: CGFloat = 309
     static let deckHeight: CGFloat = 464
     static let neighborGap: CGFloat = 13
@@ -344,26 +346,27 @@ struct L13TicketWalletView: View {
         // deck 200 (309 × 464), count 676, start pill 52 high at bottom 60 — measured from the screen top.
         GeometryReader { geo in
             let screenH = geo.size.height
-            let deckH = min(L13PresentMetrics.deckHeight, max(CheinSpace.rowHeight * 4, screenH - 200 - 60 - CheinSpace.cta - 40))
+            let k = max(1, geo.size.width / L13PresentMetrics.designWidth)
+            let deckH = min(L13PresentMetrics.deckHeight * k, max(CheinSpace.rowHeight * 4, screenH - 260 * k - CheinSpace.cta - 40))
             ZStack(alignment: .topLeading) {
                 if showsDeck {
                     atmosphere
                 }
                 L13Text(copy: L13Copy.tickets, style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 92)
+                    .padding(.top, 92 * k)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .zIndex(3)
                 if showsDeck {
                     teamSlot
-                        .padding(.top, 146)
+                        .padding(.top, 146 * k)
                         .zIndex(4)
                     deck(height: deckH)
-                        .padding(.top, 200)
+                        .padding(.top, 200 * k)
                         .zIndex(2)
                     startButton
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 60)
+                        .padding(.bottom, 60 * k)
                         .zIndex(6)
                 } else {
                     status
@@ -1290,7 +1293,10 @@ struct L13TicketDetailView: View {
         .padding(.horizontal, 20)
         .padding(.top, 22)
         .padding(.bottom, 18)
-        .frame(width: L13PresentMetrics.cardWidth)
+        // The prototype is laid out at 375 pt and scaled to the phone: 310 → 310 × width / 375.
+        .containerRelativeFrame(.horizontal) { width, _ in
+            min(width - CheinSpace.side * 2, width * L13PresentMetrics.cardWidth / L13PresentMetrics.designWidth)
+        }
         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
         .overlay { holes }
         .shadow(color: CheinColor.primaryText.opacity(0.55), radius: 26, y: 25)
