@@ -671,7 +671,9 @@ struct PlayNav: View {
     @ViewBuilder var body: some View {
         HStack(spacing: 0) {
             CheinBackButton { session.back() }
-                .background(.ultraThinMaterial.opacity(glass ? 1 : 0), in: Circle())
+                .background {
+                    if glass { Circle().fill(.ultraThinMaterial) }
+                }
             Spacer(minLength: 0)
             if showTitle, let title {
                 Text(L20Copy.s(title).text(lang))
@@ -710,7 +712,9 @@ struct PlayNav: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial.opacity(glass ? 1 : 0), in: Circle())
+                .background {
+                    if glass { Circle().fill(.ultraThinMaterial) }
+                }
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(L20Copy.s(label).text(lang)))
