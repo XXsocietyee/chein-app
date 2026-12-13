@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 @MainActor
 struct L06Label: View {
@@ -37,40 +38,70 @@ struct L06Page<Content: View>: View {
     let title: CheinCopy
     var settings = false
     var large = true
+    /// The 消息 root list keeps title and buttons on one row (`.dc-ph`); every other page is a
+    /// pushed page in the prototype: nav row first, large title underneath.
+    var root = false
     private let trailing: AnyView
     private let content: Content
 
-    init(title: CheinCopy, settings: Bool = false, large: Bool = true, @ViewBuilder trailing: () -> some View = { EmptyView() }, @ViewBuilder content: () -> Content) {
+    init(title: CheinCopy, settings: Bool = false, large: Bool = true, root: Bool = false, @ViewBuilder trailing: () -> some View = { EmptyView() }, @ViewBuilder content: () -> Content) {
         self.title = title
         self.settings = settings
         self.large = large
+        self.root = root
         self.trailing = AnyView(trailing())
         self.content = content()
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: CheinRadius.xs) {
-                if session.stack.count > 1 {
-                    CheinBackButton { session.back() }
+            if large && (!root || pushed) {
+                // Prototype pushed page: bare chevron + trailing glass buttons on the nav row,
+                // the large title on its own line below (`.page .nav` + `.large-title`).
+                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                    if pushed {
+                        CheinBackButton { session.back() }
+                    }
+                    Spacer(minLength: CheinRadius.xs)
+                    trailing
                 }
-                L06Label(title, style: large && session.stack.count < 2 ? .largeTitle : .title2, weight: .bold)
-                Spacer(minLength: CheinRadius.xs)
-                trailing
+                .padding(.leading, pushed ? 0 : CheinSpace.side)
+                .padding(.trailing, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                L06Label(title, style: .largeTitle, weight: .bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.titleToContent)
+            } else {
+                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                    if pushed {
+                        CheinBackButton { session.back() }
+                    }
+                    L06Label(title, style: large ? .largeTitle : .title2, weight: .bold)
+                    Spacer(minLength: CheinRadius.xs)
+                    trailing
+                }
+                .padding(.leading, pushed ? 0 : CheinSpace.side)
+                .padding(.trailing, CheinSpace.side)
+                .padding(.bottom, CheinSpace.titleToContent)
             }
-            .padding(.horizontal, session.stack.count > 1 ? 0 : CheinSpace.side)
-            .padding(.bottom, CheinSpace.titleToContent)
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .cheinGround(settings ? .settings : .content)
     }
+
+    /// Something to go back to: this lane's own stack, or the page that opened it from another lane.
+    private var pushed: Bool { session.canGoBack }
 }
 
 @MainActor
 struct L06IconButton: View {
     let systemName: String
     let label: CheinCopy
+    /// Prototype `.glass-btn`: a 44pt frosted circle with a hairline edge.
+    var glass: Bool = false
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -80,6 +111,13 @@ struct L06IconButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if glass {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                            .overlay(Circle().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L06PressStyle())
