@@ -993,7 +993,7 @@ struct L17TopicTemplateDetail: View {
                     .padding(.bottom, L17Metric.block - 4)
                 HStack(spacing: L17Metric.stack) {
                     L17TplBusyButton(title: L17Copy("用这个模板", "Use this template")) {
-                        session.go("publish-topic")
+                        session.go("publish-topic", params: ["fromTemplate": theme.id])
                     }
                     L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享主题模板", "Share theme template"), haptic: .medium) {
                         session.present(.share(shareLine))
