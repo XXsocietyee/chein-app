@@ -628,7 +628,10 @@ struct L02Notifications: View {
             if item.page == "friend-profile" {
                 session.open(CheinLink.to(item.page), params: ["name": item.param])
             } else {
-                session.open(CheinLink.to(item.page), state: item.page == "merchant-intro" ? "applied" : "normal", params: item.param.isEmpty || item.page == "merchant-intro" ? [:] : ["id": item.param])
+                let merchant: Bool = item.page == "merchant-intro"
+                var params: [String: String] = [:]
+                if !merchant, !item.param.isEmpty { params["id"] = item.param }
+                session.open(CheinLink.to(item.page), state: merchant ? "applied" : "normal", params: params)
             }
         }
     }
