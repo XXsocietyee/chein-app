@@ -57,7 +57,6 @@ struct DiscordServerCreatePage: View {
             showsBack: showsBack
         )
         .overlay { DiscordSetupSheet(presented: $showSetup) }
-        .toolbar { toolbar }
         .onAppear {
             switch phase {
             case "step2":
@@ -68,17 +67,6 @@ struct DiscordServerCreatePage: View {
                 openSetup()
             default:
                 session.serverNameError = false
-            }
-        }
-    }
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        if phase == "step2" {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    submitServer()
-                }
             }
         }
     }
@@ -539,8 +527,9 @@ struct DiscordJoinPage: View {
     @Environment(\.cheinLang) private var lang
 
     private var joining: Bool { state == "joining" || session.isBusy("join") }
-    /// Prototype: the button is live as soon as something is typed; a bad link shows the error on tap.
-    private var ready: Bool { !session.joinLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Prototype: the white primary is always live (no nav-bar check); an empty or bad link
+    /// shows 邀请链接无效或已过期 under the field on tap (`dcxJoin`).
+    private var ready: Bool { true }
     private var showError: Bool { session.joinTried }
     private var missing: CheinCopy {
         if session.joinLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -601,13 +590,6 @@ struct DiscordJoinPage: View {
             .background(CheinColor.ground)
         }
         .discordChrome(title: CheinCopy(zh: "加入服务器", en: "Join server").text(lang), showsBack: showsBack)
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !joining, missing: missing) {
-                    submitJoin()
-                }
-            }
-        }
         .onAppear {
             switch state {
             case "invalid":
