@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 // Prototype: proto/pages/topic-template/topic.js · topic-merchant-info (MI_STATE, sheets pick/rules/qr/progress/chapter,
@@ -34,6 +35,7 @@ struct TopicMerchantInfoScreen: View {
     @State private var salesPaused = false
     @State private var headY: CGFloat = 1000
     @State private var acceptedTick = 0
+    @State private var pushed: L18Route?
 
     private static let space = "tp-merchant-info-scroll"
     private static let topicTitle = CheinCopy(zh: "老建筑年份线索", en: "Old Building Date Hunt")
@@ -105,10 +107,11 @@ struct TopicMerchantInfoScreen: View {
         }
         .l18Stage(item: $sheet, kind: { $0.kind }) { sheetBody($0) }
         .l18TpmToast($toast, bottom: hasBar ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop)
-        .l18SwipeBack(enabled: sheet == nil && ask == nil) { goBack() }
+        .l18SwipeBack(enabled: sheet == nil && ask == nil && pushed == nil) { goBack() }
         .onChange(of: state) { _, next in withAnimation(CheinMotion.pop) { live = next } }
         .cheinHaptic(.success, trigger: acceptedTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-info")
+        .l18Push($pushed)
     }
 
     // MARK: states
@@ -142,8 +145,7 @@ struct TopicMerchantInfoScreen: View {
                 detail: CheinCopy(zh: "登录后查看主办方发给你的承接邀请", en: "Log in to view hosting invitations from organizers"),
                 action: L18TpmCopy.login
             ) {
-                opened = CheinLink.to("login")
-                report(CheinCopy(zh: "已打开登录", en: "Opened log in"))
+                open("login")
             }
             .padding(.top, CheinHit.minimum)
         case "no-permission":
@@ -230,19 +232,10 @@ struct TopicMerchantInfoScreen: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            LinearGradient(
-                colors: [CheinColor.warning.opacity(0.32), CheinColor.surface, CheinColor.secondaryFill],
-                startPoint: .topTrailing,
-                endPoint: .bottomLeading
-            )
-            Image(systemName: "building.columns")
-                .font(.chein(.largeTitle))
-                .foregroundStyle(CheinColor.textTertiary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
+            CheinPicture(Self.topicCover)
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.ground.opacity(0.3), location: 0),
+                    .init(color: CheinColor.primaryText.opacity(0.3), location: 0),
                     .init(color: Color.clear, location: 0.4),
                     .init(color: CheinColor.ground, location: 1)
                 ],
@@ -271,9 +264,7 @@ struct TopicMerchantInfoScreen: View {
 
     private var head: some View {
         HStack(alignment: .top, spacing: CheinRadius.s) {
-            Image(systemName: "star.fill")
-                .font(.chein(.title1))
-                .foregroundStyle(CheinColor.warning)
+            CheinPicture("topic-template/3d/star.png", mode: .fit)
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
@@ -354,8 +345,7 @@ struct TopicMerchantInfoScreen: View {
     private func runQuick(_ id: String) {
         switch id {
         case "host":
-            opened = CheinLink.to("im-chat")
-            report(CheinCopy(zh: "已打开和城瘾官方的对话", en: "Opened the chat with Chein Official"))
+            open("im-chat", params: ["with": "城瘾官方"])
         case "rules":
             sheet = .rules
         case "scan":
@@ -383,8 +373,7 @@ struct TopicMerchantInfoScreen: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: CheinSpace.side)
             Button {
-                opened = CheinLink.to("income-detail")
-                report(CheinCopy(zh: "已打开核销台账", en: "Opened the redemption ledger"))
+                open("income-detail")
             } label: {
                 L18Label(copy: CheinCopy(zh: "台账", en: "Ledger"), style: .footnote, color: CheinColor.textSecondary)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
@@ -446,7 +435,7 @@ struct TopicMerchantInfoScreen: View {
             }
         } else if live == "done" {
             L18TpmSmallButton(title: CheinCopy(zh: "填写实际供给", en: "Enter actual supply"), haptic: .light) {
-                openApply(edit: true, CheinCopy(zh: "已打开修改报名", en: "Opened Edit sign-up"))
+                openApply(edit: true)
             }
             L18TpmSmallButton(title: CheinCopy(zh: "暂停新售", en: "Pause new sales"), on: salesPaused, haptic: .selection) {
                 salesPaused.toggle()
@@ -466,7 +455,7 @@ struct TopicMerchantInfoScreen: View {
             }
         } else if live == "rejected" {
             L18TpmSmallButton(title: CheinCopy(zh: "修改并重新提交", en: "Edit and resubmit"), primary: true) {
-                openApply(edit: true, CheinCopy(zh: "已打开修改报名", en: "Opened Edit sign-up"))
+                openApply(edit: true)
             }
         } else {
             L18TpmSmallButton(title: CheinCopy(zh: "申请承接其他章节", en: "Apply to host other chapters"), haptic: .light) {
@@ -512,13 +501,10 @@ struct TopicMerchantInfoScreen: View {
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
-                    LinearGradient(colors: [CheinColor.secondaryFill, CheinColor.warning.opacity(0.22)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Image(systemName: "bell")
-                        .font(.chein(.title1))
-                        .foregroundStyle(CheinColor.textTertiary)
-                    LinearGradient(colors: [Color.clear, CheinColor.ground.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                    CheinPicture(Self.chapterCover)
+                    LinearGradient(colors: [Color.clear, CheinColor.primaryText.opacity(0.55)], startPoint: .top, endPoint: .bottom)
                 }
-                .frame(height: CheinSpace.rowHeight * 2)
+                .frame(height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
                 .clipped()
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L18Label(copy: CheinCopy(zh: "当前承接章节", en: "Chapter currently taken"), style: .caption, color: CheinColor.textTertiary)
@@ -559,18 +545,12 @@ struct TopicMerchantInfoScreen: View {
             VStack(spacing: 0) {
                 ForEach(Array(Self.stops.enumerated()), id: \.offset) { index, stop in
                     Button {
-                        opened = CheinLink.to("template-detail")
-                        report(CheinCopy(zh: "已打开\(stop.game.zh)", en: "Opened \(stop.game.en)"))
+                        open("template-detail", params: ["id": stop.gameID])
                     } label: {
                         HStack(spacing: CheinRadius.s) {
-                            CheinRadius.continuous(CheinRadius.xs)
-                                .fill(CheinColor.secondaryFill)
-                                .overlay {
-                                    Image(systemName: "photo")
-                                        .font(.chein(.footnote))
-                                        .foregroundStyle(CheinColor.textTertiary)
-                                }
+                            CheinPicture(stop.cover)
                                 .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent + 2, height: CheinSpace.rowHeight - 2)
+                                .clipShape(CheinRadius.continuous(CheinRadius.xs))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                                 L18Label(copy: stop.game, style: .subhead)
@@ -646,18 +626,12 @@ struct TopicMerchantInfoScreen: View {
                     .padding(.top, CheinRadius.s)
                     .padding(.bottom, CheinRadius.xs)
                     Button {
-                        opened = CheinLink.to("poi-detail")
-                        report(CheinCopy(zh: "已打开\(stop.name.zh)", en: "Opened \(stop.name.en)"))
+                        open("poi-detail", params: ["id": stop.id])
                     } label: {
-                        CheinRadius.continuous(CheinRadius.s)
-                            .fill(CheinColor.surface)
-                            .overlay {
-                                Image(systemName: "photo")
-                                    .font(.chein(.title3))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                            }
-                            .aspectRatio(2.4, contentMode: .fit)
+                        CheinPicture(stop.image)
                             .frame(maxWidth: .infinity)
+                            .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + 2)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
                             .contentShape(CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(L18PressStyle(scale: 0.98))
@@ -690,7 +664,7 @@ struct TopicMerchantInfoScreen: View {
             CheinButton(CheinCopy(zh: "申请承接", en: "Apply to host").text(lang), haptic: .light) { sheet = .pick }
         case "rejected":
             CheinButton(CheinCopy(zh: "修改并重新提交", en: "Edit and resubmit").text(lang)) {
-                openApply(edit: true, CheinCopy(zh: "已打开修改报名", en: "Opened Edit sign-up"))
+                openApply(edit: true)
             }
         default:
             CheinButton(CheinCopy(zh: "去核销", en: "Redeem").text(lang)) {
@@ -786,10 +760,7 @@ struct TopicMerchantInfoScreen: View {
                     ]
                 )
                 CheinButton(CheinCopy(zh: "打开剧情与玩法", en: "Open story & gameplay").text(lang)) {
-                    closeThen {
-                        opened = CheinLink.to("template-detail")
-                        report(CheinCopy(zh: "已打开剧情与玩法", en: "Opened the story and the game"))
-                    }
+                    closeThen { open("template-detail", params: ["id": "g1"]) }
                 }
                 .padding(.top, CheinRadius.s + 2)
             }
@@ -921,7 +892,7 @@ struct TopicMerchantInfoScreen: View {
                         enabled: pickGame != nil,
                         disabledReason: CheinCopy(zh: "先选择玩法模板", en: "Choose a game mode template first").text(lang)
                     ) {
-                        closeThen { openApply(edit: false, CheinCopy(zh: "已打开商家报名", en: "Opened Merchant sign-up")) }
+                        closeThen { openApply(edit: false, params: ["chapter": String(pickChapter), "tpl": pickGame ?? ""]) }
                     }
                     .padding(.top, CheinRadius.xs)
                 }
@@ -963,20 +934,11 @@ struct TopicMerchantInfoScreen: View {
         case "share":
             swap(to: .share)
         case "host":
-            closeThen {
-                opened = CheinLink.to("im-chat")
-                report(CheinCopy(zh: "已打开和主办的对话", en: "Opened the chat with the host"))
-            }
+            closeThen { open("im-chat") }
         case "player":
-            closeThen {
-                opened = CheinLink.to("topic-detail")
-                report(CheinCopy(zh: "已打开玩家主题页", en: "Opened the player theme page"))
-            }
+            closeThen { open("topic-detail") }
         default:
-            closeThen {
-                opened = CheinLink.to("report")
-                report(CheinCopy(zh: "已打开举报", en: "Opened report"))
-            }
+            closeThen { open("report") }
         }
     }
 
@@ -985,15 +947,9 @@ struct TopicMerchantInfoScreen: View {
         case "progress":
             swap(to: .progress)
         case "ledger":
-            closeThen {
-                opened = CheinLink.to("income-detail")
-                report(CheinCopy(zh: "已打开分润明细", en: "Opened payout details"))
-            }
+            closeThen { open("income-detail") }
         case "earn":
-            closeThen {
-                opened = CheinLink.to("earnings")
-                report(CheinCopy(zh: "已打开全部收益", en: "Opened all earnings"))
-            }
+            closeThen { open("earnings") }
         default:
             closeThen {
                 ask = L18Ask(
@@ -1021,15 +977,21 @@ struct TopicMerchantInfoScreen: View {
         case .leave:
             report(CheinCopy(zh: "已提交退出申请", en: "Exit request submitted"))
         case .support:
-            opened = CheinLink.to("im-chat")
-            report(CheinCopy(zh: "已为你接入客服", en: "Connected you to support"))
+            open("im-chat")
         }
     }
 
-    private func openApply(edit: Bool, _ outcome: CheinCopy) {
+    private func openApply(edit: Bool, params: [String: String] = [:]) {
         L18TpmApplyEdit.requested = edit
-        opened = CheinLink.to("topic-merchant-apply")
-        report(outcome)
+        var all = params
+        if edit { all["edit"] = "1" }
+        open("topic-merchant-apply", params: all)
+    }
+
+    /// Pushes the page the prototype wires with `data-push` / `P.nav.push` (this lane's or another lane's).
+    private func open(_ pageID: String, params: [String: String] = [:]) {
+        opened = CheinLink.to(pageID)
+        pushed = L18Route(pageID, params: params)
     }
 
     /// The prototype closes the menu, waits for it to leave (320 ms), then opens the next layer.
@@ -1060,15 +1022,25 @@ struct TopicMerchantInfoScreen: View {
 
     struct Stop: Identifiable {
         var id: String
+        var gameID: String
         var game: CheinCopy
         var people: CheinCopy
         var mins: Int
+        /// The matched game's own cover (`D.games[...].cover`).
+        var cover: String
     }
 
     struct GuideStop {
+        var id: String
         var name: CheinCopy
         var addr: CheinCopy
+        /// `TD.nodeImgs[n.id]`.
+        var image: String
     }
+
+    /// `D.topics[0].cover` and `TD.chapterImgs[1]`.
+    static let topicCover = "topic-template/covers/topic-old-movie.jpg"
+    static let chapterCover = "topic-template/covers/topic-time-pollution.jpg"
 
     struct GuideChapter {
         var title: CheinCopy
@@ -1096,12 +1068,12 @@ struct TopicMerchantInfoScreen: View {
     )
 
     static let stops: [Stop] = [
-        Stop(id: "n1", game: CheinCopy(zh: "细节观察", en: "Detail spotting"), people: CheinCopy(zh: "1-4 人", en: "1–4 people"), mins: 30),
-        Stop(id: "n2", game: CheinCopy(zh: "秘密问答", en: "Secret Q&A"), people: CheinCopy(zh: "1-6 人", en: "1–6 people"), mins: 25),
-        Stop(id: "n3", game: CheinCopy(zh: "细节观察", en: "Detail spotting"), people: CheinCopy(zh: "1-4 人", en: "1–4 people"), mins: 30),
-        Stop(id: "n4", game: CheinCopy(zh: "街头拼图", en: "Street puzzle"), people: CheinCopy(zh: "1-4 人", en: "1–4 people"), mins: 35),
-        Stop(id: "n5", game: CheinCopy(zh: "暗号接头", en: "Secret code meetup"), people: CheinCopy(zh: "2-6 人", en: "2–6 people"), mins: 30),
-        Stop(id: "n6", game: CheinCopy(zh: "拍照时刻", en: "Photo moment"), people: CheinCopy(zh: "1-8 人", en: "1–8 people"), mins: 20)
+        Stop(id: "n1", gameID: "g1", game: CheinCopy(zh: "细节观察", en: "Detail spotting"), people: CheinCopy(zh: "1-4 人", en: "1–4 people"), mins: 30, cover: "topic-template/covers/game-detail-observation.jpg"),
+        Stop(id: "n2", gameID: "g2", game: CheinCopy(zh: "秘密问答", en: "Secret Q&A"), people: CheinCopy(zh: "1-6 人", en: "1–6 people"), mins: 25, cover: "topic-template/covers/game-secret-question.jpg"),
+        Stop(id: "n3", gameID: "g1", game: CheinCopy(zh: "细节观察", en: "Detail spotting"), people: CheinCopy(zh: "1-4 人", en: "1–4 people"), mins: 30, cover: "topic-template/covers/game-detail-observation.jpg"),
+        Stop(id: "n4", gameID: "g4", game: CheinCopy(zh: "街头拼图", en: "Street puzzle"), people: CheinCopy(zh: "1-4 人", en: "1–4 people"), mins: 35, cover: "topic-template/covers/game-street-puzzle.jpg"),
+        Stop(id: "n5", gameID: "g3", game: CheinCopy(zh: "暗号接头", en: "Secret code meetup"), people: CheinCopy(zh: "2-6 人", en: "2–6 people"), mins: 30, cover: "topic-template/covers/game-secret-code.jpg"),
+        Stop(id: "n6", gameID: "g5", game: CheinCopy(zh: "拍照时刻", en: "Photo moment"), people: CheinCopy(zh: "1-8 人", en: "1–8 people"), mins: 20, cover: "topic-template/covers/game-photo-moment.jpg")
     ]
 
     static let guide: [GuideChapter] = [
@@ -1110,8 +1082,8 @@ struct TopicMerchantInfoScreen: View {
             story: CheinCopy(zh: "老城厢的门牌藏着建筑落成的年份。找到它们，拼出第一条线索。", en: "House numbers in the old city quarter hide the year each building was completed. Find them and piece together the first clue."),
             minutes: 55,
             stops: [
-                GuideStop(name: CheinCopy(zh: "思南公馆", en: "Sinan Mansions"), addr: CheinCopy(zh: "复兴中路 505 号", en: "505 Middle Fuxing Road")),
-                GuideStop(name: CheinCopy(zh: "周公馆", en: "Zhou Residence"), addr: CheinCopy(zh: "思南路 73 号", en: "73 Sinan Road"))
+                GuideStop(id: "n1", name: CheinCopy(zh: "思南公馆", en: "Sinan Mansions"), addr: CheinCopy(zh: "复兴中路 505 号", en: "505 Middle Fuxing Road"), image: "topic-template/covers/game-detail-observation.jpg"),
+                GuideStop(id: "n2", name: CheinCopy(zh: "周公馆", en: "Zhou Residence"), addr: CheinCopy(zh: "思南路 73 号", en: "73 Sinan Road"), image: "topic-template/covers/game-secret-question.jpg")
             ]
         ),
         GuideChapter(
@@ -1119,8 +1091,8 @@ struct TopicMerchantInfoScreen: View {
             story: CheinCopy(zh: "钟楼在 1937 年停摆。沿着钟声曾经传到的街道，找到它留下的痕迹。", en: "The clock tower stopped in 1937. Follow the streets the bell once reached and find the traces it left."),
             minutes: 65,
             stops: [
-                GuideStop(name: CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), addr: CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road")),
-                GuideStop(name: CheinCopy(zh: "大世界", en: "The Great World"), addr: CheinCopy(zh: "西藏南路 1 号", en: "1 Xizang South Road"))
+                GuideStop(id: "n3", name: CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), addr: CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road"), image: "topic-template/covers/game-music-corner.jpg"),
+                GuideStop(id: "n4", name: CheinCopy(zh: "大世界", en: "The Great World"), addr: CheinCopy(zh: "西藏南路 1 号", en: "1 Xizang South Road"), image: "topic-template/covers/game-street-puzzle.jpg")
             ]
         ),
         GuideChapter(
@@ -1128,8 +1100,8 @@ struct TopicMerchantInfoScreen: View {
             story: CheinCopy(zh: "最后一组数字指向外滩。把所有年份相加，就是答案。", en: "The last set of digits points to the Bund. Add up all the years to get the answer."),
             minutes: 50,
             stops: [
-                GuideStop(name: CheinCopy(zh: "和平饭店", en: "Peace Hotel"), addr: CheinCopy(zh: "南京东路 20 号", en: "20 East Nanjing Road")),
-                GuideStop(name: CheinCopy(zh: "外滩信号塔", en: "Bund Signal Tower"), addr: CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"))
+                GuideStop(id: "n5", name: CheinCopy(zh: "和平饭店", en: "Peace Hotel"), addr: CheinCopy(zh: "南京东路 20 号", en: "20 East Nanjing Road"), image: "topic-template/covers/game-secret-code.jpg"),
+                GuideStop(id: "n6", name: CheinCopy(zh: "外滩信号塔", en: "Bund Signal Tower"), addr: CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"), image: "topic-template/covers/game-photo-moment.jpg")
             ]
         )
     ]

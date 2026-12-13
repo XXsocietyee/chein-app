@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 struct TemplateEditorScreen: View {
@@ -39,6 +40,7 @@ struct TemplateEditorScreen: View {
     @State private var reloading = false
     @State private var reloaded = 0
     @State private var reveal: String?
+    @State private var pushed: L18Route?
     @FocusState private var focus: String?
     @GestureState private var holding = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -77,7 +79,7 @@ struct TemplateEditorScreen: View {
                         L18Copy.login
                     ) {
                         opened = CheinLink.to("login")
-                        report(CheinCopy(zh: "已打开登录", en: "Opened log in"))
+                        pushed = L18Route("login")
                     }
                 case "review":
                     review
@@ -122,6 +124,7 @@ struct TemplateEditorScreen: View {
         .task(id: saveToken) { await finishSave() }
         .task(id: undoToken) { await expireUndo() }
         .accessibilityIdentifier(opened ?? "template-editor")
+        .l18Push($pushed)
     }
 
     private var nav: some View {
@@ -331,14 +334,21 @@ struct TemplateEditorScreen: View {
             L18Label(copy: CheinCopy(zh: "题干附件", en: "Question attachment"), style: .footnote, weight: .semibold, color: CheinColor.textTertiary)
             HStack(spacing: CheinSpace.cardGap) {
                 Button {
-                    draft.qImg.toggle()
+                    // Prototype qimg: toggles the sample question picture (game-detail-observation).
+                    draft.qImg = draft.qImg.isEmpty ? EditorPictures.question : ""
                     touch()
-                    report(draft.qImg ? CheinCopy(zh: "题干配图已上传", en: "Question image uploaded") : CheinCopy(zh: "已删除题干配图", en: "Question image deleted"))
+                    report(!draft.qImg.isEmpty ? CheinCopy(zh: "题干配图已上传", en: "Question image uploaded") : CheinCopy(zh: "已删除题干配图", en: "Question image deleted"))
                 } label: {
-                    mediaSlot(draft.qImg ? "photo" : "photo.badge.plus", CheinCopy(zh: draft.qImg ? "已配图" : "配图", en: draft.qImg ? "Image added" : "Images"), on: draft.qImg)
+                    if draft.qImg.isEmpty {
+                        mediaSlot("photo.badge.plus", CheinCopy(zh: "配图", en: "Images"), on: false)
+                    } else {
+                        CheinPicture(draft.qImg)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side, maxHeight: CheinSpace.rowHeight + CheinSpace.side)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
+                    }
                 }
                 .buttonStyle(L18PressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: draft.qImg ? "删除题干配图" : "上传题干配图", en: draft.qImg ? "Delete question image" : "Upload question image").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: draft.qImg.isEmpty ? "上传题干配图" : "删除题干配图", en: draft.qImg.isEmpty ? "Upload question image" : "Delete question image").text(lang)))
                 Button {
                     draft.qAudio.toggle()
                     touch()
@@ -421,16 +431,12 @@ struct TemplateEditorScreen: View {
                     .contentTransition(.numericText())
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 4), spacing: CheinRadius.xs) {
-                ForEach(Array(beat.images.enumerated()), id: \.offset) { imageIndex, tint in
+                ForEach(Array(beat.images.enumerated()), id: \.offset) { imageIndex, path in
                     let key = "\(group)-\(imageIndex)"
-                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                        .fill(EditorGames.swatch(tint))
+                    Color.clear
                         .aspectRatio(1, contentMode: .fit)
-                        .overlay {
-                            Image(systemName: "photo")
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
-                        }
+                        .overlay { CheinPicture(path) }
+                        .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .l18TplSlot(key: key, lifted: lift?.key == key, lift: lift, shift: 0)
                         .gesture(liftGesture(group: group, key: key, index: imageIndex, keys: { imageKeys }, grid: true))
                         .transition(.l18TplInsert)
@@ -508,23 +514,27 @@ struct TemplateEditorScreen: View {
             Button { overlay = .cover } label: {
                 ZStack {
                     CheinColor.secondaryFill
-                    if draft.cover {
-                        Image(systemName: "photo").font(.chein(.largeTitle)).foregroundStyle(CheinColor.textSecondary)
+                    if !draft.cover.isEmpty {
+                        // Prototype `.topic-template-pt-cover img`: the picked cover fills the 1:1 (mini-program) frame.
+                        CheinPicture(draft.cover)
                         VStack {
                             Spacer(minLength: 0)
                             HStack {
                                 HStack(spacing: 4) {
                                     Image(systemName: "camera")
                                         .font(.chein(.caption, weight: .semibold))
-                                    L18Label(copy: CheinCopy(zh: "更换封面", en: "Change cover"), style: .footnote, weight: .semibold)
+                                    L18Label(copy: CheinCopy(zh: "更换封面", en: "Change cover"), style: .caption, color: CheinColor.textSecondary)
                                 }
-                                    .padding(.horizontal, CheinSpace.cardGap)
-                                    .frame(minHeight: CheinHit.minimum)
-                                    .background(CheinColor.ground.opacity(0.72), in: Capsule())
+                                    .foregroundStyle(CheinColor.textSecondary)
+                                    .padding(.horizontal, CheinRadius.xs + 2)
+                                    .frame(minHeight: CheinSpace.titleToContent)
+                                    .background(CheinColor.ground.opacity(0.35), in: Capsule())
+                                    .background(.ultraThinMaterial, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(CheinColor.textTertiary, lineWidth: 1))
                                 Spacer(minLength: 0)
                             }
                         }
-                        .padding(CheinSpace.cardGap)
+                        .padding(CheinRadius.xs + 2)
                     } else {
                         VStack(spacing: CheinRadius.xs) {
                             Image(systemName: "plus")
@@ -539,7 +549,7 @@ struct TemplateEditorScreen: View {
                 .aspectRatio(1, contentMode: .fit)
             }
             .buttonStyle(L18PressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: draft.cover ? "更换玩法封面" : "上传玩法封面", en: draft.cover ? "Change game cover" : "Upload game cover").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: !draft.cover.isEmpty ? "更换玩法封面" : "上传玩法封面", en: !draft.cover.isEmpty ? "Change game cover" : "Upload game cover").text(lang)))
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("*").font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.destructive).accessibilityHidden(true)
                 TextField(CheinCopy(zh: "给这个玩法起个名字", en: "Name this gameplay").text(lang), text: text(\.title, limit: 20, newlines: false, clear: "title"), axis: .vertical)
@@ -589,6 +599,9 @@ struct TemplateEditorScreen: View {
                             report(CheinCopy(zh: "移除成功", en: "Removed"))
                         } label: {
                             HStack(spacing: 6) {
+                                // Prototype catChip: the category's own icon (assets/topic-template/cat/<key>.png), contained.
+                                CheinPicture(EditorPictures.cat(key), mode: .fit)
+                                    .frame(width: CheinSpace.side + 4, height: CheinSpace.side + 4)
                                 L18Label(copy: EditorGames.cat(key), style: .footnote, weight: .medium)
                                 Image(systemName: "xmark").font(.chein(.caption, weight: .bold))
                             }
@@ -738,22 +751,29 @@ struct TemplateEditorScreen: View {
                 if draft.rwMedal {
                     HStack(spacing: CheinSpace.cardGap) {
                         Button {
-                            draft.medalImg.toggle()
+                            // Prototype medal: toggles the sample 3D star (assets/topic-template/3d/star.png).
+                            draft.medalImg = draft.medalImg.isEmpty ? EditorPictures.medal : ""
                             touch()
                             errors["reward"] = nil
-                            report(draft.medalImg ? CheinCopy(zh: "勋章图片已上传", en: "Badge image uploaded") : CheinCopy(zh: "已清除勋章图片", en: "Badge image cleared"))
+                            report(!draft.medalImg.isEmpty ? CheinCopy(zh: "勋章图片已上传", en: "Badge image uploaded") : CheinCopy(zh: "已清除勋章图片", en: "Badge image cleared"))
                         } label: {
                             ZStack {
-                                CheinColor.secondaryFill
-                                Image(systemName: draft.medalImg ? "seal" : "plus")
-                                    .font(.chein(.title3))
-                                    .foregroundStyle(CheinColor.textSecondary)
+                                if draft.medalImg.isEmpty {
+                                    CheinColor.secondaryFill
+                                    Image(systemName: "plus")
+                                        .font(.chein(.title3))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                } else {
+                                    CheinColor.success.opacity(0.14)
+                                    CheinPicture(draft.medalImg, mode: .fit)
+                                        .padding(6)
+                                }
                             }
-                            .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                            .frame(width: CheinSpace.rowHeight + 2, height: CheinSpace.rowHeight + 2)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                         }
                         .buttonStyle(L18PressStyle())
-                        .accessibilityLabel(Text(CheinCopy(zh: draft.medalImg ? "更换勋章图片" : "上传勋章图片", en: draft.medalImg ? "Change badge image" : "Upload badge image").text(lang)))
+                        .accessibilityLabel(Text(CheinCopy(zh: !draft.medalImg.isEmpty ? "更换勋章图片" : "上传勋章图片", en: !draft.medalImg.isEmpty ? "Change badge image" : "Upload badge image").text(lang)))
                         EditorLine(text: text(\.medalName, clear: "reward"), placeholder: CheinCopy(zh: "勋章名称，如 老城探秘者", en: "Badge name, e.g. Old Town Explorer"), label: CheinCopy(zh: "勋章名称", en: "Badge name"))
                     }
                     choiceRow(CheinCopy(zh: "勋章样式", en: "Badge style"), value: medalStyleCopy) { overlay = .choice("medalStyle") }
@@ -1216,7 +1236,7 @@ struct TemplateEditorScreen: View {
                             }
                         } label: {
                             VStack(spacing: 6) {
-                                Circle().fill(cat.ink.opacity(0.85)).frame(width: 38, height: 38)
+                                CheinPicture(EditorPictures.cat(cat.key), mode: .fit).frame(width: 38, height: 38)
                                 L18Label(copy: cat.title, style: .caption, align: .center)
                             }
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)

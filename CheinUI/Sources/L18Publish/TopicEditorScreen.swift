@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum TopicEditorMode { case publish, edit }
 
@@ -15,6 +16,7 @@ struct TopicEditorScreen: View {
     @State private var storyIndex = 0
     @State private var toast: CheinCopy?
     @State private var opened: String?
+    @State private var pushed: L18Route?
     @State private var sheet: Sheet?
     @State private var sheetBehind: Sheet?
     @State private var ask: L18Ask<Ask>?
@@ -92,8 +94,7 @@ struct TopicEditorScreen: View {
                                     detail: c("登录城瘾，创建你的城市路线主题", "Sign in to Chein to create your city route theme"),
                                     button: c("去登录", "Sign in")
                                 ) {
-                                    opened = CheinLink.to("login")
-                                    report(c("已打开登录", "Opened sign in"))
+                                    openPage("login")
                                 }
                             }
                         }
@@ -105,8 +106,7 @@ struct TopicEditorScreen: View {
                                 detail: c("这份主题不属于当前账号，或已被转交给其他主理人", "This theme doesn't belong to the current account, or was handed to another club host"),
                                 button: c("返回我的项目", "Back to My projects")
                             ) {
-                                opened = CheinLink.to("my-projects")
-                                report(c("已回到我的项目", "Back at My projects"))
+                                openPage("my-projects")
                             }
                         }
                     } else if live == "error" {
@@ -196,7 +196,7 @@ struct TopicEditorScreen: View {
         .animation(CheinMotion.glass, value: drag != nil)
         .animation(CheinMotion.pop, value: undo)
         .animation(CheinMotion.push, value: opened)
-        .l18SwipeBack(enabled: sheet == nil && share == nil && ask == nil && menu == nil && drag == nil) {
+        .l18SwipeBack(enabled: pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil) {
             report(c("已返回", "Went back"))
         }
         .overlay(alignment: .bottom) {
@@ -274,7 +274,18 @@ struct TopicEditorScreen: View {
             }
         }
         .accessibilityIdentifier(opened ?? (mode == .edit ? "project-edit" : "publish-topic"))
+        .l18Push($pushed)
     }
+
+    /// Pushes another page the way the prototype's `data-push` / `P.nav.push` does.
+    private func openPage(_ id: String, params: [String: String] = [:]) {
+        opened = CheinLink.to(id)
+        buzz.play(.light)
+        pushed = L18Route(id, params: params)
+    }
+
+    /// `project-edit` opens `D.projects[0]` (pj1 城市线索路线) when no id is passed.
+    private var projectID: String { "pj1" }
 
     private var pageTitle: CheinCopy {
         mode == .edit ? c("编辑主题", "Edit theme") : c("发布主题", "Publish a theme")
@@ -780,8 +791,7 @@ struct TopicEditorScreen: View {
                         toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: merchantBinding)
                         L18TopicEdSeparator()
                         navRow(icon: "info.circle", title: c("开放招商需要俱乐部主理人身份，发布时会再核一次", "Opening to merchants requires club host status, which is checked again when you publish"), small: true) {
-                            opened = CheinLink.to("topic-merchant-info")
-                            report(c("已打开商家承接说明", "Opened merchant hosting"))
+                            openPage("topic-merchant-info")
                         }
                     }
                     .l18TopicRise(2)
@@ -938,8 +948,7 @@ struct TopicEditorScreen: View {
             ) {
                 L18TopicEdPill(title: c("去修改", "Edit"), kind: .secondary, small: true) { goIssue("detail") }
                 L18TopicEdPill(title: c("申诉", "Appeal"), kind: .secondary, small: true) {
-                    opened = CheinLink.to("appeal")
-                    report(c("已打开申诉", "Opened the appeal"))
+                    openPage("appeal")
                 }
             }
             .padding(.top, 4)
@@ -951,8 +960,7 @@ struct TopicEditorScreen: View {
                 message: c("主题与引用的玩法将一起审核。审核通过后会出现在你的项目里，可以去招商家承接节点、找俱乐部带团。", "The theme and its referenced games are reviewed together. Once approved, it appears in your projects, and you can recruit merchants to take on stops or find clubs to lead groups.")
             ) {
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary, small: true) {
-                    opened = CheinLink.to("my-projects")
-                    report(c("已打开我的项目", "Opened My projects"))
+                    openPage("my-projects")
                 }
                 L18TopicEdPill(title: c("预览玩家视角", "Preview player view"), kind: .secondary, small: true) { openSheet(.preview) }
             }
@@ -971,8 +979,7 @@ struct TopicEditorScreen: View {
                     }
                 }
                 L18TopicEdPill(title: c("处理退款", "Process refund"), kind: .secondary, small: true) {
-                    opened = CheinLink.to("refund")
-                    report(c("已打开退款", "Opened refunds"))
+                    openPage("refund")
                 }
             }
             .padding(.top, 4)
@@ -984,8 +991,7 @@ struct TopicEditorScreen: View {
                 message: c("主题已过审开卖，开始/结束日期、章节节点结构、票种与价格都不能再改了。其余文案与图片的修改可以正常保存。", "This theme is approved and on sale. Start/end dates, chapter and stop structure, ticket types and prices can no longer be changed. Other text and image edits can still be saved.")
             ) {
                 L18TopicEdPill(title: c("查看项目", "View project"), kind: .secondary, small: true) {
-                    opened = CheinLink.to("project-detail")
-                    report(c("已打开项目", "Opened the project"))
+                    openPage("project-detail", params: ["id": projectID])
                 }
                 L18TopicEdPill(title: L18Copy.share, kind: .secondary, small: true) {
                     share = c(form.name.isEmpty ? "未命名主题" : form.name, Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name))
@@ -996,8 +1002,7 @@ struct TopicEditorScreen: View {
         } else if live == "draft" {
             L18TopicEdBanner(icon: "checkmark.circle", copy: c("草稿已保存到云端，不发布、不送审", "Draft saved to the cloud; not published or submitted for review"), tint: CheinColor.accent) {
                 L18TopicEdPill(title: c("我的项目", "My projects"), kind: .secondary, small: true) {
-                    opened = CheinLink.to("my-projects")
-                    report(c("已打开我的项目", "Opened My projects"))
+                    openPage("my-projects")
                 }
             }
             .padding(.top, 4)
@@ -1037,8 +1042,7 @@ struct TopicEditorScreen: View {
                     if mode == .edit { menu = .withdraw } else { askWithdraw(backTo: "draft") }
                 }
                 L18TopicEdPill(title: L18Copy.projects, kind: .primary) {
-                    opened = CheinLink.to("my-projects")
-                    report(c("已打开我的项目", "Opened My projects"))
+                    openPage("my-projects")
                 }
             } else if live == "rejected" {
                 L18TopicEdPill(title: c("票务设置", "Ticketing settings"), kind: .secondary) { go("step3") }
@@ -1055,8 +1059,7 @@ struct TopicEditorScreen: View {
                         buzz.play(.selection)
                     }
                     barTab("map", label: c("地图模式（全屏）", "Map mode (full screen)"), on: false) {
-                        opened = CheinLink.to("publish-map")
-                        report(c("已打开地图模式", "Opened map mode"))
+                        openPage("publish-map", params: ["mode": mode == .edit ? "edit" : "pub"])
                     }
                 }
                 Spacer(minLength: CheinRadius.xs)
@@ -2381,8 +2384,7 @@ struct TopicEditorScreen: View {
         return VStack(spacing: 0) {
             sheetHead(c("玩法模板", "Gameplay templates"), back: true, onLeading: { openSheet(.node) }) {
                 L18TopicEdPill(title: c("自己建一个", "Build your own"), kind: .secondary, small: true) {
-                    opened = CheinLink.to("template-editor")
-                    report(c("已打开玩法编辑", "Opened the game editor"))
+                    openPage("template-editor")
                 }
             }
             segment([c("公共模板", "Public templates"), c("我的模板", "My templates")], selected: gameTab) { pick in
@@ -3035,8 +3037,7 @@ struct TopicEditorScreen: View {
             L18TopicEdActionSheet(title: c("归属俱乐部", "Owning club"), items: Self.clubs.map { L18MenuItem(id: $0, title: show($0)) } + [L18MenuItem(id: "create", title: c("去创建俱乐部", "Create a club"))], onPick: { item in
                 menu = nil
                 if item.id == "create" {
-                    opened = CheinLink.to("club-create")
-                    report(c("已打开创建俱乐部", "Opened Create a club"))
+                    openPage("club-create")
                 } else {
                     form.club = item.id
                     markDirty()
@@ -3060,13 +3061,11 @@ struct TopicEditorScreen: View {
         case "share":
             share = show(form.name.isEmpty ? "未命名主题" : form.name)
         case "detail":
-            opened = CheinLink.to("project-detail")
-            report(c("已打开项目详情", "Opened project details"))
+            openPage("project-detail", params: ["id": projectID])
         case "draft":
             saveDraft()
         case "template":
-            opened = CheinLink.to("template")
-            report(c("已打开模板库", "Opened the template library"))
+            openPage("template")
         case "cancel":
             ask = L18Ask(title: c("取消发布？", "Unpublish?"), message: c("主题会撤回为草稿，已提交的审核一并撤回。", "The theme reverts to a draft and any submitted review is withdrawn."), confirm: c("取消发布", "Unpublish"), cancel: c("再想想", "Not now"), danger: true, action: .cancelPublish)
         case "off":
@@ -3139,7 +3138,6 @@ struct TopicEditorScreen: View {
         case .saveEdit:
             go("submitting")
         case .realName:
-            opened = CheinLink.to("im-chat")
             report(c("已为你接入客服", "Connected you to support"))
         case .missing(let key):
             goIssue(key)
@@ -4285,8 +4283,10 @@ extension TopicEditorScreen {
         var desc = ""
         var plot = ""
         var cats: [String] = []
-        var coverV = false
-        var coversH = 0
+        /// `S.coverV` — a picture path relative to `assets/`, empty when not uploaded.
+        var coverV = ""
+        /// `S.coversH` — landscape cover paths.
+        var coversH: [String] = []
         var audio = ""
         var playMode = 1
         var castOn = false
@@ -4328,8 +4328,8 @@ extension TopicEditorScreen {
             draft.desc = "沿着城市年轮，找到建筑细节与街区故事。4 小时 · 6 个节点，跟着线索走完整条路线。"
             draft.plot = "钟楼在 1937 年停摆，年份藏在老城厢的门牌里。"
             draft.cats = ["city", "culture"]
-            draft.coverV = true
-            draft.coversH = 1
+            draft.coverV = TopicEditorScreen.projectCover
+            draft.coversH = [TopicEditorScreen.projectCover]
             draft.castOn = true
             draft.lookPreset = "letter"
             draft.lookStyle = 1
@@ -4446,7 +4446,7 @@ extension TopicEditorScreen {
     }
 
     struct Place: Equatable { var name: String; var addr: String }
-    struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int }
+    struct GameItem: Identifiable { var id: String; var title: String; var sub: String; var cat: String; var mins: Int; var people: String; var diff: String; var uses: Int; var cover: String }
     struct Issue: Identifiable { var id: String { key + label.zh }; var key: String; var label: CheinCopy; var whereText: CheinCopy }
     struct Preset { var id: String; var name: String; var en: String; var style: Int; var palette: Int }
 
@@ -4481,6 +4481,19 @@ extension TopicEditorScreen {
         case deleteRole(Int)
         case deleteTicket(Int)
         case missing(String)
+    }
+
+    /// `tt.cover(n)` → `assets/topic-template/covers/<n>.jpg`, relative to `assets/` for `CheinPicture`.
+    static func ttCover(_ name: String) -> String { "topic-template/covers/" + name + ".jpg" }
+    /// `COVERS` in publish-topic.js: image blocks (`b.img`), chapter covers (`c.cover`), portrait cover choices,
+    /// landscape cover adds and node photos all index into this list.
+    static let covers: [String] = ["topic-old-movie", "topic-flavor-tour", "topic-shanghai-slice", "topic-fe-night", "topic-midlife-day", "topic-anomaly-coordinate", "topic-fe-coffee", "topic-treasure-hunter", "topic-time-pollution"].map { ttCover($0) }
+    static func coverAt(_ index: Int) -> String { covers[((index % covers.count) + covers.count) % covers.count] }
+    /// `pj1.cover` (`D.projects[0]`, the project `project-edit` opens by default).
+    static let projectCover = "topic-template/route_city_cover.jpg"
+    /// `D.findGame(n.gameId).cover`; an empty / unknown game falls back to `D.games[0]` like the prototype.
+    static func gameCover(_ title: String) -> String {
+        (games.first { $0.title == title } ?? games[0]).cover
     }
 
     static let face: [Color] = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary]
@@ -4528,14 +4541,14 @@ extension TopicEditorScreen {
         Place(name: "田子坊", addr: "泰康路 210 弄"), Place(name: "苏州河步道", addr: "光复路 1 号")
     ]
     static let games: [GameItem] = [
-        GameItem(id: "g1", title: "细节观察", sub: "在建筑上找到指定细节并拍照", cat: "城市探索", mins: 20, people: "1-4 人", diff: "简单", uses: 1280),
-        GameItem(id: "g2", title: "秘密问答", sub: "回答与地点有关的问题解锁下一站", cat: "解谜", mins: 15, people: "1-6 人", diff: "中等", uses: 960),
-        GameItem(id: "g3", title: "暗号接头", sub: "向店员说出暗号，换取线索卡", cat: "互动", mins: 10, people: "2-6 人", diff: "简单", uses: 742),
-        GameItem(id: "g4", title: "街头拼图", sub: "收集碎片，拼出完整的街区地图", cat: "解谜", mins: 30, people: "1-4 人", diff: "困难", uses: 503),
-        GameItem(id: "g5", title: "拍照时刻", sub: "在指定机位复刻一张老照片", cat: "拍照", mins: 15, people: "1-8 人", diff: "简单", uses: 1650),
-        GameItem(id: "g6", title: "盲品挑战", sub: "蒙眼品尝，猜出三种味道", cat: "美食", mins: 20, people: "2-6 人", diff: "中等", uses: 388),
-        GameItem(id: "g7", title: "城市接力", sub: "小队分段接力完成路线", cat: "团队", mins: 40, people: "4-12 人", diff: "中等", uses: 214),
-        GameItem(id: "g8", title: "分支剧情", sub: "每个选择通往不同的结局", cat: "剧情", mins: 35, people: "1-4 人", diff: "困难", uses: 177)
+        GameItem(id: "g1", title: "细节观察", sub: "在建筑上找到指定细节并拍照", cat: "城市探索", mins: 20, people: "1-4 人", diff: "简单", uses: 1280, cover: "topic-template/covers/game-detail-observation.jpg"),
+        GameItem(id: "g2", title: "秘密问答", sub: "回答与地点有关的问题解锁下一站", cat: "解谜", mins: 15, people: "1-6 人", diff: "中等", uses: 960, cover: "topic-template/covers/game-secret-question.jpg"),
+        GameItem(id: "g3", title: "暗号接头", sub: "向店员说出暗号，换取线索卡", cat: "互动", mins: 10, people: "2-6 人", diff: "简单", uses: 742, cover: "topic-template/covers/game-secret-code.jpg"),
+        GameItem(id: "g4", title: "街头拼图", sub: "收集碎片，拼出完整的街区地图", cat: "解谜", mins: 30, people: "1-4 人", diff: "困难", uses: 503, cover: "topic-template/covers/game-street-puzzle.jpg"),
+        GameItem(id: "g5", title: "拍照时刻", sub: "在指定机位复刻一张老照片", cat: "拍照", mins: 15, people: "1-8 人", diff: "简单", uses: 1650, cover: "topic-template/covers/game-photo-moment.jpg"),
+        GameItem(id: "g6", title: "盲品挑战", sub: "蒙眼品尝，猜出三种味道", cat: "美食", mins: 20, people: "2-6 人", diff: "中等", uses: 388, cover: "topic-template/covers/game-blind-taste.jpg"),
+        GameItem(id: "g7", title: "城市接力", sub: "小队分段接力完成路线", cat: "团队", mins: 40, people: "4-12 人", diff: "中等", uses: 214, cover: "topic-template/covers/game-relay.jpg"),
+        GameItem(id: "g8", title: "分支剧情", sub: "每个选择通往不同的结局", cat: "剧情", mins: 35, people: "1-4 人", diff: "困难", uses: 177, cover: "topic-template/covers/game-branch-story.jpg")
     ]
 
     static func parseDate(_ value: String) -> (y: Int, m: Int, d: Int, hh: Int, mm: Int)? {
