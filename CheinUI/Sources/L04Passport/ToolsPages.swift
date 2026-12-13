@@ -1560,21 +1560,6 @@ struct L04ShareSurface: View {
     }
 }
 
-private struct L04Rise: ViewModifier {
-    var index: Int = 0
-    @State private var on = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : CheinSpace.side)
-            .scaleEffect(on ? 1 : 0.985)
-            .onAppear {
-                withAnimation(CheinMotion.push.delay(Double(index) * 0.08)) { on = true }
-            }
-    }
-}
-
 private struct L04SwipeBack: ViewModifier {
     let back: () -> Void
     @State private var drag: CGFloat = 0
