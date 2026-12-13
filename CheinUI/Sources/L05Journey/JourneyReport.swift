@@ -512,7 +512,15 @@ struct L05ReplayCard: View {
         ZStack(alignment: .bottom) {
             CheinColor.ground
             ZStack {
-                L05RptMap()
+                CheinPicture("gameplay/map-9914601-dark.jpg")
+                    .overlay {
+                        RadialGradient(
+                            colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.7)],
+                            center: UnitPoint(x: 0.5, y: 0.45),
+                            startRadius: 0,
+                            endRadius: CheinSpace.rowHeight * 4
+                        )
+                    }
                     .padding(-CheinSpace.titleToContent)
                 routeLayer(drawn: progress, stops: true, head: progress < 1, ends: hideEnds)
                     .padding(CheinRadius.xs)
@@ -717,7 +725,7 @@ struct L05ReplayCard: View {
             .padding(.top, CheinSpace.side + 2)
             .padding(.bottom, CheinRadius.xs)
             ZStack {
-                L05RptMap(light: true)
+                CheinPicture("gameplay/map-9914601-light.jpg")
                 routeLayer(drawn: 1, stops: finished, head: false, ends: finished && hideEnds)
                     .padding(CheinRadius.s - 3)
             }
