@@ -38,7 +38,9 @@ struct CityCodePage: View {
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var seed = 7
+    @State private var codeSeed = 7
     @State private var seconds = 30
+    @State private var shown = 30
     @State private var cycle = 0
     @State private var refreshing = false
 
@@ -56,6 +58,7 @@ struct CityCodePage: View {
             CheinColor.ground.ignoresSafeArea()
             content
         }
+        .l04SwipeBack { session.pop() }
         .task(id: cycle) {
             guard mode == "normal" else { return }
             while Task.isCancelled == false {
@@ -66,7 +69,9 @@ struct CityCodePage: View {
                 if seconds <= 0 {
                     seconds = 30
                     seed += 1
+                    codeSeed = seed
                 }
+                shown = seconds
             }
         }
     }
@@ -75,7 +80,7 @@ struct CityCodePage: View {
         switch mode {
         case "signed-out":
             gate(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginCode, action: L04Copy.login) {
-                session.open("login")
+                session.open(CheinLink.to("login"))
             }
         case "missing-param":
             gate(symbol: "qrcode", title: L04Copy.codeWontOpen, detail: nil, action: L04Copy.back) {
@@ -119,14 +124,14 @@ struct CityCodePage: View {
                     .foregroundStyle(cardInk)
                     .padding(.top, CheinSpace.side)
                 Text(L04Copy.issueFailed.text(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(cardInk)
                     .l04Wrap(.center)
                 Text(L04Copy.network.text(lang))
-                    .font(.chein(.subhead))
+                    .font(.chein(.footnote))
                     .foregroundStyle(cardInk.opacity(0.6))
                     .l04Wrap(.center)
-                L04BusyButton(title: L04Copy.retry) { mode = "normal" }
+                L04SpinButton(title: L04Copy.retry, compact: true) { mode = "normal" }
             } else {
                 Text(L04Copy.riverside.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -134,13 +139,13 @@ struct CityCodePage: View {
                     .l04Wrap(.center)
                     .padding(.top, CheinHit.minimum)
                 qr
-                Text(mode == "loading" ? L04Copy.issuing.text(lang) : L04Copy.refreshIn(seconds).text(lang))
+                Text(mode == "loading" ? L04Copy.issuing.text(lang) : countdown.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(cardInk.opacity(0.45))
                     .l04Wrap(.center)
                 if mode != "loading" {
-                    Text(L04QR.digits(seed: seed))
-                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                    Text(L04QR.digits(seed: codeSeed))
+                        .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(cardInk.opacity(0.55))
                         .l04Wrap(.center)
                 }
@@ -199,9 +204,9 @@ struct CityCodePage: View {
     private var mark: some View {
         ZStack {
             CheinColor.primaryText
-            markPath
+            L04Hexagon()
                 .fill(CheinColor.primaryFill)
-                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                .padding(CheinRadius.s)
         }
         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -210,20 +215,6 @@ struct CityCodePage: View {
                 .strokeBorder(CheinColor.primaryFill, lineWidth: 4)
         }
         .accessibilityHidden(true)
-    }
-
-    private var markPath: Path {
-        Path { path in
-            let width: CGFloat = 22
-            let height: CGFloat = 24
-            path.move(to: CGPoint(x: width / 2, y: 0))
-            path.addLine(to: CGPoint(x: width, y: height * 0.28))
-            path.addLine(to: CGPoint(x: width, y: height * 0.72))
-            path.addLine(to: CGPoint(x: width / 2, y: height))
-            path.addLine(to: CGPoint(x: 0, y: height * 0.72))
-            path.addLine(to: CGPoint(x: 0, y: height * 0.28))
-            path.closeSubpath()
-        }
     }
 
     private var refresh: some View {
@@ -244,14 +235,14 @@ struct CityCodePage: View {
             }
         }
         .disabled(refreshing)
-        .accessibilityLabel(Text((refreshing ? L04Copy.codeRefreshed : L04Copy.refreshNow).text(lang)))
+        .accessibilityLabel(Text(L04Copy.refreshNow.text(lang)))
     }
 
     private func refreshNow() {
         guard refreshing == false else { return }
         refreshing = true
         seed += 1
-        seconds = 30
+        seconds = 31
         if mode == "loading" { mode = "normal" }
         cycle += 1
         Task { @MainActor in
@@ -260,5 +251,10 @@ struct CityCodePage: View {
             refreshing = false
             session.say(L04Copy.codeRefreshed)
         }
+    }
+
+    private var countdown: CheinCopy {
+        if shown == 30 { return L04Copy.c("30s 后自动刷新", "30s until refresh") }
+        return L04Copy.refreshIn(shown)
     }
 }
