@@ -115,7 +115,7 @@ struct DiscordEventPage: View {
         .ignoresSafeArea(edges: .top)
         .safeAreaInset(edge: .bottom) { bottom(event) }
         .discordChrome(
-            title: heroPast ? CheinCopy(zh: "活动详情", en: "Event details").text(lang) : " ",
+            title: heroPast ? CheinCopy(zh: "活动详情", en: "Event details").text(lang) : "",
             large: false,
             showsBack: showsBack,
             // Prototype `nav: { clear: true }`: the back button is a glass plate over the cover, like 分享 / 更多.
