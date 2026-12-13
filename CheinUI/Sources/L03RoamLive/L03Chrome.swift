@@ -135,6 +135,8 @@ final class L03Chrome: ObservableObject {
     @Published var undo: L03UndoBox?
     @Published var preferredPick: Int?
     @Published var routeID: String?
+    /// Seals collected into the roam passport (prototype P.data.sealCount starts at 12).
+    @Published var seals = 12
     private var noticeTask: Task<Void, Never>?
     private var undoTask: Task<Void, Never>?
 
@@ -1074,7 +1076,7 @@ struct L03SpotSheet: View {
         if checked {
             CheinButton(L03Text.checked.text(lang), enabled: false, disabledReason: L03Text.stampIn.text(lang)) {}
         } else if arrived {
-            L03IconButton(title: L03Text.checkIn.text(lang), symbol: "checkmark", haptic: .heavy) {
+            L03SealHoldButton(title: L03Text.checkIn.text(lang)) {
                 close()
                 onCheckIn?()
             }

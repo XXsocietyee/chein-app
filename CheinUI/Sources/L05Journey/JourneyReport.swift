@@ -1,124 +1,165 @@
 import SwiftUI
 import CheinDesign
 
+/// RJ.rankBoard — 全体 / 队内 fill tabs; podium (2 · 1 · 3) + rows 4…7 + my pinned row; team pane lists the crew.
 struct L05RankBoard: View {
+    var empty: Bool = false
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var tab = 0
 
-    private var team: Bool { tab == 1 }
+    private let crew = CheinCopy(zh: "外滩夜行小队", en: "Bund Night Walk crew")
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L05FillTabs(
-                titles: [CheinCopy(zh: "全体", en: "Everyone"), CheinCopy(zh: "队内", en: "In team")],
-                index: $tab
+        if empty || L05Roster.people.count < 3 {
+            L05Status(
+                symbol: "medal",
+                title: CheinCopy(zh: "榜单还没有人", en: "Nobody on the leaderboard yet"),
+                detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this round to make the leaderboard")
             )
-            if L05Roster.people.isEmpty {
-                L05Status(
-                    symbol: "medal",
-                    title: CheinCopy(zh: "榜单还没有人", en: "Nobody on the leaderboard yet"),
-                    detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this round to make the leaderboard")
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                L05RptTabs(
+                    titles: [CheinCopy(zh: "全体", en: "Everyone"), CheinCopy(zh: "队内", en: "In team")],
+                    index: $tab
                 )
-            } else if team {
-                L05Group {
-                    ForEach(Array(L05Roster.people.prefix(3).enumerated()), id: \.offset) { index, person in
-                        personRow(person, place: index + 1, subtitle: CheinCopy(zh: "外滩夜行小队", en: "Bund Night Walk crew"))
-                    }
+                if tab == 1 {
+                    teamPane
+                } else {
+                    everyonePane
                 }
-                .padding(.horizontal, -CheinSpace.side)
-            } else {
-                podium
-                L05Group {
-                    ForEach(Array(L05Roster.people.dropFirst(3).enumerated()), id: \.offset) { index, person in
-                        personRow(person, place: index + 4, subtitle: nil)
-                    }
-                }
-                .padding(.horizontal, -CheinSpace.side)
-                meRow
             }
         }
     }
 
+    private var everyonePane: some View {
+        VStack(spacing: 0) {
+            podium
+                .padding(.top, CheinRadius.s - 2)
+                .padding(.bottom, CheinRadius.s + 2)
+            rowsGroup {
+                ForEach(Array(L05Roster.people.dropFirst(3).enumerated()), id: \.offset) { index, person in
+                    personRow(person, place: index + 4, subtitle: nil, dimPlace: true)
+                }
+            }
+            meRow
+                .padding(.top, CheinRadius.s - 2)
+        }
+    }
+
+    private var teamPane: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: CheinRadius.s - 2)
+            rowsGroup {
+                ForEach(Array(L05Roster.people.prefix(3).enumerated()), id: \.offset) { index, person in
+                    personRow(person, place: index + 1, subtitle: crew, dimPlace: false)
+                }
+            }
+        }
+    }
+
+    private func rowsGroup<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+        VStack(spacing: 0) { rows() }
+            .padding(.vertical, CheinRadius.xs - 2)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+    }
+
     private var podium: some View {
         HStack(alignment: .bottom, spacing: CheinRadius.xs) {
-            podiumColumn(L05Roster.second, place: "2", height: CheinSpace.rowHeight + CheinRadius.xs, tone: CheinColor.textSecondary)
-            podiumColumn(L05Roster.first, place: "1", height: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinSpace.side, tone: CheinColor.warning)
-            podiumColumn(L05Roster.third, place: "3", height: CheinSpace.fieldHeight, tone: CheinColor.destructive)
+            podiumColumn(L05Roster.second, place: 2, block: CheinSpace.rowHeight + CheinRadius.xs, ring: CheinColor.textSecondary)
+            podiumColumn(L05Roster.first, place: 1, block: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s + 2, ring: CheinColor.warning)
+            podiumColumn(L05Roster.third, place: 3, block: CheinSpace.fieldHeight - CheinRadius.xs / 2, ring: CheinColor.destructive.opacity(0.8))
         }
     }
 
-    private func podiumColumn(_ person: L05Person, place: String, height: CGFloat, tone: Color) -> some View {
-        VStack(spacing: CheinRadius.xs) {
-            avatar(person, size: place == "1" ? CheinSpace.rowHeight : CheinSpace.cta)
-            L05Text(copy: person.name, style: .footnote, weight: .semibold, align: .center)
-            L05Text(copy: CheinCopy(zh: "\(person.score) 分", en: "\(person.score) pts"), style: .caption, color: CheinColor.textSecondary, align: .center)
-            Text(place)
-                .font(.chein(.title2, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: height)
-                .background(tone.opacity(0.35), in: CheinRadius.continuous(CheinRadius.s))
+    private func podiumColumn(_ person: L05Person, place: Int, block: CGFloat, ring: Color) -> some View {
+        L05RptRow(action: { l05.open(CheinLink.to("friend-profile")) }) {
+            VStack(spacing: CheinRadius.xs - 2) {
+                L05RptAvatar(
+                    person: person,
+                    size: place == 1 ? CheinSpace.rowHeight + CheinRadius.s - 2 : CheinSpace.fieldHeight,
+                    ring: ring
+                )
+                L05Text(copy: person.name, style: .footnote, weight: .bold, align: .center)
+                    .lineLimit(1)
+                L05Text(copy: CheinCopy(zh: "\(person.score) 分", en: "\(person.score) pts"), style: .caption, color: CheinColor.textSecondary, align: .center)
+                Text("\(place)")
+                    .font(.chein(.title1, weight: .black))
+                    .italic()
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: block)
+                    .background {
+                        UnevenRoundedRectangle(
+                            cornerRadii: RectangleCornerRadii(topLeading: CheinRadius.s, bottomLeading: 0, bottomTrailing: 0, topTrailing: CheinRadius.s),
+                            style: .continuous
+                        )
+                        .fill(LinearGradient(colors: [ring.opacity(0.4), ring.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    }
+            }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(lang == .en ? "No. \(place), \(person.name.en), \(person.score) pts" : "第 \(place) 名，\(person.name.zh)，\(person.score) 分"))
     }
 
-    private func personRow(_ person: L05Person, place: Int, subtitle: CheinCopy?) -> some View {
-        L05HitButton { l05.open(CheinLink.to("friend-profile")) } label: {
-            HStack(spacing: CheinRadius.s) {
+    private func personRow(_ person: L05Person, place: Int, subtitle: CheinCopy?, dimPlace: Bool) -> some View {
+        L05RptRow(action: { l05.open(CheinLink.to("friend-profile")) }) {
+            HStack(spacing: CheinSpace.side) {
                 Text("\(place)")
                     .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.titleToContent, alignment: .leading)
-                avatar(person, size: CheinSpace.hit)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    .foregroundStyle(dimPlace ? CheinColor.textTertiary : CheinColor.textPrimary)
+                    .monospacedDigit()
+                    .frame(width: CheinSpace.titleToContent - 2, alignment: .leading)
+                L05RptAvatar(person: person, size: CheinSpace.fieldHeight - CheinSpace.titleToContent)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L05Text(copy: person.name, style: .body, weight: .medium)
                     if let subtitle {
                         L05Text(copy: subtitle, style: .subhead, color: CheinColor.textTertiary)
                     }
                 }
-                Spacer(minLength: CheinRadius.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(person.score)")
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .monospacedDigit()
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
         }
     }
 
     private var meRow: some View {
-        HStack(spacing: CheinRadius.s) {
+        let me = L05Roster.people.first(where: { $0.isMe }) ?? L05Roster.third
+        return HStack(spacing: CheinSpace.side) {
             Text("3")
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.titleToContent)
-            avatar(L05Roster.third, size: CheinSpace.hit)
-            HStack(spacing: CheinRadius.xs) {
-                L05Text(copy: L05Roster.third.name, style: .body, weight: .medium)
+                .frame(width: CheinSpace.titleToContent - 2, alignment: .leading)
+            L05RptAvatar(person: me, size: CheinSpace.fieldHeight - CheinSpace.titleToContent)
+            HStack(spacing: CheinRadius.xs / 2) {
+                L05Text(copy: me.name, style: .body, weight: .medium)
                 Text(CheinCopy(zh: "我", en: "Me").text(lang))
-                    .font(.chein(.caption, weight: .bold))
+                    .font(.chein(.caption, weight: .medium))
                     .foregroundStyle(CheinColor.primaryText)
-                    .padding(.horizontal, CheinRadius.xs)
-                    .padding(.vertical, CheinRadius.xs)
+                    .padding(.horizontal, CheinRadius.xs + 1)
+                    .padding(.vertical, CheinRadius.xs / 2 - 1)
                     .background(CheinColor.warning, in: Capsule())
             }
-            Spacer(minLength: CheinRadius.xs)
-            Text("905")
-                .font(.chein(.body, weight: .bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text("\(me.score)")
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.warning)
+                .monospacedDigit()
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
-    }
-
-    private func avatar(_ person: L05Person, size: CGFloat) -> some View {
-        Text(String(person.name.zh.prefix(1)))
-            .font(.chein(.body, weight: .bold))
-            .foregroundStyle(CheinColor.primaryText)
-            .frame(width: size, height: size)
-            .background(CheinColor.primaryFill, in: Circle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -138,6 +179,7 @@ struct JourneyReportPage: View {
         state == "legacy" ? CheinCopy(zh: "主题记录", en: "Theme records") : pageTitle
     }
     private var inProgress: Bool { state == "in-progress" }
+    private var legacy: Bool { state == "legacy" }
     private var showsReplay: Bool { state == "normal" || state == "legacy" }
     private var blocked: Bool {
         ["loading", "missing-param", "signed-out", "gone", "no-permission", "error"].contains(state)
@@ -154,14 +196,18 @@ struct JourneyReportPage: View {
                             note: { toast = $0 }
                         )
                     }
-                    L05CenteredTitle(copy: headline)
+                    L05Text(copy: headline, style: .title2, weight: .bold, align: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs / 2)
+                        .padding(.bottom, CheinRadius.s + 2)
                     if blocked {
                         blockedBody
                     } else {
                         reportBody
                     }
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.side)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !blocked { cta }
@@ -186,12 +232,14 @@ struct JourneyReportPage: View {
     private var blockedBody: some View {
         switch state {
         case "loading":
-            VStack(spacing: CheinSpace.cardGap) {
+            VStack(spacing: CheinRadius.s) {
                 ProgressView()
+                    .controlSize(.regular)
                     .tint(CheinColor.textPrimary)
                 L05Text(copy: CheinCopy(zh: "加载中", en: "Loading"), style: .body, color: CheinColor.textSecondary)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 6)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 8 - CheinSpace.side)
+            .accessibilityElement(children: .combine)
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { l05.back() }
         case "signed-out":
@@ -210,15 +258,18 @@ struct JourneyReportPage: View {
     private var reportBody: some View {
         VStack(spacing: 0) {
             VStack(spacing: CheinRadius.xs) {
-                L05Text(copy: L05ReportData.event, style: .subhead, color: CheinColor.textSecondary, align: .center)
+                L05Text(copy: L05ReportData.event, style: .footnote, color: CheinColor.textSecondary, align: .center)
                 L05Pill(
                     copy: inProgress ? CheinCopy(zh: "进行中", en: "In progress") : CheinCopy(zh: "已通关", en: "Cleared"),
                     emphasis: !inProgress
                 )
             }
             .frame(maxWidth: .infinity)
-            .padding(.bottom, CheinSpace.cardGap)
+            .padding(.bottom, CheinRadius.s - 2)
             stats
+                .padding(.top, CheinRadius.xs - 2)
+                .padding(.bottom, CheinRadius.xs)
+            Color.clear.frame(height: CheinRadius.s - 2)
             L05Group {
                 L05Cell(
                     title: CheinCopy(zh: "名次", en: "Rank"),
@@ -228,21 +279,24 @@ struct JourneyReportPage: View {
                     chevron: true
                 ) { present("rank", full: true, title: CheinCopy(zh: "榜单", en: "Leaderboard")) }
                 L05Cell(title: CheinCopy(zh: "提示扣减", en: "Hint deduction"), value: L05ReportData.hintCost)
-                if state != "legacy" {
+                if !legacy {
                     L05Cell(title: CheinCopy(zh: "主题背包", en: "Theme backpack"), value: L05ReportData.backpack)
-                    L05Cell(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), chevron: true) { present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories")) }
+                    L05Cell(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), chevron: true) {
+                        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+                    }
                 }
                 L05Cell(title: CheinCopy(zh: "同行席位", en: "Companion seat"), chevron: true) {
                     l05.open(CheinLink.to("journey-seats"))
                 }
             }
-            .padding(.top, CheinSpace.cardGap)
+            .l05RptStagger(0)
             L05GroupLabel(title: CheinCopy(zh: "节点", en: "Stop"))
             L05Group {
-                ForEach(Array(visibleNodes.enumerated()), id: \.offset) { _, node in
-                    nodeRow(node)
+                ForEach(Array(visibleNodes.enumerated()), id: \.offset) { index, node in
+                    nodeRow(node, opensPhoto: index < 2)
                 }
             }
+            .l05RptStagger(1)
         }
     }
 
@@ -258,70 +312,78 @@ struct JourneyReportPage: View {
             divider
             stat(inProgress ? "420" : "905", CheinCopy(zh: "解谜分", en: "Puzzle score"), dim: false)
         }
-        .padding(.vertical, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side + 2)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
     }
 
     private var divider: some View {
         Rectangle()
-            .fill(CheinColor.textTertiary.opacity(0.45))
-            .frame(width: 0.5, height: CheinSpace.rowHeight)
+            .fill(CheinColor.textPrimary.opacity(0.1))
+            .frame(width: 0.5, height: CheinSpace.titleToContent * 2)
     }
 
     private func stat(_ value: String, _ label: CheinCopy, dim: Bool) -> some View {
-        VStack(spacing: CheinRadius.xs) {
+        VStack(spacing: CheinRadius.xs / 2) {
             Text(value)
-                .font(.chein(.title2, weight: .bold))
+                .font(.chein(.title2, weight: .heavy))
+                .monospacedDigit()
                 .foregroundStyle(dim ? CheinColor.textTertiary : CheinColor.textPrimary)
             L05Text(copy: label, style: .caption, color: CheinColor.textTertiary, align: .center)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func nodeRow(_ node: L05Node) -> some View {
-        L05HitButton {
-            if node.photo { present("nodephoto", full: false, title: nil) }
-        } label: {
-            HStack(spacing: CheinRadius.s) {
-                if node.photo {
-                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                        .fill(L05Tone.color(node.tone))
-                        .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                        .overlay {
-                            Image(systemName: "photo")
-                                .font(.chein(.body))
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                }
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L05Text(copy: node.name, style: .body, weight: .medium)
-                    L05Text(copy: node.kind, style: .subhead, color: CheinColor.textTertiary)
-                }
-                Spacer(minLength: CheinRadius.xs)
-                Text("+\(node.score)")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textTertiary)
+    @ViewBuilder
+    private func nodeRow(_ node: L05Node, opensPhoto: Bool) -> some View {
+        let row = HStack(spacing: CheinSpace.side) {
+            if opensPhoto {
+                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                    .fill(L05Tone.color(node.tone).opacity(0.75))
+                    .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                    .overlay {
+                        Image(systemName: "photo")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                L05Text(copy: node.name, style: .body, weight: .medium)
+                L05Text(copy: node.kind, style: .subhead, color: CheinColor.textTertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text("+\(node.score)")
+                .font(.chein(.subhead))
+                .monospacedDigit()
+                .foregroundStyle(CheinColor.textTertiary)
         }
-        .allowsHitTesting(node.photo)
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.vertical, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+        .contentShape(Rectangle())
+
+        if opensPhoto {
+            L05RptRow(action: { present("nodephoto", full: false, title: nil) }) { row }
+                .accessibilityHint(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
+        } else {
+            row.accessibilityElement(children: .combine)
+        }
     }
 
-    @ViewBuilder
     private var cta: some View {
-        L05CTA {
+        L05RptCTA(vertical: false) {
             if inProgress {
                 L05BusyButton(title: CheinCopy(zh: "刷新结果", en: "Refresh results"), kind: .secondary) {
                     toast = CheinCopy(zh: "已是最新结果", en: "Results are up to date")
                 }
             } else {
-                HStack(spacing: CheinSpace.cardGap) {
-                    CheinButton(CheinCopy(zh: "结算", en: "Checkout").text(lang), kind: .secondary) {
-                        l05.open(CheinLink.to("journey-settle"))
-                    }
-                    CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { present("share", full: false, title: CheinCopy(zh: "分享", en: "Share")) }
+                CheinButton(CheinCopy(zh: "结算", en: "Checkout").text(lang), kind: .secondary) {
+                    l05.open(CheinLink.to("journey-settle"))
+                }
+                CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) {
+                    present("share", full: false, title: CheinCopy(zh: "分享", en: "Share"))
                 }
             }
         }
@@ -330,65 +392,84 @@ struct JourneyReportPage: View {
     @ViewBuilder
     private func sheetBody(_ kind: String) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            VStack(alignment: .leading, spacing: 0) {
                 switch kind {
                 case "rank":
                     L05RankBoard()
                 case "memory":
-                    L05Text(copy: CheinCopy(zh: "探索者 · 阿柚 · 小北", en: "Explorer · A-You · Xiao Bei"), style: .subhead, color: CheinColor.textSecondary)
-                    ForEach(Array(L05Memories.beats.enumerated()), id: \.offset) { _, beat in
+                    L05Text(copy: CheinCopy(zh: "探索者 · 阿柚 · 小北", en: "Explorer · A-You · Xiao Bei"), style: .footnote, color: CheinColor.textSecondary)
+                        .padding(.bottom, CheinRadius.s)
+                    ForEach(Array(L05Memories.beats.enumerated()), id: \.offset) { index, beat in
                         memoryRow(beat)
+                            .l05RptStagger(index)
                     }
                 default:
                     RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                        .fill(L05Tone.color(0))
-                        .frame(height: CheinSpace.rowHeight * 3)
+                        .fill(L05Tone.color(0).opacity(0.75))
+                        .aspectRatio(4.0 / 3.0, contentMode: .fit)
                         .overlay {
                             Image(systemName: "photo")
                                 .font(.chein(.largeTitle))
                                 .foregroundStyle(CheinColor.textPrimary)
                         }
+                        .accessibilityElement()
                         .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
                     L05SheetClose(title: CheinCopy(zh: "关闭", en: "Close"))
+                        .padding(.top, CheinRadius.s)
                 }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.bottom, CheinSpace.titleToContent - 2)
         }
-        .background(CheinColor.ground.opacity(0.01))
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func memoryRow(_ beat: L05Memory) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 0) {
             if let day = beat.day {
                 L05Text(copy: day, style: .caption, color: CheinColor.textTertiary)
+                    .padding(.vertical, CheinRadius.xs - 2)
             }
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 Circle()
                     .fill(CheinColor.warning)
-                    .frame(width: CheinRadius.s, height: CheinRadius.s)
-                    .padding(.top, CheinRadius.xs)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    HStack {
-                        L05Text(copy: beat.place, style: .body, weight: .semibold)
+                    .frame(width: CheinRadius.s - 2, height: CheinRadius.s - 2)
+                    .padding(.top, CheinRadius.xs - 2)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        L05Text(copy: beat.place, style: .body, weight: .bold)
                         Spacer(minLength: CheinRadius.xs)
                         Text(beat.time)
                             .font(.chein(.caption))
+                            .monospacedDigit()
                             .foregroundStyle(CheinColor.textTertiary)
                     }
                     if let note = beat.note {
-                        L05Text(copy: note, style: .subhead, color: CheinColor.textSecondary)
+                        L05Text(copy: note, style: .footnote, color: CheinColor.textSecondary)
                     }
                     if beat.photo {
                         RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                            .fill(L05Tone.color(beat.tone))
-                            .frame(height: CheinSpace.rowHeight * 2)
+                            .fill(L05Tone.color(beat.tone).opacity(0.75))
+                            .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side / 2 - 2)
+                            .overlay {
+                                Image(systemName: "photo")
+                                    .font(.chein(.title3))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                            }
+                            .padding(.top, CheinRadius.xs / 2)
+                            .accessibilityHidden(true)
                     }
                 }
             }
+            .padding(.bottom, CheinRadius.s + 2)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
+/// P.replay (gameplay/zz-replay.js): the walked route draws itself over the city while the map plane tilts and zooms,
+/// stops pop in as seals, stats count up (0.9 s), then the share card settles with a small pop.
 struct L05ReplayCard: View {
     var share: () -> Void
     var saved: () -> Void
@@ -399,15 +480,13 @@ struct L05ReplayCard: View {
     @State private var plane: Double = 0
     @State private var counted: Double = 1
     @State private var hideEnds = true
-    @State private var routeLocked = false
     @State private var runID = 0
-    @State private var stamped = 0
     @State private var toggleTaps = 0
     @State private var settled = true
-    @State private var glass = false
+    @State private var finished = false
 
     private var clip: CGFloat { hideEnds ? CGFloat(L05ReplayData.clip) : 0 }
-    private var planeWave: Double { sin(min(1, plane * 1.15) * Double.pi) }
+    private var planeWave: Double { reduceMotion ? 0 : sin(min(1, plane * 1.15) * Double.pi) }
     private var planeTilt: Double { planeWave * 38 }
     private var planeZoom: CGFloat { CGFloat(1 + planeWave * 0.18) }
     private var routePoints: [(CGFloat, CGFloat)] {
@@ -419,100 +498,130 @@ struct L05ReplayCard: View {
             stage
             stats
             hideRow
-            ticket
-            HStack(spacing: CheinSpace.cardGap) {
+            card
+            HStack(spacing: CheinRadius.s - 2) {
                 CheinButton(CheinCopy(zh: "保存图片", en: "Save image").text(lang), kind: .secondary, action: saved)
                 CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang), action: share)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.cardGap)
+            .padding(.top, CheinRadius.s + 2)
+            .padding(.bottom, CheinRadius.xs / 2)
         }
-        .padding(.bottom, CheinSpace.cardGap)
-        .cheinHaptic(.heavy, trigger: stamped)
+        .padding(.bottom, CheinSpace.side + 2)
         .task(id: runID) { await play() }
+    }
+
+    private var stageShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            cornerRadii: RectangleCornerRadii(topLeading: 0, bottomLeading: CheinRadius.l, bottomTrailing: CheinRadius.l, topTrailing: 0),
+            style: .continuous
+        )
     }
 
     private var stage: some View {
         ZStack(alignment: .bottom) {
             CheinColor.ground
-            routeLayer
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.sectionTop)
-                .padding(.bottom, CheinSpace.rowHeight)
-                .rotation3DEffect(.degrees(planeTilt), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
-                .scaleEffect(planeZoom)
-                .offset(y: CGFloat(-planeTilt * 0.6))
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .center, endPoint: .bottom)
+            ZStack {
+                L05RptMap()
+                    .padding(-CheinSpace.titleToContent)
+                routeLayer(drawn: progress, stops: true, head: progress < 1, ends: hideEnds)
+                    .padding(CheinRadius.xs)
+            }
+            .rotation3DEffect(
+                .degrees(planeTilt),
+                axis: (x: 1, y: 0, z: 0),
+                anchor: UnitPoint(x: 0.5, y: 0.6),
+                perspective: 0.6
+            )
+            .scaleEffect(planeZoom, anchor: UnitPoint(x: 0.5, y: 0.6))
+            .offset(y: CGFloat(-planeTilt * 0.6))
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2)
+                .allowsHitTesting(false)
             HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L05Text(copy: L05ReplayData.when, style: .caption, color: CheinColor.textSecondary)
-                    L05Text(copy: L05ReplayData.title, style: .title3, weight: .bold)
+                    L05Text(copy: L05ReplayData.title, style: .title3, weight: .heavy)
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: CheinRadius.xs)
-                L05HitButton { runID += 1 } label: {
-                    HStack(spacing: CheinRadius.xs) {
+                L05HitButton(haptic: .light) { runID += 1 } label: {
+                    HStack(spacing: CheinRadius.xs / 2 + 1) {
                         Image(systemName: "play.fill")
                             .font(.chein(.caption, weight: .bold))
                         L05Text(copy: L05ReplayData.again, style: .footnote, weight: .semibold)
                     }
+                    .foregroundStyle(CheinColor.textPrimary)
                     .padding(.horizontal, CheinRadius.s)
-                    .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                    .frame(minHeight: CheinSpace.titleToContent + CheinRadius.s - 2)
                     .background(.ultraThinMaterial, in: Capsule())
-                    .opacity(glass ? 1 : 0)
+                    .background(CheinColor.textPrimary.opacity(0.16), in: Capsule())
+                    .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                    .contentShape(Rectangle())
                 }
-                .onAppear { withAnimation(CheinMotion.glass) { glass = true } }
                 .accessibilityLabel(Text(CheinCopy(zh: "重新回放", en: "Replay again").text(lang)))
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s + 2 - (CheinSpace.hit - CheinSpace.titleToContent - CheinRadius.s + 2) / 2)
         }
-        .frame(minHeight: CheinSpace.rowHeight * 5 + CheinSpace.side)
-        .accessibilityElement(children: .combine)
+        .frame(height: CheinSpace.rowHeight * 5 + CheinSpace.side + CheinRadius.xs / 2)
+        .clipShape(stageShape)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(L05ReplayData.stage.text(lang)))
     }
 
-    private var routeLayer: some View {
+    /// One route drawing (`svgRoute`): dashed ghost, glowing walk up to `drawn`, seal stops, moving head, dashed end caps.
+    private func routeLayer(drawn: CGFloat, stops: Bool, head: Bool, ends: Bool) -> some View {
         GeometryReader { proxy in
-            let walked = clip + (1 - clip * 2) * progress
+            let walked = clip + (1 - clip * 2) * drawn
             let walk = L05RouteMath.subpath(routePoints, from: clip, to: walked, in: proxy.size)
-            let ghost = L05RouteMath.subpath(routePoints, from: clip, to: 1 - clip, in: proxy.size)
-            let head = L05RouteMath.point(routePoints, at: walked, in: proxy.size)
+            let ghost = L05RouteMath.subpath(routePoints, from: clip, to: 1, in: proxy.size)
+            let tip = L05RouteMath.point(routePoints, at: walked, in: proxy.size)
             ZStack {
-                ghost.stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 6]))
+                ghost.stroke(CheinColor.textPrimary.opacity(0.18), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 6]))
                 walk.stroke(CheinColor.success, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .shadow(color: CheinColor.success.opacity(0.8), radius: CheinRadius.xs * 0.75)
                 ForEach(Array(L05ReplayData.stops.enumerated()), id: \.offset) { index, raw in
-                    seal(index: index, fraction: CGFloat(raw), in: proxy.size)
+                    seal(index: index, fraction: CGFloat(raw), walked: walked, enabled: stops, in: proxy.size)
                 }
-                if hideEnds {
+                if ends {
                     endCap(at: clip, in: proxy.size)
                     endCap(at: 1 - clip, in: proxy.size)
                 }
-                if progress < 1 {
+                if head {
                     ZStack {
                         Circle().fill(CheinColor.success.opacity(0.3)).frame(width: 22, height: 22)
                         Circle()
                             .fill(CheinColor.primaryFill)
-                            .frame(width: 12, height: 12)
+                            .frame(width: CheinRadius.s, height: CheinRadius.s)
                             .overlay { Circle().stroke(CheinColor.success, lineWidth: 3) }
                     }
-                    .position(head)
+                    .position(tip)
                 }
             }
         }
+        .accessibilityHidden(true)
     }
 
-    private func seal(index: Int, fraction: CGFloat, in size: CGSize) -> some View {
-        let visible = fraction >= clip && fraction <= 1 - clip && fraction <= clip + (1 - clip * 2) * progress
+    private func seal(index: Int, fraction: CGFloat, walked: CGFloat, enabled: Bool, in size: CGSize) -> some View {
+        let visible = enabled && fraction >= clip && fraction <= 1 - clip && fraction <= walked
         let point = L05RouteMath.point(routePoints, at: fraction, in: size)
-        return Text(L05ReplayData.marks[index])
+        let mark = index < L05ReplayData.marks.count ? L05ReplayData.marks[index] : L05ReplayData.glyph
+        return Text(mark)
             .font(.chein(.caption, weight: .black))
+            .fontDesign(.serif)
             .foregroundStyle(CheinColor.primaryFill)
-            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-            .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+            .frame(width: 22, height: 22)
+            .background(CheinColor.sealInk, in: RoundedRectangle(cornerRadius: CheinRadius.xs - 3, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: CheinRadius.xs - 3, style: .continuous)
+                    .stroke(CheinColor.primaryFill, lineWidth: 2)
+            }
             .rotationEffect(.degrees(-6))
-            .scaleEffect(visible ? 1 : 1.6)
-            .position(point)
+            .scaleEffect(visible ? 1 : 1.8)
             .opacity(visible ? 1 : 0)
-            .animation(CheinMotion.pop, value: visible)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: visible)
+            .position(point)
     }
 
     private func endCap(at fraction: CGFloat, in size: CGSize) -> some View {
@@ -532,10 +641,14 @@ struct L05ReplayCard: View {
             replayDivider
             replayStat(String(format: "%.1f", L05ReplayData.percent * counted), L05ReplayData.cityPercent)
         }
-        .padding(.vertical, CheinRadius.s)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface.opacity(0.6), in: CheinRadius.continuous(CheinRadius.m))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .stroke(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5)
+        }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.cardGap)
+        .padding(.top, CheinRadius.s + 2)
+        .accessibilityElement(children: .combine)
     }
 
     private var replayDivider: some View {
@@ -545,159 +658,171 @@ struct L05ReplayCard: View {
     }
 
     private func replayStat(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(spacing: CheinRadius.xs) {
+        VStack(spacing: CheinRadius.xs / 4) {
             Text(value)
-                .font(.chein(.title3, weight: .bold))
+                .font(.chein(.title3, weight: .heavy))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
             L05Text(copy: label, style: .caption, color: CheinColor.textTertiary, align: .center)
         }
+        .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity)
     }
 
     private var hideRow: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            L05Text(copy: L05ReplayData.hideEnds, style: .subhead, color: CheinColor.textSecondary)
-            Spacer(minLength: CheinRadius.xs)
-            Button {
-                hideEnds.toggle()
-                routeLocked = true
-                progress = 1
-                plane = 1
-                revealStamps()
-                toggleTaps += 1
-                note(hideEnds ? L05ReplayData.hiddenNote : L05ReplayData.fullRoute)
-            } label: {
-                Capsule()
-                    .fill(hideEnds ? CheinColor.success : CheinColor.secondaryFill)
-                    .frame(width: CheinSpace.cta, height: CheinSpace.side + CheinRadius.m)
-                    .overlay(alignment: hideEnds ? .trailing : .leading) {
-                        Circle()
-                            .fill(CheinColor.primaryFill)
-                            .padding(2)
-                    }
-                    .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
-                    .animation(CheinMotion.push, value: hideEnds)
+        HStack(alignment: .center, spacing: CheinRadius.s - 2) {
+            L05Text(copy: L05ReplayData.hideEnds, style: .footnote, color: CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Toggle(isOn: Binding(
+                get: { hideEnds },
+                set: { value in
+                    hideEnds = value
+                    toggleTaps += 1
+                    note(value ? L05ReplayData.hiddenNote : L05ReplayData.fullRoute)
+                }
+            )) {
+                Text(L05ReplayData.hideEndsLabel.text(lang))
             }
-            .buttonStyle(.plain)
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .tint(CheinColor.success)
+            .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
             .accessibilityLabel(Text(L05ReplayData.hideEndsLabel.text(lang)))
-            .accessibilityAddTraits(.isToggle)
-            .accessibilityValue(Text(hideEnds ? L05ReplayData.hiddenNote.text(lang) : L05ReplayData.fullRoute.text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
+        .padding(.top, CheinRadius.s - CheinRadius.xs / 2)
         .cheinHaptic(.selection, trigger: toggleTaps)
     }
 
-    private var ticket: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+    /// `.gp-rp-card`: always laid out; its thumb shows the whole route and gets its seals once the replay lands.
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    L05Text(copy: L05ReplayData.brand, style: .caption, weight: .bold, color: CheinColor.warning)
-                    L05Text(copy: L05ReplayData.title, style: .title3, weight: .bold, color: CheinColor.primaryText)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text(L05ReplayData.brand.text(lang))
+                        .font(.chein(.caption, weight: .bold))
+                        .tracking(lang == .en ? CheinRadius.xs / 10 : CheinRadius.xs / 4)
+                        .foregroundStyle(CheinColor.primaryText.opacity(0.55))
+                    Text(L05ReplayData.title.text(lang))
+                        .font(.chein(.title3, weight: .heavy))
+                        .fontDesign(.serif)
+                        .foregroundStyle(CheinColor.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: CheinRadius.xs)
                 Text(L05ReplayData.glyph)
                     .font(.chein(.title3, weight: .black))
+                    .fontDesign(.serif)
                     .foregroundStyle(CheinColor.primaryFill)
-                    .frame(width: CheinSpace.cta - CheinRadius.xs, height: CheinSpace.cta - CheinRadius.xs)
-                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                    .frame(width: CheinSpace.fieldHeight - CheinRadius.s, height: CheinSpace.fieldHeight - CheinRadius.s)
+                    .background(CheinColor.sealInk, in: RoundedRectangle(cornerRadius: CheinRadius.xs + 2, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: CheinRadius.xs + 2, style: .continuous)
+                            .strokeBorder(CheinColor.primaryFill.opacity(0.9), lineWidth: 3)
+                    }
                     .rotationEffect(.degrees(-6))
                     .accessibilityHidden(true)
             }
-            routeLayer
-                .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-            HStack(spacing: 0) {
-                ticketStat(String(format: "%.1f", L05ReplayData.kilometers), L05ReplayData.kmLabel)
-                ticketStat("\(L05ReplayData.minutes)", L05ReplayData.minuteLabel)
-                ticketStat("\(L05ReplayData.stamps)", L05ReplayData.stampShort)
-                ticketStat(String(format: "%.1f%%", L05ReplayData.percent), L05ReplayData.cityShort)
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.top, CheinSpace.side + 2)
+            .padding(.bottom, CheinRadius.xs)
+            ZStack {
+                L05RptMap(light: true)
+                routeLayer(drawn: 1, stops: finished, head: false, ends: finished && hideEnds)
+                    .padding(CheinRadius.s - 3)
             }
+            .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + 2)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.vertical, CheinRadius.xs / 2)
+            HStack(spacing: 0) {
+                cardStat(String(format: "%.1f", L05ReplayData.kilometers), L05ReplayData.kmLabel)
+                cardStat("\(L05ReplayData.minutes)", L05ReplayData.minuteLabel)
+                cardStat("\(L05ReplayData.stamps)", L05ReplayData.stampShort)
+                cardStat(String(format: "%.1f%%", L05ReplayData.percent), L05ReplayData.cityShort)
+            }
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.xs - 2)
             HStack {
-                L05Text(copy: L05ReplayData.footer, style: .caption, color: CheinColor.warning)
+                L05Text(copy: L05ReplayData.footer, style: .caption, color: CheinColor.primaryText.opacity(0.55))
                 Spacer(minLength: CheinRadius.xs)
                 Text(L05ReplayData.site)
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.warning)
+                    .foregroundStyle(CheinColor.primaryText.opacity(0.55))
             }
+            .padding(.horizontal, CheinSpace.side + 2)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.side)
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+        .background(L05RptPaper(warmth: 0.12))
+        .clipShape(CheinRadius.continuous(CheinRadius.l))
+        .shadow(color: CheinColor.settingsGround.opacity(0.45), radius: CheinRadius.card, y: CheinSpace.side + CheinRadius.xs / 2)
         .scaleEffect(settled ? 1 : 0.97)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.cardGap)
+        .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(CheinCopy(zh: "分享卡片", en: "Share card").text(lang)))
     }
 
-    private func ticketStat(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+    private func cardStat(_ value: String, _ label: CheinCopy) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
             Text(value)
-                .font(.chein(.body, weight: .bold))
+                .font(.chein(.body, weight: .heavy))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.primaryText)
-            L05Text(copy: label, style: .caption, color: CheinColor.primaryText, align: .leading)
+            L05Text(copy: label, style: .caption, color: CheinColor.primaryText.opacity(0.6), align: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func revealStamps() {
-        let shown = L05ReplayData.stops.filter { fraction in
-            let value = CGFloat(fraction)
-            return value >= clip && value <= 1 - clip && value <= clip + (1 - clip * 2) * progress
-        }.count
-        if shown > stamped { stamped = shown }
-    }
-
+    /// `run()`: 4.2 s ease-in-out draw, sin-shaped tilt (38°) + zoom (×1.18), stats ease-out over 0.9 s,
+    /// then the thumb seals land and the card pops 150 ms later. The first run waits 350 ms.
     private func play() async {
-        routeLocked = false
+        finished = false
         if reduceMotion {
             progress = 1
             plane = 1
             counted = 1
-            stamped = L05ReplayData.stops.count
-            settleCard()
+            finished = true
             return
         }
-        try? await Task.sleep(nanoseconds: 350_000_000)
+        if runID == 0 {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+        }
         if Task.isCancelled { return }
-        if routeLocked {
-            progress = 1
-            plane = 1
-            counted = 1
-            revealStamps()
-            settleCard()
-            return
-        }
         progress = 0
         plane = 0
         counted = 0
-        stamped = 0
-        let steps = 42
-        for step in 1...steps {
-            try? await Task.sleep(nanoseconds: 100_000_000)
-            if Task.isCancelled { return }
-            let k = Double(step) / Double(steps)
-            let eased = k < 0.5 ? 2 * k * k : 1 - pow(-2 * k + 2, 2) / 2
-            plane = routeLocked ? 1 : k
-            if !routeLocked { progress = CGFloat(eased) }
-            let elapsed = min(1, (Double(step) * 0.1) / 0.9)
-            counted = 1 - pow(1 - elapsed, 3)
-            revealStamps()
+        let start = Date()
+        while !Task.isCancelled {
+            let elapsed = Date().timeIntervalSince(start)
+            let k = min(1, elapsed / 4.2)
+            progress = CGFloat(L05RptTween.easeInOutQuad(k))
+            plane = k
+            counted = L05RptTween.easeOutCubic(min(1, elapsed / 0.9))
+            if k >= 1 { break }
+            try? await Task.sleep(nanoseconds: 16_000_000)
         }
-        settleCard()
-    }
-
-    private func settleCard() {
-        settled = false
-        Task { @MainActor in
-            withAnimation(CheinMotion.push) { settled = true }
-        }
+        if Task.isCancelled { return }
+        plane = 1
+        counted = 1
+        finished = true
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        if Task.isCancelled { return }
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) { settled = false }
+        try? await Task.sleep(nanoseconds: 16_000_000)
+        withAnimation(CheinMotion.pop) { settled = true }
     }
 }
 
 enum L05RouteMath {
+    /// The route lives in a 400 × 300 viewBox, fitted (meet) and centred in `size` like the prototype SVG.
     static func point(_ points: [(CGFloat, CGFloat)], at fraction: CGFloat, in size: CGSize) -> CGPoint {
         let mapped = points.map { map($0, in: size) }
+        guard mapped.count > 1 else { return mapped.first ?? .zero }
         let lengths = segments(mapped)
         let total = lengths.last ?? 1
         let target = total * min(1, max(0, fraction))
@@ -719,7 +844,8 @@ enum L05RouteMath {
         var path = Path()
         let lower = min(from, to)
         let upper = max(from, to)
-        let samples = 48
+        guard upper > lower else { return path }
+        let samples = 64
         for step in 0...samples {
             let fraction = lower + (upper - lower) * CGFloat(step) / CGFloat(samples)
             let point = point(points, at: fraction, in: size)
@@ -729,9 +855,10 @@ enum L05RouteMath {
     }
 
     private static func map(_ point: (CGFloat, CGFloat), in size: CGSize) -> CGPoint {
-        let x = (point.0 - 40) / 322 * size.width
-        let y = (point.1 - 60) / 190 * size.height
-        return CGPoint(x: x, y: y)
+        let scale = min(size.width / 400, size.height / 300)
+        let dx = (size.width - 400 * scale) / 2
+        let dy = (size.height - 300 * scale) / 2
+        return CGPoint(x: dx + point.0 * scale, y: dy + point.1 * scale)
     }
 
     private static func segments(_ points: [CGPoint]) -> [CGFloat] {

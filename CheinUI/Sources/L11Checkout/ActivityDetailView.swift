@@ -266,8 +266,8 @@ struct ActivityDetailView: View {
                     } label: {
                         L11Avatar(name: person.name.text(lang), index: index)
                     }
-                    .buttonStyle(L11PressStyle())
-                    .l11Settle()
+                    .buttonStyle(L11PressStyle(scale: 0.92))
+                    .l11Stagger(index, step: 0.04, fromX: true)
                     .accessibilityLabel(profileLabel(person))
                 }
                 if extra > 0 {
@@ -280,7 +280,8 @@ struct ActivityDetailView: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Circle())
                     }
-                    .buttonStyle(L11PressStyle())
+                    .buttonStyle(L11PressStyle(scale: 0.92))
+                    .l11Stagger(L11Fixtures.people.count, step: 0.04, fromX: true)
                 }
             }
         }
@@ -322,8 +323,9 @@ struct ActivityDetailView: View {
 
     private var tickets: some View {
         L11Section(title: pair("票种", "Ticket type")) {
-            ForEach(activity.tickets, id: \.id) { ticket in
+            ForEach(Array(activity.tickets.enumerated()), id: \.element.id) { index, ticket in
                 ticketCard(ticket)
+                    .l11Stagger(index, step: 0.06)
             }
         }
         .id("tickets")
@@ -394,6 +396,7 @@ struct ActivityDetailView: View {
                         .fill(CheinColor.textTertiary.opacity(0.35))
                         .frame(height: 0.5)
                 }
+                .transition(.opacity.combined(with: .offset(y: 14)))
             }
         }
         .padding(CheinSpace.side)
@@ -403,8 +406,9 @@ struct ActivityDetailView: View {
                 .strokeBorder(selected ? CheinColor.primaryFill : (store.ticketAttention && off == false ? CheinColor.destructive : Color.clear), lineWidth: selected || store.ticketAttention ? 1.5 : 0)
         }
         .opacity(off ? 0.52 : 1)
-        .l11Settle()
+        .l11Shake(off ? 0 : store.ticketScroll)
         .animation(CheinMotion.push, value: store.openTicket)
+        .animation(CheinMotion.press, value: store.ticketAttention)
         .accessibilityElement(children: .contain)
     }
 

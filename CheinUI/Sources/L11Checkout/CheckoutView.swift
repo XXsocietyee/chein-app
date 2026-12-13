@@ -9,6 +9,7 @@ struct CheckoutView: View {
     @State private var errorRetry = false
     @State private var participantRetry = false
     @State private var consentAlert = false
+    @State private var consentShake = 0
     @State private var notice: CheckoutNotice?
     @State private var childAges = [8, 5]
     @State private var openAge: Int?
@@ -388,7 +389,7 @@ struct CheckoutView: View {
             let people = store.picked.compactMap { id in store.participants.first { $0.id == id } }
             if people.isEmpty == false {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    ForEach(people, id: \.id) { person in
+                    ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
                         Button {
                             store.sheet = .participants
                             store.pulse(.selection)
@@ -407,6 +408,7 @@ struct CheckoutView: View {
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         }
                         .buttonStyle(L11SheetsPressStyle())
+                        .l11Stagger(index, step: 0.04)
                     }
                 }
             }
@@ -486,18 +488,11 @@ struct CheckoutView: View {
                 } else {
                     feeLine(quote.ticket.name.text(lang), value: ticketPrice)
                 }
-                quantityRow
+                // The mini-program sells one ticket per order (zz-opt): no quantity stepper.
                 feeLine(t("截止日期", "Deadline"), value: quote.ticket.deadline.text(lang))
                 if quote.ticket.price > 0 {
                     feeLine(t("订单金额", "Order amount"), value: L11Money.plain(quote.subtotal))
-                    Button {
-                        store.sheet = .coupons
-                        store.pulse(.selection)
-                    } label: {
-                        feeLine(t("优惠券", "Coupon"), value: couponSummary.text, valueColor: couponSummary.color, chevron: true)
-                    }
-                    .buttonStyle(L11SheetsPressStyle())
-                    .accessibilityLabel(t("选择优惠券", "Choose a coupon"))
+                    // No coupon row: the backend prices server-side (zz-opt).
                     if store.promo.isEmpty == false {
                         feeLine(
                             t("优惠码 \(store.promo)", "Promo code \(store.promo)"),
@@ -1064,8 +1059,7 @@ struct CheckoutView: View {
         }
         .buttonStyle(L11SheetsPressStyle())
         .accessibilityAddTraits(.isToggle)
-        .offset(x: consentAlert ? CheinRadius.xs : 0)
-        .animation(CheinMotion.press, value: consentAlert)
+        .l11Shake(consentShake)
     }
 
     private var sum: some View {
@@ -1074,8 +1068,7 @@ struct CheckoutView: View {
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .monospacedDigit()
-                .contentTransition(.numericText())
-                .animation(CheinMotion.pop, value: quote.total)
+                .l11Roll(quote.total)
             Text(savedLine)
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
@@ -1154,6 +1147,7 @@ struct CheckoutView: View {
 
     private func alertConsent() {
         consentAlert = true
+        consentShake += 1
         store.toast(t("请先勾选信息共享同意", "Check the box to allow info sharing first"), haptic: .warning)
         Task {
             try? await Task.sleep(for: .milliseconds(400))

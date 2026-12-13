@@ -30,12 +30,22 @@ enum L05Modes {
     ]
 }
 
+/// `tilesHtml` — the 2-column mode tiles (`.§mtiles`). Tiles rise in one after another; the selected tile wears a
+/// white 1.5 pt border; 竞速 is dimmed and not tappable, with its reason ("人数不足 3 人") printed on the tile.
 struct PlayModePicker: View {
     @Binding var mode: Int
+    /// Called on every tap of an enabled tile (the prototype re-renders the rules even when the same tile is tapped).
+    var onPick: ((Int) -> Void)? = nil
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible(), spacing: CheinSpace.cardGap)], spacing: CheinSpace.cardGap) {
+        LazyVGrid(
+            columns: [
+                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4),
+                GridItem(.flexible(), spacing: CheinRadius.xs + CheinRadius.xs / 4)
+            ],
+            spacing: CheinRadius.xs + CheinRadius.xs / 4
+        ) {
             ForEach(L05Modes.all) { item in
                 modeTile(item)
             }
@@ -48,138 +58,138 @@ struct PlayModePicker: View {
         return L05HitButton {
             guard item.enabled else { return }
             mode = item.id
+            onPick?(item.id)
         } label: {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs - CheinRadius.xs / 4) {
                 Image(systemName: item.symbol)
                     .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(item.enabled ? CheinColor.textPrimary : CheinColor.textTertiary)
-                L05Text(copy: item.title, style: .subhead, weight: .semibold, color: item.enabled ? CheinColor.textPrimary : CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textPrimary)
+                L05Text(copy: item.title, style: .subhead, weight: .semibold)
                 L05Text(copy: item.detail, style: .caption, color: CheinColor.textTertiary)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
+            .padding(CheinRadius.s + CheinRadius.xs / 4)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
                 CheinRadius.continuous(CheinRadius.m)
-                    .stroke(selected ? CheinColor.primaryFill : CheinColor.primaryFill.opacity(0), lineWidth: 1.5)
+                    .stroke(CheinColor.primaryFill.opacity(selected ? 1 : 0), lineWidth: 1.5)
             }
+            .animation(CheinMotion.glass, value: selected)
             .opacity(item.enabled ? 1 : 0.45)
+            .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .allowsHitTesting(item.enabled)
-        .modifier(L05Rise(delay: Double(item.id) * 0.09 + 0.12))
+        .disabled(!item.enabled)
+        .modifier(L05InvRise(delay: L05InvBeat.tileDelay(item.id)))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(Text(item.detail.text(lang)))
     }
 }
 
-private struct RuleRise: ViewModifier {
-    var pass: Int
-    var delay: Double
-    @State private var on = false
+/// `.§rule` row. After a mode change every row re-enters with `.§rise` (i × 0.06 s).
+private struct L05InvRuleRow: View {
+    let rule: (CheinCopy, Bool)
+    let index: Int
+    let rises: Bool
 
-    func body(content: Content) -> some View {
-        content
-            .opacity(pass == 0 || on ? 1 : 0)
-            .offset(y: pass == 0 || on ? 0 : CheinSpace.side)
-            .onAppear {
-                guard pass > 0 else { return }
-                withAnimation(CheinMotion.push.delay(delay)) { on = true }
-            }
+    var body: some View {
+        HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
+            Circle()
+                .fill(rule.1 ? CheinColor.success : CheinColor.textPrimary.opacity(0.25))
+                .frame(width: CheinRadius.xs, height: CheinRadius.xs)
+            L05Text(copy: rule.0, style: .footnote)
+            Spacer(minLength: CheinRadius.xs)
+            L05Text(
+                copy: rule.1 ? CheinCopy(zh: "开", en: "On") : CheinCopy(zh: "关", en: "Off"),
+                style: .footnote,
+                color: CheinColor.textSecondary
+            )
+        }
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.vertical, CheinRadius.xs)
+        .accessibilityElement(children: .combine)
+        .modifier(L05InvRise(delay: L05InvBeat.ruleDelay(index), active: rises))
     }
 }
 
-private struct L05Rise: ViewModifier {
-    var delay: Double
-    @State private var on = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : CheinSpace.side)
-            .onAppear {
-                withAnimation(CheinMotion.push.delay(delay)) { on = true }
-            }
-    }
-}
-
+/// `.§duo` — inviter avatar, three breathing link dots, and the seat waiting for you (dashed +, or a white "2").
 struct InviteCard: View {
     let state: String
-    @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
 
     private var gift: Bool { state == "gift" }
     private var claimed: Bool { state == "claimed" }
 
     var body: some View {
-        if claimed {
-            L05HitButton(action: openLobby) { face }
-                .accessibilityLabel(Text(CheinCopy(zh: "去开局大厅", en: "Go to the game lobby").text(lang)))
-        } else {
-            face
-        }
-    }
-
-    private var face: some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            hero
+        VStack(spacing: 0) {
+            HStack(spacing: L05InvSize.dotGap) {
+                inviter
+                L05InvLinkDots()
+                you
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, L05InvSize.dotGap)
+            .padding(.bottom, CheinRadius.s)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(duoLabel.text(lang)))
             if !gift {
-                L05Text(copy: CheinCopy(zh: "阿柚", en: "A-You"), style: .body, weight: .semibold, align: .center)
+                L05Text(copy: CheinCopy(zh: "阿柚", en: "A-You"), style: .subhead, weight: .semibold, align: .center)
+                    .frame(maxWidth: .infinity)
             }
             L05Pill(copy: L05ReportData.theme)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-    }
-
-    private var hero: some View {
-        HStack(spacing: CheinSpace.cardGap) {
-            avatar(gift: gift)
-            HStack(spacing: CheinRadius.xs) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Circle()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                }
-            }
-            you
+                .padding(.top, CheinRadius.xs)
+                .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
+                .frame(maxWidth: .infinity)
         }
     }
 
-    private func avatar(gift: Bool) -> some View {
+    private var duoLabel: CheinCopy {
+        if gift { return CheinCopy(zh: "朋友送你一张票", en: "A friend sent you a ticket") }
+        if claimed { return CheinCopy(zh: "阿柚和你 · 第 2 席", en: "A-You and you · Seat 2") }
+        return CheinCopy(zh: "阿柚邀请你同行", en: "A-You invites you along")
+    }
+
+    private var inviter: some View {
         ZStack {
-            Circle().fill(CheinColor.surface)
+            L05InvRing()
             if gift {
+                Circle().fill(CheinColor.secondaryFill)
                 Image(systemName: "gift")
-                    .font(.chein(.title2, weight: .semibold))
+                    .font(.chein(.title1, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             } else {
+                Circle().fill(CheinColor.primaryFill)
                 Text("柚")
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.primaryText)
             }
         }
-        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-        .overlay { Circle().stroke(CheinColor.textTertiary, lineWidth: 1) }
+        .frame(width: L05InvSize.avatar, height: L05InvSize.avatar)
     }
 
     private var you: some View {
         ZStack {
+            L05InvRing()
             if claimed {
-                Circle().fill(CheinColor.primaryFill)
+                Circle()
+                    .fill(CheinColor.primaryFill)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
                 Text("2")
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.primaryText)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             } else {
-                Circle().stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [CheinRadius.xs, CheinRadius.xs]))
+                Circle()
+                    .strokeBorder(CheinColor.textPrimary.opacity(0.4), style: StrokeStyle(lineWidth: 2, dash: [CheinRadius.xs / 2 + 1, CheinRadius.xs / 2]))
+                    .transition(.opacity)
                 Image(systemName: "plus")
-                    .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.title1))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
-        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-    }
-
-    private func openLobby() {
-        l05.open(CheinLink.to("journey-seats"))
+        .frame(width: L05InvSize.avatar, height: L05InvSize.avatar)
+        .animation(CheinMotion.pop, value: claimed)
     }
 }
 
@@ -192,9 +202,11 @@ struct JourneyLandingPage: View {
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
 
+    private var live: Bool { state == "normal" || state == "claimed" || state == "gift" }
+
     var body: some View {
         L05Screen(title: CheinCopy(zh: "同行邀请", en: "Walk invite")) {
-            if state == "normal" || state == "claimed" || state == "gift" {
+            if live {
                 ScrollView { liveBody }
                     .safeAreaInset(edge: .bottom, spacing: 0) { claimBar }
             } else {
@@ -213,7 +225,7 @@ struct JourneyLandingPage: View {
     private var blockedBody: some View {
         switch state {
         case "loading":
-            L05Skeleton(rows: 3)
+            L05InvSkeleton(kind: .profile)
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case "error":
@@ -230,31 +242,19 @@ struct JourneyLandingPage: View {
     private var liveBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             L05CenteredTitle(copy: headline)
+                .animation(CheinMotion.glass, value: state)
             InviteCard(state: state)
-            L05BlockTitle(title: CheinCopy(zh: "怎么玩", en: "How to play"), top: CheinSpace.cardGap)
-            PlayModePicker(mode: $mode)
+            L05BlockTitle(title: CheinCopy(zh: "怎么玩", en: "How to play"), top: 0)
+            PlayModePicker(mode: $mode) { _ in
+                rulePass += 1
+            }
             VStack(spacing: 0) {
                 ForEach(Array(activeRules.enumerated()), id: \.offset) { index, rule in
-                    HStack(spacing: CheinRadius.s) {
-                        Circle()
-                            .fill(rule.1 ? CheinColor.success : CheinColor.textTertiary)
-                            .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                        L05Text(copy: rule.0, style: .footnote)
-                        Spacer(minLength: CheinRadius.xs)
-                        L05Text(
-                            copy: rule.1 ? CheinCopy(zh: "开", en: "On") : CheinCopy(zh: "关", en: "Off"),
-                            style: .footnote,
-                            color: CheinColor.textSecondary
-                        )
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, CheinRadius.xs)
-                    .modifier(RuleRise(pass: rulePass, delay: Double(index) * 0.06))
+                    L05InvRuleRow(rule: rule, index: index, rises: rulePass > 0)
                 }
             }
             .id(rulePass)
-            .padding(.top, CheinRadius.xs)
-            .onChange(of: mode) { _ in rulePass += 1 }
+            .padding(.vertical, CheinRadius.xs)
             L05Group {
                 L05Cell(title: CheinCopy(zh: "时间", en: "Time"), value: L05ReportData.meetTime, strong: true)
                 L05Cell(title: CheinCopy(zh: "集合", en: "Meet"), value: CheinCopy(zh: "外滩源 · 圆明园路口", en: "Rockbund · Yuanmingyuan Road corner"), strong: true, chevron: true) {
@@ -266,8 +266,7 @@ struct JourneyLandingPage: View {
                     strong: true
                 )
             }
-            .padding(.top, CheinSpace.cardGap)
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.bottom, CheinSpace.titleToContent)
         }
     }
 
@@ -289,7 +288,7 @@ struct JourneyLandingPage: View {
     private var claimBar: some View {
         let gift = state == "gift"
         let claimed = state == "claimed"
-        return L05CTA {
+        return L05InvCTA {
             if claimed {
                 CheinButton(CheinCopy(zh: "去开局大厅", en: "Go to the game lobby").text(lang)) {
                     l05.open(CheinLink.to("journey-seats"))
@@ -305,29 +304,31 @@ struct JourneyLandingPage: View {
             .frame(maxWidth: .infinity)
         }
     }
-
 }
 
+/// `data-asheet` 导航 — Revolut-style action card: grey pills for each map, a ghost 取消, each tap reports what opened.
 private struct MapDirections: View {
     var chosen: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismissSheet
 
     var body: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
             choice(CheinCopy(zh: "苹果地图", en: "Apple Maps"), CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps"))
             choice(CheinCopy(zh: "高德地图", en: "Amap"), CheinCopy(zh: "打开高德地图", en: "Open Amap"))
-            L05HitButton { dismissSheet() } label: {
+            L05HitButton(haptic: .light) { dismissSheet() } label: {
                 L05Text(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body, weight: .semibold, color: CheinColor.textSecondary, align: .center)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.textPrimary.opacity(0.07), in: Capsule())
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
+        .padding(.top, CheinRadius.xs)
+        .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
     }
 
     private func choice(_ title: CheinCopy, _ outcome: CheinCopy) -> some View {
-        L05HitButton {
+        L05HitButton(haptic: .light) {
             dismissSheet()
             chosen(outcome)
         } label: {

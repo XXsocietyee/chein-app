@@ -146,7 +146,7 @@ struct ParticipantPickView: View {
                     }
                     .padding(.leading, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
-                    .l11Settle()
+                    .l11Stagger(index, step: 0.04)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -215,6 +215,21 @@ struct ParticipantPickView: View {
 struct L11ParticipantForm: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @State private var tried = false
+    @State private var nameShake = 0
+    @State private var phoneShake = 0
+
+    private var nameError: String? {
+        guard tried, store.formName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return t("请填写姓名", "Enter your name")
+    }
+
+    private var phoneError: String? {
+        guard tried else { return nil }
+        let digits = store.formPhone.replacingOccurrences(of: " ", with: "")
+        if digits.count == 11, digits.first == "1", digits.allSatisfy(\.isNumber) { return nil }
+        return t("请输入 11 位手机号", "Enter an 11-digit phone number")
+    }
 
     var body: some View {
         L11Scroll {
@@ -236,21 +251,37 @@ struct L11ParticipantForm: View {
                         t("与证件一致的姓名", "Name matching your ID"),
                         text: Binding(get: { store.formName }, set: { store.formName = String($0.prefix(20)) })
                     )
+                    .textContentType(.name)
+                    .overlay { fieldStroke(nameError != nil) }
+                    .l11Shake(nameShake)
+                    fieldHint(nameError)
                 }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(t("手机号", "Phone number"))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                     CheinField(
-                        t("11 位手机号", "11 people Phone number"),
+                        t("11 位手机号", "11-digit phone number"),
                         text: Binding(get: { store.formPhone }, set: { store.formPhone = String($0.filter(\.isNumber).prefix(11)) })
                     )
+                    .keyboardType(.phonePad)
+                    .textContentType(.telephoneNumber)
+                    .overlay { fieldStroke(phoneError != nil) }
+                    .l11Shake(phoneShake)
+                    fieldHint(phoneError)
                 }
                 HStack {
                     Spacer()
                     CheinFormConfirm(isComplete: store.participantFormComplete, missing: store.participantMissing(lang: lang)) {
                         store.saveParticipant(lang: lang)
                     }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        guard store.participantFormComplete == false else { return }
+                        tried = true
+                        if nameError != nil { nameShake += 1 }
+                        if phoneError != nil { phoneShake += 1 }
+                        store.pulse(.warning)
+                    })
                     Spacer()
                 }
                 if store.editingID != nil {
@@ -264,6 +295,23 @@ struct L11ParticipantForm: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func fieldStroke(_ on: Bool) -> some View {
+        CheinRadius.continuous(CheinRadius.m)
+            .strokeBorder(on ? CheinColor.destructive : Color.clear, lineWidth: 1.5)
+            .animation(CheinMotion.press, value: on)
+            .allowsHitTesting(false)
+    }
+
+    /// The prototype keeps a one-line hint slot under every field so the form never jumps.
+    private func fieldHint(_ error: String?) -> some View {
+        Text(error ?? " ")
+            .font(.chein(.caption))
+            .foregroundStyle(CheinColor.destructive)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(error == nil)
     }
 
     private func t(_ zh: String, _ en: String) -> String {

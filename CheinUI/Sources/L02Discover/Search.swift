@@ -1,14 +1,24 @@
 import SwiftUI
 import CheinDesign
 
+// MARK: - search (/pages/search2/index)
+
 struct L02Search: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @State private var query = ""
+    @FocusState private var focused: Bool
     @State private var confirmClear = false
     @State private var showFilter = false
     @State private var pickedCat = ""
+    @State private var fresh = ""
+    @State private var retrying = false
+    @State private var done = 0
+    @State private var picks = 0
+    @State private var flashed = ""
+
+    private var showHistory: Bool { !session.history.isEmpty }
 
     var body: some View {
         ZStack {
@@ -21,147 +31,245 @@ struct L02Search: View {
                     .padding(.horizontal, CheinSpace.side)
                     L02LargeTitle(title: L02Copy.search.l02(lang))
                     searchBar
-                    if state != "no-history", !session.history.isEmpty {
-                        section(CheinCopy(zh: "搜索历史", en: "Search history").l02(lang)) {
-                            L02TextButton(title: CheinCopy(zh: "清空", en: "Clear").l02(lang)) { confirmClear = true }
-                        }
-                        chipWrap(session.history.map { CheinCopy(zh: $0, en: $0) }) { item in
-                            query = item.zh
-                            go(item.zh)
-                        }
-                    }
+                        .padding(.top, CheinSpace.cardGap / 2)
+                    if showHistory { historyBlock }
                     section(CheinCopy(zh: "推荐搜索", en: "Suggested searches").l02(lang))
-                    chipWrap(L02SearchData.hot) { item in
-                        query = item.zh
-                        go(item.zh)
-                    }
+                    keywordWrap(L02SearchData.hot.map(\.zh), riseFirst: false)
                     if state != "no-category" {
                         section(CheinCopy(zh: "类别", en: "Category").l02(lang))
                         categories
                     }
-                    CheinButton(CheinCopy(zh: "在地图上找", en: "Find on map").l02(lang), kind: .secondary) {
-                        session.open(CheinLink.to("search-map"))
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.sectionTop)
-                    .padding(.bottom, CheinSpace.sectionTop)
+                    mapButton
                 }
             }
-            if confirmClear {
-                L02ConfirmCard(
-                    title: CheinCopy(zh: "清空搜索历史？", en: "Clear search history?").l02(lang),
-                    message: CheinCopy(zh: "只清除这台设备上最近 10 条搜索记录。", en: "Only clears the 10 most recent searches on this device.").l02(lang),
-                    confirm: CheinCopy(zh: "清空", en: "Clear").l02(lang),
-                    cancel: L02Copy.cancel.l02(lang),
-                    onConfirm: {
-                        session.history = []
-                        confirmClear = false
-                        session.replaceState("no-history")
-                    },
-                    onCancel: { confirmClear = false }
-                )
-                .l02Pop(onDismiss: { confirmClear = false })
-                .transition(.scale.combined(with: .opacity))
-            }
-            if showFilter {
-                L02FilterSheet(map: false, onClose: { showFilter = false }) {
-                    let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !word.isEmpty { session.keyword = word }
-                    let next = blank(session.keyword) ? "empty" : "loading"
-                    session.open(CheinLink.to("search-results"), state: next)
-                    showFilter = false
-                }
-                .l02Sheet(onDismiss: { showFilter = false })
-                .transition(.move(edge: .bottom))
-            }
+            .scrollDismissesKeyboard(.interactively)
+            if confirmClear { clearDialog }
+            if showFilter { filterSheet }
         }
         .animation(CheinMotion.pop, value: confirmClear)
-        .animation(CheinMotion.sheet, value: showFilter)
         .l02Screen()
-        .l02EdgeBack { session.pop() }
+        .cheinHaptic(.success, trigger: done)
+        .cheinHaptic(.selection, trigger: picks)
+        .onAppear { syncHistory() }
+        .onChange(of: state) { syncHistory() }
     }
 
+    // MARK: bar
+
     private var searchBar: some View {
-        HStack(spacing: CheinSpace.cardGap) {
-            HStack(spacing: CheinSpace.side) {
+        HStack(spacing: CheinSpace.cardGap / 2) {
+            HStack(spacing: CheinSpace.cardGap / 2) {
                 Image(systemName: "magnifyingglass")
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
+                    .accessibilityHidden(true)
                 TextField(CheinCopy(zh: "搜索主题、活动、店铺", en: "Search themes, events, shops").l02(lang), text: $query)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .focused($focused)
+                    .submitLabel(.search)
                     .onSubmit { go(query) }
+                    .accessibilityLabel(Text(L02Copy.search.l02(lang)))
                 if !query.isEmpty {
-                    L02IconButton(system: "xmark", label: CheinCopy(zh: "清除", en: "Clear")) { query = "" }
+                    clearButton
+                        .transition(.scale.combined(with: .opacity))
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.leading, CheinRadius.s)
             .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.surface, in: Capsule())
-            Button {
-                showFilter = true
-            } label: {
-                HStack(spacing: CheinSpace.cardGap / 2) {
-                    Image(systemName: "line.3.horizontal.decrease")
-                        .font(.chein(.body, weight: .semibold))
-                    Text(L02Copy.filter.l02(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .l02Wrap()
-                }
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
-            }
-            .buttonStyle(L02SearchPressStyle())
-            .l02Glass()
-            .accessibilityLabel(Text(L02Copy.filter.l02(lang)))
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+            .animation(CheinMotion.pop, value: query.isEmpty)
+            filterButton
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// `.home-search-sx`: 20 pt grey disc with a black ✕, hit area 44 pt; clears and keeps the keyboard up.
+    private var clearButton: some View {
+        Button {
+            query = ""
+            focused = true
+        } label: {
+            Image(systemName: "xmark")
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(CheinColor.primaryText)
+                .padding(CheinRadius.xs / 2 + 1)
+                .background(CheinColor.textPrimary.opacity(0.3), in: Circle())
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L02PressStyle(scale: 0.9))
+        .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").l02(lang)))
+    }
+
+    private var filterButton: some View {
+        Button {
+            focused = false
+            showFilter = true
+        } label: {
+            HStack(spacing: CheinSpace.cardGap / 4) {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.chein(.body, weight: .semibold))
+                Text(L02Copy.filter.l02(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .l02Wrap()
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, CheinRadius.s)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay { Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
+        }
+        .buttonStyle(L02SearchPressStyle())
+        .l02Glass()
+        .accessibilityLabel(Text(L02Copy.filter.l02(lang)))
+    }
+
+    // MARK: history / keywords
+
+    private var historyBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            section(CheinCopy(zh: "搜索历史", en: "Search history").l02(lang)) {
+                Button {
+                    focused = false
+                    confirmClear = true
+                } label: {
+                    Text(CheinCopy(zh: "清空", en: "Clear").l02(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L02PressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "清空搜索历史", en: "Clear search history").l02(lang)))
+            }
+            keywordWrap(session.history, riseFirst: true)
+        }
+        .transition(.opacity)
+    }
+
+    private func keywordWrap(_ words: [String], riseFirst: Bool) -> some View {
+        L02SearchFlow(spacing: CheinSpace.cardGap / 2) {
+            ForEach(Array(words.enumerated()), id: \.element) { index, word in
+                L02SRKeyChip(
+                    title: CheinCopy(zh: word, en: englishWord(word)).l02(lang),
+                    label: CheinCopy(zh: "搜索\(word)", en: "Search \(englishWord(word))").l02(lang),
+                    rise: riseFirst && index == 0 && word == fresh
+                ) {
+                    query = word
+                    go(word)
+                }
+                .brightness(flashed == word ? 0.12 : 0)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func englishWord(_ word: String) -> String {
+        L02SearchData.hot.first(where: { $0.zh == word })?.en ?? L02ProtoEnglish.line(word, .en)
+    }
+
+    // MARK: categories
+
     @ViewBuilder
     private var categories: some View {
         if state == "loading" {
-            L02Skeleton().padding(.horizontal, CheinSpace.side)
-            L02Skeleton().padding(.horizontal, CheinSpace.side)
-        } else if state == "error" {
-            L02Banner(text: CheinCopy(zh: "类别加载失败", en: "Couldn’t load categories").l02(lang), actionTitle: L02Copy.retry.l02(lang)) {
-                session.replaceState("normal")
+            VStack(spacing: CheinRadius.s) {
+                L02SRSkeleton(height: CheinSpace.fieldHeight)
+                L02SRSkeleton(height: CheinSpace.fieldHeight)
             }
+            .padding(.horizontal, CheinSpace.side)
+        } else if state == "error" {
+            L02SRBanner(
+                symbol: "exclamationmark.triangle",
+                text: CheinCopy(zh: "类别加载失败", en: "Couldn’t load categories").l02(lang),
+                tone: .err,
+                actionTitle: L02Copy.retry.l02(lang),
+                busy: retrying
+            ) { retryCategories() }
         } else {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: CheinSpace.cardGap) {
-                ForEach(Array(L02SearchData.categories.enumerated()), id: \.offset) { _, cat in
-                    Button {
-                        pickedCat = cat.0.zh
-                        Task {
-                            try? await Task.sleep(nanoseconds: 180_000_000)
-                            go(cat.0.zh)
-                        }
-                    } label: {
-                        HStack(spacing: CheinSpace.side) {
-                            Image(systemName: cat.1)
-                                .font(.chein(.body))
-                                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                                .background(pickedCat == cat.0.zh ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
-                                .foregroundStyle(pickedCat == cat.0.zh ? CheinColor.primaryText : CheinColor.textPrimary)
-                            Text(cat.0.zh == "城市探索" && lang == .en ? "Explore" : cat.0.l02(lang))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(pickedCat == cat.0.zh ? CheinColor.primaryText : CheinColor.textPrimary)
-                                .l02Wrap()
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
-                        .background(pickedCat == cat.0.zh ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                    }
-                    .buttonStyle(L02SearchPressStyle())
-                    .accessibilityLabel(Text(CheinCopy(zh: "搜索类别\(cat.0.zh)", en: "Search categories \(cat.0.zh == "城市探索" ? "City exploration" : cat.0.l02(.en))").l02(lang)))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinRadius.s - 2), GridItem(.flexible())], spacing: CheinRadius.s - 2) {
+                ForEach(Array(L02SearchData.categories.enumerated()), id: \.offset) { index, cat in
+                    categoryTile(cat.0, symbol: cat.1)
+                        .l02SRFly(index)
                 }
             }
             .padding(.horizontal, CheinSpace.side)
         }
     }
+
+    private func categoryTile(_ name: CheinCopy, symbol: String) -> some View {
+        let on = pickedCat == name.zh
+        return Button { pick(name.zh) } label: {
+            HStack(spacing: CheinRadius.s - 2) {
+                Image(systemName: symbol)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .frame(width: CheinSpace.sectionTop + 2, height: CheinSpace.sectionTop + 2)
+                    .background(on ? CheinColor.textSecondary.opacity(0.25) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                Text(name.zh == "城市探索" && lang == .en ? "Explore" : name.l02(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .l02Wrap()
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CheinSpace.side - 2)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight - 2, alignment: .leading)
+            .background(on ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+            .animation(CheinMotion.press, value: on)
+        }
+        .buttonStyle(L02PressStyle(scale: 0.96))
+        .accessibilityLabel(Text(CheinCopy(zh: "搜索类别\(name.zh)", en: "Search categories \(name.zh == "城市探索" ? "City exploration" : name.l02(.en))").l02(lang)))
+    }
+
+    private var mapButton: some View {
+        L02SRPill(
+            title: CheinCopy(zh: "在地图上找", en: "Find on map").l02(lang),
+            symbol: "location.fill",
+            wide: true
+        ) {
+            session.open(CheinLink.to("search-map"))
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent + 2)
+        .padding(.bottom, CheinSpace.sectionTop)
+    }
+
+    // MARK: overlays
+
+    private var clearDialog: some View {
+        L02ConfirmCard(
+            title: CheinCopy(zh: "清空搜索历史？", en: "Clear search history?").l02(lang),
+            message: CheinCopy(zh: "只清除这台设备上最近 10 条搜索记录。", en: "Only clears the 10 most recent searches on this device.").l02(lang),
+            confirm: CheinCopy(zh: "清空", en: "Clear").l02(lang),
+            cancel: L02Copy.cancel.l02(lang),
+            danger: true,
+            onConfirm: {
+                withAnimation(CheinMotion.push) {
+                    session.history = []
+                    fresh = ""
+                    confirmClear = false
+                }
+                session.replaceState("no-history")
+            },
+            onCancel: { confirmClear = false }
+        )
+        .transition(.opacity)
+        .zIndex(2)
+    }
+
+    private var filterSheet: some View {
+        L02FilterSheet(map: false, onClose: { showFilter = false }) {
+            let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            session.keyword = word.isEmpty ? "路线" : word
+            L02SRMemo.filterApplied = true
+            showFilter = false
+            session.open(CheinLink.to("search-results"), state: "loading")
+        }
+        .zIndex(3)
+    }
+
+    // MARK: sections
 
     private func section(_ title: String) -> some View {
         section(title) { EmptyView() }
@@ -176,19 +284,20 @@ struct L02Search: View {
             Spacer(minLength: CheinSpace.side)
             trailing()
         }
+        .frame(minHeight: CheinHit.minimum)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.top, CheinSpace.cardGap / 2)
     }
 
-    private func chipWrap(_ items: [CheinCopy], go: @escaping (CheinCopy) -> Void) -> some View {
-        L02SearchFlow(spacing: CheinSpace.cardGap) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                L02ChipButton(title: item.l02(lang), isOn: false) { go(item) }
-                    .accessibilityLabel(Text(CheinCopy(zh: "搜索\(item.zh)", en: "Search \(item.en)").l02(lang)))
-            }
+    // MARK: actions
+
+    /// Proto render: a normal search page always has history (refilled with 外滩 / 夜行); `no-history` empties it.
+    private func syncHistory() {
+        if state == "no-history" {
+            if fresh.isEmpty { session.history = [] }
+        } else if session.history.isEmpty {
+            session.history = ["外滩", "夜行"]
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private func go(_ word: String) {
@@ -197,35 +306,74 @@ struct L02Search: View {
             session.say(L02Copy.needKeyword, lang)
             return
         }
-        session.history.removeAll { $0 == trimmed }
-        session.history.insert(trimmed, at: 0)
-        if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
+        focused = false
+        withAnimation(CheinMotion.push) {
+            session.history.removeAll { $0 == trimmed }
+            session.history.insert(trimmed, at: 0)
+            if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
+            fresh = trimmed
+        }
         session.keyword = trimmed
         session.filter = L02Filter()
-        session.open(CheinLink.to("search-results"), state: blank(trimmed) ? "empty" : "loading")
+        L02SRMemo.filterApplied = false
+        flashed = trimmed
+        Task {
+            try? await Task.sleep(nanoseconds: L02SRTime.tap)
+            flashed = ""
+            session.open(CheinLink.to("search-results"), state: "loading")
+        }
     }
 
-    private func blank(_ word: String) -> Bool {
-        let v = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return v.hasPrefix("zzz") || v.hasPrefix("xyz") || word.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("无")
+    /// Category tile: turns white, then pushes the results 180 ms later (no history entry).
+    private func pick(_ name: String) {
+        picks += 1
+        focused = false
+        pickedCat = name
+        Task {
+            try? await Task.sleep(nanoseconds: L02SRTime.pick)
+            session.keyword = name
+            session.filter = L02Filter()
+            L02SRMemo.filterApplied = false
+            session.open(CheinLink.to("search-results"), state: "loading")
+        }
+    }
+
+    private func retryCategories() {
+        retrying = true
+        Task {
+            try? await Task.sleep(nanoseconds: L02SRTime.busy)
+            retrying = false
+            done += 1
+            withAnimation(CheinMotion.push) { session.replaceState("normal") }
+        }
     }
 }
+
+// MARK: - search-results (/pages/search2/result/index)
 
 struct L02SearchResults: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @State private var query = ""
+    @FocusState private var focused: Bool
     @State private var tab = "all"
     @State private var extra: [L02Result] = []
-    @State private var failedMore = false
+    @State private var moreFailed = false
     @State private var loadedMore = false
+    @State private var loadingMore = false
+    @State private var retrying = false
     @State private var phase = ""
-    @State private var heldClub: L02Result?
-    @State private var clubShare: L02Result?
-    @State private var zoomID = ""
+    @State private var started = false
+    @State private var draw = 0
+    @State private var done = 0
+    @State private var tabTaps = 0
+    @State private var flashed = ""
+    @State private var shareOpen = false
+    @State private var searchToken = 0
 
     private var live: String { phase.isEmpty ? state : phase }
+    private var listing: Bool { live == "normal" || live == "load-more-error" || live == "club-denied" }
 
     private var base: [L02Result] {
         let source = L02Results.all + extra
@@ -235,6 +383,7 @@ struct L02SearchResults: View {
 
     private var tabs: [(String, String)] {
         var rows = [("all", L02Copy.all.l02(lang))]
+        guard listing, !base.isEmpty else { return rows }
         let names: [(String, CheinCopy)] = [
             ("topic", .init(zh: "主题", en: "Themes")),
             ("activity", .init(zh: "活动", en: "Events")),
@@ -260,224 +409,279 @@ struct L02SearchResults: View {
         return ordered.filter { $0.type == activeTab }
     }
 
+    private var showFilterChip: Bool { L02SRMemo.filterApplied || session.filter.isNarrow }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack {
-                    CheinBackButton { session.pop() }
-                    Spacer(minLength: CheinSpace.side)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                HStack(spacing: CheinSpace.side) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(CheinColor.textSecondary)
-                    TextField(CheinCopy(zh: "搜索主题、活动、店铺", en: "Search themes, events, shops").l02(lang), text: queryField)
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .onSubmit { submit() }
-                    L02IconButton(system: "xmark", label: CheinCopy(zh: "清除", en: "Clear")) { query = "" }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.surface, in: Capsule())
-                .padding(.horizontal, CheinSpace.side)
-                if session.filter.isNarrow {
-                    L02ChipButton(title: filterChip, isOn: true) {
-                        session.filter = L02Filter()
-                        tab = "all"
-                        session.say(CheinCopy(zh: "已重置筛选", en: "Filters reset"), lang)
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                }
-                if live != "loading", live != "error" {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: CheinSpace.cardGap) {
-                            ForEach(tabs, id: \.0) { item in
-                                L02ChipButton(title: item.1, isOn: activeTab == item.0) { tab = item.0 }
-                            }
-                        }
-                        .padding(.horizontal, CheinSpace.side)
+        ZStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    header
+                    Section {
+                        bodyContent
+                            .padding(.top, CheinSpace.cardGap / 4)
+                    } header: {
+                        tabBar
                     }
                 }
-                bodyContent
+                .padding(.bottom, CheinSpace.sectionTop)
             }
-            .padding(.bottom, CheinSpace.sectionTop)
-        }
-        .overlay {
-            if let item = heldClub {
-                L02Menu(
-                    title: CheinCopy(zh: "俱乐部", en: "Club").l02(lang),
-                    rows: [
-                        (L02Copy.share.l02(lang), false, { heldClub = nil; clubShare = item }),
-                        (CheinCopy(zh: "收藏", en: "Save").l02(lang), false, {
-                            heldClub = nil
-                            session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"), lang)
-                        }),
-                        (L02Copy.copyLink.l02(lang), false, {
-                            heldClub = nil
-                            session.say(L02Copy.linkCopied, lang)
-                        }),
-                        (CheinCopy(zh: "预览", en: "Preview").l02(lang), false, {
-                            heldClub = nil
-                            zoomOpen(item)
-                        }),
-                        (CheinCopy(zh: "不感兴趣", en: "Not interested").l02(lang), false, {
-                            heldClub = nil
-                            session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang)
-                        })
-                    ],
-                    onClose: { heldClub = nil }
-                )
-                .l02Pop(onDismiss: { heldClub = nil })
-                .transition(.scale.combined(with: .opacity))
-            }
-            if clubShare != nil {
-                L02SharePanel(onClose: { clubShare = nil }) { outcome in
-                    clubShare = nil
+            .scrollDismissesKeyboard(.interactively)
+            if shareOpen {
+                L02SharePanel(onClose: { shareOpen = false }) { outcome in
+                    shareOpen = false
                     session.say(outcome, lang)
                 }
-                .l02Sheet(sunk: false, onDismiss: { clubShare = nil })
-                .transition(.move(edge: .bottom))
+                .zIndex(2)
             }
         }
-        .animation(CheinMotion.pop, value: heldClub?.id)
-        .animation(CheinMotion.sheet, value: clubShare?.id)
         .l02Screen()
-        .l02EdgeBack { session.pop() }
-        .onAppear {
-            if query.isEmpty { query = state == "empty" ? "zzz" : session.keyword }
-            failedMore = state == "load-more-error"
-            if state == "loading" {
-                Task {
-                    try? await Task.sleep(nanoseconds: L02Timing.toast)
-                    phase = blank(query) ? "empty" : "normal"
-                }
+        .cheinHaptic(.success, trigger: done)
+        .cheinHaptic(.selection, trigger: tabTaps)
+        .onAppear(perform: start)
+        .onChange(of: state) { reset(to: state) }
+    }
+
+    // MARK: header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+            HStack {
+                CheinBackButton { session.pop() }
+                Spacer(minLength: CheinSpace.side)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            searchBar
+            if showFilterChip {
+                L02SRFilterChip(text: L02SRMemo.label(session.filter, lang))
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.cardGap / 4)
+                    .accessibilityLabel(Text(CheinCopy(zh: "筛选：\(L02SRMemo.label(session.filter, .zh))", en: "Filter: \(L02SRMemo.label(session.filter, .en))").l02(lang)))
             }
         }
     }
 
+    private var searchBar: some View {
+        HStack(spacing: CheinSpace.cardGap / 2) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            TextField(CheinCopy(zh: "搜索主题、活动、店铺", en: "Search themes, events, shops").l02(lang), text: queryField)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .focused($focused)
+                .submitLabel(.search)
+                .onSubmit { submit() }
+                .accessibilityLabel(Text(L02Copy.search.l02(lang)))
+            Button {
+                query = ""
+                focused = true
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.chein(.caption, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(CheinRadius.xs / 2 + 1)
+                    .background(CheinColor.textPrimary.opacity(0.3), in: Circle())
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L02PressStyle(scale: 0.9))
+            .accessibilityLabel(Text(CheinCopy(zh: "清除", en: "Clear").l02(lang)))
+        }
+        .padding(.leading, CheinRadius.s)
+        .frame(minHeight: CheinHit.minimum)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// `.home-search-rtabs`: sticky, blurred chip strip. Loading / error / empty show only 全部.
+    private var tabBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: CheinSpace.cardGap / 2) {
+                ForEach(tabs, id: \.0) { item in
+                    CheinChip(item.1, isOn: activeTab == item.0) {
+                        guard tab != item.0 else { return }
+                        tabTaps += 1
+                        tab = item.0
+                        draw += 1
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .padding(.top, CheinSpace.cardGap / 2)
+        .padding(.bottom, CheinRadius.xs + 2)
+        .background(.ultraThinMaterial)
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: body
+
     @ViewBuilder
     private var bodyContent: some View {
         if live == "loading" {
-            L02Skeleton().padding(.horizontal, CheinSpace.side)
-            L02Skeleton().padding(.horizontal, CheinSpace.side)
-            L02Skeleton().padding(.horizontal, CheinSpace.side)
-            L02Skeleton().padding(.horizontal, CheinSpace.side)
-        } else if live == "error" {
-            L02StateBox(
-                title: CheinCopy(zh: "没能完成搜索", en: "Couldn't complete the search").l02(lang),
-                detail: L02Copy.net.l02(lang),
-                action: { phase = "normal" },
-                actionTitle: L02Copy.retry.l02(lang)
-            )
-        } else if live == "empty" || shown.isEmpty {
-            L02StateBox(
-                title: CheinCopy(zh: "没有找到", en: "Not found").l02(lang),
-                detail: CheinCopy(zh: "没有和「\(query)」相关的主题、活动、帖文、俱乐部或商家", en: "Nothing about “\(L02ProtoEnglish.keyword(query, .en))” in themes, events, posts, clubs, or shops").l02(lang),
-                action: { session.pop() },
-                actionTitle: CheinCopy(zh: "换个关键词", en: "Try another keyword").l02(lang),
-                primary: false
-            )
-        } else {
-            if live == "club-denied" {
-                L02Banner(text: CheinCopy(zh: "俱乐部搜索暂不可用，其余结果正常显示", en: "Club search is unavailable; other results show normally").l02(lang))
-            }
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-                resultCard(item)
-                    .l02Settle(index)
-            }
-            if failedMore {
-                L02Banner(text: CheinCopy(zh: "这一页没有加载出来", en: "This page didn't load").l02(lang), actionTitle: CheinCopy(zh: "重试本页", en: "Retry this page").l02(lang)) {
-                    loadMore()
+            VStack(spacing: CheinRadius.s) {
+                ForEach(0..<4, id: \.self) { _ in
+                    L02SRSkeleton(height: CheinSpace.rowHeight * 1.55, radius: CheinRadius.m)
                 }
             }
-            if !loadedMore, !failedMore {
-                CheinButton(CheinCopy(zh: "加载更多", en: "Load more").l02(lang), kind: .secondary) { loadMore() }
-                    .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.cardGap / 4)
+        } else if live == "error" {
+            L02SRStateBox(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "没能完成搜索", en: "Couldn't complete the search").l02(lang),
+                detail: L02Copy.net.l02(lang),
+                actionTitle: L02Copy.retry.l02(lang),
+                busy: retrying
+            ) { retrySearch() }
+        } else if live == "empty" || shown.isEmpty {
+            L02SRStateBox(
+                symbol: "magnifyingglass",
+                title: CheinCopy(zh: "没有找到", en: "Not found").l02(lang),
+                detail: CheinCopy(zh: "没有和「\(query)」相关的主题、活动、帖文、俱乐部或商家", en: "No match for “\(L02ProtoEnglish.keyword(query, .en))” in themes, events, posts, clubs, or merchants").l02(lang),
+                actionTitle: CheinCopy(zh: "换个关键词", en: "Try another keyword").l02(lang),
+                primary: false
+            ) {
+                if session.stack.count > 1 { session.pop() } else { focused = true }
             }
+        } else {
+            resultList
+        }
+    }
+
+    private var resultList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if live == "club-denied" {
+                L02SRBanner(symbol: "lock.fill", text: CheinCopy(zh: "俱乐部搜索暂不可用，其余结果正常显示", en: "Club search is unavailable; other results show normally").l02(lang))
+                    .padding(.top, CheinSpace.cardGap / 4)
+                    .padding(.bottom, CheinRadius.s)
+            }
+            VStack(spacing: CheinRadius.s) {
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                    resultCard(item)
+                        .l02SRFly(index)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .id(draw)
+            if moreFailed {
+                L02SRBanner(
+                    symbol: "wifi.slash",
+                    text: CheinCopy(zh: "这一页没有加载出来", en: "This page didn't load").l02(lang),
+                    tone: .err,
+                    actionTitle: CheinCopy(zh: "重试本页", en: "Retry this page").l02(lang),
+                    busy: loadingMore
+                ) { loadMore() }
+                .padding(.top, CheinSpace.side - 2)
+                .transition(.opacity)
+            }
+            pager
+        }
+    }
+
+    /// `.home-search-pager`: 加载更多 (busy 800 ms → one more post, then 没有更多了) over a quiet 重新搜索.
+    private var pager: some View {
+        VStack(spacing: CheinRadius.s - 2) {
             if loadedMore {
                 Text(L02Copy.noMore.l02(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
-                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: CheinHit.minimum)
+                    .transition(.opacity)
+            } else if !moreFailed {
+                L02SRPill(title: CheinCopy(zh: "加载更多", en: "Load more").l02(lang), busy: loadingMore, haptic: .light) { loadMore() }
             }
-            L02TextButton(title: CheinCopy(zh: "重新搜索", en: "Search again").l02(lang)) {
-                phase = "loading"
-                loadedMore = false
-                extra = []
-                failedMore = false
-                Task {
-                    try? await Task.sleep(nanoseconds: L02Timing.toast)
-                    phase = blank(query) ? "empty" : "normal"
-                }
+            Button(action: searchAgain) {
+                Text(CheinCopy(zh: "重新搜索", en: "Search again").l02(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity)
+            .buttonStyle(L02PressStyle())
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinSpace.side + 4)
+        .padding(.horizontal, CheinSpace.side)
+        .animation(CheinMotion.push, value: loadedMore)
     }
+
+    // MARK: cards
 
     @ViewBuilder
     private func resultCard(_ item: L02Result) -> some View {
         switch item.type {
         case "topic":
-            Button { openResult(item) } label: { topicCard(item) }
-                .buttonStyle(L02SearchPressStyle())
-                .padding(.horizontal, CheinSpace.side)
-                .accessibilityLabel(Text(CheinCopy(zh: "查看主题：\(item.title.zh)", en: "View theme: \(item.title.en)").l02(lang)))
+            tapCard(item, label: CheinCopy(zh: "查看主题：\(item.title.zh)", en: "View theme: \(item.title.en)")) { topicCard(item) }
         case "template":
-            Button { openResult(item) } label: { templateCard(item) }
-                .buttonStyle(L02SearchPressStyle())
-                .padding(.horizontal, CheinSpace.side)
-                .accessibilityLabel(Text(CheinCopy(zh: "查看玩法模板：\(item.title.zh)", en: "View template: \(item.title.en)").l02(lang)))
+            tapCard(item, label: CheinCopy(zh: "查看玩法模板：\(item.title.zh)", en: "View template: \(item.title.en)")) { templateCard(item) }
         case "club":
-            clubCard(item)
-                .padding(.horizontal, CheinSpace.side)
-                .scaleEffect(zoomID == item.id ? 1.04 : 1)
-                .animation(CheinMotion.push, value: zoomID)
-                .l02Hold(onTap: { zoomOpen(item) }, onHold: { heldClub = item })
-                .accessibilityLabel(Text(CheinCopy(zh: "查看俱乐部：\(item.title.zh)", en: "View club: \(item.title.en)").l02(lang)))
+            clubEntry(item)
         case "merchant":
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Button { openResult(item) } label: { rowBody(item, openNote: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open")) }
-                    .buttonStyle(L02SearchPressStyle())
-                CheinButton(CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), kind: .secondary) {
-                    session.open(CheinLink.to("poi-detail"))
-                }
-            }
-            .padding(CheinSpace.side)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)").l02(lang)))
+            merchantCard(item)
         default:
-            Button { openResult(item) } label: { rowBody(item, openNote: item.label) }
-                .buttonStyle(L02SearchPressStyle())
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .padding(.horizontal, CheinSpace.side)
+            tapCard(item, label: CheinCopy(zh: "\(item.label.zh)：\(item.title.zh)", en: "\(item.label.en): \(item.title.en)")) {
+                rowBody(item, note: item.label.l02(lang), chevron: true)
+                    .padding(CheinRadius.s)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            }
         }
     }
 
-    private func topicCard(_ item: L02Result) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            ZStack(alignment: .topLeading) {
-                CheinColor.secondaryFill
-                Image(systemName: "map")
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text(CheinCopy(zh: "主题", en: "Themes").l02(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, CheinSpace.cardGap / 2)
-                    .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
-                    .padding(CheinSpace.side)
+    private func tapCard<Card: View>(_ item: L02Result, label: CheinCopy, @ViewBuilder card: () -> Card) -> some View {
+        Button { open(item) } label: {
+            card()
+                .brightness(flashed == item.id ? 0.12 : 0)
+                .contentShape(CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(L02PressStyle(scale: 0.97))
+        .accessibilityLabel(Text(label.l02(lang)))
+    }
+
+    /// `.pcard` is a long-press target (core/zz-ix.js): lift preview + 分享 / 收藏 / 复制链接 / 预览 / 不感兴趣.
+    private func clubEntry(_ item: L02Result) -> some View {
+        tapCard(item, label: CheinCopy(zh: "查看俱乐部：\(item.title.zh)", en: "View club: \(item.title.en)")) { clubCard(item) }
+            .contextMenu {
+                Button { shareOpen = true } label: {
+                    Label(L02Copy.share.l02(lang), systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    done += 1
+                    session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"), lang)
+                } label: {
+                    Label(CheinCopy(zh: "收藏", en: "Save").l02(lang), systemImage: "star")
+                }
+                Button { session.say(L02Copy.linkCopied, lang) } label: {
+                    Label(L02Copy.copyLink.l02(lang), systemImage: "doc.on.doc")
+                }
+                Button { open(item) } label: {
+                    Label(CheinCopy(zh: "预览", en: "Preview").l02(lang), systemImage: "eye")
+                }
+                Button { session.say(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this"), lang) } label: {
+                    Label(CheinCopy(zh: "不感兴趣", en: "Not interested").l02(lang), systemImage: "xmark")
+                }
+            } preview: {
+                clubCard(item)
+                    .frame(minWidth: CheinSpace.rowHeight * 5)
+                    .environment(\.cheinLang, lang)
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
-            .clipShape(CheinRadius.continuous(CheinRadius.m))
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+    }
+
+    /// `.home-search-tcard`: 150 pt cover with a 主题 badge, then title / detail / tags.
+    private func topicCard(_ item: L02Result) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                L02SRArt(symbol: "map", tint: item.id == "t1" ? CheinColor.warning : CheinColor.accent)
+                badge(CheinCopy(zh: "主题", en: "Themes").l02(lang))
+                    .padding(CheinRadius.s)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.4, maxHeight: CheinSpace.rowHeight * 2.4)
+            .clipped()
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
                 Text(item.title.l02(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 Text(item.detail.l02(lang))
@@ -485,59 +689,66 @@ struct L02SearchResults: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
                 tagRow(item.tags)
+                    .padding(.top, CheinSpace.cardGap / 4)
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side - 2)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinSpace.side - 2)
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
+    /// `.home-search-big`: 190 pt photo card, bottom scrim, tag, title, detail + 查看.
     private func templateCard(_ item: L02Result) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            CheinColor.secondaryFill
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                Text(item.label.l02(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, CheinSpace.cardGap / 2)
-                    .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+        ZStack(alignment: .topLeading) {
+            L02SRArt(symbol: "camera", tint: CheinColor.success)
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+            badge(item.label.l02(lang))
+                .padding(CheinRadius.s)
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
+                Spacer(minLength: CheinSpace.sectionTop * 2)
                 Text(item.title.l02(lang))
-                    .font(.chein(.title2, weight: .bold))
+                    .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Text(item.detail.l02(lang))
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l02Wrap()
                     Spacer(minLength: CheinSpace.side)
-                    Text(L02Copy.view.l02(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
+                    smallView
                 }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side - 2)
+            .padding(.bottom, CheinRadius.s)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3, alignment: .bottomLeading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3.05)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
+    /// `.pcard` 170 pt: 👥 俱乐部 chip top-left; caption with name, detail, 免费加入 chip and a white 查看.
     private func clubCard(_ item: L02Result) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            CheinColor.secondaryFill
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+        ZStack(alignment: .topLeading) {
+            L02SRArt(symbol: "person.2", tint: CheinColor.accent)
+            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+            HStack(spacing: CheinSpace.cardGap / 4) {
+                Image(systemName: "person.2.fill")
+                    .font(.chein(.caption))
                 Text(CheinCopy(zh: "俱乐部", en: "Club").l02(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.ground.opacity(0.45), in: Capsule())
+                    .font(.chein(.caption, weight: .medium))
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, CheinRadius.s - 2)
+            .padding(.vertical, CheinRadius.xs / 2)
+            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
+            .padding(CheinRadius.s)
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
+                Spacer(minLength: CheinSpace.sectionTop * 1.5)
                 Text(item.title.l02(lang))
-                    .font(.chein(.title3, weight: .bold))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 Text(item.detail.l02(lang))
@@ -547,73 +758,110 @@ struct L02SearchResults: View {
                 HStack(spacing: CheinSpace.side) {
                     if let tag = item.tags.first {
                         Text(tag.l02(lang))
-                            .font(.chein(.caption, weight: .semibold))
+                            .font(.chein(.caption, weight: .medium))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                            .padding(.horizontal, CheinRadius.s - 3)
+                            .padding(.vertical, CheinRadius.xs / 2)
+                            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
                     }
                     Spacer(minLength: CheinSpace.side)
-                    Text(L02Copy.view.l02(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
+                    smallView
                 }
+                .padding(.top, CheinRadius.xs)
             }
-            .padding(CheinSpace.side)
+            .padding(CheinSpace.side - 2)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3, alignment: .bottomLeading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.75)
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
-    private func rowBody(_ item: L02Result, openNote: CheinCopy) -> some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
-            ZStack {
-                CheinColor.secondaryFill
-                Image(systemName: item.type == "merchant" ? "storefront" : item.type == "activity" ? "flag" : "text.bubble")
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textPrimary)
+    /// `.home-search-rcard` for a merchant: row + an inline small 到店权益 (pushes poi-detail on its own).
+    private func merchantCard(_ item: L02Result) -> some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            Button { open(item) } label: {
+                rowBody(item, note: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open").l02(lang), chevron: false)
+                    .contentShape(Rectangle())
             }
-            .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
-            .clipShape(CheinRadius.continuous(CheinRadius.s))
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Text(openNote.l02(lang))
+            .buttonStyle(L02PressStyle(scale: 0.97))
+            .accessibilityLabel(Text(CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)").l02(lang)))
+            L02SRPill(title: CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), haptic: .light) {
+                session.open(CheinLink.to("poi-detail"))
+            }
+            .fixedSize()
+        }
+        .padding(CheinRadius.s)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .brightness(flashed == item.id ? 0.12 : 0)
+    }
+
+    private func rowBody(_ item: L02Result, note: String, chevron: Bool) -> some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            L02SRArt(symbol: symbol(for: item), tint: item.type == "merchant" ? CheinColor.warning : CheinColor.accent)
+                .frame(width: CheinSpace.rowHeight + CheinRadius.s - 2, height: CheinSpace.rowHeight + CheinRadius.s - 2)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
+                Text(note)
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .l02Wrap()
                 Text(item.title.l02(lang))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 Text(item.detail.l02(lang))
-                    .font(.chein(.footnote))
+                    .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
                 tagRow(item.tags)
+                    .padding(.top, CheinSpace.cardGap / 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if item.type != "merchant" {
+            if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.45))
+                    .accessibilityHidden(true)
             }
         }
+    }
+
+    private func symbol(for item: L02Result) -> String {
+        switch item.type {
+        case "merchant": return "storefront"
+        case "activity": return "flag"
+        default: return "text.bubble"
+        }
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(text)
+            .font(.chein(.caption, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, CheinRadius.xs + 1)
+            .padding(.vertical, CheinRadius.xs / 2 - 1)
+            .background(CheinColor.ground.opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
+    }
+
+    private var smallView: some View {
+        Text(L02Copy.view.l02(lang))
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(CheinColor.primaryText)
+            .padding(.horizontal, CheinSpace.side - 2)
+            .padding(.vertical, CheinRadius.xs - 2)
+            .background(CheinColor.primaryFill, in: Capsule())
     }
 
     @ViewBuilder
     private func tagRow(_ tags: [CheinCopy]) -> some View {
         if !tags.isEmpty {
-            L02SearchFlow(spacing: CheinSpace.cardGap) {
+            L02SearchFlow(spacing: CheinSpace.cardGap / 2 - 2) {
                 ForEach(tags, id: \.zh) { tag in
                     Text(tag.l02(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.sectionTop)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.vertical, CheinRadius.xs / 4)
+                        .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
                 }
             }
         }
@@ -623,44 +871,54 @@ struct L02SearchResults: View {
         Binding(
             get: { L02ProtoEnglish.keyword(query, lang) },
             set: { incoming in
-                if lang == .en, incoming == "Route" { query = "路线" }
-                else { query = incoming }
+                if lang == .en, incoming == "Route" { query = "路线" } else { query = incoming }
             }
         )
     }
 
-    private var filterChip: String {
-        let title = session.filter.summary(lang)
-        guard lang == .en else { return title }
-        return title.replacingOccurrences(of: "Custom dates", with: "Choose dates")
+    // MARK: actions
+
+    private func start() {
+        guard !started else { return }
+        started = true
+        let kw = session.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        query = kw.isEmpty ? (state == "empty" ? "zzz" : "路线") : kw
+        moreFailed = state == "load-more-error"
+        // Pushed from search (auto) → resolve after 900 ms; the catalog's own `loading` preview stays put.
+        if state == "loading", session.stack.count > 1 { runSearch() }
     }
 
-    private func zoomOpen(_ item: L02Result) {
-        withAnimation(CheinMotion.push) { zoomID = item.id }
+    private func reset(to next: String) {
+        phase = ""
+        tab = "all"
+        extra = []
+        loadedMore = false
+        loadingMore = false
+        moreFailed = next == "load-more-error"
+        draw += 1
+        if next == "loading", session.stack.count > 1 { runSearch() }
+    }
+
+    /// `P.nav.setState('loading')` + 900 ms → `empty` for zzz / xyz / 无…, otherwise `normal`.
+    private func runSearch() {
+        searchToken += 1
+        let token = searchToken
+        withAnimation(CheinMotion.push) {
+            phase = "loading"
+            tab = "all"
+            extra = []
+            loadedMore = false
+            loadingMore = false
+            moreFailed = false
+        }
         Task {
-            try? await Task.sleep(nanoseconds: 280_000_000)
-            openResult(item)
+            try? await Task.sleep(nanoseconds: L02SRTime.busy)
+            guard token == searchToken else { return }
+            withAnimation(CheinMotion.push) {
+                phase = blank(query) ? "empty" : "normal"
+                draw += 1
+            }
         }
-    }
-
-    private func openResult(_ item: L02Result) {
-        let id: String
-        switch item.type {
-        case "topic": id = CheinLink.to("topic-detail")
-        case "activity": id = CheinLink.to("activity-detail")
-        case "template": id = CheinLink.to("template-detail")
-        case "post": id = CheinLink.to("square")
-        case "club": id = CheinLink.to("club-detail")
-        case "merchant": id = CheinLink.to("poi-detail")
-        default: id = CheinLink.to(item.page)
-        }
-        session.open(id)
-    }
-
-    private func loadMore() {
-        extra = L02Results.more
-        failedMore = false
-        loadedMore = true
     }
 
     private func submit() {
@@ -669,25 +927,77 @@ struct L02SearchResults: View {
             session.say(L02Copy.needKeyword, lang)
             return
         }
+        focused = false
         session.history.removeAll { $0 == trimmed }
         session.history.insert(trimmed, at: 0)
         if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
         session.keyword = trimmed
-        phase = "loading"
-        loadedMore = false
-        extra = []
-        tab = "all"
+        runSearch()
+    }
+
+    private func searchAgain() {
+        focused = false
+        runSearch()
+    }
+
+    private func retrySearch() {
+        retrying = true
         Task {
-            try? await Task.sleep(nanoseconds: L02Timing.toast)
-            phase = blank(trimmed) ? "empty" : "normal"
+            try? await Task.sleep(nanoseconds: L02SRTime.busy)
+            retrying = false
+            done += 1
+            withAnimation(CheinMotion.push) {
+                phase = "normal"
+                draw += 1
+            }
+        }
+    }
+
+    private func loadMore() {
+        guard !loadingMore else { return }
+        loadingMore = true
+        Task {
+            try? await Task.sleep(nanoseconds: L02SRTime.page)
+            withAnimation(CheinMotion.push) {
+                loadingMore = false
+                extra = L02Results.more
+                moreFailed = false
+                loadedMore = true
+                draw += 1
+            }
+        }
+    }
+
+    /// `data-push`: `.tap-hl` brightens the card, the push follows 90 ms later.
+    private func open(_ item: L02Result) {
+        focused = false
+        flashed = item.id
+        Task {
+            try? await Task.sleep(nanoseconds: L02SRTime.tap)
+            flashed = ""
+            session.open(destination(item))
+        }
+    }
+
+    private func destination(_ item: L02Result) -> String {
+        switch item.type {
+        case "topic": return CheinLink.to("topic-detail")
+        case "activity": return CheinLink.to("activity-detail")
+        case "template": return CheinLink.to("template-detail")
+        case "post": return CheinLink.to("square")
+        case "club": return CheinLink.to("club-detail")
+        case "merchant": return CheinLink.to("poi-detail")
+        default: return CheinLink.to(item.page)
         }
     }
 
     private func blank(_ word: String) -> Bool {
         let v = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return v.hasPrefix("zzz") || v.hasPrefix("xyz") || word.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("无")
+        return v.hasPrefix("zzz") || v.hasPrefix("xyz") || v.hasPrefix("无")
     }
 }
+
+// MARK: - hs-filter / hs-filter-map sheet (00-shared.js H.filterSheet, hs-date, hs-mcat)
 
 struct L02FilterSheet: View {
     let map: Bool
@@ -703,152 +1013,44 @@ struct L02FilterSheet: View {
     @State private var showCategories = false
     @State private var minText = "0"
     @State private var maxText = "500"
+    @State private var picks = 0
 
     private let categories = ["咖啡", "餐饮", "书店", "文创", "酒吧", "展览"]
+    private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
         ZStack {
-            L02Cover(title: L02Copy.filter.l02(lang), onClose: onClose) {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    if map {
-                        Text(CheinCopy(zh: "商家发现", en: "Discover merchants").l02(lang))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                        Button { showCategories = true } label: {
-                            optionRow(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : draft.category, on: !draft.category.isEmpty)
-                        }
-                        .buttonStyle(L02SearchPressStyle())
-                        CheinField(CheinCopy(zh: "探索标签", en: "Exploration tags").l02(lang), text: $draft.tag)
-                        CheinField(CheinCopy(zh: "城市角色", en: "City characters").l02(lang), text: $draft.role)
+            L02Cover(title: L02Copy.filter.l02(lang), covered: picking != nil || showCategories, onClose: onClose) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if map { merchantBlock }
+                    heading(CheinCopy(zh: "日期", en: "Date"))
+                    group {
+                        dateRow("1", L02Copy.today.l02(lang), last: false)
+                        dateRow("2", L02Copy.tomorrow.l02(lang), last: false)
+                        dateRow("3", L02Copy.pickDate.l02(lang), last: true)
                     }
-                    Text(CheinCopy(zh: "日期", en: "Date").l02(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    VStack(spacing: 0) {
-                        dateRow("1", L02Copy.today.l02(lang))
-                        dateRow("2", L02Copy.tomorrow.l02(lang))
-                        dateRow("3", L02Copy.pickDate.l02(lang))
-                    }
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                     if draft.date == "3" {
-                        HStack(spacing: CheinSpace.cardGap) {
-                            dateField("start", draft.start, CheinCopy(zh: "开始日期", en: "Start date"))
-                            Text("–")
-                                .foregroundStyle(CheinColor.textSecondary)
-                            dateField("end", draft.end, CheinCopy(zh: "结束日期", en: "End date"))
+                        dateRange
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    heading(L02Copy.price)
+                    priceBlock
+                    heading(CheinCopy(zh: "排序", en: "Sort"))
+                    group {
+                        option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
+                            draft.recent.toggle()
                         }
                     }
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    Text(L02Copy.price.l02(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    HStack(spacing: CheinSpace.cardGap) {
-                        priceField(CheinCopy(zh: "最低区间", en: "Lowest range"), access: CheinCopy(zh: "最低价格", en: "Minimum price"), text: $minText) { value in
-                            draft.minPrice = min(value, max(0, draft.maxPrice - 10))
-                            minText = "\(draft.minPrice)"
-                        }
-                        priceField(CheinCopy(zh: "最高区间", en: "Highest range"), access: CheinCopy(zh: "最高价格", en: "Maximum price"), text: $maxText) { value in
-                            draft.maxPrice = max(value, min(500, draft.minPrice + 10))
-                            maxText = "\(draft.maxPrice)"
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Text(CheinCopy(zh: "最低", en: "Lowest").l02(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                        Slider(value: Binding(get: { Double(draft.minPrice) }, set: { new in
-                            draft.minPrice = min(Int(new), draft.maxPrice - 10)
-                            minText = "\(draft.minPrice)"
-                        }), in: 0...500, step: 10)
-                        .tint(CheinColor.accent)
-                        .accessibilityLabel(Text(CheinCopy(zh: "最低价格滑块", en: "Minimum price slider").l02(lang)))
-                        Text(CheinCopy(zh: "最高", en: "Highest").l02(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                        Slider(value: Binding(get: { Double(draft.maxPrice) }, set: { new in
-                            draft.maxPrice = max(Int(new), draft.minPrice + 10)
-                            maxText = "\(draft.maxPrice)"
-                        }), in: 0...500, step: 10)
-                        .tint(CheinColor.accent)
-                        .accessibilityLabel(Text(CheinCopy(zh: "最高价格滑块", en: "Maximum price slider").l02(lang)))
-                    }
-                    .accessibilityElement(children: .contain)
-                    Text(CheinCopy(zh: "价格区间：¥\(draft.minPrice) - ¥\(draft.maxPrice)", en: "Price range: ¥\(draft.minPrice) - ¥\(draft.maxPrice)").l02(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .l02Wrap()
-                    }
-                    Text(CheinCopy(zh: "排序", en: "Sort").l02(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                    Button { draft.recent.toggle() } label: {
-                        optionRow(L02Copy.recent.l02(lang), on: draft.recent)
-                    }
-                    .buttonStyle(L02SearchPressStyle())
-                    HStack(spacing: CheinSpace.cardGap) {
-                        CheinButton(L02Copy.reset.l02(lang), kind: .secondary) {
-                            draft = L02Filter()
-                            minText = "0"
-                            maxText = "500"
-                            session.filter = draft
-                            session.say(CheinCopy(zh: "已重置筛选", en: "Filters reset"), lang)
-                        }
-                        CheinButton(L02Copy.search.l02(lang)) {
-                            session.filter = draft
-                            if map {
-                                var parts: [String] = []
-                                if draft.date == "1" { parts.append(L02Copy.today.l02(lang)) }
-                                if draft.date == "2" { parts.append(L02Copy.tomorrow.l02(lang)) }
-                                if draft.date == "3" { parts.append(CheinCopy(zh: "自选日期", en: "Choose dates").l02(lang)) }
-                                parts.append("¥\(draft.minPrice)-\(draft.maxPrice)")
-                                let shown = parts.joined(separator: " · ")
-                                session.say(CheinCopy(zh: "已筛选：\(shown)", en: "Filtered: \(shown)"), lang)
-                            }
-                            onSearch()
-                        }
-                    }
+                    actions
                 }
-                .padding(CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .animation(CheinMotion.push, value: draft.date)
             }
-            .scaleEffect(picking != nil || showCategories ? 0.92 : 1)
-            .animation(CheinMotion.sheet, value: picking != nil || showCategories)
-            if picking != nil {
-                L02Cover(
-                    title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
-                    onClose: { picking = nil }
-                ) {
-                    HStack(spacing: CheinSpace.side) {
-                        L02TextButton(title: L02Copy.cancel.l02(lang)) { picking = nil }
-                        Spacer(minLength: CheinSpace.side)
-                        L02TextButton(title: L02Copy.confirm.l02(lang)) { commitDate() }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                        wheel(CheinCopy(zh: "年", en: "Year").l02(lang), value: year, range: 2026...2027) { year = $0 }
-                        wheel(CheinCopy(zh: "月", en: "Month").l02(lang), value: month, range: 1...12) { month = $0 }
-                        wheel(CheinCopy(zh: "日", en: "Day").l02(lang), value: day, range: 1...31) { day = $0 }
-                    }
-                    .padding(CheinSpace.side)
-                }
-                .l02Sheet(onDismiss: { picking = nil })
-                .transition(.move(edge: .bottom))
-            }
-            if showCategories {
-                L02Cover(title: CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang), onClose: { showCategories = false }) {
-                    ForEach(Array(( [""] + categories ).enumerated()), id: \.offset) { _, name in
-                        let title = name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : name
-                        CheinRow(title, value: draft.category == name ? "✓" : nil) {
-                            draft.category = name
-                            showCategories = false
-                        }
-                    }
-                }
-                .l02Sheet(onDismiss: { showCategories = false })
-                .transition(.move(edge: .bottom))
-            }
+            if picking != nil { datePicker.zIndex(2) }
+            if showCategories { categoryPicker.zIndex(2) }
         }
-        .animation(CheinMotion.sheet, value: picking)
-        .animation(CheinMotion.sheet, value: showCategories)
+        .cheinHaptic(.selection, trigger: picks)
         .onAppear {
             draft = session.filter
             minText = "\(draft.minPrice)"
@@ -856,51 +1058,267 @@ struct L02FilterSheet: View {
         }
     }
 
-    private func dateRow(_ value: String, _ title: String) -> some View {
-        Button {
-            draft.date = draft.date == value ? "" : value
-        } label: {
-            optionRow(title, on: draft.date == value)
-        }
-        .buttonStyle(L02SearchPressStyle())
-    }
+    // MARK: sections
 
-    private func optionRow(_ title: String, on: Bool) -> some View {
-        HStack(spacing: CheinSpace.side) {
-            Text(title)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l02Wrap()
-            Spacer(minLength: CheinSpace.side)
-            if on {
-                Image(systemName: "checkmark")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+    private var merchantBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heading(CheinCopy(zh: "商家发现", en: "Discover merchants"))
+            group {
+                option(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(draft.category), on: false, chevron: true, last: false) {
+                    showCategories = true
+                }
+                inputRow(CheinCopy(zh: "探索标签", en: "Exploration tags"), text: $draft.tag, last: false)
+                inputRow(CheinCopy(zh: "城市角色", en: "City characters"), text: $draft.role, last: true)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinHit.minimum)
-        .contentShape(Rectangle())
+    }
+
+    private var dateRange: some View {
+        HStack(spacing: CheinSpace.cardGap / 2) {
+            Image(systemName: "calendar")
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            dateField("start", draft.start, CheinCopy(zh: "开始日期", en: "Start date"))
+            Text("-")
+                .foregroundStyle(CheinColor.textSecondary)
+            dateField("end", draft.end, CheinCopy(zh: "结束日期", en: "End date"))
+        }
+        .padding(.top, CheinRadius.s - 2)
+        .padding(.horizontal, CheinSpace.cardGap / 4)
+    }
+
+    private var priceBlock: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            HStack(spacing: CheinRadius.s - 2) {
+                priceField(CheinCopy(zh: "最低区间", en: "Lowest range"), access: CheinCopy(zh: "最低价格", en: "Minimum price"), text: $minText) { value in
+                    draft.minPrice = min(value, draft.maxPrice)
+                }
+                priceField(CheinCopy(zh: "最高区间", en: "Highest range"), access: CheinCopy(zh: "最高价格", en: "Maximum price"), text: $maxText) { value in
+                    draft.maxPrice = max(value, draft.minPrice)
+                }
+            }
+            L02SRRangeSlider(
+                low: Binding(get: { draft.minPrice }, set: { draft.minPrice = $0; minText = "\($0)" }),
+                high: Binding(get: { draft.maxPrice }, set: { draft.maxPrice = $0; maxText = "\($0)" }),
+                lowLabel: CheinCopy(zh: "最低价格滑块", en: "Minimum price slider").l02(lang),
+                highLabel: CheinCopy(zh: "最高价格滑块", en: "Maximum price slider").l02(lang)
+            )
+            .padding(.horizontal, CheinSpace.cardGap / 4)
+            Text(CheinCopy(zh: "价格区间：¥\(draft.minPrice) - ¥\(draft.maxPrice)", en: "Price range: ¥\(draft.minPrice) - ¥\(draft.maxPrice)").l02(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .l02Wrap()
+                .padding(.horizontal, CheinSpace.cardGap / 4)
+        }
+    }
+
+    /// `.home-search-fbtns`: 重置 (secondary) · 搜索 (white primary).
+    private var actions: some View {
+        HStack(spacing: CheinRadius.s - 2) {
+            CheinButton(L02Copy.reset.l02(lang), kind: .secondary, haptic: .light) {
+                withAnimation(CheinMotion.push) { draft = L02Filter() }
+                minText = "0"
+                maxText = "500"
+                session.filter = draft
+                session.say(CheinCopy(zh: "已重置筛选", en: "Filters reset"), lang)
+            }
+            CheinButton(L02Copy.search.l02(lang)) {
+                session.filter = draft
+                if map {
+                    let shown = L02SRMemo.label(draft, lang)
+                    session.say(CheinCopy(zh: "已筛选：\(shown)", en: "Filtered: \(shown)"), lang)
+                }
+                onSearch()
+            }
+        }
+        .padding(.top, CheinSpace.titleToContent)
+    }
+
+    // MARK: layered sheets
+
+    /// `hs-date`: 取消 · 开始日期 / 结束日期 · 确定 over three wheels (年 2026–2027, 月, 日).
+    private var datePicker: some View {
+        L02Cover(
+            title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
+            onClose: { picking = nil }
+        ) {
+            VStack(spacing: CheinSpace.cardGap / 2) {
+                HStack(spacing: CheinSpace.side) {
+                    L02TextButton(title: L02Copy.cancel.l02(lang), role: .regular) { picking = nil }
+                    Spacer(minLength: CheinSpace.side)
+                    L02TextButton(title: L02Copy.confirm.l02(lang)) { commitDate() }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                HStack(spacing: 0) {
+                    wheel(CheinCopy(zh: "年", en: "Year"), unit: CheinCopy(zh: "年", en: ""), value: $year, range: 2026...2027)
+                    wheel(CheinCopy(zh: "月", en: "Month"), unit: CheinCopy(zh: "月", en: ""), value: $month, range: 1...12)
+                    wheel(CheinCopy(zh: "日", en: "Day"), unit: CheinCopy(zh: "日", en: ""), value: $day, range: 1...31)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.titleToContent)
+            }
+        }
+    }
+
+    /// `hs-mcat`: 全部品类 + six categories, the current one ticked.
+    private var categoryPicker: some View {
+        L02Cover(title: CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang), onClose: { showCategories = false }) {
+            group {
+                ForEach(Array(([""] + categories).enumerated()), id: \.offset) { index, name in
+                    option(name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(name), on: draft.category == name, last: index == categories.count) {
+                        draft.category = name
+                        showCategories = false
+                    }
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+        }
+    }
+
+    // MARK: rows
+
+    private func heading(_ copy: CheinCopy) -> some View {
+        Text(copy.l02(lang))
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .l02Wrap()
+            .padding(.horizontal, CheinSpace.cardGap / 4)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinRadius.s - 2)
+    }
+
+    private func group<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+        VStack(spacing: 0) { rows() }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m - 2))
+            .clipShape(CheinRadius.continuous(CheinRadius.m - 2))
+    }
+
+    private func dateRow(_ value: String, _ title: String, last: Bool) -> some View {
+        option(title, on: draft.date == value, last: last) {
+            draft.date = draft.date == value ? "" : value
+        }
+    }
+
+    /// `.home-search-opt`: 48 pt row, hairline divider, blue ✓ glyph when chosen.
+    private func option(_ title: String, on: Bool, chevron: Bool = false, last: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            picks += 1
+            action()
+        } label: {
+            HStack(spacing: CheinSpace.side) {
+                Text(title)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l02Wrap()
+                Spacer(minLength: CheinSpace.side)
+                if on {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.accent)
+                        .transition(.scale.combined(with: .opacity))
+                }
+                if chevron {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum + 4)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) { divider(last) }
+            .animation(CheinMotion.pop, value: on)
+        }
+        .buttonStyle(L02PressStyle(scale: 0.98))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func inputRow(_ placeholder: CheinCopy, text: Binding<String>, last: Bool) -> some View {
+        TextField(placeholder.l02(lang), text: text)
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum + 4)
+            .overlay(alignment: .bottom) { divider(last) }
+            .accessibilityLabel(Text(placeholder.l02(lang)))
+    }
+
+    @ViewBuilder
+    private func divider(_ last: Bool) -> some View {
+        if !last {
+            Rectangle()
+                .fill(CheinColor.secondaryFill)
+                .frame(height: 0.5)
+                .padding(.leading, CheinSpace.side)
+        }
     }
 
     private func dateField(_ key: String, _ value: String, _ placeholder: CheinCopy) -> some View {
         Button {
+            picks += 1
             apply(value.isEmpty ? (key == "start" ? "2026-12-12" : "2026-12-14") : value)
             picking = key
         } label: {
             Text(value.isEmpty ? placeholder.l02(lang) : value)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.body, weight: .medium))
                 .foregroundStyle(value.isEmpty ? CheinColor.textTertiary : CheinColor.textPrimary)
                 .l02Wrap()
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
         }
-        .buttonStyle(L02SearchPressStyle())
+        .buttonStyle(L02PressStyle(scale: 0.97))
+    }
+
+    private func priceField(_ title: CheinCopy, access: CheinCopy, text: Binding<String>, commit: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4 + 2) {
+            Text(title.l02(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .l02Wrap()
+            TextField(title.l02(lang), text: text)
+                .accessibilityLabel(Text(access.l02(lang)))
+                .font(.chein(.body, weight: .medium))
+                .foregroundStyle(CheinColor.textPrimary)
+            #if os(iOS)
+                .keyboardType(.numberPad)
+            #endif
+                .padding(.horizontal, CheinRadius.s)
+                .frame(minHeight: CheinHit.minimum)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+                .onChange(of: text.wrappedValue) {
+                    let digits = text.wrappedValue.filter(\.isNumber)
+                    commit(min(500, max(0, Int(digits) ?? 0)))
+                }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func wheel(_ title: CheinCopy, unit: CheinCopy, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
+        Picker(title.l02(lang), selection: value) {
+            ForEach(Array(range), id: \.self) { item in
+                Text("\(item)\(unit.l02(lang))")
+                    .font(.chein(.title3))
+                    .tag(item)
+            }
+        }
+        #if os(iOS)
+        .pickerStyle(.wheel)
+        #endif
+        .labelsHidden()
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(Text(title.l02(lang)))
+    }
+
+    private func categoryName(_ name: String) -> String {
+        lang == .en ? (categoryEnglish[name] ?? name) : name
     }
 
     private func commitDate() {
         let value = String(format: "%04d-%02d-%02d", year, month, day)
         if picking == "start" { draft.start = value } else { draft.end = value }
+        picks += 1
         picking = nil
     }
 
@@ -911,51 +1329,6 @@ struct L02FilterSheet: View {
             month = parts[1]
             day = parts[2]
         }
-    }
-
-    private func priceField(_ title: CheinCopy, access: CheinCopy, text: Binding<String>, commit: @escaping (Int) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Text(title.l02(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
-                .l02Wrap()
-            TextField(title.l02(lang), text: text)
-                .accessibilityLabel(Text(access.l02(lang)))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                .onSubmit {
-                    let digits = text.wrappedValue.filter(\.isNumber)
-                    commit(min(500, Int(digits) ?? 0))
-                }
-        }
-    }
-
-    private func wheel(_ title: String, value: Int, range: ClosedRange<Int>, set: @escaping (Int) -> Void) -> some View {
-        VStack(spacing: CheinSpace.cardGap) {
-            Text(title)
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textTertiary)
-            Button { if value < range.upperBound { set(value + 1) } } label: {
-                Image(systemName: "chevron.up")
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            }
-            .buttonStyle(L02SearchPressStyle())
-            .foregroundStyle(CheinColor.textPrimary)
-            Text("\(value)")
-                .font(.chein(.title3, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinHit.minimum)
-            Button { if value > range.lowerBound { set(value - 1) } } label: {
-                Image(systemName: "chevron.down")
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            }
-            .buttonStyle(L02SearchPressStyle())
-            .foregroundStyle(CheinColor.textPrimary)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

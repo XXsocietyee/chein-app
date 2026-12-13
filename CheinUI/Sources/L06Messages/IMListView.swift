@@ -1,51 +1,33 @@
 import SwiftUI
 import CheinDesign
 
-private struct L06InviteCard: Identifiable {
-    let id: String
-    let from: CheinCopy
-    let topic: CheinCopy
-    let topicID: String
-    let message: CheinCopy?
-    let date: CheinCopy
-    var status: CheinCopy
-    let incoming: Bool
-    var pending: Bool
-    let time: CheinCopy
-}
-
-private struct L06ConvRow: Identifiable {
-    let id: String
-    let title: CheinCopy
-    let preview: CheinCopy
-    let time: CheinCopy
-    var unread: Int
-    var muted: Bool
-    let official: Bool
-    let person: String
-    let symbol: String?
-    var gone = false
-}
-
+/// 消息 — ONE continuous list (owner decision 12-12, proto/pages/channel/zz-messages.js):
+/// DMs (incl. 城瘾小助手 / 城瘾官方), system notices, interactions, invitations received and everything you sent
+/// with its delivery state, newest first. No tabs, no segmented control, no filter chips.
+/// Swipe a row left for actions; long-press for the full action list.
+/// The `outbox` catalog state is the same list, scrolled to and outlining the rows you sent.
 @MainActor
 struct IMListView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: String
     @State private var phase: String
-    @State private var tab: Int
-    @State private var convs: [L06ConvRow]
-    @State private var invites: [L06InviteCard]
-    @State private var sheetInvite: String?
+    @State private var items: [L06IMListItem]
+    @State private var gone: Set<String> = []
+    @State private var query = ""
+    @State private var openKey: String?
+    @State private var inviteKey: String?
+    @State private var sentKey: String?
+    @State private var appeared = false
     @State private var refreshing = false
+    @State private var spotlight = false
 
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
-        _tab = State(initialValue: state == "outbox" ? 1 : 0)
-        let made = Self.seed()
-        _convs = State(initialValue: made.convs)
-        _invites = State(initialValue: made.invites)
+        _items = State(initialValue: L06IMListSeed.items())
+        _spotlight = State(initialValue: state == "outbox")
     }
 
     var body: some View {
@@ -59,345 +41,600 @@ struct IMListView: View {
                 }
             }
         }) {
-            if phase == "signed-out" {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    Image(systemName: "lock")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    L06Status(title: CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
-                        session.go(CheinLink.to("login"))
-                    }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    tabs
-                    if phase == "loading" {
-                        L06Skeleton()
-                    } else if phase == "error" {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                            Image(systemName: "exclamationmark.triangle")
-                                .font(.chein(.title2))
-                                .foregroundStyle(CheinColor.textSecondary)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            L06Status(title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: CheinCopy(zh: "消息加载失败，请重试", en: "Couldn’t load messages. Please try again."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
-                                phase = "normal"
-                            }
-                        }
-                    } else if tab == 0 {
-                        inbox
-                    } else {
-                        outbox
-                    }
-                }
-            }
+            content
         }
-        .overlay {
-            if let id = sheetInvite {
-                L06SheetSurface(title: CheinCopy(zh: "合作邀请", en: "Collaboration invite"), onClose: { sheetInvite = nil }) {
-                    inviteSheet(id)
-                }
-            }
-        }
+        .overlay { sheets }
         .accessibilityHint(Text(CheinCopy(zh: "频道与消息", en: "Channels and messages").text(lang)))
     }
 
-    private var inboxCount: Int {
-        convs.filter { !$0.gone && !$0.muted }.reduce(0) { $0 + $1.unread }
-    }
+    // MARK: states
 
-    private var tabs: some View {
-        HStack(spacing: CheinRadius.xs) {
-            CheinChip(CheinCopy(zh: inboxCount > 0 ? "收件箱 \(inboxCount)" : "收件箱", en: inboxCount > 0 ? "Inbox \(inboxCount)" : "Inbox").text(lang), isOn: tab == 0) {
-                tab = 0
-                session.bump(.selection)
+    @ViewBuilder
+    private var content: some View {
+        switch phase {
+        case "signed-out":
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                stateIcon("lock")
+                L06Status(title: CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                    session.go(CheinLink.to("login"))
+                }
+                Spacer(minLength: 0)
             }
-            CheinChip(CheinCopy(zh: "发件箱", en: "Outbox").text(lang), isOn: tab == 1) {
-                tab = 1
-                session.bump(.selection)
+        case "loading":
+            VStack(alignment: .leading, spacing: 0) {
+                L06Skeleton(rows: 7)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .transition(.opacity)
+        case "error":
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                stateIcon("exclamationmark.triangle")
+                L06Status(title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: CheinCopy(zh: "消息加载失败，请重试", en: "Couldn’t load messages. Please try again."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                    reload()
+                }
+                Spacer(minLength: 0)
+            }
+        default:
+            list
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
-    private var inbox: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                if phase == "empty" {
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Image(systemName: "bubble.left")
-                            .font(.chein(.title2))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        L06Status(title: CheinCopy(zh: "还没有消息", en: "No messages yet"), actionTitle: CheinCopy(zh: "去发现找人", en: "Find people in Discover")) {
-                            session.go(CheinLink.to("clubs"))
+    private func stateIcon(_ name: String) -> some View {
+        return Image(systemName: name)
+            .font(.chein(.title2))
+            .foregroundStyle(CheinColor.textSecondary)
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var visible: [L06IMListItem] {
+        if phase == "empty" { return [] }
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return items
+            .filter { !gone.contains($0.id) && $0.matches(needle) }
+            .sorted { $0.at > $1.at }
+    }
+
+    private var hasAny: Bool {
+        if phase == "empty" { return false }
+        return items.contains { !gone.contains($0.id) }
+    }
+
+    private var list: some View {
+        let rows = visible
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    banners
+                    L06Search(prompt: CheinCopy(zh: "搜索消息、通知和联系人", en: "Search messages, notifications and people"), text: $query)
+                        .padding(.bottom, CheinRadius.xs)
+                        .accessibilityLabel(Text(CheinCopy(zh: "搜索消息", en: "Search messages").text(lang)))
+                    if !hasAny {
+                        empty
+                    } else if rows.isEmpty {
+                        noMatch
+                    } else {
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
+                            row(item, index: index)
+                                .id(item.id)
                         }
+                        L06Label(CheinCopy(zh: "左滑一行可标已读、免打扰或删除，长按查看更多操作", en: "Swipe a row left to mark read, mute or delete. Long-press for more."), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.vertical, CheinSpace.side)
                     }
-                } else {
-                    if phase == "refresh-error" {
-                        L06Banner(text: CheinCopy(zh: "没刷新成功，显示的是之前的消息", en: "Refresh failed. Showing earlier messages"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), action: refresh)
-                    }
-                    if phase == "offline" {
-                        L06Banner(text: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
-                    }
-                    if refreshing {
-                        L06Banner(text: CheinCopy(zh: "正在刷新消息", en: "Refreshing messages"))
-                    }
-                    ForEach(invites.filter(\.incoming)) { card in
-                        inviteRow(card)
-                    }
-                    ForEach(convs.filter { !$0.gone }) { row in
-                        convRow(row)
-                    }
-                    L06Label(CheinCopy(zh: "左滑会话可标已读、免打扰或删除", en: "Swipe a chat left to mark read, mute, or delete"), style: .footnote, color: CheinColor.textTertiary)
-                        .frame(maxWidth: .infinity)
-                        .padding(CheinSpace.side)
                 }
+                .padding(.bottom, CheinSpace.sectionTop)
             }
-            .padding(.bottom, CheinSpace.sectionTop)
-        }
-    }
-
-    private var outbox: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                if phase == "empty" {
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        Image(systemName: "tray")
-                            .font(.chein(.title2))
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        L06Status(title: CheinCopy(zh: "还没有发出的邀请", en: "No invites sent yet"))
-                    }
-                } else {
-                    ForEach(invites.filter { !$0.incoming }) { card in
-                        inviteRow(card)
+            .scrollDismissesKeyboard(.immediately)
+            .refreshable { await pullRefresh() }
+            .onAppear {
+                Task { @MainActor in
+                    appeared = true
+                    guard state == "outbox" else { return }
+                    try? await Task.sleep(for: .milliseconds(420))
+                    if let first = visible.first(where: { $0.isSent }) {
+                        withAnimation(CheinMotion.push) { proxy.scrollTo(first.id, anchor: .top) }
                     }
                 }
             }
-            .padding(.bottom, CheinSpace.sectionTop)
         }
     }
 
-    private func inviteRow(_ card: L06InviteCard) -> some View {
-        Button {
-            sheetInvite = card.id
-            session.bump(.light)
-        } label: {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                ZStack {
-                    Circle().fill(CheinColor.secondaryFill)
-                    Image(systemName: "person.2")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                }
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                        L06Label(card.from, weight: .semibold)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        L06Label(card.status, style: .caption, weight: .semibold, color: statusColor(card.status))
-                        L06Label(card.time, style: .caption, color: CheinColor.textTertiary)
-                    }
-                    L06Label(CheinCopy(zh: card.incoming ? "邀请你合作 · \(card.topic.zh)" : "你发出的邀请 · \(card.topic.zh)", en: card.incoming ? "invited you to collaborate · \(card.topic.en)" : "Invitations you sent · \(card.topic.en)"), style: .footnote, color: CheinColor.textTertiary)
-                }
+    @ViewBuilder
+    private var banners: some View {
+        if phase == "offline" {
+            L06Banner(text: CheinCopy(zh: "网络未连接，显示的是缓存内容", en: "No connection; showing cached content"))
+                .padding(.bottom, CheinRadius.xs)
+                .transition(.opacity)
+        }
+        if phase == "refresh-error" && !refreshing {
+            L06Banner(text: CheinCopy(zh: "没刷新成功，显示的是之前的消息", en: "Refresh failed. Showing earlier messages"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                retryRefresh()
+            }
+            .padding(.bottom, CheinRadius.xs)
+            .transition(.opacity)
+        }
+        if refreshing {
+            HStack(spacing: CheinRadius.s) {
+                ProgressView()
+                    .tint(CheinColor.textSecondary)
+                L06Label(CheinCopy(zh: "正在刷新消息", en: "Refreshing messages"), style: .footnote, color: CheinColor.textSecondary)
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.xs)
-            .frame(minHeight: CheinSpace.rowHeight)
-            .contentShape(Rectangle())
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinRadius.xs)
+            .transition(.opacity)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(CheinCopy(zh: "合作邀请：\(card.from.zh)，\(card.status.zh)", en: "Collaboration invite: \(card.from.en), \(card.status.en)").text(lang)))
     }
 
-    private func convRow(_ row: L06ConvRow) -> some View {
-        L06SwipeRow(buttons: swipe(row), onFullSwipe: { hide(row.id) }) {
-            Button {
-                session.go(CheinLink.to("im-chat"), context: ["peer": row.person])
-            } label: {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    if let symbol = row.symbol {
-                        ZStack {
-                            Circle().fill(CheinColor.surface)
-                            Image(systemName: symbol)
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    } else {
-                        L06Avatar(id: row.person)
-                    }
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                            L06Label(row.title, weight: .semibold)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if row.official {
-                                L06Label(CheinCopy(zh: "官方", en: "Official"), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
-                            }
-                            if row.muted {
-                                Image(systemName: "bell.slash")
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                                    .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)))
-                            }
-                            L06Label(row.time, style: .caption, color: CheinColor.textTertiary)
-                        }
-                        HStack(alignment: .center, spacing: CheinRadius.xs) {
-                            L06Label(row.preview, style: .footnote, color: CheinColor.textTertiary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if row.unread > 0 {
-                                Text("\(row.unread)")
-                                    .font(.chein(.caption, weight: .bold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .padding(.horizontal, CheinRadius.xs)
-                                    .frame(minWidth: CheinRadius.m, minHeight: CheinRadius.m)
-                                    .background(row.muted ? CheinColor.secondaryFill : CheinColor.accent, in: Capsule())
-                                    .accessibilityLabel(Text(CheinCopy(zh: "未读", en: "Unread").text(lang)))
-                            }
-                        }
-                    }
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            stateIcon("bubble.left.and.bubble.right")
+            L06Status(title: CheinCopy(zh: "还没有消息", en: "No messages yet"), detail: CheinCopy(zh: "私信、通知、互动和你发出的邀请都会出现在这里", en: "Direct messages, notifications, activity and invites you send all show up here"))
+        }
+        .padding(.top, CheinSpace.cardGap)
+        .transition(.opacity)
+    }
+
+    private var noMatch: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            L06Label(CheinCopy(zh: "没有找到相关消息", en: "No matching messages found"), style: .subhead, weight: .bold)
+            L06Label(CheinCopy(zh: "换个关键词试试", en: "Try another keyword"), style: .footnote, color: CheinColor.textSecondary)
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.s)
+    }
+
+    // MARK: rows
+
+    private func row(_ item: L06IMListItem, index: Int) -> some View {
+        let key = item.id
+        let shown = appeared || reduceMotion
+        let delay = Double(min(index, 8)) * 0.028
+        return L06IMListRow(
+            item: item,
+            actions: swipes(item),
+            isOpen: openKey == key,
+            highlighted: spotlight && item.isSent,
+            onOpenChange: { open in
+                if open {
+                    openKey = key
+                } else if openKey == key {
+                    openKey = nil
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinRadius.xs)
-                .frame(minHeight: CheinSpace.rowHeight)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-                .contentShape(Rectangle())
+            },
+            onTap: {
+                openKey = nil
+                open(key)
+            },
+            onHold: {
+                openKey = nil
+                hold(key)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(CheinCopy(zh: "打开\(row.title.zh)的会话", en: "Open \(row.title.en)’s chat").text(lang)))
-        }
+        )
         .padding(.horizontal, CheinRadius.xs)
+        .opacity(shown ? 1 : 0)
+        .offset(y: shown ? 0 : CheinRadius.xs)
+        .animation(reduceMotion ? nil : CheinMotion.push.delay(delay), value: appeared)
+        .transition(.asymmetric(insertion: .opacity, removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .top))))
     }
 
-    private func swipe(_ row: L06ConvRow) -> [L06SwipeButton] {
-        [
-            L06SwipeButton(title: CheinCopy(zh: "标已读", en: "Mark read"), tint: CheinColor.accent, systemImage: "checkmark", label: CheinCopy(zh: "标记会话为已读", en: "Mark conversation as read")) { markRead(row.id) },
-            L06SwipeButton(title: CheinCopy(zh: row.muted ? "恢复提醒" : "免打扰", en: row.muted ? "Restore reminders" : "Do not disturb"), tint: CheinColor.secondaryFill, systemImage: row.muted ? "bell" : "bell.slash", label: CheinCopy(zh: row.muted ? "恢复会话提醒" : "开启会话免打扰", en: row.muted ? "Restore chat alerts" : "Mute this chat")) { toggleMute(row.id) },
-            L06SwipeButton(title: CheinCopy(zh: "删除", en: "Delete"), tint: CheinColor.destructive, systemImage: "trash", label: CheinCopy(zh: "删除会话", en: "Delete conversation")) { hide(row.id) }
-        ]
+    private func swipes(_ item: L06IMListItem) -> [L06IMListSwipe] {
+        let key = item.id
+        let read = L06IMListSwipe(id: "read", title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", tint: CheinColor.accent) {
+            markRead(key)
+        }
+        let delete = L06IMListSwipe(id: "delete", title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash", tint: CheinColor.destructive) {
+            remove(key, confirm: item.kind == .conv)
+        }
+        switch item.kind {
+        case .conv:
+            let mute = L06IMListSwipe(id: "mute", title: item.muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb"), symbol: item.muted ? "bell" : "bell.slash", tint: CheinColor.secondaryFill) {
+                toggleMute(key)
+            }
+            return [read, mute, delete]
+        case .note:
+            return [read, delete]
+        case .invite:
+            if item.invite?.tone == .wait {
+                let decline = L06IMListSwipe(id: "decline", title: CheinCopy(zh: "拒绝", en: "Decline"), symbol: "xmark", tint: CheinColor.secondaryFill) {
+                    answer(key, ok: false)
+                }
+                let accept = L06IMListSwipe(id: "accept", title: CheinCopy(zh: "接受", en: "Accept"), symbol: "checkmark", tint: CheinColor.accent) {
+                    answer(key, ok: true)
+                }
+                return [decline, accept]
+            }
+            return [delete]
+        case .outvite:
+            return [delete]
+        case .sent:
+            var list: [L06IMListSwipe] = []
+            if item.delivery == .pending {
+                list.append(L06IMListSwipe(id: "recall", title: CheinCopy(zh: "撤回", en: "Withdraw"), symbol: "arrow.uturn.backward", tint: CheinColor.secondaryFill) {
+                    recall(key)
+                })
+            }
+            if item.delivery == .failed {
+                list.append(L06IMListSwipe(id: "resend", title: CheinCopy(zh: "重发", en: "Resend"), symbol: "arrow.clockwise", tint: CheinColor.accent) {
+                    resend(key)
+                })
+            }
+            list.append(delete)
+            return list
+        }
     }
 
-    private func statusColor(_ status: CheinCopy) -> Color {
-        switch status.zh {
-        case "待确认": CheinColor.warning
-        case "已接受": CheinColor.success
-        case "已拒绝": CheinColor.destructive
-        default: CheinColor.textSecondary
+    // MARK: tap
+
+    private func open(_ key: String) {
+        spotlight = false
+        guard let item = items.first(where: { $0.id == key }) else { return }
+        switch item.kind {
+        case .conv:
+            setUnread(key, 0)
+            session.go(CheinLink.to("im-chat"), context: ["peer": item.person])
+        case .note:
+            setUnread(key, 0)
+            if let route = item.route {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(80))
+                    go(route)
+                }
+            }
+        case .invite, .outvite:
+            session.bump(.light)
+            withAnimation(CheinMotion.sheet) { inviteKey = key }
+        case .sent:
+            if item.delivery == .failed {
+                failedMenu(item)
+            } else if item.sheet != nil {
+                session.bump(.light)
+                withAnimation(CheinMotion.sheet) { sentKey = key }
+            } else if let route = item.route {
+                go(route)
+            }
+        }
+    }
+
+    private func go(_ route: L06IMListRoute) {
+        session.go(CheinLink.to(route.page), state: route.state, context: route.context)
+    }
+
+    private func failedMenu(_ item: L06IMListItem) {
+        let key = item.id
+        let person = item.person
+        session.showMenu(CheinCopy(zh: "这条消息没有发送成功", en: "This message wasn't sent"), items: [
+            L06MenuItem("重新发送", "Resend") { resend(key) },
+            L06MenuItem("打开会话", "Open conversation") {
+                session.go(CheinLink.to("im-chat"), context: ["peer": person])
+            },
+            L06MenuItem("删除", "Delete", destructive: true) { collapse(key) }
+        ])
+    }
+
+    // MARK: long-press
+
+    private func hold(_ key: String) {
+        spotlight = false
+        guard let item = items.first(where: { $0.id == key }) else { return }
+        var list: [L06MenuItem] = []
+        switch item.kind {
+        case .conv:
+            list = [
+                L06MenuItem("打开会话", "Open conversation") { open(key) },
+                L06MenuItem("标为已读", "Mark as read") { markRead(key) },
+                L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Restore reminders" : "Do not disturb") { toggleMute(key) },
+                L06MenuItem("删除会话", "Delete conversation", destructive: true) { remove(key, confirm: true) }
+            ]
+        case .note:
+            list = [
+                L06MenuItem("查看", "View") { open(key) },
+                L06MenuItem("标为已读", "Mark as read") { markRead(key) }
+            ]
+            if item.interaction {
+                let person = item.person
+                list.append(L06MenuItem("查看主页", "View profile") {
+                    session.go(CheinLink.to("friend-profile"), context: ["person": person])
+                })
+            }
+            list.append(L06MenuItem("删除", "Delete", destructive: true) { remove(key, confirm: true) })
+        case .invite:
+            if item.invite?.tone == .wait {
+                list = [
+                    L06MenuItem("查看邀请", "View invite") { open(key) },
+                    L06MenuItem("接受合作", "Accept collaboration") { answer(key, ok: true) },
+                    L06MenuItem("拒绝", "Decline", destructive: true) { answer(key, ok: false) }
+                ]
+            } else {
+                list = [
+                    L06MenuItem("查看邀请", "View invite") { open(key) },
+                    L06MenuItem("删除", "Delete", destructive: true) { remove(key, confirm: true) }
+                ]
+            }
+        case .outvite:
+            list = [
+                L06MenuItem("查看邀请", "View invite") { open(key) },
+                L06MenuItem("删除记录", "Delete record", destructive: true) { remove(key, confirm: true) }
+            ]
+        case .sent:
+            list = [L06MenuItem("查看", "View") { open(key) }]
+            if item.delivery == .pending {
+                list.append(L06MenuItem("撤回邀请", "Withdraw invite") { recall(key) })
+            }
+            if item.delivery == .failed {
+                list.append(L06MenuItem("重新发送", "Resend") { resend(key) })
+            }
+            list.append(L06MenuItem("删除记录", "Delete record", destructive: true) { remove(key, confirm: true) })
+        }
+        session.showMenu(item.title, items: list)
+    }
+
+    // MARK: actions
+
+    private func setUnread(_ key: String, _ value: Int) {
+        guard let index = items.firstIndex(where: { $0.id == key }) else { return }
+        withAnimation(CheinMotion.glass) { items[index].unread = value }
+    }
+
+    private func markRead(_ key: String) {
+        setUnread(key, 0)
+        session.toast("已标为已读", "Marked as read", haptic: .selection)
+    }
+
+    private func toggleMute(_ key: String) {
+        guard let index = items.firstIndex(where: { $0.id == key }), items[index].kind == .conv else { return }
+        withAnimation(CheinMotion.glass) { items[index].muted.toggle() }
+        let muted = items[index].muted
+        session.toast(muted ? "已开启免打扰" : "已关闭免打扰", muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
+    }
+
+    private func readAll() {
+        withAnimation(CheinMotion.glass) {
+            for index in items.indices where items[index].kind == .conv || items[index].kind == .note {
+                items[index].unread = 0
+            }
+        }
+        session.toast("已全部标为已读", "All marked as read")
+    }
+
+    /// A conversation asks first (prototype msgxDel); long-press 删除 always asks (handoff/OPEN.md).
+    private func remove(_ key: String, confirm: Bool) {
+        guard let item = items.first(where: { $0.id == key }) else { return }
+        guard confirm else {
+            collapse(key)
+            return
+        }
+        if item.kind == .conv {
+            session.ask(CheinCopy(zh: "删除这个会话？", en: "Delete this conversation?"), message: CheinCopy(zh: "删除后聊天记录将从你的设备上清除，无法恢复。", en: "Chat history will be removed from your device and can't be recovered."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                collapse(key)
+            }
+        } else {
+            session.ask(CheinCopy(zh: "删除这条记录？", en: "Delete this item?"), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                collapse(key)
+            }
+        }
+    }
+
+    /// The row collapses (`.msgx-item.out`), then 已删除 with 4 s of undo.
+    private func collapse(_ key: String) {
+        if openKey == key { openKey = nil }
+        withAnimation(CheinMotion.swipeBackFinish) { _ = gone.insert(key) }
+        session.offerUndo(CheinCopy(zh: "已删除", en: "Deleted")) {
+            withAnimation(CheinMotion.push) { _ = gone.remove(key) }
+        }
+    }
+
+    private func answer(_ key: String, ok: Bool) {
+        guard let index = items.firstIndex(where: { $0.id == key }), items[index].kind == .invite, items[index].invite != nil else { return }
+        withAnimation(CheinMotion.glass) {
+            items[index].invite?.status = ok ? CheinCopy(zh: "已接受", en: "Accepted") : CheinCopy(zh: "已拒绝", en: "Declined")
+            items[index].invite?.tone = ok ? .ok : .no
+            items[index].unread = 0
+        }
+        session.toast(ok ? "已接受合作，主办方会收到通知" : "已拒绝邀请", ok ? "Partnership accepted; the host will be notified" : "Invite declined", haptic: ok ? .success : .warning)
+        withAnimation(CheinMotion.sheet) { inviteKey = nil }
+    }
+
+    private func recall(_ key: String) {
+        guard let index = items.firstIndex(where: { $0.id == key }), items[index].kind == .sent else { return }
+        withAnimation(CheinMotion.glass) { items[index].delivery = .recalled }
+        session.toast("已撤回邀请", "Invite withdrawn")
+        withAnimation(CheinMotion.sheet) { sentKey = nil }
+    }
+
+    /// 发送中 → (0.9 s) 已送达; the row jumps to the top because it is now the newest.
+    private func resend(_ key: String) {
+        guard let index = items.firstIndex(where: { $0.id == key }), items[index].kind == .sent else { return }
+        withAnimation(CheinMotion.push) {
+            items[index].delivery = .sending
+            items[index].at = L06IMListClock.now()
+        }
+        session.bump(.light)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            guard let again = items.firstIndex(where: { $0.id == key }) else { return }
+            withAnimation(CheinMotion.glass) { items[again].delivery = .delivered }
+            session.toast("已发送", "Sent")
         }
     }
 
     private func more() {
         session.showMenu(nil, items: [
-            L06MenuItem("全部标为已读", "Mark all as read") {
-                for index in convs.indices { convs[index].unread = 0 }
-                session.toast("已全部标为已读", "All marked as read")
-            },
-            L06MenuItem("刷新", "Refresh") { refresh() },
-            L06MenuItem("消息通知设置", "Message notification settings") { session.go(CheinLink.to("settings")) },
+            L06MenuItem("全部标为已读", "Mark all as read") { readAll() },
+            L06MenuItem("消息通知设置", "Message notification settings") { session.go(CheinLink.to("notify-settings")) },
+            L06MenuItem("私信与帖文隐私", "DM and post privacy") { session.go(CheinLink.to("social-privacy")) },
+            L06MenuItem("黑名单", "Blocked") { session.go(CheinLink.to("blocked-users")) },
             L06MenuItem("我的举报", "My reports") { session.go(CheinLink.to("report-list")) }
         ])
     }
 
-    private func refresh() {
-        if phase == "signed-out" || phase == "loading" || phase == "error" || phase == "empty" {
-            phase = "normal"
+    private func pullRefresh() async {
+        try? await Task.sleep(for: .milliseconds(900))
+        if phase == "offline" {
+            session.toast("网络未连接，显示的是缓存内容", "No connection; showing cached content", haptic: .warning)
             return
         }
-        if phase == "refresh-error" || phase == "offline" { phase = "normal" }
-        refreshing = true
+        if phase == "refresh-error" {
+            withAnimation(CheinMotion.push) { phase = "normal" }
+        }
+        session.toast("已是最新", "Up to date")
+    }
+
+    private func retryRefresh() {
+        withAnimation(CheinMotion.push) { refreshing = true }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            refreshing = false
+            withAnimation(CheinMotion.push) {
+                refreshing = false
+                phase = "normal"
+            }
             session.toast("已是最新", "Up to date")
         }
     }
 
-    private func markRead(_ id: String) {
-        guard let index = convs.firstIndex(where: { $0.id == id }) else { return }
-        convs[index].unread = 0
-        session.toast("已标为已读", "Marked as read", haptic: .selection)
-    }
-
-    private func toggleMute(_ id: String) {
-        guard let index = convs.firstIndex(where: { $0.id == id }) else { return }
-        convs[index].muted.toggle()
-        session.toast(convs[index].muted ? "已开启免打扰" : "已关闭免打扰", convs[index].muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
-    }
-
-    private func hide(_ id: String) {
-        guard let index = convs.firstIndex(where: { $0.id == id }) else { return }
-        convs[index].gone = true
-        session.offerUndo(CheinCopy(zh: "已删除", en: "Deleted")) {
-            if let index = convs.firstIndex(where: { $0.id == id }) { convs[index].gone = false }
+    private func reload() {
+        withAnimation(CheinMotion.push) { phase = "loading" }
+        appeared = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(CheinMotion.push) { phase = "normal" }
         }
     }
 
-    private func answer(_ id: String, ok: Bool) {
-        guard let index = invites.firstIndex(where: { $0.id == id }), invites[index].incoming else { return }
-        invites[index].pending = false
-        invites[index].status = ok ? CheinCopy(zh: "已接受", en: "Accepted") : CheinCopy(zh: "已拒绝", en: "Declined")
-        session.toast(ok ? "已接受合作，主办方会收到通知" : "已拒绝邀请", ok ? "Partnership accepted; the host will be notified" : "Invite declined")
-        sheetInvite = nil
-    }
+    // MARK: sheets
 
     @ViewBuilder
-    private func inviteSheet(_ id: String) -> some View {
-        if let card = invites.first(where: { $0.id == id }) {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack(spacing: CheinRadius.xs) {
-                    L06Label(card.status, style: .caption, weight: .semibold, color: statusColor(card.status))
-                    L06Label(CheinCopy(zh: card.incoming ? "来自 \(card.from.zh)" : "发给 \(card.from.zh)", en: card.incoming ? "From \(card.from.en)" : "Send to \(card.from.en)"), style: .footnote, color: CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+    private var sheets: some View {
+        if let key = inviteKey, let item = items.first(where: { $0.id == key }), let invite = item.invite {
+            L06SheetSurface(title: CheinCopy(zh: "合作邀请", en: "Collaboration invite"), onClose: { inviteKey = nil }) {
+                inviteSheet(item, invite: invite)
+            }
+            .transition(.opacity)
+        } else if let key = sentKey, let item = items.first(where: { $0.id == key }), let sheet = item.sheet {
+            L06SheetSurface(title: sheet.title, onClose: { sentKey = nil }) {
+                sentSheet(item, sheet: sheet)
+            }
+            .transition(.opacity)
+        }
+    }
+
+    /// The invite sheet from im-list.js, reused by the consolidated list.
+    private func inviteSheet(_ item: L06IMListItem, invite: L06IMListInvite) -> some View {
+        let key = item.id
+        let incoming = item.kind == .invite
+        let pending = incoming && invite.tone == .wait
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: CheinRadius.xs) {
+                Text(invite.status.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(invite.tone.ink)
+                    .padding(.horizontal, CheinRadius.xs * 0.75)
+                    .padding(.vertical, 2)
+                    .background(invite.tone.fill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
+                    .fixedSize()
+                L06Label(CheinCopy(zh: incoming ? "来自 \(item.title.zh)" : "发给 \(item.title.zh)", en: incoming ? "From \(item.title.en)" : "Sent to \(item.title.en)"), style: .footnote, color: CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button {
+                inviteKey = nil
+                session.go(CheinLink.to("topic-detail"), context: ["topic": invite.topicID], zoom: true)
+            } label: {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Spacer(minLength: 0)
+                    L06Label(CheinCopy(zh: "\(invite.date.zh) 起", en: "From \(invite.date.en)"), style: .footnote, color: CheinColor.textSecondary)
+                    L06Label(invite.topic, style: .title3, weight: .bold)
                 }
-                Button {
-                    sheetInvite = nil
-                    session.go(CheinLink.to("topic-detail"), context: ["topic": card.topicID], zoom: true)
-                } label: {
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L06Label(CheinCopy(zh: "\(card.date.zh) 起", en: "From \(card.date.en)"), style: .footnote, color: CheinColor.textSecondary)
-                        L06Label(card.topic, style: .title3, weight: .bold)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .padding(CheinSpace.side)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                }
-                .buttonStyle(L06PressStyle())
-                .accessibilityLabel(Text(CheinCopy(zh: "查看主题 \(card.topic.zh)", en: "View theme \(card.topic.en)").text(lang)))
-                if let message = card.message {
-                    L06Label(message, style: .body, color: CheinColor.textSecondary)
+                .padding(CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.4, alignment: .bottomLeading)
+                .background(item.faceTint, in: CheinRadius.continuous(CheinRadius.card))
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "arrow.up.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textSecondary)
                         .padding(CheinSpace.side)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                } else {
-                    L06Label(CheinCopy(zh: "分成 7:3 · 承接第 3 站 · 有效期 48 小时", en: "Split 7:3 · Continues from stop 3 · Valid for 48 hours"), style: .footnote, color: CheinColor.textTertiary)
                 }
-                if card.incoming && card.pending {
-                    HStack(spacing: CheinRadius.s) {
-                        CheinButton(CheinCopy(zh: "拒绝", en: "Decline").text(lang), kind: .secondary, haptic: .warning) { answer(id, ok: false) }
-                        CheinButton(CheinCopy(zh: "接受合作", en: "Accept collaboration").text(lang), haptic: .success) { answer(id, ok: true) }
+            }
+            .buttonStyle(L06PressStyle())
+            .accessibilityLabel(Text(CheinCopy(zh: "查看主题 \(invite.topic.zh)", en: "View theme \(invite.topic.en)").text(lang)))
+            if let message = invite.message {
+                L06Label(message, style: .subhead, color: CheinColor.textSecondary)
+                    .padding(CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            } else {
+                L06Label(CheinCopy(zh: "分成 7:3 · 承接第 3 站 · 有效期 48 小时", en: "Split 7:3 · Continues from stop 3 · Valid for 48 hours"), style: .footnote, color: CheinColor.textTertiary)
+            }
+            if pending {
+                HStack(spacing: CheinRadius.s) {
+                    CheinButton(CheinCopy(zh: "拒绝", en: "Decline").text(lang), kind: .secondary, haptic: .warning) {
+                        answer(key, ok: false)
                     }
-                } else {
-                    CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary) { sheetInvite = nil }
+                    CheinButton(CheinCopy(zh: "接受合作", en: "Accept collaboration").text(lang), haptic: .success) {
+                        answer(key, ok: true)
+                    }
+                }
+            } else {
+                CheinButton(CheinCopy(zh: "关闭", en: "Close").text(lang), kind: .secondary, haptic: .selection) {
+                    withAnimation(CheinMotion.sheet) { inviteKey = nil }
                 }
             }
         }
     }
 
-    private static func seed() -> (convs: [L06ConvRow], invites: [L06InviteCard]) {
-        let invites = [
-            L06InviteCard(id: "iv1", from: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), topic: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"), topicID: "t1", message: CheinCopy(zh: "想邀请你作为第 3 站的 NPC，一起把这条线跑起来。", en: "I'd like you to be the NPC for stop 3 so we can get this route running together."), date: CheinCopy(zh: "12月20日", en: "Dec 20"), status: CheinCopy(zh: "待确认", en: "Pending"), incoming: true, pending: true, time: CheinCopy(zh: "今天", en: "Today")),
-            L06InviteCard(id: "iv2", from: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), topic: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), topicID: "t2", message: CheinCopy(zh: "一起办一场胶片夜拍吧。", en: "Let's hold a film-photo night shoot together."), date: CheinCopy(zh: "12月27日", en: "Dec 27"), status: CheinCopy(zh: "已接受", en: "Accepted"), incoming: false, pending: false, time: CheinCopy(zh: "12月6日", en: "Dec 6")),
-            L06InviteCard(id: "iv3", from: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), topic: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), topicID: "t1", message: nil, date: CheinCopy(zh: "12月2日", en: "Dec 2"), status: CheinCopy(zh: "已拒绝", en: "Declined"), incoming: false, pending: false, time: CheinCopy(zh: "11月30日", en: "Nov 30"))
-        ]
-        let convs = [
-            L06ConvRow(id: "sys", title: CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), preview: CheinCopy(zh: "[系统卡片] 报名成功", en: "[System card] You're in"), time: CheinCopy(zh: "10:02", en: "10:02"), unread: 2, muted: false, official: false, person: "sys", symbol: "bell"),
-            L06ConvRow(id: "you", title: L06People.name("you"), preview: CheinCopy(zh: "[位置] 四行仓库", en: "[Location] Four Banks Warehouse"), time: CheinCopy(zh: "21:04", en: "21:04"), unread: 2, muted: false, official: false, person: "you", symbol: nil),
-            L06ConvRow(id: "lin", title: L06People.name("lin"), preview: CheinCopy(zh: "这个角度绝了", en: "This angle is perfect"), time: CheinCopy(zh: "昨天", en: "Yesterday"), unread: 0, muted: false, official: false, person: "lin", symbol: nil),
-            L06ConvRow(id: "hubdm", title: CheinCopy(zh: "城瘾官方", en: "Chein Official"), preview: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Monday"), unread: 1, muted: false, official: true, person: "hub", symbol: nil),
-            L06ConvRow(id: "bei", title: L06People.name("bei"), preview: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "12月8日", en: "Dec 8"), unread: 4, muted: true, official: false, person: "bei", symbol: nil)
-        ]
-        return (convs, invites)
+    /// The action sheet a pending / withdrawn sent invite opens (title + message + 再提醒一次 / 撤回邀请 or 删除记录).
+    private func sentSheet(_ item: L06IMListItem, sheet: L06IMListSentSheet) -> some View {
+        let key = item.id
+        let pending = item.delivery == .pending
+        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            if pending {
+                L06Label(sheet.message, style: .subhead, color: CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                CheinButton(CheinCopy(zh: "再提醒一次", en: "Remind again").text(lang), haptic: .success) {
+                    withAnimation(CheinMotion.sheet) { sentKey = nil }
+                    session.toast("已再次提醒", "Reminder sent again")
+                }
+                destructivePill(CheinCopy(zh: "撤回邀请", en: "Withdraw invite")) {
+                    recall(key)
+                }
+            } else {
+                destructivePill(CheinCopy(zh: "删除记录", en: "Delete record")) {
+                    withAnimation(CheinMotion.sheet) { sentKey = nil }
+                    collapse(key)
+                }
+            }
+            CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) {
+                withAnimation(CheinMotion.sheet) { sentKey = nil }
+            }
+        }
+    }
+
+    private func destructivePill(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
+        return Button(action: action) {
+            L06Label(title, style: .body, weight: .semibold, color: CheinColor.destructive, alignment: .center)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.surface, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(L06PressStyle())
+        .accessibilityLabel(Text(title.text(lang)))
+    }
+}
+
+private extension L06IMListItem {
+    /// Tint for the invite sheet's topic card: the club avatar colour.
+    var faceTint: Color {
+        switch face {
+        case .letter(_, let tint): return tint.opacity(0.45)
+        case .symbol(_, let tint): return tint.opacity(0.45)
+        case .person: return CheinColor.surface
+        }
     }
 }

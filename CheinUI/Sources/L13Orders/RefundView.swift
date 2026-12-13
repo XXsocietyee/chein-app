@@ -111,6 +111,7 @@ struct L13RefundView: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
         .scaleEffect(settle)
+        .l13Rise()
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .onChange(of: session.settleTick) { _, _ in

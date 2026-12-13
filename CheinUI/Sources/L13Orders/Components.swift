@@ -319,10 +319,10 @@ struct L13Skeleton: View {
             VStack(spacing: CheinSpace.cardGap) {
                 ForEach(0..<rows, id: \.self) { _ in
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        block(height: 70).frame(width: 112)
+                        block(height: 70, fill: CheinColor.secondaryFill).frame(width: 112)
                         VStack(alignment: .leading, spacing: CheinRadius.s) {
-                            block(height: 16)
-                            block(height: 12).padding(.trailing, 48)
+                            block(height: 16, fill: CheinColor.secondaryFill)
+                            block(height: 12, fill: CheinColor.secondaryFill).padding(.trailing, 48)
                         }
                     }
                     .padding(CheinSpace.side)
@@ -340,11 +340,53 @@ struct L13Skeleton: View {
         }
     }
 
-    private func block(height: CGFloat, radius: CGFloat = CheinRadius.s) -> some View {
+    private func block(height: CGFloat, radius: CGFloat = CheinRadius.s, fill: Color = CheinColor.surface) -> some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(CheinColor.surface)
+            .fill(fill)
             .frame(height: height)
             .frame(maxWidth: .infinity)
+            .l13Shimmer(radius: radius)
+    }
+}
+
+/// `.sk` from `proto.css`: a soft band sweeps across every skeleton block (1.2 s loop) and the blocks
+/// fade in after 0.3 s, so quick loads never flash grey. Reduce Motion keeps the still block.
+struct L13Shimmer: ViewModifier {
+    var radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var sweep = false
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if !reduceMotion {
+                    GeometryReader { proxy in
+                        LinearGradient(
+                            colors: [Color.clear, CheinColor.textPrimary.opacity(0.06), Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: proxy.size.width * 1.5)
+                        .offset(x: sweep ? proxy.size.width : -proxy.size.width * 1.5)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .allowsHitTesting(false)
+                }
+            }
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                withAnimation(CheinMotion.glass.delay(0.3)) { shown = true }
+                guard !reduceMotion else { return }
+                withAnimation(CheinMotion.sheet.speed(0.28).repeatForever(autoreverses: false)) { sweep = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    func l13Shimmer(radius: CGFloat = CheinRadius.s) -> some View {
+        modifier(L13Shimmer(radius: radius))
     }
 }
 
@@ -424,6 +466,9 @@ struct L13QRCode: View {
     }
 }
 
+/// Swipe actions from `proto/pages/core/zz-ix.js` §2: drag right reveals 已读, drag left reveals 置顶 / 静音 / 删除.
+/// Past 62 % of the row the delete button stretches across the row and letting go deletes (the row slides out,
+/// then the list closes the gap and offers undo). A tap on an open row closes it instead of opening the item.
 struct L13SwipeRow<Content: View>: View {
     var onRead: () -> Void
     var onPin: () -> Void
@@ -431,76 +476,202 @@ struct L13SwipeRow<Content: View>: View {
     var onDelete: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGFloat = 0
+    @State private var resting: CGFloat = 0
     @State private var horizontal: Bool?
-    @State private var motion: Animation = CheinMotion.swipeBackCancel
+    @State private var width: CGFloat = 360
+    @State private var armed = false
+    @State private var gone = false
+
+    private var trailingOpen: CGFloat { -(CheinSpace.rowHeight * 3 + CheinRadius.s * 2) }
+    private var leadingOpen: CGFloat { CheinSpace.rowHeight + CheinRadius.s * 1.5 }
+    private var fullTravel: CGFloat { -width * 0.62 }
 
     var body: some View {
         ZStack {
-            HStack(spacing: 0) {
-                action(L13Copy.markRead, CheinColor.accent, CheinColor.primaryText, onRead)
+            HStack(spacing: CheinRadius.xs) {
+                if offset > 0 {
+                    action(L13Copy.markRead, "checkmark", CheinColor.accent, CheinColor.textPrimary, onRead)
+                        .transition(.opacity)
+                }
                 Spacer(minLength: 0)
-                action(L13Copy.pin, CheinColor.secondaryFill, CheinColor.textPrimary, onPin)
-                action(L13Copy.mute, CheinColor.secondaryFill, CheinColor.textPrimary, onMute)
-                action(L13Copy.delete, CheinColor.destructive, CheinColor.textPrimary, onDelete)
+                if offset < 0 {
+                    if !armed {
+                        action(L13Copy.pin, "pin", CheinColor.secondaryFill, CheinColor.textPrimary, onPin)
+                            .transition(.opacity)
+                        action(L13Copy.mute, "bell.slash", CheinColor.secondaryFill, CheinColor.textPrimary, onMute)
+                            .transition(.opacity)
+                    }
+                    deleteAction
+                }
             }
+            .animation(CheinMotion.glass, value: armed)
             content()
+                .allowsHitTesting(resting == 0)
+                .overlay {
+                    if resting != 0 {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { close() }
+                    }
+                }
                 .offset(x: offset)
         }
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { width = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, new in width = new }
+            }
+        }
+        .opacity(gone ? 0 : 1)
         .clipped()
         .simultaneousGesture(drag)
-        .animation(horizontal == nil ? motion : nil, value: offset)
+        .cheinHaptic(.rigid, trigger: armed)
+        .accessibilityActions {
+            Button(L13Copy.markRead.text(lang)) { onRead() }
+            Button(L13Copy.pin.text(lang)) { onPin() }
+            Button(L13Copy.mute.text(lang)) { onMute() }
+            Button(L13Copy.delete.text(lang)) { onDelete() }
+        }
+    }
+
+    private var deleteAction: some View {
+        Button { remove() } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "trash")
+                    .font(.chein(.body, weight: .semibold))
+                Text(L13Copy.delete.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(maxWidth: armed ? .infinity : CheinSpace.rowHeight, maxHeight: .infinity, alignment: armed ? .trailing : .center)
+            .padding(.trailing, armed ? CheinSpace.side : 0)
+            .background(CheinColor.destructive, in: CheinRadius.continuous(CheinRadius.s))
+        }
+        .buttonStyle(L13PressButtonStyle())
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: CheinSpace.side, coordinateSpace: .local)
+        DragGesture(minimumDistance: CheinRadius.s, coordinateSpace: .local)
             .onChanged { value in
                 if horizontal == nil {
-                    horizontal = abs(value.translation.width) > abs(value.translation.height)
+                    let dx = abs(value.translation.width)
+                    let dy = abs(value.translation.height)
+                    guard dx > CheinRadius.xs || dy > CheinRadius.xs else { return }
+                    horizontal = dx > dy * 1.4
                 }
                 guard horizontal == true else { return }
-                let travel = value.translation.width
-                let limit = CheinSpace.rowHeight * 4
-                offset = min(max(travel, -limit), CheinSpace.rowHeight * 2)
+                var next = resting + value.translation.width
+                let stretch = CheinSpace.rowHeight * 1.45
+                if next > stretch { next = stretch + (next - stretch) * 0.3 }
+                offset = next
+                let shouldArm = next < fullTravel
+                if shouldArm != armed { armed = shouldArm }
             }
             .onEnded { value in
                 defer { horizontal = nil }
                 guard horizontal == true else { return }
-                let travel = value.translation.width
-                if travel < -(CheinSpace.rowHeight * 4) {
-                    motion = CheinMotion.swipeBackFinish
-                    offset = 0
-                    onDelete()
+                let travel = resting + value.translation.width
+                let flick = value.predictedEndTranslation.width - value.translation.width
+                if travel < fullTravel {
+                    remove()
                     return
                 }
-                if travel < -CheinSpace.rowHeight {
-                    motion = CheinMotion.swipeBackFinish
-                    offset = -(CheinSpace.rowHeight * 3)
-                } else if travel > CheinSpace.rowHeight {
-                    motion = CheinMotion.swipeBackFinish
-                    offset = CheinSpace.rowHeight
+                let motion = reduceMotion ? CheinMotion.glass : CheinMotion.swipeBackFinish
+                if travel + flick * 0.2 < -60 {
+                    withAnimation(motion) { offset = trailingOpen }
+                    resting = trailingOpen
+                } else if travel + flick * 0.2 > 60 {
+                    withAnimation(motion) { offset = leadingOpen }
+                    resting = leadingOpen
                 } else {
-                    motion = CheinMotion.swipeBackCancel
-                    offset = 0
+                    close()
                 }
             }
     }
 
-    private func action(_ title: CheinCopy, _ fill: Color, _ ink: Color, _ run: @escaping () -> Void) -> some View {
-        Button {
+    private func close() {
+        withAnimation(reduceMotion ? CheinMotion.glass : CheinMotion.swipeBackCancel) {
             offset = 0
+            armed = false
+        }
+        resting = 0
+    }
+
+    private func remove() {
+        resting = 0
+        withAnimation(CheinMotion.swipeBackFinish) {
+            armed = true
+            offset = -width
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            withAnimation(CheinMotion.push) { gone = true }
+            onDelete()
+            offset = 0
+            armed = false
+            gone = false
+        }
+    }
+
+    private func action(_ title: CheinCopy, _ symbol: String, _ fill: Color, _ ink: Color, _ run: @escaping () -> Void) -> some View {
+        Button {
+            close()
             run()
         } label: {
-            Text(title.text(lang))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(fill, in: CheinRadius.continuous(CheinRadius.s))
+            VStack(spacing: 2) {
+                Image(systemName: symbol)
+                    .font(.chein(.body, weight: .semibold))
+                Text(title.text(lang))
+                    .font(.chein(.caption, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(ink)
+            .frame(width: CheinSpace.rowHeight)
+            .frame(maxHeight: .infinity)
+            .background(fill, in: CheinRadius.continuous(CheinRadius.s))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L13PressButtonStyle())
         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+    }
+}
+
+/// `.ticketing-b-ins` from `00-shared.js`: cards rise 12 pt from 98 % and fade in on the page spring.
+/// `key` replays it (the coupon filter re-runs the entrance on every tab change); `index` staggers a list.
+struct L13Rise: ViewModifier {
+    var index: Int = 0
+    var key: Int = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : CheinRadius.s)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.98)
+            .onAppear(perform: play)
+            .onChange(of: key) { _, _ in
+                shown = false
+                play()
+            }
+    }
+
+    private func play() {
+        let delay = Double(min(index, 9)) * 0.04
+        withAnimation((reduceMotion ? CheinMotion.glass : CheinMotion.pop).delay(reduceMotion ? 0 : delay)) {
+            shown = true
+        }
+    }
+}
+
+extension View {
+    func l13Rise(_ index: Int = 0, key: Int = 0) -> some View {
+        modifier(L13Rise(index: index, key: key))
     }
 }
 

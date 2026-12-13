@@ -36,6 +36,7 @@ struct RoamStartPage: View {
         .l03LargeNav()
         .l03Back(isRoot: isRoot)
         .l03Sheet(item: $sheet, tall: { $0 == .safety }) { sheetView($0) }
+        .cheinHaptic(.selection, trigger: picked)
         .onAppear {
             guard !applied else { return }
             applied = true
@@ -81,7 +82,7 @@ struct RoamStartPage: View {
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinColor.textPrimary)
                                     .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                                    .background(CheinColor.secondaryFill, in: Circle())
+                                    .background(routeTint(index), in: CheinRadius.continuous(CheinRadius.s))
                                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                                     Text(choice.name.text(lang))
                                         .font(.chein(.body, weight: .semibold))
@@ -97,6 +98,8 @@ struct RoamStartPage: View {
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinColor.accent)
                                     .opacity(picked == index ? 1 : 0)
+                                    .scaleEffect(picked == index ? 1 : 0.5)
+                                    .animation(CheinMotion.pop, value: picked)
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     .accessibilityHidden(picked != index)
                             }
@@ -121,7 +124,7 @@ struct RoamStartPage: View {
                 .padding(.top, CheinSpace.side)
                 L03SectionTitle(text: L03Text.checks.text(lang))
                 VStack(spacing: 0) {
-                    check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang)) {
+                    check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
                         if blocked {
                             chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03Text.allowMap, confirm: L03Text.allow, destructive: false) {
                                 mode = "normal"
@@ -130,7 +133,7 @@ struct RoamStartPage: View {
                             chrome.say(L03Text.locationOn, lang)
                         }
                     }
-                    check(L03Text.camera.text(lang), symbol: "camera.fill", sub: nil, value: L03Text.on.text(lang)) {
+                    check(L03Text.camera.text(lang), symbol: "camera.fill", sub: nil, value: L03Text.on.text(lang), tint: CheinColor.success) {
                         chrome.say(L03Text.cameraOn, lang)
                     }
                     check(L03Text.safety.text(lang), symbol: "flag.fill", sub: L03Text.safetySub.text(lang), value: nil) {
@@ -144,12 +147,23 @@ struct RoamStartPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            L03IconButton(title: L03Text.start.text(lang), symbol: "play", enabled: !blocked && !starting, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
-                starting = true
-                Task {
-                    try? await Task.sleep(for: .milliseconds(700))
-                    starting = false
-                    chrome.go(CheinLink.to("roam-session"))
+            Group {
+                if starting {
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .accessibilityLabel(L03Text.loading.text(lang))
+                        .transition(.opacity)
+                } else {
+                    L03IconButton(title: L03Text.start.text(lang), symbol: "play", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
+                        withAnimation(CheinMotion.glass) { starting = true }
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(700))
+                            starting = false
+                            chrome.go(CheinLink.to("roam-session"))
+                        }
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -224,14 +238,22 @@ struct RoamStartPage: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
-    private func check(_ title: String, symbol: String, sub: String?, value: String?, action: @escaping () -> Void) -> some View {
+    private func routeTint(_ index: Int) -> Color {
+        switch index {
+        case 0: return CheinColor.success
+        case 1: return CheinColor.accent
+        default: return CheinColor.warning
+        }
+    }
+
+    private func check(_ title: String, symbol: String, sub: String?, value: String?, tint: Color? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: symbol)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .background(tint ?? CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                     Text(title)
                         .font(.chein(.body))
@@ -248,7 +270,7 @@ struct RoamStartPage: View {
                 if let value {
                     Text(value)
                         .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(tint ?? CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Image(systemName: "chevron.right")

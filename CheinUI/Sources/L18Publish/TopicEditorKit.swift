@@ -1,0 +1,842 @@
+import SwiftUI
+import CheinDesign
+
+/// Building blocks for the theme editor (publish-topic / project-edit), ported from
+/// proto/pages/topic-template/publish-topic.js, dnd.js, native.js and proto.js.
+/// Every colour, spacing, radius, motion and haptic comes from CheinDesign.
+
+// MARK: - Haptics
+
+/// Counts per haptic name, so one state value can drive every `cheinHaptic` trigger on the screen.
+struct L18TopicEdBuzz: Equatable {
+    private var counts: [CheinHaptic: Int] = [:]
+
+    mutating func play(_ haptic: CheinHaptic) {
+        counts[haptic, default: 0] += 1
+    }
+
+    func count(_ haptic: CheinHaptic) -> Int {
+        counts[haptic] ?? 0
+    }
+}
+
+extension View {
+    func l18TopicBuzz(_ buzz: L18TopicEdBuzz) -> some View {
+        self
+            .cheinHaptic(.selection, trigger: buzz.count(.selection))
+            .cheinHaptic(.light, trigger: buzz.count(.light))
+            .cheinHaptic(.medium, trigger: buzz.count(.medium))
+            .cheinHaptic(.rigid, trigger: buzz.count(.rigid))
+            .cheinHaptic(.heavy, trigger: buzz.count(.heavy))
+            .cheinHaptic(.success, trigger: buzz.count(.success))
+            .cheinHaptic(.warning, trigger: buzz.count(.warning))
+            .cheinHaptic(.error, trigger: buzz.count(.error))
+    }
+
+    /// proto.js `stagger`: the first ten cards rise in, 40 ms apart.
+    func l18TopicRise(_ order: Int) -> some View {
+        modifier(L18TopicEdRise(order: order))
+    }
+}
+
+// MARK: - Motion
+
+/// `.rise` from proto.css: opacity 0, 14 pt lower, scale 0.985 → rest, on a spring, staggered 40 ms.
+struct L18TopicEdRise: ViewModifier {
+    var order: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : CheinSpace.side)
+            .scaleEffect(shown ? 1 : 0.985)
+            .onAppear {
+                guard !shown else { return }
+                if reduceMotion || order > 9 {
+                    shown = true
+                } else {
+                    withAnimation(CheinMotion.push.delay(0.04 * Double(order))) { shown = true }
+                }
+            }
+    }
+}
+
+extension AnyTransition {
+    /// `.topic-template-insert` (in: up 10 pt, scale 0.97) and `.topic-template-out` (out: left 24 pt, fade).
+    static var l18TopicInsert: AnyTransition {
+        .asymmetric(
+            insertion: AnyTransition.opacity
+                .combined(with: .offset(y: CheinRadius.s))
+                .combined(with: .scale(scale: 0.97)),
+            removal: AnyTransition.opacity.combined(with: .offset(x: -CheinSpace.titleToContent))
+        )
+    }
+
+    /// Toasts and the undo pill rise from the bottom edge.
+    static var l18TopicFloat: AnyTransition {
+        AnyTransition.opacity.combined(with: .offset(y: CheinSpace.cta))
+    }
+}
+
+/// Touch-down feedback used by cards and rows (`:active{transform:scale(.98)}`).
+struct L18TopicEdPress: ButtonStyle {
+    var scale: CGFloat = 0.98
+    var dim = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(dim && configuration.isPressed ? 0.85 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// Grouped-row highlight (`.topic-template-fabu-row:active{background:rgba(255,255,255,.05)}`).
+struct L18TopicEdRowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? CheinColor.secondaryFill : Color.clear)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+// MARK: - Buttons
+
+/// `.btn primary / secondary / danger` pills. Primary is white. A busy pill shows a spinner and ignores taps.
+struct L18TopicEdPill: View {
+    enum Kind { case primary, secondary, danger }
+
+    @Environment(\.cheinLang) private var lang
+    var title: CheinCopy
+    var icon: String? = nil
+    var trailingIcon: String? = nil
+    var kind: Kind = .secondary
+    var small = false
+    var grow = false
+    var busy = false
+    var dim = false
+    var haptic: CheinHaptic? = nil
+    var action: () -> Void
+    @State private var taps = 0
+
+    private var ink: Color {
+        switch kind {
+        case .primary: CheinColor.primaryText
+        case .secondary, .danger: CheinColor.textPrimary
+        }
+    }
+
+    private var fill: Color {
+        switch kind {
+        case .primary: CheinColor.primaryFill
+        case .secondary: CheinColor.secondaryFill
+        case .danger: CheinColor.destructive
+        }
+    }
+
+    private var feel: CheinHaptic {
+        if let haptic { return haptic }
+        switch kind {
+        case .primary: return .medium
+        case .secondary: return .selection
+        case .danger: return .warning
+        }
+    }
+
+    var body: some View {
+        Button {
+            guard !busy else { return }
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.xs / 2) {
+                if let icon {
+                    Image(systemName: icon).font(.chein(small ? .footnote : .subhead, weight: .semibold))
+                }
+                Text(title.text(lang))
+                    .font(.chein(small ? .footnote : .body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let trailingIcon {
+                    Image(systemName: trailingIcon).font(.chein(.caption, weight: .bold))
+                }
+            }
+            .opacity(busy ? 0 : 1)
+            .overlay {
+                if busy {
+                    ProgressView().tint(ink)
+                }
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, small ? CheinSpace.side : CheinSpace.titleToContent)
+            .frame(maxWidth: grow ? .infinity : nil, minHeight: small ? CheinHit.minimum : CheinSpace.cta)
+            .background(fill, in: Capsule())
+            .opacity(dim ? 0.55 : 1)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(L18TopicEdPress(scale: 0.96, dim: true))
+        .cheinHaptic(feel, trigger: taps)
+        .accessibilityAddTraits(busy ? .updatesFrequently : [])
+    }
+}
+
+/// `.topic-template-fabu-ib`: a 30 pt round icon button with a 44 pt hit area, pressing to 0.88.
+struct L18TopicEdIcon: View {
+    @Environment(\.cheinLang) private var lang
+    var system: String
+    var label: CheinCopy
+    var tint: Color = CheinColor.textSecondary
+    var disabled = false
+    var action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: system)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: CheinSpace.titleToContent + CheinRadius.xs - 2, height: CheinSpace.titleToContent + CheinRadius.xs - 2)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L18TopicEdPress(scale: 0.88))
+        .disabled(disabled)
+        .opacity(disabled ? 0.3 : 1)
+        .accessibilityLabel(label.text(lang))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+/// Glass ✕ / ✓ of the iOS 26 sheet header (`.tt-gx` / `.tt-gc`). The ✓ stays dim until the form is complete.
+struct L18TopicEdGlass: View {
+    @Environment(\.cheinLang) private var lang
+    var confirm: Bool
+    var system: String? = nil
+    var label: CheinCopy
+    var ready = true
+    var action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Image(systemName: system ?? (confirm ? "checkmark" : "xmark"))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(confirm ? CheinColor.primaryText : CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if confirm {
+                        Circle().fill(CheinColor.primaryFill)
+                    } else {
+                        Circle().fill(.ultraThinMaterial)
+                    }
+                }
+                .overlay(Circle().strokeBorder(CheinColor.textTertiary, lineWidth: 0.5))
+                .opacity(ready ? 1 : 0.35)
+        }
+        .buttonStyle(L18TopicEdPress(scale: 0.88))
+        .accessibilityLabel(label.text(lang))
+        .cheinHaptic(confirm ? (ready ? .success : .warning) : .light, trigger: taps)
+    }
+}
+
+// MARK: - Labels
+
+struct L18TopicEdTag: View {
+    enum Tone { case plain, ok, bad, warn }
+    var copy: CheinCopy
+    var icon: String? = nil
+    var tone: Tone = .plain
+
+    private var ink: Color {
+        switch tone {
+        case .plain: CheinColor.textSecondary
+        case .ok: CheinColor.success
+        case .bad: CheinColor.destructive
+        case .warn: CheinColor.warning
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let icon {
+                Image(systemName: icon).font(.chein(.caption, weight: .bold))
+            }
+            L18Label(copy: copy, style: .caption, weight: .semibold, color: ink)
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, CheinRadius.xs)
+        .padding(.vertical, 3)
+        .background(tone == .plain ? CheinColor.secondaryFill : ink.opacity(0.14), in: CheinRadius.continuous(CheinRadius.xs))
+    }
+}
+
+/// Grouped-row icon square (`.ri`: 29 pt, 8 pt radius, grey).
+struct L18TopicEdRowIcon: View {
+    var system: String
+
+    var body: some View {
+        Image(systemName: system)
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: CheinSpace.titleToContent + 5, height: CheinSpace.titleToContent + 5)
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Hairline between grouped rows, inset past the row icon.
+struct L18TopicEdSeparator: View {
+    var inset: CGFloat = CheinSpace.side + CheinSpace.titleToContent + 5 + CheinRadius.s
+
+    var body: some View {
+        Rectangle()
+            .fill(CheinColor.secondaryFill)
+            .frame(height: 0.5)
+            .padding(.leading, inset)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - States
+
+/// `P.ui.stateBox`: centred icon circle, bold title, grey detail, one pill.
+struct L18TopicEdStateBox: View {
+    var icon: String
+    var title: CheinCopy
+    var detail: CheinCopy?
+    var button: CheinCopy? = nil
+    var busy = false
+    var action: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            Image(systemName: icon)
+                .font(.chein(.title2))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.fieldHeight - 2)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+            L18Label(copy: title, style: .title3, weight: .bold, align: .center)
+            if let detail {
+                L18Label(copy: detail, style: .subhead, color: CheinColor.textSecondary, align: .center)
+            }
+            if let button {
+                L18TopicEdPill(title: button, kind: .primary, grow: true, busy: busy, action: action)
+                    .padding(.top, CheinRadius.xs)
+            }
+        }
+        .padding(.vertical, CheinSpace.sectionTop + CheinRadius.xs)
+        .padding(.horizontal, CheinSpace.side + 4)
+        .frame(maxWidth: .infinity)
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+        .padding(.horizontal, CheinSpace.titleToContent)
+        .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
+        .l18TopicRise(0)
+    }
+}
+
+/// `.topic-template-fabu-result`: tinted icon circle, title, message, optional red "why" box, actions.
+enum L18TopicEdTone { case ok, wait, bad }
+
+struct L18TopicEdResult<Actions: View>: View {
+    var tone: L18TopicEdTone
+    var title: CheinCopy
+    var message: CheinCopy
+    var why: CheinCopy? = nil
+    @ViewBuilder var actions: () -> Actions
+
+    private var ink: Color {
+        switch tone {
+        case .ok: CheinColor.success
+        case .wait: CheinColor.warning
+        case .bad: CheinColor.destructive
+        }
+    }
+
+    private var icon: String {
+        switch tone {
+        case .ok: "checkmark"
+        case .wait: "clock"
+        case .bad: "exclamationmark.triangle.fill"
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            Image(systemName: icon)
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(ink)
+                .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
+                .background(ink.opacity(0.16), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                L18Label(copy: title, style: .body, weight: .bold)
+                L18Label(copy: message, style: .footnote, color: CheinColor.textSecondary)
+                if let why {
+                    L18Label(copy: why, style: .footnote, color: CheinColor.destructive)
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.vertical, CheinRadius.xs + 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(CheinColor.destructive.opacity(0.12), in: CheinRadius.continuous(CheinRadius.s))
+                        .padding(.top, 4)
+                }
+                L18Flow(spacing: CheinRadius.xs) {
+                    actions()
+                }
+                .padding(.top, CheinRadius.s - 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(CheinSpace.side + 2)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// `.banner` / `.banner.info`: an icon, one line of text, and an optional small pill.
+struct L18TopicEdBanner<Trailing: View>: View {
+    var icon: String
+    var copy: CheinCopy
+    var tint: Color = CheinColor.textPrimary
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CheinSpace.cardGap - 6) {
+            Image(systemName: icon)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+            L18Label(copy: copy, style: .footnote, weight: .medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            trailing()
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinRadius.s)
+        .background(tint.opacity(0.12), in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+/// Loading skeleton shaped like the editor (title, details entry, two mode cards, cast row, two chapters).
+struct L18TopicEdSkeleton: View {
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            bar(height: CheinHit.minimum - 4).frame(maxWidth: 220)
+            bar(height: 72)
+            HStack(spacing: CheinRadius.s) {
+                bar(height: 141)
+                bar(height: 141)
+            }
+            bar(height: CheinSpace.fieldHeight + 2)
+            bar(height: CheinSpace.titleToContent).frame(maxWidth: 110).padding(.top, CheinRadius.xs + 2)
+            bar(height: 180)
+            bar(height: 180)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 6)
+        .opacity(pulse ? 0.55 : 1)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(CheinMotion.glass.speed(0.25).repeatForever(autoreverses: true)) { pulse = true }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading"))
+    }
+
+    private func bar(height: CGFloat) -> some View {
+        CheinRadius.continuous(CheinRadius.s)
+            .fill(CheinColor.surface)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+    }
+}
+
+// MARK: - Overlays
+
+/// Revolut-style centred pop-up (proto.js `openDialog`): warning glyph for destructive asks,
+/// bold title, grey message, full-width white (or red) primary and a grey cancel.
+struct L18TopicEdDialog: View {
+    @Environment(\.cheinLang) private var lang
+    var title: CheinCopy
+    var message: CheinCopy
+    var confirm: CheinCopy
+    var cancel: CheinCopy?
+    var danger: Bool
+    var onConfirm: () -> Void
+    var onCancel: () -> Void
+    @State private var shown = false
+
+    var body: some View {
+        ZStack {
+            CheinColor.ground.opacity(shown ? 0.72 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { if cancel != nil { close(onCancel) } }
+            VStack(spacing: CheinRadius.s) {
+                if danger {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.chein(.title1, weight: .semibold))
+                        .foregroundStyle(CheinColor.warning)
+                        .accessibilityHidden(true)
+                }
+                L18Label(copy: title, style: .title3, weight: .bold, align: .center)
+                L18Label(copy: message, style: .subhead, color: CheinColor.textSecondary, align: .center)
+                VStack(spacing: CheinRadius.xs + 2) {
+                    L18TopicEdPill(title: confirm, kind: danger ? .danger : .primary, grow: true) { close(onConfirm) }
+                    if let cancel {
+                        L18TopicEdPill(title: cancel, kind: .secondary, grow: true) { close(onCancel) }
+                    }
+                }
+                .padding(.top, CheinRadius.xs)
+            }
+            .padding(CheinSpace.titleToContent)
+            .frame(maxWidth: .infinity)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(.horizontal, CheinSpace.titleToContent)
+            .scaleEffect(shown ? 1 : 1.08)
+            .opacity(shown ? 1 : 0)
+        }
+        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private func close(_ then: @escaping () -> Void) {
+        withAnimation(CheinMotion.glass) { shown = false }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            then()
+        }
+    }
+}
+
+/// Revolut action sheet (proto.js `openActionSheet`): a dark card that springs up from the bottom with
+/// a grabber, optional title / message, one pill per item (red when destructive) and 取消.
+struct L18TopicEdActionSheet: View {
+    @Environment(\.cheinLang) private var lang
+    var title: CheinCopy?
+    var message: CheinCopy? = nil
+    var items: [L18MenuItem]
+    var onPick: (L18MenuItem) -> Void
+    var onCancel: () -> Void
+    @State private var shown = false
+    @State private var drag: CGFloat = 0
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            CheinColor.ground.opacity(shown ? 0.6 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { close(onCancel) }
+            VStack(spacing: CheinRadius.s) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: 36, height: 5)
+                if let title {
+                    L18Label(copy: title, style: .body, weight: .bold, align: .center)
+                }
+                if let message {
+                    L18Label(copy: message, style: .footnote, color: CheinColor.textSecondary, align: .center)
+                }
+                VStack(spacing: CheinRadius.xs + 2) {
+                    ForEach(items) { item in
+                        L18TopicEdPill(
+                            title: item.title,
+                            kind: item.destructive ? .danger : (items.count == 1 ? .primary : .secondary),
+                            grow: true
+                        ) { close { onPick(item) } }
+                    }
+                    L18TopicEdPill(title: L18Copy.cancel, kind: .secondary, grow: true) { close(onCancel) }
+                }
+            }
+            .padding(.top, CheinRadius.xs + 2)
+            .padding([.horizontal, .bottom], CheinSpace.side + 2)
+            .frame(maxWidth: .infinity)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+            .padding(.horizontal, CheinRadius.xs)
+            .padding(.bottom, CheinRadius.xs)
+            .offset(y: shown ? max(0, drag) : 420)
+            .gesture(
+                DragGesture(minimumDistance: CheinRadius.xs)
+                    .onChanged { value in drag = value.translation.height }
+                    .onEnded { value in
+                        if max(value.translation.height, value.predictedEndTranslation.height) > 120 {
+                            close(onCancel)
+                        } else {
+                            withAnimation(CheinMotion.sheet) { drag = 0 }
+                        }
+                    }
+            )
+        }
+        .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private func close(_ then: @escaping () -> Void) {
+        withAnimation(CheinMotion.sheet) {
+            shown = false
+            drag = 0
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 260_000_000)
+            then()
+        }
+    }
+}
+
+/// The floating "已删除 · 撤销" pill (dnd.js `showUndo`).
+struct L18TopicEdUndoPill: View {
+    var label: CheinCopy
+    var onUndo: () -> Void
+
+    var body: some View {
+        HStack(spacing: CheinSpace.cardGap - 2) {
+            L18Label(copy: label, style: .footnote, weight: .semibold)
+            L18TopicEdPill(title: CheinCopy(zh: "撤销", en: "Undo"), kind: .secondary, small: true, haptic: .light, action: onUndo)
+        }
+        .padding(.leading, CheinSpace.side + 2)
+        .padding(.trailing, CheinRadius.s)
+        .padding(.vertical, CheinRadius.xs / 2)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(CheinColor.textTertiary, lineWidth: 0.5))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// The drop target that slides up while something is lifted (dnd.js `.tt5-trash`).
+struct L18TopicEdTrash: View {
+    @Environment(\.cheinLang) private var lang
+    var hot: Bool
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: "trash")
+                .font(.chein(.title2, weight: .semibold))
+                .scaleEffect(hot ? 1.25 : 1)
+                .rotationEffect(.degrees(hot ? -8 : 0))
+            L18Label(copy: CheinCopy(zh: "拖到这里删除", en: "Drag here to delete"), style: .caption, weight: .semibold, color: hot ? CheinColor.textPrimary : CheinColor.textSecondary)
+        }
+        .foregroundStyle(hot ? CheinColor.textPrimary : CheinColor.textSecondary)
+        .frame(maxWidth: .infinity)
+        .frame(height: L18TopicEdDnD.trayHeight)
+        .background {
+            if hot {
+                CheinRadius.continuous(CheinRadius.l).fill(CheinColor.destructive.opacity(0.85))
+            } else {
+                CheinRadius.continuous(CheinRadius.l).fill(.ultraThinMaterial)
+            }
+        }
+        .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textTertiary, lineWidth: 0.5))
+        .animation(CheinMotion.pop, value: hot)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Long-press drag to reorder / delete (dnd.js)
+
+enum L18TopicEdDnD {
+    /// `.tt5-trash{height:86px}`
+    static let trayHeight: CGFloat = CheinSpace.rowHeight + CheinSpace.titleToContent
+    /// `.tt5-trash{bottom:14px}`
+    static let trayInset: CGFloat = CheinRadius.s
+    /// `HOLD = 350`
+    static let hold: Double = 0.35
+}
+
+/// Slot frames live in a reference box so measuring them never re-renders the screen.
+final class L18TopicEdFrames: @unchecked Sendable {
+    var slots: [String: CGRect] = [:]
+    var root: CGRect = .zero
+
+    func key(_ group: String, _ index: Int) -> String {
+        group + "#" + String(index)
+    }
+}
+
+/// The item currently lifted: where it started, where it would land, and whether it is over the tray.
+struct L18TopicEdDrag: Equatable {
+    var group: String
+    var id: String
+    var from: Int
+    var to: Int
+    var mids: [CGFloat]
+    var step: CGFloat
+    var dx: CGFloat = 0
+    var dy: CGFloat = 0
+    var over = false
+}
+
+/// One position in a reorderable list. Text slots (`grab: false`) do not lift but still make room.
+struct L18TopicEdSlot: ViewModifier {
+    var group: String
+    var index: Int
+    var count: Int
+    var id: String
+    var grab: Bool
+    /// An outer slot (a chapter card) waits a beat so an inner slot (a stop row) under the finger wins.
+    var yields: Bool = false
+    @Binding var drag: L18TopicEdDrag?
+    var frames: L18TopicEdFrames
+    var onDrop: (_ from: Int, _ to: Int, _ delete: Bool) -> Void
+    @GestureState private var holding = false
+    @State private var pending = false
+
+    private var lifted: Bool {
+        drag?.group == group && drag?.id == id
+    }
+
+    private var shift: CGFloat {
+        guard let drag, drag.group == group, drag.id != id else { return 0 }
+        if drag.from < drag.to, index > drag.from, index <= drag.to { return -drag.step }
+        if drag.from > drag.to, index < drag.from, index >= drag.to { return drag.step }
+        return 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { frames.slots[frames.key(group, index)] = geo.frame(in: .global) }
+                        .onChange(of: geo.frame(in: .global)) { _, frame in
+                            frames.slots[frames.key(group, index)] = frame
+                        }
+                }
+            )
+            .scaleEffect(lifted ? 1.03 : 1)
+            .shadow(color: CheinColor.ground.opacity(lifted ? 0.55 : 0), radius: lifted ? 22 : 0, x: 0, y: lifted ? 18 : 0)
+            .offset(x: lifted ? (drag?.dx ?? 0) * 0.15 : 0, y: lifted ? (drag?.dy ?? 0) : shift)
+            .zIndex(lifted ? 2 : 0)
+            .animation(lifted ? nil : CheinMotion.pop, value: shift)
+            .animation(CheinMotion.pop, value: lifted)
+            .simultaneousGesture(gesture, including: grab ? .all : .subviews)
+            .onChange(of: holding) { _, now in
+                if !now, lifted { finish() }
+            }
+            .accessibilityAction(named: Text("Move up")) { if grab, index > 0 { onDrop(index, index - 1, false) } }
+            .accessibilityAction(named: Text("Move down")) { if grab, index < count - 1 { onDrop(index, index + 1, false) } }
+            .accessibilityAction(named: Text("Delete")) { if grab { onDrop(index, index, true) } }
+    }
+
+    private var gesture: some Gesture {
+        LongPressGesture(minimumDuration: L18TopicEdDnD.hold, maximumDistance: CheinRadius.xs)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($holding) { value, state, _ in
+                if case .second(true, _) = value { state = true }
+            }
+            .onChanged { value in
+                guard case .second(true, let move) = value else { return }
+                if !lifted {
+                    guard drag == nil else { return }
+                    if yields {
+                        guard !pending else { return }
+                        pending = true
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 40_000_000)
+                            pending = false
+                            if drag == nil, holding { lift() }
+                        }
+                        return
+                    }
+                    lift()
+                }
+                if let move { track(move) }
+            }
+            .onEnded { _ in finish() }
+    }
+
+    private func lift() {
+        guard count > 0, index < count else { return }
+        let rects = (0..<count).map { frames.slots[frames.key(group, $0)] ?? .zero }
+        let gap: CGFloat = count > 1 ? max(0, rects[1].minY - rects[0].maxY) : CheinRadius.xs
+        drag = L18TopicEdDrag(
+            group: group,
+            id: id,
+            from: index,
+            to: index,
+            mids: rects.map(\.midY),
+            step: rects[index].height + gap
+        )
+    }
+
+    private func track(_ move: DragGesture.Value) {
+        guard var current = drag, current.group == group, current.id == id else { return }
+        current.dx = move.translation.width
+        current.dy = move.translation.height
+        let trayTop = frames.root.maxY - L18TopicEdDnD.trayInset - L18TopicEdDnD.trayHeight
+        current.over = frames.root.height > 0 && move.location.y > trayTop - 10
+        let mid = (current.mids.indices.contains(current.from) ? current.mids[current.from] : 0) + current.dy
+        var target = current.from
+        for (slot, centre) in current.mids.enumerated() {
+            if slot < current.from && mid < centre { target = min(target, slot) }
+            if slot > current.from && mid > centre { target = max(target, slot) }
+        }
+        current.to = current.over ? current.from : target
+        drag = current
+    }
+
+    private func finish() {
+        guard let current = drag, current.group == group, current.id == id else { return }
+        withAnimation(CheinMotion.pop) {
+            drag = nil
+            if current.over || current.from != current.to {
+                onDrop(current.from, current.to, current.over)
+            }
+        }
+    }
+}
+
+extension View {
+    func l18TopicSlot(
+        _ group: String,
+        index: Int,
+        count: Int,
+        id: String,
+        grab: Bool = true,
+        yields: Bool = false,
+        drag: Binding<L18TopicEdDrag?>,
+        frames: L18TopicEdFrames,
+        onDrop: @escaping (_ from: Int, _ to: Int, _ delete: Bool) -> Void
+    ) -> some View {
+        modifier(L18TopicEdSlot(group: group, index: index, count: count, id: id, grab: grab, yields: yields, drag: drag, frames: frames, onDrop: onDrop))
+    }
+}
+
+/// Audio block waveform (28 bars, `6 + (i * 37) % 19` pt). Bars breathe while the clip previews.
+struct L18TopicEdWave: View {
+    var playing: Bool
+    @State private var phase = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 3) {
+            ForEach(0..<28, id: \.self) { index in
+                Capsule()
+                    .fill(playing ? CheinColor.textPrimary : CheinColor.textTertiary)
+                    .frame(maxWidth: 4)
+                    .frame(height: CGFloat(6 + (index * 37) % 19) * (playing && phase && index % 2 == 0 ? 0.6 : 1))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: 26)
+        .clipped()
+        .accessibilityHidden(true)
+        .onChange(of: playing) { _, now in
+            guard !reduceMotion else { return }
+            if now {
+                withAnimation(CheinMotion.pop.speed(0.5).repeatForever(autoreverses: true)) { phase = true }
+            } else {
+                withAnimation(CheinMotion.glass) { phase = false }
+            }
+        }
+    }
+}

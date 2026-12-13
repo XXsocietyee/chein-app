@@ -130,8 +130,10 @@ struct CheckoutSuccessView: View {
         .buttonStyle(L11SheetsPressStyle())
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
-        .scaleEffect(burst ? 1 : 0.92)
-        .animation(CheinMotion.push, value: burst)
+        // taUp .6s with a .15s delay: the stub rises in after the ring pops.
+        .offset(y: burst || reduceMotion ? 0 : 14)
+        .opacity(burst || reduceMotion ? 1 : 0)
+        .animation(reduceMotion ? nil : CheinMotion.push.delay(0.15), value: burst)
         .accessibilityLabel(t("查看入场码", "View entry code"))
     }
 
@@ -276,7 +278,8 @@ private struct SuccessConfetti: View {
                             ? CheinSpace.rowHeight * 2 + CheinSpace.sectionTop * 11
                             : CheinSpace.rowHeight * 2
                     )
-                    .animation(reduceMotion ? nil : CheinMotion.push, value: burst)
+                    // taFall: 1.6 s fall, each piece starts (i % 7) × 60 ms late.
+                    .animation(reduceMotion ? nil : CheinMotion.push.speed(0.25).delay(Double(index % 7) * 0.06), value: burst)
             }
         }
         .accessibilityHidden(true)

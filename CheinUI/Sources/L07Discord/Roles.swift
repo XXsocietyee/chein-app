@@ -172,7 +172,7 @@ struct DiscordRoleEditPage: View {
 
     private var roleKey: String { state == "new" ? "" : session.editingRole }
     private var locked: Bool { state == "owner-locked" || roleKey == "群主" }
-    private var saving: Bool { state == "saving" }
+    private var saving: Bool { state == "saving" || session.isBusy("role") }
     private var category: CheinCopy? { state == "new" ? nil : session.editingCategory }
     private var ready: Bool {
         if category != nil { return true }
@@ -316,6 +316,7 @@ struct DiscordRoleEditPage: View {
                 message: CheinCopy(zh: "成员会回到「成员」身份组。", en: "Members will go back to the \"Members\" role."),
                 confirm: CheinCopy(zh: "删除", en: "Delete")
             ) {
+                session.show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
                 session.pop()
             }
         }
@@ -342,14 +343,7 @@ struct DiscordRoleEditPage: View {
     }
 
     private func submitRole() {
-        if category == nil {
-            let name = session.roleNameText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty else {
-                session.roleNameError = true
-                return
-            }
-        }
-        session.pop()
+        session.saveRole(needsName: category == nil)
     }
 
     private var subtitle: CheinCopy {
@@ -423,7 +417,7 @@ struct DiscordServerProfilePage: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
 
-    private var saving: Bool { state == "saving" }
+    private var saving: Bool { state == "saving" || session.isBusy("profile") }
     private var ready: Bool { !session.profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missing: CheinCopy { CheinCopy(zh: "请填写服务器昵称", en: "Enter a server nickname") }
 
@@ -514,12 +508,6 @@ struct DiscordServerProfilePage: View {
     }
 
     private func saveProfile() {
-        let name = session.profileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else {
-            session.profileError = true
-            return
-        }
-        session.show(CheinCopy(zh: "已保存", en: "Saved"))
         session.saveProfile()
     }
 }

@@ -9,7 +9,6 @@ struct MarketLibraryScreen: View {
     let showsBack: Bool
     @State private var live: String
     @State private var tab = 0
-    @State private var sealTaps = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -36,11 +35,15 @@ struct MarketLibraryScreen: View {
                         selection: $tab
                     )
                     bodyContent
+                        .id(tab)
+                        .transition(.opacity)
                         .padding(.top, L12PassMetric.tilePad)
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
+        .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .l12EdgeBack(enabled: showsBack) { session.back() }
     }
 
@@ -61,13 +64,11 @@ struct MarketLibraryScreen: View {
             VStack(spacing: L12PassMetric.tilePad) {
                 ForEach(Array(themes.enumerated()), id: \.element.id) { index, theme in
                     Button {
-                        sealTaps += 1
                         session.open(CheinLink.to("topic-detail"), params: ["id": theme.topicID])
                     } label: {
                         card(theme)
                     }
                     .buttonStyle(L12LibraryPressStyle())
-                    .cheinHaptic(.heavy, trigger: sealTaps)
                     .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
                     .accessibilityLabel(viewTheme(theme))
                 }

@@ -202,10 +202,8 @@ struct L19Stage: View {
     @ViewBuilder
     private var page: some View {
         switch model.pageID {
-        case "monopoly", "city-fog", "orienteering":
+        case "monopoly", "city-fog", "orienteering", "play-session":
             L19GameShell()
-        case "play-session":
-            L19PlaySession()
         case "theme-picker":
             L19ThemePicker()
         case "theme-editor":

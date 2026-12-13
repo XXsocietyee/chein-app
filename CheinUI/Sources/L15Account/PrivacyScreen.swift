@@ -50,9 +50,10 @@ struct PrivacyScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            // proto privacy bind: 同意并继续 resolves after 1.1 s.
+            try? await Task.sleep(for: .seconds(1.1))
             guard phase == "submitting" else { return }
-            phase = "normal"
+            withAnimation(CheinMotion.pop) { phase = "normal" }
             hub.say(C("已同意，可以正常使用了", "Agreed, you can use it now"))
         }
         .modifier(LaneChrome())
@@ -62,10 +63,10 @@ struct PrivacyScreen: View {
 
     private var consentBody: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            AccountGroup {
-                purpose(C("位置信息", "Location info"), C("地图、附近地点、到点打卡和漫游轨迹", "Map, nearby places, check-ins, and Roam trails"), C("只在你主动使用相关功能时申请，不在后台持续采集", "Requested only when you use the related feature, never collected in the background"), C("已了解位置信息用途", "Got it Location info Purpose"), "mappin")
-                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it Camera and photos Purpose"), "camera")
-                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it Phone number Purpose"), "phone")
+            AccountGroup(rise: 0) {
+                purpose(C("位置信息", "Location info"), C("地图、附近地点、到点打卡和漫游轨迹", "Map, nearby places, check-ins, and Roam trails"), C("只在你主动使用相关功能时申请，不在后台持续采集", "Requested only when you use the related feature, never collected in the background"), C("已了解位置信息用途", "Got it: how location info is used"), "mappin")
+                purpose(C("相机与相册", "Camera and photos"), C("上传头像、探索作品和打卡照片", "Upload avatars, exploration works and check-in photos"), C("只读取你选中的照片", "Reads only the photos you select"), C("已了解相机与相册用途", "Got it: how camera and photos are used"), "camera")
+                purpose(C("手机号", "Phone number"), C("账号登录与活动联系", "Account login and event contact"), C("不会向其他玩家展示", "Won't be shown to other players"), C("已了解手机号用途", "Got it: how your phone number is used"), "phone")
             }
             HStack(alignment: .top, spacing: AccountMetrics.tight) {
                 Button {
@@ -121,10 +122,10 @@ struct PrivacyScreen: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if phase == "error" {
                 LaneBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry")) {
-                    phase = "normal"
+                    withAnimation(CheinMotion.pop) { phase = "normal" }
                 }
             }
-            AccountGroup {
+            AccountGroup(rise: 0) {
                 AccountRow(
                     title: C("附近的人与位置模糊", "Nearby & location blur"),
                     subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
@@ -132,7 +133,7 @@ struct PrivacyScreen: View {
                     action: { hub.go(CheinLink.to("privacy-nearby")) }
                 )
             }
-            AccountGroup {
+            AccountGroup(rise: 1) {
                 AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin", isOn: $hub.homeCity, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"))
                 AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2", isOn: $hub.nearby, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
                 roamRow
@@ -149,15 +150,16 @@ struct PrivacyScreen: View {
                         .padding(CheinSpace.side)
                 }
             } else {
-                AccountGroup {
+                AccountGroup(rise: 2) {
                     ForEach(media) { item in
                         mediaRow(item)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
                 if !hub.mediaMore {
                     Button {
-                        afterSettle("more") {
-                            hub.mediaMore = true
+                        afterSettle("more", wait: 0.8) {
+                            withAnimation(CheinMotion.push) { hub.mediaMore = true }
                             hub.pulse(.light)
                         }
                     } label: {
@@ -177,7 +179,7 @@ struct PrivacyScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                 }
             }
-            AccountGroup {
+            AccountGroup(rise: 3) {
                 AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Policy”"), systemImage: "doc.text", action: openGuide)
                 AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: {
                     hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
@@ -198,7 +200,7 @@ struct PrivacyScreen: View {
                     confirm: C("撤回", "Withdraw"),
                     destructive: true
                 ) {
-                    hub.roamWithdrawn = true
+                    withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
                     hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
                 }
             }
@@ -300,7 +302,7 @@ struct PrivacyScreen: View {
                 }
                 small(C("查询状态", "Check status"), busy: "status-\(item.id)") {
                     afterSettle("status-\(item.id)") {
-                        hub.say(item.statusToast, haptic: .light)
+                        hub.say(item.statusToast)
                     }
                 }
                 if item.tone == .failure {
@@ -342,11 +344,13 @@ struct PrivacyScreen: View {
         .disabled(spinning)
     }
 
-    private func afterSettle(_ id: String, _ action: @escaping () -> Void) {
+    /// proto data-busy: a 900 ms spinner (800 ms for 加载更早媒体), then the outcome.
+    private func afterSettle(_ id: String, wait: TimeInterval = AccountMetrics.busy, _ action: @escaping () -> Void) {
         guard busyID == nil else { return }
         busyID = id
-        Task {
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+        hub.pulse(.light)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(wait))
             guard busyID == id else { return }
             busyID = nil
             action()
@@ -383,7 +387,7 @@ struct PrivacyScreen: View {
                     CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
                         if ready {
                             consentNote = nil
-                            phase = "submitting"
+                            withAnimation(CheinMotion.glass) { phase = "submitting" }
                         } else if !agreed {
                             consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
                             hub.pulse(.warning)
@@ -447,7 +451,7 @@ private struct MediaPreviewSheet: View {
             Button {
                 dismiss()
             } label: {
-                Text(hub.text(C("关闭本人预览", "Turn off self preview")))
+                Text(hub.text(C("关闭本人预览", "Close preview")))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)

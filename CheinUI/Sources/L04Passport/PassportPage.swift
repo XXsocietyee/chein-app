@@ -42,8 +42,10 @@ struct PassportPage: View {
                     let start = proxy[anchor]
                     let side = CheinSpace.side
                     let width = max(start.width, proxy.size.width - side * 2)
-                    let height = min(proxy.size.height - CheinSpace.rowHeight * 2, width + L04Metric.tile)
-                    let end = CGRect(x: side, y: max(side, (proxy.size.height - height) / 2), width: width, height: height)
+                    // Prototype: the card lands 108pt from the top, 1.25 × as tall as wide, 40pt clear of the bottom.
+                    let top = CheinSpace.rowHeight + CheinSpace.titleToContent + CheinSpace.side + CheinRadius.xs / 2
+                    let height = min(proxy.size.height - top - CheinSpace.titleToContent - CheinSpace.side, width * 1.25)
+                    let end = CGRect(x: side, y: top, width: width, height: height)
                     let rect = zoomed ? end : start
                     ZStack {
                         CheinColor.settingsGround
@@ -96,8 +98,10 @@ struct PassportPage: View {
                     tileButton(tile)
                 }
             }
+            .scrollTargetLayout()
             .padding(.horizontal, CheinSpace.side)
         }
+        .scrollTargetBehavior(.viewAligned)
     }
 
     private func tileButton(_ tile: PassportTile) -> some View {
@@ -128,8 +132,10 @@ struct PassportPage: View {
                 photo(L04Copy.officialRoute, L04Copy.routes6, 1, CheinLink.to("official-routes"))
                 photo(L04Copy.discoverShops, L04Copy.whereNow, 2, CheinLink.to("roam-nearby"))
             }
+            .scrollTargetLayout()
             .padding(.horizontal, CheinSpace.side)
         }
+        .scrollTargetBehavior(.viewAligned)
     }
 
     private func photo(_ title: CheinCopy, _ sub: CheinCopy, _ wash: Int, _ page: String) -> some View {
@@ -254,7 +260,7 @@ struct PassportPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.rowHeight + CheinSpace.side, alignment: .leading)
                         .l04Wrap()
-                    L04Bar(fraction: district.fraction)
+                    L04GrowBar(fraction: district.fraction)
                     Text(district.tier.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -350,19 +356,33 @@ struct PassportPage: View {
         }
     }
 
+    /// `rpp-err`: warning glyph, title, one line, and a small secondary 重试 that spins before the passport returns.
     private var failed: some View {
-        L04StateBox(
-            symbol: "exclamationmark.triangle",
-            title: L04Copy.passportFailed,
-            detail: L04Copy.networkAgain,
-            actionTitle: L04Copy.retry,
-            primary: false
-        ) {
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(700))
-                mode = "normal"
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(L04Copy.passportFailed.text(lang))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l04Wrap(.center)
+            Text(L04Copy.networkAgain.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap(.center)
+            L04SpinButton(title: L04Copy.retry, kind: .secondary, compact: true) {
+                withAnimation(CheinMotion.push) { mode = "normal" }
             }
+            .frame(maxWidth: L04Metric.tile)
         }
+        .padding(.vertical, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5)
+        }
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private func zoomCard(_ tile: PassportTile) -> some View {

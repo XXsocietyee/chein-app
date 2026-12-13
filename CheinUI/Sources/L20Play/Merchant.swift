@@ -4,6 +4,8 @@ import SwiftUI
 struct PlayMerchantPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @State private var scrolled = false
+    @State private var arrivedTick = 0
 
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
@@ -24,12 +26,27 @@ struct PlayMerchantPage: View {
             default:
                 content
             }
-            PlayNav(title: nil)
+            PlayNav(title: session.shop.name, showTitle: scrolled && isContent)
+                .background {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .ignoresSafeArea(edges: .top)
+                        .opacity(scrolled && isContent ? 1 : 0)
+                }
+                .animation(CheinMotion.glass, value: scrolled)
         }
+        .onChange(of: session.state) { _, next in
+            if next == "done" { arrivedTick += 1 }
+        }
+        .cheinHaptic(.success, trigger: arrivedTick)
         .modifier(LaneSwipeBack())
         .overlay {
             LaneLayer(owned: [.merchantGame, .merchantTask, .merchantMore, .merchantCode, .merchantRate])
         }
+    }
+
+    private var isContent: Bool {
+        !["loading", "empty", "signed-out"].contains(session.state)
     }
 
     private var step: Int {
@@ -45,6 +62,10 @@ struct PlayMerchantPage: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: PlayScrollKey.self, value: proxy.frame(in: .named("merchant-scroll")).minY)
+                    }
+                    .frame(height: 0)
                     hero
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         Text(L20Copy.s(tag).text(lang))
@@ -61,6 +82,7 @@ struct PlayMerchantPage: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, -CheinSpace.sectionTop)
+                    .animation(CheinMotion.pop, value: session.state)
                     HStack(alignment: .top, spacing: CheinSpace.sectionTop) {
                         fact("营业", "10:00–21:00", en: "10:00–21:00")
                         fact("现场", session.shop.crowd, en: L20Copy.s(session.shop.crowd).en)
@@ -77,6 +99,12 @@ struct PlayMerchantPage: View {
                     shopFacts
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
+            }
+            .coordinateSpace(name: "merchant-scroll")
+            .onPreferenceChange(PlayScrollKey.self) { y in
+                // proto.js: the clear nav takes the hero title once it passes offsetTop - 70.
+                let next = y < -(PlayMeasure.hero - CheinSpace.rowHeight - CheinSpace.side)
+                if next != scrolled { scrolled = next }
             }
             bar
                 .padding(.horizontal, CheinSpace.side)
@@ -287,8 +315,7 @@ struct PlayMerchantPage: View {
     @ViewBuilder private var main: some View {
         switch session.state {
         case "receipt-unknown":
-            PButton("结果待确认 · 点这里确认", haptic: .warning) {
-                session.report("已记录到店")
+            FidCBusyPill(zh: "结果待确认 · 点这里确认", kind: .warning, haptic: .light) {
                 session.setState("arrived")
             }
         case "supply-exited":
@@ -326,7 +353,7 @@ struct MerchantTaskSheet: View {
         LaneSheetCard(title: "到店任务") {
             Txt("拍一张能证明已到店的照片", align: .center).frame(maxWidth: .infinity)
             Txt("照片只给门店核对，不公开。", role: .secondary, align: .center).frame(maxWidth: .infinity)
-            PButton("去拍照", haptic: .success) {
+            FidCBusyPill(zh: "去拍照", haptic: .light) {
                 laneClose(session, laneNav)
                 session.setState("photo")
                 session.report("到店照片已记录，可以向店员出示核销码")
@@ -343,14 +370,14 @@ struct MerchantMoreSheet: View {
     @ViewBuilder var body: some View {
         LaneSheetCard(title: "更多") {
             if session.state == "normal" {
-                CheinRow(L20Copy.s("扫描门店码").text(lang)) {
+                FidCBusyRow(zh: "扫描门店码", system: "qrcode") {
                     laneClose(session, laneNav)
                     session.report("已记录到店")
                     session.setState("arrived")
                 }
             } else {
-                CheinRow(L20Copy.s("拍摄到店凭证").text(lang)) { laneOpen(session, laneNav, .merchantTask) }
-                CheinRow(L20Copy.s("本站任务").text(lang)) { laneOpen(session, laneNav, .merchantGame) }
+                FidCBusyRow(zh: "拍摄到店凭证", system: "camera", busy: false) { laneOpen(session, laneNav, .merchantTask) }
+                FidCBusyRow(zh: "本站任务", system: "dice", busy: false) { laneOpen(session, laneNav, .merchantGame) }
             }
             PButton("取消", kind: .secondary) { laneClose(session, laneNav) }
         }
@@ -490,5 +517,59 @@ struct PlayCirclePage: View {
             session.open(CheinLink.to("play-session"), state: "free")
         }
         .modifier(LaneSwipeBack())
+    }
+}
+
+/// `ui.group` row with the prototype's icon; `busy` rows spin for 0.9 s like `data-busy` before running.
+fileprivate struct FidCBusyRow: View {
+    @Environment(\.cheinLang) private var lang
+    let zh: String
+    let system: String
+    var busy = true
+    let action: () -> Void
+    @State private var working = false
+    @State private var taps = 0
+    @State private var finished = 0
+
+    @ViewBuilder var body: some View {
+        Button {
+            guard !working else { return }
+            taps += 1
+            guard busy else { action(); return }
+            working = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: FidCTiming.busy)
+                working = false
+                finished += 1
+                action()
+            }
+        } label: {
+            HStack(spacing: CheinSpace.cardGap) {
+                Image(systemName: system)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                Text(L20Copy.s(zh).text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinSpace.side)
+                if working {
+                    ProgressView().tint(CheinColor.textSecondary)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(FidCPressStyle(scale: 0.98))
+        .cheinHaptic(.selection, trigger: taps)
+        .cheinHaptic(.success, trigger: finished)
+        .accessibilityLabel(Text(L20Copy.s(zh).text(lang)))
     }
 }

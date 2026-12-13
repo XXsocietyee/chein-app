@@ -59,7 +59,8 @@ struct CityCodePage: View {
             content
         }
         .l04SwipeBack { session.pop() }
-        .task(id: cycle) {
+        // Keyed on the mode too, so the 30 s countdown starts again after 出码失败 → 重试 or 正在出码 → 立即刷新.
+        .task(id: "\(mode)-\(cycle)") {
             guard mode == "normal" else { return }
             while Task.isCancelled == false {
                 try? await Task.sleep(for: .seconds(1))
@@ -68,8 +69,10 @@ struct CityCodePage: View {
                 seconds -= 1
                 if seconds <= 0 {
                     seconds = 30
-                    seed += 1
-                    codeSeed = seed
+                    withAnimation(CheinMotion.glass) {
+                        seed += 1
+                        codeSeed = seed
+                    }
                 }
                 shown = seconds
             }
@@ -131,7 +134,11 @@ struct CityCodePage: View {
                     .font(.chein(.footnote))
                     .foregroundStyle(cardInk.opacity(0.6))
                     .l04Wrap(.center)
-                L04SpinButton(title: L04Copy.retry, compact: true) { mode = "normal" }
+                L04SpinButton(title: L04Copy.retry, compact: true) {
+                    seconds = 30
+                    shown = 30
+                    withAnimation(CheinMotion.push) { mode = "normal" }
+                }
             } else {
                 Text(L04Copy.riverside.text(lang))
                     .font(.chein(.title3, weight: .bold))
@@ -143,6 +150,7 @@ struct CityCodePage: View {
                     .font(.chein(.caption))
                     .foregroundStyle(cardInk.opacity(0.45))
                     .l04Wrap(.center)
+                    .l04Counter(shown)
                 if mode != "loading" {
                     Text(L04QR.digits(seed: codeSeed))
                         .font(.chein(.caption, weight: .semibold))
@@ -192,6 +200,9 @@ struct CityCodePage: View {
                         context.fill(Path(rect), with: .color(CheinColor.primaryText))
                     }
                 }
+                // A new code crossfades in over the old one instead of snapping.
+                .id(seed)
+                .transition(.opacity)
                 mark
             }
         }
@@ -241,7 +252,7 @@ struct CityCodePage: View {
     private func refreshNow() {
         guard refreshing == false else { return }
         refreshing = true
-        seed += 1
+        withAnimation(CheinMotion.glass) { seed += 1 }
         seconds = 31
         if mode == "loading" { mode = "normal" }
         cycle += 1

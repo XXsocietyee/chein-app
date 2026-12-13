@@ -1,0 +1,344 @@
+import SwiftUI
+import CheinDesign
+
+/// 落印 — the shared check-in ceremony (proto/pages/gameplay/zz-seal.js).
+/// A check-in button becomes press-and-hold (600 ms ring); when the ring closes the seal drops,
+/// bleeds ink, thumps the screen, then flies into the passport and a "漫游护照 N 枚" chip ticks up.
+enum L03SealText {
+    static let hold = CheinCopy(zh: "按住盖印", en: "Hold to stamp")
+    static let holdToast = CheinCopy(zh: "按住按钮盖印", en: "Hold the button to stamp")
+    static let arriveTitle = CheinCopy(zh: "到站，盖印", en: "Arrive and stamp")
+    static let label = CheinCopy(zh: "城瘾", en: "Chein")
+    static let passport = CheinCopy(zh: "漫游护照", en: "Roam Passport")
+    static let unit = CheinCopy(zh: "枚", en: " pcs")
+    static let holdA11y = CheinCopy(zh: "，按住盖印", en: ", hold to stamp")
+}
+
+struct L03SealRequest: Identifiable, Equatable {
+    let id = UUID()
+    var glyph: String
+    var title: String
+    var sub: String
+    var label: String
+}
+
+/// Press-and-hold check-in button. Early release cancels; a plain tap explains the hold.
+struct L03SealHoldButton: View {
+    let title: String
+    var compact = false
+    let onSealed: () -> Void
+    @EnvironmentObject private var chrome: L03Chrome
+    @Environment(\.cheinLang) private var lang
+    @State private var progress: Double = 0
+    @State private var holding = false
+    @State private var fired = false
+    @State private var startTaps = 0
+    @State private var ticker: Task<Void, Never>?
+
+    private static let holdSeconds = 0.6
+
+    var body: some View {
+        HStack(spacing: L03Measure.tight) {
+            Image(systemName: "checkmark")
+                .font(.chein(.body, weight: .semibold))
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: L03Measure.tight / 2) {
+                Circle()
+                    .stroke(CheinColor.primaryText.opacity(0.75), lineWidth: 2)
+                    .frame(width: CheinRadius.s + 2, height: CheinRadius.s + 2)
+                Text(L03SealText.hold.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .opacity(0.85)
+        }
+        .foregroundStyle(CheinColor.primaryText)
+        .padding(.horizontal, CheinSpace.side + L03Measure.tight / 2)
+        .frame(maxWidth: compact ? nil : .infinity, minHeight: CheinSpace.cta)
+        .background {
+            ZStack {
+                Capsule().fill(CheinColor.primaryFill)
+                Capsule().fill(
+                    AngularGradient(
+                        stops: [
+                            .init(color: CheinColor.sealInk.opacity(0.55), location: 0),
+                            .init(color: CheinColor.sealInk.opacity(0.55), location: progress),
+                            .init(color: CheinColor.sealInk.opacity(0), location: min(1, progress + 0.0001))
+                        ],
+                        center: .center,
+                        startAngle: .degrees(-90),
+                        endAngle: .degrees(270)
+                    )
+                )
+            }
+        }
+        .overlay(Capsule().strokeBorder(CheinColor.sealInk.opacity(0.55), lineWidth: 2))
+        .clipShape(Capsule())
+        .scaleEffect(holding ? 0.97 : 1)
+        .animation(CheinMotion.press, value: holding)
+        .contentShape(Capsule())
+        .gesture(press)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title + L03SealText.holdA11y.text(lang))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onSealed() }
+        .cheinHaptic(.light, trigger: startTaps)
+        .onDisappear { ticker?.cancel() }
+    }
+
+    private var press: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { _ in
+                guard !holding, !fired else { return }
+                holding = true
+                startTaps += 1
+                let begin = Date()
+                ticker?.cancel()
+                ticker = Task {
+                    while !Task.isCancelled {
+                        let p = min(1, Date().timeIntervalSince(begin) / Self.holdSeconds)
+                        progress = p
+                        if p >= 1 {
+                            fired = true
+                            holding = false
+                            onSealed()
+                            try? await Task.sleep(for: .milliseconds(300))
+                            progress = 0
+                            fired = false
+                            return
+                        }
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                }
+            }
+            .onEnded { _ in
+                guard holding else { return }
+                holding = false
+                if !fired {
+                    ticker?.cancel()
+                    if progress < 0.25 { chrome.say(L03SealText.holdToast, lang) }
+                    progress = 0
+                }
+            }
+    }
+}
+
+/// Hosts the seal ceremony above `content` and thumps it at the moment of impact.
+struct L03SealStage: ViewModifier {
+    @Binding var request: L03SealRequest?
+    var onLanded: () -> Void
+    @EnvironmentObject private var chrome: L03Chrome
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
+    @State private var thump: CGFloat = 0
+    @State private var chipShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: thump)
+            .overlay {
+                if let request {
+                    L03SealCeremony(request: request, reduceMotion: reduceMotion, onImpact: impact) {
+                        self.request = nil
+                        chrome.seals += 1
+                        onLanded()
+                        showChip()
+                    }
+                    .id(request.id)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if chipShown {
+                    HStack(spacing: L03Measure.tight * 0.75) {
+                        CheinRadius.continuous(L03Measure.tight / 2)
+                            .fill(CheinColor.sealInk)
+                            .frame(width: CheinSpace.side, height: CheinSpace.side)
+                        Text("\(L03SealText.passport.text(lang)) \(chrome.seals)\(L03SealText.unit.text(lang))")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, CheinRadius.s)
+                    .frame(minHeight: CheinSpace.sectionTop)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.leading, CheinSpace.side)
+                    .padding(.top, L03Measure.hudDrop)
+                    .transition(.scale(scale: 0.9).combined(with: .opacity).combined(with: .offset(y: 6)))
+                    .allowsHitTesting(false)
+                    .accessibilityAddTraits(.isStaticText)
+                }
+            }
+    }
+
+    private func impact() {
+        guard !reduceMotion else { return }
+        thump = 3
+        withAnimation(CheinMotion.pop) { thump = 0 }
+    }
+
+    private func showChip() {
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { chipShown = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            withAnimation(reduceMotion ? nil : CheinMotion.glass) { chipShown = false }
+        }
+    }
+}
+
+extension View {
+    func l03SealStage(_ request: Binding<L03SealRequest?>, onLanded: @escaping () -> Void) -> some View {
+        modifier(L03SealStage(request: request, onLanded: onLanded))
+    }
+}
+
+fileprivate struct L03SealCeremony: View {
+    let request: L03SealRequest
+    let reduceMotion: Bool
+    let onImpact: () -> Void
+    let onDone: () -> Void
+    @State private var wash = false
+    @State private var paper = false
+    @State private var shown = false
+    @State private var landed = false
+    @State private var bleed = false
+    @State private var flying = false
+    @State private var contact = 0
+    @State private var settle = 0
+
+    private var side: CGFloat { CheinSpace.rowHeight * 2 + CheinSpace.hit }
+
+    var body: some View {
+        GeometryReader { geo in
+            let target = CGSize(width: geo.size.width / 2 - CheinSpace.rowHeight, height: -geo.size.height * 0.46 + CheinSpace.rowHeight)
+            ZStack {
+                CheinColor.ground.opacity(wash ? 0.62 : 0)
+                    .background(Material.ultraThinMaterial.opacity(wash ? 0.6 : 0))
+                    .ignoresSafeArea()
+                VStack(spacing: CheinSpace.sectionTop + CheinSpace.side) {
+                    seal
+                        .scaleEffect(scale)
+                        .rotationEffect(.degrees(rotation))
+                        .offset(flying ? target : .zero)
+                        .opacity(shown ? (flying ? 0.9 : 1) : 0)
+                    VStack(spacing: L03Measure.tight / 2) {
+                        Text(request.title)
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !request.sub.isEmpty {
+                            Text(request.sub)
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .opacity(wash ? 1 : 0)
+                    .offset(y: wash ? 0 : L03Measure.tight)
+                }
+                .padding(.bottom, CheinSpace.sectionTop + CheinSpace.titleToContent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(request.sub.isEmpty ? request.title : "\(request.title)，\(request.sub)")
+        .accessibilityAddTraits(.updatesFrequently)
+        .cheinHaptic(.heavy, trigger: contact)
+        .cheinHaptic(.success, trigger: settle)
+        .task { await run() }
+    }
+
+    private var scale: CGFloat {
+        if reduceMotion { return 1 }
+        if flying { return 0.16 }
+        if landed { return 1 }
+        return 1.4
+    }
+
+    private var rotation: Double {
+        if reduceMotion { return -2 }
+        if flying { return 14 }
+        if landed { return -2 }
+        return -8
+    }
+
+    private var seal: some View {
+        ZStack {
+            CheinRadius.continuous(CheinSpace.sectionTop - 2)
+                .fill(CheinColor.primaryFill)
+                .padding(-(CheinSpace.titleToContent + 2))
+                .rotationEffect(.degrees(-3))
+                .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.titleToContent, y: CheinSpace.side + 2)
+                .opacity(paper && !flying ? 1 : 0)
+            Circle()
+                .fill(RadialGradient(colors: [CheinColor.sealInk.opacity(0.38), CheinColor.sealInk.opacity(0)], center: .center, startRadius: 0, endRadius: side * 0.7))
+                .padding(-L03Measure.tight - 2)
+                .scaleEffect(bleed ? 1.6 : 0.7)
+                .opacity(bleed ? 0 : (landed && !reduceMotion ? 0.9 : 0))
+            CheinRadius.continuous(CheinRadius.card)
+                .fill(CheinColor.sealInk)
+                .overlay(CheinRadius.continuous(CheinRadius.card - 5).strokeBorder(CheinColor.primaryFill, lineWidth: 4).padding(5))
+                .overlay {
+                    VStack(spacing: 0) {
+                        Text(String(request.glyph.prefix(2)))
+                            .font(.chein(.largeTitle, weight: .black))
+                            .fontDesign(.serif)
+                            .scaleEffect(request.glyph.count > 1 ? 1.2 : 1.75)
+                            .foregroundStyle(CheinColor.primaryFill)
+                            .frame(maxHeight: .infinity)
+                        Text(request.label)
+                            .font(.chein(.caption, weight: .bold))
+                            .tracking(2.4)
+                            .foregroundStyle(CheinColor.primaryFill.opacity(0.9))
+                            .padding(.bottom, CheinRadius.s)
+                    }
+                }
+        }
+        .frame(width: side, height: side)
+    }
+
+    private func run() async {
+        if reduceMotion {
+            withAnimation(CheinMotion.glass) {
+                wash = true
+                paper = true
+                shown = true
+                landed = true
+            }
+            settle += 1
+            try? await Task.sleep(for: .milliseconds(1100))
+            withAnimation(CheinMotion.glass) {
+                wash = false
+                shown = false
+            }
+            try? await Task.sleep(for: .milliseconds(260))
+            onDone()
+            return
+        }
+        withAnimation(CheinMotion.glass) {
+            wash = true
+            paper = true
+            shown = true
+        }
+        try? await Task.sleep(for: .milliseconds(40))
+        withAnimation(CheinMotion.glass) { landed = true }
+        try? await Task.sleep(for: .milliseconds(260))
+        contact += 1
+        onImpact()
+        withAnimation(CheinMotion.sheet) { bleed = true }
+        try? await Task.sleep(for: .milliseconds(120))
+        settle += 1
+        try? await Task.sleep(for: .milliseconds(830))
+        withAnimation(CheinMotion.sheet) {
+            wash = false
+            flying = true
+        }
+        try? await Task.sleep(for: .milliseconds(620))
+        onDone()
+    }
+}

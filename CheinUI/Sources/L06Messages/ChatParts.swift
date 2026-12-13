@@ -1,0 +1,488 @@
+import SwiftUI
+import CheinDesign
+
+/// Shared pieces of the chat engine (proto/pages/channel/_shared.js from l.501 + discord.js chat CSS):
+/// typing dots, voice bars, the hold-to-talk recorder card, skeletons, centred state boxes, photo tiles,
+/// the full-screen image viewer, the long-press wrapper and mention styling.
+enum L06ChatSpace {
+    static let name = "l06chat"
+}
+
+/// What the long-press lift menu is showing: the bubble id and where it sat on screen.
+struct L06ChatLift: Equatable {
+    let id: String
+    let rect: CGRect
+}
+
+/// Three bouncing dots — prototype `channel-dot` keyframes (1.2 s cycle, 0.15 s stagger, 5 pt lift).
+struct L06ChatDots: View {
+    var tint: Color = CheinColor.textTertiary
+    var size: CGFloat = 7
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: size * 0.6) {
+                ForEach(0..<3, id: \.self) { index in
+                    let phase = L06ChatDots.lift(time, delay: Double(index) * 0.15)
+                    Circle()
+                        .fill(tint)
+                        .frame(width: size, height: size)
+                        .offset(y: -5 * phase)
+                        .opacity(0.5 + 0.5 * phase)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    static func lift(_ time: TimeInterval, delay: Double) -> Double {
+        let cycle = 1.2
+        let shifted = (time - delay).truncatingRemainder(dividingBy: cycle)
+        let progress = (shifted < 0 ? shifted + cycle : shifted) / cycle
+        if progress < 0.3 { return progress / 0.3 }
+        if progress < 0.6 { return 1 - (progress - 0.3) / 0.3 }
+        return 0
+    }
+}
+
+/// Voice-message bars; they bounce while the message plays (prototype `.channel-voice.playing .bars i`).
+struct L06ChatBars: View {
+    var tint: Color
+    var playing: Bool
+    static let heights: [CGFloat] = [6, 12, 9, 15, 7, 11, 5]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: !playing)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(Array(L06ChatBars.heights.enumerated()), id: \.offset) { index, height in
+                    let wave = playing ? 0.45 + 0.55 * abs(sin(time * 5 + Double(index) * 0.8)) : 1
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: 3, height: max(3, height * CGFloat(wave)))
+                }
+            }
+            .frame(height: 16)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Hold-to-talk recorder card (prototype `.channel-rec`): green wave, running timer, swipe-up-to-cancel hint.
+struct L06ChatRecorder: View {
+    let start: Date
+    let cancel: Bool
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            TimelineView(.animation) { context in
+                let time = context.date.timeIntervalSinceReferenceDate
+                HStack(spacing: 3) {
+                    ForEach(0..<9, id: \.self) { index in
+                        let level = 0.3 + 0.7 * abs(sin(time * 6 + Double(index) * 0.7))
+                        Capsule()
+                            .fill(cancel ? CheinColor.destructive : CheinColor.success)
+                            .frame(width: 4, height: 40 * CGFloat(level))
+                    }
+                }
+                .frame(height: 40)
+            }
+            TimelineView(.periodic(from: start, by: 0.2)) { context in
+                let seconds = max(0, Int(context.date.timeIntervalSince(start)))
+                Text("\(seconds / 60):" + String(format: "%02d", seconds % 60))
+                    .font(.chein(.title2, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+            L06Label(
+                cancel ? CheinCopy(zh: "松开手指，取消发送", en: "Lift your finger to cancel sending") : CheinCopy(zh: "上滑取消发送", en: "Swipe up to cancel sending"),
+                style: .footnote,
+                color: cancel ? CheinColor.destructive : CheinColor.textSecondary,
+                alignment: .center
+            )
+        }
+        .padding(CheinSpace.side)
+        .frame(width: CheinSpace.rowHeight * 3)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+        .overlay(CheinRadius.continuous(CheinRadius.l).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+        .animation(CheinMotion.glass, value: cancel)
+    }
+}
+
+/// Loading skeleton: alternating bubbles (im-chat) or Discord avatar + two lines (channel-chat), with a soft pulse.
+struct L06ChatSkeleton: View {
+    var discord = false
+    @Environment(\.cheinLang) private var lang
+    static let shares: [CGFloat] = [0.7, 0.52, 0.8, 0.44]
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(1, geo.size.width - CheinSpace.side * 2)
+            TimelineView(.animation) { context in
+                let pulse = 0.6 + 0.4 * (sin(context.date.timeIntervalSinceReferenceDate * 4.5) + 1) / 2
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    ForEach(Array(L06ChatSkeleton.shares.enumerated()), id: \.offset) { index, share in
+                        if discord {
+                            discordRow(width: width, share: share)
+                        } else {
+                            bubbleRow(index: index, width: width, share: share)
+                        }
+                    }
+                }
+                .opacity(pulse)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+            }
+        }
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+    }
+
+    private func bubbleRow(index: Int, width: CGFloat, share: CGFloat) -> some View {
+        let mine = index % 2 == 1
+        return HStack(alignment: .top, spacing: CheinRadius.xs) {
+            if mine { Spacer(minLength: 0) }
+            if !mine {
+                Circle().fill(CheinColor.surface).frame(width: 34, height: 34)
+            }
+            CheinRadius.continuous(CheinRadius.m)
+                .fill(CheinColor.surface)
+                .frame(width: width * share, height: index == 2 ? 120 : 40)
+            if !mine { Spacer(minLength: 0) }
+        }
+    }
+
+    private func discordRow(width: CGFloat, share: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: CheinRadius.s) {
+            Circle().fill(CheinColor.surface).frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                Capsule().fill(CheinColor.surface).frame(width: width * 0.3, height: 14)
+                Capsule().fill(CheinColor.surface).frame(width: width * share, height: 16)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Centred state box (proto.js `stateBox`): icon in a circle, bold title, grey detail, white pill action.
+struct L06ChatStateBox: View {
+    let icon: String
+    let title: CheinCopy
+    var detail: CheinCopy?
+    var actionTitle: CheinCopy?
+    var busy = false
+    var action: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: CheinRadius.s) {
+            Image(systemName: icon)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .background(CheinColor.surface, in: Circle())
+            L06Label(title, style: .title3, weight: .bold, alignment: .center)
+            if let detail {
+                L06Label(detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+            }
+            if let actionTitle, let action {
+                Button(action: action) {
+                    HStack(spacing: CheinRadius.xs) {
+                        if busy {
+                            ProgressView().tint(CheinColor.primaryText)
+                        }
+                        L06Label(actionTitle, weight: .semibold, color: CheinColor.primaryText)
+                    }
+                    .padding(.horizontal, CheinSpace.sectionTop)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(L06PressStyle())
+                .disabled(busy)
+                .padding(.top, CheinRadius.xs)
+            }
+        }
+        .padding(.horizontal, CheinSpace.sectionTop)
+        .padding(.vertical, CheinSpace.sectionTop)
+        .frame(maxWidth: .infinity)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+    }
+}
+
+/// Stand-in for a chat photo (the prototype shows real photos; the package ships no image assets).
+struct L06ChatPhoto: View {
+    let seed: Int
+
+    var body: some View {
+        let palettes: [[Color]] = [
+            [CheinColor.accent.opacity(0.8), CheinColor.ground],
+            [CheinColor.warning.opacity(0.8), CheinColor.sealInk.opacity(0.6)],
+            [CheinColor.success.opacity(0.7), CheinColor.ground],
+            [CheinColor.sealInk.opacity(0.7), CheinColor.surface],
+            [CheinColor.accent.opacity(0.6), CheinColor.success.opacity(0.5)],
+            [CheinColor.warning.opacity(0.6), CheinColor.surface]
+        ]
+        let colors = palettes[abs(seed) % palettes.count]
+        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay {
+                Image(systemName: "photo")
+                    .font(.chein(.title2))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+    }
+
+    static func seed(_ id: String) -> Int {
+        id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+    }
+}
+
+/// Small round avatar at any size (Discord rows use 40 pt, reply lines 16 pt, the roster 38 pt).
+struct L06ChatFace: View {
+    let id: String
+    var size: CGFloat = 40
+
+    var body: some View {
+        ZStack {
+            Circle().fill(L06People.color(id))
+            Text(L06People.letter(id))
+                .font(.chein(size >= 30 ? .body : .caption, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Full-screen black image viewer (prototype `CH.viewer`): swipe between the chat's photos, counter, more menu,
+/// 保存图片 / 转发 at the foot, tap the photo or ✕ to close. Fades in, photos settle from 0.9×.
+struct L06ChatViewer: View {
+    let seeds: [Int]
+    let onClose: () -> Void
+    let onSave: () -> Void
+    let onForward: () -> Void
+    let onMore: () -> Void
+    @State private var index: Int?
+    @State private var shown = false
+    @State private var closing = false
+    @Environment(\.cheinLang) private var lang
+
+    init(seeds: [Int], start: Int, onClose: @escaping () -> Void, onSave: @escaping () -> Void, onForward: @escaping () -> Void, onMore: @escaping () -> Void) {
+        self.seeds = seeds
+        self.onClose = onClose
+        self.onSave = onSave
+        self.onForward = onForward
+        self.onMore = onMore
+        _index = State(initialValue: start)
+    }
+
+    var body: some View {
+        ZStack {
+            CheinColor.settingsGround.ignoresSafeArea()
+            VStack(spacing: 0) {
+                HStack {
+                    CheinGlassClose { close(then: nil) }
+                    Spacer()
+                    Text("\((index ?? 0) + 1) / \(seeds.count)")
+                        .font(.chein(.footnote))
+                        .monospacedDigit()
+                        .foregroundStyle(CheinColor.textSecondary)
+                    Spacer()
+                    Button(action: onMore) {
+                        Image(systemName: "ellipsis")
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .buttonStyle(L06PressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+                }
+                .padding(.horizontal, CheinSpace.side)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 0) {
+                        ForEach(Array(seeds.enumerated()), id: \.offset) { offset, seed in
+                            L06ChatPhoto(seed: seed)
+                                .aspectRatio(0.75, contentMode: .fit)
+                                .clipShape(CheinRadius.continuous(CheinRadius.xs))
+                                .padding(.horizontal, CheinSpace.side)
+                                .scaleEffect(shown ? 1 : 0.9)
+                                .containerRelativeFrame(.horizontal)
+                                .id(offset)
+                                .onTapGesture { close(then: nil) }
+                                .accessibilityLabel(Text(CheinCopy(zh: "图片 \(offset + 1)", en: "Photo \(offset + 1)").text(lang)))
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: $index)
+                .frame(maxHeight: .infinity)
+                HStack(spacing: CheinRadius.s) {
+                    footButton(CheinCopy(zh: "保存图片", en: "Save image"), icon: "square.and.arrow.down") { onSave() }
+                    footButton(CheinCopy(zh: "转发", en: "Repost"), icon: "arrowshape.turn.up.right") { close(then: onForward) }
+                }
+                .padding(.vertical, CheinSpace.side)
+            }
+        }
+        .opacity(shown ? 1 : 0)
+        .onAppear { withAnimation(CheinMotion.glass) { shown = true } }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
+    }
+
+    private func footButton(_ title: CheinCopy, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: icon)
+                    .font(.chein(.subhead, weight: .semibold))
+                L06Label(title, style: .subhead, weight: .semibold)
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(minHeight: CheinHit.minimum)
+            .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(L06PressStyle())
+    }
+
+    private func close(then follow: (() -> Void)?) {
+        guard !closing else { return }
+        closing = true
+        withAnimation(CheinMotion.glass) { shown = false }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(260))
+            onClose()
+            if let follow {
+                try? await Task.sleep(for: .milliseconds(20))
+                follow()
+            }
+        }
+    }
+}
+
+/// Bubble press wrapper: shrinks while pressed, taps through, and after 0.48 s reports a long press with the
+/// bubble's frame in the chat coordinate space so the lift menu can grow from the bubble itself.
+struct L06ChatPress<Content: View>: View {
+    var flash = false
+    let label: CheinCopy
+    let onTap: () -> Void
+    let onHold: (CGRect) -> Void
+    @ViewBuilder var content: () -> Content
+    @State private var pressing = false
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        content()
+            .scaleEffect(pressing || flash ? 0.96 : 1)
+            .brightness(flash ? 0.1 : 0)
+            .animation(CheinMotion.press, value: pressing)
+            .animation(CheinMotion.pop, value: flash)
+            .overlay {
+                GeometryReader { proxy in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { onTap() }
+                        .onLongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs, perform: {
+                            pressing = false
+                            onHold(proxy.frame(in: .named(L06ChatSpace.name)))
+                        }, onPressingChanged: { down in
+                            pressing = down
+                        })
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(label.text(lang)))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onTap() }
+            .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { onHold(.zero) }
+    }
+}
+
+/// Send arrow press: springs down to 0.85× (prototype `.channel-sendbtn:active`).
+struct L06ChatSendStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.85 : 1)
+            .animation(CheinMotion.pop, value: configuration.isPressed)
+    }
+}
+
+enum L06ChatText {
+    /// `@name` runs become tinted mention chips (prototype `fmtMention` / `.mention`).
+    static func mentions(_ text: String, ink: Color, mention: Color, fill: Color) -> AttributedString {
+        var result = AttributedString()
+        var plain = ""
+        var tag = ""
+        for character in text {
+            if !tag.isEmpty {
+                if character == "@" || character.isWhitespace {
+                    if tag.count > 1 {
+                        result += styled(tag, color: mention, fill: fill)
+                    } else {
+                        plain = tag
+                    }
+                    tag = ""
+                } else {
+                    tag.append(character)
+                    continue
+                }
+            }
+            if character == "@" {
+                if !plain.isEmpty {
+                    result += styled(plain, color: ink, fill: nil)
+                    plain = ""
+                }
+                tag = "@"
+            } else {
+                plain.append(character)
+            }
+        }
+        if tag.count > 1 {
+            if !plain.isEmpty {
+                result += styled(plain, color: ink, fill: nil)
+                plain = ""
+            }
+            result += styled(tag, color: mention, fill: fill)
+        } else {
+            plain += tag
+        }
+        if !plain.isEmpty { result += styled(plain, color: ink, fill: nil) }
+        return result
+    }
+
+    private static func styled(_ value: String, color: Color, fill: Color?) -> AttributedString {
+        var piece = AttributedString(value)
+        piece.foregroundColor = color
+        if let fill { piece.backgroundColor = fill }
+        return piece
+    }
+}
+
+/// One row of the long-press lift menu.
+struct L06ChatMenuItem: Identifiable {
+    let id: String
+    let title: CheinCopy
+    let icon: String
+    var destructive = false
+}
+
+/// Reaction emoji press: pops up to 1.3× (prototype `.channel-ctx .reacts button:active`).
+struct L06ChatReactStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 1.3 : 1)
+            .animation(CheinMotion.pop, value: configuration.isPressed)
+    }
+}
+
+/// The curved line that links a Discord reply to the message it answers (prototype `.dc-reply::before`).
+struct L06ChatReplyHook: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = min(7, rect.height)
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return path
+    }
+}

@@ -36,7 +36,8 @@ struct CropScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            try? await Task.sleep(for: .seconds(AccountMetrics.settle))
+            // proto crop bind: the 处理中 pass finishes after one second.
+            try? await Task.sleep(for: .seconds(1))
             guard phase == "submitting" else { return }
             finish()
         }
@@ -55,7 +56,9 @@ struct CropScreen: View {
                     title: C("图片没能打开", "Couldn't open image"),
                     detail: C("图片文件可能已损坏或被删除", "The image file may be damaged or deleted"),
                     actionTitle: C("重试", "Retry")
-                ) { phase = "normal" }
+                ) {
+                    withAnimation(CheinMotion.glass) { phase = "normal" }
+                }
             case "loading":
                 VStack(spacing: AccountMetrics.tight) {
                     ProgressView()
@@ -192,9 +195,13 @@ struct CropScreen: View {
 
     private func zoomButton(_ symbol: String, _ label: CheinCopy, _ direction: CGFloat) -> some View {
         Button {
-            let next = scale + AccountMetrics.cropStep * direction
-            scale = min(AccountMetrics.cropMax, max(AccountMetrics.cropMin, next))
-            pinchBase = scale
+            let next = min(AccountMetrics.cropMax, max(AccountMetrics.cropMin, scale + AccountMetrics.cropStep * direction))
+            guard next != scale else {
+                hub.pulse(.rigid)
+                return
+            }
+            withAnimation(CheinMotion.glass) { scale = next }
+            pinchBase = next
             hub.pulse(.selection)
         } label: {
             Text(symbol)
@@ -240,7 +247,7 @@ struct CropScreen: View {
                 confirm(C("使用原图", "Use original")) { finish() }
             } else if phase != "missing-param" && phase != "loading" {
                 confirm(rightTitle) {
-                    if phase == "failed" { phase = "submitting" } else { phase = "submitting" }
+                    withAnimation(CheinMotion.glass) { phase = "submitting" }
                 }
             }
         }
@@ -256,20 +263,26 @@ struct CropScreen: View {
 
     private func confirm(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(hub.text(title))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: CheinHit.minimum)
-                .padding(.horizontal, CheinSpace.side)
-                .background(CheinColor.primaryFill, in: Capsule())
-                .opacity(phase == "submitting" ? AccountMetrics.dim : 1)
+            HStack(spacing: AccountMetrics.hair) {
+                if phase == "submitting" {
+                    ProgressView()
+                        .tint(CheinColor.primaryText)
+                }
+                Text(hub.text(title))
+                    .font(.chein(.body, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(CheinColor.primaryText)
+            .frame(minHeight: CheinHit.minimum)
+            .padding(.horizontal, CheinSpace.side)
+            .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(AccountPressStyle())
         .disabled(phase == "submitting")
     }
 
     private func finish() {
+        hub.pulse(.success)
         if hero {
             hub.say(C("背景已更新", "Background updated"))
         } else {

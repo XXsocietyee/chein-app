@@ -148,19 +148,26 @@ struct L19XmasIntro: View {
         model.go(CheinLink.to("xmas-hunt"), state: state)
     }
 
+    /// Prototype film: xm-sh.jpg blurred 3px at 75% saturation under a navy scrim (.6 → .86 at 38% → .95).
     private var film: some View {
         ZStack {
             CheinColor.ground
+            L19Photo(name: L19XmasArt.cityPhoto("sh"))
+                .blur(radius: 3)
+                .saturation(0.75)
+                .scaleEffect(1.08)
             LinearGradient(
-                colors: [
-                    CheinColor.accent.opacity(0.45),
-                    CheinColor.ground.opacity(0.86),
-                    CheinColor.settingsGround,
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0.6), location: 0),
+                    .init(color: CheinColor.ground.opacity(0.86), location: 0.38),
+                    .init(color: CheinColor.ground.opacity(0.95), location: 1),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
+            CheinColor.accent.opacity(0.08)
         }
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -246,7 +253,7 @@ struct L19XmasIntro: View {
                 L19Text(
                     text: CheinCopy(
                         zh: "\(city.trees) 棵树 · \(city.routes.count) 条路线",
-                        en: "\(city.trees) trees· \(city.routes.count) routes"
+                        en: "\(city.trees) \(city.trees == 1 ? "tree" : "trees") · \(city.routes.count) \(city.routes.count == 1 ? "route" : "routes")"
                     ).text(lang),
                     style: .caption,
                     color: CheinColor.textPrimary.opacity(0.82)
@@ -255,22 +262,20 @@ struct L19XmasIntro: View {
             .padding(CheinSpace.side)
             .frame(
                 maxWidth: .infinity,
-                minHeight: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent,
+                minHeight: L19XmasArt.cityHeight,
                 alignment: .bottomLeading
             )
             .background {
                 ZStack {
-                    LinearGradient(
-                        colors: [cityWash(index).opacity(0.7), CheinColor.ground],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    cityWash(index).opacity(0.5)
+                    L19Photo(name: L19XmasArt.cityPhoto(city.id))
                     LinearGradient(
                         colors: [Color.clear, CheinColor.ground.opacity(0.85)],
                         startPoint: .center,
                         endPoint: .bottom
                     )
                 }
+                .allowsHitTesting(false)
             }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
@@ -573,7 +578,7 @@ struct L19XmasHunt: View {
             L19Text(
                 text: CheinCopy(
                     zh: "从 \(route.start.zh) 出发 · \(route.how.zh)",
-                    en: "从 \(route.start.en) Start· \(route.how.en)"
+                    en: "Start at \(route.start.en) · \(route.how.en)"
                 ).text(lang),
                 style: .footnote
             )
@@ -641,7 +646,7 @@ struct L19XmasHunt: View {
                 L19Text(
                     text: CheinCopy(
                         zh: "这一晚，你们走过 \(route.stops.count) 棵树，拍下 \(route.stops.count) 张",
-                        en: "On this night, you walked through \(route.stops.count) trees, photograph \(route.stops.count) 张"
+                        en: "Tonight you passed \(route.stops.count) \(route.stops.count == 1 ? "tree" : "trees") and took \(route.stops.count) \(route.stops.count == 1 ? "photo" : "photos")"
                     ).text(lang),
                     style: .title3,
                     weight: .bold,
@@ -672,7 +677,7 @@ struct L19XmasHunt: View {
                     L19Text(
                         text: CheinCopy(
                             zh: "第 \(model.xmasStep + 1) 棵 / 共 \(route.stops.count) 棵",
-                            en: "第 \(model.xmasStep + 1) trees / total \(route.stops.count) 棵"
+                            en: "Tree \(model.xmasStep + 1) of \(route.stops.count)"
                         ).text(lang),
                         style: .caption,
                         color: CheinColor.textSecondary
@@ -690,6 +695,14 @@ struct L19XmasHunt: View {
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
                     .buttonStyle(L19PressStyle())
+                }
+                if let photo = L19XmasArt.stopPhoto(stop) {
+                    L19Photo(name: photo)
+                        .frame(maxWidth: .infinity, minHeight: L19XmasArt.stopHeight, maxHeight: L19XmasArt.stopHeight)
+                        .clipShape(CheinRadius.continuous(CheinRadius.m))
+                        .accessibilityHidden(true)
+                        .id(photo)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
                 L19Text(text: stop.name.text(lang), style: .body, weight: .bold)
                 L19Text(text: L19XmasLine.say(stop.say, lang), style: .footnote, color: CheinColor.textSecondary)
@@ -754,10 +767,17 @@ struct L19XmasHunt: View {
                             model.report(L19XmasLine.toast(stop.name, stop.say))
                         } label: {
                             VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
-                                L19Knit(showsLabel: false)
-                                    .frame(height: CheinSpace.rowHeight + CheinSpace.side)
-                                    .saturation(index < model.xmasGot ? 1 : 0)
-                                    .brightness(index < model.xmasGot ? 0 : -0.3)
+                                Group {
+                                    if let photo = L19XmasArt.stopPhoto(stop) {
+                                        L19Photo(name: photo)
+                                    } else {
+                                        L19Knit(showsLabel: false)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: L19XmasArt.bookHeight, maxHeight: L19XmasArt.bookHeight)
+                                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                                .saturation(index < model.xmasGot ? 1 : 0)
+                                .brightness(index < model.xmasGot ? 0 : -0.3)
                                 L19Text(text: shortName(stop.name.text(lang)), style: .caption)
                                 L19Text(
                                     text: index < model.xmasGot ? L19Proto.text(L19Copy.lit, lang) : (stop.free ? L19Proto.text(L19Copy.notLit, lang) : L19Proto.text(L19Copy.needTicket, lang)),
@@ -1478,5 +1498,26 @@ private struct L19XmasMap: View {
         let wave = (4 * unit * (1 - unit) - 0.5) * band * 0.56
         let x = insetX + max(size.width - insetX * 2, 1) * t
         return CGPoint(x: x, y: y0 + wave)
+    }
+}
+
+/// Photos the prototype data ships (src/data/xmas/trees.json → assets/gameplay/xm-*.jpg), and their CSS heights.
+fileprivate enum L19XmasArt {
+    static let cityHeight: CGFloat = 150
+    static let stopHeight: CGFloat = 120
+    static let bookHeight: CGFloat = 84
+
+    static func cityPhoto(_ id: String) -> String {
+        "xm-\(id)"
+    }
+
+    /// Only the three Shanghai route A trees carry an `img` in the prototype data.
+    static func stopPhoto(_ stop: L19XmasStop) -> String? {
+        switch stop.name.zh {
+        case "半岛酒店 · 大堂传统圣诞树": return "xm-sh-peninsula"
+        case "外滩源 · 德国圣诞市集巨树": return "xm-sh-rockbund"
+        case "宝格丽酒店 · 47楼酒吧节日树": return "xm-sh-bulgari"
+        default: return nil
+        }
     }
 }

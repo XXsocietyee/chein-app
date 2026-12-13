@@ -33,6 +33,116 @@ enum AccountMetrics {
     static let tabMark = CheinSpace.titleToContent + CheinRadius.s
     /// Prototype save, crop, and avatar waits. The 4s undo window is only for swipe-delete.
     static let settle: TimeInterval = 1.3
+    /// Prototype large title: collapses into the nav title over 56 pt of scroll (bindLargeTitle in proto.js).
+    static let collapse: CGFloat = 56
+    /// Prototype stagger: cards and groups rise 14 pt, 40 ms apart, at most ten.
+    static let riseLift: CGFloat = 14
+    static let riseStep: TimeInterval = 0.04
+    /// cy-tabs fill bar: 36 × 3 pt thumb over a 1 pt rule at 8 % white.
+    static let thumb: CGFloat = 3
+    static let ruleAlpha = 0.08
+    /// M.busy default wait.
+    static let busy: TimeInterval = 0.9
+}
+
+/// Scroll position of one account screen, read by the nav bar (scroll edge, inline title) and the large title.
+final class AccountScrollModel: ObservableObject {
+    static let space = "account.screen"
+    @Published var collapse: CGFloat = 0
+    @Published var scrolled = false
+    @Published var heroPast = false
+    @Published var title: CheinCopy?
+    var width: CGFloat = 0
+    private var base: CGFloat?
+    private var heroBase: CGFloat?
+    private(set) var titleMinX: CGFloat = 0
+    private(set) var titleWidth: CGFloat = 0
+
+    func adoptTitle(_ copy: CheinCopy, frame: CGRect) {
+        if title != copy { title = copy }
+        if base == nil {
+            base = frame.minY
+            titleMinX = frame.minX
+            titleWidth = frame.width
+        }
+        track(frame.minY)
+    }
+
+    func track(_ minY: CGFloat) {
+        let travel = (base ?? minY) - minY
+        let next = min(1, max(0, travel / AccountMetrics.collapse))
+        if next != collapse { collapse = next }
+        let edge = travel > 4
+        if edge != scrolled { scrolled = edge }
+    }
+
+    func adoptHero(_ copy: CheinCopy, minY: CGFloat) {
+        if title != copy { title = copy }
+        if heroBase == nil { heroBase = minY }
+        trackHero(minY)
+    }
+
+    /// proto: hero-past once scrollTop passes max(80, offsetTop − 70).
+    func trackHero(_ minY: CGFloat) {
+        let start = heroBase ?? minY
+        let travel = start - minY
+        let past = travel > max(80, start - 70)
+        if past != heroPast { heroPast = past }
+        let edge = travel > 4
+        if edge != scrolled { scrolled = edge }
+    }
+
+    func reset() {
+        base = nil
+        heroBase = nil
+        collapse = 0
+        scrolled = false
+        heroPast = false
+    }
+}
+
+/// Reports the hero name's position so a clear nav bar fills in and shows it once it scrolls away.
+struct AccountHeroTitle: ViewModifier {
+    @EnvironmentObject private var scroll: AccountScrollModel
+    let title: CheinCopy
+
+    func body(content: Content) -> some View {
+        content.background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { scroll.adoptHero(title, minY: proxy.frame(in: .named(AccountScrollModel.space)).minY) }
+                    .onChange(of: proxy.frame(in: .named(AccountScrollModel.space)).minY) { _, next in
+                        scroll.trackHero(next)
+                    }
+            }
+        }
+    }
+}
+
+/// proto `.rise`: cards and groups float up 14 pt and fade in, 40 ms apart.
+struct AccountRise: ViewModifier {
+    let index: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : AccountMetrics.riseLift)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.985)
+            .onAppear {
+                guard !shown else { return }
+                withAnimation(CheinMotion.pop.delay(AccountMetrics.riseStep * Double(min(max(index, 0), 9)))) {
+                    shown = true
+                }
+            }
+    }
+}
+
+extension View {
+    func accountRise(_ index: Int) -> some View {
+        modifier(AccountRise(index: index))
+    }
 }
 
 struct L15Route: Hashable {
@@ -562,20 +672,36 @@ struct AccountIconButton: View {
 
 struct AccountNav: View {
     @EnvironmentObject private var hub: AccountHub
+    @EnvironmentObject private var scroll: AccountScrollModel
     var showsBack: Bool = true
     var title: CheinCopy? = nil
     var trailing: AnyView? = nil
+    /// Clear bar over a hero: the band and the inline title appear once the hero name scrolls past.
+    var hero: Bool = false
+
+    private var inlineTitle: CheinCopy? { title ?? scroll.title }
+
+    private var titleShown: Bool {
+        if title != nil { return true }
+        return hero ? scroll.heroPast : scroll.collapse >= 0.92
+    }
+
+    private var edge: Bool { hero ? scroll.heroPast : scroll.scrolled }
 
     var body: some View {
         ZStack {
-            if let title {
-                Text(hub.text(title))
+            if let inlineTitle {
+                Text(hub.text(inlineTitle))
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
+                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
+                    .padding(.horizontal, CheinHit.minimum * 2 + CheinSpace.side)
                     .frame(maxWidth: .infinity)
+                    .opacity(titleShown ? 1 : 0)
+                    .offset(y: titleShown || title != nil ? 0 : AccountMetrics.hair)
+                    .accessibilityHidden(!titleShown)
             }
             HStack(spacing: CheinSpace.side) {
                 if showsBack {
@@ -592,6 +718,36 @@ struct AccountNav: View {
         }
         .padding(.horizontal, AccountMetrics.tight)
         .frame(minHeight: CheinSpace.rowHeight)
+        .background(alignment: .top) {
+            AccountEdgeBand()
+                .opacity(edge ? 1 : 0)
+        }
+        .zIndex(1)
+        .animation(CheinMotion.glass, value: edge)
+        .animation(CheinMotion.glass, value: titleShown)
+    }
+}
+
+/// proto `.screen.scrolled > .nav::before`: blurred band that fades out 30 pt below the bar.
+struct AccountEdgeBand: View {
+    var body: some View {
+        Rectangle()
+            .fill(.ultraThinMaterial)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.settingsGround, location: 0),
+                        .init(color: CheinColor.settingsGround, location: 0.62),
+                        .init(color: .clear, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .padding(.bottom, -CheinSpace.sectionTop)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -599,6 +755,7 @@ struct AccountScreen<Content: View>: View {
     var ground: CheinGround = .settings
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var hub: AccountHub
+    @StateObject private var scroll = AccountScrollModel()
     @State private var dragX: CGFloat = 0
     @State private var width: CGFloat = 1
 
@@ -607,6 +764,8 @@ struct AccountScreen<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .coordinateSpace(.named(AccountScrollModel.space))
+        .environmentObject(scroll)
         .offset(x: dragX)
         .cheinGround(ground)
         .toolbar(.hidden, for: .navigationBar)
@@ -615,8 +774,14 @@ struct AccountScreen<Content: View>: View {
         .background {
             GeometryReader { proxy in
                 Color.clear
-                    .onAppear { width = proxy.size.width }
-                    .onChange(of: proxy.size.width) { _, next in width = next }
+                    .onAppear {
+                        width = proxy.size.width
+                        scroll.width = proxy.size.width
+                    }
+                    .onChange(of: proxy.size.width) { _, next in
+                        width = next
+                        scroll.width = next
+                    }
             }
         }
         .simultaneousGesture(edgeSwipe)
@@ -650,29 +815,56 @@ struct AccountScreen<Content: View>: View {
 
 struct AccountLargeTitle: View {
     @EnvironmentObject private var hub: AccountHub
+    @EnvironmentObject private var scroll: AccountScrollModel
     let title: CheinCopy
     var subtitle: CheinCopy?
+    /// The marketing title is set at 28 pt in the prototype.
+    var style: CheinTextStyle = .largeTitle
 
     var body: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             Text(hub.text(title))
-                .font(.chein(.largeTitle, weight: .bold))
+                .font(.chein(style, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { scroll.adoptTitle(title, frame: proxy.frame(in: .named(AccountScrollModel.space))) }
+                            .onChange(of: proxy.frame(in: .named(AccountScrollModel.space)).minY) { _, next in
+                                scroll.track(next)
+                            }
+                    }
+                }
+                .scaleEffect(1 - 0.5 * scroll.collapse, anchor: .leading)
+                .offset(x: drift)
+                .opacity(scroll.collapse < 0.92 ? 1 : max(0, (1 - scroll.collapse) / 0.08))
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(hub.text(subtitle))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .opacity(1 - scroll.collapse)
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.titleToContent)
     }
+
+    /// Moves the shrinking title toward the centre of the bar, as the prototype's translate does.
+    private var drift: CGFloat {
+        let p = scroll.collapse
+        guard p > 0, scroll.width > 0 else { return 0 }
+        let scale = 1 - 0.5 * p
+        return p * (scroll.width / 2 - scroll.titleMinX - scroll.titleWidth * scale / 2)
+    }
 }
 
 struct AccountGroup<Content: View>: View {
+    /// Position in the page's entrance stagger (proto `.rise`, 40 ms apart).
+    var rise: Int = 0
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -681,6 +873,7 @@ struct AccountGroup<Content: View>: View {
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+        .accountRise(rise)
     }
 }
 
@@ -911,39 +1104,52 @@ struct AccountPrimaryBar: View {
     }
 }
 
+/// cy-tabs `fill`: equal-width labels, a 36 × 3 pt bar that springs under the selection, a 1 pt rule below.
 struct AccountTabs: View {
     @EnvironmentObject private var hub: AccountHub
     let titles: [CheinCopy]
     @Binding var selection: Int
+    @Namespace private var mark
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(titles.indices, id: \.self) { index in
                 Button {
-                    selection = index
+                    guard selection != index else { return }
+                    withAnimation(CheinMotion.pop) { selection = index }
                     hub.pulse(.selection)
                 } label: {
-                    VStack(spacing: AccountMetrics.hair) {
-                        Text(hub.text(titles[index]))
-                            .font(.chein(.body, weight: selection == index ? .bold : .regular))
-                            .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.center)
-                        Capsule()
-                            .fill(selection == index ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0))
-                            .frame(width: AccountMetrics.tabMark, height: AccountMetrics.hair)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+                    Text(hub.text(titles[index]))
+                        .font(.chein(.subhead, weight: selection == index ? .bold : .semibold))
+                        .foregroundStyle(selection == index ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .overlay(alignment: .bottom) {
+                            if selection == index {
+                                Capsule()
+                                    .fill(CheinColor.textPrimary)
+                                    .frame(width: AccountMetrics.tabMark, height: AccountMetrics.thumb)
+                                    .matchedGeometryEffect(id: "thumb", in: mark)
+                                    .offset(y: AccountMetrics.rule)
+                            }
+                        }
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(AccountPressStyle())
+                .accessibilityAddTraits(selection == index ? [.isSelected, .isButton] : .isButton)
             }
         }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha))
+                .frame(height: AccountMetrics.rule)
+        }
         .padding(.horizontal, CheinSpace.side)
-        .animation(CheinMotion.glass, value: selection)
     }
 }
 
+/// M.tcell: the whole row flips a native switch (green when on) and toasts the outcome.
 struct AccountToggleRow: View {
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
@@ -954,49 +1160,55 @@ struct AccountToggleRow: View {
     let offText: CheinCopy
 
     var body: some View {
-        Button {
-            isOn.toggle()
-            hub.say(isOn ? onText : offText, haptic: .selection)
-        } label: {
-            HStack(spacing: AccountMetrics.tight) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Circle())
-                }
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(title))
-                        .font(.chein(.body))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let subtitle {
-                        Text(hub.text(subtitle))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
+        HStack(spacing: AccountMetrics.tight) {
+            Button(action: flip) {
+                HStack(spacing: AccountMetrics.tight) {
+                    if let systemImage {
+                        Image(systemName: systemImage)
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Circle())
+                    }
+                    VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                        Text(hub.text(title))
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+                        if let subtitle {
+                            Text(hub.text(subtitle))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.leading)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Capsule()
-                    .fill(isOn ? CheinColor.primaryFill : CheinColor.secondaryFill)
-                    .frame(width: CheinSpace.cta, height: CheinSpace.titleToContent)
-                    .overlay(alignment: isOn ? .trailing : .leading) {
-                        Circle()
-                            .fill(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
-                            .padding(AccountMetrics.hair)
-                    }
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .accessibilityLabel(Text(hub.text(title)))
-                    .accessibilityValue(Text(hub.text(isOn ? onText : offText)))
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+            Toggle(isOn: Binding(get: { isOn }, set: { next in
+                guard next != isOn else { return }
+                flip()
+            })) {
+                Text(hub.text(title))
+            }
+            .labelsHidden()
+            .tint(CheinColor.success)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .accessibilityLabel(Text(hub.text(title)))
+            .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
         }
-        .buttonStyle(AccountPressStyle())
-        .animation(CheinMotion.glass, value: isOn)
+        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func flip() {
+        withAnimation(CheinMotion.pop) { isOn.toggle() }
+        hub.say(isOn ? onText : offText, haptic: .selection)
     }
 }
 

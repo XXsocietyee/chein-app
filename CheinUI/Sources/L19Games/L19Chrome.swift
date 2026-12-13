@@ -445,6 +445,7 @@ struct L19Photo: View {
             shot
         }
         .clipped()
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder

@@ -241,6 +241,8 @@ final class L14Session: ObservableObject {
     @Published var didOpenCS = false
     /// Prototype `data-busy` waits 900ms, then applies the outcome.
     @Published var busyKey: String?
+    /// True for the copy drawn under an edge swipe. It never starts timers or opens layers.
+    var isPeek = false
 
     private var routeSeq: Int
     private var titleSeq = 10
@@ -259,6 +261,25 @@ final class L14Session: ObservableObject {
     }
 
     var route: L14Route { routes[routes.count - 1] }
+
+    /// A read-only copy one page down the stack, drawn under the edge swipe (proto.js paints the previous
+    /// screen at −30% sliding to 0 and brightening as the finger moves).
+    func peek() -> L14Session? {
+        guard routes.count > 1 else { return nil }
+        let copy = L14Session(pageID: route.pageID, state: route.state, lang: lang)
+        copy.routes = Array(routes.dropLast())
+        copy.titles = titles
+        copy.invoices = invoices
+        copy.selectedTitleID = selectedTitleID
+        copy.selectedOrders = selectedOrders
+        copy.issuerID = issuerID
+        copy.invoiceTab = invoiceTab
+        copy.pointFilter = pointFilter
+        copy.showOlderPoints = showOlderPoints
+        copy.showOlderWithdrawals = showOlderWithdrawals
+        copy.isPeek = true
+        return copy
+    }
 
     func t(_ copy: CheinCopy) -> String { copy.text(lang) }
 

@@ -47,7 +47,9 @@ struct MarketPassOrderScreen: View {
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
+                .animation(CheinMotion.push, value: live)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: settled)
@@ -206,7 +208,9 @@ struct MarketPassOrderScreen: View {
             }
             .padding(.horizontal, CheinSpace.side)
         } else if live == "normal" {
-            CheinButton(L12Copy.requestRefund.text(lang), kind: .secondary) { live = "refund-form" }
+            CheinButton(L12Copy.requestRefund.text(lang), kind: .secondary) {
+                withAnimation(CheinMotion.push) { live = "refund-form" }
+            }
                 .padding(.horizontal, CheinSpace.side)
         } else if live == "refund-form" {
             refundForm
@@ -251,6 +255,11 @@ struct MarketPassOrderScreen: View {
                     }
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .overlay {
+                    CheinRadius.continuous(CheinRadius.card)
+                        .stroke(reasonError ? CheinColor.destructive : CheinColor.surface, lineWidth: 1)
+                }
+                .animation(CheinMotion.glass, value: reasonError)
                     .accessibilityLabel(L12Copy.refundReason.text(lang))
                     .onChange(of: reason) { _, newValue in
                         if newValue.count > 200 {

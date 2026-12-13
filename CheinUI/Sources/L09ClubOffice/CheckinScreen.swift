@@ -70,7 +70,7 @@ struct CheckinScreen: View {
         ) {
             switch state {
             case "loading":
-                OfficeLoading(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
+                L09CheckinSkeleton(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
             case "no-permission":
                 OfficeStatus(
                     symbol: "lock",
@@ -114,7 +114,7 @@ struct CheckinScreen: View {
             guard state == "refunding" else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.refund)
             guard !Task.isCancelled, state == "refunding" else { return }
-            state = "refunded"
+            withAnimation(CheinMotion.glass) { state = "refunded" }
             office.report(CheinCopy(
                 zh: "清退请求已受理 · 请查看订单确认取消及退款进度",
                 en: "Removal request received · check the order for cancellation and refund progress"
@@ -126,7 +126,7 @@ struct CheckinScreen: View {
             guard !Task.isCancelled, checkingRefund else { return }
             checkingRefund = false
             queried += 1
-            state = "refunded"
+            withAnimation(CheinMotion.glass) { state = "refunded" }
         }
         .task(id: reloading) {
             guard reloading else { return }
@@ -134,7 +134,7 @@ struct CheckinScreen: View {
             guard !Task.isCancelled, reloading else { return }
             reloading = false
             reloaded += 1
-            state = "normal"
+            withAnimation(CheinMotion.glass) { state = "normal" }
         }
         .cheinHaptic(.success, trigger: reloaded)
         .cheinHaptic(.success, trigger: queried)
@@ -204,8 +204,9 @@ struct CheckinScreen: View {
                     }
                     .padding(CheinSpace.side)
                 }
-                .buttonStyle(OfficePressStyle())
+                .buttonStyle(L09CheckinPressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
+                .accessibilityAddTraits(.isLink)
 
                 Divider().padding(.horizontal, CheinSpace.side)
 
@@ -245,32 +246,48 @@ struct CheckinScreen: View {
 
             if current.canRefund {
                 refundFoot
+                    .padding(.top, CheinRadius.s)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
     }
 
     private func railView(step: Int) -> some View {
-        ZStack(alignment: .top) {
-            OfficeRailDash()
-                .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [CheinRadius.xs, CheinRadius.xs]))
-                .frame(height: 1)
-                .padding(.horizontal, CheinSpace.sectionTop)
-                .padding(.top, CheinRadius.xs)
+        // Dot slot = halo diameter, so the dashed track runs through every dot's centre.
+        let slot = CheinSpace.titleToContent
+        return ZStack(alignment: .top) {
+            GeometryReader { geo in
+                OfficeRailDash()
+                    .stroke(CheinColor.textTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
+                    .frame(height: 1)
+                    .padding(.horizontal, geo.size.width * 0.12)
+                    .padding(.top, slot / 2)
+            }
+            .frame(height: slot)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(rail.enumerated()), id: \.offset) { index, item in
                     let lit = step >= 0 && index <= step
+                    let current = lit && index == step
                     let color = lit ? (item.1 ? CheinColor.success : CheinColor.warning) : CheinColor.textTertiary
                     VStack(spacing: CheinSpace.xsSpace) {
-                        Circle()
-                            .fill(color)
-                            .frame(width: CheinRadius.s, height: CheinRadius.s)
-                            .overlay {
-                                if lit && index == step {
-                                    Circle()
-                                        .stroke(color, lineWidth: CheinRadius.xs / 2)
-                                        .padding(-CheinRadius.xs)
-                                }
+                        ZStack {
+                            if current {
+                                // Prototype: 0 0 0 7px <tone>33 halo around the current step.
+                                Circle()
+                                    .fill(color.opacity(0.2))
+                                    .frame(width: slot, height: slot)
+                                    .transition(.scale.combined(with: .opacity))
                             }
+                            // 0 0 0 4px var(--elev) ring that cuts the track around each dot.
+                            Circle()
+                                .fill(CheinColor.surface)
+                                .frame(width: CheinRadius.s + CheinRadius.xs, height: CheinRadius.s + CheinRadius.xs)
+                            Circle()
+                                .fill(color)
+                                .frame(width: CheinRadius.s, height: CheinRadius.s)
+                        }
+                        .frame(width: slot, height: slot)
+                        .animation(CheinMotion.pop, value: step)
                         Text(item.0.text(lang))
                             .font(.chein(.caption, weight: lit && index == step ? .semibold : .regular))
                             .foregroundStyle(color)
@@ -304,17 +321,37 @@ struct CheckinScreen: View {
             }
             let busy = state == "refunding"
             let locked = state == "refund-unknown" || busy
-            OfficeDangerButton(
-                title: busy
-                    ? CheinCopy(zh: "正在退款…", en: "Refunding…").text(lang)
-                    : CheinCopy(zh: "清退并退款", en: "Remove and refund").text(lang),
-                enabled: !locked,
-                busy: busy,
-                action: { sheet = .refund }
-            )
+            ZStack {
+                OfficeDangerButton(
+                    title: busy
+                        ? CheinCopy(zh: "正在退款…", en: "Refunding…").text(lang)
+                        : CheinCopy(zh: "清退并退款", en: "Remove and refund").text(lang),
+                    enabled: !locked,
+                    busy: busy,
+                    action: { sheet = .refund }
+                )
+                .allowsHitTesting(!locked)
+                .accessibilityLabel(Text(CheinCopy(zh: "清退并退款给 林夏", en: "Remove and refund Lin Xia").text(lang)))
+                .accessibilityHint(locked ? Text(lockedReason.text(lang)) : Text(""))
+                if locked {
+                    // Disabled actions still explain themselves on tap.
+                    Color.clear
+                        .contentShape(Capsule())
+                        .onTapGesture {
+                            office.report(lockedReason, .warning)
+                        }
+                        .accessibilityHidden(true)
+                }
+            }
             .padding(.horizontal, CheinSpace.side)
-            .accessibilityLabel(Text(CheinCopy(zh: "清退并退款给 林夏", en: "Remove and refund Lin Xia").text(lang)))
         }
+    }
+
+    private var lockedReason: CheinCopy {
+        if state == "refunding" {
+            return CheinCopy(zh: "正在退款，请稍候", en: "Refund in progress. Please wait")
+        }
+        return CheinCopy(zh: "退款结果确认前请勿重复提交", en: "Don't submit again until the refund result is confirmed")
     }
 
     @ViewBuilder
@@ -373,7 +410,7 @@ struct CheckinScreen: View {
                     title: CheinCopy(zh: "退款并清退", en: "Refund and remove").text(lang),
                     closesSheet: true
                 ) {
-                    state = "refunding"
+                    withAnimation(CheinMotion.glass) { state = "refunding" }
                 }
                 OfficeSheetCancel()
             }

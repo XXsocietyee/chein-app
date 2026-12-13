@@ -696,7 +696,7 @@ final class L11Store {
             sheet = nil
             toast(L11TextPair.text(lang, zh: "已保存", en: "Saved"), haptic: .success)
         } else {
-            let id = "p\(participants.count + 1)"
+            let id = "p\(Int(Date().timeIntervalSince1970 * 1000))"
             participants.append(L11Participant(id: id, name: name, phone: phone))
             if picked.count < need { picked.append(id) }
             if participantState == "empty" { participantState = "normal" }

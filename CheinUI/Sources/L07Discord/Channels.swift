@@ -7,8 +7,9 @@ struct DiscordChannelCreatePage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @FocusState private var nameFocused: Bool
 
-    private var saving: Bool { state == "saving" }
+    private var saving: Bool { state == "saving" || session.isBusy("channel") }
     private var ready: Bool { !session.channelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missing: CheinCopy { CheinCopy(zh: "频道名称不能为空", en: "Channel name can't be empty") }
     private var categories: [CheinCopy] {
@@ -60,11 +61,14 @@ struct DiscordChannelCreatePage: View {
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textSecondary)
                         TextField(CheinCopy(zh: "新频道", en: "New channel").text(lang), text: session.binding(\.channelName))
+                            .focused($nameFocused)
+                            .submitLabel(.done)
+                            .onSubmit { submitChannel() }
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
-                    .discordInput()
+                    .discordInput(error: session.channelNameError)
                     .onChange(of: session.channelName) { value in
                         if value.count > 20 { session.channelName = String(value.prefix(20)) }
                         if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -122,6 +126,7 @@ struct DiscordChannelCreatePage: View {
             .background(CheinColor.ground)
         }
         .discordChrome(title: CheinCopy(zh: "创建频道", en: "Create channel").text(lang), showsBack: showsBack)
+        .onChange(of: session.refusal) { _ in nameFocused = true }
         .discordEdgeBack(enabled: showsBack) { session.pop() }
         .animation(CheinMotion.push, value: session.channelType)
         .toolbar {
@@ -148,14 +153,7 @@ struct DiscordChannelCreatePage: View {
     }
 
     private func submitChannel() {
-        let name = session.channelName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else {
-            session.channelNameError = true
-            return
-        }
-        session.show(CheinCopy(zh: "已创建 #\(name)", en: "Created #\(name)"))
         session.createChannel()
-        session.pop()
     }
 }
 
@@ -165,8 +163,9 @@ struct DiscordCategoryCreatePage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @FocusState private var nameFocused: Bool
 
-    private var saving: Bool { state == "saving" }
+    private var saving: Bool { state == "saving" || session.isBusy("category") }
     private var ready: Bool { !session.categoryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missing: CheinCopy { CheinCopy(zh: "请填写分类名称", en: "Enter a category name") }
 
@@ -176,7 +175,10 @@ struct DiscordCategoryCreatePage: View {
                 DiscordSubtitle(copy: CheinCopy(zh: "在 \(DiscordData.server.zh) 中", en: "In \(DiscordData.server.en)"))
                 DiscordField(label: CheinCopy(zh: "分类名称", en: "Category name"), error: session.categoryNameError ? missing : nil) {
                     TextField(CheinCopy(zh: "例如：路线讨论", en: "e.g. Route discussion").text(lang), text: session.binding(\.categoryName))
-                        .discordInput()
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                        .onSubmit { submitCategory() }
+                        .discordInput(error: session.categoryNameError)
                         .onChange(of: session.categoryName) { value in
                             if value.count > 20 { session.categoryName = String(value.prefix(20)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -203,6 +205,7 @@ struct DiscordCategoryCreatePage: View {
             .background(CheinColor.ground)
         }
         .discordChrome(title: CheinCopy(zh: "创建分类", en: "Create category").text(lang), showsBack: showsBack)
+        .onChange(of: session.refusal) { _ in nameFocused = true }
         .discordEdgeBack(enabled: showsBack) { session.pop() }
         .onAppear {
             switch state {
@@ -224,15 +227,7 @@ struct DiscordCategoryCreatePage: View {
     }
 
     private func submitCategory() {
-        let name = session.categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else {
-            session.categoryNameError = true
-            return
-        }
-        session.extraCategories.append(CheinCopy(zh: name, en: name))
-        session.show(CheinCopy(zh: "已创建分类「\(name)」", en: "Created category “\(name)”"))
-        session.categoryName = ""
-        session.pop()
+        session.createCategory()
     }
 }
 
@@ -245,7 +240,7 @@ struct DiscordChannelSettingsPage: View {
     @State private var showInvite = false
     @State private var confirmDelete = false
 
-    private var saving: Bool { state == "saving" }
+    private var saving: Bool { state == "saving" || session.isBusy("settings") }
     private var ready: Bool { !session.settingsName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var missing: CheinCopy { CheinCopy(zh: "频道名称不能为空", en: "Channel name can't be empty") }
 
@@ -364,7 +359,7 @@ struct DiscordChannelSettingsPage: View {
                 }
                 if !session.didAutoDelete {
                     session.didAutoDelete = true
-                    askDelete()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { askDelete() }
                 }
             case "saving":
                 if session.settingsName.isEmpty {
@@ -403,12 +398,6 @@ struct DiscordChannelSettingsPage: View {
     }
 
     private func saveChannel() {
-        let name = session.settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else {
-            session.settingsNameError = true
-            return
-        }
-        session.show(CheinCopy(zh: "已保存", en: "Saved"))
         session.saveSettings()
     }
 
