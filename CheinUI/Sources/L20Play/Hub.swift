@@ -26,7 +26,6 @@ struct PlayHubPage: View {
 
     /// The active run (`S.active`); 未进行 when the state is no-active or the run was finished.
     private var run: L20PlayRun? { session.state == "no-active" ? nil : session.playRun }
-    private var showActive: Bool { run != nil }
     private var recent: [RecapFix] { Array(session.playHistory.prefix(4)) }
 
     private var hub: some View {
