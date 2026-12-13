@@ -62,6 +62,10 @@ struct ChannelRoot: View {
         .cheinHaptic(.selection, trigger: switches)
         .cheinHaptic(.medium, trigger: lifts)
         .cheinHaptic(.selection, trigger: folds)
+        .onAppear {
+            // The panels scroll inside the page (proto: .dc-panel overflow), so the dock and the inline title stay put.
+            session.updateScroll(0)
+        }
     }
 
     // MARK: ambient (zz-bg.js: the page tint follows the selected server's banner)
@@ -466,7 +470,7 @@ struct ChannelRoot: View {
         let closed = session.closedRooms.contains(group.id) && query.isEmpty
         let rooms = group.rooms.filter { room in
             if !query.isEmpty { return room.kind == "voice" || matches(room, query) }
-            if closed { return roomUnread(room) || roomMention(room) > 0 }
+            if closed { return roomUnread(room) || roomMention(room) > 0 || (room.kind == "voice" && !room.speaking.isEmpty) }
             return true
         }
         return VStack(alignment: .leading, spacing: 1) {
