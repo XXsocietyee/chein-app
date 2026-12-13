@@ -13,7 +13,7 @@ struct PlayKitPage: View {
         let index = PlayKits.order.firstIndex(of: session.state) ?? 0
         let id = PlayKits.order[index]
         PlayScreen(navTitle: "玩法 · 全部", trailing: .filter) {
-            PlayCard {
+            L20PlayKitGlassCard {
                 KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
             }
             .id(id)
@@ -25,7 +25,7 @@ struct PlayKitPage: View {
                 PButton("下一种 ›", en: "Next ›", kind: .secondary, haptic: .selection) { step(1) }
             }
             .padding(.horizontal, CheinSpace.side)
-            Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .secondary, align: .center)
+            Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .tertiary, align: .center)
                 .frame(maxWidth: .infinity)
         }
         .animation(CheinMotion.glass, value: id)
@@ -42,6 +42,27 @@ struct PlayKitPage: View {
     private func enCat(_ id: String) -> String { L20Copy.s(PlayKits.cat[id] ?? "").en }
 }
 
+/// The gallery's kit card: `background:rgba(40,40,44,.55); backdrop-filter:blur(20px)` over the page.
+fileprivate struct L20PlayKitGlassCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    @ViewBuilder var body: some View {
+        let shape = CheinRadius.continuous(CheinRadius.card)
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            content()
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(CheinColor.surface.opacity(0.55))
+            }
+        }
+        .overlay { shape.stroke(CheinColor.secondaryFill.opacity(0.3), lineWidth: 0.5) }
+    }
+}
+
 /// Sheet `all`: 玩法 · 25 种, grouped by category, small secondary pills.
 struct KitIndexSheet: View {
     @Environment(\.cheinLang) private var lang
@@ -50,7 +71,8 @@ struct KitIndexSheet: View {
     @ViewBuilder var body: some View {
         SheetScaffold(title: "玩法 · \(PlayKits.order.count) 种") {
             ForEach(PlayKits.cats, id: \.self) { cat in
-                Txt(cat, style: .footnote, weight: .semibold, role: .secondary)
+                // `.gameplay-k`: 12 pt semibold, tertiary ink.
+                Txt(cat, style: .caption, weight: .semibold, role: .tertiary)
                     .padding(.top, CheinSpace.cardGap / 2)
                 Flow {
                     ForEach(PlayKits.order.filter { PlayKits.cat[$0] == cat }, id: \.self) { id in
