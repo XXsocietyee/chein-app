@@ -1,23 +1,82 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared pieces for post-detail and post-compose (prototype: pages/channel/threads.js P.thread + _shared.js CH.viewer).
 
-/// Photo placeholder for a post image. The package ships no photo assets, so each slot gets a tinted gradient tile.
+/// A post picture from the prototype's own fixtures (`CH.postData(id).pics`, threads.js `imgs`, compose `PICS`).
 @MainActor
 struct L06PostPhoto: View {
-    let index: Int
+    /// post.js `PICS` — the compose picker cycles through these.
+    static let picks: [String] = ["fe-night.jpg", "shanghai-slice.jpg", "city-camera.jpg", "flavor-tour.jpg", "treasure-hunter.jpg", "heat-escape.jpg", "midlife-day.jpg", "home-bg.jpg", "club_apply_hero.jpg"]
 
-    static let symbols = ["moon.stars", "photo", "camera", "map", "fork.knife", "sun.max", "figure.walk", "house", "person.3"]
-    static let tones: [Color] = [CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.sealInk, CheinColor.destructive]
+    let path: String
+    var mode: ContentMode = .fill
+
+    init(path: String, mode: ContentMode = .fill) {
+        self.path = path
+        self.mode = mode
+    }
+
+    init(index: Int) {
+        self.path = Self.picks[abs(index) % Self.picks.count]
+    }
 
     var body: some View {
-        let tone = Self.tones[index % Self.tones.count]
-        return ZStack {
-            LinearGradient(colors: [tone.opacity(0.5), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: Self.symbols[index % Self.symbols.count])
-                .font(.chein(.title1))
-                .foregroundStyle(CheinColor.textSecondary)
+        CheinPicture(path, mode: mode)
+    }
+
+    /// threads.js `FACES`
+    static let faces: [String] = ["member/memoji-1.webp", "member/memoji-2.webp", "member/memoji-3.webp", "avatar.jpg"]
+
+    /// threads.js post `face`: mine → the player's avatar, seeded threads their own face, data posts `FACES[(i + 1) % 4]`.
+    static func face(post id: String) -> String {
+        switch id {
+        case "p1": return "avatar.jpg"
+        case "p2": return faces[2]
+        case "hub1": return faces[1]
+        case "th-b": return faces[1]
+        case "th-c": return faces[2]
+        case "th-e": return faces[0]
+        default: return "member/logo.webp"
+        }
+    }
+
+    /// threads.js `replyOf`: me → avatar, a person with an avatar → theirs, else `FACES[i % 4]`.
+    static func replyFace(_ who: String, index: Int) -> String {
+        if let own = L06People.picture(who) { return own }
+        return faces[abs(index) % faces.count]
+    }
+
+    /// The pictures a post shows: base `img` plus the extra shots (post.js `CH.postData`, threads.js `T.seed`).
+    static func pictures(post id: String, phase: String) -> [String] {
+        if phase == "no-media" { return [] }
+        switch id {
+        case "p1": return ["fe-night.jpg"]
+        case "p2": return ["shanghai-slice.jpg"]
+        case "hub1": return ["channel/route_free_cover.jpg"]
+        case "th-b": return ["city-camera.jpg"]
+        case "th-e": return ["flavor-tour.jpg", "topic-template/covers/game-signature-dish.jpg", "topic-template/covers/topic-fe-tea.jpg"]
+        default: return ["fe-night.jpg", "shanghai-slice.jpg", "topic-template/covers/topic-old-movie.jpg"]
+        }
+    }
+}
+
+/// Round post / reply avatar (threads.js `img.avatar`, 36 pt): the picture, or the person's letter disc.
+@MainActor
+struct L06PostFace: View {
+    let id: String
+    let path: String?
+
+    var body: some View {
+        if let path {
+            CheinPicture(path)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(CheinColor.secondaryFill)
+                .clipShape(Circle())
+                .accessibilityLabel(Text(L06People.name(id).zh))
+        } else {
+            L06Avatar(id: id)
         }
     }
 }
@@ -317,6 +376,8 @@ struct L06PostViewer: View {
     let close: () -> Void
     let forward: () -> Void
     let more: () -> Void
+    /// The pictures being viewed, in order (falls back to the compose picks).
+    var paths: [String] = []
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     @State private var shown = false
@@ -380,7 +441,13 @@ struct L06PostViewer: View {
     private func pager(width: CGFloat, height: CGFloat) -> some View {
         HStack(spacing: 0) {
             ForEach(0..<total, id: \.self) { i in
-                L06PostPhoto(index: i)
+                Group {
+                    if i < paths.count {
+                        L06PostPhoto(path: paths[i], mode: .fit)
+                    } else {
+                        L06PostPhoto(index: i)
+                    }
+                }
                     .aspectRatio(3 / 4, contentMode: .fit)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     .scaleEffect(i == index ? zoom * pinch : 1)
