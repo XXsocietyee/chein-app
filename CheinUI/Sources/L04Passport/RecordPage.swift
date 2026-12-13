@@ -256,7 +256,7 @@ struct RecordPage: View {
     private func placeRow(_ place: L04Place) -> some View {
         L04Hit(haptic: .light) {
             session.selectPlace(place.id)
-            session.open(CheinLink.to("poi-detail"))
+            session.open(CheinLink.to("poi-detail"), params: ["id": place.id])
         } label: {
             HStack(spacing: CheinSpace.side) {
                 L04Mark(symbol: "mappin")
@@ -456,9 +456,10 @@ struct RecordPage: View {
             }
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 CheinButton(L04Copy.stronghold.text(lang), kind: .secondary) {
-                    if let pinID { session.selectPlace(pinID) }
+                    let poi = pinID ?? session.placeID
+                    session.selectPlace(poi)
                     pinID = nil
-                    session.open(CheinLink.to("poi-detail"))
+                    session.open(CheinLink.to("poi-detail"), params: ["id": poi])
                 }
                 CheinButton(L04Copy.directions.text(lang)) { showDirections = true }
             }

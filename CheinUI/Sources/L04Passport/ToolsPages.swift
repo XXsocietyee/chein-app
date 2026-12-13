@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct MonthlyPage: View {
     let state: String
@@ -758,8 +759,8 @@ struct AnniversaryPage: View {
                         .padding(.horizontal, CheinSpace.side)
                 }
                 if mode == "normal" {
-                    memory(1, L04Copy.bundNight, "14:00")
-                    memory(2, L04Copy.filmPlan, "10:20")
+                    memory(1, L04Copy.bundNight, "14:00", "fe-night.jpg")
+                    memory(2, L04Copy.filmPlan, "10:20", "shanghai-slice.jpg")
                     L04Hit(haptic: .selection) { session.say(L04Copy.noMore) } label: {
                         Text(L04Copy.loadMore.text(lang))
                             .font(.chein(.caption))
@@ -804,11 +805,19 @@ struct AnniversaryPage: View {
         return "\(pair.0).\(pair.1 < 10 ? "0\(pair.1)" : "\(pair.1)")"
     }
 
-    private func memory(_ years: Int, _ title: CheinCopy, _ time: String) -> some View {
+    /// `.§ancv`: the memory's own cover (外滩夜行 → fe-night.jpg, 苏州河胶片计划 → shanghai-slice.jpg), centre/cover,
+    /// under the prototype's 135° warm-brown wash (rgba(90,70,50,.85) → rgba(30,25,21,.95)).
+    private func memory(_ years: Int, _ title: CheinCopy, _ time: String, _ cover: String) -> some View {
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             ZStack(alignment: .bottomLeading) {
+                CheinPicture(cover)
                 LinearGradient(
-                    colors: [CheinColor.warning.opacity(0.85), CheinColor.ground],
+                    colors: [CheinColor.surface.opacity(0.85), CheinColor.ground.opacity(0.95)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                LinearGradient(
+                    colors: [CheinColor.warning.opacity(0.22), CheinColor.warning.opacity(0.06)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -830,7 +839,7 @@ struct AnniversaryPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
                 .padding(.horizontal, CheinSpace.side)
-            L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route")) } label: {
+            L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
                 Text(L04Copy.viewRoute.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
