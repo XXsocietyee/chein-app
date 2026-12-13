@@ -210,7 +210,7 @@ struct L14SheetRouter: View {
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CheinButton(session.t(L14Copy.openChat)) { session.go(CheinLink.to("channel-chat")) }
+            CheinButton(session.t(L14Copy.openChat)) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
             CheinButton(session.t(L14Copy.gotIt), kind: .secondary) { session.closeSheet() }
         }
     }
@@ -851,7 +851,7 @@ struct L14PageSwitch: View {
         case "withdraw-apply":
             L14WithdrawApply(session: session).id(session.route.token)
         default:
-            CheinRoutedPage(id: session.route.pageID, state: session.route.state).id(session.route.token)
+            CheinRoutedPage(id: session.route.pageID, state: session.route.state, params: session.route.params).id(session.route.token)
         }
     }
 }

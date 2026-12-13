@@ -55,6 +55,7 @@ struct L14Route: Equatable {
     var state: String
     var invoiceID: String
     var titleID: String?
+    var params: [String: String] = [:]
 }
 
 struct L14Title: Identifiable, Equatable {
@@ -299,7 +300,7 @@ final class L14Session: ObservableObject {
         }
     }
 
-    func go(_ pageID: String, state: String = "normal", invoiceID: String? = nil, titleID: String? = nil) {
+    func go(_ pageID: String, state: String = "normal", invoiceID: String? = nil, titleID: String? = nil, params: [String: String] = [:]) {
         lastLink = CheinLink.to(pageID)
         pushing = true
         let known = L14Wallet.pages.contains(where: { $0.id == pageID }) || CheinRoute.canOpen(pageID)
@@ -309,7 +310,7 @@ final class L14Session: ObservableObject {
             dialog = nil
             guard known else { return }
             routeSeq += 1
-            routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID))
+            routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? "i1", titleID: titleID, params: params))
         }
     }
 
