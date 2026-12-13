@@ -87,7 +87,7 @@ struct PublishMapScreen: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .background(selected == index ? CheinColor.primaryFill : CheinColor.warning, in: Circle())
                     }
-                    .buttonStyle(L18PressStyle())
+                    .buttonStyle(L18TopicEditorPressStyle())
                     .scaleEffect(dragging == stop.id ? 1.03 : 1)
                     .animation(CheinMotion.pop, value: dragging == stop.id)
                     .accessibilityLabel(Text(lang == .en
@@ -193,7 +193,7 @@ struct PublishMapScreen: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.primaryFill, in: Circle())
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .accessibilityLabel(CheinCopy(zh: "添加节点", en: "Add stop").text(lang))
         .cheinHaptic(.medium, trigger: nodes.count)
     }

@@ -211,7 +211,7 @@ struct TopicPricingScreen: View {
                             .padding(.horizontal, CheinSpace.side)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .accessibilityLabel(Text(lang == .en
                             ? "View settlement terms for \(row.name.en)"
                             : "查看\(row.name.zh)的结算条款"))
@@ -283,7 +283,7 @@ struct TopicPricingScreen: View {
                 .padding(.horizontal, CheinSpace.cardGap)
                 .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .disabled(locked)
     }
 
@@ -296,7 +296,7 @@ struct TopicPricingScreen: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .accessibilityLabel(Text(delta < 0 ? (lang == .en ? "Decrease" : "减少") : (lang == .en ? "Increase" : "增加")))
     }
 
@@ -606,7 +606,7 @@ struct TopicPricingPartnerScreen: View {
                     L18Label(copy: CheinCopy(zh: "查看", en: "View"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .accessibilityLabel(Text(lang == .en
                     ? "View \(partner.name.en)'s full page"
                     : "查看\(partner.name.zh)完整主页"))
@@ -639,7 +639,7 @@ struct TopicPricingPartnerScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .disabled(!row.2)
             }
         }

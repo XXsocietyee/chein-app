@@ -21,7 +21,7 @@ struct OnbHeroPage: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "已有账号", en: "Sign in").text(lang)))
                 }
                 .padding(CheinSpace.side)
@@ -334,7 +334,7 @@ struct OnbLocationPage: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .background(.ultraThinMaterial, in: Capsule())
                         }
-                        .buttonStyle(L01PressStyle())
+                        .buttonStyle(L01RootMinePressStyle())
                         .padding(CheinSpace.cardGap)
                         .accessibilityAddTraits(session.preciseOn ? .isSelected : [])
                     }
@@ -808,7 +808,7 @@ struct OnbAccountPage: View {
                 .padding(.horizontal, CheinSpace.cardGap)
                 .background(CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 }
 

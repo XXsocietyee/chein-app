@@ -44,7 +44,7 @@ struct CheckoutSuccessView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L11PressStyle())
+        .buttonStyle(L11SheetsPressStyle())
     }
 
     private var confetti: some View {
@@ -127,7 +127,7 @@ struct CheckoutSuccessView: View {
             .background(CheinColor.primaryFill)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L11PressStyle())
+        .buttonStyle(L11SheetsPressStyle())
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
         .scaleEffect(burst ? 1 : 0.92)
@@ -153,7 +153,7 @@ struct CheckoutSuccessView: View {
                 } label: {
                     row(t("订单号", "Order number"), "CY2026121110\(store.successQty)")
                 }
-                .buttonStyle(L11PressStyle())
+                .buttonStyle(L11SheetsPressStyle())
                 Button {
                     store.go(CheinLink.to("order-detail"))
                 } label: {
@@ -162,19 +162,19 @@ struct CheckoutSuccessView: View {
                         free ? t("免费", "Free") : L11Money.fixed(store.successTotal)
                     )
                 }
-                .buttonStyle(L11PressStyle())
+                .buttonStyle(L11SheetsPressStyle())
                 Button {
                     store.go(CheinLink.to("participant-pick"))
                 } label: {
                     row(t("参与人", "Attendee"), names, chevron: true)
                 }
-                .buttonStyle(L11PressStyle())
+                .buttonStyle(L11SheetsPressStyle())
                 Button {
                     store.go(CheinLink.to("roam-map"))
                 } label: {
                     row(t("集合点", "Meeting point"), activity.meeting.text(lang), chevron: true)
                 }
-                .buttonStyle(L11PressStyle())
+                .buttonStyle(L11SheetsPressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -308,7 +308,7 @@ private struct SuccessIconButton: View {
             .padding(.horizontal, CheinSpace.side)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(L11PressStyle())
+        .buttonStyle(L11SheetsPressStyle())
         .cheinHaptic(.medium, trigger: taps)
     }
 }

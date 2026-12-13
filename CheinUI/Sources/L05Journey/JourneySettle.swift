@@ -483,7 +483,9 @@ struct CenterFlow: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 0
         let rows = rows(subviews, maxWidth: width)
-        let height = rows.reduce(CGFloat.zero) { $0 + $1.map(\.height).max() ?? 0 } + spacing * CGFloat(max(rows.count - 1, 0))
+        var height: CGFloat = 0
+        for row in rows { height += row.map(\.height).max() ?? 0 }
+        height += spacing * CGFloat(max(rows.count - 1, 0))
         return CGSize(width: width, height: height)
     }
 

@@ -628,7 +628,7 @@ private struct L17FaceLayer: View {
             VStack(spacing: 0) {
                 Capsule()
                     .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.titleToContent + CheinSpace.s, height: CheinSpace.xs)
+                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: 5)
                     .padding(.top, L17Metric.tight)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: CheinHit.minimum)

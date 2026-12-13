@@ -1552,7 +1552,7 @@ private struct L13PanelKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-private struct L13EdgeBack: ViewModifier {
+struct L13EdgeBack: ViewModifier {
     var blocked: Bool
     @EnvironmentObject private var session: L13Session
     @State private var drag: CGFloat = 0

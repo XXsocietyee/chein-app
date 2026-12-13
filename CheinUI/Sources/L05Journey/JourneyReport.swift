@@ -503,7 +503,7 @@ struct L05ReplayCard: View {
     private func seal(index: Int, fraction: CGFloat, in size: CGSize) -> some View {
         let visible = fraction >= clip && fraction <= 1 - clip && fraction <= clip + (1 - clip * 2) * progress
         let point = L05RouteMath.point(routePoints, at: fraction, in: size)
-        Text(L05ReplayData.marks[index])
+        return Text(L05ReplayData.marks[index])
             .font(.chein(.caption, weight: .black))
             .foregroundStyle(CheinColor.primaryFill)
             .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)

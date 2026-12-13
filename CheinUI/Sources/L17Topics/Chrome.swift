@@ -435,13 +435,7 @@ extension L17Screen where Trailing == EmptyView {
     }
 }
 
-struct L17PressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
+// L17PressStyle lives in Sheets.swift (0.97 press scale, matching the prototype's universal press)
 
 struct L17Host<Content: View>: View {
     @Binding var session: L17Session

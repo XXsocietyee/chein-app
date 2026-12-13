@@ -213,7 +213,7 @@ struct TopicMerchantInfoScreen: View {
                         L18Label(copy: CheinCopy(zh: "台账", en: "Ledger"), style: .footnote, color: CheinColor.textTertiary)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L18PressStyle())
+                    .buttonStyle(L18TopicEditorPressStyle())
                 }
                 .padding(.top, CheinSpace.sectionTop)
                 .padding(.horizontal, CheinSpace.side)
@@ -241,7 +241,7 @@ struct TopicMerchantInfoScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 }
 
@@ -357,7 +357,7 @@ struct TopicMerchantInfoScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                     }
                 }
             }
@@ -382,7 +382,7 @@ struct TopicMerchantInfoScreen: View {
             }
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .accessibilityIdentifier(id)
     }
 
@@ -426,7 +426,7 @@ struct TopicMerchantInfoScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .foregroundStyle(CheinColor.textPrimary)
     }
 
@@ -636,7 +636,7 @@ struct TopicMerchantInfoScreen: View {
             .padding(CheinSpace.side)
             .background(on ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -980,7 +980,7 @@ struct TopicMerchantApplyScreen: View {
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .padding(.horizontal, CheinSpace.side)
 
                 fieldButton(
@@ -1084,7 +1084,7 @@ struct TopicMerchantApplyScreen: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .foregroundStyle(CheinColor.textPrimary)
             } else {
                 HStack {
@@ -1101,7 +1101,7 @@ struct TopicMerchantApplyScreen: View {
                                     .font(.chein(.caption, weight: .bold))
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .accessibilityLabel(Text(lang == .en ? "Remove photo \(index + 1)" : "删除场地照片 \(index + 1)"))
                         }
                     }
@@ -1116,7 +1116,7 @@ struct TopicMerchantApplyScreen: View {
                             }
                             .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(CheinCopy(zh: "添加场地照片", en: "Add a venue photo").text(lang))
                     }
@@ -1166,7 +1166,7 @@ struct TopicMerchantApplyScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         return Group {
             if framed {
                 button
@@ -1201,7 +1201,7 @@ struct TopicMerchantApplyScreen: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 case .time:
@@ -1225,7 +1225,7 @@ struct TopicMerchantApplyScreen: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 case .cal:
@@ -1263,7 +1263,7 @@ struct TopicMerchantApplyScreen: View {
                                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                     .background(on ? CheinColor.primaryFill : inside ? CheinColor.secondaryFill : Color.clear, in: Circle())
                             }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .disabled(disabled)
                             .accessibilityLabel(Text(lang == .en ? "\(day) December" : "12月\(day)日"))
                         }

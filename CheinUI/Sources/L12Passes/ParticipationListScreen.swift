@@ -69,7 +69,7 @@ struct ParticipationListScreen: View {
         }
         .overlay {
             if sheet == .privacy {
-                L12DragSheet(onDismiss: { sheet = nil }) { privacy }
+                L12LibraryDragSheet(onDismiss: { sheet = nil }) { privacy }
             }
         }
         .l12EdgeBack(enabled: showsBack && sheet == nil) { session.back() }
@@ -127,7 +127,7 @@ struct ParticipationListScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(L12PressStyle())
+            .buttonStyle(L12LibraryPressStyle())
             if record.voucher {
                 HStack(alignment: .center, spacing: L12PassMetric.gap) {
                     Color.clear
@@ -148,7 +148,7 @@ struct ParticipationListScreen: View {
                                 Capsule().stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: L12Metric.hair / 8)
                             }
                     }
-                    .buttonStyle(L12PressStyle())
+                    .buttonStyle(L12LibraryPressStyle())
                 }
             }
         }
@@ -212,7 +212,7 @@ struct ParticipationListScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: fills ? .infinity : nil, minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .buttonStyle(L12PressStyle())
+        .buttonStyle(L12LibraryPressStyle())
     }
 
     private var privacy: some View {

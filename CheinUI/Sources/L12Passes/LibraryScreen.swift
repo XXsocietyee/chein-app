@@ -66,7 +66,7 @@ struct MarketLibraryScreen: View {
                     } label: {
                         card(theme)
                     }
-                    .buttonStyle(L12PressStyle())
+                    .buttonStyle(L12LibraryPressStyle())
                     .cheinHaptic(.heavy, trigger: sealTaps)
                     .modifier(L12Rise(index: index, reduceMotion: reduceMotion))
                     .accessibilityLabel(viewTheme(theme))
@@ -293,7 +293,7 @@ struct L12FillTabs: View {
                             .padding(.horizontal, L12Metric.hair)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(L12PressStyle())
+                    .buttonStyle(L12LibraryPressStyle())
                     .accessibilityAddTraits(selection == index ? .isSelected : [])
                 }
             }
@@ -336,7 +336,7 @@ struct L12TintChip: View {
     }
 }
 
-struct L12PressStyle: ButtonStyle {
+struct L12LibraryPressStyle: ButtonStyle {
     var scale: CGFloat = 0.98
 
     func makeBody(configuration: Configuration) -> some View {
@@ -495,7 +495,7 @@ struct L12PopSurface<Content: View>: View {
     }
 }
 
-struct L12DragSheet<Content: View>: View {
+struct L12LibraryDragSheet<Content: View>: View {
     var covered: Bool = false
     let onDismiss: () -> Void
     @ViewBuilder var content: () -> Content

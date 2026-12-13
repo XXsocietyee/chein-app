@@ -69,7 +69,7 @@ struct TemplatePage: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .animation(CheinMotion.push, value: session.carousel)
             }
@@ -136,7 +136,7 @@ struct TemplatePage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private func publishMenu() {
@@ -218,7 +218,7 @@ struct MePage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
             }
-            .buttonStyle(L01PressStyle())
+            .buttonStyle(L01RootMinePressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "头像", en: "Avatar").text(lang)))
             VStack(alignment: .leading, spacing: 0) {
                 L01Text(L01Fixtures.meName).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
@@ -251,7 +251,7 @@ struct MePage: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private var mine: some View {
@@ -272,7 +272,7 @@ struct MePage: View {
                         .padding(CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 L01SectionHead(title: CheinCopy(zh: "我的项目", en: "My projects"), actionTitle: CheinCopy(zh: "管理全部", en: "Manage all")) {
                     session.open(CheinLink.to("my-projects"))
@@ -386,7 +386,7 @@ struct MePage: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private func tile(_ title: CheinCopy, _ value: String, _ note: String, action: @escaping () -> Void) -> some View {
@@ -400,7 +400,7 @@ struct MePage: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private func deck(_ title: CheinCopy, _ count: CheinCopy) -> some View {
@@ -425,7 +425,7 @@ struct MePage: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private var posts: some View {
@@ -563,7 +563,7 @@ struct MePage: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
         .accessibilityLabel(Text(title.text(lang)))
     }
 
@@ -679,7 +679,7 @@ struct MePage: View {
                         }
                         .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                 }
             }
         }
@@ -821,7 +821,7 @@ struct ChannelPage: View {
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -845,7 +845,7 @@ struct ChannelPage: View {
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
         .accessibilityLabel(Text(server.name.text(lang)))
     }
 
@@ -897,7 +897,7 @@ struct ChannelPage: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "服务器信息", en: "Server info").text(lang)))
                     L01IconButton(system: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu")) {
                         deck.menu = serverMenu(server)
@@ -924,7 +924,7 @@ struct ChannelPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
                 if state == "offline" { offlineBanner }
@@ -982,12 +982,12 @@ struct ChannelPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 Button { session.open(CheinLink.to("dc-channel-create")) } label: {
                     Image(systemName: "plus")
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "在\(group.title.zh)中创建频道", en: "Create a channel in \(group.title.en)").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
@@ -1003,7 +1003,7 @@ struct ChannelPage: View {
     private func roomRow(_ room: L01Fixtures.Room) -> some View {
         if room.kind == "voice" {
             Button { joinVoice(room) } label: { roomLabel(room, symbol: "speaker.wave.2") }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
             if !room.speaking.isEmpty {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     ForEach(room.speaking.indices, id: \.self) { index in
@@ -1030,7 +1030,7 @@ struct ChannelPage: View {
             Button { session.open(CheinLink.to("channel-chat")) } label: {
                 roomLabel(room, symbol: room.kind == "announce" ? "megaphone" : "number")
             }
-            .buttonStyle(L01PressStyle())
+            .buttonStyle(L01RootMinePressStyle())
         }
     }
 
@@ -1112,7 +1112,7 @@ struct ChannelPage: View {
             .foregroundStyle(CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private var offlineBanner: some View {
@@ -1564,7 +1564,7 @@ private struct InboxSwipe<Content: View>: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.horizontal, CheinRadius.xs)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .frame(width: CheinHit.minimum)
                     .background(action.deletes ? CheinColor.destructive : CheinColor.secondaryFill)
                 }
@@ -1742,7 +1742,7 @@ struct LoginPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 Text(CheinCopy(zh: "和", en: "and").text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -1752,7 +1752,7 @@ struct LoginPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -1792,7 +1792,7 @@ extension EnvironmentValues {
     }
 }
 
-struct L01PressStyle: ButtonStyle {
+struct L01RootMinePressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     func makeBody(configuration: Configuration) -> some View {
@@ -1968,7 +1968,7 @@ struct L01DeckHost: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
             }
             L01Button(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary, haptic: .light) { close() }
         }

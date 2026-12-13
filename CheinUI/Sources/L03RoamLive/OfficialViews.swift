@@ -55,7 +55,7 @@ struct OfficialRoutesPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
                 .l03Settle()
                 .accessibilityLabel(L03Text.xmas.text(lang))
                 ForEach(Array(L03Data.officials.enumerated()), id: \.element.id) { index, route in
@@ -82,7 +82,7 @@ struct OfficialRoutesPage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(L03PressStyle())
+                    .buttonStyle(L03L03MapPressStyle())
                     .l03Settle(stagger: Double(index + 1) * 0.06)
                     .accessibilityLabel(viewLabel(route))
                 }
@@ -296,7 +296,7 @@ struct OfficialRoutePage: View {
                 Button {
                     sheet = .node(stop.id)
                 } label: { row }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
                 .accessibilityLabel(stopLabel(stop))
             } else {
                 row.accessibilityElement(children: .combine)

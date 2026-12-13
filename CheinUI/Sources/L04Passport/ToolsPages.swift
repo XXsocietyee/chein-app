@@ -1367,12 +1367,12 @@ struct L04SpinButton: View {
     }
 }
 
-private struct L04SheetDragAction {
+struct L04SheetDragAction {
     var move: (CGFloat) -> Void
     var end: (CGFloat, CGFloat) -> Void
 }
 
-private struct L04SheetDragKey: EnvironmentKey {
+struct L04SheetDragKey: EnvironmentKey {
     static let defaultValue: L04SheetDragAction? = nil
 }
 

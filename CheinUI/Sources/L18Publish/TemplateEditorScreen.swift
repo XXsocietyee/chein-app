@@ -750,7 +750,7 @@ struct TemplateEditorScreen: View {
 
     private var draftBanner: some View {
         let stamp = savedHour.map { hour in String(format: "%02d:%02d", hour, savedMinute ?? 0) }
-        banner(
+        return banner(
             CheinCopy(
                 zh: stamp.map { "草稿已保存 · 今天 \($0)" } ?? "草稿已保存",
                 en: stamp.map { "Draft saved · Today \($0)" } ?? "Draft saved"
@@ -1001,7 +1001,7 @@ struct TemplateEditorScreen: View {
                             .overlay(alignment: .topTrailing) {
                                 if on {
                                     Image(systemName: "checkmark")
-                                        .font(.chein(.caption2, weight: .bold))
+                                        .font(.chein(.caption, weight: .bold))
                                         .foregroundStyle(CheinColor.primaryFill)
                                         .frame(width: CheinRadius.m, height: CheinRadius.m)
                                         .background(cat.ink, in: Circle())

@@ -321,7 +321,7 @@ struct RecordPage: View {
     private var recordSheets: some View {
         let shareOn = session.shareOpen
         let pinOn = pinID != nil
-        ZStack(alignment: .bottom) {
+        return ZStack(alignment: .bottom) {
             L04SheetBackdrop(level: shareOn ? session.sheetScrim : localScrim) { closeTop() }
             L04Panel(
                 isPresented: $showCard,

@@ -211,7 +211,7 @@ struct L02MerchantIntro: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
@@ -300,7 +300,7 @@ struct L02MerchantIntro: View {
                         .background(CheinColor.primaryFill, in: Capsule())
                         .opacity(ready ? 1 : 0.45)
                 }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
         }
@@ -312,7 +312,7 @@ struct L02MerchantIntro: View {
             Button { sheet = .industry } label: {
                 valueRow("industry", CheinCopy(zh: "行业类型", en: "Industry"), draft.industry.isEmpty ? CheinCopy(zh: "选择行业", en: "Choose industry").l02(lang) : draft.industryText(lang), placeholder: draft.industry.isEmpty)
             }
-            .buttonStyle(L02PressStyle())
+            .buttonStyle(L02SearchPressStyle())
             textRow("phone", CheinCopy(zh: "联系电话", en: "Phone"), CheinCopy(zh: "11位手机号", en: "11-digit mobile number"), text: $draft.phone)
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -328,14 +328,14 @@ struct L02MerchantIntro: View {
                 } label: {
                     valueRow("address", CheinCopy(zh: "店铺地址", en: "Shop address"), draft.address.isEmpty ? CheinCopy(zh: "点击选择位置", en: "Tap to choose a location").l02(lang) : draft.address, placeholder: draft.address.isEmpty)
                 }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
                 Button {
                     hoursTried = false
                     sheet = .hours
                 } label: {
                     valueRow("hours", CheinCopy(zh: "经营时间", en: "Opening hours"), draft.hoursText(lang).isEmpty ? CheinCopy(zh: "点击设置营业日与时段", en: "Tap to set open days and hours").l02(lang) : draft.hoursText(lang), placeholder: !draft.hoursSet)
                 }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             Text(CheinCopy(zh: "店铺介绍", en: "Shop description").l02(lang))
@@ -381,7 +381,7 @@ struct L02MerchantIntro: View {
                     .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.s))
                     .overlay(CheinRadius.continuous(CheinRadius.s).stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [6])))
                 }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
                 .disabled(draft.uploading == "license")
                 .accessibilityLabel(Text(draft.license ? CheinCopy(zh: "营业执照，长按更换或删除", en: "Business license, long-press to replace or delete").l02(lang) : CheinCopy(zh: "上传营业执照，必填", en: "Upload business license (required)").l02(lang)))
             }
@@ -409,7 +409,7 @@ struct L02MerchantIntro: View {
                         .frame(minHeight: CheinSpace.rowHeight + CheinSpace.side)
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(L02PressStyle())
+                    .buttonStyle(L02SearchPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "品牌形象图 \(index + 1)", en: "Brand photo \(index + 1)").l02(lang)))
                 }
                 if draft.uploading == "brand" {
@@ -426,7 +426,7 @@ struct L02MerchantIntro: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(L02PressStyle())
+                    .buttonStyle(L02SearchPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "添加品牌形象图", en: "Add a brand photo").l02(lang)))
                 }
             }
@@ -497,7 +497,7 @@ struct L02MerchantIntro: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L02PressStyle())
+            .buttonStyle(L02SearchPressStyle())
             if let error = draft.issue("consent", lang) { errorLine(error) }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -776,7 +776,7 @@ struct L02MerchantIntro: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
                     .padding(.horizontal, CheinSpace.side)
-                L02Flow(spacing: CheinSpace.cardGap) {
+                L02SearchFlow(spacing: CheinSpace.cardGap) {
                     ForEach(L02MerchantCopy.industries) { item in
                         L02ChipButton(title: item.l02(lang), isOn: draft.industry.contains(item.zh)) {
                             if draft.industry.contains(item.zh) {
@@ -815,7 +815,7 @@ struct L02MerchantIntro: View {
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                                 .background(draft.days[index] ? CheinColor.accent : CheinColor.secondaryFill, in: Circle())
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][index], en: day.en).l02(lang)))
                     }
                 }
@@ -888,7 +888,7 @@ struct L02MerchantIntro: View {
                         .frame(minHeight: CheinSpace.rowHeight)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(L02PressStyle())
+                    .buttonStyle(L02SearchPressStyle())
                 }
             }
         case .claim:

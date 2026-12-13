@@ -537,10 +537,13 @@ struct CityStampPage: View {
     private var barcode: some View {
         Canvas { context, size in
             var x: CGFloat = 0
-            let spans = (0..<46).map { index -> (CGFloat, CGFloat) in
-                (CGFloat(1 + (index * 7) % 3), CGFloat(1 + (index * 5) % 3))
+            let spans: [(CGFloat, CGFloat)] = (0..<46).map { index in
+                let a = CGFloat(1 + (index * 7) % 3)
+                let b = CGFloat(1 + (index * 5) % 3)
+                return (a, b)
             }
-            let units = spans.reduce(CGFloat(0)) { $0 + $1.0 + $1.1 }
+            var units: CGFloat = 0
+            for span in spans { units += span.0 + span.1 }
             let unit = size.width / units
             for span in spans {
                 let width = span.0 * unit

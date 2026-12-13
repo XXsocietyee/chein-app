@@ -182,7 +182,7 @@ struct L08Choice: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L08PressStyle())
+        .buttonStyle(L08ClubFormsPressStyle())
         .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textPrimary)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -227,7 +227,7 @@ struct L08WrapLayout: Layout {
     }
 }
 
-struct L08PressStyle: ButtonStyle {
+struct L08ClubFormsPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
@@ -401,7 +401,7 @@ struct L08PopCard: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.destructive, in: Capsule())
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                 } else {
                     CheinButton(dialog.confirmTitle.text(lang), haptic: .success) { close(confirm: true) }
                 }
@@ -800,7 +800,7 @@ struct ClubApplyPage: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
                             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityLabel(Text(CheinCopy(zh: "添加资质图", en: "Add credential image").text(lang)))
                 }
@@ -826,7 +826,7 @@ struct ClubApplyPage: View {
                     L08Text(copy: CheinCopy(zh: "上传失败 · 重试", en: "Upload failed · Retry"), style: .caption, color: CheinColor.textPrimary)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L08PressStyle())
+                .buttonStyle(L08ClubFormsPressStyle())
             }
             VStack {
                 HStack {
@@ -838,7 +838,7 @@ struct ClubApplyPage: View {
                             .font(.chein(.caption, weight: .bold))
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityLabel(Text(CheinCopy(zh: "删除", en: "Delete").text(lang)))
                 }
@@ -1293,7 +1293,7 @@ struct ClubCreatePage: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.fieldHeight)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(L08PressStyle())
+        .buttonStyle(L08ClubFormsPressStyle())
         .accessibilityLabel(Text(access.text(lang)))
     }
 
@@ -1315,7 +1315,7 @@ struct ClubCreatePage: View {
                         }
                         .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                 }
                 L08ReadyButton(title: CheinCopy(zh: "拍摄", en: "Shoot"), kind: .secondary) {
@@ -1605,12 +1605,12 @@ struct ClubEditPage: View {
                         Button { quota = max(0, quota - 1); mark() } label: {
                             Image(systemName: "minus").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "减少", en: "Reduce").text(lang)))
                         Button { quota = min(20, quota + 1); mark() } label: {
                             Image(systemName: "plus").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "增加", en: "Increase").text(lang)))
                     }
                     .foregroundStyle(CheinColor.textPrimary)
@@ -1627,7 +1627,7 @@ struct ClubEditPage: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(CheinSpace.side)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                 }
                 if saveError {
                     L08InlineNote(
@@ -1673,7 +1673,7 @@ struct ClubEditPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L08PressStyle())
+                .buttonStyle(L08ClubFormsPressStyle())
                 Button {
                     showDraft = false
                     session.say(CheinCopy(zh: "已读取当前资料", en: "Current profile loaded"))
@@ -1686,7 +1686,7 @@ struct ClubEditPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L08PressStyle())
+                .buttonStyle(L08ClubFormsPressStyle())
             }
             .padding(.horizontal, CheinSpace.side)
         }
@@ -1702,7 +1702,7 @@ struct ClubEditPage: View {
                 L08Text(copy: title, style: .caption, color: CheinColor.textSecondary)
             }
         }
-        .buttonStyle(L08PressStyle())
+        .buttonStyle(L08ClubFormsPressStyle())
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
     }
@@ -1821,7 +1821,7 @@ struct ClubEditPage: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 case .type:
@@ -1839,7 +1839,7 @@ struct ClubEditPage: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(Text(CheinCopy(zh: "俱乐部类型：\(type.zh)", en: "Club type: \(type.en)").text(lang)))
                     }
@@ -1932,7 +1932,7 @@ struct ClubEditPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.primaryFill, in: Capsule())
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "\(item.2.zh)：\(item.0.zh)", en: "\(item.2.en): \(item.0.en)").text(lang)))
                     }
                 }
@@ -1959,7 +1959,7 @@ struct ClubEditPage: View {
                     .background(CheinColor.destructive, in: Capsule())
                     .opacity(ready ? 1 : 0.4)
             }
-            .buttonStyle(L08PressStyle())
+            .buttonStyle(L08ClubFormsPressStyle())
             L08ReadyButton(title: CheinCopy(zh: "改为转让主理人", en: "Transfer club manager instead"), kind: .secondary) {
                 sheet = nil
                 session.leaveForm(to: CheinLink.to("club-governance"))

@@ -889,3 +889,16 @@ enum L05Outside {
         }
     }
 }
+
+extension L05Status {
+    /// Trailing-closure form used by the journey pages: `L05Status(symbol:title:actionTitle:busy:) { … }`.
+    init(symbol: String, title: CheinCopy, detail: CheinCopy? = nil, actionTitle: CheinCopy? = nil, boxed: Bool = false, busy: Bool = false, _ action: @escaping () -> Void) {
+        self.symbol = symbol
+        self.title = title
+        self.detail = detail
+        self.actionTitle = actionTitle
+        self.action = action
+        self.boxed = boxed
+        self.busy = busy
+    }
+}

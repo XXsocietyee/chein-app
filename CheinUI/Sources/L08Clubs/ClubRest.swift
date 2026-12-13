@@ -138,7 +138,7 @@ struct ClubMembersPage: View {
                     Spacer()
                 }
             }
-            .buttonStyle(L08PressStyle())
+            .buttonStyle(L08ClubFormsPressStyle())
             .foregroundStyle(CheinColor.textPrimary)
             if manage {
                 HStack {
@@ -146,7 +146,7 @@ struct ClubMembersPage: View {
                         Button { session.open("club-roles") } label: {
                             Text(CheinCopy(zh: "权限", en: "Permissions").text(lang)).frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                     }
                     if person.role != "owner" {
                         Button {
@@ -167,7 +167,7 @@ struct ClubMembersPage: View {
                                 .foregroundStyle(CheinColor.warning)
                                 .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .disabled(banned.contains(person.id))
                     }
                     if person.role != "owner" {
@@ -185,7 +185,7 @@ struct ClubMembersPage: View {
                                 .foregroundStyle(CheinColor.destructive)
                                 .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                     }
                 }
                 .font(.chein(.footnote, weight: .semibold))
@@ -204,7 +204,7 @@ struct ClubMembersPage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L08PressStyle())
+                .buttonStyle(L08ClubFormsPressStyle())
                 .foregroundStyle(CheinColor.textSecondary)
             }
         }
@@ -288,7 +288,7 @@ struct ClubMinePage: View {
                         L08Text(copy: CheinCopy(zh: "切换城市", en: "Switch city"), style: .subhead, weight: .semibold)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 if state == "nearby-empty" {
@@ -312,7 +312,7 @@ struct ClubMinePage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(L08PressStyle())
+        .buttonStyle(L08ClubFormsPressStyle())
     }
 
     private func clubRow(_ club: L08Club, state: String) -> some View {
@@ -404,7 +404,7 @@ struct ClubBadgesPage: View {
                                         .padding(.horizontal, CheinSpace.side)
                                         .background(CheinColor.primaryFill, in: Capsule())
                                 }
-                                .buttonStyle(L08PressStyle())
+                                .buttonStyle(L08ClubFormsPressStyle())
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
@@ -450,7 +450,7 @@ struct ClubBadgesPage: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                     }
                 }
             }
@@ -647,7 +647,7 @@ struct ClubEnrollPage: View {
                 }
                 .frame(minHeight: CheinSpace.rowHeight)
             }
-            .buttonStyle(L08PressStyle())
+            .buttonStyle(L08ClubFormsPressStyle())
             .foregroundStyle(CheinColor.textPrimary)
             .accessibilityLabel(Text(CheinCopy(zh: "展开 \(name.zh) 报名详情", en: "Expand \(name.en) sign-up details").text(lang)))
             if open.contains(id) {
@@ -742,7 +742,7 @@ struct ClubEnrollPage: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "查看 \(row.0.zh) 的报名与退款", en: "View \(row.0.en) sign-up and refund").text(lang)))
                     Button { session.open(CheinLink.to("club-checkin"), state: row.1 ? "normal" : "pending") } label: {
                         Text((row.1 ? CheinCopy(zh: "已核销", en: "Redeemed") : CheinCopy(zh: "待核销", en: "Awaiting redemption")).text(lang))
@@ -751,7 +751,7 @@ struct ClubEnrollPage: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "查看 \(row.0.zh) 的核销详情", en: "View \(row.0.en) redemption details").text(lang)))
                 }
                 .accessibilityIdentifier("reg-\(index)")
@@ -826,7 +826,7 @@ struct ClubJoinRequestsPage: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L08Group {
@@ -875,7 +875,7 @@ struct ClubJoinRequestsPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "拒绝 \(row.name.zh)", en: "Decline \(row.name.en)").text(lang)))
                     Button { approve(row) } label: {
                         Text(CheinCopy(zh: "通过", en: "Approved").text(lang))
@@ -885,7 +885,7 @@ struct ClubJoinRequestsPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.primaryFill, in: Capsule())
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)").text(lang)))
                 }
             }
@@ -908,7 +908,7 @@ struct ClubJoinRequestsPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                 }
                 L08ReadyButton(title: L08Strings.cancel, kind: .secondary) { rejecting = nil }
             }
@@ -1086,7 +1086,7 @@ struct ClubRolesPage: View {
                                 .foregroundStyle(CheinColor.destructive)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "撤销 \(item.0.zh) 的 \(item.1.zh)", en: "Undo \(item.0.en)'s \(item.1.en)").text(lang)))
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -1200,7 +1200,7 @@ struct ClubRolesPage: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "选择成员 \(person.name.zh)", en: "Choose member \(person.name.en)").text(lang)))
                     }
                 } else {
@@ -1222,7 +1222,7 @@ struct ClubRolesPage: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(Text(CheinCopy(zh: "选择角色 \(item.1.zh)", en: "Choose role \(item.1.en)").text(lang)))
                     }
@@ -1257,7 +1257,7 @@ struct ClubRolesPage: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                 }
             }
@@ -1534,7 +1534,7 @@ struct ClubNotifyPage: View {
                                 .background(CheinColor.secondaryFill, in: Capsule())
                                 .opacity(0.35)
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                     } else {
                         CheinChip(item.0.text(lang), isOn: audience == index) {
                             audience = index
@@ -1577,7 +1577,7 @@ struct ClubNotifyPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            L08ReadyButton(title: CheinCopy(zh: "预览受众", en: "Preview audience"), kind: .secondary, busy: previewing) { preview() }
+            L08ReadyButton(title: CheinCopy(zh: "预览受众", en: "Preview audience"), busy: previewing, kind: .secondary) { preview() }
                 .padding(.horizontal, CheinSpace.side)
             if previewing {
                 L08Group {
@@ -1839,7 +1839,7 @@ struct ClubTransferPage: View {
                                 .padding(.horizontal, CheinSpace.side)
                                 .frame(minHeight: CheinSpace.rowHeight)
                             }
-                            .buttonStyle(L08PressStyle())
+                            .buttonStyle(L08ClubFormsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "选择 \(person.0.zh)", en: "Choose \(person.0.en)").text(lang)))
                         }
                     }
@@ -2069,7 +2069,7 @@ struct ClubAIPlanPage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                     Button {
                         sheet = nil
                         session.open(CheinLink.to("publish-template"))
@@ -2082,7 +2082,7 @@ struct ClubAIPlanPage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                     }
-                    .buttonStyle(L08PressStyle())
+                    .buttonStyle(L08ClubFormsPressStyle())
                 }
                 .padding(CheinSpace.side)
             }
@@ -2131,7 +2131,7 @@ struct ClubAIPlanPage: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .overlay(Circle().strokeBorder(color == index ? CheinColor.primaryFill : Color.clear, lineWidth: CheinSpace.side / 8))
                         }
-                        .buttonStyle(L08PressStyle())
+                        .buttonStyle(L08ClubFormsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "颜色", en: "Color").text(lang)))
                     }
                 }

@@ -429,7 +429,7 @@ extension View {
     }
 
     func l18SwipeBack(enabled: Bool = true, perform: @escaping () -> Void) -> some View {
-        modifier(L18SwipeBack(enabled: enabled, perform: perform))
+        modifier(L18ChromeSwipeBack(enabled: enabled, perform: perform))
     }
 }
 
@@ -656,7 +656,7 @@ private struct L18PopModifier: ViewModifier {
     }
 }
 
-private struct L18SwipeBack: ViewModifier {
+private struct L18ChromeSwipeBack: ViewModifier {
     var enabled: Bool
     var perform: () -> Void
     @State private var drag: CGFloat = 0

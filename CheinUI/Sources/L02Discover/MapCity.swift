@@ -211,7 +211,7 @@ struct L02SearchMap: View {
                                 }
                             }
                     }
-                    .buttonStyle(L02PressStyle())
+                    .buttonStyle(L02SearchPressStyle())
                     .l02Settle(index)
                     .accessibilityLabel(Text("\(point.label.l02(lang))：\(point.name.l02(lang))"))
                     .position(x: geo.size.width * point.x, y: geo.size.height * point.y)
@@ -326,7 +326,7 @@ struct L02SearchMap: View {
                 .frame(minHeight: CheinSpace.cta)
                 .background(.ultraThinMaterial, in: Capsule())
         }
-        .buttonStyle(L02PressStyle())
+        .buttonStyle(L02SearchPressStyle())
         .padding(.bottom, CheinSpace.sectionTop)
         .accessibilityLabel(Text(CheinCopy(zh: "打开地图结果列表", en: "Open map results list").l02(lang)))
     }
@@ -381,7 +381,7 @@ struct L02SearchMap: View {
                                 .frame(width: CheinRadius.xs, height: CheinRadius.xs)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         .accessibilityLabel(Text(point.name.l02(lang)))
                     }
                 }
@@ -466,7 +466,7 @@ struct L02SearchMap: View {
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                 }
             }
-            .buttonStyle(L02PressStyle())
+            .buttonStyle(L02SearchPressStyle())
             HStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "clock")
                     .foregroundStyle(CheinColor.textSecondary)
@@ -588,7 +588,7 @@ struct L02CityPicker: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .padding(.horizontal, CheinSpace.side)
                                     }
-                                    .buttonStyle(L02PressStyle())
+                                    .buttonStyle(L02SearchPressStyle())
                                 }
                             }
                         }

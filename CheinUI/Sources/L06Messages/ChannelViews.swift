@@ -73,7 +73,7 @@ struct ChannelCreateView: View {
                     )
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
                 .disabled(phase == "submitting")
                 .accessibilityLabel(Text(CheinCopy(zh: "创建", en: "Create").text(lang)))
             }
@@ -154,7 +154,7 @@ struct ChannelCreateView: View {
                         .background(L06Lists.groupColors[colorIndex], in: Circle())
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "更换群头像颜色", en: "Change group avatar color").text(lang)))
                 HStack(spacing: CheinRadius.s) {
                     ForEach(Array(L06Lists.groupColors.enumerated()), id: \.offset) { index, color in
@@ -168,7 +168,7 @@ struct ChannelCreateView: View {
                             }
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "颜色 \(index + 1)", en: "Color \(index + 1)").text(lang)))
                     }
                 }
@@ -224,7 +224,7 @@ struct ChannelCreateView: View {
                     HStack(spacing: CheinRadius.s) {
                         ForEach(picks, id: \.self) { id in
                             Button { toggle(id) } label: { L06Avatar(id: id) }
-                                .buttonStyle(L06PressStyle())
+                                .buttonStyle(L06ChannelViewsPressStyle())
                                 .accessibilityLabel(Text(CheinCopy(zh: "移除\(channelPerson(id).zh)", en: "Remove \(channelPerson(id).en)").text(lang)))
                         }
                     }
@@ -252,7 +252,7 @@ struct ChannelCreateView: View {
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityAddTraits(picks.contains(id) ? .isSelected : [])
                     }
                 }
@@ -309,7 +309,7 @@ struct ChannelCreateView: View {
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
             }
             Spacer(minLength: 0)
         }
@@ -486,7 +486,7 @@ struct ChannelInfoView: View {
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     .background(L06People.color(roomID), in: Circle())
             }
-            .buttonStyle(L06PressStyle())
+            .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(displayName.text(lang)))
             L06Label(displayName, style: .title3, weight: .bold)
             L06Label(memberLine, style: .footnote, color: CheinColor.textSecondary)
@@ -537,7 +537,7 @@ struct ChannelInfoView: View {
                             }
                             .frame(minWidth: CheinHit.minimum)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                     }
                     stripAction("plus", CheinCopy(zh: "邀请", en: "Invite")) { sheet = .invite }
                     if owner {
@@ -600,7 +600,7 @@ struct ChannelInfoView: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
     }
 
     private func stripAction(_ icon: String, _ title: CheinCopy, access: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
@@ -615,7 +615,7 @@ struct ChannelInfoView: View {
             }
             .frame(minWidth: CheinHit.minimum)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text((access ?? title).text(lang)))
     }
 
@@ -813,7 +813,7 @@ struct ChannelInfoView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .buttonStyle(L06PressStyle())
+                    .buttonStyle(L06ChannelViewsPressStyle())
                 }
             }
         }
@@ -834,7 +834,7 @@ struct ChannelInfoView: View {
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
             }
         }
     }
@@ -862,7 +862,7 @@ struct ChannelInfoView: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
@@ -990,7 +990,7 @@ private func sheetHead(_ title: CheinCopy, close: @escaping () -> Void) -> some 
     .l06HeaderDrag()
 }
 
-struct L06PressStyle: ButtonStyle {
+struct L06ChannelViewsPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -1147,7 +1147,7 @@ struct L06MotionChrome: View {
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                                 .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                     }
                 }
                 .frame(maxWidth: CheinSpace.rowHeight * 5)
@@ -1171,7 +1171,7 @@ struct L06MotionChrome: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.primaryFill, in: Capsule())
                     }
-                    .buttonStyle(L06PressStyle())
+                    .buttonStyle(L06ChannelViewsPressStyle())
                     Button {
                         withAnimation(CheinMotion.pop) { self.dialog = nil }
                     } label: {
@@ -1179,7 +1179,7 @@ struct L06MotionChrome: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(L06PressStyle())
+                    .buttonStyle(L06ChannelViewsPressStyle())
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: CheinSpace.rowHeight * 6)
@@ -1226,7 +1226,7 @@ struct L06ShareSurface: View {
                     .padding(.horizontal, CheinSpace.side)
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
             }
             Spacer(minLength: 0)
         }

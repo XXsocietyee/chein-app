@@ -906,7 +906,7 @@ struct L19XmasHunt: View {
         } else {
             english = stop.address.en
         }
-        CheinCopy(
+        return CheinCopy(
             zh: head + (stop.free ? "" : " · \(L19Copy.needTicket.zh)"),
             en: english + (stop.free ? "" : " · \(L19Proto.asCopy(L19Copy.needTicket).en)")
         ).text(lang)

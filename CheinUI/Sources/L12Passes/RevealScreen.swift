@@ -176,7 +176,7 @@ struct PassRevealScreen: View {
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L12PressStyle())
+                .buttonStyle(L12LibraryPressStyle())
                 .accessibilityLabel(L12Copy.skip.text(lang))
                 .cheinHaptic(.selection, trigger: skipTaps)
             }

@@ -80,7 +80,7 @@ struct ParticipationDetailScreen: View {
         .onPreferenceChange(L12FrameKey.self) { cardFrame = $0 }
         .overlay {
             if let item = sheet {
-                L12DragSheet(covered: confirmCancel, onDismiss: { sheet = nil }) {
+                L12LibraryDragSheet(covered: confirmCancel, onDismiss: { sheet = nil }) {
                     sheetSurface(item)
                 }
             }
@@ -249,7 +249,7 @@ struct ParticipationDetailScreen: View {
         } label: {
             progressLabel
         }
-        .buttonStyle(L12PressStyle())
+        .buttonStyle(L12LibraryPressStyle())
         .background {
             GeometryReader { geo in
                 Color.clear.preference(key: L12FrameKey.self, value: geo.frame(in: .named("l12detail")))
@@ -379,7 +379,7 @@ struct ParticipationDetailScreen: View {
             .padding(L12PassMetric.tilePad)
             .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L12PressStyle(scale: 0.97))
+        .buttonStyle(L12LibraryPressStyle(scale: 0.97))
         .modifier(L12SpokenLabel(text: label?.text(lang)))
     }
 

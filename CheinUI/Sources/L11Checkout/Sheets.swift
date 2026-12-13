@@ -202,7 +202,7 @@ struct L11SheetHost: View {
                         }
                         .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L11PressStyle())
+                    .buttonStyle(L11SheetsPressStyle())
                 }
             }
         }
@@ -225,7 +225,7 @@ struct L11SheetHost: View {
                             .foregroundStyle(star <= store.reviewRating ? CheinColor.warning : CheinColor.textTertiary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(L11PressStyle())
+                    .buttonStyle(L11SheetsPressStyle())
                     .accessibilityLabel(t("\(star) 星", "\(star) stars"))
                 }
             }
@@ -264,7 +264,7 @@ struct L11SheetHost: View {
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(L11PressStyle())
+                    .buttonStyle(L11SheetsPressStyle())
                     .accessibilityLabel(t("查看评论大图", "View comment image"))
                     Button {
                         store.reviewImages = max(0, store.reviewImages - 1)
@@ -275,7 +275,7 @@ struct L11SheetHost: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(L11PressStyle())
+                    .buttonStyle(L11SheetsPressStyle())
                     .accessibilityLabel(t("删除这张评论图", "Delete this comment image"))
                 }
             }
@@ -295,7 +295,7 @@ struct L11SheetHost: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                 }
-                .buttonStyle(L11PressStyle())
+                .buttonStyle(L11SheetsPressStyle())
             }
             }
         }
@@ -352,7 +352,7 @@ struct L11SheetHost: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .background(selected ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(L11PressStyle())
+                        .buttonStyle(L11SheetsPressStyle())
                     }
                 }
             }
@@ -395,7 +395,7 @@ struct L11SheetHost: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .background(selected ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 }
-                .buttonStyle(L11PressStyle())
+                .buttonStyle(L11SheetsPressStyle())
                 .accessibilityAddTraits(selected ? .isSelected : .isButton)
             }
         }
@@ -425,7 +425,7 @@ struct L11SheetHost: View {
                 .frame(minHeight: CheinSpace.rowHeight)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L11PressStyle())
+            .buttonStyle(L11SheetsPressStyle())
             Text(t("可用（\(usable.count)）", "Available (\(usable.count))"))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -492,7 +492,7 @@ struct L11SheetHost: View {
             .background(CheinColor.surface)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L11PressStyle())
+        .buttonStyle(L11SheetsPressStyle())
         .accessibilityAddTraits(store.couponID == coupon.id ? .isSelected : .isButton)
     }
 
@@ -578,7 +578,7 @@ struct L11SheetHost: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(L11PressStyle())
+        .buttonStyle(L11SheetsPressStyle())
     }
 
     private func sim(_ title: String, action: @escaping () -> Void) -> some View {
@@ -591,7 +591,7 @@ struct L11SheetHost: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L11PressStyle())
+        .buttonStyle(L11SheetsPressStyle())
     }
 
     @ViewBuilder
@@ -1044,7 +1044,7 @@ struct L11DialogOverlay: View {
     }
 }
 
-struct L11PressStyle: ButtonStyle {
+struct L11SheetsPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)

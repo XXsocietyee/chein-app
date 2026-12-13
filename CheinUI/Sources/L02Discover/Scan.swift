@@ -177,7 +177,7 @@ struct L02ScanEntry: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.side)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(L02PressStyle())
+        .buttonStyle(L02SearchPressStyle())
         .l02Glass()
         .accessibilityLabel(Text((label ?? title).l02(lang)))
     }

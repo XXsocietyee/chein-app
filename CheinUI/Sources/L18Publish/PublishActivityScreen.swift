@@ -1251,7 +1251,7 @@ struct PublishActivityScreen: View {
     private func report(_ copy: CheinCopy) { toast = copy }
 }
 
-private enum ActivityClock {
+enum ActivityClock {
     struct Stamp: Equatable {
         var day: Int
         var hour: Int

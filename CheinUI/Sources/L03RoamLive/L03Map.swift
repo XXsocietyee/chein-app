@@ -86,7 +86,7 @@ struct L03Map: View {
                             pinFace(poi)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L03PressStyle())
+                        .buttonStyle(L03L03MapPressStyle())
                         .position(point(poi.x, poi.y, size))
                         .accessibilityLabel(poi.name.text(lang))
                     }
@@ -101,7 +101,7 @@ struct L03Map: View {
                             .background(CheinColor.accent, in: Capsule())
                             .overlay(Capsule().stroke(CheinColor.textPrimary, lineWidth: L03Measure.tight / 2))
                     }
-                    .buttonStyle(L03PressStyle())
+                    .buttonStyle(L03L03MapPressStyle())
                     .position(point(cluster.x, cluster.y, size))
                     .accessibilityLabel(clusterLabel(cluster))
                 }
@@ -114,7 +114,7 @@ struct L03Map: View {
                             .background(runner.sameTeam ? CheinColor.success : CheinColor.accent, in: Circle())
                             .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
                     }
-                    .buttonStyle(L03PressStyle())
+                    .buttonStyle(L03L03MapPressStyle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .position(point(runner.x, runner.y, size))
                     .accessibilityLabel(runner.name.text(lang))
@@ -134,7 +134,7 @@ struct L03Map: View {
                         }
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .buttonStyle(L03PressStyle())
+                    .buttonStyle(L03L03MapPressStyle())
                     .position(point(team.x, team.y, size))
                     .accessibilityLabel(team.name.text(lang))
                 }
@@ -354,7 +354,7 @@ struct L03RoamPinSheet: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(L03PressStyle())
+            .buttonStyle(L03L03MapPressStyle())
             .cheinHaptic(.medium, trigger: castTaps)
         }
         .padding(CheinSpace.side)
@@ -409,7 +409,7 @@ struct L03ShareSheet: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L03PressStyle())
+                        .buttonStyle(L03L03MapPressStyle())
                         .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
@@ -460,7 +460,7 @@ struct L03MapList: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
                 .accessibilityLabel(poi.name.text(lang))
             }
             Text(L03Text.people.text(lang))
@@ -516,7 +516,7 @@ struct L03MapList: View {
 }
 
 /// Touch-down. The scale follows CheinPressStyle; the timing is CheinMotion.press.
-struct L03PressStyle: ButtonStyle {
+struct L03L03MapPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -529,14 +529,14 @@ struct L03DragActions {
     var ended: (CGFloat) -> Void = { _ in }
 }
 
-private struct L03DragKey: EnvironmentKey {
+private struct L03MapDragKey: EnvironmentKey {
     static let defaultValue = L03DragActions()
 }
 
 extension EnvironmentValues {
     var l03Drag: L03DragActions {
-        get { self[L03DragKey.self] }
-        set { self[L03DragKey.self] = newValue }
+        get { self[L03MapDragKey.self] }
+        set { self[L03MapDragKey.self] = newValue }
     }
 }
 
@@ -548,7 +548,7 @@ extension View {
 
     /// Glass materialises with CheinMotion.glass.
     func l03GlassIn() -> some View {
-        modifier(L03GlassIn())
+        modifier(L03MapGlassIn())
     }
 
     /// A card settles with CheinMotion.push. `stagger` is the prototype delay in seconds.
@@ -587,7 +587,7 @@ private struct L03SettleModifier: ViewModifier {
     }
 }
 
-private struct L03GlassIn: ViewModifier {
+private struct L03MapGlassIn: ViewModifier {
     @State private var shown = false
 
     func body(content: Content) -> some View {
@@ -709,7 +709,7 @@ struct L03DragSheet<Content: View>: View {
 
     @Environment(\.cheinLang) private var lang
 
-    private var finger: DragGesture {
+    private var finger: some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
                 guard !covered else { return }
@@ -796,7 +796,7 @@ struct L03PopMenuBox: View {
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L03PressStyle())
+                    .buttonStyle(L03L03MapPressStyle())
                 }
                 Button {
                     shut()
@@ -809,7 +809,7 @@ struct L03PopMenuBox: View {
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
             }
             .frame(maxWidth: CheinSpace.fieldHeight * 4)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
@@ -873,7 +873,7 @@ struct L03ConfirmBox: View {
                         .background(confirm.destructive ? CheinColor.destructive : CheinColor.primaryFill, in: Capsule())
                         .foregroundStyle(confirm.destructive ? CheinColor.textPrimary : CheinColor.primaryText)
                 }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
                 .cheinHaptic(confirm.destructive ? .warning : .success, trigger: taps)
                 Button {
                     shut(run: false)
@@ -884,7 +884,7 @@ struct L03ConfirmBox: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
             }
             .padding(CheinSpace.side)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
@@ -932,7 +932,7 @@ struct L03LiveGlass: View {
                     }
                 }
         }
-        .buttonStyle(L03PressStyle())
+        .buttonStyle(L03L03MapPressStyle())
         .foregroundStyle(CheinColor.textPrimary)
         .background(.ultraThinMaterial, in: Circle())
         .l03GlassIn()

@@ -147,7 +147,7 @@ struct RoamMapPage: View {
         } label: {
             pill((shown == "zoomed-out" ? CheinCopy(zh: "＋ 放大", en: "＋ Zoom in") : CheinCopy(zh: "－ 缩小", en: "－ Zoom out")).text(lang))
         }
-        .buttonStyle(L03PressStyle())
+        .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(shown == "zoomed-out" ? CheinCopy(zh: "放大地图", en: "Zoom map").text(lang) : CheinCopy(zh: "缩小地图", en: "Zoom out").text(lang))
     }
 
@@ -155,7 +155,7 @@ struct RoamMapPage: View {
         Button { present(.list) } label: {
             pill(L03Text.list.text(lang), symbol: "line.3.horizontal.decrease")
         }
-        .buttonStyle(L03PressStyle())
+        .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(CheinCopy(zh: "用列表查看地图内容", en: "View map content as a list").text(lang))
     }
 
@@ -171,7 +171,7 @@ struct RoamMapPage: View {
             zoomButton
             listButton
         }
-        .buttonStyle(L03PressStyle())
+        .buttonStyle(L03L03MapPressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -241,7 +241,7 @@ struct RoamMapPage: View {
                             chrome.routeID = route.id
                             chrome.go(CheinLink.to("official-route"))
                         } label: { routeRow(route) }
-                        .buttonStyle(L03PressStyle())
+                        .buttonStyle(L03L03MapPressStyle())
                     }
                 } else {
                     ForEach(L03Data.recent) { past in
@@ -249,7 +249,7 @@ struct RoamMapPage: View {
                             chrome.routeID = past.id
                             chrome.go(CheinLink.to("roam-record"))
                         } label: { pastRow(past) }
-                        .buttonStyle(L03PressStyle())
+                        .buttonStyle(L03L03MapPressStyle())
                     }
                 }
             }
@@ -267,7 +267,7 @@ struct RoamMapPage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(L03PressStyle())
+            .buttonStyle(L03L03MapPressStyle())
         }
         .padding(CheinSpace.side)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
@@ -298,7 +298,7 @@ struct RoamMapPage: View {
                 .padding(.horizontal, L03Measure.tight)
                 .background(segment == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
         }
-        .buttonStyle(L03PressStyle())
+        .buttonStyle(L03L03MapPressStyle())
     }
 
     private func routeRow(_ route: L03Official) -> some View {

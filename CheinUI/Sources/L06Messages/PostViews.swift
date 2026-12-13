@@ -141,7 +141,7 @@ struct PostDetailView: View {
             .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -166,7 +166,7 @@ struct PostDetailView: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L06PressStyle())
+            .buttonStyle(L06ChannelViewsPressStyle())
             Spacer()
             Button { open("notifications") } label: {
                 HStack(spacing: CheinRadius.xs) {
@@ -175,7 +175,7 @@ struct PostDetailView: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L06PressStyle())
+            .buttonStyle(L06ChannelViewsPressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -229,7 +229,7 @@ struct PostDetailView: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -238,7 +238,7 @@ struct PostDetailView: View {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 ZStack(alignment: .bottomTrailing) {
                     Button { openProfile(item) } label: { L06Avatar(id: item.authorID) }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                     if !item.mine && !reply {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
@@ -250,7 +250,7 @@ struct PostDetailView: View {
                                 .animation(CheinMotion.pop, value: following)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .offset(x: CheinRadius.xs, y: CheinRadius.xs)
                         .accessibilityLabel(Text(CheinCopy(zh: "关注 \(item.name.zh)", en: "Follow \(item.name.en)").text(lang)))
                     }
@@ -268,7 +268,7 @@ struct PostDetailView: View {
                         L06Label(item.when, style: .footnote, color: CheinColor.textTertiary)
                     }
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
                 Spacer(minLength: CheinRadius.xs)
                 if !reply {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { postMore() }
@@ -346,7 +346,7 @@ struct PostDetailView: View {
             .foregroundStyle((replies.first { $0.id == item.id }?.liked ?? false) ? CheinColor.destructive : CheinColor.textSecondary)
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
     }
 
@@ -363,7 +363,7 @@ struct PostDetailView: View {
             .foregroundStyle(tint)
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -372,7 +372,7 @@ struct PostDetailView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 HStack(spacing: CheinRadius.s) {
-                    Button { legacyAvatar() } label: { L06Avatar(id: item.authorID) }.buttonStyle(L06PressStyle())
+                    Button { legacyAvatar() } label: { L06Avatar(id: item.authorID) }.buttonStyle(L06ChannelViewsPressStyle())
                     VStack(alignment: .leading, spacing: CheinRadius.xs) {
                         L06Label(item.name, weight: .semibold)
                         L06Label(item.when, style: .footnote, color: CheinColor.textSecondary)
@@ -426,7 +426,7 @@ struct PostDetailView: View {
                             Image(systemName: comment.liked ? "heart.fill" : "heart")
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "点赞评论，当前 \(comment.likes)", en: "Like comment, currently \(comment.likes)").text(lang)))
                         Button {
                             replyDraft = ""
@@ -435,14 +435,14 @@ struct PostDetailView: View {
                             Image(systemName: "bubble.right")
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang)))
                         if comment.who == "me" {
                             Button { deleteComment(comment) } label: {
                                 L06Label(CheinCopy(zh: "删除", en: "Delete"), style: .footnote)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除评论", en: "Delete comment").text(lang)))
                         } else {
                             if !comment.follow {
@@ -450,14 +450,14 @@ struct PostDetailView: View {
                                     Image(systemName: "plus")
                                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                                 }
-                                .buttonStyle(L06PressStyle())
+                                .buttonStyle(L06ChannelViewsPressStyle())
                                 .accessibilityLabel(Text(CheinCopy(zh: "关注：\(L06People.name(comment.who).zh)", en: "Follow: \(L06People.name(comment.who).en)").text(lang)))
                             }
                             Button { open("report") } label: {
                                 L06Label(CheinCopy(zh: "举报", en: "Report"), style: .footnote)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "举报评论", en: "Report comment").text(lang)))
                         }
                     }
@@ -915,7 +915,7 @@ struct PostComposeView: View {
                     L06Label(CheinCopy(zh: "取消", en: "Cancel"), weight: .semibold)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -927,7 +927,7 @@ struct PostComposeView: View {
                     L06Label(CheinCopy(zh: "完成", en: "Done"), weight: .semibold)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -970,7 +970,7 @@ struct PostComposeView: View {
                     L06Label(CheinCopy(zh: "取消", en: "Cancel"))
                         .frame(minWidth: CheinSpace.rowHeight + CheinRadius.xs, minHeight: CheinHit.minimum, alignment: .leading)
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
                 L06Label(title, style: .subhead, weight: .semibold)
                     .frame(maxWidth: .infinity)
                 HStack(spacing: 0) {
@@ -997,7 +997,7 @@ struct PostComposeView: View {
                                 L06Label(CheinCopy(zh: "重试", en: "Retry"), style: .footnote, weight: .semibold)
                                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -1018,7 +1018,7 @@ struct PostComposeView: View {
                                         L06Label(topicLabel.isEmpty ? CheinCopy(zh: "社群或话题", en: "Community or topic") : CheinCopy(zh: topicLabel, en: topicLabel), color: topicLabel.isEmpty ? CheinColor.textTertiary : CheinColor.accent)
                                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
                                     }
-                                    .buttonStyle(L06PressStyle())
+                                    .buttonStyle(L06ChannelViewsPressStyle())
                                 }
                             }
                             TextField(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang), text: $text, axis: .vertical)
@@ -1047,7 +1047,7 @@ struct PostComposeView: View {
                             L06Label(CheinCopy(zh: "添加到帖文", en: "Add to post"), style: .footnote, color: CheinColor.textTertiary)
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
@@ -1061,7 +1061,7 @@ struct PostComposeView: View {
                         }
                         .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L06PressStyle())
+                    .buttonStyle(L06ChannelViewsPressStyle())
                     if !editing {
                         Button(action: visibilityMenu) {
                             HStack(spacing: CheinRadius.xs) {
@@ -1073,7 +1073,7 @@ struct PostComposeView: View {
                             .frame(minHeight: CheinHit.minimum)
                             .overlay(Capsule().strokeBorder(CheinColor.secondaryFill))
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang)))
                     }
                     Spacer(minLength: CheinRadius.xs)
@@ -1085,7 +1085,7 @@ struct PostComposeView: View {
                             .background(CheinColor.primaryFill, in: Capsule())
                             .opacity(canPublish && phase != "submitting" ? 1 : 0.35)
                     }
-                    .buttonStyle(L06PressStyle())
+                    .buttonStyle(L06ChannelViewsPressStyle())
                 }
                 if !canPublish {
                     L06Label(CheinCopy(zh: "写点什么，或者加一张图片", en: "Write something, or add a photo"), style: .footnote, color: CheinColor.textSecondary)
@@ -1111,7 +1111,7 @@ struct PostComposeView: View {
                                 .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         Button { pics.remove(at: index) } label: {
                             Image(systemName: "xmark")
                                 .font(.chein(.caption, weight: .bold))
@@ -1119,7 +1119,7 @@ struct PostComposeView: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(CheinColor.primaryFill, in: Circle())
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "删除这张图片", en: "Delete this photo").text(lang)))
                     }
                 }
@@ -1145,11 +1145,11 @@ struct PostComposeView: View {
                                 }
                                 .frame(minHeight: CheinHit.minimum)
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                             Button { clear(chip.0) } label: {
                                 Image(systemName: "xmark").font(.chein(.caption, weight: .bold)).frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "清除\(chip.2)", en: "Clear \(chip.2)").text(lang)))
                         }
                         .padding(.leading, CheinRadius.s)
@@ -1177,7 +1177,7 @@ struct PostComposeView: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(label.text(lang)))
     }
 
@@ -1397,11 +1397,11 @@ struct PostComposeView: View {
                                 }
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                             Button { deleteDraft(draft) } label: {
                                 Image(systemName: "trash").frame(width: CheinHit.minimum, height: CheinHit.minimum).foregroundStyle(CheinColor.textPrimary)
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "删除草稿", en: "Delete draft").text(lang)))
                         }
                     }
@@ -1419,7 +1419,7 @@ struct PostComposeView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .buttonStyle(L06PressStyle())
+                    .buttonStyle(L06ChannelViewsPressStyle())
                 }
                 L06Label(CheinCopy(zh: "只显示你参加过或主办的活动", en: "Shows only events you joined or hosted"), style: .footnote, color: CheinColor.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -1437,7 +1437,7 @@ struct PostComposeView: View {
                                     .frame(minHeight: CheinHit.minimum)
                                     .background(CheinColor.secondaryFill, in: Capsule())
                             }
-                            .buttonStyle(L06PressStyle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
                         }
                     }
                 }
@@ -1457,7 +1457,7 @@ struct PostComposeView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .buttonStyle(L06PressStyle())
+                    .buttonStyle(L06ChannelViewsPressStyle())
                 }
             }
             Spacer(minLength: 0)

@@ -157,7 +157,7 @@ struct RoamNearbyPage: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L03PressStyle())
+            .buttonStyle(L03L03MapPressStyle())
             ScrollView {
                 panelBody
             }
@@ -195,7 +195,7 @@ struct RoamNearbyPage: View {
             if filter != 2 {
                 ForEach(L03Data.teams) { team in
                     Button { sheet = .team(team.id) } label: { teamRow(team) }
-                        .buttonStyle(L03PressStyle())
+                        .buttonStyle(L03L03MapPressStyle())
                 }
             }
             if filter != 1 {
@@ -226,7 +226,7 @@ struct RoamNearbyPage: View {
                     .scaleEffect(zoomPlace ? 1.4 : 1)
                     .animation(CheinMotion.push, value: zoomPlace)
                 }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
             }
             if filter == 0 {
                 Button {
@@ -256,7 +256,7 @@ struct RoamNearbyPage: View {
                     .scaleEffect(zoomActivity ? 1.4 : 1)
                     .animation(CheinMotion.push, value: zoomActivity)
                 }
-                .buttonStyle(L03PressStyle())
+                .buttonStyle(L03L03MapPressStyle())
             }
         }
     }
@@ -397,7 +397,7 @@ struct RoamNearbyPage: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(L03PressStyle())
+                    .buttonStyle(L03L03MapPressStyle())
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))

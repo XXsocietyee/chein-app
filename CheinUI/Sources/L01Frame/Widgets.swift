@@ -29,7 +29,7 @@ struct WidgetsGalleryPage: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(session.widgetNotes ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .accessibilityAddTraits(session.widgetNotes ? .isSelected : [])
                 }
                 L01Text(CheinCopy(zh: "天色", en: "Sky"))
@@ -281,7 +281,7 @@ struct WidgetsGalleryPage: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(session.interested ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(L01PressStyle())
+            .buttonStyle(L01RootMinePressStyle())
             .accessibilityAddTraits(session.interested ? .isSelected : [])
             .cheinHaptic(.success, trigger: interestTick)
         }
@@ -375,7 +375,7 @@ struct WidgetsGalleryPage: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private var lock: some View {
@@ -521,7 +521,7 @@ struct WidgetsGalleryPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(session.standbyNight ? CheinColor.sealInk.opacity(0.35) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L01PressStyle())
+            .buttonStyle(L01RootMinePressStyle())
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text(CheinCopy(zh: "横屏查看待机", en: "View StandBy in landscape").text(lang)))
             HStack {
@@ -539,7 +539,7 @@ struct WidgetsGalleryPage: View {
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(session.standbyNight ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "夜间模式", en: "Night Mode").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
@@ -625,7 +625,7 @@ struct WidgetsGalleryPage: View {
             .frame(maxWidth: wide ? .infinity : CheinHit.minimum, minHeight: CheinHit.minimum)
             .background(session.widgetRoaming ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: wide ? "开始漫游" : "开始漫游 · 小", en: wide ? "Start roaming" : "Start Roaming · small").text(lang)))
         .accessibilityAddTraits(session.widgetRoaming ? .isSelected : [])
     }
@@ -660,7 +660,7 @@ struct WidgetsGalleryPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -705,7 +705,7 @@ struct WidgetsGalleryPage: View {
         }
     }
 
-    private func slot<Content: View>(_ key: String, _ name: CheinCopy, _ family: CheinCopy, page: String, ann: [CheinCopy], @ViewBuilder content: () -> Content) -> some View {
+    private func slot<Content: View>(_ key: String, _ name: CheinCopy, _ family: CheinCopy, page: String, ann: [CheinCopy], @ViewBuilder content: @escaping () -> Content) -> some View {
         slotShell(key, name, family, ann: ann) {
             L01PressHold(tap: {
                 guard !session.jiggling else { return }
@@ -743,7 +743,7 @@ struct WidgetsGalleryPage: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2)
                         .background(CheinColor.surface.opacity(0.4), in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                 } else {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         content()
@@ -760,7 +760,7 @@ struct WidgetsGalleryPage: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(CheinColor.destructive, in: Circle())
                         }
-                        .buttonStyle(L01PressStyle())
+                        .buttonStyle(L01RootMinePressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "移除小组件", en: "Remove Widget").text(lang)))
                     }
                 }

@@ -818,11 +818,11 @@ struct L14DialogLayer: View {
 
     private func message(_ dialog: L14Dialog) -> String? {
         switch dialog {
-        case .withdrawInvoice: session.t(L14Copy.withdrawMessage)
+        case .withdrawInvoice: return session.t(L14Copy.withdrawMessage)
         case .deleteTitle(let id):
             guard session.route.pageID != "invoice-title-edit" else { return nil }
             return session.titles.first { $0.id == id }?.name(session.lang)
-        case .callSupport: session.t(L14Copy.callDetail)
+        case .callSupport: return session.t(L14Copy.callDetail)
         }
     }
 

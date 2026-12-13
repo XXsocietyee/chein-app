@@ -449,7 +449,7 @@ struct DiscordInviteSheet: View {
     }
 
     var body: some View {
-        DiscordFingerSheet(
+        ChannelsDiscordFingerSheet(
             presented: presented,
             title: CheinCopy(zh: "邀请好友加入 \(DiscordData.server.zh)", en: "Invite friends to join \(DiscordData.server.en)"),
             startsFull: true,
@@ -564,7 +564,7 @@ final class DiscordDragModel: ObservableObject {
     }
 }
 
-struct DiscordFingerSheet<Content: View>: View {
+struct ChannelsDiscordFingerSheet<Content: View>: View {
     @Binding var presented: Bool
     var title: CheinCopy?
     var startsFull: Bool
@@ -844,10 +844,10 @@ private struct DiscordEdgeBack: ViewModifier {
             .animation(dragging ? nil : (finishPulse > 0 && drag > 0 ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel), value: drag)
             .background {
                 GeometryReader { geo in
-                    Color.clear.preference(key: DiscordWidthKey.self, value: geo.size.width)
+                    Color.clear.preference(key: DiscordChWidthKey.self, value: geo.size.width)
                 }
             }
-            .onPreferenceChange(DiscordWidthKey.self) { width = max($0, 1) }
+            .onPreferenceChange(DiscordChWidthKey.self) { width = max($0, 1) }
             .simultaneousGesture(gesture)
             .cheinHaptic(.light, trigger: finishPulse)
             .cheinHaptic(.selection, trigger: cancelPulse)
@@ -886,7 +886,7 @@ private struct DiscordEdgeBack: ViewModifier {
     }
 }
 
-private struct DiscordWidthKey: PreferenceKey {
+private struct DiscordChWidthKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()

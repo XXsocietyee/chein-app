@@ -34,7 +34,7 @@ struct ImpactMonthPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 } else {
                     hero
@@ -62,7 +62,7 @@ struct ImpactMonthPage: View {
                                 .padding(.horizontal, CheinSpace.cardGap)
                                 .background(CheinColor.primaryFill, in: Capsule())
                         }
-                        .buttonStyle(L01PressStyle())
+                        .buttonStyle(L01RootMinePressStyle())
                         Button { session.open(CheinLink.to("roam-history")) } label: {
                             Label(CheinCopy(zh: "本月路线", en: "This month's routes").text(lang), systemImage: "map")
                                 .font(.chein(.footnote, weight: .semibold))
@@ -71,7 +71,7 @@ struct ImpactMonthPage: View {
                                 .padding(.horizontal, CheinSpace.cardGap)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                         }
-                        .buttonStyle(L01PressStyle())
+                        .buttonStyle(L01RootMinePressStyle())
                     }
                     .padding(.horizontal, CheinSpace.side)
                     Button { session.open(CheinLink.to("tools-monthly-recap")) } label: {
@@ -80,7 +80,7 @@ struct ImpactMonthPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
             }
@@ -200,7 +200,7 @@ struct ImpactMonthPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
             }
             L01Text(CheinCopy(zh: "「独立小店」指非连锁、由店主自己经营的门店：入驻时由商家申报，城瘾到店核实后才会标注。", en: "\"Independent\" means a non-chain shop run by its owner. Shops declare it when they join, and Chein only shows the label after checking in person."))
                 .font(.chein(.footnote))
@@ -263,7 +263,7 @@ struct ImpactMonthPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L01PressStyle())
+            .buttonStyle(L01RootMinePressStyle())
             .padding(.horizontal, CheinSpace.side)
             .accessibilityLabel(Text(CheinCopy(zh: "打开老城记忆地图", en: "Open the Old City Memory map").text(lang)))
         }
@@ -297,7 +297,7 @@ struct ImpactMonthPage: View {
                             .frame(minHeight: CheinHit.minimum)
                             .background(CheinColor.secondaryFill, in: Capsule())
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                 }
                 .padding(CheinSpace.side)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,7 +342,7 @@ struct ImpactMonthPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club").text(lang)))
             }
@@ -447,7 +447,7 @@ struct ImpactCardSheet: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                 }
             }
             L01Text(CheinCopy(zh: "卡片不显示具体路线、家附近的位置和时间，只显示本月总数。", en: "The card shows only this month's totals — no exact routes, nothing near your home, no times."))
@@ -548,7 +548,7 @@ struct ImpactMemoryPage: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
         }
     }
 
@@ -567,7 +567,7 @@ struct ImpactMemoryPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .opacity(dim ? 0.22 : 1)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .position(x: geo.size.width * dot.x, y: geo.size.height * dot.y)
                     .accessibilityLabel(Text(CheinCopy(zh: "社区贡献：\(dot.year) 年", en: "Community find: \(dot.year)").text(lang)))
                 }
@@ -581,7 +581,7 @@ struct ImpactMemoryPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                             .opacity(dim ? 0.22 : 1)
                     }
-                    .buttonStyle(L01PressStyle())
+                    .buttonStyle(L01RootMinePressStyle())
                     .position(x: geo.size.width * building.x, y: geo.size.height * building.y)
                     .accessibilityLabel(Text(CheinCopy(zh: "你的发现：\(building.name.zh) \(building.year) 年", en: "Your find: \(building.name.en) \(building.year)").text(lang)))
                 }
@@ -868,7 +868,7 @@ struct SafetySharePage: View {
                             }
                             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L01PressStyle())
+                        .buttonStyle(L01RootMinePressStyle())
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
@@ -966,7 +966,7 @@ struct SafetySharePage: View {
             }
             .frame(minWidth: CheinHit.minimum)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -997,7 +997,7 @@ struct SafetySharePage: View {
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L01PressStyle())
+                .buttonStyle(L01RootMinePressStyle())
                 .accessibilityLabel(Text(title.text(lang)))
             }
         }
@@ -1094,7 +1094,7 @@ struct SafetySharePage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(L01PressStyle())
+            .buttonStyle(L01RootMinePressStyle())
             .padding(.horizontal, CheinSpace.side)
             sos
         }
@@ -1196,7 +1196,7 @@ struct SafetySharePage: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.destructive, in: Capsule())
             }
-            .buttonStyle(L01PressStyle())
+            .buttonStyle(L01RootMinePressStyle())
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -1391,7 +1391,7 @@ struct PrivacyNearbyPage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -1412,7 +1412,7 @@ struct PrivacyNearbyPage: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(L01PressStyle())
+        .buttonStyle(L01RootMinePressStyle())
     }
 
     private func explain(_ symbol: String, _ title: CheinCopy, _ lead: CheinCopy, _ bullets: [CheinCopy], _ foot: CheinCopy) -> some View {

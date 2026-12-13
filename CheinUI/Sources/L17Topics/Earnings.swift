@@ -263,9 +263,9 @@ struct L17WithdrawSheet: View {
                 CheinButton(L17Copy("完成", "Done").text(lang), kind: .secondary) { session.presented = nil }
             } else {
                 HStack(spacing: L17Metric.tight) {
-                    L17Text(L17Copy("¥", "¥"), style: .title, weight: .bold)
+                    L17Text(L17Copy("¥", "¥"), style: .title1, weight: .bold)
                     TextField(L17Copy("0.00", "0.00").text(lang), text: $amount)
-                        .font(.chein(.title, weight: .bold))
+                        .font(.chein(.title1, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityLabel(Text(L17Copy("提现金额", "Withdrawal amount").text(lang)))
                 }

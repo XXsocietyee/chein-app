@@ -278,7 +278,7 @@ struct TopicEditorScreen: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .padding(.horizontal, CheinSpace.side)
         .accessibilityLabel(c("打开主题详情", "Open theme details").text(lang))
     }
@@ -301,7 +301,7 @@ struct TopicEditorScreen: View {
                 .padding(18)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("切换创作模式", "Switch how this theme plays").text(lang))
             Button { live = "step3" } label: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -320,7 +320,7 @@ struct TopicEditorScreen: View {
                 .padding(18)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("编辑票务设置", "Edit ticketing").text(lang))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -355,7 +355,7 @@ struct TopicEditorScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("打开角色", "Open characters").text(lang))
             Toggle("", isOn: castOnBinding).labelsHidden().tint(CheinColor.success)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
@@ -390,7 +390,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.primaryFill, in: Capsule())
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
         }
         .frame(maxWidth: .infinity)
         .padding(CheinSpace.side)
@@ -415,7 +415,7 @@ struct TopicEditorScreen: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("编辑\(chTitle(chapter, index).zh)故事流", "Edit the story for \(chTitle(chapter, index).en)").text(lang))
             if form.playMode == 2 {
                 L18Label(
@@ -472,7 +472,7 @@ struct TopicEditorScreen: View {
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Circle())
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("第 \(nodeIndex + 1) 个节点", "Stop \(nodeIndex + 1)").text(lang))
             Button {
                 guard !holdAte else { return }
@@ -482,7 +482,7 @@ struct TopicEditorScreen: View {
                 CheinColor.secondaryFill.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("更换节点照片", "Change the stop photo").text(lang))
             Button {
                 guard !holdAte else { return }
@@ -496,7 +496,7 @@ struct TopicEditorScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("选择地点", "Choose a place").text(lang))
             Button {
                 guard !holdAte else { return }
@@ -505,7 +505,7 @@ struct TopicEditorScreen: View {
             } label: {
                 Image(systemName: "ellipsis").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("编辑节点 \(node.name)", "Edit stop \(Self.english[node.name] ?? node.name)").text(lang))
         }
         .foregroundStyle(CheinColor.textPrimary)
@@ -567,7 +567,7 @@ struct TopicEditorScreen: View {
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
                     }
-                    .buttonStyle(L18PressStyle())
+                    .buttonStyle(L18TopicEditorPressStyle())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 sectionHead(c("俱乐部承接", "Club hosting"), missing: 0, anchor: "")
@@ -612,7 +612,7 @@ struct TopicEditorScreen: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                 }
-                                .buttonStyle(L18PressStyle())
+                                .buttonStyle(L18TopicEditorPressStyle())
                             }
                             HStack {
                                 L18Label(copy: c("票价", "Price"), style: .footnote, color: CheinColor.textSecondary)
@@ -624,7 +624,7 @@ struct TopicEditorScreen: View {
                                             .frame(minHeight: CheinHit.minimum)
                                             .background(CheinColor.secondaryFill, in: Capsule())
                                     }
-                                    .buttonStyle(L18PressStyle())
+                                    .buttonStyle(L18TopicEditorPressStyle())
                                 } else {
                                     stepper(ticket.price, text: money(ticket.price), range: 0...9999) { next in
                                         form.tickets[index].price = next
@@ -664,7 +664,7 @@ struct TopicEditorScreen: View {
                     L18Label(copy: c("修改实名请联系客服", "Contact support to change your legal name"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -688,7 +688,7 @@ struct TopicEditorScreen: View {
                 L18Label(copy: c("为什么会这样", "Why this happened"), style: .footnote, weight: .semibold)
                     .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .padding(.horizontal, CheinSpace.side)
             if failWhy {
                 L18Label(copy: c("草稿已存本机，可稍后重试", "The draft is on this device. Try again later."), style: .footnote, color: CheinColor.textSecondary)
@@ -761,7 +761,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .padding(.horizontal, CheinSpace.side)
         } else if isLocked && (live == "normal" || live == "step3") {
             L18Banner(title: c("已过审开卖：日期、章节节点结构、票种与价格已锁定", "Approved and on sale: dates, chapter structure, ticket types, and prices are locked"), tone: .wait)
@@ -771,7 +771,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .padding(.horizontal, CheinSpace.side)
         } else if mode == .edit && (live == "normal" || live == "step3") {
             L18Banner(
@@ -852,7 +852,7 @@ struct TopicEditorScreen: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.cardGap)
@@ -910,7 +910,7 @@ struct TopicEditorScreen: View {
                     L18Label(copy: c("预览", "Preview"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CheinSpace.cardGap) {
@@ -933,7 +933,7 @@ struct TopicEditorScreen: View {
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c(chapter.cover == nil ? "添加封面" : "更换封面", chapter.cover == nil ? "Add a cover" : "Change the cover").text(lang))
             CheinField(c("章节名称", "Chapter name").text(lang), text: chapterTitleBinding(index))
             TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players read first").text(lang), text: chapterStoryBinding(index), axis: .vertical)
@@ -948,7 +948,7 @@ struct TopicEditorScreen: View {
                 L18Label(copy: c("在文末继续写", "Keep writing at the end"), style: .body, weight: .semibold)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L18Label(copy: c("章节结束", "Chapter ends"), style: .caption, color: CheinColor.textTertiary)
                 TextField(c("结语：本章完成时弹窗里的话", "Closing line: the words when the chapter ends").text(lang), text: chapterOutroBinding(index), axis: .vertical)
@@ -1007,7 +1007,7 @@ struct TopicEditorScreen: View {
                     Image(systemName: block.playing ? "pause.fill" : "play.fill")
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .accessibilityLabel(c(block.playing ? "暂停" : "预听音频", block.playing ? "Pause" : "Preview the audio").text(lang))
                 L18Label(copy: show(block.text.isEmpty ? "音频片段" : block.text), style: .footnote)
                 Spacer(minLength: CheinSpace.side)
@@ -1039,7 +1039,7 @@ struct TopicEditorScreen: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(c("编辑节点", "Edit the stop").text(lang))
         }
     }
@@ -1119,7 +1119,7 @@ struct TopicEditorScreen: View {
                             Button { sheet = .covers } label: {
                                 Image(systemName: "plus").frame(width: 72, height: 96).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                             }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .accessibilityLabel(c(form.coverV ? "更换竖版封面" : "上传竖版封面", form.coverV ? "Replace the portrait cover" : "Upload a portrait cover").text(lang))
                         }
                     }
@@ -1136,7 +1136,7 @@ struct TopicEditorScreen: View {
                                 } label: {
                                     Image(systemName: "plus").frame(width: 120, height: 72).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                                 }
-                                .buttonStyle(L18PressStyle())
+                                .buttonStyle(L18TopicEditorPressStyle())
                                 .accessibilityLabel(c(form.coversH == 0 ? "上传横版封面" : "继续上传横版封面", form.coversH == 0 ? "Upload a landscape cover" : "Upload another landscape cover").text(lang))
                             }
                         }
@@ -1180,7 +1180,7 @@ struct TopicEditorScreen: View {
                             .padding(.horizontal, CheinSpace.side)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(L18PressStyle())
+                    .buttonStyle(L18TopicEditorPressStyle())
                     .padding(.horizontal, CheinSpace.side)
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -1202,7 +1202,7 @@ struct TopicEditorScreen: View {
                         } label: {
                             CheinColor.secondaryFill.frame(height: 150).clipShape(CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .accessibilityLabel(c("选用这张封面", "Use this cover").text(lang))
                         .accessibilityIdentifier("cover-\(index)")
                     }
@@ -1300,7 +1300,7 @@ struct TopicEditorScreen: View {
                                 }
                                 .frame(minHeight: CheinSpace.rowHeight)
                             }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .accessibilityLabel(c("编辑\(role.name)，长按拖动，拖到底部删除", "Edit \(Self.english[role.name] ?? role.name). Long-press to move, drag to the bottom to delete").text(lang))
                             .scaleEffect(holdID == role.id ? 1.03 : 1)
                             .offset(y: holdID == role.id ? holdDY : 0)
@@ -1339,7 +1339,7 @@ struct TopicEditorScreen: View {
                             .background(Self.face[role.color % Self.face.count], in: Circle())
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(L18PressStyle())
+                    .buttonStyle(L18TopicEditorPressStyle())
                     .accessibilityLabel(c("上传头像", "Upload a portrait").text(lang))
                     labeled(c("名字", "Name")) { CheinField(c("苏禾", "Suhe").text(lang), text: roleNameBinding) }
                     labeled(c("一句话身份", "Who they are, in one line")) {
@@ -1350,10 +1350,10 @@ struct TopicEditorScreen: View {
                         HStack {
                             Button { report(c("正在试听：温柔女声", "Previewing: a soft voice")) } label: {
                                 L18Label(copy: c("试听", "Preview"), style: .footnote, weight: .semibold).frame(minHeight: CheinHit.minimum).padding(.horizontal, CheinSpace.side).background(CheinColor.secondaryFill, in: Capsule())
-                            }.buttonStyle(L18PressStyle())
+                            }.buttonStyle(L18TopicEditorPressStyle())
                             Button { report(c("录音中，点一下停止", "Recording. Tap again to stop.")) } label: {
                                 L18Label(copy: c("用自己的声音录", "Record your own voice"), style: .footnote, weight: .semibold).frame(minHeight: CheinHit.minimum).padding(.horizontal, CheinSpace.side).background(CheinColor.secondaryFill, in: Capsule())
-                            }.buttonStyle(L18PressStyle())
+                            }.buttonStyle(L18TopicEditorPressStyle())
                         }
                     }
                     labeled(c("颜色", "Color")) {
@@ -1365,7 +1365,7 @@ struct TopicEditorScreen: View {
                                     Circle().fill(Self.face[index]).frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                         .overlay { if role.color == index { Image(systemName: "checkmark").foregroundStyle(CheinColor.primaryText) } }
                                 }
-                                .buttonStyle(L18PressStyle())
+                                .buttonStyle(L18TopicEditorPressStyle())
                                 .accessibilityLabel(c("颜色 \(index + 1)", "Color \(index + 1)").text(lang))
                             }
                         }
@@ -1518,7 +1518,7 @@ struct TopicEditorScreen: View {
                             .padding(CheinSpace.side)
                             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .padding(.horizontal, CheinSpace.side)
                     }
                     labeled(c("照片", "Photos"), trailing: c("\(node.photos) / 9", "\(node.photos) / 9")) {
@@ -1531,7 +1531,7 @@ struct TopicEditorScreen: View {
                                     } label: {
                                         Image(systemName: "xmark").frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     }
-                                    .buttonStyle(L18PressStyle())
+                                    .buttonStyle(L18TopicEditorPressStyle())
                                     .accessibilityLabel(c("删除节点照片 \(index + 1)", "Delete node photo \(index + 1)").text(lang))
                                 }
                             }
@@ -1546,7 +1546,7 @@ struct TopicEditorScreen: View {
                             } label: {
                                 Image(systemName: "plus").frame(width: 72, height: 72).background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                             }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .accessibilityLabel(c("添加节点照片", "Add a stop photo").text(lang))
                         }
                     }
@@ -1601,7 +1601,7 @@ struct TopicEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
             }
             .padding(.horizontal, CheinSpace.side)
             ScrollView {
@@ -1633,7 +1633,7 @@ struct TopicEditorScreen: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .accessibilityLabel(c("选用\(game.title)", "Use \(Self.english[game.title] ?? game.title)").text(lang))
                     }
                 }
@@ -1666,7 +1666,7 @@ struct TopicEditorScreen: View {
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                             .padding(.horizontal, CheinSpace.side)
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                     }
                 }
             }
@@ -1693,7 +1693,7 @@ struct TopicEditorScreen: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                 }
-                                .buttonStyle(L18PressStyle())
+                                .buttonStyle(L18TopicEditorPressStyle())
                             }
                         }
                     }
@@ -1741,7 +1741,7 @@ struct TopicEditorScreen: View {
                             L18Label(copy: c("删除这个票种", "Delete this ticket type"), style: .body, weight: .semibold, color: CheinColor.destructive)
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
@@ -1775,13 +1775,13 @@ struct TopicEditorScreen: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     HStack {
                         Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left").frame(width: CheinHit.minimum, height: CheinHit.minimum) }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .accessibilityLabel(c("上个月", "Previous month").text(lang))
                         Spacer(minLength: CheinSpace.side)
                         L18Label(copy: c("\(dateEdit.year)年\(dateEdit.month)月", "\(Self.monthEn[dateEdit.month] ?? "") \(dateEdit.year)"), style: .body, weight: .semibold)
                         Spacer(minLength: CheinSpace.side)
                         Button { shiftMonth(1) } label: { Image(systemName: "chevron.right").frame(width: CheinHit.minimum, height: CheinHit.minimum) }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .accessibilityLabel(c("下个月", "Next month").text(lang))
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -1806,7 +1806,7 @@ struct TopicEditorScreen: View {
                                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                     .background(on ? CheinColor.primaryFill : Color.clear, in: Circle())
                             }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .disabled(disabled)
                         }
                     }
@@ -1823,7 +1823,7 @@ struct TopicEditorScreen: View {
                                                 .background(dateEdit.hour == hour ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                                                 .foregroundStyle(dateEdit.hour == hour ? CheinColor.primaryText : CheinColor.textPrimary)
                                         }
-                                        .buttonStyle(L18PressStyle())
+                                        .buttonStyle(L18TopicEditorPressStyle())
                                     }
                                 }
                             }
@@ -1836,7 +1836,7 @@ struct TopicEditorScreen: View {
                                             .background(dateEdit.minute == minute ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                                             .foregroundStyle(dateEdit.minute == minute ? CheinColor.primaryText : CheinColor.textPrimary)
                                     }
-                                    .buttonStyle(L18PressStyle())
+                                    .buttonStyle(L18TopicEditorPressStyle())
                                 }
                             }
                         }
@@ -1861,7 +1861,7 @@ struct TopicEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .opacity(issues.isEmpty ? 1 : 0.55)
                 .accessibilityLabel(c("预览主题，填完后可发布", "Preview. You can publish once it's filled in.").text(lang))
             }
@@ -1899,7 +1899,7 @@ struct TopicEditorScreen: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .padding(.horizontal, CheinSpace.side)
                             }
-                            .buttonStyle(L18PressStyle())
+                            .buttonStyle(L18TopicEditorPressStyle())
                             .accessibilityLabel(c("\(issue.label.zh)，去修改", "\(issue.label.en), edit").text(lang))
                         }
                     }
@@ -1952,7 +1952,7 @@ struct TopicEditorScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .buttonStyle(L18PressStyle())
+                    .buttonStyle(L18TopicEditorPressStyle())
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(c("画面风格，去修改", "Look, edit").text(lang))
                     if !form.chapters.isEmpty {
@@ -2022,7 +2022,7 @@ struct TopicEditorScreen: View {
                             .frame(height: 100)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                         }
-                        .buttonStyle(L18PressStyle())
+                        .buttonStyle(L18TopicEditorPressStyle())
                         .accessibilityLabel(c("图片 \(index + 1)", "Image \(index + 1)").text(lang))
                     }
                 }
@@ -2048,7 +2048,7 @@ struct TopicEditorScreen: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
             }
             .padding(.horizontal, CheinSpace.side)
             ScrollView {
@@ -2139,7 +2139,7 @@ struct TopicEditorScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
             }
             Button {
                 opened = CheinLink.to("club-create")
@@ -2149,7 +2149,7 @@ struct TopicEditorScreen: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     .padding(.horizontal, CheinSpace.side)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
         }
     }
 
@@ -2165,7 +2165,7 @@ struct TopicEditorScreen: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
             }
         }
     }
@@ -3041,7 +3041,7 @@ struct TopicEditorScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, CheinSpace.side)
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
     }
 
     private func sectionHead(_ title: CheinCopy, missing: Int, anchor: String, scroll: @escaping () -> Void = {}) -> some View {
@@ -3053,7 +3053,7 @@ struct TopicEditorScreen: View {
                     L18Label(copy: missCount(missing), style: .footnote, weight: .semibold, color: CheinColor.destructive)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .accessibilityLabel(c("还有 \(missing) 项未填，去填写", "\(missing) to fill in").text(lang))
                 .accessibilityIdentifier(anchor)
             }
@@ -3074,7 +3074,7 @@ struct TopicEditorScreen: View {
             .padding(.horizontal, CheinSpace.side)
             .contentShape(Rectangle())
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
     }
 
     private func header(_ title: CheinCopy, complete: Bool, missing: CheinCopy, confirm: Bool = true, close: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
@@ -3130,7 +3130,7 @@ struct TopicEditorScreen: View {
                         .padding(.horizontal, 6)
                         .background(selected == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
                 }
-                .buttonStyle(L18PressStyle())
+                .buttonStyle(L18TopicEditorPressStyle())
                 .accessibilityLabel((label?(items[index]) ?? items[index]).text(lang))
             }
         }
@@ -3144,13 +3144,13 @@ struct TopicEditorScreen: View {
             Button { set(max(range.lowerBound, value - step)) } label: {
                 Image(systemName: "minus").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(Text(lang == .en ? "Decrease" : "减少"))
             L18Label(copy: text, style: .body, weight: .semibold, align: .center).frame(minWidth: 58)
             Button { set(min(range.upperBound, value + step)) } label: {
                 Image(systemName: "plus").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
             .accessibilityLabel(Text(lang == .en ? "Increase" : "增加"))
         }
         .foregroundStyle(CheinColor.textPrimary)
@@ -3172,7 +3172,7 @@ struct TopicEditorScreen: View {
             .frame(minHeight: CheinSpace.rowHeight)
             .background(modePick == value ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -3190,7 +3190,7 @@ struct TopicEditorScreen: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
     }
 
     private func storyAdd(_ title: CheinCopy, _ icon: String, action: @escaping () -> Void) -> some View {
@@ -3201,7 +3201,7 @@ struct TopicEditorScreen: View {
             }
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
         .accessibilityLabel(c("添加\(title.zh)", "Add \(title.en)").text(lang))
     }
 
@@ -3211,7 +3211,7 @@ struct TopicEditorScreen: View {
             Button(action: delete) {
                 Image(systemName: "xmark").frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
-            .buttonStyle(L18PressStyle())
+            .buttonStyle(L18TopicEditorPressStyle())
         }
     }
 
@@ -3222,7 +3222,7 @@ struct TopicEditorScreen: View {
                 .frame(minHeight: CheinHit.minimum)
                 .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(L18PressStyle())
+        .buttonStyle(L18TopicEditorPressStyle())
     }
 
     private func result(tone: L18Banner.Tone, title: CheinCopy, message: CheinCopy, why: CheinCopy? = nil, buttons: AnyView) -> some View {
@@ -3551,7 +3551,7 @@ extension TopicEditorScreen {
     ]
 }
 
-struct L18PressStyle: ButtonStyle {
+struct L18TopicEditorPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.98 : 1)

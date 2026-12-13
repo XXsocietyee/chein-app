@@ -427,7 +427,7 @@ struct L17TopicDetail: View {
                         L17Icon(name: "star.fill", color: CheinColor.warning)
                         L17Text(L17Copy("通关可得", "Earn on finish"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
                     }
-                    .frame(width: L17Metric.hero / 2, minHeight: CheinSpace.rowHeight)
+                    .frame(minWidth: L17Metric.hero / 2, maxWidth: L17Metric.hero / 2, minHeight: CheinSpace.rowHeight)
                 }
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("通关勋章", "Finish badge").text(lang)))
@@ -906,7 +906,7 @@ struct L17TopicDetail: View {
                 L17Text(person.name, style: .caption, weight: .semibold, alignment: .center)
                 L17Text(caption, style: .caption, color: CheinColor.textTertiary, alignment: .center)
             }
-            .frame(width: 84, minHeight: CheinHit.minimum)
+            .frame(minWidth: 84, maxWidth: 84, minHeight: CheinHit.minimum)
         }
         .buttonStyle(L17PressStyle())
         .accessibilityLabel(Text(L17Copy("\(person.name.zh)，查看人物卡", "\(person.name.en), view character card").text(lang)))

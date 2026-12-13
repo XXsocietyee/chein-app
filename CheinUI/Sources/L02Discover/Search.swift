@@ -113,7 +113,7 @@ struct L02Search: View {
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Capsule())
             }
-            .buttonStyle(L02PressStyle())
+            .buttonStyle(L02SearchPressStyle())
             .l02Glass()
             .accessibilityLabel(Text(L02Copy.filter.l02(lang)))
         }
@@ -155,7 +155,7 @@ struct L02Search: View {
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
                         .background(pickedCat == cat.0.zh ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                     }
-                    .buttonStyle(L02PressStyle())
+                    .buttonStyle(L02SearchPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "搜索类别\(cat.0.zh)", en: "Search categories \(cat.0.zh == "城市探索" ? "City exploration" : cat.0.l02(.en))").l02(lang)))
                 }
             }
@@ -182,7 +182,7 @@ struct L02Search: View {
     }
 
     private func chipWrap(_ items: [CheinCopy], go: @escaping (CheinCopy) -> Void) -> some View {
-        L02Flow(spacing: CheinSpace.cardGap) {
+        L02SearchFlow(spacing: CheinSpace.cardGap) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 L02ChipButton(title: item.l02(lang), isOn: false) { go(item) }
                     .accessibilityLabel(Text(CheinCopy(zh: "搜索\(item.zh)", en: "Search \(item.en)").l02(lang)))
@@ -420,12 +420,12 @@ struct L02SearchResults: View {
         switch item.type {
         case "topic":
             Button { openResult(item) } label: { topicCard(item) }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看主题：\(item.title.zh)", en: "View theme: \(item.title.en)").l02(lang)))
         case "template":
             Button { openResult(item) } label: { templateCard(item) }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(Text(CheinCopy(zh: "查看玩法模板：\(item.title.zh)", en: "View template: \(item.title.en)").l02(lang)))
         case "club":
@@ -438,7 +438,7 @@ struct L02SearchResults: View {
         case "merchant":
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Button { openResult(item) } label: { rowBody(item, openNote: CheinCopy(zh: "商家 · 营业中", en: "Merchant · Open")) }
-                    .buttonStyle(L02PressStyle())
+                    .buttonStyle(L02SearchPressStyle())
                 CheinButton(CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), kind: .secondary) {
                     session.open(CheinLink.to("poi-detail"))
                 }
@@ -450,7 +450,7 @@ struct L02SearchResults: View {
             .accessibilityLabel(Text(CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)").l02(lang)))
         default:
             Button { openResult(item) } label: { rowBody(item, openNote: item.label) }
-                .buttonStyle(L02PressStyle())
+                .buttonStyle(L02SearchPressStyle())
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
@@ -606,7 +606,7 @@ struct L02SearchResults: View {
     @ViewBuilder
     private func tagRow(_ tags: [CheinCopy]) -> some View {
         if !tags.isEmpty {
-            L02Flow(spacing: CheinSpace.cardGap) {
+            L02SearchFlow(spacing: CheinSpace.cardGap) {
                 ForEach(tags, id: \.zh) { tag in
                     Text(tag.l02(lang))
                         .font(.chein(.caption))
@@ -717,7 +717,7 @@ struct L02FilterSheet: View {
                         Button { showCategories = true } label: {
                             optionRow(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : draft.category, on: !draft.category.isEmpty)
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         CheinField(CheinCopy(zh: "探索标签", en: "Exploration tags").l02(lang), text: $draft.tag)
                         CheinField(CheinCopy(zh: "城市角色", en: "City characters").l02(lang), text: $draft.role)
                     }
@@ -784,7 +784,7 @@ struct L02FilterSheet: View {
                     Button { draft.recent.toggle() } label: {
                         optionRow(L02Copy.recent.l02(lang), on: draft.recent)
                     }
-                    .buttonStyle(L02PressStyle())
+                    .buttonStyle(L02SearchPressStyle())
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinButton(L02Copy.reset.l02(lang), kind: .secondary) {
                             draft = L02Filter()
@@ -862,7 +862,7 @@ struct L02FilterSheet: View {
         } label: {
             optionRow(title, on: draft.date == value)
         }
-        .buttonStyle(L02PressStyle())
+        .buttonStyle(L02SearchPressStyle())
     }
 
     private func optionRow(_ title: String, on: Bool) -> some View {
@@ -895,7 +895,7 @@ struct L02FilterSheet: View {
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
         }
-        .buttonStyle(L02PressStyle())
+        .buttonStyle(L02SearchPressStyle())
     }
 
     private func commitDate() {
@@ -942,7 +942,7 @@ struct L02FilterSheet: View {
                 Image(systemName: "chevron.up")
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L02PressStyle())
+            .buttonStyle(L02SearchPressStyle())
             .foregroundStyle(CheinColor.textPrimary)
             Text("\(value)")
                 .font(.chein(.title3, weight: .semibold))
@@ -952,14 +952,14 @@ struct L02FilterSheet: View {
                 Image(systemName: "chevron.down")
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L02PressStyle())
+            .buttonStyle(L02SearchPressStyle())
             .foregroundStyle(CheinColor.textPrimary)
         }
         .frame(maxWidth: .infinity)
     }
 }
 
-struct L02Flow: Layout {
+struct L02SearchFlow: Layout {
     var spacing: CGFloat = 8
 
     #if os(Linux)
@@ -1098,7 +1098,7 @@ extension CheinCopy {
     }
 }
 
-struct L02PressStyle: ButtonStyle {
+struct L02SearchPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)

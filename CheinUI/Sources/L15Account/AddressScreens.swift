@@ -818,7 +818,7 @@ struct LaneSheetTitle: View {
             }
             .buttonStyle(LanePressStyle())
             Text(hub.text(title))
-                .font(.chein(.headline))
+                .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -926,7 +926,7 @@ private struct LaneDialogPanel: View {
     var body: some View {
         VStack(spacing: CheinSpace.side) {
             Text(hub.text(title))
-                .font(.chein(.headline))
+                .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

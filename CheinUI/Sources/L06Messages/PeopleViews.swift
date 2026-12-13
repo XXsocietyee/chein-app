@@ -49,7 +49,7 @@ struct IMNewView: View {
                                     .padding(.horizontal, CheinSpace.side)
                                     .frame(minHeight: CheinSpace.rowHeight)
                                 }
-                                .buttonStyle(L06PressStyle())
+                                .buttonStyle(L06ChannelViewsPressStyle())
                                 .accessibilityLabel(Text(CheinCopy(zh: "给 \(person.1.zh) 发消息", en: "Message \(person.1.en)").text(lang)))
                             }
                         }
@@ -173,7 +173,7 @@ struct FriendProfileView: View {
                     .frame(width: CheinRadius.m, height: CheinRadius.m)
                 }
             }
-            .buttonStyle(L06PressStyle())
+            .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "查看头像", en: "View avatar").text(lang)))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L06Label(profileName(person), style: .title3, weight: .bold)
@@ -210,7 +210,7 @@ struct FriendProfileView: View {
                 L06Label(CheinCopy(zh: "解除", en: "Remove"), style: .footnote, weight: .semibold)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
-            .buttonStyle(L06PressStyle())
+            .buttonStyle(L06ChannelViewsPressStyle())
         }
         .padding(.horizontal, CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -227,7 +227,7 @@ struct FriendProfileView: View {
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
             }
-            .buttonStyle(L06PressStyle())
+            .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -255,7 +255,7 @@ struct FriendProfileView: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
     }
 
     private func stat(_ title: CheinCopy, _ value: Int, action: @escaping () -> Void) -> some View {
@@ -266,7 +266,7 @@ struct FriendProfileView: View {
             }
             .frame(minHeight: CheinHit.minimum, alignment: .leading)
         }
-        .buttonStyle(L06PressStyle())
+        .buttonStyle(L06ChannelViewsPressStyle())
     }
 
     @ViewBuilder
@@ -293,7 +293,7 @@ struct FriendProfileView: View {
                     .padding(CheinSpace.side)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(L06PressStyle())
+                .buttonStyle(L06ChannelViewsPressStyle())
                 .padding(.horizontal, CheinSpace.side)
             }
         }
@@ -419,7 +419,7 @@ struct FriendProfileView: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "\(badge.0.zh) · 已获得，查看徽章", en: "\(badge.0.en), earned. View badge").text(lang)))
                     }
                 }
@@ -524,7 +524,7 @@ struct BlockedUsersView: View {
                                         .frame(minHeight: CheinHit.minimum)
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                 }
-                                .buttonStyle(L06PressStyle())
+                                .buttonStyle(L06ChannelViewsPressStyle())
                             }
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
@@ -596,7 +596,7 @@ struct SocialPrivacyView: View {
                             .frame(minHeight: CheinSpace.rowHeight)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(L06PressStyle())
+                        .buttonStyle(L06ChannelViewsPressStyle())
                         .accessibilityAddTraits(dm == index ? .isSelected : [])
                     }
                 }

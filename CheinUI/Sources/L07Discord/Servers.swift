@@ -298,7 +298,7 @@ struct DiscordSetupSheet: View {
     }
 
     var body: some View {
-        DiscordFingerSheet(presented: presented, startsFull: false, onClose: close) {
+        ChannelsDiscordFingerSheet(presented: presented, startsFull: false, onClose: close) {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     HStack {
@@ -400,19 +400,21 @@ struct DiscordSetupSheet: View {
                 .stroke(CheinColor.success, style: StrokeStyle(lineWidth: CheinRadius.xs / 2, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if finished {
-                Circle().fill(CheinColor.success)
-                Image(systemName: "checkmark")
-                    .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
-            }
-            .scaleEffect(ringSealed ? 1 : 0.6)
-            .onAppear {
-                guard finished else { return }
-                withAnimation(CheinMotion.pop) { ringSealed = true }
-            }
-            .onChange(of: finished) { value in
-                guard value else { return }
-                withAnimation(CheinMotion.pop) { ringSealed = true }
+                ZStack {
+                    Circle().fill(CheinColor.success)
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                }
+                .scaleEffect(ringSealed ? 1 : 0.6)
+                .onAppear {
+                    guard finished else { return }
+                    withAnimation(CheinMotion.pop) { ringSealed = true }
+                }
+                .onChange(of: finished) { value in
+                    guard value else { return }
+                    withAnimation(CheinMotion.pop) { ringSealed = true }
+                }
             }
         }
         .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)

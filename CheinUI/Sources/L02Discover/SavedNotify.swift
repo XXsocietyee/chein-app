@@ -52,7 +52,7 @@ struct L02MyLikes: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         .padding(.horizontal, CheinSpace.side)
                         .accessibilityLabel(Text(CheinCopy(zh: "查看推荐说明", en: "View recommendation info").l02(lang)))
                     }
@@ -201,7 +201,7 @@ struct L02MyLikes: View {
                             }
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "点赞", en: "Like").l02(lang)))
                         Button { session.open(CheinLink.to("square")) } label: {
                             HStack(spacing: CheinSpace.cardGap / 2) {
@@ -212,7 +212,7 @@ struct L02MyLikes: View {
                             .foregroundStyle(CheinColor.textSecondary)
                             .frame(minHeight: CheinHit.minimum)
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").l02(lang)))
                         Spacer(minLength: CheinSpace.side)
                         L02IconButton(system: "square.and.arrow.up", label: L02Copy.share) { share = post.id }
@@ -253,7 +253,7 @@ struct L02MyLikes: View {
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                 .background(.ultraThinMaterial, in: Circle())
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: "取消收藏", en: "Remove from favorites").l02(lang)))
                     }
                     .padding(CheinSpace.side)
@@ -685,7 +685,7 @@ struct L02NotifySettings: View {
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
                         }
-                        .buttonStyle(L02PressStyle())
+                        .buttonStyle(L02SearchPressStyle())
                         .disabled(denied)
                         .opacity(denied ? 0.45 : 1)
                     }
