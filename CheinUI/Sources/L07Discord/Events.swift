@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 
 struct DiscordEventsPage: View {
@@ -180,7 +181,7 @@ struct DiscordEventPage: View {
                     }
                 }
             ZStack {
-                discordTint(event.tint)
+                CheinPicture(event.cover)
                 LinearGradient(
                     colors: [CheinColor.ground.opacity(0.1), CheinColor.ground.opacity(0.95)],
                     startPoint: .top,
@@ -189,6 +190,7 @@ struct DiscordEventPage: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: DiscordMeasure.heroBleed)
+            .clipped()
 
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 statusChip(past: past, live: event.live)
@@ -244,8 +246,10 @@ struct DiscordEventPage: View {
             DiscordEventHeading(copy: DiscordData.interestLine(count: count))
             HStack(spacing: CheinSpace.side) {
                 HStack(spacing: -CheinRadius.xs) {
-                    ForEach(DiscordData.people.prefix(4)) { person in
-                        DiscordAvatar(letter: person.letter, tint: person.tint, size: DiscordMeasure.avatar)
+                    ForEach(DiscordFaces.all, id: \.self) { face in
+                        CheinPicture(face)
+                            .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                            .clipShape(Circle())
                             .overlay(Circle().strokeBorder(CheinColor.surface, lineWidth: 2))
                     }
                 }
@@ -440,7 +444,8 @@ struct DiscordInviteCard: View {
                         DiscordText(
                             copy: DiscordData.inviteLine(title: event.title),
                             style: .caption,
-                            color: CheinColor.textTertiary
+                            color: CheinColor.textTertiary,
+                            lines: 1
                         )
                     }
                     Spacer(minLength: CheinRadius.s)
@@ -529,11 +534,9 @@ struct DiscordInviteCard: View {
     private var map: some View {
         GeometryReader { geo in
             ZStack {
-                LinearGradient(
-                    colors: [CheinColor.accent.opacity(0.45), discordTint(1).opacity(0.55), CheinColor.ground],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                CheinPicture("gameplay/map-9914601-dark.jpg")
+                    .saturation(1.2)
+                CheinColor.accent.opacity(0.18)
                 Circle()
                     .fill(CheinColor.accent.opacity(0.25))
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
@@ -569,9 +572,9 @@ struct DiscordInviteCard: View {
             people.first { $0.id == id } ?? people[0]
         }
         return [
-            DiscordInvitePin(id: "you", eta: CheinCopy(zh: "7 分钟", en: "7 min"), person: person("you"), x: 0.22, y: 0.30),
-            DiscordInvitePin(id: "lin", eta: CheinCopy(zh: "3 分钟", en: "3 min"), person: person("lin"), x: 0.58, y: 0.18),
-            DiscordInvitePin(id: "me", eta: CheinCopy(zh: "15 分钟", en: "15 min"), person: person("me"), x: 0.80, y: 0.54)
+            DiscordInvitePin(id: "you", eta: CheinCopy(zh: "7 分钟", en: "7 min"), person: person("you"), picture: "member/memoji-1.webp", x: 0.22, y: 0.30),
+            DiscordInvitePin(id: "lin", eta: CheinCopy(zh: "3 分钟", en: "3 min"), person: person("lin"), picture: "member/memoji-2.webp", x: 0.58, y: 0.18),
+            DiscordInvitePin(id: "me", eta: CheinCopy(zh: "15 分钟", en: "15 min"), person: person("me"), picture: "avatar.jpg", x: 0.80, y: 0.54)
         ]
     }
 
@@ -596,6 +599,7 @@ private struct DiscordInvitePin: Identifiable {
     let id: String
     let eta: CheinCopy
     let person: DiscordPerson
+    let picture: String
     let x: CGFloat
     let y: CGFloat
 }
@@ -606,7 +610,8 @@ private struct DiscordPopPin: View {
 
     var body: some View {
         VStack(spacing: -CheinRadius.xs) {
-            DiscordAvatar(letter: pin.person.letter, tint: pin.person.tint)
+            DiscordAvatar(letter: pin.person.letter, tint: pin.person.tint, picture: pin.picture)
+                .background(CheinColor.textPrimary, in: Circle())
                 .overlay(Circle().strokeBorder(CheinColor.textPrimary, lineWidth: 2))
             DiscordText(copy: pin.eta, style: .caption, weight: .bold, color: CheinColor.textPrimary)
                 .padding(.horizontal, CheinRadius.xs)
@@ -636,7 +641,7 @@ struct DiscordEventCard: View {
             } label: {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     ZStack(alignment: .topLeading) {
-                        LinearGradient(colors: [discordTint(event.tint), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                        CheinPicture(event.cover)
                         HStack(alignment: .top) {
                             HStack(spacing: CheinRadius.xs) {
                                 Image(systemName: "calendar")
@@ -662,6 +667,7 @@ struct DiscordEventCard: View {
                     }
                     .frame(height: DiscordMeasure.cover)
                     .frame(maxWidth: .infinity)
+                    .clipped()
 
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
                         DiscordText(copy: event.title, style: .body, weight: .bold)
@@ -671,7 +677,7 @@ struct DiscordEventCard: View {
                                 .foregroundStyle(CheinColor.textTertiary)
                             DiscordText(copy: event.place, style: .caption, color: CheinColor.textTertiary)
                         }
-                        DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary)
+                        DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary, lines: 2)
                         if event.series.count > 1 {
                             seriesRow
                         }
@@ -685,8 +691,10 @@ struct DiscordEventCard: View {
 
             HStack(alignment: .center, spacing: CheinRadius.xs) {
                 HStack(spacing: -CheinRadius.xs) {
-                    ForEach(DiscordData.people.prefix(3)) { person in
-                        DiscordAvatar(letter: person.letter, tint: person.tint, size: CheinSpace.side + CheinRadius.xs)
+                    ForEach(DiscordFaces.all.prefix(3), id: \.self) { face in
+                        CheinPicture(face)
+                            .frame(width: CheinSpace.side + CheinRadius.xs, height: CheinSpace.side + CheinRadius.xs)
+                            .clipShape(Circle())
                             .overlay(Circle().strokeBorder(CheinColor.surface))
                     }
                 }

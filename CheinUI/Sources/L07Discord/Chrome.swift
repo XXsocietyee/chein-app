@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 enum DiscordMeasure {
     static var cover: CGFloat { CheinSpace.rowHeight + CheinSpace.rowHeight }
@@ -1064,14 +1065,27 @@ struct DiscordAvatar: View {
     let letter: String
     let tint: Int
     var size: CGFloat = DiscordMeasure.avatarSmall
+    /// A prototype picture (`assets/…`). People without one keep the lettered colour disc, as `CH.avatarHtml` does.
+    var picture: String? = nil
 
     var body: some View {
-        Text(letter)
-            .font(.chein(.footnote, weight: .bold))
-            .foregroundStyle(discordInk(on: tint))
-            .frame(width: size, height: size)
-            .background(discordTint(tint), in: Circle())
+        if let picture {
+            CheinPicture(picture)
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+        } else {
+            Text(letter)
+                .font(.chein(.footnote, weight: .bold))
+                .foregroundStyle(discordInk(on: tint))
+                .frame(width: size, height: size)
+                .background(discordTint(tint), in: Circle())
+        }
     }
+}
+
+/// The prototype's `FACES` strip: three memoji and the player's own photo, used on event cards and the event page.
+enum DiscordFaces {
+    static let all: [String] = ["member/memoji-1.webp", "member/memoji-2.webp", "member/memoji-3.webp", "avatar.jpg"]
 }
 
 struct DiscordStatusChip: View {
