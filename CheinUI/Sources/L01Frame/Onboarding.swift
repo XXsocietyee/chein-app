@@ -504,7 +504,8 @@ struct OnbHeroPage: View {
                     .l01OnbRise(2)
                     .padding(.bottom, 12)
                 L01Text(CheinCopy(zh: "出门走走，雾就散了。走到哪里，就在哪里盖下一枚印。", en: "Go for a walk and the fog lifts. Wherever you go, you leave a stamp."))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
+                    .lineSpacing(4) // `.onb-sub`: 15 px / 1.5
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l01OnbRise(3)
                     .padding(.bottom, 28)
@@ -534,9 +535,10 @@ struct OnbHeroPage: View {
 
     private var brand: some View {
         HStack(alignment: .lastTextBaseline, spacing: 10) {
-            Image(systemName: "seal.fill")
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.sealInk)
+            // `I('logo', 30)`: the 城瘾 hexagon mark, white, same as the home header.
+            L01HomeLogo()
+                .fill(CheinColor.textPrimary, style: FillStyle(eoFill: true))
+                .frame(width: 30, height: 30)
                 .alignmentGuide(.lastTextBaseline) { d in d[.bottom] - 4 }
             Text("城瘾")
                 .font(.chein(.title2, weight: .heavy))
@@ -582,7 +584,6 @@ struct OnbHeroPage: View {
         .buttonStyle(L01OnbPillStyle())
         .padding(.trailing, CheinSpace.side)
         .padding(.top, 4)
-        .l01OnbRise(0)
     }
 }
 
@@ -758,7 +759,8 @@ struct OnbLocationPage: View {
                 .padding(.bottom, 10)
                 .l01OnbRise(0)
             L01Text(sub)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(4) // `.onb-sub`: 15 px / 1.5
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                 .padding(.bottom, 18)
                 .l01OnbRise(1)
@@ -1271,7 +1273,8 @@ struct OnbStampPage: View {
                         .padding(.bottom, 10)
                         .l01OnbRise(1)
                     L01Text(sub)
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
+                        .lineSpacing(4) // `.onb-sub`: 15 px / 1.5
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                         .l01OnbRise(2)
                 }
@@ -1469,7 +1472,8 @@ struct OnbStampPage: View {
                     zh: "\(d.name.zh)的雾散开了一小块。出门走几步，整条街都会亮起来。",
                     en: "A little of \(d.name.en)'s fog has lifted. Walk a few blocks and whole streets will light up."
                 ))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(4) // `.onb-sub`: 15 px / 1.5
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                 .padding(.bottom, 22)
                 .l01OnbRise(2)
