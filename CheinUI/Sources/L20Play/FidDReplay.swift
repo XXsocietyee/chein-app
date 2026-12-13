@@ -293,7 +293,7 @@ struct FidDReplay: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    Text(verbatim: "城瘾 · CITY SEAL")
+                    Text(L20Copy.s("城瘾 · CITY SEAL").text(lang))
                         .font(.chein(.caption, weight: .bold))
                         .tracking(lang == .en ? 0.7 : 2.2)
                         .foregroundStyle(ink.opacity(0.5))

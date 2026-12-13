@@ -72,7 +72,7 @@ struct FidDLiveDot: View {
         let dot = CheinRadius.xs + CheinRadius.xs / 4
         TimelineView(.animation(minimumInterval: nil, paused: paused || reduce)) { context in
             let phase = (paused || reduce) ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2) / 2
-            let wave = sin(phase * .pi)
+            let wave = CGFloat(sin(phase * Double.pi))
             Circle()
                 .fill(tint)
                 .frame(width: dot, height: dot)
