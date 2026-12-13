@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
@@ -303,7 +304,7 @@ final class L19Session: ObservableObject {
         seal = nil
         shutSheets()
         guard let last = stack.popLast() else {
-            if !quietly { report(L19Copy.leftHere) }
+            if !CheinRoute.exitRoute(), !quietly { report(L19Copy.leftHere) }
             return
         }
         pageID = last.pageID

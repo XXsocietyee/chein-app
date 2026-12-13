@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -68,7 +69,7 @@ final class L02Session: ObservableObject {
     }
 
     func pop(animated: Bool = true) {
-        guard stack.count > 1 else { return }
+        guard stack.count > 1 else { CheinRoute.exitRoute(); return }
         if animated {
             withAnimation(CheinMotion.push) { stack.removeLast() }
         } else {

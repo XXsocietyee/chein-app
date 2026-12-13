@@ -163,7 +163,7 @@ final class L06Session: ObservableObject {
     }
 
     func back() {
-        guard stack.count > 1 else { return }
+        guard stack.count > 1 else { CheinRoute.exitRoute(); return }
         draggingEdge = false
         withAnimation(CheinMotion.swipeBackFinish) {
             edge = 0

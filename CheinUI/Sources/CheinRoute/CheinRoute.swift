@@ -10,6 +10,18 @@ public enum CheinRoute {
     /// True when some lane owns `id` (set by the app together with `resolver`).
     nonisolated(unsafe) public static var owns: ((String) -> Bool)?
 
+    /// Set by the frame while it has pushed pages: pops the outer page. A lane whose own stack is
+    /// already at its root calls `exitRoute()` from its back action, so the back button on a page
+    /// opened from another lane returns to that lane instead of doing nothing.
+    nonisolated(unsafe) public static var exit: (() -> Void)?
+    nonisolated public static var hasExit: Bool { exit != nil }
+    @discardableResult
+    nonisolated public static func exitRoute() -> Bool {
+        guard let exit else { return false }
+        DispatchQueue.main.async { exit() }
+        return true
+    }
+
     nonisolated public static func canOpen(_ id: String) -> Bool { owns?(id) ?? false }
 
     public static func view(_ id: String, state: String = "normal", params: [String: String] = [:]) -> AnyView? {

@@ -326,7 +326,7 @@ final class L14Session: ObservableObject {
     }
 
     func back(animation: Animation? = CheinMotion.push) {
-        guard routes.count > 1 else { return }
+        guard routes.count > 1 else { CheinRoute.exitRoute(); return }
         pushing = false
         let apply = {
             self.sheet = nil

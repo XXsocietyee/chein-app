@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 import CheinAssets
@@ -320,7 +321,7 @@ struct ClubDetailPage: View {
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
         .overlay(alignment: .topLeading) {
-            if !isRoot { CheinBackButton { session.back() } }
+            if !isRoot || CheinRoute.hasExit { CheinBackButton { session.back() } }
         }
     }
 
@@ -336,7 +337,7 @@ struct ClubDetailPage: View {
                 .clipped()
                 .accessibilityElement()
                 .accessibilityLabel(Text(CheinCopy(zh: "俱乐部封面（已解散）", en: "Club cover (disbanded)").text(lang)))
-                if !isRoot { CheinBackButton { session.back() } }
+                if !isRoot || CheinRoute.hasExit { CheinBackButton { session.back() } }
             }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L08StateBox(
@@ -482,8 +483,10 @@ struct ClubDetailPage: View {
                         )
                     }
                 )
-                if !isRoot {
+                if !isRoot || CheinRoute.hasExit {
+                    // Over the cover photo: glass circle (owner rule — glass only over imagery).
                     CheinBackButton { session.back() }
+                        .background(.ultraThinMaterial, in: Circle())
                         .padding(.leading, CheinSpace.side)
                 }
             }

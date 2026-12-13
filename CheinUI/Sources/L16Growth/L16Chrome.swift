@@ -1331,7 +1331,9 @@ public struct L16Screen: View {
         }
         .onChange(of: bus.popToken) { _, _ in
             guard stack.count > 1 else {
-                bus.say(CheinCopy(zh: "已返回", en: "Went back"), lang: lang)
+                if !CheinRoute.exitRoute() {
+                    bus.say(CheinCopy(zh: "已返回", en: "Went back"), lang: lang)
+                }
                 return
             }
             finishPop(animation: CheinMotion.push)

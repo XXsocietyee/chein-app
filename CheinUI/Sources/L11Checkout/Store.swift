@@ -1,3 +1,4 @@
+import CheinRoute
 import Observation
 import SwiftUI
 import CheinDesign
@@ -308,6 +309,8 @@ final class L11Store {
     func pop() {
         if path.isEmpty == false {
             path.removeLast()
+        } else {
+            CheinRoute.exitRoute()
         }
         pulse(.selection)
     }

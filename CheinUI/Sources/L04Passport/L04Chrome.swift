@@ -89,6 +89,8 @@ final class L04Session: ObservableObject {
     func pop() {
         if path.isEmpty == false {
             withAnimation(CheinMotion.push) { path.removeLast() }
+        } else {
+            CheinRoute.exitRoute()
         }
     }
 

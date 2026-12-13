@@ -101,7 +101,9 @@ struct L01Undo: Identifiable {
 
 final class L01Session: ObservableObject {
     @Published var rootID = "home"
-    @Published var stack: [String] = []
+    @Published var stack: [String] = [] {
+        didSet { CheinRoute.exit = stack.isEmpty ? nil : { [weak self] in self?.back() } }
+    }
     /// `data-params` of the last push of each page (e.g. `topic-detail` → `["id": "t1"]`), handed to the owning lane.
     @Published var params: [String: [String: String]] = [:]
     @Published var states: [String: String] = [:]

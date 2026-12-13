@@ -174,7 +174,7 @@ final class L03Chrome: ObservableObject {
     }
 
     func pop() {
-        guard !path.isEmpty else { return }
+        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
         popping = true
         if hops.count == path.count { hops.removeLast() }
         path.removeLast()

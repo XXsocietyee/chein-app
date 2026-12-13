@@ -47,7 +47,7 @@ final class L08Session: ObservableObject {
         if fromForm {
             toast = nil
         }
-        guard !path.isEmpty else { return }
+        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
         path.removeLast()
     }
 
@@ -125,9 +125,9 @@ struct L08Scaffold<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if showsTitle || forceBack || !isRoot {
+                if showsTitle || forceBack || !isRoot || CheinRoute.hasExit {
                     HStack(alignment: .center, spacing: CheinSpace.side) {
-                        if forceBack || !isRoot {
+                        if forceBack || !isRoot || CheinRoute.hasExit {
                             CheinBackButton {
                                 session.back(fromForm: formLeave)
                             }

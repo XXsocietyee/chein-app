@@ -110,14 +110,9 @@ struct L01ShellBody: View {
                     .offset(x: backX)
                     .transition(session.cardOrigin ? .scale : .move(edge: .trailing))
             }
-            .overlay(alignment: .leading) {
-                if !session.stack.isEmpty {
-                    Color.clear
-                        .frame(width: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        .gesture(edgeSwipe(width: geo.size.width))
-                }
-            }
+            // Edge swipe-back runs alongside the page's own controls. The old 44 pt hit strip over
+            // the leading edge swallowed every tap on the back buttons that sit there.
+            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: session.stack.isEmpty ? .subviews : .all)
         }
     }
 
@@ -129,11 +124,16 @@ struct L01ShellBody: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinSpace.side)
             .onChanged { value in
+                // Only drags that start at the screen edge, and only over a pushed page.
+                guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
                 let raw = value.translation.width
                 backX = raw < 0 ? raw / 3 : raw
             }
-            .onEnded { _ in
-                if backX > width * 0.5 {
+            .onEnded { value in
+                guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
+                // Finish or cancel by projected position (position + velocity × 0.2 s), per the motion rules.
+                let projected = backX + value.velocity.width * 0.2
+                if projected > width * 0.5 {
                     withAnimation(CheinMotion.swipeBackFinish) { backX = width }
                     DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
                         session.back()

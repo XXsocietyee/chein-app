@@ -104,9 +104,11 @@ struct L17PageFrame: View {
 /// Back chevron that pops the page it sits on (wave 1 left these as no-ops).
 struct L17BackButton: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
 
     var body: some View {
-        CheinBackButton { dismiss() }
+        // At the lane's root (opened from another lane) there is nothing to dismiss: go back there.
+        CheinBackButton { if isPresented { dismiss() } else { CheinRoute.exitRoute() } }
     }
 }
 

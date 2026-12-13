@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinAssets
 import CheinDesign
@@ -883,7 +884,7 @@ final class DiscordSession: ObservableObject {
     }
 
     func pop() {
-        guard !path.isEmpty else { return }
+        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
         path.removeLast()
     }
 

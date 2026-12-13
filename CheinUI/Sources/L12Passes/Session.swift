@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -28,7 +29,7 @@ final class L12Session: ObservableObject {
     }
 
     func back() {
-        guard !path.isEmpty else { return }
+        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
         path.removeLast()
         if let id = path.last?.pageID {
             lastLink = CheinLink.to(id)

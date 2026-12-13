@@ -215,7 +215,7 @@ final class L20Session: ObservableObject {
             state = prev.1
             params = prev.2
             link = CheinLink.to(pageID)
-        } else {
+        } else if !CheinRoute.exitRoute() {
             report("已返回")
         }
     }

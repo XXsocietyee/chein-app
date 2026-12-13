@@ -122,7 +122,8 @@ public struct L10TeamsRoot: View {
     }
 
     private func pop() {
-        guard path.isEmpty == false, popping == false else { return }
+        if path.isEmpty { CheinRoute.exitRoute(); return }
+        guard popping == false else { return }
         popping = true
         withAnimation(CheinMotion.swipeBackFinish) { drag = pageWidth }
         Task { @MainActor in

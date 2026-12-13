@@ -375,6 +375,8 @@ final class AccountHub: ObservableObject {
         pulse(.selection)
         if !stack.isEmpty {
             stack.removeLast()
+        } else {
+            CheinRoute.exitRoute()
         }
     }
 

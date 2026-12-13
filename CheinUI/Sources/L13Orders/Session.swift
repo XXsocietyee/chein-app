@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 #if os(iOS)
@@ -159,7 +160,7 @@ final class L13Session: ObservableObject {
     }
 
     func back() {
-        guard !path.isEmpty else { return }
+        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
         let zoomed = path.last?.zoom == true
         path.removeLast()
         if zoomed { settleTick += 1 }

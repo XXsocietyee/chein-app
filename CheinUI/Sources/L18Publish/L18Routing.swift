@@ -42,7 +42,8 @@ extension EnvironmentValues {
 func l18Leave(_ pop: L18PopAction?, _ dismiss: DismissAction) {
     if let pop {
         pop.run()
-    } else {
+    } else if !CheinRoute.exitRoute() {
+        // Root page with no outer lane to return to: the host's dismiss.
         dismiss()
     }
 }
