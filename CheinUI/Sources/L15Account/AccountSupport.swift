@@ -917,7 +917,8 @@ struct AccountSectionTitle: View {
             .foregroundStyle(CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
+            // proto .group-title (zz override): margin var(--sec-top) 20 12, 600 15 pt --ink2.
+            .padding(.horizontal, CheinSpace.side + 4)
             .padding(.top, CheinSpace.sectionTop)
             .padding(.bottom, AccountMetrics.tight)
     }

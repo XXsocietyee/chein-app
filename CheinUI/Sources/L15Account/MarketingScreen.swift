@@ -70,8 +70,7 @@ struct MarketingScreen: View {
                 if !retrying { retrying = true }
             }
             if retrying {
-                ProgressView()
-                    .tint(CheinColor.textSecondary)
+                AccountSpinner()
                     .frame(maxWidth: .infinity)
             }
         } else if phase == "empty" {
@@ -82,23 +81,27 @@ struct MarketingScreen: View {
             )
         } else if phase == "normal" || phase == "failed" {
             if phase == "failed" {
-                LaneBanner(tone: .failure, text: C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored"))
+                AccountBanner(tone: .failure, text: C("营销同意状态未更新：网络超时，开关已还原", "Marketing consent status wasn’t updated: network timed out, toggle restored"))
             }
             ForEach(Array(merchants.enumerated()), id: \.element.id) { index, merchant in
-                HStack(spacing: AccountMetrics.tight) {
+                HStack(spacing: AccountMetrics.hair) {
+                    // proto: 24 pt mark tile, 8 pt corners, var(--raised) fill, 8 pt before the name.
                     Text(merchant.mark)
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.xs))
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                     Text(hub.text(merchant.name))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.top, CheinSpace.sectionTop)
+                .padding(.bottom, AccountMetrics.tight)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 AccountGroup(rise: index) {
                     toggle(
                         C("站内活动消息", "In-app event messages"),
@@ -115,7 +118,7 @@ struct MarketingScreen: View {
                 }
             }
             AccountFoot(text: C("关闭后，商家不能再给你发券或推送活动；已领取的券不受影响", "When off, merchants can't send you coupons or push events; coupons already claimed are unaffected"))
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
         }
     }
 
@@ -137,42 +140,4 @@ private func merchantReceipt(_ name: CheinCopy, coupon: Bool, on: Bool) -> Chein
     return on
         ? C("已接收 \(name.zh) 的\(zhKind)", "You'll get \(enKind) from \(name.en)")
         : C("不再接收 \(name.zh) 的\(zhKind)", "You'll no longer get \(enKind) from \(name.en)")
-}
-
-private struct LaneBanner: View {
-    @EnvironmentObject private var hub: AccountHub
-    enum Tone { case info, success, failure }
-    var tone: Tone = .info
-    let text: CheinCopy
-    var actionTitle: CheinCopy?
-    var action: (() -> Void)?
-
-    var body: some View {
-        let ink = tone == .failure ? CheinColor.destructive : (tone == .success ? CheinColor.success : CheinColor.accent)
-        let wash = (tone == .failure ? CheinColor.sealInk : ink).opacity(0.14)
-        HStack(alignment: .center, spacing: AccountMetrics.tight) {
-            Image(systemName: tone == .failure ? "exclamationmark.triangle" : (tone == .success ? "checkmark.circle" : "info.circle"))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(ink)
-            Text(hub.text(text))
-                .font(.chein(.footnote))
-                .foregroundStyle(ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let actionTitle, let action {
-                Button(action: action) {
-                    Text(hub.text(actionTitle))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(LanePressStyle())
-            }
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, AccountMetrics.tight)
-        .background(wash, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
-    }
 }
