@@ -2269,7 +2269,7 @@ struct PrivacyNearbyPage: View {
         withAnimation(reduce ? nil : CheinMotion.pop) { session.nearbyWho = index }
         pickTicks += 1
         switch index {
-        case 0: session.toast(CheinCopy(zh: "附近没有人能看到你", en: "No one nearby can see you"))
+        case 0: session.toast(CheinCopy(zh: "附近没有人能看到你", en: "Nobody nearby can see you"))
         case 1: session.toast(CheinCopy(zh: "好友可以看到你 · 约 200 米范围", en: "Visible to: Friends · about 200 m"))
         default: session.toast(CheinCopy(zh: "俱乐部成员可以看到你 · 约 200 米范围", en: "Visible to: Club members · about 200 m"))
         }
