@@ -37,6 +37,8 @@ struct L19PlaySession: View {
             case "success": finish(ended: false)
             case "ended": finish(ended: true)
             case "free": free
+            case "offline": stream
+            case "normal": stream
             default: stream
             }
         }
@@ -86,7 +88,7 @@ struct L19PlaySession: View {
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L19Text(
-                    text: "\(L19Copy.beforeYouGo.text(lang)) · \(L19Copy.afternoon.text(lang)) · \(theme.city.text(lang))",
+                    text: "\(L19Copy.beforeAfternoon.text(lang)) · \(theme.city.text(lang))",
                     style: .caption,
                     weight: .semibold,
                     color: CheinColor.textSecondary
@@ -128,7 +130,7 @@ struct L19PlaySession: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
             }
             .padding(CheinSpace.side)
             VStack {
@@ -157,6 +159,7 @@ struct L19PlaySession: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinHit.minimum)
                     .background(.ultraThinMaterial, in: Capsule())
+                    .modifier(L19GlassIn())
                     .padding(.top, CheinSpace.rowHeight)
                 Spacer(minLength: 0)
                 L19Text(text: L19Copy.mapCredit.text(lang), style: .caption, color: CheinColor.textSecondary, align: .trailing)
@@ -170,10 +173,22 @@ struct L19PlaySession: View {
                         L19Stat(value: "\(max(theme.orderedStops.count - 1, 0))", label: L19Copy.puzzleUnit.text(lang))
                     }
                     ForEach(Array(theme.playable.enumerated()), id: \.offset) { index, chapter in
-                        HStack(alignment: .top, spacing: CheinSpace.side) {
-                            L19Text(text: L19ChapterWords.title(index, lang: lang), style: .footnote, weight: .semibold)
-                            L19Text(text: chapter.name.text(lang), style: .footnote)
-                            L19Text(text: "\(theme.stops(in: chapter).count) \(L19Copy.stopUnit.text(lang))", style: .caption, color: CheinColor.textSecondary, align: .trailing)
+                        HStack(alignment: .center, spacing: CheinSpace.side) {
+                            Text(L19ChapterWords.mark(index, lang: lang))
+                                .font(.chein(.caption, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .frame(width: CheinSpace.side * 2, height: CheinSpace.side * 2)
+                                .background(CheinColor.secondaryFill, in: Circle())
+                            Text(chapter.name.text(lang))
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(nil)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(theme.stops(in: chapter).count) \(L19Copy.stopUnit.text(lang))")
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .lineLimit(nil)
                         }
                     }
                     CheinButton(L19Copy.enterChapter.text(lang), haptic: .success) {
@@ -208,7 +223,7 @@ struct L19PlaySession: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
                 .padding(CheinSpace.side)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L19Press())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -234,13 +249,21 @@ struct L19PlaySession: View {
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Capsule())
+                    .modifier(L19GlassIn())
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 L19Card(fill: CheinColor.surface) {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
                         VStack(alignment: .leading, spacing: CheinSpace.side) {
-                            L19Text(text: "\(L19ChapterWords.title(model.chapterIndex, lang: lang)) · \(L19Copy.nextStop.text(lang))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                            L19Text(
+                                text: lang == .en
+                                    ? "Chapter \(L19ChapterWords.mark(model.chapterIndex, lang: lang)) · \(L19Copy.nextStop.text(lang))"
+                                    : "第\(L19ChapterWords.mark(model.chapterIndex, lang: lang))\(L19Copy.chapterNext.text(lang))",
+                                style: .caption,
+                                weight: .semibold,
+                                color: CheinColor.textSecondary
+                            )
                             L19Text(text: stop?.name.text(lang) ?? "", style: .title3, weight: .bold)
                         }
                         VStack(alignment: .trailing, spacing: CheinSpace.side) {
@@ -249,7 +272,7 @@ struct L19PlaySession: View {
                         }
                     }
                     L19Text(text: stop?.address.text(lang) ?? "", style: .footnote, color: CheinColor.textSecondary)
-                    CheinButton(lang == .en ? "Start \(L19ChapterWords.title(model.chapterIndex, lang: lang).lowercased())" : "开始\(L19ChapterWords.title(model.chapterIndex, lang: lang))", haptic: .success) {
+                    CheinButton(lang == .en ? "\(L19Copy.startThe.text(lang)) \(L19ChapterWords.mark(model.chapterIndex, lang: lang))" : "\(L19Copy.startThe.text(lang))\(L19ChapterWords.mark(model.chapterIndex, lang: lang))章", haptic: .success) {
                         model.show("gate")
                         model.report(CheinCopy(zh: "这一章可以开始了", en: "This chapter can start"))
                     }
@@ -267,11 +290,7 @@ struct L19PlaySession: View {
             model.look.previewFill.ignoresSafeArea()
             VStack(spacing: CheinSpace.side) {
                 L19Text(text: L19Copy.waiting.text(lang), style: .largeTitle, weight: .bold, align: .center)
-                HStack(spacing: CheinSpace.side) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        Circle().fill(CheinColor.textPrimary).frame(width: CheinSpace.side, height: CheinSpace.side)
-                    }
-                }
+                L19Beat()
                 L19Text(text: L19Copy.waitingDetail.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
             }
             .padding(CheinSpace.side)
@@ -302,7 +321,7 @@ struct L19PlaySession: View {
                     } label: {
                         L19Banner(text: L19Copy.routeUnsynced.text(lang), tone: CheinColor.destructive)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19Press())
                     .padding(.horizontal, CheinSpace.side)
                 }
                 Button {
@@ -312,12 +331,9 @@ struct L19PlaySession: View {
                     L19Photo(name: L19Media.still(model.chapterIndex))
                         .frame(height: CheinSpace.rowHeight * 3)
                         .clipShape(CheinRadius.continuous(CheinRadius.card))
-                        .overlay(alignment: .bottomLeading) {
-                            L19Text(text: L19Copy.lightbox.text(lang), style: .caption, color: CheinColor.textPrimary)
-                                .padding(CheinSpace.side)
-                        }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
+                .accessibilityLabel(Text(L19Copy.lightbox.text(lang)))
                 .padding(.horizontal, CheinSpace.side)
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L19Text(text: L19ChapterWords.title(model.chapterIndex, lang: lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
@@ -345,17 +361,21 @@ struct L19PlaySession: View {
             HStack {
                 Spacer()
                 Button { model.toggleListen() } label: {
-                    Text(L19Copy.listen.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(model.listenOn ? CheinColor.primaryText : CheinColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(nil)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(model.listenOn ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                    HStack(spacing: CheinSpace.side) {
+                        Image(systemName: model.listenOn ? "pause.fill" : "play.fill")
+                            .font(.chein(.caption, weight: .bold))
+                            .accessibilityHidden(true)
+                        Text(L19Copy.listen.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                            .lineLimit(nil)
+                    }
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
             }
             .padding(CheinSpace.side)
         }
@@ -397,85 +417,100 @@ struct L19PlaySession: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L19Press())
         }
     }
 
     private func nodeCard(_ stop: L19Stop) -> some View {
         let done = model.doneStops.contains(stop.id)
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+        return HStack(alignment: .top, spacing: CheinSpace.side) {
             ZStack(alignment: .bottomLeading) {
-                L19Photo(name: L19Media.map)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: CheinSpace.rowHeight * 2)
-                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                Button {
+                    openNode(stop, done: done)
+                } label: {
+                    L19Photo(name: L19Media.map)
+                        .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                        .clipped()
+                }
+                .buttonStyle(L19Press())
                 Button {
                     model.sheet = .mappop
                     model.pulse()
                 } label: {
-                    Text(L19Copy.mapWord.text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(nil)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(.ultraThinMaterial, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .padding(CheinSpace.side)
-            }
-            Button {
-                openNode(stop, done: done)
-            } label: {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L19Text(
-                        text: done
-                            ? "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.finished.text(lang))"
-                            : L19Format.walkMinutes(stop.number, lang),
-                        style: .caption,
-                        weight: .semibold,
-                        color: CheinColor.textSecondary
-                    )
-                    L19Text(text: stop.name.text(lang), style: .body, weight: .bold)
-                    if done {
-                        L19Text(text: model.resultCopy(for: stop, ended: false).text(lang), style: .footnote, color: CheinColor.success)
-                    } else {
-                        L19Text(text: stop.address.text(lang), style: .footnote, color: CheinColor.textSecondary)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            if !done {
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    Button {
-                        openNode(stop, done: false)
-                    } label: {
-                        Text(L19Copy.imHere.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.primaryText)
-                            .multilineTextAlignment(.center)
+                    HStack(spacing: CheinSpace.side / 2) {
+                        Image(systemName: "map")
+                            .font(.chein(.caption, weight: .semibold))
+                            .accessibilityHidden(true)
+                        Text(L19Copy.mapWord.text(lang))
+                            .font(.chein(.caption, weight: .semibold))
                             .lineLimit(nil)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.primaryFill, in: Capsule())
                     }
-                    .buttonStyle(.plain)
-                    Button {
-                        model.openStop(stop.id, here: false)
-                    } label: {
-                        Text(L19Copy.howToWalk.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .lineLimit(nil)
-                            .frame(minHeight: CheinHit.minimum)
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .modifier(L19GlassIn())
+                }
+                .buttonStyle(L19Press())
+            }
+            .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                Button {
+                    openNode(stop, done: done)
+                } label: {
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        L19Text(
+                            text: done
+                                ? "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.stopDoneMark.text(lang).replacingOccurrences(of: lang == .en ? "Stop · " : "站 · ", with: ""))"
+                                : L19Format.walkMinutes(stop.number, lang),
+                            style: .caption,
+                            weight: .semibold,
+                            color: CheinColor.textSecondary
+                        )
+                        L19Text(text: stop.name.text(lang), style: .body, weight: .bold)
+                        if done {
+                            L19Text(text: "✓ \(model.resultCopy(for: stop, ended: false).text(lang))", style: .footnote, color: CheinColor.success)
+                        } else {
+                            L19Text(text: stop.address.text(lang), style: .footnote, color: CheinColor.textSecondary, lines: 2)
+                        }
                     }
-                    .buttonStyle(.plain)
+                }
+                .buttonStyle(L19Press())
+                if !done {
+                    HStack(alignment: .center, spacing: CheinSpace.side) {
+                        Button {
+                            openNode(stop, done: false)
+                        } label: {
+                            Text(L19Copy.imHere.text(lang))
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(nil)
+                                .padding(.horizontal, CheinSpace.side)
+                                .frame(minHeight: CheinHit.minimum)
+                                .background(CheinColor.primaryFill, in: Capsule())
+                        }
+                        .buttonStyle(L19Press())
+                        Button {
+                            model.openStop(stop.id, here: false)
+                        } label: {
+                            Text(L19Copy.howToWalk.text(lang))
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .lineLimit(nil)
+                                .frame(minHeight: CheinHit.minimum)
+                        }
+                        .buttonStyle(L19Press())
+                    }
                 }
             }
+            .padding(.vertical, CheinSpace.side)
+            .padding(.trailing, CheinSpace.side)
         }
-        .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .opacity(done ? 0.72 : 1)
     }
 
     private func openNode(_ stop: L19Stop, done: Bool) {
@@ -492,7 +527,7 @@ struct L19PlaySession: View {
     private var journal: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L19HUD(title: "\(model.theme.name.text(lang)) · \(L19Copy.journal.text(lang))")
+                L19HUD(title: lang == .en ? "\(model.theme.name.text(lang)) · \(L19Copy.journal.en)" : "\(model.theme.name.text(lang)) · 旅程手记")
                 L19Card {
                     HStack {
                         L19Text(text: L19Copy.journal.text(lang), style: .title3, weight: .bold)
@@ -516,11 +551,11 @@ struct L19PlaySession: View {
                                     L19Text(text: model.doneStops.contains(stop.id) ? L19ChapterWords.stop(stop.number, lang: lang) : L19Copy.notYet.text(lang), style: .caption, color: CheinColor.textSecondary)
                                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                                         L19Text(text: stop.name.text(lang), style: .body, weight: .semibold)
-                                        L19Text(text: model.canRead(stop) ? stop.story.text(lang) : L19Copy.lockedLine.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                                        L19Text(text: model.canRead(stop) ? stop.story.text(lang) : L19Copy.lockedLine.text(lang), style: .footnote, color: CheinColor.textSecondary, lines: 2)
                                     }
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L19Press())
                         }
                     }
                 }
@@ -552,7 +587,7 @@ struct L19PlaySession: View {
                         model.report(L19Copy.backToStory)
                     }
                 }
-                L19Text(text: "\(L19ChapterWords.stop(stop?.number ?? 1, lang: lang)) · \(L19Copy.storyWord.text(lang))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                L19Text(text: "\(L19ChapterWords.stop(stop?.number ?? 1, lang: lang)) · \(L19Copy.stopStory.text(lang).replacingOccurrences(of: lang == .en ? "Stop · " : "站 · ", with: ""))", style: .caption, weight: .semibold, color: CheinColor.textSecondary)
                 L19Text(text: stop?.name.text(lang) ?? "", style: .title3, weight: .bold)
                 L19Text(text: stop?.story.text(lang) ?? "")
                 L19Text(text: stop?.passed.text(lang) ?? "", color: CheinColor.textSecondary)
@@ -599,8 +634,12 @@ struct L19PlaySession: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(ended ? CheinColor.surface : CheinColor.primaryFill, in: Capsule())
                 }
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    L19Stat(value: "\(model.finishLit)", label: L19Copy.litStops.text(lang))
+                HStack(alignment: .bottom, spacing: CheinSpace.side) {
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        L19Text(text: "\(model.finishLit)", style: .largeTitle, weight: .bold)
+                        L19Text(text: L19Copy.litStops.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    .layoutPriority(1)
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Stat(value: "1:42", label: L19Copy.timeTaken.text(lang))
                         L19Stat(value: "\(theme.kilometers) km", label: L19Copy.distance.text(lang))
@@ -678,7 +717,7 @@ struct L19PlaySession: View {
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
                 if ended {
                     CheinButton(L19Copy.continueWalk.text(lang)) { model.back() }
                 } else {
@@ -693,7 +732,7 @@ struct L19PlaySession: View {
                             .lineLimit(nil)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19Press())
                 }
             }
             .padding(CheinSpace.side)
@@ -723,7 +762,7 @@ struct L19PlaySession: View {
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19Press())
     }
 
     private var free: some View {
@@ -748,14 +787,31 @@ struct L19PlaySession: View {
                         .padding(.horizontal, CheinSpace.side)
                         Spacer()
                         Button { model.openPack() } label: {
-                            L19Text(text: L19Copy.packTitle.text(lang), style: .title2, weight: .bold, align: .center)
+                            Text(L19Copy.packTitle.text(lang))
+                                .font(.chein(.title2, weight: .bold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(nil)
                                 .padding(CheinSpace.side)
-                                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+                                .frame(width: CheinSpace.rowHeight * 4, height: CheinSpace.rowHeight * 5)
+                                .background(
+                                    LinearGradient(
+                                        colors: [
+                                            CheinColor.primaryFill,
+                                            CheinColor.warning.opacity(0.45),
+                                            CheinColor.accent.opacity(0.35),
+                                            CheinColor.success.opacity(0.4),
+                                            CheinColor.primaryFill,
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: CheinRadius.continuous(CheinRadius.m)
+                                )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L19Press())
                         .padding(.horizontal, CheinSpace.side)
-                        .accessibilityLabel(Text(L19Copy.packTitle.text(lang)))
+                        .accessibilityLabel(Text(L19Copy.openPackLabel.text(lang)))
                         L19Text(text: L19Copy.packHint.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
                         Spacer()
                     }
@@ -826,25 +882,12 @@ struct L19PlaySession: View {
         } label: {
             ZStack(alignment: .bottomLeading) {
                 L19Photo(name: shop.image)
-                L19BottomFade()
+                LinearGradient(
+                    colors: [CheinColor.settingsGround.opacity(0), CheinColor.settingsGround.opacity(0.78)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    HStack {
-                        Spacer(minLength: 0)
-                        if shop.status == "locked" {
-                            Image(systemName: "lock.fill")
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        } else {
-                            Text(L19Shops.statusCopy(shop.status).text(lang))
-                                .font(.chein(.caption, weight: .semibold))
-                                .foregroundStyle(shop.status == "crowded" ? CheinColor.textPrimary : CheinColor.primaryText)
-                                .lineLimit(nil)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, CheinSpace.side)
-                                .background(shop.status == "done" ? CheinColor.success : (shop.status == "crowded" ? CheinColor.destructive : CheinColor.primaryFill), in: Capsule())
-                        }
-                    }
                     L19Text(text: L19ChapterWords.title(index / 2, lang: lang), style: .caption, color: CheinColor.textSecondary)
                     L19Text(text: shop.status == "locked" ? L19Copy.unknownRoad.text(lang) : shop.name.text(lang), style: .body, weight: .bold)
                     L19Text(text: shop.detail.text(lang), style: .caption, color: CheinColor.textSecondary)
@@ -852,10 +895,51 @@ struct L19PlaySession: View {
                 .padding(CheinSpace.side)
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3, alignment: .bottomLeading)
+            .overlay(alignment: .topTrailing) {
+                Group {
+                    if shop.status == "locked" {
+                        Image(systemName: "lock.fill")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    } else {
+                        Text(L19Shops.statusCopy(shop.status).text(lang))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(shop.status == "crowded" ? CheinColor.textPrimary : CheinColor.primaryText)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(nil)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(shop.status == "done" ? CheinColor.success : (shop.status == "crowded" ? CheinColor.destructive : CheinColor.primaryFill), in: Capsule())
+                    }
+                }
+                .padding(CheinSpace.side)
+            }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
-            .opacity(shop.status == "locked" ? 0.72 : 1)
+            .grayscale(shop.status == "locked" ? 1 : 0)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19Press())
     }
 
+}
+
+struct L19Beat: View {
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: CheinSpace.side) {
+            ForEach(0..<3, id: \.self) { _ in
+                Circle()
+                    .fill(CheinColor.textPrimary)
+                    .frame(width: CheinSpace.side, height: CheinSpace.side)
+                    .opacity(on ? 1 : 0.35)
+            }
+        }
+        .onAppear {
+            if reduceMotion { on = true }
+            else { withAnimation(CheinMotion.push.repeatForever(autoreverses: true)) { on = true } }
+        }
+        .accessibilityHidden(true)
+    }
 }

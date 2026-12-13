@@ -12,13 +12,14 @@ struct L19Text: View {
     var weight: Font.Weight? = nil
     var color: Color = CheinColor.textPrimary
     var align: TextAlignment = .leading
+    var lines: Int? = nil
 
     var body: some View {
         Text(text)
             .font(.chein(style, weight: weight))
             .foregroundStyle(color)
             .multilineTextAlignment(align)
-            .lineLimit(nil)
+            .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: align == .center ? .center : (align == .trailing ? .trailing : .leading))
     }
@@ -65,7 +66,7 @@ struct L19Banner: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minHeight: CheinHit.minimum)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -123,7 +124,7 @@ struct L19TopBar: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(minHeight: CheinHit.minimum)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L19Press())
                 }
             }
         }
@@ -145,6 +146,66 @@ struct L19Stat: View {
     }
 }
 
+struct L19Press: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct L19GlassIn: ViewModifier {
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(on ? 1 : 0)
+            .scaleEffect(on ? 1 : 0.92)
+            .onAppear {
+                if reduceMotion { on = true }
+                else { withAnimation(CheinMotion.glass) { on = true } }
+            }
+    }
+}
+
+struct L19Hold<Label: View>: View {
+    var milliseconds: UInt64 = 450
+    let hold: () -> Void
+    let tap: () -> Void
+    @ViewBuilder var label: () -> Label
+    @State private var down = false
+    @State private var opened = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        label()
+            .scaleEffect(!reduceMotion && down ? 0.97 : 1)
+            .animation(CheinMotion.press, value: down)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in
+                        guard !down else { return }
+                        down = true
+                        opened = false
+                        let wait = milliseconds
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: wait * 1_000_000)
+                            guard down else { return }
+                            opened = true
+                            hold()
+                        }
+                    }
+                    .onEnded { _ in
+                        let menu = opened
+                        down = false
+                        if !menu { tap() }
+                    }
+            )
+    }
+}
+
 struct L19IconButton: View {
     let system: String
     let label: String
@@ -157,8 +218,9 @@ struct L19IconButton: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Circle())
+                .modifier(L19GlassIn())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L19Press())
         .accessibilityLabel(Text(label))
     }
 }
@@ -184,13 +246,16 @@ struct L19OutcomeBanner: View {
 struct L19DialogCard: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let dialog = model.dialog {
             ZStack {
-                CheinColor.settingsGround.opacity(0.55)
+                CheinColor.settingsGround.opacity(on ? 0.55 : 0)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
+                    .onTapGesture { model.dismissDialog() }
                 L19Card {
                     L19Text(text: dialog.title.text(lang), style: .title3, weight: .semibold)
                     L19Text(text: dialog.message.text(lang), style: .body, color: CheinColor.textSecondary)
@@ -204,6 +269,12 @@ struct L19DialogCard: View {
                     }
                 }
                 .padding(CheinSpace.side)
+                .scaleEffect(on ? 1 : 0.92)
+                .opacity(on ? 1 : 0)
+            }
+            .onAppear {
+                if reduceMotion { on = true }
+                else { withAnimation(CheinMotion.pop) { on = true } }
             }
         }
     }
@@ -281,6 +352,7 @@ struct L19HUD: View {
                 }
             }
             HStack(spacing: CheinSpace.side) {
+                Spacer(minLength: 0)
                 Button {
                     model.sheet = .record
                     model.pulse()
@@ -290,8 +362,9 @@ struct L19HUD: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Capsule())
+                        .modifier(L19GlassIn())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
                 L19IconButton(system: "bag", label: L19Copy.bag.text(lang)) {
                     model.sheet = .bag
                     model.pulse()
@@ -308,17 +381,24 @@ struct L19HUD: View {
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(.ultraThinMaterial, in: Capsule())
+                        .modifier(L19GlassIn())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L19Press())
                 .accessibilityLabel(Text(L19Copy.hearCat.text(lang)))
                 L19IconButton(system: "ellipsis", label: L19Copy.tools.text(lang)) {
                     model.sheet = .tools
                     model.pulse()
                 }
-                Spacer(minLength: 0)
             }
         }
         .padding(CheinSpace.side)
+        .background(
+            LinearGradient(
+                colors: [CheinColor.ground.opacity(0.92), CheinColor.ground.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 }
 
@@ -399,5 +479,482 @@ extension L19Look {
 
     var previewInk: Color {
         family == "paper" && background == "auto" ? CheinColor.primaryText : CheinColor.textPrimary
+    }
+}
+
+private struct L19KitVerdict {
+    let title: CheinCopy
+    let body: CheinCopy
+    let points: Int
+    let item: CheinCopy?
+    let result: CheinCopy
+    let grantItem: Bool
+    let success: Bool
+}
+
+struct L19NodeKit: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    let stop: L19Stop
+
+    @State private var picked: Int?
+    @State private var tries = 0
+    @State private var hintLevel = 0
+    @State private var revealed = false
+    @State private var shot = false
+    @State private var stepID = ""
+    @State private var verdict: L19KitVerdict?
+    @State private var recorded = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                HStack {
+                    CheinGlassClose {
+                        model.sheet = nil
+                        model.report(CheinCopy(zh: "先收起", en: "Put that away"))
+                    }
+                    Spacer(minLength: 0)
+                }
+                L19Text(
+                    text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(stop.name.text(lang))",
+                    style: .caption,
+                    weight: .semibold,
+                    color: CheinColor.textSecondary
+                )
+                if let kit = L19KitTable.kit(for: stop.id) {
+                    switch kit {
+                    case .qa(let quiz): quizView(quiz)
+                    case .photo(let photo): photoView(photo)
+                    case .branch(let branch): branchView(branch)
+                    }
+                } else {
+                    L19Text(text: stop.story.text(lang))
+                    CheinButton(L19Copy.continueWalk.text(lang), haptic: .success) {
+                        model.recordKit(stopID: stop.id, result: L19Copy.solved, points: 30, grantItem: true)
+                        model.continueKit()
+                    }
+                }
+                if let verdict {
+                    verdictView(verdict)
+                }
+            }
+            .padding(CheinSpace.side)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .cheinGround(.content)
+        .onAppear {
+            if stepID.isEmpty, case .branch(let branch) = L19KitTable.kit(for: stop.id) {
+                stepID = branch.start
+            }
+        }
+        .onDisappear {
+            if recorded, model.pendingPrize != nil, model.sheet == nil {
+                model.continueKit()
+            }
+        }
+    }
+
+    private func quizView(_ quiz: L19QAKit) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.choiceQA.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L19Text(text: quiz.title.text(lang), style: .title3, weight: .bold)
+            if !quiz.lead.text(lang).isEmpty {
+                L19Text(text: quiz.lead.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            }
+            ForEach(Array(quiz.options.enumerated()), id: \.offset) { index, option in
+                optionButton(index: index, title: option.text.text(lang), mark: ["A", "B", "C", "D"][min(index, 3)])
+            }
+            if hintLevel > 0, quiz.hints.indices.contains(hintLevel - 1) {
+                L19Text(
+                    text: hintLine(hintLevel, quiz.hints.count, quiz.hints[hintLevel - 1].text(lang)),
+                    style: .footnote
+                )
+            }
+            if !quiz.hints.isEmpty, verdict == nil {
+                HStack(alignment: .center, spacing: CheinSpace.side) {
+                    Button {
+                        if hintLevel >= quiz.hints.count {
+                            revealed = true
+                            show(
+                                L19KitVerdict(
+                                    title: L19Copy.sawAnswer,
+                                    body: quiz.fail.text(lang).isEmpty ? L19Copy.sawAnswerNote : quiz.fail,
+                                    points: 15,
+                                    item: nil,
+                                    result: L19Copy.sawAnswer,
+                                    grantItem: false,
+                                    success: true
+                                )
+                            )
+                        } else {
+                            hintLevel += 1
+                        }
+                    } label: {
+                        Text((hintLevel >= quiz.hints.count ? L19Copy.revealAnswer : L19Copy.wantHint).text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    }
+                    .buttonStyle(L19Press())
+                    L19Text(text: L19Copy.topPuzzle.text(lang), style: .caption, color: CheinColor.textSecondary)
+                }
+            }
+            if verdict == nil {
+                CheinButton(L19Copy.confirmAnswer.text(lang)) {
+                    guard let picked else {
+                        model.report(L19Copy.pickFirst, haptic: .warning)
+                        return
+                    }
+                    let option = quiz.options[picked]
+                    tries += 1
+                    let ok = option.ok
+                    show(
+                        L19KitVerdict(
+                            title: ok ? L19Copy.correct : L19Copy.notQuite,
+                            body: ok ? quiz.pass : (option.feedback.text(lang).isEmpty ? quiz.fail : option.feedback),
+                            points: tries == 1 ? 90 : 60,
+                            item: ok && tries == 1 ? L19Copy.oldPostcard : nil,
+                            result: tries == 1 ? L19Copy.solved : CheinCopy(zh: "\(L19Copy.solvedTry.zh) \(tries) 次", en: "\(L19Copy.solvedTry.en) \(tries)"),
+                            grantItem: ok && tries == 1,
+                            success: ok
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private func photoView(_ photo: L19PhotoKit) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.photoCheck.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L19Text(text: photo.title.text(lang), style: .title3, weight: .bold)
+            L19Text(text: photo.note.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            ZStack {
+                if shot {
+                    L19Photo(name: L19Media.still(0))
+                } else {
+                    CheinColor.surface
+                    L19Text(text: photo.requirement.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: CheinSpace.rowHeight * 4)
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
+            HStack(spacing: CheinSpace.side) {
+                CheinButton(shot ? L19Copy.retake.text(lang) : L19Copy.takeUpload.text(lang), kind: .secondary) {
+                    shot = true
+                }
+                L19Hold(hold: { submitPhoto(photo, stamped: true) }, tap: { submitPhoto(photo, stamped: false) }) {
+                    Text(L19Copy.submitPhoto.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                        .opacity(shot ? 1 : 0.5)
+                }
+            }
+        }
+    }
+
+    private func submitPhoto(_ photo: L19PhotoKit, stamped: Bool) {
+        guard shot else {
+            model.report(photo.requirement, haptic: .warning)
+            return
+        }
+        if stamped { model.showSeal() }
+        show(
+            L19KitVerdict(
+                title: L19Copy.photoPassed,
+                body: L19Copy.photoPassedBody,
+                points: 30,
+                item: L19Copy.cornerCard,
+                result: L19Copy.solved,
+                grantItem: true,
+                success: true
+            )
+        )
+    }
+
+    private func branchView(_ branch: L19BranchKit) -> some View {
+        let step = branch.steps[stepID.isEmpty ? branch.start : stepID] ?? branch.steps[branch.start]
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: L19Copy.branchStory.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L19Text(text: step?.title.text(lang) ?? "", style: .title3, weight: .bold)
+            L19Text(text: step?.body.text(lang) ?? "")
+            if verdict == nil {
+                ForEach(Array((step?.options ?? []).enumerated()), id: \.offset) { _, option in
+                    Button {
+                        choose(branch, option)
+                    } label: {
+                        Text(option.text.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .padding(CheinSpace.side)
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    }
+                    .buttonStyle(L19Press())
+                }
+                L19Text(text: L19Copy.noRightWrong.text(lang), style: .footnote, color: CheinColor.textSecondary)
+            }
+        }
+    }
+
+    private func choose(_ branch: L19BranchKit, _ option: L19BranchOption) {
+        guard let next = branch.steps[option.next] else { return }
+        stepID = option.next
+        if next.end || next.options.isEmpty {
+            show(
+                L19KitVerdict(
+                    title: next.title,
+                    body: next.body,
+                    points: 30,
+                    item: next.label.text(lang).isEmpty ? nil : next.label,
+                    result: L19Copy.choseBranch,
+                    grantItem: false,
+                    success: true
+                )
+            )
+        } else {
+            stepID = option.next
+        }
+    }
+
+    private func optionButton(index: Int, title: String, mark: String) -> some View {
+        let on = picked == index
+        return Button {
+            guard verdict == nil else { return }
+            picked = index
+        } label: {
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                Text(mark)
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            }
+            .padding(.trailing, CheinSpace.side)
+            .background(on ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(L19Press())
+    }
+
+    private func verdictView(_ verdict: L19KitVerdict) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L19Text(text: verdict.title.text(lang), style: .title3, weight: .bold, align: .center)
+            L19Text(text: verdict.body.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+            if verdict.success {
+                HStack(spacing: CheinSpace.side) {
+                    Text(puzzlePoints(verdict.points))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .lineLimit(nil)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                    if let item = verdict.item {
+                        Text("\(L19Copy.gotItem.text(lang)) \(item.text(lang))")
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.surface, in: Capsule())
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+                CheinButton(L19Copy.resume.text(lang), haptic: .success) { model.continueKit() }
+            } else {
+                CheinButton(L19Copy.tryAgain.text(lang), kind: .secondary) {
+                    self.verdict = nil
+                    picked = nil
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private func show(_ next: L19KitVerdict) {
+        verdict = next
+        guard next.success, !recorded else { return }
+        recorded = true
+        model.recordKit(stopID: stop.id, result: next.result, points: next.points, grantItem: next.grantItem)
+        model.pulse(next.success ? .success : .warning)
+    }
+
+    private func hintLine(_ level: Int, _ total: Int, _ text: String) -> String {
+        lang == .en ? "Hint \(level)/\(total)  \(text)" : "提示 \(level)/\(total)　\(text)"
+    }
+
+    private func puzzlePoints(_ points: Int) -> String {
+        lang == .en ? "+\(points) puzzle points" : "+\(points) 解谜分"
+    }
+}
+
+struct L19AheadStop: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                HStack {
+                    CheinGlassClose {
+                        model.sheet = nil
+                        model.report(CheinCopy(zh: "先收起", en: "Put that away"))
+                    }
+                    Spacer(minLength: 0)
+                }
+                if let stop = model.currentStop {
+                    L19Text(text: "\(L19ChapterWords.stop(stop.number, lang: lang)) · \(L19Copy.ahead.text(lang))", style: .title3, weight: .bold)
+                    L19Text(text: stop.name.text(lang), style: .title3, weight: .semibold)
+                    L19Text(text: stop.address.text(lang), style: .footnote, color: CheinColor.textSecondary)
+                    L19Text(text: stop.story.text(lang))
+                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                        plain(L19Copy.lockWalk.text(lang)) { model.lockWalk() }
+                        plain(L19Copy.arArrow.text(lang)) {
+                            model.report(CheinCopy(zh: "\(L19Copy.arArrow.zh)：\(L19Copy.arHint.zh)", en: "\(L19Copy.arArrow.en): \(L19Copy.arHint.en)"))
+                        }
+                        plain(L19Copy.scanArrive.text(lang)) { model.scanArrive() }
+                    }
+                    HStack(spacing: CheinSpace.side) {
+                        CheinButton(L19Copy.stillOnTheWay.text(lang), kind: .secondary) {
+                            model.sheet = nil
+                            model.report(CheinCopy(zh: "还没到这一站", en: "Not at this stop yet"))
+                        }
+                        L19Hold(
+                            hold: {
+                                model.showSeal()
+                                model.markArrived()
+                            },
+                            tap: { model.markArrived() }
+                        ) {
+                            Text(L19Copy.iArrived.text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.primaryText)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                                .background(CheinColor.primaryFill, in: Capsule())
+                        }
+                        .accessibilityLabel(Text(L19Copy.iArrived.text(lang)))
+                    }
+                } else {
+                    L19Text(text: L19Copy.noStop.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                }
+            }
+            .padding(CheinSpace.side)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .cheinGround(.content)
+    }
+
+    private func plain(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        }
+        .buttonStyle(L19Press())
+    }
+}
+
+struct L19SealCard: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if let seal = model.seal {
+            ZStack {
+                CheinColor.settingsGround.opacity(on ? 0.62 : 0)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { model.hideSeal() }
+                VStack(spacing: CheinSpace.side) {
+                    Text(L19Copy.sealGlyph.text(lang))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryFill)
+                        .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                        .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.l))
+                    L19Text(text: L19Copy.sealTitle.text(lang), style: .title3, weight: .bold, color: CheinColor.textPrimary, align: .center)
+                    L19Text(text: seal.sub.text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                    L19Text(text: L19Copy.sealBrand.text(lang), style: .caption, weight: .semibold, color: CheinColor.textPrimary, align: .center)
+                }
+                .padding(CheinSpace.side)
+                .scaleEffect(on ? 1 : 1.08)
+                .opacity(on ? 1 : 0)
+            }
+            .onAppear {
+                if reduceMotion { on = true }
+                else { withAnimation(CheinMotion.pop) { on = true } }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(L19Copy.sealTitle.text(lang)))
+        }
+    }
+}
+
+struct L19PosterCard: View {
+    @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinLang) private var lang
+    @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if model.poster {
+            ZStack {
+                CheinColor.settingsGround.opacity(on ? 0.55 : 0)
+                    .ignoresSafeArea()
+                    .onTapGesture { model.poster = false }
+                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    L19Text(text: L19Copy.posterReady.text(lang), style: .title3, weight: .bold)
+                    L19Hold(
+                        hold: { model.saveImage() },
+                        tap: {
+                            model.poster = false
+                            model.sheet = .playShare
+                        }
+                    ) {
+                        L19Photo(name: L19Media.map)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: CheinSpace.rowHeight * 4)
+                            .clipShape(CheinRadius.continuous(CheinRadius.card))
+                    }
+                    .accessibilityLabel(Text(L19Copy.posterReady.text(lang)))
+                }
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+                .padding(CheinSpace.side)
+                .scaleEffect(on ? 1 : 0.92)
+                .opacity(on ? 1 : 0)
+            }
+            .onAppear {
+                if reduceMotion { on = true }
+                else { withAnimation(CheinMotion.pop) { on = true } }
+            }
+        }
     }
 }
