@@ -25,7 +25,7 @@ struct MarketMembershipScreen: View {
     private var selectedPrice: String { session.plan == "YEAR" ? L12Data.priceYear : L12Data.priceMonth }
 
     var body: some View {
-        L12Nav(title: L12Copy.memberName.text(lang), showsBack: showsBack, clear: true) {
+        L12Nav(title: "", showsBack: showsBack, clear: true) {
             Group {
                 switch live {
                 case "loading":
