@@ -1181,7 +1181,9 @@ struct L01Scroll<Content: View>: View {
 }
 
 struct L01FeedKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
+    /// No report yet means the feed is not on screen (a 0 default read as "scrolled into the feed"
+    /// and showed 继续游戏 over the home hero at launch).
+    static var defaultValue: CGFloat = .infinity
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 

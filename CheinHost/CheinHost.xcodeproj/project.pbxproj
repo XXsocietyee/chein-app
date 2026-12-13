@@ -1,0 +1,194 @@
+// !$*UTF8*$!
+{
+	"archiveVersion" = "1";
+	"classes" = {
+	};
+	"objectVersion" = "56";
+	"objects" = {
+		"25A6634263C1B1F6FC4697A0" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "CheinHostApp.swift";
+			"sourceTree" = "<group>";
+		};
+		"6754AF9632A2745E85C293E5" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.application";
+			"includeInIndex" = "0";
+			"path" = "CheinHost.app";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"D80DC0A202C84E8FA4DCB302" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"6754AF9632A2745E85C293E5",
+			);
+			"name" = "Products";
+			"sourceTree" = "<group>";
+		};
+		"E9949D904D436E1FD21B1AC2" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"25A6634263C1B1F6FC4697A0",
+				"D80DC0A202C84E8FA4DCB302",
+			);
+			"sourceTree" = "<group>";
+		};
+		"E0CE1A7F3F76D7BFDA0FFDAE" = {
+			"isa" = "XCLocalSwiftPackageReference";
+			"relativePath" = "../CheinUI";
+		};
+		"8D1A978E876CE55710D5C4BC" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "E0CE1A7F3F76D7BFDA0FFDAE";
+			"productName" = "CheinApp";
+		};
+		"B831B33E0C05B45E15BBDD9B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "25A6634263C1B1F6FC4697A0";
+		};
+		"BE18B85F77FC024DB379ACF1" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"B831B33E0C05B45E15BBDD9B",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"5F3731B52AD0FB2F820B9149" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "8D1A978E876CE55710D5C4BC";
+		};
+		"5AEF96240BCA5582E6FD0468" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"5F3731B52AD0FB2F820B9149",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"9A7A1BBA20144188A85F85D2" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "invalid.example.chein.host";
+				"INFOPLIST_KEY_CFBundleDisplayName" = "城瘾";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
+				"INFOPLIST_KEY_UIUserInterfaceStyle" = "Dark";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ENABLE_DEBUG_DYLIB" = "NO";
+				"GCC_GENERATE_DEBUGGING_SYMBOLS" = "NO";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf";
+				"CODE_SIGN_STYLE" = "Manual";
+				"CODE_SIGNING_ALLOWED" = "NO";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		"AFD87DCAA8748FD2423F2AE5" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "invalid.example.chein.host";
+				"INFOPLIST_KEY_CFBundleDisplayName" = "城瘾";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
+				"INFOPLIST_KEY_UIUserInterfaceStyle" = "Dark";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ENABLE_DEBUG_DYLIB" = "NO";
+				"GCC_GENERATE_DEBUGGING_SYMBOLS" = "NO";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf";
+				"CODE_SIGN_STYLE" = "Manual";
+				"CODE_SIGNING_ALLOWED" = "NO";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		"667AE99A22D281E83EFDE10B" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"9A7A1BBA20144188A85F85D2",
+				"AFD87DCAA8748FD2423F2AE5",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Debug";
+		};
+		"E3B98A4DA31A127D4BDE6E43" = {
+			"isa" = "PBXNativeTarget";
+			"buildConfigurationList" = "667AE99A22D281E83EFDE10B";
+			"buildPhases" = (
+				"BE18B85F77FC024DB379ACF1",
+				"5AEF96240BCA5582E6FD0468",
+			);
+			"buildRules" = (
+			);
+			"dependencies" = (
+			);
+			"name" = "CheinHost";
+			"packageProductDependencies" = (
+				"8D1A978E876CE55710D5C4BC",
+			);
+			"productName" = "CheinHost";
+			"productReference" = "6754AF9632A2745E85C293E5";
+			"productType" = "com.apple.product-type.application";
+		};
+		"19904BF021FFDDA8E7A11AF0" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SWIFT_VERSION" = "5.0";
+			};
+		};
+		"B7949046FE5EE2C7AA09A52D" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SWIFT_VERSION" = "5.0";
+			};
+		};
+		"0CB6A51C7043809547A3B1BD" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"19904BF021FFDDA8E7A11AF0",
+				"B7949046FE5EE2C7AA09A52D",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Debug";
+		};
+		"148DE9C5A7A44D19E56CD9AE" = {
+			"isa" = "PBXProject";
+			"attributes" = {
+				"LastUpgradeCheck" = "1500";
+			};
+			"buildConfigurationList" = "0CB6A51C7043809547A3B1BD";
+			"compatibilityVersion" = "Xcode 14.0";
+			"developmentRegion" = "zh-Hans";
+			"hasScannedForEncodings" = "0";
+			"knownRegions" = (
+				"en",
+				"zh-Hans",
+				"Base",
+			);
+			"mainGroup" = "E9949D904D436E1FD21B1AC2";
+			"packageReferences" = (
+				"E0CE1A7F3F76D7BFDA0FFDAE",
+			);
+			"productRefGroup" = "D80DC0A202C84E8FA4DCB302";
+			"projectDirPath" = "";
+			"projectRoot" = "";
+			"targets" = (
+				"E3B98A4DA31A127D4BDE6E43",
+			);
+		};
+	};
+	"rootObject" = "148DE9C5A7A44D19E56CD9AE";
+}

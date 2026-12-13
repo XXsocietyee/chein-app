@@ -214,13 +214,9 @@ struct L01ShellBody: View {
     private var miniPlayer: some View {
         ZStack(alignment: .trailing) {
             Button { session.open("play-hub") } label: {
-                ZStack(alignment: .leading) {
-                    LinearGradient(
-                        colors: [CheinColor.ground.opacity(0.1), CheinColor.accent.opacity(0.72)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    VStack(alignment: .leading, spacing: 0) {
+                // The gradient sizes to the text (background, not a ZStack layer): a bare gradient in a
+                // ZStack takes every point of height it is offered and the pill filled the screen.
+                VStack(alignment: .leading, spacing: 0) {
                         if !session.dockCollapsed {
                             Text(L01Fixtures.continueChapter.text(lang))
                                 .font(.chein(.caption, weight: .semibold))
@@ -240,12 +236,20 @@ struct L01ShellBody: View {
                             }
                             .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs / 2)
                         }
-                    }
-                    .padding(.leading, CheinSpace.side)
-                    .padding(.trailing, CheinSpace.rowHeight)
                 }
+                .padding(.leading, CheinSpace.side)
+                .padding(.trailing, CheinSpace.rowHeight)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
-                .background(.ultraThinMaterial, in: Capsule())
+                .fixedSize(horizontal: false, vertical: true)
+                .background {
+                    LinearGradient(
+                        colors: [CheinColor.ground.opacity(0.1), CheinColor.accent.opacity(0.72)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
+                .background(.ultraThinMaterial)
+                .clipShape(Capsule())
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "继续上次的游戏：外滩夜行计划 第 3 章", en: "Continue your last game: Bund Night Walk Plan, Chapter 3").text(lang)))
