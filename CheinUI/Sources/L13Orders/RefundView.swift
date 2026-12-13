@@ -87,32 +87,40 @@ struct L13RefundView: View {
                 L13HoldAction(title: L13Copy.notInterested, symbol: "xmark") { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
             ])
         }) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                L13Thumb(path: L13Pictures.order(order.id), width: 112, height: 70, radius: 16)
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
+            // `.lrow`: 112 × 70 thumb (12 pt), 17 pt title, 13 pt ticket line, 12 pt paid line, hairline under the text.
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                L13Thumb(path: L13Pictures.order(order.id), width: 112, height: 70, radius: CheinRadius.s)
+                VStack(alignment: .leading, spacing: 0) {
                     Text(order.title.text(lang))
-                        .font(.chein(.body, weight: .bold))
+                        .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 2)
                     Text(L13Copy.ticketLine(order.ticket.text(lang), order.qty, order.when.text(lang)).text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                     Text(L13Copy.paidLine(L13Money.exact(order.wechat), order.points).text(lang))
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, CheinRadius.xs - 2)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, CheinRadius.s - 2)
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(CheinColor.textTertiary.opacity(0.4))
+                        .frame(height: 0.5)
+                        .accessibilityHidden(true)
+                }
             }
-            .padding(CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s - 2)
+            .contentShape(Rectangle())
         }
         .scaleEffect(settle)
         .l13Rise()
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
         .onChange(of: session.settleTick) { _, _ in
             settle = 0.96
             withAnimation(CheinMotion.push) { settle = 1.03 }
@@ -153,18 +161,31 @@ struct L13RefundView: View {
                             missing = nil
                             session.pulse(.selection)
                         } label: {
-                            HStack(spacing: CheinSpace.side) {
-                                Image(systemName: reason == index ? "largecircle.fill.circle" : "circle")
+                            // `.ticketing-b-radio`: 22 pt ring / filled check, 15 pt label, 48 pt row, hairline from 50 pt.
+                            HStack(spacing: CheinRadius.s) {
+                                Image(systemName: reason == index ? "checkmark.circle.fill" : "circle")
                                     .font(.chein(.title3))
                                     .foregroundStyle(reason == index ? CheinColor.success : CheinColor.textTertiary)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                L13Text(copy: L13Fixtures.reasons[index])
+                                    .frame(width: 22, height: 22)
+                                    .contentTransition(.symbolEffect(.replace))
+                                L13Text(copy: L13Fixtures.reasons[index], style: .subhead)
                                 Spacer(minLength: 0)
                             }
                             .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinSpace.rowHeight)
+                            .padding(.vertical, CheinRadius.s)
+                            .frame(minHeight: CheinHit.minimum + 4)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .top) {
+                                if index > 0 {
+                                    Rectangle()
+                                        .fill(CheinColor.textTertiary.opacity(0.4))
+                                        .frame(height: 0.5)
+                                        .padding(.leading, CheinSpace.side + 22 + CheinRadius.s)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L13RowPressStyle())
                         .accessibilityAddTraits(reason == index ? .isSelected : [])
                     }
                 }
@@ -172,22 +193,23 @@ struct L13RefundView: View {
                     ZStack(alignment: .topLeading) {
                         if note.isEmpty {
                             Text(L13Copy.notePlaceholder.text(lang))
-                                .font(.chein(.body))
+                                .font(.chein(.subhead))
                                 .foregroundStyle(CheinColor.textTertiary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(CheinSpace.side)
                                 .allowsHitTesting(false)
                         }
                         TextEditor(text: $note)
-                            .font(.chein(.body))
+                            .font(.chein(.subhead))
                             .foregroundStyle(CheinColor.textPrimary)
                             .scrollContentBackground(.hidden)
                             .padding(CheinRadius.s)
                             .frame(minHeight: CheinSpace.fieldHeight)
                     }
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .frame(minHeight: 90)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.side)
+                    .padding(.top, CheinRadius.s - 2)
                     .accessibilityLabel(Text(L13Copy.noteLabel.text(lang)))
                     .onChange(of: note) { _, new in
                         if new.count > 200 { note = String(new.prefix(200)) }
@@ -216,13 +238,13 @@ struct L13RefundView: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.horizontal, CheinSpace.side)
                 L13SectionTitle(copy: L13Copy.afterCancel)
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     consequence("calendar", L13Copy.spotReleased)
                     if order.qty > 1 { consequence("exclamationmark.triangle", L13Copy.companionLoses) }
                     consequence("exclamationmark.triangle", L13Copy.cannotUndo)
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.xs)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -277,11 +299,11 @@ struct L13RefundView: View {
     }
 
     private func consequence(_ symbol: String, _ copy: CheinCopy) -> some View {
-        HStack(alignment: .top, spacing: CheinSpace.side) {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
             Image(systemName: symbol)
-                .font(.chein(.body))
+                .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.warning)
-            L13Text(copy: copy, style: .subhead, color: CheinColor.textSecondary)
+            L13Text(copy: copy, style: .footnote, color: CheinColor.textSecondary)
         }
     }
 
@@ -314,7 +336,7 @@ struct L13RefundView: View {
                     L13TimelineStep(id: "review", title: L13Copy.reviewStep, time: L13Copy.withinTwoHours, phase: .current),
                     L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: nil, phase: .todo)
                 ])
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(.horizontal, CheinSpace.side)
                 CheinButton(L13Copy.viewRefund.text(lang)) {
                     session.orderID = order.id
@@ -429,11 +451,8 @@ struct L13RefundView: View {
 
     private func result(symbol: String, tint: Color, title: CheinCopy, detail: CheinCopy) -> some View {
         VStack(spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.largeTitle, weight: .bold))
-                .foregroundStyle(tint)
-                .frame(width: 84, height: 84)
-                .background(tint.opacity(0.18), in: Circle())
+            // `.ticketing-b-result .ring` pops in (`ticketing-b-pop`: scale .4 → 1 on the spring).
+            L13ResultRing(symbol: symbol, tint: tint, fill: tint.opacity(0.18))
             L13Text(copy: title, style: .title2, weight: .bold, alignment: .center)
             L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
         }
