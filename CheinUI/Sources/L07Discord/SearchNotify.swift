@@ -479,7 +479,6 @@ struct DiscordNotifyPage: View {
             }
         }
         .discordChrome(title: CheinCopy(zh: "通知", en: "Notifications").text(lang), showsBack: showsBack)
-        .discordEdgeBack(enabled: showsBack) { session.pop() }
         .animation(CheinMotion.push, value: session.notifyTab)
         .onAppear {
             switch state {
@@ -511,9 +510,19 @@ struct DiscordNotifyPage: View {
         }
     }
 
+    /// Prototype: mentions open the channel they were made in (`c1~meet` for #集合点), the rest open the server.
+    private func chatID(_ id: String) -> String {
+        switch id {
+        case "n1": return "c1~meet"
+        case "n4": return "c2"
+        case "n5": return "c3"
+        default: return "c1"
+        }
+    }
+
     private func noticeRow(_ notice: DiscordNotice) -> some View {
         Button {
-            session.open(CheinLink.to("channel-chat"))
+            session.open("channel-chat", params: ["id": chatID(notice.id)])
         } label: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 if let icon = serverIcon(notice.id) {
