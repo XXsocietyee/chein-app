@@ -2114,7 +2114,7 @@ final class L06ChatBox: ObservableObject {
             return
         }
         if session.clearedRooms.contains(roomID), kind == .room {
-            messages = []
+            messages = logLines(session, room: roomID)
             noMore = true
             return
         }
