@@ -1,0 +1,508 @@
+import SwiftUI
+import CheinDesign
+
+// Sheets for `merchant-intro`: mi-industry, mi-hours, mi-place, mi-claim (proto home-search/merchant.js).
+// Presented as native sheets with medium ↔ large detents and a drag indicator (proto sheet drag + detents).
+
+/// proto `ui.sheetHead`: glass ✕ on the left, centred title, blue ✓ on the right wired to the primary action.
+struct L02MISheetHead: View {
+    let title: String
+    let onClose: () -> Void
+    var onOK: (() -> Void)?
+    @Environment(\.cheinLang) private var lang
+    @State private var okTaps = 0
+
+    var body: some View {
+        HStack(spacing: CheinSpace.side) {
+            CheinGlassClose(action: onClose)
+                .accessibilityLabel(Text(L02Copy.close.text(lang)))
+            Spacer(minLength: 0)
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .l02Wrap()
+            Spacer(minLength: 0)
+            if let onOK {
+                Button {
+                    okTaps += 1
+                    onOK()
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.subhead, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(CheinColor.accent, in: Circle())
+                }
+                .buttonStyle(L02MIPress(scale: 0.88))
+                .accessibilityLabel(Text(L02Copy.done.text(lang)))
+                .cheinHaptic(.medium, trigger: okTaps)
+            } else {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+    }
+}
+
+extension View {
+    /// Shared presentation for the merchant sheets: glass, sheet radius, medium ↔ large.
+    func l02miSheetChrome() -> some View {
+        self
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(CheinRadius.sheet)
+            .presentationBackground(.ultraThinMaterial)
+    }
+}
+
+/// Inline toast inside a sheet (the screen toast would sit behind the sheet).
+struct L02MISheetToast: View {
+    let text: String?
+
+    var body: some View {
+        if let text {
+            Text(text)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .accessibilityAddTraits(.isStaticText)
+        }
+    }
+}
+
+// MARK: mi-industry
+
+struct L02MIIndustrySheet: View {
+    @ObservedObject var draft: L02MerchantDraft
+    let onDone: () -> Void
+    let onClose: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var note: String?
+    @State private var noteID = 0
+    @State private var warn = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                L02MISheetHead(title: CheinCopy(zh: "行业类型", en: "Industry").text(lang), onClose: onClose, onOK: onDone)
+                Text(CheinCopy(zh: "最多选 5 个，第一个会作为主要类型", en: "Pick up to 5; the first is the main type").text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .l02Wrap()
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+                L02Flow(spacing: CheinRadius.s * 5 / 6) {
+                    ForEach(L02MerchantCopy.industries, id: \.zh) { item in
+                        L02MIChoiceChip(title: item.text(lang), isOn: draft.industry.contains(item.zh)) {
+                            toggle(item.zh)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
+                CheinButton(L02Copy.confirm.text(lang), action: onDone)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
+            }
+        }
+        .overlay(alignment: .top) {
+            L02MISheetToast(text: note)
+                .padding(.top, CheinSpace.rowHeight)
+                .animation(CheinMotion.pop, value: note)
+        }
+        .cheinHaptic(.warning, trigger: warn)
+        .task(id: noteID) {
+            guard note != nil else { return }
+            try? await Task.sleep(nanoseconds: L02Timing.beat * 3)
+            note = nil
+        }
+        .l02miSheetChrome()
+    }
+
+    private func toggle(_ key: String) {
+        if draft.industry.contains(key) {
+            draft.industry.removeAll { $0 == key }
+        } else if draft.industry.count >= 5 {
+            warn += 1
+            note = CheinCopy(zh: "最多选 5 个", en: "Pick up to 5").text(lang)
+            noteID += 1
+        } else {
+            draft.industry.append(key)
+        }
+    }
+}
+
+// MARK: mi-hours
+
+struct L02MIHoursSheet: View {
+    @ObservedObject var draft: L02MerchantDraft
+    let onDone: () -> Void
+    let onClose: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var start = Date()
+    @State private var end = Date()
+    @State private var problem: CheinCopy?
+    @State private var fail = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                L02MISheetHead(title: CheinCopy(zh: "设置经营时间", en: "Set opening hours").text(lang), onClose: onClose, onOK: finish)
+                caption(CheinCopy(zh: "经营日", en: "Open days"))
+                    .padding(.top, CheinRadius.xs / 2)
+                days
+                caption(CheinCopy(zh: "营业时段", en: "Hours"))
+                times
+                if let problem {
+                    HStack(spacing: CheinRadius.xs * 0.75) {
+                        Image(systemName: "exclamationmark.triangle")
+                        Text(problem.text(lang)).l02Wrap()
+                    }
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.destructive)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+                    .transition(.opacity)
+                    .accessibilityAddTraits(.isStaticText)
+                }
+                CheinButton(L02Copy.done.text(lang), action: finish)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
+            }
+            .animation(CheinMotion.glass, value: problem)
+        }
+        .cheinHaptic(.error, trigger: fail)
+        .onAppear {
+            start = L02MIClock.date(draft.start)
+            end = L02MIClock.date(draft.end)
+        }
+        .l02miSheetChrome()
+    }
+
+    private func caption(_ title: CheinCopy) -> some View {
+        HStack(spacing: CheinRadius.xs / 4) {
+            Text(title.text(lang)).foregroundStyle(CheinColor.textTertiary)
+            Text("*").foregroundStyle(CheinColor.destructive)
+                .accessibilityLabel(Text(CheinCopy(zh: "必填", en: "Required").text(lang)))
+        }
+        .font(.chein(.footnote))
+        .padding(.horizontal, CheinSpace.side * 2)
+        .padding(.bottom, CheinRadius.xs)
+    }
+
+    private var days: some View {
+        HStack(spacing: CheinRadius.xs) {
+            ForEach(Array(L02MerchantCopy.days.enumerated()), id: \.offset) { index, day in
+                L02MIDayButton(
+                    title: day.text(lang),
+                    label: CheinCopy(zh: "周" + day.zh, en: day.en).text(lang),
+                    isOn: draft.days[index]
+                ) {
+                    draft.days[index].toggle()
+                    problem = nil
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
+    }
+
+    private var times: some View {
+        HStack(alignment: .bottom, spacing: CheinRadius.s * 5 / 6) {
+            timeBox(CheinCopy(zh: "开始时间", en: "Start time"), $start)
+            Text(CheinCopy(zh: "至", en: "to").text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(minHeight: CheinSpace.cta - CheinRadius.xs / 2)
+            timeBox(CheinCopy(zh: "结束时间", en: "End time"), $end)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.titleToContent - CheinRadius.xs / 4)
+    }
+
+    private func timeBox(_ title: CheinCopy, _ value: Binding<Date>) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs * 0.75) {
+            Text(title.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+            DatePicker("", selection: value, displayedComponents: .hourAndMinute)
+                .labelsHidden()
+                .datePickerStyle(.compact)
+                .environment(\.locale, Locale(identifier: "en_GB"))
+                .tint(CheinColor.accent)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta - CheinRadius.xs / 2)
+                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .onChange(of: value.wrappedValue) { _, _ in problem = nil }
+                .accessibilityLabel(Text(title.text(lang)))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func finish() {
+        let from = L02MIClock.text(start)
+        let to = L02MIClock.text(end)
+        if !draft.days.contains(true) {
+            problem = CheinCopy(zh: "至少选择一个经营日", en: "Pick at least one open day")
+            fail += 1
+            return
+        }
+        if to <= from {
+            problem = CheinCopy(zh: "结束时间需晚于开始时间", en: "End time must be after start time")
+            fail += 1
+            return
+        }
+        draft.start = from
+        draft.end = to
+        draft.hoursSet = true
+        draft.errors["hours"] = nil
+        onDone()
+    }
+}
+
+/// proto `.mi-days button` — equal circles in a 7-column grid, blue when on (role=checkbox).
+struct L02MIDayButton: View {
+    let title: String
+    let label: String
+    let isOn: Bool
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.subhead, weight: .semibold))
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity)
+                .aspectRatio(1, contentMode: .fit)
+                .background(isOn ? CheinColor.accent : CheinColor.secondaryFill.opacity(0.6), in: Circle())
+                .animation(CheinMotion.glass, value: isOn)
+        }
+        .buttonStyle(L02MIPress(scale: 0.9))
+        .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+enum L02MIClock {
+    private static let formatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    static func date(_ text: String) -> Date {
+        let parts = text.split(separator: ":").compactMap { Int($0) }
+        let hour = parts.first ?? 9
+        let minute = parts.count > 1 ? parts[1] : 0
+        return Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date()
+    }
+
+    static func text(_ date: Date) -> String {
+        formatter.string(from: date)
+    }
+}
+
+// MARK: mi-place / mi-claim
+
+struct L02MISearchField: View {
+    let placeholder: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: CheinRadius.xs) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            TextField(placeholder, text: $text)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityLabel(Text(placeholder))
+        }
+        .padding(.horizontal, CheinRadius.s)
+        .frame(minHeight: CheinHit.minimum - CheinRadius.xs / 2)
+        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
+    }
+}
+
+/// proto `ui.cell` inside a `.group`: optional icon tile, bold title, sub line, chevron.
+struct L02MICell: View {
+    let title: String
+    let sub: String
+    var icon: String?
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinSpace.titleToContent + CheinRadius.xs / 2, height: CheinSpace.titleToContent + CheinRadius.xs / 2)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    Text(title)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l02Wrap()
+                    Text(sub)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l02Wrap()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .frame(minHeight: CheinSpace.rowHeight - CheinRadius.xs / 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L02MIPress(scale: 1, wash: true))
+        .cheinHaptic(.selection, trigger: taps)
+    }
+}
+
+struct L02MIPlaceSheet: View {
+    let onPick: (String) -> Void
+    let onClose: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var query = ""
+
+    private let places: [(String, String)] = [
+        ("河畔咖啡", "静安区南苏州路 1247 号"),
+        ("河畔咖啡（北苏州路店）", "虹口区北苏州路 400 号"),
+        ("南苏州路 1247 号", "上海市静安区南苏州路")
+    ]
+
+    private var shown: [(String, String)] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return places }
+        return places.filter { place in
+            [place.0, place.1, L02MIText.value(place.0, .en), L02MIText.value(place.1, .en)]
+                .contains { $0.localizedCaseInsensitiveContains(q) }
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                L02MISheetHead(title: CheinCopy(zh: "选择店铺位置", en: "Choose the store location").text(lang), onClose: onClose)
+                L02MISearchField(placeholder: CheinCopy(zh: "搜索地址或店名", en: "Search address or shop").text(lang), text: $query)
+                VStack(spacing: 0) {
+                    ForEach(Array(shown.enumerated()), id: \.offset) { index, place in
+                        if index > 0 { L02MIRule() }
+                        L02MICell(title: L02MIText.value(place.0, lang), sub: L02MIText.value(place.1, lang), icon: "mappin.and.ellipse") {
+                            onPick(place.1)
+                        }
+                    }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
+                .animation(CheinMotion.glass, value: query)
+            }
+        }
+        .l02miSheetChrome()
+    }
+}
+
+struct L02MIClaimStore {
+    let name: CheinCopy
+    let sub: CheinCopy
+    let ask: CheinCopy
+}
+
+struct L02MIClaimSheet: View {
+    let onPick: (L02MIClaimStore) -> Void
+    let onClose: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var query = ""
+
+    private let stores: [L02MIClaimStore] = [
+        L02MIClaimStore(
+            name: CheinCopy(zh: "河畔咖啡", en: "Riverside Coffee"),
+            sub: CheinCopy(zh: "静安区南苏州路 1247 号 · 已有 128 位玩家到访", en: "1247 Nan Suzhou Rd, Jing'an · 128 players visited"),
+            ask: CheinCopy(zh: "认领「河畔咖啡」？", en: "Claim \u{201C}Riverside Coffee\u{201D}?")
+        ),
+        L02MIClaimStore(
+            name: CheinCopy(zh: "梧桐书房", en: "Wutong Study"),
+            sub: CheinCopy(zh: "徐汇区武康路 99 号 · 已有 56 位玩家到访", en: "99 Wukang Rd, Xuhui · 56 players visited"),
+            ask: CheinCopy(zh: "认领「梧桐书房」？", en: "Claim \u{201C}Wutong Study\u{201D}?")
+        )
+    ]
+
+    private var shown: [L02MIClaimStore] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return stores }
+        return stores.filter { $0.name.zh.contains(q) || $0.name.en.localizedCaseInsensitiveContains(q) || $0.sub.zh.contains(q) }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                L02MISheetHead(title: CheinCopy(zh: "认领已有门店", en: "Claim an existing store").text(lang), onClose: onClose)
+                L02MISearchField(placeholder: CheinCopy(zh: "搜索门店名称", en: "Search store name").text(lang), text: $query)
+                VStack(spacing: 0) {
+                    ForEach(Array(shown.enumerated()), id: \.offset) { index, store in
+                        if index > 0 { L02MIRule() }
+                        L02MICell(title: store.name.text(lang), sub: store.sub.text(lang)) {
+                            onPick(store)
+                        }
+                    }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .clipShape(CheinRadius.continuous(CheinRadius.m))
+                .padding(.horizontal, CheinSpace.side)
+                .animation(CheinMotion.glass, value: query)
+                Text(CheinCopy(zh: "找不到你的店？关闭后点「开始入驻」新建。", en: "Can't find your shop? Close this and tap \u{201C}Get started\u{201D} to create it.").text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .l02Wrap()
+                    .padding(.horizontal, CheinSpace.side * 2)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.titleToContent)
+            }
+        }
+        .l02miSheetChrome()
+    }
+}
+
+/// Full-width hairline between grouped rows.
+struct L02MIRule: View {
+    var body: some View {
+        Rectangle()
+            .fill(CheinColor.secondaryFill)
+            .frame(height: l02MIHairline)
+            .frame(maxWidth: .infinity)
+    }
+}
