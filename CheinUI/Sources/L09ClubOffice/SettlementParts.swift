@@ -154,8 +154,8 @@ struct L09SettlementCard<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -203,7 +203,7 @@ struct L09SettlementCardPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .overlay {
-                CheinRadius.continuous(CheinRadius.m)
+                CheinRadius.continuous(CheinRadius.card)
                     .fill(CheinColor.textPrimary.opacity(configuration.isPressed ? 0.06 : 0))
                     .allowsHitTesting(false)
             }

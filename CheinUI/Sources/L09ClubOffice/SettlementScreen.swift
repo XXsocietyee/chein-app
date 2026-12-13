@@ -364,8 +364,8 @@ struct SettlementScreen: View {
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            .contentShape(CheinRadius.continuous(CheinRadius.m))
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .contentShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(L09SettlementCardPress())
         .accessibilityElement(children: .combine)
