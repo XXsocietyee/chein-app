@@ -224,8 +224,22 @@ struct OfficialRoutePage: View {
                     chrome.routeID = route.id
                     chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
                 }
-                .padding(CheinSpace.side)
-                .background(CheinColor.ground)
+                // Prototype `.cta`: 18 / 16 / 30 padding over a fade from clear to the page ground at 40 %.
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side + 2)
+                .padding(.bottom, L03Measure.tight)
+                .background {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CheinColor.ground.opacity(0), location: 0),
+                            .init(color: CheinColor.ground, location: 0.4)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                }
             }
         }
         .onAppear {
@@ -303,8 +317,9 @@ struct OfficialRoutePage: View {
             Text("\(stop.id + 1)")
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .overlay(Circle().stroke(CheinColor.textSecondary, lineWidth: L03Measure.tight * 3 / 16))
+                // Prototype `.§no`: 29 pt ring, 1.5 pt ink2 stroke.
+                .frame(width: CheinSpace.sectionTop - 1, height: CheinSpace.sectionTop - 1)
+                .overlay(Circle().strokeBorder(CheinColor.textSecondary, lineWidth: L03Measure.tight * 3 / 16))
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(stop.name.text(lang))
                     .font(.chein(.body, weight: .semibold))
@@ -429,7 +444,8 @@ struct OfficialRoutePage: View {
                     cover = .pin(picked.id)
                 }
             )
-            .frame(height: CheinSpace.rowHeight * 3)
+            // Prototype node sheet map: 180 high, 16 corner, 12 to the address line.
+            .frame(height: CheinSpace.sectionTop * 6)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .padding(.bottom, -L03Measure.tight / 2)
             Text(stop.address.text(lang) + sheetStay(stop.stay))
