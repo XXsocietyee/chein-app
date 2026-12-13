@@ -64,10 +64,14 @@ struct RoamPage: View {
             .onPreferenceChange(L01RoamTileFrames.self) { tileFrames = $0 }
         }
         .background {
-            L01RoamMap()
-                .opacity(passportOn ? 0 : 1)
-                .animation(CheinMotion.sheet, value: passportOn)
-                .ignoresSafeArea()
+            // `.screen[data-page="roam"].pp-on{background:#000}`: 漫游护照 sits on plain black; the map fades out (.25 s).
+            ZStack {
+                CheinColor.settingsGround
+                L01RoamMap()
+                    .opacity(passportOn ? 0 : 1)
+            }
+            .animation(CheinMotion.sheet, value: passportOn)
+            .ignoresSafeArea()
         }
         .overlay { passportZoom }
         .sheet(isPresented: $citySheet) {
@@ -731,71 +735,42 @@ private struct L01RoamStateBox: View {
 
 /// The dark city map behind 漫游 (`map-9914601-dark.jpg`, brightened), with the side and top/bottom vignettes.
 private struct L01RoamMap: View {
-    var body: some View {
-        // The prototype's dark city map tile (`bg: 'map:assets/gameplay/map-9914601-dark.jpg'`).
-        CheinPicture("gameplay/map-9914601-dark.jpg")
-    }
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private var drawnFallback: some View {
+    var body: some View {
+        // `.amb>i.map{background:#111}` + `.amb>i.map>b{filter:brightness(1.6) contrast(1.15) saturate(1.1);
+        // opacity:.85;background-position:center 40%}` + the `::after` side and top/bottom vignettes.
         ZStack {
-            CheinColor.surface
-            Canvas { ctx, size in
-                let w = size.width
-                let h = size.height
-                // blocks
-                var parks = Path()
-                parks.addRoundedRect(in: CGRect(x: w * 0.06, y: h * 0.58, width: w * 0.22, height: h * 0.1), cornerSize: CGSize(width: 10, height: 10))
-                parks.addRoundedRect(in: CGRect(x: w * 0.62, y: h * 0.16, width: w * 0.2, height: h * 0.08), cornerSize: CGSize(width: 10, height: 10))
-                parks.addEllipse(in: CGRect(x: w * 0.4, y: h * 0.78, width: w * 0.26, height: h * 0.09))
-                ctx.fill(parks, with: .color(CheinColor.success.opacity(0.12)))
-                // river
-                var river = Path()
-                river.move(to: CGPoint(x: -20, y: h * 0.36))
-                river.addCurve(to: CGPoint(x: w + 20, y: h * 0.48), control1: CGPoint(x: w * 0.35, y: h * 0.22), control2: CGPoint(x: w * 0.6, y: h * 0.62))
-                ctx.stroke(river, with: .color(CheinColor.accent.opacity(0.28)), style: StrokeStyle(lineWidth: 26, lineCap: .round))
-                // street grid, slightly rotated like the Bund grid
-                var minor = Path()
-                var x: CGFloat = -w * 0.2
-                while x < w * 1.2 {
-                    minor.move(to: CGPoint(x: x, y: -20))
-                    minor.addLine(to: CGPoint(x: x + w * 0.18, y: h + 20))
-                    x += 38
-                }
-                var y: CGFloat = 0
-                while y < h + 40 {
-                    minor.move(to: CGPoint(x: -20, y: y))
-                    minor.addLine(to: CGPoint(x: w + 20, y: y - w * 0.12))
-                    y += 46
-                }
-                ctx.stroke(minor, with: .color(CheinColor.textPrimary.opacity(0.07)), lineWidth: 1)
-                var major = Path()
-                major.move(to: CGPoint(x: w * 0.12, y: -20))
-                major.addCurve(to: CGPoint(x: w * 0.3, y: h + 20), control1: CGPoint(x: w * 0.2, y: h * 0.3), control2: CGPoint(x: w * 0.1, y: h * 0.7))
-                major.move(to: CGPoint(x: -20, y: h * 0.7))
-                major.addLine(to: CGPoint(x: w + 20, y: h * 0.62))
-                major.move(to: CGPoint(x: w * 0.74, y: -20))
-                major.addLine(to: CGPoint(x: w * 0.9, y: h + 20))
-                ctx.stroke(major, with: .color(CheinColor.textPrimary.opacity(0.16)), lineWidth: 3)
+            CheinColor.ground
+            GeometryReader { geo in
+                CheinPicture("gameplay/map-9914601-dark.jpg")
+                    .frame(width: geo.size.width, height: geo.size.height * 1.1)
+                    .offset(y: -geo.size.height * 0.04)
+                    .brightness(reduceTransparency ? -0.1 : 0.14)
+                    .contrast(1.15)
+                    .saturation(1.1)
+                    .opacity(0.85)
             }
+            .clipped()
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.surface.opacity(0.85), location: 0),
-                    .init(color: CheinColor.surface.opacity(0.45), location: 0.08),
-                    .init(color: CheinColor.surface.opacity(0), location: 0.26),
-                    .init(color: CheinColor.surface.opacity(0), location: 0.74),
-                    .init(color: CheinColor.surface.opacity(0.45), location: 0.92),
-                    .init(color: CheinColor.surface.opacity(0.85), location: 1)
+                    .init(color: CheinColor.ground.opacity(0.85), location: 0),
+                    .init(color: CheinColor.ground.opacity(0.45), location: 0.08),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.26),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.74),
+                    .init(color: CheinColor.ground.opacity(0.45), location: 0.92),
+                    .init(color: CheinColor.ground.opacity(0.85), location: 1)
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
             )
             LinearGradient(
                 stops: [
-                    .init(color: CheinColor.surface.opacity(0.9), location: 0),
-                    .init(color: CheinColor.surface.opacity(0.45), location: 0.2),
-                    .init(color: CheinColor.surface.opacity(0), location: 0.34),
-                    .init(color: CheinColor.surface.opacity(0), location: 0.7),
-                    .init(color: CheinColor.surface.opacity(0.45), location: 1)
+                    .init(color: CheinColor.ground.opacity(0.9), location: 0),
+                    .init(color: CheinColor.ground.opacity(0.45), location: 0.2),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.34),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.7),
+                    .init(color: CheinColor.ground.opacity(0.45), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
