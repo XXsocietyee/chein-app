@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import SwiftUI
 
@@ -145,7 +146,7 @@ struct CheckinScreen: View {
         let masked = current.text.zh == "已退款"
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                OfficeMark(name: "林夏", diameter: CheinSpace.cta)
+                OfficeMark(name: "林夏", diameter: CheinSpace.cta, avatar: OfficeAvatar.linXia)
                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                     OfficeText(copy: CheinCopy(zh: "林夏", en: "Lin Xia"), style: .subhead, weight: .semibold)
                     OfficeText(copy: CheinCopy(zh: "2026-08-31 14:00", en: "2026-08-31 14:00"), style: .footnote, color: CheinColor.textTertiary)
@@ -189,12 +190,14 @@ struct CheckinScreen: View {
                     office.open(CheinLink.to("club-topic-detail") + "?topicId=9")
                 } label: {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
-                        CheinRadius.continuous(CheinRadius.s)
-                            .fill(CheinColor.secondaryFill)
+                        // `<img src="assets/fe-night.jpg">` 125 × 86, radius 12, object-fit:cover.
+                        CheinPicture("fe-night.jpg")
                             .frame(
                                 width: CheinSpace.rowHeight + CheinSpace.rowHeight,
                                 height: CheinSpace.rowHeight + CheinSpace.side + CheinRadius.xs
                             )
+                            .background(CheinColor.secondaryFill)
+                            .clipShape(CheinRadius.continuous(CheinRadius.s))
                         VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
                             OfficeText(copy: CheinCopy(zh: "2026-08-31 14:00", en: "2026-08-31 14:00"), style: .caption, color: CheinColor.textTertiary)
                             OfficeText(copy: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), style: .subhead, weight: .semibold)

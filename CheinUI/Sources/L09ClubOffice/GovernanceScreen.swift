@@ -6,6 +6,8 @@ struct GovernanceScreen: View {
     private struct Member: Identifiable {
         let id: Int
         let name: CheinCopy
+        /// `B.members[].avatar` — 老陈 has none and shows his initial.
+        var avatar: String = ""
     }
 
     private struct Ban: Identifiable {
@@ -72,10 +74,10 @@ struct GovernanceScreen: View {
     init(state: String) {
         _mode = State(initialValue: state)
         _members = State(initialValue: [
-            Member(id: 11, name: CheinCopy(zh: "林夏", en: "Lin Xia")),
-            Member(id: 12, name: CheinCopy(zh: "阿柚", en: "A-You")),
-            Member(id: 13, name: CheinCopy(zh: "周一一", en: "Mon Mon")),
-            Member(id: 14, name: CheinCopy(zh: "Momo", en: "Momo")),
+            Member(id: 11, name: CheinCopy(zh: "林夏", en: "Lin Xia"), avatar: OfficeAvatar.all[0]),
+            Member(id: 12, name: CheinCopy(zh: "阿柚", en: "A-You"), avatar: OfficeAvatar.all[1]),
+            Member(id: 13, name: CheinCopy(zh: "周一一", en: "Mon Mon"), avatar: OfficeAvatar.all[2]),
+            Member(id: 14, name: CheinCopy(zh: "Momo", en: "Momo"), avatar: OfficeAvatar.all[3]),
             Member(id: 15, name: CheinCopy(zh: "老陈", en: "Lao Chen"))
         ])
         _bans = State(initialValue: [
@@ -701,7 +703,7 @@ struct GovernanceScreen: View {
         let choice = selected ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select")
         return Button(action: action) {
             HStack(spacing: CheinRadius.s) {
-                OfficeMark(name: person.name.text(lang))
+                OfficeMark(name: person.name.text(lang), avatar: person.avatar)
                 Text(person.name.text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
