@@ -119,6 +119,8 @@ struct ClubDetailPage: View {
     private func go(_ page: String, state: String = "normal", params: [String: String] = [:]) {
         let id = CheinLink.to(page)
         if L08DtLane.pages.contains(id) {
+            if id == "club-notify" { L08OpLaunch.activity = params["activityId"] != nil }
+            if id == "club-group-code" && params["name"] == nil { L08OpLaunch.codeName = nil }
             session.open(id, state: state)
         } else {
             pushToken += 1
@@ -1213,6 +1215,7 @@ struct ClubDetailPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if role.manage {
                     miniCapsule(CheinCopy(zh: "出示团码", en: "Show group code")) {
+                        L08OpLaunch.codeName = event.name
                         go("club-group-code", state: "ready", params: ["clubId": club.id, "activityId": event.id, "name": event.name.zh])
                     }
                 }
