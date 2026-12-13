@@ -330,14 +330,21 @@ struct MyTeamsView: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// Prototype `mtApply`: the whole card asks to apply (or says 申请审核中); only 在地图上看 pushes the map.
+    private func applyTapped(_ team: NearbyTeam) {
+        if team.applied {
+            session.feel(.light)
+            session.say(CheinCopy(zh: "申请审核中", en: "Application under review"), lang)
+        } else {
+            session.feel(.light)
+            dialog = .apply(team.id)
+        }
+    }
+
     private func nearbyCard(_ team: NearbyTeam) -> some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
             Button {
-                if team.applied {
-                    session.say(CheinCopy(zh: "申请审核中", en: "Application under review"), lang)
-                } else {
-                    dialog = .apply(team.id)
-                }
+                applyTapped(team)
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     faceStack(count: 2)
@@ -369,7 +376,10 @@ struct MyTeamsView: View {
         }
         .padding(CheinSpace.side)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .contentShape(CheinRadius.continuous(CheinRadius.card))
+        .onTapGesture { applyTapped(team) }
         .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .contain)
     }
 
     /// Prototype `faces(n)`: the first min(3, n) `B.AV` avatars in a 46 pt box — one 46 pt face, or 30 pt faces
