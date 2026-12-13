@@ -1,0 +1,920 @@
+import CheinDesign
+import Combine
+import SwiftUI
+
+/// Sizes of the Threads renderer (`proto/pages/channel/threads.js`, `.th2-*`) that CheinSpace does not tokenise.
+enum L01FeedSize {
+    static let avatar: CGFloat = 36
+    static let badge: CGFloat = 18
+    static let badgeRing: CGFloat = 23
+    static let tileWidth: CGFloat = 177
+    static let tileHeight: CGFloat = 236
+    static let tileGap: CGFloat = 6
+    static let singleMax: CGFloat = 340
+    static let linkCover: CGFloat = 220
+    static let playThumb: CGFloat = 56
+    static let recWidth: CGFloat = 148
+    static let recAvatar: CGFloat = 72
+    static let burst: CGFloat = 86
+    static let actPill: CGFloat = 32
+    static let refreshDot: CGFloat = 26
+}
+
+/// Motion values of the Threads renderer (threads.js keyframes th2-heart / th2-spin / th2-burst).
+enum L01FeedTime {
+    static let heartDip: TimeInterval = 0.15
+    static let heartPop: TimeInterval = 0.175
+    static let heartSettle: TimeInterval = 0.175
+    static let spin: TimeInterval = 0.55
+    static let burstIn: TimeInterval = 0.19
+    static let burstHold: TimeInterval = 0.22
+    static let burstOut: TimeInterval = 0.34
+}
+
+private let l01FeedTints: [Color] = [CheinColor.accent, CheinColor.warning, CheinColor.sealInk, CheinColor.success]
+
+private func l01FeedSeed(_ id: String) -> Int {
+    id.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+}
+
+/// threads.js `fmt`: 1,234 · 1.2万 (English: 12.3K).
+private func l01FeedCount(_ n: Int, _ lang: CheinLang) -> String {
+    if n < 0 { return "" }
+    if n >= 10000 {
+        let tenths = (Double(n) / 1000).rounded() / 10
+        let whole = tenths.rounded() == tenths
+        if lang == .en {
+            let k = (Double(n) / 100).rounded() / 10
+            return (k.rounded() == k ? String(Int(k)) : String(k)) + "K"
+        }
+        return (whole ? String(Int(tenths)) : String(tenths)) + "万"
+    }
+    if n >= 1000 {
+        let s = String(n)
+        let split = s.index(s.endIndex, offsetBy: -3)
+        return String(s[..<split]) + "," + String(s[split...])
+    }
+    return String(n)
+}
+
+/// threads.js `hashify`: #tags in the accent colour.
+private func l01FeedRich(_ text: String) -> AttributedString {
+    var out = AttributedString()
+    var run = ""
+    var tag = false
+    func flush() {
+        guard !run.isEmpty else { return }
+        var piece = AttributedString(run)
+        if tag && run.count > 1 { piece.foregroundColor = CheinColor.accent }
+        out.append(piece)
+        run = ""
+    }
+    for ch in text {
+        if ch == "#" {
+            flush()
+            tag = true
+            run.append(ch)
+            continue
+        }
+        if tag && (ch.isWhitespace || "，。！？".contains(ch)) {
+            flush()
+            tag = false
+        }
+        run.append(ch)
+    }
+    flush()
+    return out
+}
+
+// MARK: - 帖文 root
+
+/// 帖文 root. `proto/pages/core/roots.js` id 'post-feed' as overridden by `proto/pages/channel/threads.js`
+/// (compose row, Threads cards, 为你推荐 after the second post, refreshing state), zz-ix.js (long-press lift menu,
+/// ＋ fan), zz-flow.js (pull-to-refresh), proto.js (large title, dock hides on scroll and the ＋ takes over).
+struct PostFeedPage: View {
+    let state: String
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        L01ClubsPullScroll {
+            VStack(alignment: .leading, spacing: 0) {
+                L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
+                    L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                }
+                if state == "signed-out" {
+                    L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
+                } else {
+                    if state == "refreshing" { refreshDot }
+                    L01FeedComposeRow()
+                        .padding(.top, CheinRadius.xs)
+                    if state == "loading" {
+                        L01ClubsSkeleton(kind: .list)
+                    } else if state == "empty" {
+                        L01ClubsStateBox(
+                            symbol: "bubble.left",
+                            title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
+                            detail: CheinCopy(zh: "关注一些玩家，或者发第一条，分享你在城市里的发现", en: "Follow some players, or post the first one to share what you've found in the city"),
+                            actionTitle: CheinCopy(zh: "发帖", en: "Post")
+                        ) { session.open("post-compose") }
+                    } else {
+                        feed
+                    }
+                }
+            }
+        }
+        .task(id: state) {
+            guard state == "refreshing" else { return }
+            try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            session.setState("post-feed", "normal")
+        }
+    }
+
+    private var feed: some View {
+        let cards = L01Fixtures.feed
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                L01ThreadCard(card: card)
+                if index < cards.count - 1 { L01ClubsHairline() }
+                if index == 1 { L01FeedRecs() }
+            }
+            Color.clear.frame(height: CheinSpace.titleToContent)
+        }
+    }
+
+    /// threads.js refreshing: a shimmering 26 pt dot above the compose row until the state settles.
+    private var refreshDot: some View {
+        Circle()
+            .fill(CheinColor.surface)
+            .frame(width: L01FeedSize.refreshDot, height: L01FeedSize.refreshDot)
+            .l01ClubsShimmer()
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CheinSpace.side + CheinRadius.xs / 4)
+            .transition(.opacity)
+            .accessibilityLabel(Text(CheinCopy(zh: "刷新中", en: "Refreshing").text(lang)))
+    }
+}
+
+/// `.th2-compose`: avatar, name and 有什么新鲜事？, the whole row opens compose.
+private struct L01FeedComposeRow: View {
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Button { session.open("post-compose") } label: {
+            HStack(alignment: .center, spacing: CheinRadius.s - 2) {
+                L01FeedAvatar(name: L01Fixtures.meName, tint: CheinColor.accent)
+                VStack(alignment: .leading, spacing: 0) {
+                    L01Text(L01Fixtures.meName)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    L01Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?"))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs - 2)
+            .padding(.bottom, CheinRadius.s)
+            .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L01FeedRowPress())
+        .overlay(alignment: .bottom) { L01ClubsHairline() }
+        .accessibilityLabel(Text(CheinCopy(zh: "发布帖文", en: "publish your post").text(lang)))
+    }
+}
+
+/// `.th2-compose:active { background: rgba(255,255,255,.03) }`.
+private struct L01FeedRowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(CheinColor.textPrimary.opacity(configuration.isPressed ? 0.04 : 0))
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// `.th2-acts button:active { background: rgba(255,255,255,.08) }` on a 32 pt pill inside a 44 pt hit box.
+private struct L01FeedActPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                Capsule()
+                    .fill(CheinColor.textPrimary.opacity(configuration.isPressed ? 0.08 : 0))
+                    .frame(height: L01FeedSize.actPill)
+            }
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// Lettered avatar circle (the prototype's memoji photos).
+private struct L01FeedAvatar: View {
+    let name: CheinCopy
+    let tint: Color
+    var size: CGFloat = L01FeedSize.avatar
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Text(String(name.text(lang).prefix(1)).uppercased())
+            .font(.chein(size > L01FeedSize.avatar ? .title2 : .footnote, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: size, height: size)
+            .background(
+                LinearGradient(colors: [tint.opacity(0.85), tint.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: Circle()
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - P.thread.post
+
+private struct L01FeedPopFrame {
+    var scale: CGFloat = 1
+    var turn: Double = 0
+}
+
+private struct L01FeedBurstFrame {
+    var scale: CGFloat = 0.2
+    var opacity: Double = 0
+    var rise: CGFloat = 0
+}
+
+/// The one Threads post renderer (`P.thread.post`) shared by 帖文, 我的 → 帖文 and detail-style lists.
+struct L01ThreadCard: View {
+    let card: L01Fixtures.FeedCard
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+    @State private var likeTicks = 0
+    @State private var repostTicks = 0
+    @State private var lightTicks = 0
+    @State private var tileBursts: [Int: Int] = [:]
+    @State private var burstPoints: [Int: CGPoint] = [:]
+    @State private var viewerShown = false
+    @State private var viewerStart = 0
+
+    private var liked: Bool { session.liked.contains(card.id) }
+    private var reposted: Bool { session.reposted.contains(card.id) }
+    private var seed: Int { l01FeedSeed(card.id) }
+
+    var body: some View {
+        L01Hold(make: { session.postHoldMenu() }) {
+            HStack(alignment: .top, spacing: CheinRadius.xs / 4) {
+                avatarColumn
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    Text(l01FeedRich(card.body.text(lang)))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineSpacing(CheinRadius.xs / 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, CheinRadius.xs / 4)
+                    media
+                    attachment
+                    actions
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.leading, CheinSpace.side)
+            .padding(.trailing, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.xs / 2)
+            .contentShape(Rectangle())
+            .onTapGesture { session.consumeTap { session.open("post-detail", fromCard: true) } }
+        }
+        .accessibilityElement(children: .contain)
+        .cheinHaptic(.light, trigger: lightTicks)
+        .modifier(L01FeedViewerCover(shown: $viewerShown) {
+            L01FeedViewer(count: max(card.photos, 1), seed: seed, start: viewerStart) { viewerShown = false }
+        })
+    }
+
+    // MARK: avatar + follow badge
+
+    private var avatarColumn: some View {
+        let on = session.followed.contains(card.id)
+        return ZStack(alignment: .topLeading) {
+            Button {
+                session.consumeTap { session.open(card.mine ? "me" : "friend-profile") }
+            } label: {
+                L01FeedAvatar(name: card.name, tint: l01FeedTints[seed % l01FeedTints.count])
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L01PressStyle(scale: 0.92))
+            .accessibilityLabel(Text(card.name.text(lang)))
+            if !card.mine, card.follow != nil {
+                Button {
+                    session.consumeTap { session.toggleFollow(card.id) }
+                } label: {
+                    Image(systemName: on ? "checkmark" : "plus")
+                        .font(.chein(.caption, weight: .heavy))
+                        .imageScale(.small)
+                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
+                        .frame(width: L01FeedSize.badge, height: L01FeedSize.badge)
+                        .background(on ? CheinColor.accent : CheinColor.primaryFill, in: Circle())
+                        .background(Circle().fill(CheinColor.ground).frame(width: L01FeedSize.badgeRing, height: L01FeedSize.badgeRing))
+                        .rotationEffect(.degrees(on ? 360 : 0))
+                        .animation(CheinMotion.pop, value: on)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(L01PressStyle(scale: 0.85))
+                .position(
+                    x: L01FeedSize.avatar + CheinRadius.xs / 2 - L01FeedSize.badge / 2,
+                    y: L01FeedSize.avatar + CheinRadius.xs / 2 - L01FeedSize.badge / 2
+                )
+                .accessibilityLabel(Text((card.follow ?? card.name).text(lang)))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
+    }
+
+    // MARK: header
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
+            Button {
+                session.consumeTap { session.open(card.mine ? "me" : "friend-profile") }
+            } label: {
+                L01Text(card.name)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            if card.verified {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.accent)
+                    .accessibilityLabel(Text(CheinCopy(zh: "已认证", en: "Verified").text(lang)))
+            }
+            if let topic = card.topic {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+                L01Text(topic)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+            L01Text(card.when)
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textTertiary)
+                .padding(.leading, CheinRadius.xs / 2)
+            Spacer(minLength: 0)
+            L01IconButton(system: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                session.consumeTap { session.menu = session.postMoreMenu() }
+            }
+            .padding(.vertical, -CheinRadius.s)
+            .padding(.trailing, -CheinRadius.s + CheinRadius.xs / 4)
+        }
+        .frame(minHeight: CheinSpace.side + CheinRadius.xs / 2)
+    }
+
+    // MARK: media
+
+    @ViewBuilder
+    private var media: some View {
+        if card.photos == 1 {
+            Color.clear
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .overlay { tile(0) }
+                .frame(maxWidth: .infinity, maxHeight: L01FeedSize.singleMax)
+                .padding(.trailing, CheinSpace.side)
+                .padding(.top, CheinRadius.xs + 1)
+        } else if card.photos > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: L01FeedSize.tileGap) {
+                    ForEach(0..<card.photos, id: \.self) { i in
+                        tile(i)
+                            .frame(width: L01FeedSize.tileWidth, height: L01FeedSize.tileHeight)
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.trailing, CheinSpace.side)
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .padding(.trailing, -CheinSpace.side)
+            .padding(.top, CheinRadius.xs + 1)
+        }
+    }
+
+    /// One photo: tap opens the viewer, double-tap bursts a heart where you tapped and likes the post.
+    private func tile(_ i: Int) -> some View {
+        let tint = l01FeedTints[(seed + i) % l01FeedTints.count]
+        return ZStack(alignment: .topLeading) {
+            CheinRadius.continuous(CheinRadius.xs)
+                .fill(LinearGradient(colors: [tint.opacity(0.55), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing))
+            CheinRadius.continuous(CheinRadius.xs)
+                .strokeBorder(CheinColor.secondaryFill.opacity(0.5), lineWidth: 1)
+            L01FeedBurst(trigger: tileBursts[i] ?? 0)
+                .position(burstPoints[i] ?? .zero)
+        }
+        .contentShape(CheinRadius.continuous(CheinRadius.xs))
+        .gesture(
+            SpatialTapGesture(count: 2)
+                .onEnded { value in
+                    let wasLiked = liked
+                    burstPoints[i] = value.location
+                    tileBursts[i, default: 0] += 1
+                    lightTicks += 1
+                    session.forceLike(card.id)
+                    if !wasLiked { likeTicks += 1 }
+                }
+                .exclusively(before: TapGesture().onEnded {
+                    session.consumeTap {
+                        viewerStart = i
+                        viewerShown = true
+                    }
+                })
+        )
+        .accessibilityElement()
+        .accessibilityLabel(Text(CheinCopy(zh: "图片 \(i + 1)", en: "Image \(i + 1)").text(lang)))
+        .accessibilityAddTraits([.isImage, .isButton])
+        .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { session.forceLike(card.id) }
+    }
+
+    // MARK: link card / play card
+
+    @ViewBuilder
+    private var attachment: some View {
+        if let play = card.play {
+            if let host = play.host {
+                linkCard(host: host, title: play.hostTitle ?? play.title)
+            } else {
+                playCard(play)
+            }
+        }
+    }
+
+    /// `.th2-link`: big cover and a small footer; tapping reports what opened.
+    private func linkCard(host: CheinCopy, title: CheinCopy) -> some View {
+        let tint = l01FeedTints[(seed + 1) % l01FeedTints.count]
+        return Button {
+            session.consumeTap { session.toast(CheinCopy(zh: "打开应用：城瘾通行证", en: "Open app: Chein Pass")) }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                LinearGradient(colors: [tint.opacity(0.6), CheinColor.surface], startPoint: .top, endPoint: .bottom)
+                    .frame(height: L01FeedSize.linkCover)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    L01Text(host)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                    L01Text(title)
+                        .font(.chein(.footnote, weight: .medium))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, CheinRadius.xs + 1)
+            }
+            .background(CheinColor.surface.opacity(0.6))
+            .clipShape(CheinRadius.continuous(CheinRadius.s))
+            .overlay {
+                CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.secondaryFill.opacity(0.6), lineWidth: 1)
+            }
+            .contentShape(CheinRadius.continuous(CheinRadius.s))
+        }
+        .buttonStyle(L01PressStyle(scale: 0.98))
+        .padding(.top, CheinRadius.xs + 1)
+        .accessibilityAddTraits(.isLink)
+    }
+
+    /// `T.playCard`: theme/template header, then 试玩 · 看看模板 · 改编.
+    private func playCard(_ play: L01Fixtures.FeedPlay) -> some View {
+        let isTopic = play.kind.zh == "主题"
+        let detail = isTopic ? "topic-detail" : "template-detail"
+        let tint = l01FeedTints[(seed + 2) % l01FeedTints.count]
+        let acts: [(CheinCopy, String, Bool)] = [
+            (CheinCopy(zh: "试玩", en: "Try it"), detail, false),
+            (CheinCopy(zh: "看看模板", en: "Browse templates"), "template-detail", false),
+            (CheinCopy(zh: "改编", en: "Remix"), "publish-topic", true)
+        ]
+        return VStack(spacing: 0) {
+            Button {
+                session.consumeTap { session.open(detail, fromCard: true) }
+            } label: {
+                HStack(alignment: .top, spacing: CheinRadius.s - 2) {
+                    CheinRadius.continuous(CheinRadius.xs)
+                        .fill(LinearGradient(colors: [tint.opacity(0.7), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: L01FeedSize.playThumb, height: L01FeedSize.playThumb)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 8) {
+                        L01Text(isTopic ? CheinCopy(zh: "主题", en: "Theme") : CheinCopy(zh: "玩法模板", en: "Gameplay template"))
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.accent)
+                        L01Text(play.title)
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.leading)
+                        L01Text(play.sub)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(CheinRadius.s - 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L01FeedRowPress())
+            L01ClubsHairline()
+            HStack(spacing: 0) {
+                ForEach(acts.indices, id: \.self) { i in
+                    if i > 0 {
+                        Rectangle()
+                            .fill(CheinColor.secondaryFill.opacity(0.45))
+                            .frame(width: 1)
+                            .accessibilityHidden(true)
+                    }
+                    Button {
+                        session.consumeTap { session.open(acts[i].1, fromCard: true) }
+                    } label: {
+                        Text(acts[i].0.text(lang))
+                            .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, CheinRadius.xs / 2)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L01FeedRowPress())
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .background(CheinColor.textPrimary.opacity(0.05))
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.secondaryFill.opacity(0.6), lineWidth: 1)
+        }
+        .padding(.top, CheinRadius.s - 2)
+        .padding(.bottom, CheinRadius.xs / 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(play.aria.text(lang)))
+    }
+
+    // MARK: actions
+
+    private var actions: some View {
+        HStack(spacing: CheinRadius.xs / 4) {
+            actButton(
+                symbol: liked ? "heart.fill" : "heart",
+                count: l01FeedCount(card.likes + (liked ? 1 : 0), lang),
+                label: CheinCopy(zh: "赞", en: "Like"),
+                tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
+                pop: likeTicks,
+                spin: false
+            ) {
+                let was = liked
+                session.toggleLike(card.id)
+                lightTicks += 1
+                if !was { likeTicks += 1 }
+            }
+            actButton(
+                symbol: "bubble.right",
+                count: l01FeedCount(card.comments, lang),
+                label: CheinCopy(zh: "回复", en: "Reply"),
+                tint: CheinColor.textSecondary,
+                pop: 0,
+                spin: false
+            ) {
+                session.open("post-detail", fromCard: true)
+            }
+            actButton(
+                symbol: "arrow.2.squarepath",
+                count: l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
+                label: CheinCopy(zh: "转发", en: "Repost"),
+                tint: reposted ? CheinColor.success : CheinColor.textSecondary,
+                pop: repostTicks,
+                spin: true
+            ) {
+                if reposted {
+                    session.toggleRepost(card.id)
+                } else {
+                    session.reposted.insert(card.id)
+                    repostTicks += 1
+                    session.menu = session.threadRepostMenu()
+                }
+            }
+            actButton(
+                symbol: "paperplane",
+                count: l01FeedCount(card.shares, lang),
+                label: CheinCopy(zh: "分享", en: "Share"),
+                tint: CheinColor.textSecondary,
+                pop: 0,
+                spin: false
+            ) {
+                session.presentShare()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, -CheinRadius.xs)
+        .padding(.top, CheinRadius.xs / 8)
+    }
+
+    private func actButton(symbol: String, count: String, label: CheinCopy, tint: Color, pop: Int, spin: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            session.consumeTap(action)
+        } label: {
+            HStack(spacing: CheinRadius.xs / 2) {
+                if spin {
+                    Image(systemName: symbol)
+                        .font(.chein(.body))
+                        .modifier(L01FeedSpinPop(trigger: pop))
+                } else {
+                    Image(systemName: symbol)
+                        .font(.chein(.body))
+                        .modifier(L01FeedHeartPop(trigger: pop))
+                }
+                if !count.isEmpty {
+                    Text(count)
+                        .font(.chein(.footnote))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .fixedSize()
+                }
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, CheinRadius.xs)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+            .animation(CheinMotion.pop, value: count)
+        }
+        .buttonStyle(L01FeedActPress())
+        .accessibilityLabel(Text(label.text(lang)))
+        .accessibilityValue(Text(count))
+    }
+}
+
+/// th2-heart: 1 → .72 → 1.28 → 1 over 0.5 s when a post is liked.
+private struct L01FeedHeartPop: ViewModifier {
+    let trigger: Int
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: L01FeedPopFrame(), trigger: trigger) { view, frame in
+            view.scaleEffect(frame.scale)
+        } keyframes: { _ in
+            KeyframeTrack(\.scale) {
+                CubicKeyframe(0.72, duration: L01FeedTime.heartDip)
+                CubicKeyframe(1.28, duration: L01FeedTime.heartPop)
+                CubicKeyframe(1, duration: L01FeedTime.heartSettle)
+            }
+        }
+    }
+}
+
+/// th2-spin: rotate from -180° and scale from .7 with a small overshoot when a post is reposted.
+private struct L01FeedSpinPop: ViewModifier {
+    let trigger: Int
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: L01FeedPopFrame(), trigger: trigger) { view, frame in
+            view
+                .scaleEffect(frame.scale)
+                .rotationEffect(.degrees(frame.turn))
+        } keyframes: { _ in
+            KeyframeTrack(\.scale) {
+                MoveKeyframe(0.7)
+                CubicKeyframe(1.06, duration: L01FeedTime.spin * 0.7)
+                CubicKeyframe(1, duration: L01FeedTime.spin * 0.3)
+            }
+            KeyframeTrack(\.turn) {
+                MoveKeyframe(-180)
+                CubicKeyframe(12, duration: L01FeedTime.spin * 0.7)
+                CubicKeyframe(0, duration: L01FeedTime.spin * 0.3)
+            }
+        }
+    }
+}
+
+/// `.th2-burst`: white heart that pops in, wobbles, then floats up and fades (0.75 s).
+private struct L01FeedBurst: View {
+    let trigger: Int
+
+    var body: some View {
+        Image(systemName: "heart.fill")
+            .resizable()
+            .scaledToFit()
+            .frame(width: L01FeedSize.burst, height: L01FeedSize.burst)
+            .foregroundStyle(CheinColor.textPrimary)
+            .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinRadius.xs - 1, y: CheinRadius.xs / 2)
+            .keyframeAnimator(initialValue: L01FeedBurstFrame(), trigger: trigger) { content, frame in
+                content
+                    .scaleEffect(frame.scale)
+                    .opacity(frame.opacity)
+                    .offset(y: frame.rise)
+            } keyframes: { _ in
+                KeyframeTrack(\.scale) {
+                    MoveKeyframe(0.2)
+                    CubicKeyframe(1.15, duration: L01FeedTime.burstIn)
+                    CubicKeyframe(0.94, duration: L01FeedTime.burstHold)
+                    CubicKeyframe(1.35, duration: L01FeedTime.burstOut)
+                }
+                KeyframeTrack(\.opacity) {
+                    MoveKeyframe(0)
+                    LinearKeyframe(1, duration: L01FeedTime.burstIn)
+                    LinearKeyframe(1, duration: L01FeedTime.burstHold)
+                    LinearKeyframe(0, duration: L01FeedTime.burstOut)
+                }
+                KeyframeTrack(\.rise) {
+                    MoveKeyframe(0)
+                    LinearKeyframe(0, duration: L01FeedTime.burstIn + L01FeedTime.burstHold)
+                    CubicKeyframe(-CheinRadius.l + CheinRadius.xs / 4 * 3, duration: L01FeedTime.burstOut)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - 为你推荐
+
+/// `T.recsHtml`: horizontal snap row of people cards. ✕ shrinks a card away; 关注 flips to 已关注.
+private struct L01FeedRecs: View {
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+    @State private var gone: Set<String> = []
+    @State private var dismissTicks = 0
+
+    private var visible: [L01Fixtures.FeedRec] { L01Fixtures.feedRecs.filter { !gone.contains($0.id) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s - 2) {
+            L01Text(CheinCopy(zh: "为你推荐", en: "For you"))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: CheinRadius.xs) {
+                    ForEach(visible) { rec in
+                        card(rec)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, CheinSpace.side)
+            }
+            .scrollTargetBehavior(.viewAligned)
+        }
+        .padding(.top, CheinRadius.s)
+        .padding(.bottom, CheinRadius.s + 2)
+        .overlay(alignment: .bottom) { L01ClubsHairline() }
+        .animation(CheinMotion.pop, value: gone)
+        .cheinHaptic(.light, trigger: dismissTicks)
+    }
+
+    private func card(_ rec: L01Fixtures.FeedRec) -> some View {
+        let key = "rec-" + rec.id
+        let on = session.followed.contains(key)
+        let tint = l01FeedTints[l01FeedSeed(rec.id) % l01FeedTints.count]
+        return VStack(spacing: 0) {
+            L01FeedAvatar(name: rec.name, tint: tint, size: L01FeedSize.recAvatar)
+                .padding(.bottom, CheinRadius.xs)
+            L01Text(rec.name)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+            L01Text(rec.bio)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.sectionTop, alignment: .top)
+                .padding(.top, CheinRadius.xs / 4)
+                .padding(.bottom, CheinRadius.s - 2)
+            Button {
+                session.toggleFollow(key)
+            } label: {
+                Text((on ? CheinCopy(zh: "已关注", en: "Following") : CheinCopy(zh: "关注", en: "Follow")).text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(on ? CheinColor.textSecondary : CheinColor.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .background(on ? Color.clear : CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+                    .overlay {
+                        CheinRadius.continuous(CheinRadius.xs)
+                            .strokeBorder(CheinColor.textTertiary, lineWidth: on ? 1 : 0)
+                    }
+                    .contentShape(CheinRadius.continuous(CheinRadius.xs))
+            }
+            .buttonStyle(L01PressStyle())
+            .animation(CheinMotion.glass, value: on)
+        }
+        .padding(.top, CheinSpace.side)
+        .padding(.horizontal, CheinRadius.s - 2)
+        .padding(.bottom, CheinRadius.s - 2)
+        .frame(width: L01FeedSize.recWidth)
+        .background(CheinColor.surface.opacity(0.55), in: CheinRadius.continuous(CheinRadius.s))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.secondaryFill.opacity(0.6), lineWidth: 1)
+        }
+        .contentShape(CheinRadius.continuous(CheinRadius.s))
+        .onTapGesture { session.open("friend-profile") }
+        .overlay(alignment: .topTrailing) {
+            Button {
+                gone.insert(rec.id)
+                dismissTicks += 1
+                session.toast(CheinCopy(zh: "将减少此类内容", en: "You'll see less of this"))
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L01PressStyle(scale: 0.85))
+            .accessibilityLabel(Text(CheinCopy(zh: "不感兴趣", en: "Not interested").text(lang)))
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+// MARK: - photo viewer
+
+/// Full-screen cover on iOS (sheet elsewhere) so the module still builds for macOS.
+private struct L01FeedViewerCover<Viewer: View>: ViewModifier {
+    @Binding var shown: Bool
+    @ViewBuilder var viewer: () -> Viewer
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.fullScreenCover(isPresented: $shown) {
+            viewer().presentationBackground(.clear)
+        }
+        #else
+        content.sheet(isPresented: $shown) { viewer() }
+        #endif
+    }
+}
+
+/// Media viewer (channel `CH.viewer`): paged photos, 1 / n counter, glass ✕, drag down to dismiss.
+private struct L01FeedViewer: View {
+    let count: Int
+    let seed: Int
+    let start: Int
+    let close: () -> Void
+    @State private var page: Int?
+    @State private var drag: CGFloat = 0
+
+    var body: some View {
+        let fade = 1 - min(0.7, Double(drag) / 400)
+        ZStack(alignment: .top) {
+            CheinColor.ground.opacity(fade).ignoresSafeArea()
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(0..<count, id: \.self) { i in
+                        let tint = l01FeedTints[(seed + i) % l01FeedTints.count]
+                        CheinRadius.continuous(CheinRadius.xs)
+                            .fill(LinearGradient(colors: [tint.opacity(0.6), CheinColor.surface], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .aspectRatio(3 / 4, contentMode: .fit)
+                            .padding(.horizontal, CheinSpace.side)
+                            .containerRelativeFrame(.horizontal)
+                            .frame(maxHeight: .infinity)
+                            .id(i)
+                            .accessibilityLabel(Text("\(i + 1) / \(count)"))
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $page)
+            .offset(y: drag)
+            .scaleEffect(1 - min(0.15, drag / 1600))
+            HStack {
+                Text("\((page ?? start) + 1) / \(count)")
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Spacer(minLength: CheinSpace.side)
+                CheinGlassClose(action: close)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .opacity(fade)
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: CheinSpace.side)
+                .onChanged { value in
+                    guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                    drag = max(0, value.translation.height)
+                }
+                .onEnded { value in
+                    if drag > CheinSpace.rowHeight * 2 || value.predictedEndTranslation.height > CheinSpace.rowHeight * 4 {
+                        close()
+                    } else {
+                        withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    }
+                }
+        )
+        .onAppear { page = start }
+        .animation(CheinMotion.pop, value: page)
+    }
+}
