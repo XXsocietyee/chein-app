@@ -93,7 +93,7 @@ struct DiscordSearchPage: View {
         }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordIconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
+                DiscordIconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search"), plate: .glass) {
                     session.show(CheinCopy(zh: "输入关键词搜索", en: "Type a keyword to search"))
                 }
             }
@@ -494,7 +494,7 @@ struct DiscordNotifyPage: View {
         }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordIconButton(systemName: "gearshape", label: CheinCopy(zh: "通知设置", en: "Notification settings")) {
+                DiscordIconButton(systemName: "gearshape", label: CheinCopy(zh: "通知设置", en: "Notification settings"), plate: .glass) {
                     session.open(CheinLink.to("notify-settings"))
                 }
             }
