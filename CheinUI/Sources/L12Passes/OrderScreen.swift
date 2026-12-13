@@ -230,9 +230,11 @@ struct MarketPassOrderScreen: View {
             }
             VStack(alignment: .leading, spacing: L12Metric.tight) {
                 // .field > label sits above the textarea (13 px, secondary ink), not inside it
+                // .field label: 13 pt medium, ink3, 4 pt inset; the error shows only in the hint row (.field.err .hint)
                 Text(L12Copy.refundReason.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(reasonError ? CheinColor.destructive : CheinColor.textSecondary)
+                    .font(.chein(.footnote, weight: .medium))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .padding(.horizontal, L12Metric.hair)
                     .fixedSize(horizontal: false, vertical: true)
                 ZStack(alignment: .topLeading) {
                     TextEditor(text: $reason)
@@ -240,22 +242,23 @@ struct MarketPassOrderScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: CheinSpace.rowHeight * 2)
-                        .padding(.vertical, L12Metric.hair)
-                        .padding(.horizontal, L12Metric.tight)
+                        // textarea padding 18: TextEditor adds ~5 pt of its own inset
+                        .padding(.vertical, L12PassMetric.gap - L12Metric.hair / 2)
+                        .padding(.horizontal, L12PassMetric.gap)
                     if reason.isEmpty {
                         Text(L12Copy.refundPlaceholder.text(lang))
                             .font(.chein(.body))
                             .foregroundStyle(CheinColor.textTertiary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, L12Metric.tight + L12Metric.hair)
-                            .padding(.leading, L12Metric.tight + L12Metric.hair)
+                            .padding(.top, CheinSpace.side + L12Metric.hair / 2)
+                            .padding(.leading, CheinSpace.side + L12Metric.hair / 2)
                             .allowsHitTesting(false)
                     }
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .overlay {
                     CheinRadius.continuous(CheinRadius.card)
-                        .stroke(reasonError ? CheinColor.destructive : CheinColor.surface, lineWidth: 1)
+                        .stroke(reasonError ? CheinColor.destructive.opacity(0.5) : CheinColor.surface, lineWidth: 1)
                 }
                 .animation(CheinMotion.glass, value: reasonError)
                     .accessibilityLabel(L12Copy.refundReason.text(lang))
@@ -269,6 +272,7 @@ struct MarketPassOrderScreen: View {
                     }
                 HStack {
                     Text(reasonError ? L12Copy.refundPlaceholder.text(lang) : "")
+                        .padding(.leading, L12Metric.hair)
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.destructive)
                         .fixedSize(horizontal: false, vertical: true)
