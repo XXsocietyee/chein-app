@@ -274,14 +274,14 @@ struct L19ThemeEditor: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
-    /// The prototype toasts 已减少动态效果 when the switch turns on, and 已关闭 plus that phrase when it turns off.
+    /// The prototype toasts 已减少动态效果 when the switch turns on. Off strips the leading 已 and prefixes 已关闭 (proto.js data-toggle).
     private func toggleMotion() {
         var look = model.look
         look.reduceMotion.toggle()
         model.look = look
         let copy = look.reduceMotion
             ? CheinCopy(zh: "已减少动态效果", en: "Reduced motion on")
-            : CheinCopy(zh: "已关闭已减少动态效果", en: "Off Reduced motion on")
+            : CheinCopy(zh: "已关闭减少动态效果", en: "Reduced motion off")
         model.report(copy, haptic: .selection)
     }
 

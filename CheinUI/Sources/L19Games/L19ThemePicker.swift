@@ -73,7 +73,7 @@ struct L19ThemePicker: View {
                     strip(
                         title: theme.name.text(lang),
                         detail: meta(theme),
-                        wash: wash(index)
+                        photo: cover(of: theme)
                     ) {
                         select(index)
                     }
@@ -90,28 +90,28 @@ struct L19ThemePicker: View {
                 gameTile(
                     title: screenTitle("xmas-intro"),
                     detail: L19Copy.xmasBlurb.text(lang),
-                    wash: CheinColor.sealInk
+                    photo: "xm-sh"
                 ) {
                     model.go(CheinLink.to("xmas-intro"))
                 }
                 gameTile(
                     title: screenTitle("monopoly"),
                     detail: L19Proto.text(L19Copy.monopolyBlurb, lang),
-                    wash: CheinColor.warning
+                    photo: "cover-9914301"
                 ) {
                     model.go(CheinLink.to("monopoly"))
                 }
                 gameTile(
                     title: screenTitle("city-fog"),
                     detail: L19Proto.text(L19Copy.fogBlurb, lang),
-                    wash: CheinColor.accent
+                    photo: "map-9914601-dark"
                 ) {
                     model.go(CheinLink.to("city-fog"))
                 }
                 gameTile(
                     title: screenTitle("orienteering"),
                     detail: L19Proto.text(L19Copy.orientBlurb, lang),
-                    wash: CheinColor.success
+                    photo: "map-9914601-light"
                 ) {
                     model.go(CheinLink.to("orienteering"))
                 }
@@ -120,7 +120,7 @@ struct L19ThemePicker: View {
             strip(
                 title: L19Copy.nearbyFinds.text(lang),
                 detail: L19Copy.cardPack.text(lang),
-                wash: CheinColor.warning
+                photo: "cover-9914301"
             ) {
                 model.packOpen = false
                 model.go(CheinLink.to("play-session"), state: "free")
@@ -128,7 +128,7 @@ struct L19ThemePicker: View {
             strip(
                 title: L19Copy.perks.text(lang),
                 detail: L19Proto.text(L19Copy.perksDetail, lang),
-                wash: CheinColor.accent
+                photo: "cover-9914001"
             ) {
                 model.go(CheinLink.to("free-explore"))
             }
@@ -188,8 +188,9 @@ struct L19ThemePicker: View {
                 }
             }
             .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3 + CheinSpace.side, alignment: .bottom)
-            .background { cover(wash(index), bottomHeavy: true) }
+            .frame(maxWidth: .infinity, minHeight: L19PickerMetric.hero, alignment: .bottom)
+            .background { scene(cover(of: theme), fade: .hero) }
+            .clipped()
             .contentShape(Rectangle())
             .onTapGesture {
                 model.go(CheinLink.to("template-detail"))
@@ -251,7 +252,7 @@ struct L19ThemePicker: View {
         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
     }
 
-    private func strip(title: String, detail: String, wash: Color, action: @escaping () -> Void) -> some View {
+    private func strip(title: String, detail: String, photo: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 Text(title)
@@ -269,15 +270,15 @@ struct L19ThemePicker: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinSpace.side / 2)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
-            .background { cover(wash, bottomHeavy: false) }
+            .frame(maxWidth: .infinity, minHeight: L19PickerMetric.strip, alignment: .leading)
+            .background { scene(photo, fade: .strip) }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L19PressStyle())
         .modifier(L19Rise())
     }
 
-    private func gameTile(title: String, detail: String, wash: Color, action: @escaping () -> Void) -> some View {
+    private func gameTile(title: String, detail: String, photo: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                 Spacer(minLength: 0)
@@ -287,36 +288,52 @@ struct L19ThemePicker: View {
             .padding(CheinSpace.side)
             .frame(
                 maxWidth: .infinity,
-                minHeight: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent,
+                minHeight: L19PickerMetric.tile,
                 alignment: .bottomLeading
             )
-            .background { cover(wash, bottomHeavy: true) }
+            .background { scene(photo, fade: .tile) }
             .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(L19PressStyle())
         .modifier(L19Rise())
     }
 
-    private func cover(_ tint: Color, bottomHeavy: Bool) -> some View {
-        ZStack {
-            LinearGradient(
-                colors: [tint.opacity(0.72), CheinColor.ground.opacity(0.35), CheinColor.ground],
-                startPoint: bottomHeavy ? .top : .leading,
-                endPoint: bottomHeavy ? .bottom : .trailing
-            )
-            LinearGradient(
-                colors: bottomHeavy
-                    ? [Color.clear, CheinColor.ground.opacity(0.78)]
-                    : [CheinColor.ground.opacity(0.75), CheinColor.ground.opacity(0.25)],
-                startPoint: bottomHeavy ? .top : .leading,
-                endPoint: bottomHeavy ? .bottom : .trailing
-            )
-        }
+    private func cover(of theme: L19Theme) -> String {
+        "cover-\(theme.id)"
     }
 
-    private func wash(_ index: Int) -> Color {
-        let colors = [CheinColor.sealInk, CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.textSecondary]
-        return colors[index % colors.count]
+    /// Photo under a scrim: hero `transparent 45% → .7`, tile `transparent 35% → .78`, strip `.75 → .25` left to right.
+    private func scene(_ photo: String, fade: L19PickerFade) -> some View {
+        ZStack {
+            L19Photo(name: photo)
+            switch fade {
+            case .hero:
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.45),
+                        .init(color: CheinColor.settingsGround.opacity(0.7), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            case .tile:
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.35),
+                        .init(color: CheinColor.settingsGround.opacity(0.78), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            case .strip:
+                LinearGradient(
+                    colors: [CheinColor.settingsGround.opacity(0.75), CheinColor.settingsGround.opacity(0.25)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     /// Selecting a strip only changes which theme is open. The prototype does not toast.
@@ -401,4 +418,17 @@ struct L19ThemePicker: View {
             return L19Games.title(for: id)
         }
     }
+}
+
+fileprivate enum L19PickerFade {
+    case hero
+    case tile
+    case strip
+}
+
+/// Card heights from the prototype CSS: hero 200, tile 150, strip 56.
+fileprivate enum L19PickerMetric {
+    static let hero: CGFloat = 200
+    static let tile: CGFloat = 150
+    static let strip: CGFloat = 56
 }
