@@ -63,6 +63,8 @@ enum AccountMetrics {
     static let cardScrim: Double = 0.78
     /// proto .member-ptop gap and .stat number/label rhythm: 6 pt.
     static let stackGap: CGFloat = 6
+    /// proto .member-doc 15 pt at line-height 1.75: ≈ 11 pt of extra leading.
+    static let docLeading: CGFloat = 11
 }
 
 /// Scroll position of one account screen, read by the nav bar (scroll edge, inline title) and the large title.
