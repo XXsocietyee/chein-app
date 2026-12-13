@@ -79,9 +79,13 @@ struct MarketGiftScreen: View {
         }
         .onChange(of: live) { _, newValue in
             guard newValue == "claimed" else { return }
+            // taPop: start from .3 / transparent on the next frame so the spring actually plays
             popped = false
-            withAnimation(reduceMotion ? nil : CheinMotion.pop) {
-                popped = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 16_000_000)
+                withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+                    popped = true
+                }
             }
         }
         .l12EdgeBack(enabled: showsBack) { session.back() }
@@ -104,27 +108,45 @@ struct MarketGiftScreen: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [CheinColor.warning.opacity(glow ? 0.25 : 0.4), .clear],
+                            colors: [CheinColor.warning.opacity(0.25), CheinColor.warning.opacity(0)],
                             center: .center,
-                            startRadius: L12PassMetric.gift * 0.2,
-                            endRadius: L12PassMetric.gift * 0.75
+                            startRadius: L12Metric.none,
+                            endRadius: (L12PassMetric.gift + L12PassMetric.gap * 2) * 0.5
                         )
                     )
                     .frame(width: L12PassMetric.gift + L12PassMetric.gap * 2, height: L12PassMetric.gift + L12PassMetric.gap * 2)
                     .scaleEffect(glow ? 1.18 : 1)
+                    .opacity(glow ? 0.4 : 1)
                     .onAppear {
                         guard !reduceMotion else { return }
-                        withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
+                        // taGlow 2.2s ease-in-out infinite: 1.1 s out to scale 1.18 / opacity .4, 1.1 s back
+                        withAnimation(CheinMotion.glass.speed(0.22).repeatForever(autoreverses: true)) {
                             glow = true
                         }
                     }
             }
+            // .bd: 128 pt badge, 56 pt glyph; resting = gold radial wash, .off = dim fill, .done = green taPop
             Image(systemName: claimed ? "checkmark" : "gift")
-                .font(.chein(.largeTitle))
+                .font(.chein(.largeTitle, weight: claimed ? .bold : .regular))
+                .imageScale(.large)
                 .foregroundStyle(markInk)
                 .frame(width: L12PassMetric.gift, height: L12PassMetric.gift)
-                .background(markFill, in: Circle())
-                .scaleEffect(claimed && popped ? 1 : (claimed ? 0.4 : 1))
+                .background {
+                    if claimed || failed {
+                        Circle().fill(markFill)
+                    } else {
+                        Circle().fill(
+                            RadialGradient(
+                                colors: [CheinColor.warning.opacity(0.35), CheinColor.warning.opacity(0)],
+                                center: .center,
+                                startRadius: L12Metric.none,
+                                endRadius: L12PassMetric.gift * 0.5
+                            )
+                        )
+                    }
+                }
+                .scaleEffect(claimed && !popped ? 0.3 : 1)
+                .opacity(claimed && !popped ? 0 : 1)
         }
         .frame(height: L12PassMetric.gift + L12PassMetric.gap * 2)
         .accessibilityHidden(true)
