@@ -444,7 +444,8 @@ struct DiscordInviteCard: View {
                         DiscordText(
                             copy: DiscordData.inviteLine(title: event.title),
                             style: .caption,
-                            color: CheinColor.textTertiary
+                            color: CheinColor.textTertiary,
+                            lines: 1
                         )
                     }
                     Spacer(minLength: CheinRadius.s)
@@ -676,7 +677,7 @@ struct DiscordEventCard: View {
                                 .foregroundStyle(CheinColor.textTertiary)
                             DiscordText(copy: event.place, style: .caption, color: CheinColor.textTertiary)
                         }
-                        DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary)
+                        DiscordText(copy: event.about, style: .footnote, color: CheinColor.textSecondary, lines: 2)
                         if event.series.count > 1 {
                             seriesRow
                         }

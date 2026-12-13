@@ -175,7 +175,7 @@ struct DiscordSearchPage: View {
                     if !person.isMe { session.open(CheinLink.to("friend-profile")) }
                 } label: {
                     HStack(spacing: CheinRadius.s) {
-                        DiscordAvatar(letter: person.letter, tint: person.tint, size: DiscordMeasure.avatar)
+                        DiscordAvatar(letter: person.letter, tint: person.tint, size: DiscordMeasure.avatar, picture: person.picture)
                         VStack(alignment: .leading, spacing: CheinRadius.xs) {
                             DiscordText(copy: person.name, style: .body, weight: .semibold, color: personInk(person))
                             DiscordText(copy: personLine(person), style: .footnote, color: CheinColor.textSecondary)
@@ -201,7 +201,8 @@ struct DiscordSearchPage: View {
         return role
     }
 
-    private static let mediaFills = [CheinColor.success, CheinColor.accent, CheinColor.warning]
+    /// Image messages across the server's channels, in channel order (#闲聊, then #照片墙), as the prototype collects them.
+    private static let mediaFills: [String] = ["fe-night.jpg", "shanghai-slice.jpg", "fe-night.jpg"]
 
     private var media: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
@@ -224,7 +225,7 @@ struct DiscordSearchPage: View {
     }
 
     private func mediaTile(_ index: Int) -> some View {
-        LinearGradient(colors: [Self.mediaFills[index], CheinColor.ground], startPoint: .top, endPoint: .bottom)
+        CheinPicture(Self.mediaFills[index])
     }
 
     /// Prototype `viewImg`: the tapped thumbnail zooms to full screen; tap or drag down to put it back.
@@ -491,16 +492,31 @@ struct DiscordNotifyPage: View {
         }
     }
 
+    /// Prototype `DC.look(server).icon`: 外滩夜行 (c1) and 苏州河摄影社 (c2) have picture icons, 圣诞颂歌 (c3) keeps its letter.
+    private func serverIcon(_ id: String) -> String? {
+        switch id {
+        case "n1", "n2", "n3": return "fe-night.jpg"
+        case "n4": return "shanghai-slice.jpg"
+        default: return nil
+        }
+    }
+
     private func noticeRow(_ notice: DiscordNotice) -> some View {
         Button {
             session.open(CheinLink.to("channel-chat"))
         } label: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                Text(notice.letter)
-                    .font(.chein(.footnote, weight: .bold))
-                    .foregroundStyle(notice.id == "n4" || notice.id == "n5" ? CheinColor.textPrimary : CheinColor.primaryText)
-                    .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
-                    .background(serverFill(notice.id), in: CheinRadius.continuous(CheinRadius.s))
+                if let icon = serverIcon(notice.id) {
+                    CheinPicture(icon)
+                        .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                        .clipShape(CheinRadius.continuous(CheinRadius.s))
+                } else {
+                    Text(notice.letter)
+                        .font(.chein(.footnote, weight: .bold))
+                        .foregroundStyle(notice.id == "n4" || notice.id == "n5" ? CheinColor.textPrimary : CheinColor.primaryText)
+                        .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                        .background(serverFill(notice.id), in: CheinRadius.continuous(CheinRadius.s))
+                }
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     DiscordText(copy: titleCopy(notice), style: .body, weight: .semibold)
                     DiscordText(copy: bodyCopy(notice), style: .subhead, color: CheinColor.textSecondary)

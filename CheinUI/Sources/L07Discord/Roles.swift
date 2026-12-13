@@ -433,7 +433,8 @@ struct DiscordServerProfilePage: View {
                     session.show(CheinCopy(zh: "更换头像", en: "Change avatar"))
                 } label: {
                     ZStack(alignment: .topTrailing) {
-                        DiscordAvatar(letter: "探", tint: 4, size: DiscordMeasure.upload)
+                        DiscordAvatar(letter: "探", tint: 4, size: DiscordMeasure.upload, picture: "avatar.jpg")
+                            .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.35), lineWidth: 2))
                         Image(systemName: "pencil")
                             .font(.chein(.caption, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
