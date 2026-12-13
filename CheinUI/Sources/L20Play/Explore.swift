@@ -36,7 +36,7 @@ struct FEPlayPage: View {
                 }
                 .padding(.top, CheinSpace.rowHeight)
             }
-            PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools)
+            PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools, glass: true)
             if let chipCount {
                 FidEPassportChip(count: chipCount)
                     .padding(.leading, CheinSpace.side)
@@ -83,8 +83,8 @@ struct FEPlayPage: View {
                     pass
                     nodeHeader
                     LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: CheinSpace.cardGap), GridItem(.flexible(), spacing: CheinSpace.cardGap)],
-                        spacing: CheinSpace.cardGap
+                        columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)],
+                        spacing: 11
                     ) {
                         ForEach(Array(ExplorePack.nodes.enumerated()), id: \.element.id) { index, node in
                             ExploreTile(node: node, done: session.doneNodes.contains(node.id), index: index, animate: dealIn) {
@@ -139,12 +139,19 @@ struct FEPlayPage: View {
         let done = session.doneNodes.count
         let total = ExplorePack.nodes.count
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Txt(ExplorePack.title, style: .title2, weight: .bold)
+            Txt(ExplorePack.title, style: .title2, weight: .heavy)
+                .padding(.top, CheinRadius.xs / 2)
             Txt(ExplorePack.sub, style: .footnote, role: .secondary)
+                .lineSpacing(CheinRadius.xs / 2)
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 SegmentRing(done: done, total: total)
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
-                    Txt("今晚身份 · 城市拾荒者", style: .footnote)
+                    (Text(L20Copy.s("今晚身份 · ").text(lang))
+                        .foregroundStyle(CheinColor.textSecondary)
+                    + Text(L20Copy.s("城市拾荒者").text(lang))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(CheinColor.textPrimary))
+                        .font(.chein(.footnote))
                     Txt("\(total) 章 · \(total) 家商家", en: "\(total) chapters · \(total) shops", style: .footnote, role: .secondary)
                     Txt("有效期至 1 月 10 日", style: .footnote, role: .secondary)
                 }
