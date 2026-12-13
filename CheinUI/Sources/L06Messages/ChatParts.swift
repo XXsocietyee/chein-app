@@ -50,13 +50,13 @@ struct L06ChatDots: View {
 struct L06ChatBars: View {
     var tint: Color
     var playing: Bool
-    private let heights: [CGFloat] = [6, 12, 9, 15, 7, 11, 5]
+    static let heights: [CGFloat] = [6, 12, 9, 15, 7, 11, 5]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: !playing)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2) {
-                ForEach(Array(heights.enumerated()), id: \.offset) { index, height in
+                ForEach(Array(L06ChatBars.heights.enumerated()), id: \.offset) { index, height in
                     let wave = playing ? 0.45 + 0.55 * abs(sin(time * 5 + Double(index) * 0.8)) : 1
                     Capsule()
                         .fill(tint)
@@ -114,7 +114,7 @@ struct L06ChatRecorder: View {
 struct L06ChatSkeleton: View {
     var discord = false
     @Environment(\.cheinLang) private var lang
-    private let shares: [CGFloat] = [0.7, 0.52, 0.8, 0.44]
+    static let shares: [CGFloat] = [0.7, 0.52, 0.8, 0.44]
 
     var body: some View {
         GeometryReader { geo in
@@ -122,7 +122,7 @@ struct L06ChatSkeleton: View {
             TimelineView(.animation) { context in
                 let pulse = 0.6 + 0.4 * (sin(context.date.timeIntervalSinceReferenceDate * 4.5) + 1) / 2
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
-                    ForEach(Array(shares.enumerated()), id: \.offset) { index, share in
+                    ForEach(Array(L06ChatSkeleton.shares.enumerated()), id: \.offset) { index, share in
                         if discord {
                             discordRow(width: width, share: share)
                         } else {
@@ -454,5 +454,35 @@ enum L06ChatText {
         piece.foregroundColor = color
         if let fill { piece.backgroundColor = fill }
         return piece
+    }
+}
+
+/// One row of the long-press lift menu.
+struct L06ChatMenuItem: Identifiable {
+    let id: String
+    let title: CheinCopy
+    let icon: String
+    var destructive = false
+}
+
+/// Reaction emoji press: pops up to 1.3× (prototype `.channel-ctx .reacts button:active`).
+struct L06ChatReactStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 1.3 : 1)
+            .animation(CheinMotion.pop, value: configuration.isPressed)
+    }
+}
+
+/// The curved line that links a Discord reply to the message it answers (prototype `.dc-reply::before`).
+struct L06ChatReplyHook: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = min(7, rect.height)
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return path
     }
 }
