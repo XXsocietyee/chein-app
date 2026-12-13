@@ -223,7 +223,7 @@ struct L06ChatView: View {
             return L06ChatStateBox(
                 icon: "person",
                 title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your tickets, clubs and city seals"),
+                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
                 actionTitle: CheinCopy(zh: "登录", en: "Log in")
             ) { session.go("login") }
         case "error":
@@ -239,7 +239,7 @@ struct L06ChatView: View {
         case "ended" where kind == .direct:
             return L06ChatStateBox(icon: "flag", title: CheinCopy(zh: "这个组局已结束", en: "This meetup has ended"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
         case "no-permission" where kind == .direct:
-            return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "这个会话无法打开", en: "This chat can't be opened"), detail: CheinCopy(zh: "对方已注销或会话已失效", en: "The other person deleted their account or the chat expired"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
+            return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "这个会话无法打开", en: "This chat can't be opened"), detail: CheinCopy(zh: "对方已注销或会话已失效", en: "The other party has deleted their account or the chat has expired"), actionTitle: CheinCopy(zh: "返回消息列表", en: "Back to messages")) { session.back() }
         case "not-member" where kind == .room:
             return L06ChatStateBox(icon: "lock", title: CheinCopy(zh: "加入俱乐部后可查看频道", en: "Join the club to view channels"), detail: CheinCopy(zh: "这个频道只对俱乐部成员开放", en: "This channel is for club members only"), actionTitle: CheinCopy(zh: "去加入俱乐部", en: "Join the club")) {
                 session.go("club-detail", context: ["id": model.club ?? "c1"])
@@ -1184,7 +1184,7 @@ struct L06ChatView: View {
     var reportReasonList: [CheinCopy] {
         [
             CheinCopy(zh: "广告或营销骚扰", en: "Ads or marketing spam"),
-            CheinCopy(zh: "色情低俗或违法内容", en: "Sexual, vulgar or illegal content"),
+            CheinCopy(zh: "色情低俗或违法内容", en: "Pornographic, vulgar, or illegal content"),
             CheinCopy(zh: "诈骗或虚假信息", en: "Scam or misinformation"),
             CheinCopy(zh: "辱骂或人身攻击", en: "Abuse or personal attacks"),
             CheinCopy(zh: "其他问题", en: "Other issue")
@@ -2319,7 +2319,7 @@ final class L06ChatBox: ObservableObject {
             return [
                 L06Bubble(id: "c1p-1", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), time: CheinCopy(zh: "昨天 22:10", en: "Yesterday 22:10"), src: "shanghai-slice.jpg"),
                 L06Bubble(id: "c1p-2", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), src: "fe-night.jpg"),
-                L06Bubble(id: "c1p-3", author: "mo", kind: .text, text: CheinCopy(zh: "这组好出片！", en: "This set looks great!"), reacts: ["🔥": ["host", "lin"]])
+                L06Bubble(id: "c1p-3", author: "mo", kind: .text, text: CheinCopy(zh: "这组好出片！", en: "This set is great for photos!"), reacts: ["🔥": ["host", "lin"]])
             ]
         case "c2~notice":
             return [say("c2n-1", "me", "欢迎加入苏州河摄影社。作品请发 #闲聊，器材问题去 #器材交流。", "Welcome to Suzhou Creek Photo Club. Post your work in #chat and gear questions in #gear-talk.", time: CheinCopy(zh: "12月1日 09:00", en: "Dec 1 09:00"))]
