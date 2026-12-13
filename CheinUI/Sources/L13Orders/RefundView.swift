@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L13RefundView: View {
     let state: String
@@ -83,13 +84,7 @@ struct L13RefundView: View {
             ])
         }) {
             HStack(alignment: .top, spacing: CheinSpace.side) {
-                RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
-                    .frame(width: 112, height: 70)
-                    .overlay {
-                        Image(systemName: "map")
-                            .foregroundStyle(CheinColor.textPrimary)
-                    }
+                L13Thumb(path: L13Pictures.order(order.id), width: 112, height: 70, radius: 16)
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     Text(order.title.text(lang))
                         .font(.chein(.body, weight: .bold))

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L13TimelineStep: Identifiable {
     let id: String
@@ -149,34 +150,46 @@ struct L13OrderDetailView: View {
     }
 
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            LinearGradient(
-                colors: [L13ToneColor.ink(order.modeTone).opacity(0.45), CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                Text(L13Money.exact(order.wechat))
-                    .font(.chein(.largeTitle, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(order.title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(order.when.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(status.text.text(lang))
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(L13ToneColor.ink(status.tone))
-                    .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, CheinRadius.xs)
-                    .background(L13ToneColor.ink(status.tone).opacity(0.2), in: Capsule())
-            }
-            .padding(CheinSpace.side)
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Text(L13Money.exact(order.wechat))
+                .font(.chein(.largeTitle, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(order.title.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(order.when.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(status.text.text(lang))
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(L13ToneColor.ink(status.tone))
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, CheinRadius.xs)
+                .background(L13ToneColor.ink(status.tone).opacity(0.2), in: Capsule())
         }
+        .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)
+        .background {
+            ZStack {
+                CheinPicture(L13Pictures.order(order.id))
+                    .background(CheinColor.surface)
+                // `.ticketing-b-hero::after` scrim: .35 → .1 (35%) → .85 (88%) → ground.
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.35), location: 0),
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.1), location: 0.35),
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.85), location: 0.88),
+                        Gradient.Stop(color: CheinColor.ground, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .accessibilityHidden(true)
+        }
+        .clipped()
     }
 
     private var notice: some View {

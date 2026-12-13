@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct L13OrderListView: View {
     let state: String
@@ -292,14 +293,7 @@ struct L13OrderCard: View {
     }
 
     private var cover: some View {
-        RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-            .fill(L13ToneColor.ink(order.modeTone).opacity(0.35))
-            .frame(width: 118, height: 74)
-            .overlay {
-                Image(systemName: "map")
-                    .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textPrimary)
-            }
+        L13Thumb(path: L13Pictures.order(order.id), width: 118, height: 74, radius: 8)
     }
 
     private var modeInk: Color {

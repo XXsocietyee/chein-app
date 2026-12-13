@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// Sizes taken from the ticket and coupon present screens. CheinDesign has no token for them.
 enum L13PresentMetrics {
@@ -387,15 +388,22 @@ struct L13TicketWalletView: View {
 
     private var atmosphere: some View {
         ZStack {
-            L13TicketPaint.badge(current.id)
-                .opacity(0.55)
-                .blur(radius: 70)
-                .scaleEffect(1.4)
+            // `.ticketing-b-wbg`: the current ticket's own picture (or home-bg), blurred 22,
+            // saturate 1.15, scale 1.1, cross-fading with the deck; then `.ticketing-b-wmask`.
+            CheinColor.ground
+            ForEach(L13Fixtures.tickets) { item in
+                CheinPicture(L13Pictures.walletBackdrop(item.id))
+                    .scaleEffect(1.1)
+                    .blur(radius: 22)
+                    .saturation(1.15)
+                    .padding(-40)
+                    .opacity(item.id == current.id ? 1 : 0)
+            }
             LinearGradient(
-                colors: [
-                    CheinColor.ground.opacity(0.55),
-                    CheinColor.ground.opacity(0.72),
-                    CheinColor.ground.opacity(0.92)
+                stops: [
+                    Gradient.Stop(color: CheinColor.ground.opacity(0.55), location: 0),
+                    Gradient.Stop(color: CheinColor.ground.opacity(0.72), location: 0.6),
+                    Gradient.Stop(color: CheinColor.ground.opacity(0.9), location: 1)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -964,16 +972,36 @@ private struct L13TicketFace: View {
         .onTapGesture(perform: onFlip)
     }
 
+    @ViewBuilder
     private var cover: some View {
-        RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-            .fill(CheinColor.ground)
-            .overlay {
-                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                    .font(.chein(.largeTitle, weight: .ultraLight))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.28))
+        if let path = L13Pictures.ticket(ticket.id) {
+            // `.ticketing-b-wim` (cover) + `::after` bottom scrim (clear 65% → .6).
+            ZStack {
+                CheinPicture(path)
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0.65),
+                        Gradient.Stop(color: CheinColor.ground.opacity(0.6), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
+            .background(CheinColor.surface)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .accessibilityHidden(true)
+        } else {
+            // `.ticketing-b-wim.illus`: route illustration, no scrim.
+            RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                .fill(CheinColor.ground)
+                .overlay {
+                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                        .font(.chein(.largeTitle, weight: .ultraLight))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.28))
+                }
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .accessibilityHidden(true)
+        }
     }
 
     private var holes: some View {
@@ -1732,10 +1760,11 @@ struct L13CoverHost: View {
 
     private var seats: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            seatLine(L13Copy.linGift, L13Copy.linEvent, action: L13Copy.claim) {
+            seatLine(L13Pictures.linAvatar, L13Copy.linGift, L13Copy.linEvent, action: L13Copy.claim) {
                 stack.append(L13Cover(body: .claim))
             }
             HStack(spacing: CheinSpace.side) {
+                L13Avatar(path: L13Pictures.ayouAvatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L13Text(copy: L13Copy.ayouGift, style: .body, weight: .semibold)
                     L13Text(copy: L13Copy.ayouEvent, style: .footnote, color: CheinColor.textSecondary)
@@ -1776,6 +1805,7 @@ struct L13CoverHost: View {
 
     private var claim: some View {
         VStack(spacing: CheinSpace.side) {
+            L13Avatar(path: L13Pictures.linAvatar, size: 64)
             L13Text(copy: L13Copy.linGift, style: .title3, weight: .bold, alignment: .center)
             L13Text(copy: L13Copy.linEvent, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
             CheinButton(L13Copy.claimSeatButton.text(lang), haptic: .success) {
@@ -1881,8 +1911,9 @@ struct L13CoverHost: View {
         L13CoverItem(title: title, closes: closes, run: run)
     }
 
-    private func seatLine(_ title: CheinCopy, _ detail: CheinCopy, action: CheinCopy, run: @escaping () -> Void) -> some View {
+    private func seatLine(_ avatar: String, _ title: CheinCopy, _ detail: CheinCopy, action: CheinCopy, run: @escaping () -> Void) -> some View {
         HStack(spacing: CheinSpace.side) {
+            L13Avatar(path: avatar)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L13Text(copy: title, style: .body, weight: .semibold)
                 L13Text(copy: detail, style: .footnote, color: CheinColor.textSecondary)

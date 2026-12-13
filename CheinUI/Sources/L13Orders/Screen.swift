@@ -699,6 +699,7 @@ struct L13SheetHost: View {
     private var companionSeats: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             HStack(spacing: CheinSpace.side) {
+                L13Avatar(path: L13Pictures.linAvatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L13Text(copy: L13Copy.linGift, style: .body, weight: .semibold)
                     L13Text(copy: L13Copy.linEvent, style: .footnote, color: CheinColor.textSecondary)
@@ -709,6 +710,7 @@ struct L13SheetHost: View {
                 }
             }
             HStack(spacing: CheinSpace.side) {
+                L13Avatar(path: L13Pictures.ayouAvatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     L13Text(copy: L13Copy.ayouGift, style: .body, weight: .semibold)
                     L13Text(copy: L13Copy.ayouEvent, style: .footnote, color: CheinColor.textSecondary)
@@ -754,6 +756,8 @@ struct L13SheetHost: View {
 
     private var seatClaim: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L13Avatar(path: L13Pictures.linAvatar, size: 64)
+                .frame(maxWidth: .infinity)
             L13Text(copy: L13Copy.linGift, style: .title3, weight: .bold, alignment: .center)
                 .frame(maxWidth: .infinity)
             L13Text(copy: L13Copy.linEvent, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
