@@ -1,5 +1,9 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// RJ.rankBoard — 全体 / 队内 fill tabs; podium (2 · 1 · 3) + rows 4…7 + my pinned row; team pane lists the crew.
 struct L05RankBoard: View {
@@ -339,14 +343,9 @@ struct JourneyReportPage: View {
     private func nodeRow(_ node: L05Node, opensPhoto: Bool) -> some View {
         let row = HStack(spacing: CheinSpace.side) {
             if opensPhoto {
-                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
-                    .fill(L05Tone.color(node.tone).opacity(0.75))
+                CheinPicture(node.picture ?? L05Pic.cover(0))
                     .frame(width: CheinSpace.hit, height: CheinSpace.hit)
-                    .overlay {
-                        Image(systemName: "photo")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                    }
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -404,14 +403,9 @@ struct JourneyReportPage: View {
                             .l05RptStagger(index)
                     }
                 default:
-                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                        .fill(L05Tone.color(0).opacity(0.75))
-                        .aspectRatio(4.0 / 3.0, contentMode: .fit)
-                        .overlay {
-                            Image(systemName: "photo")
-                                .font(.chein(.largeTitle))
-                                .foregroundStyle(CheinColor.textPrimary)
-                        }
+                    CheinPicture(L05Pic.cover(0), mode: .fit)
+                        .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
                         .accessibilityElement()
                         .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
                     L05SheetClose(title: CheinCopy(zh: "关闭", en: "Close"))
@@ -448,15 +442,11 @@ struct JourneyReportPage: View {
                     if let note = beat.note {
                         L05Text(copy: note, style: .footnote, color: CheinColor.textSecondary)
                     }
-                    if beat.photo {
-                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous)
-                            .fill(L05Tone.color(beat.tone).opacity(0.75))
+                    if let picture = beat.picture {
+                        CheinPicture(picture)
+                            .frame(maxWidth: .infinity)
                             .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side / 2 - 2)
-                            .overlay {
-                                Image(systemName: "photo")
-                                    .font(.chein(.title3))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                            }
+                            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
                             .padding(.top, CheinRadius.xs / 2)
                             .accessibilityHidden(true)
                     }
@@ -868,5 +858,17 @@ enum L05RouteMath {
             lengths[index] = lengths[index - 1] + delta
         }
         return lengths
+    }
+}
+
+/// `nodephoto` shows the whole picture at its own aspect (`width:100%`, natural height).
+enum L05RptPhotoRatio {
+    static func value(_ path: String) -> CGFloat {
+        #if canImport(UIKit)
+        if let image = CheinAssets.uiImage(path), image.size.height > 0 {
+            return image.size.width / image.size.height
+        }
+        #endif
+        return 4.0 / 3.0
     }
 }

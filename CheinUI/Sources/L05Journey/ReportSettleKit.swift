@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared motion + controls for journey-report and journey-settle (prototype: roam-journey/_base.js lane CSS,
 // proto.css .rise / .seg.cyt-fill / .sk / .btn.busy / .cell:active).
@@ -358,12 +359,12 @@ struct L05RptAvatar: View {
     var size: CGFloat
     var ring: Color? = nil
 
+    /// `<img src=RJ.memoji[n]>` on a white disc, 3 pt podium ring.
     var body: some View {
-        Text(String(person.name.zh.prefix(1)))
-            .font(.chein(size > CheinSpace.fieldHeight - CheinRadius.xs ? .title2 : .body, weight: .bold))
-            .foregroundStyle(CheinColor.primaryText)
+        CheinPicture(person.picture, mode: .fit)
             .frame(width: size, height: size)
             .background(CheinColor.primaryFill, in: Circle())
+            .clipShape(Circle())
             .overlay {
                 if let ring {
                     Circle()

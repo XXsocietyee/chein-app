@@ -1,20 +1,47 @@
 import CheinDesign
 
+/// Picture paths exactly as the prototype writes them after `assets/` (RJ.covers, RJ.memoji, RJ.A('cat-…')).
+enum L05Pic {
+    static let covers: [String] = [
+        "fe-night.jpg", "shanghai-slice.jpg", "flavor-tour.jpg", "city-camera.jpg",
+        "treasure-hunter.jpg", "midlife-day.jpg", "heat-escape.jpg", "home-bg.jpg"
+    ]
+    static let memojis: [String] = ["roam-journey/memoji-1.png", "roam-journey/memoji-2.png", "roam-journey/memoji-3.png"]
+
+    /// `RJ.covers[i % RJ.covers.length]` (the prototype's `cityCover`).
+    static func cover(_ index: Int) -> String {
+        let count = covers.count
+        return covers[((index % count) + count) % count]
+    }
+
+    static func memoji(_ index: Int) -> String {
+        let count = memojis.count
+        return memojis[((index % count) + count) % count]
+    }
+
+    /// `RJ.A('cat-' + key + '.png')`.
+    static func category(_ key: String) -> String { "roam-journey/cat-\(key).png" }
+}
+
 struct L05Person {
     let name: CheinCopy
     let score: Int
     let isMe: Bool
+    /// Index into `RJ.memoji` (PEOPLE[n][2]).
+    var memoji: Int = 0
+
+    var picture: String { L05Pic.memoji(memoji) }
 }
 
 enum L05Roster {
     static let people: [L05Person] = [
-        L05Person(name: CheinCopy(zh: "阿柚", en: "Ayou"), score: 980, isMe: false),
-        L05Person(name: CheinCopy(zh: "小北", en: "Xiao Bei"), score: 940, isMe: false),
-        L05Person(name: CheinCopy(zh: "探索者", en: "Explorer"), score: 905, isMe: true),
-        L05Person(name: CheinCopy(zh: "Momo", en: "Momo"), score: 870, isMe: false),
-        L05Person(name: CheinCopy(zh: "老周", en: "Lao Zhou"), score: 820, isMe: false),
-        L05Person(name: CheinCopy(zh: "Kiki", en: "Kiki"), score: 790, isMe: false),
-        L05Person(name: CheinCopy(zh: "大熊", en: "Big Bear"), score: 760, isMe: false)
+        L05Person(name: CheinCopy(zh: "阿柚", en: "Ayou"), score: 980, isMe: false, memoji: 0),
+        L05Person(name: CheinCopy(zh: "小北", en: "Xiao Bei"), score: 940, isMe: false, memoji: 1),
+        L05Person(name: CheinCopy(zh: "探索者", en: "Explorer"), score: 905, isMe: true, memoji: 2),
+        L05Person(name: CheinCopy(zh: "Momo", en: "Momo"), score: 870, isMe: false, memoji: 0),
+        L05Person(name: CheinCopy(zh: "老周", en: "Lao Zhou"), score: 820, isMe: false, memoji: 1),
+        L05Person(name: CheinCopy(zh: "Kiki", en: "Kiki"), score: 790, isMe: false, memoji: 2),
+        L05Person(name: CheinCopy(zh: "大熊", en: "Big Bear"), score: 760, isMe: false, memoji: 0)
     ]
 
     static var first: L05Person { people[0] }
@@ -28,6 +55,9 @@ struct L05Node {
     let score: Int
     let photo: Bool
     let tone: Int
+
+    /// The two photographed stops use `RJ.covers[i]`.
+    var picture: String? { photo ? L05Pic.cover(tone) : nil }
 }
 
 enum L05ReportData {
@@ -91,6 +121,9 @@ struct L05Memory {
     let note: CheinCopy?
     let tone: Int
     let photo: Bool
+
+    /// `RJ.covers[0]` for 老码头, `RJ.covers[2]` for 河畔咖啡.
+    var picture: String? { photo ? L05Pic.cover(tone) : nil }
 }
 
 enum L05Memories {
@@ -150,6 +183,9 @@ struct L05Stamp: Identifiable {
     let place: CheinCopy
     let date: String
     let tone: Int
+
+    /// `RJ.stamps[i].src` = `RJ.covers[i]`.
+    var picture: String { L05Pic.cover(Int(id.dropFirst(2)) ?? 0) }
 }
 
 enum L05Stamps {
@@ -173,6 +209,9 @@ struct L05Object: Identifiable {
     let symbol: String
     let tone: Int
     let generating: Bool
+
+    /// `RJ.A('cat-<key>.png')`.
+    var picture: String { L05Pic.category(key) }
 }
 
 struct L05Category: Identifiable {
@@ -180,6 +219,8 @@ struct L05Category: Identifiable {
     let name: CheinCopy
     let key: String
     let symbol: String
+
+    var picture: String { L05Pic.category(key) }
 }
 
 enum L05Objects {

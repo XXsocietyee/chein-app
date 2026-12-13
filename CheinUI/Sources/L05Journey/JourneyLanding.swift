@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 struct PlayMode: Identifiable {
     let id: Int
@@ -159,9 +160,8 @@ struct InviteCard: View {
                     .foregroundStyle(CheinColor.textPrimary)
             } else {
                 Circle().fill(CheinColor.primaryFill)
-                Text("柚")
-                    .font(.chein(.title1, weight: .bold))
-                    .foregroundStyle(CheinColor.primaryText)
+                CheinPicture(L05Pic.memoji(0), mode: .fit)
+                    .clipShape(Circle())
             }
         }
         .frame(width: L05InvSize.avatar, height: L05InvSize.avatar)

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// journey-settle (结算四步): normal → rank → rate (→ rated pop-up) → share. Prototype: roam-journey/journey.js.
 struct JourneySettlePage: View {
@@ -208,7 +209,7 @@ struct JourneySettlePage: View {
     /// `§ticket` 200 wide: 90 pt photo + "点击放大 / 保存纪念票根".
     private var stubTicket: some View {
         VStack(alignment: .leading, spacing: 0) {
-            photo(tone: 0)
+            photo(L05Pic.cover(0))
                 .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2)
             L05Text(copy: CheinCopy(zh: "点击放大 / 保存纪念票根", en: "Tap to enlarge / save the souvenir ticket stub"), style: .caption, color: CheinColor.primaryText)
                 .padding(CheinRadius.xs)
@@ -461,7 +462,7 @@ struct JourneySettlePage: View {
             L05RptBusyLink(title: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster")) {
                 toast = CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved")
             }
-            L05HitButton(action: { l05.open(CheinLink.to("template-detail")) }) {
+            L05HitButton(action: { l05.open(CheinLink.to("template-detail?id=t2")) }) {
                 HStack(spacing: CheinRadius.s) {
                     L05Text(copy: CheinCopy(zh: "推荐下一程", en: "Suggest the next leg"), style: .footnote, color: CheinColor.textSecondary)
                     L05Text(copy: CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project"), style: .body, weight: .bold, align: .trailing)
@@ -485,7 +486,7 @@ struct JourneySettlePage: View {
     /// `§ticket` 280 wide: 220 pt photo, ADMIT ONE, title, rank · score · date.
     private var postTicket: some View {
         VStack(alignment: .leading, spacing: 0) {
-            photo(tone: 0)
+            photo(L05Pic.cover(0))
                 .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.xs / 2)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 L05Text(copy: CheinCopy(zh: "ADMIT ONE · 城瘾", en: "ADMIT ONE · Chein"), style: .caption, color: CheinColor.primaryText.opacity(0.5))
@@ -514,8 +515,7 @@ struct JourneySettlePage: View {
     /// Story pane: 220 × 390 photo with "我在外滩夜行拿了第 3 名" bottom-left.
     private var storyTicket: some View {
         ZStack(alignment: .bottomLeading) {
-            photo(tone: 1)
-            LinearGradient(colors: [CheinColor.settingsGround.opacity(0), CheinColor.settingsGround.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+            photo(L05Pic.cover(5))
             L05Text(copy: CheinCopy(zh: "我在外滩夜行拿了第 3 名", en: "I got 3rd place in Bund Night Walk"), style: .title3, weight: .heavy)
                 .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
                 .padding(CheinSpace.side)
@@ -529,17 +529,11 @@ struct JourneySettlePage: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func photo(tone: Int) -> some View {
-        ZStack {
-            L05Tone.color(tone).opacity(0.55)
-            L05RptMap()
-                .opacity(0.6)
-            Image(systemName: "photo")
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
-        }
-        .clipped()
-        .accessibilityHidden(true)
+    /// `background:url(RJ.covers[n]) center/cover`.
+    private func photo(_ path: String) -> some View {
+        CheinPicture(path)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
     }
 
     // MARK: CTA
