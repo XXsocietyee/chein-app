@@ -1596,7 +1596,18 @@ private struct L01SafetyAvatar: View {
                 .font(.chein(size > CheinSpace.hit ? .title3 : .footnote, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: size, height: size)
-                .background(fill, in: Circle())
+                .background {
+                    if contact.id == "mom" {
+                        // #B5577B: rose = seal ink laid over accent blue
+                        ZStack {
+                            CheinColor.accent
+                            CheinColor.sealInk.opacity(0.65)
+                        }
+                        .clipShape(Circle())
+                    } else {
+                        Circle().fill(fill)
+                    }
+                }
                 .accessibilityHidden(true)
         }
     }
@@ -1682,7 +1693,7 @@ struct SafetySharePage: View {
                 ],
                 index: $session.safetyDur
             )
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side + CheinRadius.card) // prototype shot: track sits well inside the page gutter
             L01Text(durationNote)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
@@ -1695,7 +1706,7 @@ struct SafetySharePage: View {
             label(CheinCopy(zh: "对方能看到", en: "They can see"))
             L01ImpactGroup {
                 L01SafetyToggleRow(
-                    symbol: "point.topleft.down.curvedto.point.bottomright.up",
+                    symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
                     title: CheinCopy(zh: "实时路线", en: "Live route"),
                     subtitle: CheinCopy(zh: "你走过的路和现在的位置", en: "Where you've walked and where you are now"),
                     locked: true,
@@ -1772,7 +1783,7 @@ struct SafetySharePage: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.top, CheinRadius.xs - 2)
+        .padding(.top, CheinSpace.sectionTop) // prototype: badge sits ~30 pt under the large title
         .padding(.bottom, CheinRadius.xs)
     }
 
@@ -1811,6 +1822,7 @@ struct SafetySharePage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .frame(width: CheinSpace.fieldHeight + 2, height: CheinSpace.fieldHeight + 2)
                                 .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                                .frame(height: CheinSpace.fieldHeight + 2)
                             L01Text(CheinCopy(zh: "更多", en: "More"))
                                 .font(.chein(.footnote, weight: .medium))
                                 .foregroundStyle(CheinColor.textPrimary)
@@ -1818,7 +1830,7 @@ struct SafetySharePage: View {
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
-                        .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2)
+                        .frame(width: CheinSpace.fieldHeight + 6)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L01ImpactSpringPress(scale: 0.92))
@@ -1854,10 +1866,11 @@ struct SafetySharePage: View {
                 L01Text(item.role)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2) // `.sfy-p small` max-width 72
             }
-            .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2)
+            .frame(width: CheinSpace.fieldHeight + 6) // `.sfy-p` width 64
             .contentShape(Rectangle())
         }
         .buttonStyle(L01ImpactSpringPress(scale: 0.92))
