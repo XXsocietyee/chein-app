@@ -587,7 +587,7 @@ struct RoamSessionPage: View {
                             dimDot = false
                         }
                     }
-                    L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp")) }
+                    L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
                     Button {
                         speedTaps += 1
                         live.speed = live.speed >= 4 ? 1 : live.speed * 2
@@ -663,7 +663,7 @@ struct RoamSessionPage: View {
                     HStack(spacing: CheinSpace.cardGap) {
                         ForEach(Array(recapDone.sorted().enumerated()), id: \.element) { index, id in
                             let poi = L03Data.poi(id)
-                            Button { chrome.go(CheinLink.to("poi-detail")) } label: {
+                            Button { chrome.go(CheinLink.to("poi-detail"), params: ["id": id]) } label: {
                                 VStack(spacing: L03Measure.tight) {
                                     Text(String(poi.name.zh.prefix(2)))
                                         .font(.chein(.body, weight: .bold))
@@ -704,7 +704,7 @@ struct RoamSessionPage: View {
                 VStack(spacing: CheinSpace.cardGap) {
                     CheinButton(L03Text.shareCard.text(lang)) { openSheet(.shareCard) }
                     HStack(spacing: CheinSpace.cardGap) {
-                        CheinButton(L03Text.viewRecord.text(lang), kind: .secondary) { chrome.go(CheinLink.to("roam-record")) }
+                        CheinButton(L03Text.viewRecord.text(lang), kind: .secondary) { chrome.go(CheinLink.to("roam-record"), params: ["ts": "s1"]) }
                         CheinButton(L03Text.done.text(lang), kind: .secondary) {
                             live.progress = 0
                             live.elapsed = 0
@@ -986,7 +986,7 @@ struct RoamSessionPage: View {
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.profile.text(lang), kind: .secondary) {
                     closeAllSheets()
-                    chrome.go(CheinLink.to("friend-profile"))
+                    chrome.go(CheinLink.to("friend-profile"), params: ["name": runner.name.zh])
                 }
                 CheinButton(live.greeted.contains(runner.id) ? L03Text.saidHi.text(lang) : L03Text.sayHiWave.text(lang), enabled: !live.greeted.contains(runner.id), disabledReason: live.greeted.contains(runner.id) ? L03Text.saidHi.text(lang) : nil) {
                     greet(runner.id)

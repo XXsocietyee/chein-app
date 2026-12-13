@@ -247,7 +247,7 @@ struct RoamNearbyPage: View {
                     zoomPlace = true
                     Task {
                         try? await Task.sleep(for: .milliseconds(360))
-                        chrome.go(CheinLink.to("poi-detail"))
+                        chrome.go(CheinLink.to("poi-detail"), params: ["id": "p1"])
                     }
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
@@ -277,7 +277,7 @@ struct RoamNearbyPage: View {
                     zoomActivity = true
                     Task {
                         try? await Task.sleep(for: .milliseconds(360))
-                        chrome.go(CheinLink.to("activity-detail"))
+                        chrome.go(CheinLink.to("activity-detail"), params: ["id": "a1"])
                     }
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
@@ -407,7 +407,7 @@ struct RoamNearbyPage: View {
                 }
                 CheinButton(L03Text.viewTeam.text(lang), kind: .secondary) {
                     sheet = nil
-                    chrome.go(CheinLink.to("team-detail"))
+                    chrome.go(CheinLink.to("team-detail"), params: ["id": team.id])
                 }
             }
             .padding(CheinSpace.side)

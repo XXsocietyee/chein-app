@@ -325,7 +325,7 @@ struct L03RoamPinSheet: View {
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                     onClose()
-                    chrome.go(CheinLink.to("poi-detail"))
+                    chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                 }
                 CheinButton(L03Text.navigate.text(lang)) {
                     menu = L03Menu(

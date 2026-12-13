@@ -248,7 +248,7 @@ struct RoamMapPage: View {
                     ForEach(L03Data.recent) { past in
                         Button {
                             chrome.routeID = past.id
-                            chrome.go(CheinLink.to("roam-record"))
+                            chrome.go(CheinLink.to("roam-record"), params: ["ts": past.id])
                         } label: { pastRow(past) }
                         .buttonStyle(L03L03MapPressStyle())
                     }
@@ -408,12 +408,12 @@ struct RoamMapPage: View {
                 CheinButton(L03Text.spot.text(lang), kind: .secondary) {
                     sheet = nil
                     cover = nil
-                    chrome.go(CheinLink.to("poi-detail"))
+                    chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                 }
                 CheinButton(L03Text.code.text(lang), kind: .secondary) {
                     sheet = nil
                     cover = nil
-                    chrome.go(CheinLink.to("citynode-code"))
+                    chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
                 }
             }
         }

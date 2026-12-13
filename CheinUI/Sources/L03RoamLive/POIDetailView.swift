@@ -11,6 +11,8 @@ enum POISheet: Identifiable, Equatable {
 struct POIDetailPage: View {
     var state: String
     var isRoot: Bool
+    /// Prototype `RJ.poi(params.id || 'p1')`.
+    var poiID: String = "p1"
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
@@ -33,7 +35,7 @@ struct POIDetailPage: View {
     @State private var camTaps = 0
 
     private var shown: String { mode ?? state }
-    private var poi: L03POI { L03Data.poi("p1") }
+    private var poi: L03POI { L03Data.poi(poiID) }
     /// Prototype `gal = RJ.covers.slice(0, 4)`.
     private let plates: [String] = Array(L03Data.covers.prefix(4))
     private var interactive: Bool {
@@ -294,7 +296,7 @@ struct POIDetailPage: View {
                         pill(L03Text.navigate.text(lang), symbol: nil, on: false)
                     }
                     .buttonStyle(L03L03MapPressStyle())
-                    Button { chrome.go(CheinLink.to("city-stamp")) } label: {
+                    Button { chrome.go(CheinLink.to("city-stamp"), state: "cam") } label: {
                         pill(L03Text.drop.text(lang), symbol: nil, on: false)
                     }
                     .buttonStyle(L03L03MapPressStyle())
