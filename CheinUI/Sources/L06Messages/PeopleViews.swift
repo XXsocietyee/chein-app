@@ -509,7 +509,7 @@ struct FriendProfileView: View {
                     subtitle: CheinCopy(zh: "\(L06People.city(person).zh) · 已点亮 21 个街区", en: "\(L06People.city(person).en) · Lit up 21 districts"),
                     icon: "medal"
                 ) {
-                    session.toast("仅本人可查看详细点亮地图", "Only they can see the detailed lit-up map", haptic: .selection)
+                    session.toast("仅本人可查看详细点亮地图", "Only you can view the detailed lit-up map", haptic: .selection)
                 }
                 L06PeopleCell(
                     title: CheinCopy(zh: "徽章", en: "Badges"),
@@ -529,7 +529,7 @@ struct FriendProfileView: View {
             L06PeopleGroup {
                 L06PeopleCell(title: CheinCopy(zh: "个人简介", en: "Bio"), subtitle: L06People.bio(person), chevron: false)
                 L06PeopleCell(title: CheinCopy(zh: "常驻城市", en: "Home city"), value: L06People.city(person), chevron: false, separator: true)
-                L06PeopleCell(title: CheinCopy(zh: "加入城瘾", en: "Joined Chein"), value: CheinCopy(zh: "2025年3月", en: "Mar 2025"), chevron: false, separator: true)
+                L06PeopleCell(title: CheinCopy(zh: "加入城瘾", en: "Join Chein"), value: CheinCopy(zh: "2025年3月", en: "Mar 2025"), chevron: false, separator: true)
             }
         }
     }
