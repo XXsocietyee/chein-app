@@ -790,6 +790,7 @@ struct L04Seal: View {
 
 struct L04Bar: View {
     var fraction: CGFloat
+    var height: CGFloat = CheinRadius.xs
 
     var body: some View {
         GeometryReader { geo in
@@ -799,7 +800,7 @@ struct L04Bar: View {
                 Capsule().fill(CheinColor.primaryFill).frame(width: width)
             }
         }
-        .frame(height: CheinRadius.xs)
+        .frame(height: height)
         .accessibilityValue(Text("\(Int(fraction * 100))"))
     }
 }

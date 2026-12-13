@@ -931,7 +931,8 @@ struct ExportPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            // chips → 12 → group → 20 → button; .§card blocks 12 apart.
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L04Header(title: L04Copy.exportTitle)
                 if mode == "error" {
                     L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
@@ -952,6 +953,7 @@ struct ExportPage: View {
                         mode = "prepared"
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs / 2)
                 } else {
                     progressCard
                     if mode == "no-records" {
@@ -961,7 +963,10 @@ struct ExportPage: View {
                             .l04Wrap(.center)
                             .frame(maxWidth: .infinity)
                     }
-                    if mode == "ready" { fileCard }
+                    if mode == "ready" {
+                        fileCard
+                            .transition(.scale(scale: 0.96).combined(with: .opacity))
+                    }
                     actions
                 }
             }
@@ -972,6 +977,7 @@ struct ExportPage: View {
         .overlay { shareLayer }
         .l04SwipeBack { session.pop() }
         .task(id: mode) { await readForward() }
+        .animation(CheinMotion.push, value: mode)
     }
 
     @ViewBuilder private var exportDateLayer: some View {
@@ -1014,16 +1020,19 @@ struct ExportPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(percent)%")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(L04Font(.largeTitle, weight: .black, italic: true))
+                    .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Counter(percent)
                 Spacer()
                 Text(readLabel(read, total).text(lang))
                     .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l04Wrap(.trailing)
+                    .contentTransition(.numericText(value: Double(read)))
             }
-            L04Bar(fraction: CGFloat(percent) / 100)
+            // .§tbar: a 6 pt track, the fill slides with the spring.
+            L04Bar(fraction: CGFloat(percent) / 100, height: CheinRadius.xs * 0.75)
                 .animation(CheinMotion.push, value: read)
         }
         .padding(CheinSpace.side)
@@ -1032,7 +1041,7 @@ struct ExportPage: View {
     }
 
     private var fileCard: some View {
-        HStack(spacing: CheinRadius.s) {
+        HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text(L04Copy.explorationLog.text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
