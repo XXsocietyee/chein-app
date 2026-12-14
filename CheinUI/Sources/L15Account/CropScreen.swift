@@ -225,6 +225,7 @@ struct CropScreen: View {
     private var bar: some View {
         HStack(spacing: CheinSpace.side) {
             Button {
+                if phase == "submitting" { phase = "normal" }
                 hub.back()
             } label: {
                 Text(hub.text(phase == "missing-param" ? C("返回上一页", "Back to previous page") : C("取消", "Cancel")))
