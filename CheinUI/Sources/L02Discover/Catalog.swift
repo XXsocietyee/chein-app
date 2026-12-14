@@ -105,6 +105,7 @@ public struct L02DiscoverScreen: View {
         }
         .environmentObject(session)
         .environment(\.cheinLang, lang)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.stack.count > 1) }
         .task(id: session.toastID) {
             guard session.toast != nil else { return }
             try? await Task.sleep(nanoseconds: L02Timing.toast)
