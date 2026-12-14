@@ -67,7 +67,12 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .frame: AnyView(L01FrameShell(page: id, state: state))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
-        case .passport: AnyView(L04PassportScreen(pageID: id, state: state))
+        case .passport:
+            AnyView(L04PassportScreen(
+                pageID: id,
+                state: state,
+                params: id == "citynode-code" ? params.filter { $0.key == "poiId" } : [:]
+            ))
         case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))
         case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
@@ -91,7 +96,12 @@ public enum CheinLane: String, CaseIterable, Sendable {
                 state: state,
                 params: id == "topic-detail" ? params.filter { $0.key == "id" || $0.key == "topic" } : [:]
             ))
-        case .publish: AnyView(L18PublishScreen(pageID: id, state: state))
+        case .publish:
+            AnyView(L18PublishScreen(
+                pageID: id,
+                state: state,
+                params: id == "publish-topic" ? params.filter { $0.key == "name" || $0.key == "color" } : [:]
+            ))
         case .games: AnyView(L19GamesRoot(pageID: id == "orient-world" ? "orienteering" : id, state: state))
         case .play: AnyView(L20PlayHost(pageID: id, state: state))
         }
