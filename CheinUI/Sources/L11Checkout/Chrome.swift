@@ -166,7 +166,7 @@ struct L11SheetStage<Content: View>: View {
     @Binding var sheet: L11Sheet?
     var covered: Bool = false
     var onLift: () -> Void
-    @ViewBuilder var content: (L11Sheet) -> Content
+    @ViewBuilder var content: (L11Sheet, @escaping () -> Void) -> Content
 
     @State private var front: L11Sheet?
     @State private var behind: L11Sheet?
@@ -189,7 +189,8 @@ struct L11SheetStage<Content: View>: View {
                             .offset(y: item.id == front?.id ? dragOffset : CheinRadius.s)
                             .brightness(item.id == front?.id ? 0 : -0.2)
                             .zIndex(item.id == front?.id ? 1 : 0)
-                            .allowsHitTesting(item.id == front?.id)
+                            .allowsHitTesting(item.id == front?.id && !covered)
+                            .accessibilityHidden(item.id != front?.id || covered)
                     }
                 }
             }
@@ -251,7 +252,7 @@ struct L11SheetStage<Content: View>: View {
                 .contentShape(Rectangle())
                 .gesture(headerDrag(for: item))
                 .accessibilityHidden(true)
-            content(item)
+            content(item, requestDismiss)
         }
         .frame(maxWidth: .infinity, maxHeight: limit, alignment: .top)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))

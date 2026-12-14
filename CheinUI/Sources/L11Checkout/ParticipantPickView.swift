@@ -235,13 +235,18 @@ struct L11ParticipantForm: View {
     var body: some View {
         L11Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack(alignment: .center) {
+                ZStack {
                     Text(store.editingID == nil ? t("新增参与人", "Add participant") : t("编辑参与人", "Edit participants"))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinRadius.s)
-                    CheinGlassClose { store.sheet = nil }
+                        .padding(.horizontal, CheinHit.minimum)
+                    HStack {
+                        CheinGlassClose { store.sheet = nil }
+                        Spacer()
+                        CheinFormConfirm(isComplete: true, missing: "", action: save)
+                    }
                 }
                 .l11SheetHeader()
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -271,20 +276,7 @@ struct L11ParticipantForm: View {
                     .l11Shake(phoneShake)
                     fieldHint(phoneError)
                 }
-                HStack {
-                    Spacer()
-                    CheinFormConfirm(isComplete: store.participantFormComplete, missing: store.participantMissing(lang: lang)) {
-                        store.saveParticipant(lang: lang)
-                    }
-                    .simultaneousGesture(TapGesture().onEnded {
-                        guard store.participantFormComplete == false else { return }
-                        tried = true
-                        if nameError != nil { nameShake += 1 }
-                        if phoneError != nil { phoneShake += 1 }
-                        store.pulse(.warning)
-                    })
-                    Spacer()
-                }
+                CheinButton(t("保存", "Save")) { save() }
                 if store.editingID != nil {
                     L11Pill(title: t("删除参与人", "Remove attendee"), kind: .destructive) {
                         store.dialog = .deleteParticipant
@@ -296,6 +288,17 @@ struct L11ParticipantForm: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func save() {
+        guard store.participantFormComplete else {
+            tried = true
+            if nameError != nil { nameShake += 1 }
+            if phoneError != nil { phoneShake += 1 }
+            store.pulse(.warning)
+            return
+        }
+        store.saveParticipant(lang: lang)
     }
 
     private func fieldStroke(_ on: Bool) -> some View {

@@ -52,9 +52,10 @@ public struct L11CheckoutRoot: View {
         .preference(key: CheinInnerNavigation.self, value: !store.path.isEmpty)
         .onDisappear { store.stopPaymentPreview() }
         .animation(CheinMotion.push, value: store.path.count)
+        .accessibilityHidden(store.sheet != nil || store.dialog != nil)
         .overlay {
-            L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 }), covered: store.dialog != nil, onLift: { store.pulse(.light) }) { item in
-                sheetBody(item)
+            L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 }), covered: store.dialog != nil, onLift: { store.pulse(.light) }) { item, dismiss in
+                sheetBody(item, dismiss: dismiss)
             }
         }
         .overlay {
@@ -85,7 +86,7 @@ public struct L11CheckoutRoot: View {
     }
 
     @ViewBuilder
-    private func sheetBody(_ item: L11Sheet) -> some View {
+    private func sheetBody(_ item: L11Sheet, dismiss: @escaping () -> Void) -> some View {
         if item == .review {
             L11ReviewSheet(store: store)
         } else if item == .participantForm {
@@ -93,7 +94,7 @@ public struct L11CheckoutRoot: View {
         } else if item == .share {
             L11ShareSheet(store: store)
         } else {
-            L11SheetHost(store: store, sheet: item)
+            L11SheetHost(store: store, sheet: item, closeSheet: dismiss)
         }
     }
 }
