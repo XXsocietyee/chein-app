@@ -1,6 +1,10 @@
 import SwiftUI
 import CheinDesign
 
+private func shelfColor(_ rgb: Int) -> Color {
+    Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+}
+
 /// template-shelf (proto template.js 模板货架): 主题 / 玩法 segmented tabs with a sliding pill, search pill,
 /// a paged featured rail whose theme tints the page glow, filter chips that really filter (with a spring
 /// insert), shelves that open their filter, filtered views, long-press lift menus and pull to refresh.
@@ -90,6 +94,7 @@ struct L17TemplateShelf: View {
                 }
             }
         }
+        .background(CheinColor.ground.ignoresSafeArea())
         .sheet(isPresented: $showingPublish, onDismiss: {
             creatingTheme = false
             switch publishTarget {
@@ -170,13 +175,10 @@ struct L17TemplateShelf: View {
 
     private var top: some View {
         HStack(spacing: L17Metric.stack) {
-            HStack(spacing: 0) {
-                shelfTab(0, "map", L17Copy("主题", "Themes"))
-                shelfTab(1, "gamecontroller", L17Copy("玩法", "Games"))
+            HStack(spacing: 12) {
+                shelfTab(0, L17Copy("主题", "Themes"))
+                shelfTab(1, L17Copy("玩法", "Games"))
             }
-            .padding(L17Metric.tight / 4)
-            .background(.ultraThinMaterial, in: Capsule())
-            .background(CheinColor.secondaryFill, in: Capsule())
             Button(action: { session.go("search") }) {
                 HStack(spacing: L17Metric.tight) {
                     L17Icon(name: "magnifyingglass", style: .footnote, color: CheinColor.textSecondary)
@@ -194,34 +196,80 @@ struct L17TemplateShelf: View {
         }
     }
 
-    private func shelfTab(_ value: Int, _ symbol: String, _ title: CheinCopy) -> some View {
+    private func shelfTab(_ value: Int, _ title: CheinCopy) -> some View {
         let on = session.shelfTab == value
         return Button(action: {
             guard session.shelfTab != value else { return }
             tick += 1
             withAnimation(reduceMotion ? nil : CheinMotion.pop) { session.shelfTab = value }
         }) {
-            HStack(spacing: L17Metric.tight / 2) {
-                // roots.js `P.tplTabIcons` (colour SVG); the SF symbol stands in when it cannot be decoded.
-                L17PicIcon(symbol: symbol, picture: value == 0 ? "core/tpl-tab-topic.svg" : "core/tpl-tab-game.svg", style: .footnote, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
-                    .frame(width: CheinSpace.titleToContent - 6, height: CheinSpace.titleToContent - 6)
-                L17Text(title, style: .footnote, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+            VStack(spacing: 2) {
+                // proto.css .cyt-icon and the original 48-unit tpl-tab SVG coordinates.
+                shelfIcon(topic: value == 0)
+                    .frame(width: 40, height: 40)
+                    .scaleEffect(on ? 1 : 0.9)
+                    .accessibilityHidden(true)
+                L17Text(title, style: .caption, weight: .semibold)
             }
-            .padding(.horizontal, L17Metric.stack + 2)
-            .frame(minHeight: CheinHit.minimum - 6)
-            .background {
+            .padding(.bottom, 9)
+            .frame(minWidth: CheinHit.minimum)
+            .opacity(on ? 1 : 0.5)
+            .overlay(alignment: .bottom) {
                 if on {
-                    Capsule()
-                        .fill(CheinColor.primaryFill)
+                    Capsule().fill(CheinColor.textPrimary)
+                        .frame(width: 24, height: 2.5)
                         .matchedGeometryEffect(id: "shelf-tab", in: tabSpace)
                 }
             }
-            .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
         .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
     }
+
+    // UIImage(contentsOfFile:) cannot decode the two loose SVGs on all supported iOS versions.
+    private func shelfIcon(topic: Bool) -> some View {
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 48, y: size.height / 48)
+            func face(_ vertices: [(Int, Int)], _ top: Int, _ bottom: Int) {
+                var path = Path()
+                path.addLines(vertices.map { CGPoint(x: $0.0, y: $0.1) })
+                let bounds = path.boundingRect
+                let colors = Gradient(colors: [shelfColor(top), shelfColor(bottom)])
+                context.fill(path, with: .linearGradient(colors, startPoint: bounds.origin, endPoint: CGPoint(x: bounds.minX, y: bounds.maxY)))
+            }
+            func dot(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
+                context.fill(Path(ellipseIn: CGRect(x: x-rx, y: y-ry, width: rx*2, height: ry*2)), with: .color(.white))
+            }
+            if topic {
+                face([(6,13),(17,9),(31,13),(42,9),(42,36),(31,40),(17,36),(6,40)], 0x9E86FF, 0x5B3FD6)
+                face([(17,9),(31,13),(31,40),(17,36)], 0xC9BBFF, 0x8A71F0)
+                var route = Path()
+                route.move(to: CGPoint(x: 10, y: 27))
+                route.addCurve(to: CGPoint(x: 20, y: 28), control1: CGPoint(x: 14, y: 26), control2: CGPoint(x: 16, y: 29))
+                route.addCurve(to: CGPoint(x: 31, y: 25), control1: CGPoint(x: 24, y: 27), control2: CGPoint(x: 26, y: 24))
+                route.addCurve(to: CGPoint(x: 39, y: 27), control1: CGPoint(x: 36, y: 26), control2: CGPoint(x: 37, y: 28))
+                context.stroke(route, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [2.5, 2.5]))
+                var pin = Path()
+                pin.addArc(center: CGPoint(x: 33, y: 10), radius: 6, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+                pin.addCurve(to: CGPoint(x: 33, y: 21), control1: CGPoint(x: 39, y: 14.5), control2: CGPoint(x: 33, y: 21))
+                pin.addCurve(to: CGPoint(x: 27, y: 10), control1: CGPoint(x: 33, y: 21), control2: CGPoint(x: 27, y: 14.5))
+                context.fill(pin, with: .radialGradient(Gradient(colors: [shelfColor(0xFF9A8A), shelfColor(0xE5384F)]), center: CGPoint(x: 31, y: 9), startRadius: 0, endRadius: 11))
+                dot(33, 10, 2.2, 2.2)
+            } else {
+                face([(24,5),(41,14),(24,23),(7,14)], 0xFFD27A, 0xFF8A3D)
+                face([(7,14),(24,23),(24,43),(7,34)], 0xF07A2E, 0xC2531A)
+                face([(41,14),(24,23),(24,43),(41,34)], 0xFFB25C, 0xE06A24)
+                dot(24, 14, 3, 1.7)
+                dot(12, 22, 1.9, 1.9)
+                dot(19, 33, 1.9, 1.9)
+                dot(29, 27, 1.9, 1.9)
+                dot(33, 30.5, 1.9, 1.9)
+                dot(37, 25, 1.9, 1.9)
+            }
+        }
+    }
+
 
     // MARK: 主题
 
@@ -846,10 +894,6 @@ private struct L17CreateTheme: View {
         (L17Copy("窄体", "Condensed"), .default)
     ]
 
-    private func tint(_ rgb: Int) -> Color {
-        Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
-    }
-
     private var ink: Color {
         let rgb = draft.rgb
         let luma = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255)
@@ -886,7 +930,7 @@ private struct L17CreateTheme: View {
         }
         .padding(.top, L17Metric.inset)
         .foregroundStyle(ink)
-        .background(tint(draft.rgb).ignoresSafeArea())
+        .background(shelfColor(draft.rgb).ignoresSafeArea())
     }
 
     private var nameField: some View {
@@ -963,7 +1007,7 @@ private struct L17CreateTheme: View {
                                     proxy.scrollTo(index, anchor: .center)
                                 }
                             } label: {
-                                Circle().fill(tint(rgb))
+                                Circle().fill(shelfColor(rgb))
                                     .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(index == selected ? 1 : 0.55), lineWidth: 3))
                                     .frame(width: side, height: side)
                                     .scaleEffect(index == selected ? 1.28 : 1)
