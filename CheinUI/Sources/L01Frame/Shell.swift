@@ -139,6 +139,9 @@ struct L01ShellBody: View {
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.
                 page(session.currentID)
+                    .environment(\.cheinRootTab) { [weak session] id, state, message in
+                        session?.switchRoot(id, state, message)
+                    }
                     .background { if !session.stack.isEmpty { ground } }
                     .offset(x: backX)
                     .transition(session.cardOrigin ? .scale : .move(edge: .trailing))

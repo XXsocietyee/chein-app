@@ -335,6 +335,15 @@ final class L01Session: ObservableObject {
         applyPageState(dest, state(for: dest))
     }
 
+    func switchRoot(_ id: String, _ state: String?, _ message: CheinCopy?) {
+        guard L01Frame.rootIDs.contains(id) else { return }
+        closeSheets()
+        if id == "roam" { roamTab = 0 }
+        if let state { states[id] = state }
+        open(id)
+        if let message { toast(message) }
+    }
+
     func back() {
         guard !stack.isEmpty else { return }
         stack.removeLast()
