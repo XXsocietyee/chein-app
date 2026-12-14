@@ -19,11 +19,14 @@ struct HomePage: View {
     private var showsFeed: Bool { state != "loading" && state != "error" }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            L01Scroll {
-                VStack(spacing: 0) {
-                    hero
-                    feedWrap(proxy)
+        GeometryReader { viewport in
+            ScrollViewReader { proxy in
+                L01Scroll {
+                    VStack(spacing: 0) {
+                        hero(in: viewport)
+                            .padding(.bottom, showsFeed ? -L01HomeMetric.feedOverlap : 0)
+                        feedWrap(proxy)
+                    }
                 }
             }
         }
@@ -40,10 +43,11 @@ struct HomePage: View {
 
     // MARK: hero (.home-hero / .home-c)
 
-    private var hero: some View {
+    private func hero(in viewport: GeometryProxy) -> some View {
         ZStack(alignment: .top) {
+            // The shell already reserves the dock in the bottom safe area.
             Color.clear
-                .containerRelativeFrame(.vertical)
+                .frame(height: max(0, viewport.size.height + viewport.safeAreaInsets.bottom - L01HomeMetric.tabReserve))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -60,11 +64,12 @@ struct HomePage: View {
             }
             .padding(.horizontal, L01HomeMetric.heroSide)
             .padding(.top, CheinSpace.cardGap / 2)
-            .padding(.bottom, CheinSpace.rowHeight * 2)
+            // Include the last .hm row's 12 pt bottom margin.
+            .padding(.bottom, L01HomeMetric.heroBottom + L01HomeMetric.rowInset * 2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background {
-            L01HomeHeroArt().ignoresSafeArea(edges: .top)
+            L01HomeHeroArt().padding(.top, -viewport.safeAreaInsets.top)
         }
     }
 
@@ -271,6 +276,10 @@ struct HomePage: View {
 // MARK: - shared metrics
 
 enum L01HomeMetric {
+    /// .screen.with-tab reserves the dock, .home-c pads the menu, and .home-search-ovw overlaps the art.
+    static let tabReserve: CGFloat = 190
+    static let heroBottom: CGFloat = 150
+    static let feedOverlap: CGFloat = 106
     /// `.home-c` and `.home-search-head` side inset (22 pt).
     static let heroSide: CGFloat = CheinSpace.side + CheinRadius.xs * 0.75
     /// `.home-city` / glass chip visual height (34 pt) inside a 44 pt hit area.
