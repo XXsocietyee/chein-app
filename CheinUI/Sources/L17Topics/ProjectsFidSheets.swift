@@ -176,6 +176,7 @@ struct L17AuditBody: View {
             L17SheetHeader(
                 title: L17Copy("审核记录", "Review history"),
                 isComplete: canAppeal, missing: L17Copy("申诉", "Appeal"),
+                actionLabel: L17Copy("申诉", "Appeal"),
                 onConfirm: canAppeal ? { session.show(.appeal(projectID)) } : nil
             ) { session.presented = nil }
             if items.isEmpty {
@@ -458,7 +459,7 @@ struct L17CustomersBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SheetHeader(title: L17Copy("客户", "Customers"), isComplete: true, missing: L17Copy("完成", "Done"), onConfirm: showBroadcast) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("客户", "Customers"), isComplete: true, missing: L17Copy("完成", "Done"), actionLabel: L17Copy("定向广播", "Targeted broadcast"), onConfirm: showBroadcast) { session.presented = nil }
             L17ProjSheetGroup {
                 ForEach(Array(L17Data.regs.enumerated()), id: \.element.0) { index, row in
                     if index > 0 { Divider().padding(.leading, L17Metric.inset) }
@@ -529,12 +530,13 @@ struct L17QRBody: View {
     @Environment(\.cheinLang) private var lang
 
     private func saveImage() {
+        session.presented = nil
         session.report(L17Copy("已保存到相册", "Saved to Photos"))
     }
 
     var body: some View {
         VStack(spacing: L17Metric.inset) {
-            L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code"), isComplete: true, missing: L17Copy("完成", "Done"), onConfirm: saveImage) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code"), isComplete: true, missing: L17Copy("完成", "Done"), actionLabel: L17Copy("保存图片", "Save image"), onConfirm: saveImage) { session.presented = nil }
             Image(systemName: "qrcode")
                 .resizable()
                 .scaledToFit()

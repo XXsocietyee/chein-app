@@ -954,6 +954,7 @@ struct L17SheetHeader: View {
     let title: CheinCopy
     var isComplete: Bool?
     var missing: CheinCopy?
+    var actionLabel: CheinCopy?
     var onConfirm: (() -> Void)?
     let onClose: () -> Void
 
@@ -964,7 +965,7 @@ struct L17SheetHeader: View {
             L17Text(title, style: .body, weight: .bold, alignment: .center)
             Spacer()
             if let isComplete, let missing, let onConfirm {
-                CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), action: onConfirm)
+                CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), actionLabel: actionLabel?.text(lang), action: onConfirm)
             } else {
                 Spacer().frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
