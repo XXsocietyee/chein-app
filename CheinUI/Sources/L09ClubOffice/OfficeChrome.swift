@@ -64,6 +64,7 @@ struct OfficeHost<Content: View>: View {
                 noticeTick += 1
             },
             open: { id in
+                guard !leaving else { return }
                 arrived = false
                 drag = 0
                 leaving = false
@@ -84,14 +85,17 @@ struct OfficeHost<Content: View>: View {
                     .environment(\.office, actions)
                     .offset(x: behindX(width))
                     .brightness(behindDim(width))
-                ForEach(pushed.indices, id: \.self) { index in
-                    OfficeLinkedPage(pageID: pushed[index])
+                    .allowsHitTesting(pushed.isEmpty)
+                    .accessibilityHidden(!pushed.isEmpty)
+                ForEach(Array(pushed.enumerated()), id: \.offset) { index, page in
+                    OfficeLinkedPage(pageID: page)
                         .environment(\.office, actions)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .background(CheinColor.ground.ignoresSafeArea())
                         .offset(x: index == pushed.count - 1 ? frontX(width) : behindX(width))
                         .brightness(index == pushed.count - 1 ? 0 : behindDim(width))
-                        .allowsHitTesting(index == pushed.count - 1)
+                        .allowsHitTesting(index == pushed.count - 1 && !leaving)
+                        .accessibilityHidden(index != pushed.count - 1)
                         .simultaneousGesture(edgeSwipe(width))
                         .onAppear {
                             withAnimation(CheinMotion.push) { arrived = true }
