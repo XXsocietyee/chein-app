@@ -623,7 +623,8 @@ struct L02SearchMap: View {
             dropStagger = L02MCTiming.redrop
             dropToken += 1
             areaDone += 1
-            let count = points.filter(visible).count
+            // zz-discover.js counts every rendered marker, including hidden layers.
+            let count = points.count
             session.say(CheinCopy(zh: "这片区域有 \(count) 个结果", en: "This area has \(count) results"), lang)
         }
     }
@@ -689,7 +690,8 @@ struct L02CityPicker: View {
 
     private func groups(_ q: String) -> [(String, [L02City])] {
         let hits = L02City.all.filter { city in
-            q.isEmpty || city.zh.contains(q) || city.en.localizedCaseInsensitiveContains(q) || city.letter.lowercased() == q.lowercased()
+            q.isEmpty || city.zh.contains(q) || city.letter.lowercased() == q.lowercased()
+                || (q.count > 1 && city.en.localizedCaseInsensitiveContains(q))
         }
         return Array(Set(hits.map(\.letter))).sorted().map { letter in
             (letter, hits.filter { $0.letter == letter })
