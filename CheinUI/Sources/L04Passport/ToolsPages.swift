@@ -1650,6 +1650,7 @@ private struct L04SwipeBack: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(x: max(0, drag))
+            .preference(key: CheinInnerNavigation.self, value: true)
             .animation(dragging ? nil : (finishing ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel), value: drag)
             .background {
                 GeometryReader { geo in

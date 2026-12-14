@@ -349,6 +349,7 @@ struct L04Host: View {
         }
         .environmentObject(session)
         .cheinHaptic(.success, trigger: session.successTick)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
         .cheinHaptic(.warning, trigger: session.warningTick)
         .cheinHaptic(.heavy, trigger: session.sealTick)
         .cheinHaptic(.light, trigger: finishTick)
