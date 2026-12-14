@@ -22,7 +22,11 @@ public enum CheinRoute {
     @discardableResult
     nonisolated public static func exitRoute() -> Bool {
         guard let exit else { return false }
-        DispatchQueue.main.async { exit() }
+        let revision = exitRevision
+        DispatchQueue.main.async {
+            guard revision == exitRevision else { return }
+            exit()
+        }
         return true
     }
 
