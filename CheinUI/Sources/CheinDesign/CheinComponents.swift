@@ -69,6 +69,7 @@ private struct CheinPressStyle: ButtonStyle {
 }
 
 public struct CheinBackButton: View {
+    @Environment(\.cheinLang) private var lang
     private let action: () -> Void
     @State private var taps = 0
 
@@ -88,12 +89,13 @@ public struct CheinBackButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
-        .accessibilityLabel(Text("Back"))
+        .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
         .cheinHaptic(.selection, trigger: taps)
     }
 }
 
 public struct CheinGlassClose: View {
+    @Environment(\.cheinLang) private var lang
     private let action: () -> Void
     @State private var taps = 0
 
@@ -113,7 +115,7 @@ public struct CheinGlassClose: View {
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
         .background(.ultraThinMaterial, in: Circle())
-        .accessibilityLabel(Text("Close"))
+        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
         .cheinHaptic(.light, trigger: taps)
     }
 }
