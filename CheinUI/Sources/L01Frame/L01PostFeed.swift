@@ -83,6 +83,21 @@ private func l01FeedRich(_ text: String) -> AttributedString {
 
 // MARK: - 帖文 root
 
+extension L01Session {
+    var publishedCards: [L01Fixtures.FeedCard] {
+        posts.items.filter { !$0.review }.map { post in
+            let text = [post.topic, post.text].filter { !$0.isEmpty }.joined(separator: " ")
+            let place = post.place.isEmpty ? CheinCopy(zh: "城瘾广场", en: "Square") : CheinCopy(zh: post.place, en: post.place)
+            return L01Fixtures.FeedCard(
+                id: post.id, name: L01Fixtures.meName, follow: nil, topic: place,
+                when: CheinCopy(zh: "刚刚", en: "Just now"), body: CheinCopy(zh: text, en: text),
+                likes: 0, comments: 0, reposts: 0, shares: 0, verified: false,
+                photos: post.photos.count, play: nil, mine: true
+            )
+        }
+    }
+}
+
 /// 帖文 root. `proto/pages/core/roots.js` id 'post-feed' as overridden by `proto/pages/channel/threads.js`
 /// (compose row, Threads cards, 为你推荐 after the second post, refreshing state), zz-ix.js (long-press lift menu,
 /// ＋ fan), zz-flow.js (pull-to-refresh), proto.js (large title, dock hides on scroll and the ＋ takes over).
@@ -108,7 +123,7 @@ struct PostFeedPage: View {
                         .padding(.top, CheinRadius.xs)
                     if state == "loading" {
                         L01ClubsSkeleton(kind: .list)
-                    } else if state == "empty" {
+                    } else if state == "empty" && session.publishedCards.isEmpty {
                         L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
@@ -131,7 +146,7 @@ struct PostFeedPage: View {
     }
 
     private var feed: some View {
-        let cards = L01Fixtures.feed
+        let cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 L01ThreadCard(card: card)
@@ -250,7 +265,7 @@ struct L01ThreadCard: View {
 
     private var liked: Bool { session.liked.contains(card.id) }
     private var reposted: Bool { session.reposted.contains(card.id) }
-    private var pictures: [String] { card.bPictures }
+    private var pictures: [String] { session.posts.post(id: card.bBaseID)?.photos ?? card.bPictures }
 
     var body: some View {
         L01Hold(make: { session.postHoldMenu() }) {
@@ -258,7 +273,7 @@ struct L01ThreadCard: View {
                 avatarColumn
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    Text(l01FeedRich(card.body.text(lang)))
+                    Text(l01FeedRich(session.posts.edits[card.bBaseID] ?? card.body.text(lang)))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary)
                         .lineSpacing(CheinRadius.xs / 2)

@@ -145,6 +145,7 @@ struct L01ShellBody: View {
                         innerNavigation = active
                         if active { backX = 0 }
                     }
+                    .environment(\.cheinPosts, session.posts)
                     .environment(\.cheinRootTab) { [weak target = session, origin = session.currentID] id, state, message in
                         guard let target, target.currentID == origin else { return }
                         target.switchRoot(id, state, message)

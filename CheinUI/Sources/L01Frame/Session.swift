@@ -101,6 +101,7 @@ struct L01Undo: Identifiable {
 
 final class L01Session: ObservableObject {
     @Published var rootID = "home"
+    @Published var posts = CheinPostSession()
     @Published var stack: [String] = [] {
         didSet { CheinRoute.exit = stack.isEmpty ? nil : { [weak self] in self?.back() } }
     }
@@ -338,6 +339,7 @@ final class L01Session: ObservableObject {
     func switchRoot(_ id: String, _ state: String?, _ message: CheinCopy?) {
         guard L01Frame.rootIDs.contains(id) else { return }
         closeSheets()
+        if id == "me", state == "signed-out" { posts = CheinPostSession() }
         if id == "roam" { roamTab = 0 }
         if let state { states[id] = state }
         open(id)

@@ -410,7 +410,9 @@ struct MeRoot: View {
     // MARK: 帖文
 
     private var minePosts: [L01Fixtures.FeedCard] {
-        ["p1", "p2", "th-a"].compactMap { id in L01Fixtures.feed.first { $0.id == id } }.map { card in
+        session.publishedCards + ["p1", "p2", "th-a"].compactMap { id in
+            L01Fixtures.feed.first { $0.id == id && !session.posts.removed.contains(id) }
+        }.map { card in
             L01Fixtures.FeedCard(
                 id: "me-\(card.id)", name: L01Fixtures.meName, follow: nil, topic: card.topic, when: card.when,
                 body: card.body, likes: card.likes, comments: card.comments, reposts: card.reposts, shares: card.shares,
@@ -421,7 +423,7 @@ struct MeRoot: View {
 
     @ViewBuilder
     private var posts: some View {
-        if empty {
+        if empty && session.publishedCards.isEmpty {
             L01TplStateBox(
                 symbol: "bubble.left.and.bubble.right",
                 title: CheinCopy(zh: "还没有帖文和草稿", en: "No posts or drafts yet"),
