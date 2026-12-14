@@ -25,14 +25,14 @@ struct PassportPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L04Header(title: L04Copy.passport, showsShare: true)
-                if mode == "normal" || mode == "mist" { streak.padding(.top, CheinRadius.xs) }
+                L04Header(title: L04Copy.passport, showsShare: true, titleSpacing: 0)
+                if mode == "normal" || mode == "mist" { streak.padding(.top, CheinSpace.titleToContent) }
                 if mode == "mist" { mist.padding(.top, CheinRadius.s) }
                 if mode == "loading" { loading.padding(.top, CheinSpace.side) }
                 if mode == "error" { failed.padding(.top, CheinSpace.sectionTop) }
                 if showsBody {
                     // `.rpp-stats` sits 17pt above the tile row; the photo row starts a section below it.
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    VStack(alignment: .leading, spacing: 17) {
                         if guest == false { stats }
                         tiles
                     }

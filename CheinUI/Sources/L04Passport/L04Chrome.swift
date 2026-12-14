@@ -544,11 +544,12 @@ struct L04Header: View {
     var subtitle: CheinCopy? = nil
     var showsBack: Bool = true
     var showsShare: Bool = false
+    var titleSpacing: CGFloat = CheinSpace.side
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: titleSpacing) {
             HStack(spacing: CheinSpace.side) {
                 if showsBack {
                     CheinBackButton { session.pop() }
