@@ -128,6 +128,7 @@ struct L17Session: Equatable {
 
     var pageState: String
     var cart = L17Cart()
+    var stage = L17StageModel()
     var notice: CheinCopy?
     var noticeTick: Int = 0
     var presented: L17Presented?
