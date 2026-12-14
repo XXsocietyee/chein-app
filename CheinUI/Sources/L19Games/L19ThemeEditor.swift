@@ -5,6 +5,7 @@ struct L19ThemeEditor: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var resetting = false
 
     private var theme: L19Theme { model.theme }
@@ -15,13 +16,14 @@ struct L19ThemeEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             L19TopBar(
-                title: L19Proto.text(L19Copy.lookTitle, lang),
                 trailing: L19Copy.reset.text(lang),
                 trailingAction: { resetting = true },
                 back: { model.back(quietly: true) }
             )
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    L19Text(text: L19Proto.text(L19Copy.lookTitle, lang), style: .largeTitle, weight: .bold)
+                        .accessibilityAddTraits(.isHeader)
                     if model.state == "success" {
                         L19Banner(text: L19Proto.text(L19Copy.lookSaved, lang), tone: CheinColor.success, icon: "checkmark")
                     } else if model.state == "error" {
@@ -390,7 +392,10 @@ struct L19ThemeEditor: View {
         .padding(.top, 18)
         .background {
             LinearGradient(
-                stops: [.init(color: .clear, location: 0), .init(color: CheinColor.settingsGround, location: 0.4)],
+                stops: [
+                    .init(color: dynamicTypeSize.isAccessibilitySize ? CheinColor.settingsGround : .clear, location: 0),
+                    .init(color: CheinColor.settingsGround, location: 0.4)
+                ],
                 startPoint: .top,
                 endPoint: .bottom
             )
