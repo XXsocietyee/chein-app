@@ -23,6 +23,7 @@ struct L05SheetHost<Content: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var presented = false
     @State private var drag: CGFloat = 0
     @State private var closing = false
@@ -51,6 +52,8 @@ struct L05SheetHost<Content: View>: View {
                     enabled: true,
                     onDrag: { follow($0) },
                     onRelease: { release($0, travel) },
+                    large: large,
+                    toggleHeight: toggleHeight,
                     content: { content().environment(\.l05DismissSheet, { close(travel) }) }
                 )
             }
@@ -74,13 +77,18 @@ struct L05SheetHost<Content: View>: View {
         if predicted > travel * 0.45 {
             close(travel)
         } else if predicted < -(CheinSpace.sectionTop + CheinRadius.s - 2), !full, !large {
-            expands += 1
-            withAnimation(reduce ? nil : CheinMotion.pop) {
-                large = true
-                drag = 0
-            }
+            toggleHeight()
         } else {
             withAnimation(reduce ? nil : CheinMotion.pop) { drag = 0 }
+        }
+    }
+
+    private func toggleHeight() {
+        guard !closing else { return }
+        expands += 1
+        withAnimation(reduce ? nil : CheinMotion.pop) {
+            large.toggle()
+            drag = 0
         }
     }
 
@@ -93,7 +101,7 @@ struct L05SheetHost<Content: View>: View {
         withTransaction(tx) {
             presented = false
             drag = 0
-            large = false
+            large = typeSize.isAccessibilitySize
         }
         withAnimation(reduce ? nil : CheinMotion.sheet) { presented = true }
     }
@@ -120,6 +128,8 @@ struct L05SheetPanel<Content: View>: View {
     var enabled: Bool
     var onDrag: (CGFloat) -> Void
     var onRelease: (CGFloat) -> Void
+    var large = false
+    var toggleHeight: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -147,6 +157,7 @@ struct L05SheetPanel<Content: View>: View {
         .scaleEffect(sunk ? 0.95 : 1, anchor: .top)
         .animation(reduce ? nil : CheinMotion.sheet, value: sunk)
         .allowsHitTesting(enabled && !sunk)
+        .accessibilityHidden(!enabled || sunk)
     }
 
     private var shape: UnevenRoundedRectangle {
@@ -170,16 +181,26 @@ struct L05SheetPanel<Content: View>: View {
         .animation(reduce ? nil : CheinMotion.glass, value: presented)
     }
 
+    @ViewBuilder
     private var grabber: some View {
-        Capsule()
+        let handle = Capsule()
             .fill(CheinColor.textPrimary.opacity(0.3))
             .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
             .frame(maxWidth: .infinity)
             .frame(height: CheinSpace.hit)
             .contentShape(Rectangle())
             .gesture(pull)
-            .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
-            .accessibilityAddTraits(.isButton)
+        if !full, let toggleHeight {
+            let label = large ? CheinCopy(zh: "收起面板", en: "Collapse sheet") : CheinCopy(zh: "展开面板", en: "Expand sheet")
+            handle
+                .onTapGesture(perform: toggleHeight)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(label.text(lang)))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { toggleHeight() }
+        } else {
+            handle.accessibilityHidden(true)
+        }
     }
 
     private var headerStrip: some View {
