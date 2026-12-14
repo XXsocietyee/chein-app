@@ -20,7 +20,9 @@ struct RoamMapPage: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mode: String?
+    @Namespace private var mapTabs
     @State private var segment = 0
     @State private var sheet: MapSheet?
     @State private var fog = true
@@ -75,12 +77,13 @@ struct RoamMapPage: View {
                     dot: shown == "no-permission" ? nil : L03Data.cityDot,
                     dimDot: dimDot,
                     clusters: shown == "zoomed-out" ? L03Data.clusters : [],
+                    mist: shown != "no-permission",
                     onPin: { present(.pin($0.id)) },
                     onCluster: { _ in mode = "normal" }
                 )
                 .ignoresSafeArea()
                 .dynamicTypeSize(...DynamicTypeSize.large)
-                VStack(spacing: CheinSpace.cardGap) {
+                VStack(spacing: largeText ? CheinSpace.cardGap : 0) {
                     topPills
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     if largeText {
@@ -91,13 +94,15 @@ struct RoamMapPage: View {
                     }
                     dock
                 }
-                .padding(.top, L03Measure.hudDrop)
+                .padding(.top, CheinHit.minimum)
+                .ignoresSafeArea(.container, edges: largeText ? [] : .bottom)
                 if !largeText {
                     VStack {
                         sideButtons
                         Spacer()
                     }
-                    .padding(.top, CheinSpace.rowHeight * 4 + CheinSpace.side)
+                    // The side rail starts at 260 pt in the prototype, below the 62 pt navigation inset.
+                    .padding(.top, 198)
                 }
             }
             navBar
@@ -135,7 +140,6 @@ struct RoamMapPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     private var zoomList: some View {
@@ -145,7 +149,7 @@ struct RoamMapPage: View {
             listButton
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, L03Measure.hudDrop)
+        .padding(.top, CheinHit.minimum)
     }
 
     private var zoomButton: some View {
@@ -264,7 +268,7 @@ struct RoamMapPage: View {
     }
 
     private var dock: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             if largeText {
                 ScrollView {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -293,10 +297,10 @@ struct RoamMapPage: View {
             .buttonStyle(L03L03MapPressStyle())
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
-        .padding(CheinSpace.side)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+        .padding(14)
+        .background(.regularMaterial, in: CheinRadius.continuous(32))
         .padding(.horizontal, CheinRadius.s)
-        .padding(.bottom, CheinSpace.titleToContent)
+        .padding(.bottom, 24)
     }
 
     @ViewBuilder private var dockContent: some View {
@@ -307,22 +311,28 @@ struct RoamMapPage: View {
                 .l03Fit()
         } else {
             segmentControl
-            if segment == 0 {
-                ForEach(L03Data.officials) { route in
-                    Button {
-                        chrome.routeID = route.id
-                        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-                    } label: { routeRow(route) }
-                    .buttonStyle(L03L03MapPressStyle())
-                }
-            } else {
-                ForEach(L03Data.recent) { past in
-                    Button {
-                        chrome.routeID = past.id
-                        chrome.go(CheinLink.to("roam-record"), params: ["ts": past.id])
-                    } label: { pastRow(past) }
-                    .buttonStyle(L03L03MapPressStyle())
-                }
+            VStack(spacing: largeText ? CheinSpace.cardGap : 6) {
+                segmentRows
+            }
+        }
+    }
+
+    @ViewBuilder private var segmentRows: some View {
+        if segment == 0 {
+            ForEach(L03Data.officials) { route in
+                Button {
+                    chrome.routeID = route.id
+                    chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
+                } label: { routeRow(route) }
+                .buttonStyle(L03L03MapPressStyle())
+            }
+        } else {
+            ForEach(L03Data.recent) { past in
+                Button {
+                    chrome.routeID = past.id
+                    chrome.go(CheinLink.to("roam-record"), params: ["ts": past.id])
+                } label: { pastRow(past) }
+                .buttonStyle(L03L03MapPressStyle())
             }
         }
     }
@@ -330,14 +340,16 @@ struct RoamMapPage: View {
     private var segmentControl: some View {
         let layout = largeText
             ? AnyLayout(VStackLayout(spacing: L03Measure.tight))
-            : AnyLayout(HStackLayout(spacing: L03Measure.tight))
-        let shape = largeText ? AnyShape(CheinRadius.continuous(CheinRadius.l)) : AnyShape(Capsule())
+            : AnyLayout(HStackLayout(spacing: 0))
         return layout {
             segmentButton(0, L03Text.recommended.text(lang))
             segmentButton(1, L03Text.recentTitle.text(lang))
         }
-        .padding(L03Measure.tight)
-        .background(CheinColor.secondaryFill, in: shape)
+        .background(alignment: .bottom) {
+            CheinColor.textPrimary.opacity(0.08).frame(height: 1)
+        }
+        .animation(reduceMotion ? nil : .timingCurve(0.3, 1.35, 0.5, 1, duration: 0.42), value: segment)
+        .padding(.horizontal, largeText ? 0 : CheinSpace.side)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
@@ -347,15 +359,22 @@ struct RoamMapPage: View {
             segmentTaps += 1
         } label: {
             Text(title)
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(segment == index ? CheinColor.primaryText : CheinColor.textPrimary)
+                .font(.chein(.subhead, weight: segment == index ? .bold : .semibold))
+                .foregroundStyle(segment == index ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .l03Fit()
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .padding(.horizontal, L03Measure.tight)
-                .background(segment == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                .contentShape(Rectangle())
+                .overlay(alignment: .bottom) {
+                    if segment == index {
+                        Capsule().fill(CheinColor.textPrimary)
+                            .frame(width: 36, height: 3)
+                            .matchedGeometryEffect(id: "mapseg", in: mapTabs)
+                    }
+                }
         }
         .buttonStyle(L03L03MapPressStyle())
+        .accessibilityAddTraits(segment == index ? .isSelected : [])
     }
 
     private func routeRow(_ route: L03Official) -> some View {
