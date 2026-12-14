@@ -1295,7 +1295,7 @@ struct ClubJoinRequestsPage: View {
                 L08RsSmall(title: CheinCopy(zh: "拒绝", en: "Decline"), enabled: !busy, haptic: .selection, label: CheinCopy(zh: "拒绝 \(row.name.zh)", en: "Decline \(row.name.en)")) {
                     rejecting = row
                 }
-                L08RsSmall(title: CheinCopy(zh: "通过", en: "Approved"), primary: true, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
+                L08RsSmall(title: CheinCopy(zh: "通过", en: "Approve"), primary: true, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
                     approve(row)
                 }
             }
