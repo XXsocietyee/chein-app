@@ -659,6 +659,7 @@ fileprivate struct L06ChannelCreated {
 @MainActor
 struct ChannelCreateView: View {
     @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var phase: String
@@ -767,7 +768,7 @@ struct ChannelCreateView: View {
                     showShare = true
                 }
                 CheinButton(CheinCopy(zh: "回到频道", en: "Back to channel").text(lang), kind: .secondary, haptic: .selection) {
-                    session.go("channel")
+                    if let rootTab { rootTab("channel", nil, nil) } else { session.go("channel") }
                 }
             }
             .padding(.top, CheinSpace.side)
@@ -922,7 +923,7 @@ struct ChannelCreateView: View {
                 detail: CheinCopy(zh: "先去关注一些玩家，或创建后分享邀请链接", en: "Follow some players first, or create one and share the invite link"),
                 actionTitle: CheinCopy(zh: "去发现找人", en: "Find people in Discover")
             ) {
-                session.go("clubs")
+                if let rootTab { rootTab("clubs", nil, nil) } else { session.go("clubs") }
             }
         } else {
             VStack(spacing: 0) {
@@ -1153,6 +1154,7 @@ fileprivate struct L06ChannelHistoryRow: Identifiable {
 @MainActor
 struct ChannelInfoView: View {
     @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var phase: String
@@ -1893,7 +1895,7 @@ struct ChannelInfoView: View {
 
     private func tapMember(_ id: String) {
         if id == "me" {
-            session.go("me")
+            if let rootTab { rootTab("me", nil, nil) } else { session.go("me") }
             return
         }
         present(memberMenu(id))
@@ -2057,7 +2059,8 @@ struct ChannelInfoView: View {
             danger: true,
             choices: [
                 L06ChannelChoice(disband ? "解散" : "退出", disband ? "Disband" : "Leave", destructive: true) {
-                    session.go("channel", outcome: CheinCopy(zh: "已退出「\(name.zh)」", en: "Left “\(name.en)”"))
+                    let message = CheinCopy(zh: "已退出「\(name.zh)」", en: "Left “\(name.en)”")
+                    if let rootTab { rootTab("channel", nil, message) } else { session.go("channel", outcome: message) }
                 }
             ]
         ))

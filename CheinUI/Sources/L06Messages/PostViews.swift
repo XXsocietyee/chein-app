@@ -5,6 +5,7 @@ import CheinAssets
 @MainActor
 struct PostDetailView: View {
     @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var phase = "normal"
@@ -1023,6 +1024,7 @@ struct PostDetailView: View {
     }
 
     private func open(_ id: String, context: [String: String]? = nil) {
+        if id == "me", let rootTab { rootTab("me", nil, nil); return }
         session.go(CheinLink.to(id), context: context)
     }
 
@@ -1152,6 +1154,7 @@ struct L06Comment: Identifiable, Equatable {
 @MainActor
 struct PostComposeView: View {
     @EnvironmentObject private var session: L06Session
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var phase: String
@@ -1172,6 +1175,7 @@ struct PostComposeView: View {
     @State private var motionDialog: L06Dialog?
     @State private var arrived = false
     @State private var sealOn = false
+    @State private var autoFeed = false
     @State private var customTopic = ""
     @State private var missingNote = false
     @State private var picSerial = 0
@@ -1306,6 +1310,12 @@ struct PostComposeView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.titleToContent)
         .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
+        .task {
+            guard autoFeed, let routeID = session.stack.last?.id else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled, autoFeed, phase == "success", session.stack.last?.id == routeID else { return }
+            goFeed()
+        }
     }
 
     // MARK: - Editor (threads.js cmp override: sheet card, bar, rail, tools, footer)
@@ -1803,23 +1813,28 @@ struct PostComposeView: View {
             }
             let review = visibility == 0 && pics.count > 3
             sealOn = false
+            autoFeed = !review
             phase = review ? "review" : "success"
-            if !review {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(1.2))
-                    if phase == "success" { goFeed() }
-                }
-            }
         }
     }
 
     /// post.js gotoFeed: `P.nav.switchTab('posts')` + 已发布到 帖文 — the 帖文 root (post-feed, L01) opens with the new post on top.
     private func goFeed() {
-        session.go(CheinLink.to("post-feed"))
-        session.toast("已发布到 帖文", "Published to Posts")
+        autoFeed = false
+        let message = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
+        if let rootTab {
+            rootTab("post-feed", nil, message)
+        } else {
+            session.go(CheinLink.to("post-feed"))
+            session.toast(message)
+        }
     }
 
     private func open(_ id: String, outcome: CheinCopy? = nil) {
+        if id == "clubs" {
+            autoFeed = false
+            if let rootTab { rootTab("clubs", nil, outcome); return }
+        }
         session.go(CheinLink.to(id), outcome: outcome)
     }
 
