@@ -209,6 +209,10 @@ final class L13Session: ObservableObject {
         L13Fixtures.tickets.map { ticket in
             let status = orders.first { $0.id == ticket.orderID }?.status
             switch status {
+            case .completed:
+                var finished = ticket
+                finished.completed = true
+                return finished
             case .refunding, .refunded, .pendingPayment, .cancelled, nil: break
             default: return ticket
             }

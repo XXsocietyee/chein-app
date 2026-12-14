@@ -120,7 +120,7 @@ struct L13Ticket: Identifiable {
     let team: L13TeamRef?
     let orderID: String
     var locked: Bool
-    let completed: Bool
+    var completed: Bool
     let noGame: Bool
 }
 
