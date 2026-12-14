@@ -563,6 +563,7 @@ struct L14SheetFace: View {
         .scaleEffect(front ? 1 : 0.92, anchor: .bottom)
         .offset(y: front ? drag : -CheinRadius.xs)
         .allowsHitTesting(front)
+        .accessibilityHidden(!front)
         .transition(.move(edge: .bottom))
         .animation(CheinMotion.sheet, value: front)
         .cheinHaptic(.selection, trigger: detentTicks)
@@ -597,8 +598,11 @@ struct L14Host: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            screen
+            // Keep the route's transition z-index local so it never covers a sheet or alert.
+            ZStack { screen }
+                .accessibilityHidden(session.sheet != nil || session.dialog != nil || session.showContact)
             L14SheetStack(session: session)
+                .accessibilityHidden(session.dialog != nil || session.showContact)
             if session.sheet == .more {
                 L14MoreMenu(session: session)
             }
