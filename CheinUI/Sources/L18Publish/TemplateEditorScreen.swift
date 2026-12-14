@@ -21,7 +21,8 @@ struct TemplateEditorScreen: View {
     @State private var undoImages: EditorImageSnap?
     @State private var ask: L18Ask<EditorAsk>?
     @State private var flow = false
-    @State private var saving = false
+    @State private var pendingDraft: EditorDraft?
+    private var saving: Bool { pendingDraft != nil }
     @State private var submitToken = 0
     @State private var saveToken = 0
     @State private var gameTab = 0
@@ -124,6 +125,7 @@ struct TemplateEditorScreen: View {
         .onChange(of: state) { _, new in reseed(new) }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: saveToken) { await finishSave() }
+        .onDisappear { pendingDraft = nil }
         .task(id: undoToken) { await expireUndo() }
         .accessibilityIdentifier(opened ?? "template-editor")
         .l18Push($pushed)
@@ -1945,6 +1947,7 @@ struct TemplateEditorScreen: View {
 
     /// Prototype `P.nav.pop()` (ACTS.back with nothing unsaved, ACTS.discard). Leaving never toasts.
     private func leave() {
+        pendingDraft = nil
         opened = CheinLink.to("back")
         l18Leave(popAction, dismiss)
     }
@@ -1968,7 +1971,7 @@ struct TemplateEditorScreen: View {
             ask = L18Ask(title: CheinCopy(zh: "先给玩法起个名字", en: "Name the game first"), message: CheinCopy(zh: "保存草稿至少需要玩法标题。", en: "Saving a draft requires at least a game title."), confirm: L18Copy.fillIn, cancel: nil, danger: false, action: .goError)
             return
         }
-        saving = true
+        pendingDraft = draft
         saveToken += 1
     }
 
@@ -1991,15 +1994,17 @@ struct TemplateEditorScreen: View {
     }
 
     private func finishSave() async {
+        let token = saveToken
         guard saving else { return }
         try? await Task.sleep(nanoseconds: 900_000_000)
-        guard !Task.isCancelled, saving else { return }
+        guard !Task.isCancelled, token == saveToken, saving else { return }
+        defer { pendingDraft = nil }
+        guard !busy, pendingDraft == draft else { return }
         let now = Date()
         let hour = Calendar.current.component(.hour, from: now)
         let minute = Calendar.current.component(.minute, from: now)
         savedHour = hour
         savedMinute = minute
-        saving = false
         dirty = false
         live = "draft"
         report(CheinCopy(zh: "模板草稿已保存", en: "Template draft saved"))
@@ -2106,7 +2111,7 @@ struct TemplateEditorScreen: View {
         errors = [:]
         adv = false
         flow = false
-        saving = false
+        pendingDraft = nil
         savedHour = nil
         savedMinute = nil
         reloading = false

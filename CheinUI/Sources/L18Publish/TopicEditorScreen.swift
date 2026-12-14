@@ -29,6 +29,7 @@ struct TopicEditorScreen: View {
     @State private var buzz = L18TopicEdBuzz()
     @State private var toastToken = 0
     @State private var busy: String?
+    @State private var draftTask: Task<Void, Never>?
     @State private var menu: MenuKind?
     @State private var undo: CheinCopy?
     @State private var undoFloating = false
@@ -272,8 +273,10 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
         }
-        .onChange(of: state) { _, next in live = next }
+        .onDisappear { cancelDraftSave() }
+        .onChange(of: state) { _, next in cancelDraftSave(); live = next }
         .onChange(of: live) { _, next in
+            cancelDraftSave()
             if next == "published" { soldLocked = true }
             if next == "off-shelf" || next == "draft" { soldLocked = false }
             if next == "step2", form.chapters.isEmpty {
@@ -286,11 +289,13 @@ struct TopicEditorScreen: View {
 
     /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.
     private func leave() {
+        cancelDraftSave()
         l18Leave(popAction, dismiss)
     }
 
     /// Pushes another page the way the prototype's `data-push` / `P.nav.push` does.
     private func openPage(_ id: String, params: [String: String] = [:]) {
+        cancelDraftSave()
         opened = CheinLink.to(id)
         buzz.play(.light)
         pushed = L18Route(id, params: params)
@@ -3125,6 +3130,7 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(c("已取消发布", "Unpublished"))
         case .clearDraft:
+            cancelDraftSave()
             closeSheet()
             withAnimation(CheinMotion.push) { form = mode == .edit ? Draft.project() : Draft() }
             scrollTarget = "fabu-name"
@@ -3440,12 +3446,26 @@ struct TopicEditorScreen: View {
         )
     }
 
+    private func cancelDraftSave() {
+        draftTask?.cancel()
+        draftTask = nil
+        if busy == "draft" { busy = nil }
+    }
+
     private func saveDraft() {
         guard busy == nil else { return }
         if sheet != nil || menu != nil {
             closeSheet()
         }
-        runBusy("draft", nanos: 900_000_000) {
+        let snapshot = form
+        withAnimation(CheinMotion.glass) { busy = "draft" }
+        draftTask = Task { @MainActor [origin = live] in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled else { return }
+            draftTask = nil
+            withAnimation(CheinMotion.glass) { busy = nil }
+            guard live == origin, form == snapshot else { return }
+            buzz.play(.success)
             form.saved = "saved"
             go("draft")
             report(c("已保存草稿", "Draft saved"))
