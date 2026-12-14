@@ -58,19 +58,26 @@ package enum CheinMist {
         return made
     }()
 
+    // Keep both drifting layers over the viewport, including the short location preview.
+    private static func offsets(size: CGSize, elapsed t: Double) -> (CGFloat, CGFloat) {
+        let travel = max(1, size.width) * 0.6
+        let phase = CGFloat(abs(t) * 6).truncatingRemainder(dividingBy: travel * 2)
+        let dx = travel - abs(travel - phase)
+        let dy = max(20 - size.height * 0.1, CGFloat(sin(t * 0.2) * 12))
+        return (dx, dy)
+    }
+
     package static func draw(_ context: inout GraphicsContext, size: CGSize, elapsed t: Double) {
         let w = size.width
         let h = size.height
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 18 / 255, green: 20 / 255, blue: 28 / 255, opacity: 0.55)))
         if let cg = image {
             let tex = Image(decorative: cg, scale: 1)
-            let dx: CGFloat = CGFloat((t * 6).truncatingRemainder(dividingBy: Double(max(w, 1))))
-            let dy: CGFloat = CGFloat(sin(t * 0.2) * 12)
+            let (dx, dy) = offsets(size: size, elapsed: t)
             context.opacity = 0.85
             context.draw(tex, in: CGRect(x: -dx, y: dy - 20, width: w * 1.6, height: h * 1.1))
-            context.draw(tex, in: CGRect(x: w * 1.6 - dx, y: dy - 20, width: w * 1.6, height: h * 1.1))
             context.opacity = 0.5
-            context.draw(tex, in: CGRect(x: dx * 0.6 - w * 0.4, y: -dy, width: w * 1.4, height: h * 1.05))
+            context.draw(tex, in: CGRect(x: dx * 0.6 - w * 0.4, y: min(0, max(-h * 0.05, -dy)), width: w * 1.4, height: h * 1.05))
             context.opacity = 1
         }
     }
