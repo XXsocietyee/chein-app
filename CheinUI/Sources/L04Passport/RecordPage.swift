@@ -23,7 +23,7 @@ struct RecordPage: View {
         _mode = State(initialValue: state)
     }
 
-    private var run: L04Run { L04Data.run(params["ts"] ?? session.runID) }
+    private var run: L04Run { L04Data.run(params["ts"]) }
     private var shownPlaces: [L04Place] {
         let count = max(1, min(L04Data.places.count, run.shops))
         return Array(L04Data.places.prefix(count))

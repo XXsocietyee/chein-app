@@ -59,12 +59,15 @@ public struct L04PassportScreen: View {
     public let pageID: String
     public let state: String
 
-    public init(pageID: String, state: String) {
+    private let params: [String: String]
+
+    public init(pageID: String, state: String, params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
+        self.params = params
     }
 
     public var body: some View {
-        L04Host(pageID: pageID, state: state)
+        L04Host(pageID: pageID, state: state, params: params)
     }
 }

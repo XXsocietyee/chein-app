@@ -188,7 +188,6 @@ struct HistoryPage: View {
 
     private func runCard(_ run: L04Run) -> some View {
         L04Hit(haptic: .light) {
-            session.selectRun(run.id)
             session.open(CheinLink.to("roam-record"), state: "normal", params: ["ts": run.id])
         } label: {
             VStack(alignment: .leading, spacing: 0) {

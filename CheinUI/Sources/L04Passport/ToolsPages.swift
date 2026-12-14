@@ -668,7 +668,14 @@ struct GoalsPage: View {
     }
 
     private var fab: some View {
-        L04Hit(haptic: .light) { mode = "creating" } label: {
+        L04Hit(haptic: .light) {
+            routesMetric = true
+            target = 5
+            period = 1
+            startDate = L04Data.goalPeriods[1].1
+            endDate = L04Data.goalPeriods[1].2
+            mode = "creating"
+        } label: {
             Image(systemName: "plus")
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)

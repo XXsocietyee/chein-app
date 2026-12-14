@@ -82,7 +82,7 @@ enum L04Data {
 
     /// A history card can carry a timestamp that is not in the session list.
     /// The record page then shows the first session, matching `sessions.find(ts) || sessions[0]`.
-    static func run(_ id: String) -> L04Run {
+    static func run(_ id: String?) -> L04Run {
         runs.first { $0.id == id } ?? runs[0]
     }
 
@@ -91,6 +91,16 @@ enum L04Data {
         L04Place(id: "p2", name: L04Copy.rockbund, kind: L04Copy.landmark, note: L04Copy.officialStop, tint: CheinColor.success, at: L04City.point(4, 3)),
         L04Place(id: "p3", name: L04Copy.oldGate, kind: L04Copy.placeKind, note: L04Copy.fortuneSwap, tint: CheinColor.accent, at: L04City.point(3, 2))
     ]
+
+    // The code page accepts all six POIs. Replay pins stay limited to p1–p3.
+    static func codeTitle(_ id: String) -> CheinCopy {
+        switch id {
+        case "p4": L04Copy.c("巷口豆浆", "Soy milk at the alley entrance")
+        case "p5": L04Copy.c("苏州河书店", "Suzhou Creek Bookstore")
+        case "p6": L04Copy.c("弄堂照相馆", "Alley Photo Studio")
+        default: places.first(where: { $0.id == id })?.name ?? L04Copy.riverside
+        }
+    }
 
     /// The footprint card reused from the live recap. It is not the selected history row.
     static let cardKm = "3.2"

@@ -12,7 +12,10 @@ struct PassportPage: View {
     @State private var openGen = 0
     @State private var mode: String
 
-    init(state: String) {
+    @State private var pushed: Bool
+
+    init(state: String, pushed: Bool = false) {
+        _pushed = State(initialValue: pushed)
         self.state = state
         _mode = State(initialValue: state)
     }
@@ -24,9 +27,8 @@ struct PassportPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
                 L04Header(title: L04Copy.passport, showsShare: true)
-                // The approved boot render has no streak card in `normal`: `zz-roam-opt` only wraps the
-                // passport after first paint, so it appears only once 城市迷雾 is switched on.
-                if mode == "mist" { streak }
+                // zz-roam-opt wraps the page after boot, before a push or retry.
+                if mode == "mist" || (mode == "normal" && (pushed || state == "error")) { streak }
                 if mode == "mist" { mist }
                 if mode == "loading" { loading }
                 if mode == "error" { failed }

@@ -70,16 +70,11 @@ final class L04Session: ObservableObject {
     @Published var sealTick = 0
     @Published var successTick = 0
     @Published var warningTick = 0
-    @Published var runID = "s1"
     @Published var placeID = "p1"
 
     func open(_ id: String, state: String = "normal", params: [String: String] = [:]) {
         let step = L04Step(id: UUID(), pageID: CheinLink.to(id), state: state, params: params)
         withAnimation(CheinMotion.push) { path.append(step) }
-    }
-
-    func selectRun(_ id: String) {
-        runID = id
     }
 
     func selectPlace(_ id: String) {
@@ -319,6 +314,7 @@ private struct L04HeightKey: PreferenceKey {
 struct L04Host: View {
     let pageID: String
     let state: String
+    let params: [String: String]
     @StateObject private var session = L04Session()
     @State private var sealOn = false
     @State private var edgeX: CGFloat = 0
@@ -333,7 +329,7 @@ struct L04Host: View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack {
-                L04Router(pageID: pageID, state: state)
+                L04Router(pageID: pageID, state: state, params: params)
                     .offset(x: baseX(width))
                 ForEach(Array(session.path.enumerated()), id: \.element.id) { index, step in
                     L04Router(pageID: step.pageID, state: step.state, params: step.params)
@@ -526,7 +522,7 @@ struct L04Router: View {
     var body: some View {
         Group {
             switch pageID {
-            case "roam-passport": PassportPage(state: state)
+            case "roam-passport": PassportPage(state: state, pushed: CheinRoute.hasExit)
             case "roam-history": HistoryPage(state: state)
             case "roam-record": RecordPage(state: state, params: params)
             case "city-stamp": CityStampPage(state: state)

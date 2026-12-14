@@ -53,8 +53,7 @@ struct CityCodePage: View {
     }
 
     private var placeName: CheinCopy {
-        let id = params["poiId"] ?? "p1"
-        return L04Data.places.first(where: { $0.id == id })?.name ?? L04Copy.riverside
+        L04Data.codeTitle(params["poiId"] ?? "p1")
     }
 
     private var failed: Bool { mode == "error" }
@@ -270,10 +269,11 @@ struct CityCodePage: View {
     private func refreshNow() {
         guard refreshing == false else { return }
         refreshing = true
-        withAnimation(CheinMotion.glass) { seed += 1 }
-        seconds = 31
-        if mode == "loading" { mode = "normal" }
-        cycle += 1
+        if mode == "normal" {
+            withAnimation(CheinMotion.glass) { seed += 1 }
+            seconds = 31
+            cycle += 1
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             session.succeed()
