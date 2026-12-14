@@ -217,7 +217,7 @@ struct L05SheetPanel<Content: View>: View {
                 .contentShape(Rectangle())
                 .gesture(pull)
             Color.clear
-                .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                .frame(width: CheinSpace.hit + (hasLeadingClose ? CheinRadius.s : 0), height: CheinSpace.hit)
                 .allowsHitTesting(false)
         }
     }

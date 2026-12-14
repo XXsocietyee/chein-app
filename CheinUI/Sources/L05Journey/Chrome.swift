@@ -642,6 +642,7 @@ enum L05SheetControls {
 struct L05SheetHeader: View {
     let title: CheinCopy
     var showsDone = false
+    var onDone: (() -> Void)? = nil
     @Environment(\.l05DismissSheet) private var dismiss
     @Environment(\.cheinLang) private var lang
 
@@ -651,13 +652,14 @@ struct L05SheetHeader: View {
             L05Text(copy: title, style: .body, weight: .semibold, align: .center)
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
                 .accessibilityAddTraits(.isHeader)
-            if showsDone {
-                Button(action: dismiss) {
+            if showsDone || onDone != nil {
+                Button(action: onDone ?? dismiss) {
                     Image(systemName: "checkmark")
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.hit, height: CheinSpace.hit)
                         .background(CheinColor.accent, in: Circle())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L05PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
