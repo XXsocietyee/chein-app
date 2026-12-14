@@ -144,7 +144,7 @@ struct L19XmasIntro: View {
                         model.xmasResume = false
                         model.xmasStep = 0
                         clearing = false
-                        model.report(CheinCopy(zh: "已清除上次进度", en: "Last progress cleared"), haptic: .success)
+                        model.report(L19Copy.progressCleared, haptic: .success)
                     }
                 )
                 .transition(.opacity)
@@ -442,7 +442,7 @@ struct L19XmasHunt: View {
             if stamping {
                 L19SealCeremony(subtitle: cityTitle) {
                     stamping = false
-                    arrive()
+                    model.arriveTree()
                 }
                 .transition(.opacity)
             }
@@ -886,23 +886,6 @@ struct L19XmasHunt: View {
         model.xmasRoute = (model.xmasRoute + 1) % max(count, 1)
         model.xmasStep = 0
         model.show("normal")
-    }
-
-    /// 我已到达 waits, then toasts 拍好了 · 收进图鉴 and advances.
-    private func arrive() {
-        guard !model.busy else { return }
-        model.busy = true
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            model.busy = false
-            guard model.pageID == "xmas-hunt", model.state == "hunting" else { return }
-            model.xmasGot += 1
-            model.xmasLit[model.xmasCityID, default: 0] += 1
-            model.xmasStep += 1
-            let count = model.xmasRouteValue?.stops.count ?? 0
-            model.show(model.xmasStep >= count ? "xmas-finale" : "hunting")
-            model.report(CheinCopy(zh: "拍好了 · 收进图鉴", en: "Got it · Added to collection"), haptic: .success)
-        }
     }
 
     private func fitLine(_ index: Int) -> String {

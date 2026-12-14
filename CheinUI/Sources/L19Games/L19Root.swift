@@ -4,8 +4,8 @@ import SwiftUI
 public struct L19GamesRoot: View {
     @StateObject private var model: L19Session
 
-    public init(pageID: String, state: String = "normal") {
-        _model = StateObject(wrappedValue: L19Session(pageID: pageID, state: state))
+    public init(pageID: String, state: String = "normal", cityID: String? = nil) {
+        _model = StateObject(wrappedValue: L19Session(pageID: pageID, state: state, cityID: cityID))
     }
 
     public var body: some View {

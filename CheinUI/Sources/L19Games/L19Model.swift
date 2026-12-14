@@ -201,7 +201,8 @@ final class L19Session: ObservableObject {
     @Published var xmasCityID = "sh"
     @Published var xmasRoute = 0
     @Published var xmasStep = 0
-    @Published var xmasGot = 0
+    @Published private var xmasGotByCity: [String: Int] = [:]
+    var xmasGot: Int { xmasGotByCity[xmasCityID, default: 0] }
     @Published var xmasResume = true
     @Published var xmasLit: [String: Int] = ["sh": 2, "hk": 5]
     @Published var seat = 1
@@ -242,7 +243,7 @@ final class L19Session: ObservableObject {
         return theme.orderedStops.count
     }
 
-    init(pageID: String, state: String) {
+    init(pageID: String, state: String, cityID: String? = nil) {
         let id = CheinLink.to(pageID)
         self.pageID = id
         self.state = L19Session.known(id, state)
@@ -250,6 +251,7 @@ final class L19Session: ObservableObject {
         self.look = author
         self.authorLook = author
         self.chat = []
+        if id == "xmas-hunt", let cityID, L19Content.city(cityID) != nil { xmasCityID = cityID }
     }
 
     static func known(_ id: String, _ state: String) -> String {
@@ -703,15 +705,17 @@ final class L19Session: ObservableObject {
     func arriveTree() {
         guard !busy else { return }
         busy = true
-        Task { await self.finishArrive() }
+        let cityID = xmasCityID
+        Task { await self.finishArrive(in: cityID) }
     }
 
-    func finishArrive() async {
+    private func finishArrive(in cityID: String) async {
         try? await Task.sleep(nanoseconds: 800_000_000)
         busy = false
         guard pageID == "xmas-hunt", state == "hunting" else { return }
-        xmasGot += 1
-        xmasLit[xmasCityID, default: 0] += 1
+        guard cityID == xmasCityID else { return }
+        xmasGotByCity[cityID, default: 0] += 1
+        xmasLit[cityID, default: 0] += 1
         xmasStep += 1
         let count = xmasRouteValue?.stops.count ?? 0
         if xmasStep >= count {
