@@ -1978,6 +1978,7 @@ struct L17CheckoutSheet: View {
                 }
                 .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + 2)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .allowsHitTesting(false)
                 Button(action: { session.present(.buy) }) {
                     HStack(spacing: CheinRadius.s - 2) {
                         Circle().fill(CheinColor.success).frame(width: 10, height: 10)

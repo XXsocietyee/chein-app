@@ -513,6 +513,7 @@ private struct L17Chrome: ViewModifier {
         content
             .modifier(L17SwipeBack(session: $session))
             .allowsHitTesting(session.stage.stack.isEmpty)
+            .accessibilityElement(children: .contain)
             .accessibilityHidden(!session.stage.stack.isEmpty)
             .overlay { L17StageHost(session: $session) }
     }
@@ -575,6 +576,7 @@ private struct L17StageHost: View {
                 L17FaceLayer(face: face, session: $session, behind: index < session.stage.stack.count - 1)
                     .scaleEffect(index < session.stage.stack.count - 1 ? 0.92 : 1)
                     .allowsHitTesting(index == session.stage.stack.count - 1)
+                    .accessibilityElement(children: .contain)
                     .accessibilityHidden(index < session.stage.stack.count - 1)
                     .zIndex(Double(index))
             }
