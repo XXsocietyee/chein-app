@@ -120,14 +120,15 @@ struct TeamJoinView: View {
 
     /// Prototype code-entry: 下一步 sits in the sticky `.clubs-b-cta` bar, disabled until a code is typed.
     private var nextButton: some View {
-        L10FormButton(
+        let hasCode = !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return L10FormButton(
             title: CheinCopy(zh: "下一步", en: "Next"),
-            isComplete: !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            isComplete: hasCode,
             missing: CheinCopy(zh: "还差加入码", en: "Need Join code")
         ) {
             lookup()
         }
-        .disabled(lookupTask != nil)
+        .disabled(!hasCode || lookupTask != nil)
         .accessibilityLabel(Text(CheinCopy(zh: "用加入码查找队伍", en: "Find a team with a join code").text(lang)))
     }
 
