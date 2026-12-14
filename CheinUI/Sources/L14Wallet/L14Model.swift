@@ -210,7 +210,7 @@ final class L14Session: ObservableObject {
     @Published var lang: CheinLang
     @Published var routes: [L14Route]
     // Only while adding a title from the current title list. Never cache the tax ID.
-    var newTitleName: String?
+    var newTitleDraft: (name: String, company: Bool, isDefault: Bool)?
     @Published var titles: [L14Title]
     @Published var invoices: [L14Invoice]
     @Published var selectedTitleID: String
@@ -323,9 +323,9 @@ final class L14Session: ObservableObject {
             guard known else { return }
             if route.pageID == "invoice-titles", pageID == "invoice-title-edit",
                state == "normal", titleID == nil, params["id"] == nil {
-                newTitleName = newTitleName ?? ""
+                newTitleDraft = newTitleDraft ?? ("", true, titles.isEmpty)
             } else {
-                newTitleName = nil
+                newTitleDraft = nil
             }
             routeSeq += 1
             routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? params["id"] ?? "i1", titleID: titleID, params: params))
@@ -334,7 +334,7 @@ final class L14Session: ObservableObject {
     }
 
     func back(animation: Animation? = CheinMotion.push) {
-        if route.pageID != "invoice-title-edit" || routes.count == 1 { newTitleName = nil }
+        if route.pageID != "invoice-title-edit" || routes.count == 1 { newTitleDraft = nil }
         guard routes.count > 1 else { CheinRoute.exitRoute(); return }
         pushing = false
         let apply = {
@@ -352,7 +352,7 @@ final class L14Session: ObservableObject {
 
     func setState(_ state: String) {
         guard !routes.isEmpty else { return }
-        if state == "signed-out" { newTitleName = nil }
+        if state == "signed-out" { newTitleDraft = nil }
         var copy = routes
         copy[copy.count - 1].state = state
         routes = copy
@@ -604,7 +604,7 @@ final class L14Session: ObservableObject {
     }
 
     func deleteTitle(_ id: String) {
-        newTitleName = nil
+        newTitleDraft = nil
         withAnimation(CheinMotion.push) {
             titles.removeAll { $0.id == id }
         }
@@ -653,7 +653,7 @@ final class L14Session: ObservableObject {
             titleSeq += 1
             titles.append(L14Title(id: "h\(titleSeq)", kind: company ? .company : .personal, nameZH: trimmed, nameEN: trimmed, masked: company ? masked : nil, isDefault: isDefault))
         }
-        newTitleName = nil
+        newTitleDraft = nil
         say(L14Copy.saved, .success)
         if routes.count > 1 {
             back()
@@ -704,14 +704,14 @@ final class L14Session: ObservableObject {
     func confirmTitles() {
         afterBusy("titles-query") {
             self.setState("normal")
-            self.newTitleName = nil
+            self.newTitleDraft = nil
             self.say(L14Copy.saveConfirmed, .success)
         }
     }
 
     func confirmEdit() {
         afterBusy("edit-query") {
-            self.newTitleName = nil
+            self.newTitleDraft = nil
             self.say(L14Copy.saveConfirmed, .success)
             if self.routes.count > 1 { self.back() } else { self.setState("normal") }
         }

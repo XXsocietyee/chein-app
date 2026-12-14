@@ -712,8 +712,9 @@ struct L14InvoiceTitleEdit: View {
                     .font(.chein(.footnote, weight: .medium))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinRadius.xs)
-                L14Choice(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1, locked: session.route.state == "submitting") { index in
+                L14Choice(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1, locked: session.route.state == "submitting") { [token = session.route.token] index in
                     withAnimation(CheinMotion.pop) { company = index == 0 }
+                    if session.route.token == token { session.newTitleDraft?.company = company }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -723,8 +724,8 @@ struct L14InvoiceTitleEdit: View {
                 required: true,
                 text: Binding(get: { name }, set: { [token = session.route.token] value in
                     name = String(value.prefix(100))
-                    if session.route.token == token, session.newTitleName != nil {
-                        session.newTitleName = name
+                    if session.route.token == token {
+                        session.newTitleDraft?.name = name
                     }
                 }),
                 placeholder: session.t(L14Copy.namePlaceholder),
@@ -749,7 +750,10 @@ struct L14InvoiceTitleEdit: View {
             }
 
             L14Group {
-                Toggle(isOn: $isDefault) {
+                Toggle(isOn: Binding(get: { isDefault }, set: { [token = session.route.token] value in
+                    isDefault = value
+                    if session.route.token == token { session.newTitleDraft?.isDefault = value }
+                })) {
                     Text(session.t(L14Copy.setDefault))
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -790,10 +794,10 @@ struct L14InvoiceTitleEdit: View {
             tax = ""
             isDefault = title.isDefault
         } else {
-            company = true
-            name = session.newTitleName ?? ""
+            company = session.newTitleDraft?.company ?? true
+            name = session.newTitleDraft?.name ?? ""
             tax = ""
-            isDefault = session.titles.isEmpty
+            isDefault = session.newTitleDraft?.isDefault ?? session.titles.isEmpty
         }
     }
 }
