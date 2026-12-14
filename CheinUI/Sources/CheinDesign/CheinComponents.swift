@@ -376,3 +376,43 @@ public struct CheinDock: View {
     .padding()
     .cheinGround(.content)
 }
+
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
+public extension View {
+    func cheinWithdrawalContact(isPresented: Binding<Bool>) -> some View {
+        modifier(CheinWithdrawalContact(isPresented: isPresented))
+    }
+}
+
+private struct CheinWithdrawalContact: ViewModifier {
+    @Environment(\.cheinLang) private var lang
+    @Binding var isPresented: Bool
+    func body(content: Content) -> some View {
+        var raw = Bundle.main.infoDictionary?["CheinSupportWeChat"] as? String
+        #if DEBUG
+        raw = raw ?? ProcessInfo.processInfo.environment["CHEIN_SUPPORT_WECHAT"]
+        #endif
+        let id = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let valid = id.wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil &&
+            id.lowercased().wholeMatch(of: #/x+|[-_]+|.*placeholder.*|todo|tbd|null|none|change_?me|replace_?.*|your_.*|chein_?support_?wechat/#) == nil
+        return content.alert(CheinCopy(zh: "平台客服微信号", en: "Platform Support WeChat ID").text(lang), isPresented: $isPresented) {
+            Button(CheinCopy(zh: "返回", en: "Back").text(lang), role: .cancel) {}
+            Button(CheinCopy(zh: "复制", en: "Copy").text(lang)) {
+                guard valid else { return }
+                #if os(iOS)
+                UIPasteboard.general.string = id
+                #elseif os(macOS)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(id, forType: .string)
+                #endif
+            }.disabled(!valid)
+        } message: {
+            Text(verbatim: valid ? id : CheinCopy(zh: "客服微信号暂不可用", en: "Support WeChat ID is temporarily unavailable.").text(lang))
+        }
+    }
+}
