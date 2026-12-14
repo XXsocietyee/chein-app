@@ -523,7 +523,7 @@ struct L04Router: View {
     var body: some View {
         Group {
             switch pageID {
-            case "roam-passport": PassportPage(state: state, pushed: CheinRoute.hasExit)
+            case "roam-passport": PassportPage(state: state)
             case "roam-history": HistoryPage(state: state)
             case "roam-record": RecordPage(state: state, params: params)
             case "city-stamp": CityStampPage(state: state)

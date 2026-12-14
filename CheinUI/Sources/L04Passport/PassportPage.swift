@@ -3,7 +3,6 @@ import CheinDesign
 import CheinAssets
 
 struct PassportPage: View {
-    let state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L04Session
@@ -12,11 +11,7 @@ struct PassportPage: View {
     @State private var openGen = 0
     @State private var mode: String
 
-    @State private var pushed: Bool
-
-    init(state: String, pushed: Bool = false) {
-        _pushed = State(initialValue: pushed)
-        self.state = state
+    init(state: String) {
         _mode = State(initialValue: state)
     }
 
@@ -27,8 +22,7 @@ struct PassportPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
                 L04Header(title: L04Copy.passport, showsShare: true)
-                // zz-roam-opt wraps the page after boot, before a push or retry.
-                if mode == "mist" || (mode == "normal" && (pushed || state == "error")) { streak }
+                if mode == "normal" || mode == "mist" { streak }
                 if mode == "mist" { mist }
                 if mode == "loading" { loading }
                 if mode == "error" { failed }
