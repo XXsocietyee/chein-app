@@ -1333,11 +1333,12 @@ struct CheckoutView: View {
                         Text(actionTitle)
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                     }
                 }
                 .buttonStyle(L11SheetsPressStyle())
                 .frame(minHeight: CheinHit.minimum)
+                .layoutPriority(2)
                 .disabled(busy)
             }
         }
