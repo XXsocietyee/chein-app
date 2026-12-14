@@ -39,6 +39,7 @@ public struct L12PassesRoot: View {
         }
         .environmentObject(session)
         .environment(\.cheinLang, lang)
+        .preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty)
         .animation(CheinMotion.push, value: session.path.count)
         .preferredColorScheme(.dark)
         .tint(CheinColor.textPrimary)
