@@ -113,9 +113,9 @@ final class L06Session: ObservableObject {
     @Published var reportWhat: CheinCopy?
     var lang: CheinLang = .zh
 
-    init(pageID: String, state: String) {
-        stack = [L06Route(pageID: pageID, state: state)]
-        context = [:]
+    init(pageID: String, state: String, params: [String: String] = [:]) {
+        stack = [L06Route(pageID: pageID, state: state, params: params)]
+        context = params
     }
 
     func text(_ copy: CheinCopy) -> String { copy.text(lang) }

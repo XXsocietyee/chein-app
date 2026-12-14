@@ -43,7 +43,7 @@ struct L06ChatView: View {
     @EnvironmentObject var session: L06Session
     @Environment(\.cheinLang) var lang
     let kind: Kind
-    let state: String
+    let route: L06Route
 
     @StateObject var model: L06ChatBox
     @State var sheet: L06ChatSheet?
@@ -59,10 +59,10 @@ struct L06ChatView: View {
     @State var retrying = false
     @FocusState var fieldFocused: Bool
 
-    init(kind: Kind, state: String) {
+    init(kind: Kind, route: L06Route) {
         self.kind = kind
-        self.state = state
-        _model = StateObject(wrappedValue: L06ChatBox(kind: kind, state: state))
+        self.route = route
+        _model = StateObject(wrappedValue: L06ChatBox(kind: kind, state: route.state))
     }
 
     var body: some View {
@@ -89,7 +89,7 @@ struct L06ChatView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            model.bootstrap(session: session, catalogState: state)
+            model.bootstrap(session: session, catalogState: route.state, params: route.params)
             consumeReturnContext()
         }
         .onChange(of: session.stack.count) { _, _ in
@@ -100,8 +100,7 @@ struct L06ChatView: View {
     /// channel-info / friend-profile hand values back through the session context and then pop:
     /// `draft` prefills the composer (e.g. "@名字 " from @ TA), `jump` scrolls to and flashes a message.
     func consumeReturnContext() {
-        let pageID = kind == .room ? "channel-chat" : "im-chat"
-        guard session.stack.last?.pageID == pageID else { return }
+        guard session.stack.last?.id == route.id else { return }
         if let draft = session.context["draft"], !draft.isEmpty {
             session.context.removeValue(forKey: "draft")
             withAnimation(CheinMotion.glass) { model.voice = false }
@@ -116,7 +115,7 @@ struct L06ChatView: View {
 
     // MARK: - Header
 
-    var isSystem: Bool { kind == .direct && (model.peer == "sys" || state == "system") }
+    var isSystem: Bool { kind == .direct && (model.peer == "sys" || route.state == "system") }
 
     var showsHero: Bool { kind == .direct && !isSystem }
 
@@ -1717,7 +1716,7 @@ struct L06ChatView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(700))
             retrying = false
-            withAnimation(CheinMotion.sheet) { model.bootstrap(session: session, catalogState: "normal") }
+            withAnimation(CheinMotion.sheet) { model.bootstrap(session: session, catalogState: "normal", params: route.params) }
         }
     }
 
@@ -2078,17 +2077,18 @@ final class L06ChatBox: ObservableObject {
         return admins.contains(id) ? "admin" : "member"
     }
 
-    func bootstrap(session: L06Session, catalogState: String) {
+    func bootstrap(session: L06Session, catalogState: String, params: [String: String]) {
         phase = catalogState
         if kind == .direct {
-            peer = catalogState == "system" ? "sys" : (session.context["peer"] ?? "you")
+            let id = params["id"] ?? "you"
+            let target = id == "hubdm" ? "hub" : (id.hasPrefix("dm-") ? String(id.dropFirst(3)) : id)
+            peer = catalogState == "system" ? "sys" : (params["peer"] ?? target)
             official = peer == "hub"
             if peer == "sys" { phase = catalogState == "normal" ? "system" : catalogState }
         } else {
-            roomID = session.context["channel"] ?? "c1"
-            if let draft = session.context["draft"] { self.draft = draft }
-            if roomID == "new" || session.context["created"] == "1" {
-                let title = session.context["name"] ?? session.text(CheinCopy(zh: "新的群聊", en: "New group"))
+            roomID = params["channel"] ?? params["id"] ?? "c1"
+            if roomID == "new" || params["created"] == "1" {
+                let title = params["name"] ?? session.text(CheinCopy(zh: "新的群聊", en: "New group"))
                 roomID = "new"
                 createdName = CheinCopy(zh: title, en: title)
             }
@@ -2126,7 +2126,6 @@ final class L06ChatBox: ObservableObject {
         }
         messages = kind == .direct ? Self.direct(peer) : Self.roomMessages(roomID) + logLines(session, room: roomID)
         replies = Self.replies(for: kind == .direct ? peer : serverID)
-        if phase == "blocked" { peer = session.context["peer"] ?? peer }
     }
 
     /// System lines channel-info wrote into this room (notice posted, member invited / removed).
@@ -2305,6 +2304,7 @@ final class L06ChatBox: ObservableObject {
                 L06Bubble(id: "bei-2", author: "bei", kind: .voice, text: CheinCopy(zh: "语音", en: "Voice"), duration: 6, unplayed: true)
             ]
         default:
+            guard id == "you" else { return [] }
             return [
                 L06Bubble(id: "you-1", author: "you", kind: .text, text: CheinCopy(zh: "周六的苏州河胶片计划你去吗？", en: "Are you going to Saturday's Suzhou Creek film project?"), time: CheinCopy(zh: "昨天 20:11", en: "Yesterday 20:11")),
                 L06Bubble(id: "you-2", author: "me", kind: .text, text: CheinCopy(zh: "去！第二站我想换个机位。", en: "Go! At stop two I want a different angle."), read: true),
@@ -2375,6 +2375,7 @@ final class L06ChatBox: ObservableObject {
                 L06Bubble(id: "c4-2", author: "hub", kind: .route, text: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), detail: CheinCopy(zh: "6.0 km · 7 个点", en: "6.0 km · 7 points"), topicID: "t3")
             ]
         default:
+            guard id == "c1" else { return [] }
             return [
                 L06Bubble(id: "c1-1", author: "host", kind: .text, text: CheinCopy(zh: "各位今晚的外滩夜行照常，天气不错 🌙", en: "Tonight's Bund Night Walk is on as usual. Nice weather 🌙"), time: CheinCopy(zh: "今天 18:02", en: "Today 18:02")),
                 L06Bubble(id: "c1-2", author: "lin", kind: .text, text: CheinCopy(zh: "收到，我带两位朋友", en: "Got it, I'm bringing two friends"), reacts: ["👍": ["host", "you"]]),

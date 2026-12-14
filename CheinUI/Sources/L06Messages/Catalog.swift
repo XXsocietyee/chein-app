@@ -25,8 +25,8 @@ public struct L06MessagesScreen: View {
     @StateObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
 
-    public init(pageID: String, state: String = "normal") {
-        _session = StateObject(wrappedValue: L06Session(pageID: pageID, state: state))
+    public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
+        _session = StateObject(wrappedValue: L06Session(pageID: pageID, state: state, params: params))
     }
 
     public var body: some View {
@@ -89,13 +89,13 @@ public struct L06MessagesScreen: View {
     private func screen(_ route: L06Route) -> some View {
         switch route.pageID {
         case "im-list": IMListView(state: route.state)
-        case "im-chat": L06ChatView(kind: .direct, state: route.state)
+        case "im-chat": L06ChatView(kind: .direct, route: route)
         case "im-new": L06NewMessages(state: route.state)
         case "friend-profile": FriendProfileView(state: route.state)
         case "blocked-users": BlockedUsersView(state: route.state)
         case "social-privacy": SocialPrivacyView()
         case "channel-create": ChannelCreateView(state: route.state)
-        case "channel-chat": L06ChatView(kind: .room, state: route.state)
+        case "channel-chat": L06ChatView(kind: .room, route: route)
         case "channel-info": ChannelInfoView(state: route.state)
         case "post-detail": PostDetailView(state: route.state)
         case "post-compose": PostComposeView(state: route.state)
