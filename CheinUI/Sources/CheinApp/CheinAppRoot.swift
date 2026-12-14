@@ -107,6 +107,10 @@ public enum CheinApp {
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
             guard let lane = CheinLane.owner[id] else { return nil }
+            // Legacy notifications use k1 or omit the ID. Let the user select a ticket.
+            if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
+                return lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang)
+            }
             return lane.screen(id, state: state, params: params, lang: lang)
         }
     }
