@@ -216,8 +216,8 @@ public struct CheinFormConfirm: View {
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(CheinColor.primaryText)
-            .background(CheinColor.primaryFill, in: Circle())
+            .foregroundStyle(Color.white)
+            .background(CheinColor.accent, in: Circle())
             .opacity(isComplete ? 1 : 0.35)
             .cheinHaptic(isComplete ? .success : .warning, trigger: taps)
             .accessibilityLabel(Text(CheinCopy(zh: "确认", en: "Confirm").text(lang)))
