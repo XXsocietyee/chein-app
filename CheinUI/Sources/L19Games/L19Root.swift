@@ -20,12 +20,14 @@ struct L19Stage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
 
-    @AccessibilityFocusState private var closeFocused: Bool
+    @AccessibilityFocusState private var handleFocused: Bool
     private var cardVisible: Bool { model.poster || model.seal != nil }
     private var pageCovered: Bool { model.sheet != nil || model.dialog != nil || cardVisible }
 
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    @State private var largeOverride: Bool?
+    private var large: Bool { largeOverride ?? (model.sheet?.prefersLarge == true) }
     @State private var shown = false
     @State private var edge: CGFloat = 0
     @State private var settled = true
@@ -48,7 +50,7 @@ struct L19Stage: View {
                 }
                 if let sheet = model.sheet {
                     let height = panelHeight(sheet, in: geo.size.height)
-                    let open = shown ? max(0, drag) : height
+                    let open = shown ? drag : height
                     CheinColor.settingsGround
                         .opacity((shown ? max(0, 1 - max(0, drag) / max(height, 1)) : 0) * 0.55)
                         .ignoresSafeArea()
@@ -101,6 +103,7 @@ struct L19Stage: View {
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.outcomeTick)
         .onChange(of: model.sheet?.id) { _, id in
             drag = 0
+            largeOverride = nil
             if id == nil {
                 shown = false
             } else if reduceMotion {
@@ -126,13 +129,14 @@ struct L19Stage: View {
 
     private func panelHeight(_ sheet: L19Sheet, in height: CGFloat) -> CGFloat {
         if sheet.pops { return height * 0.5 }
-        if sheet.prefersLarge || (sheet == .stop && model.arrived) { return max(height - CheinSpace.rowHeight, height * 0.5) }
-        return height * 0.5
+        // proto.css .sheet and .sheet.large
+        let expanded = sheet == model.sheet ? large : sheet.prefersLarge
+        return height * (expanded ? 0.92 : 0.62)
     }
 
     private func panel(_ sheet: L19Sheet, height: CGFloat, scrim: Bool) -> some View {
         VStack(spacing: 0) {
-            grabber(height: height, live: scrim)
+            if !sheet.pops { grabber(height: height, live: scrim) }
             Group {
                 if sheet == .stop, model.arrived, let stop = model.currentStop {
                     L19NodeKit(stop: stop).id(stop.id)
@@ -147,7 +151,7 @@ struct L19Stage: View {
         .frame(height: height, alignment: .top)
         .background(CheinColor.ground, in: UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet))
         .overlay(alignment: .top) {
-            if scrim {
+            if scrim && !sheet.pops {
                 HStack(spacing: 0) {
                     Color.clear
                         .frame(width: CheinHit.minimum + CheinSpace.side)
@@ -174,39 +178,49 @@ struct L19Stage: View {
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         if live {
-            let tap = TapGesture().onEnded { model.sheet = nil }
+            let tap = TapGesture().onEnded { toggleHeight() }
             bar.gesture(sheetDrag(height: height).exclusively(before: tap))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(L19Copy.close.text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
+                .accessibilityValue(Text((large ? CheinCopy(zh: "展开", en: "Expanded") : CheinCopy(zh: "收起", en: "Collapsed")).text(lang)))
                 .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default) { model.sheet = nil }
-                .accessibilityFocused($closeFocused)
+                .accessibilityAction(.default) { toggleHeight() }
+                .accessibilityFocused($handleFocused)
                 .task(id: cardVisible ? nil : model.sheet?.id) {
-                    closeFocused = false
+                    handleFocused = false
                     await Task.yield()
-                    if !Task.isCancelled && !cardVisible { closeFocused = true }
+                    if !Task.isCancelled && !cardVisible { handleFocused = true }
                 }
         } else {
             bar
         }
     }
 
+    private func toggleHeight() {
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { largeOverride = !large }
+        model.pulse(.selection)
+    }
+
     private func sheetDrag(height: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
                 dragging = true
-                drag = max(0, value.translation.height)
+                let dy = value.translation.height
+                drag = dy < 0 ? -pow(-dy, 0.7) : dy
             }
             .onEnded { value in
                 dragging = false
-                if value.translation.height > height * 0.5 {
-                    withAnimation(CheinMotion.sheet) { drag = height }
+                // proto.js sheetDrag uses a 200 ms velocity projection.
+                let projected = drag + value.velocity.height * 0.2
+                if projected > height * 0.45 {
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = height }
                     model.sheet = nil
                     var reset = Transaction()
                     reset.disablesAnimations = true
                     withTransaction(reset) { drag = 0 }
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    if projected < -40 && !large { toggleHeight() }
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
                 }
             }
     }
