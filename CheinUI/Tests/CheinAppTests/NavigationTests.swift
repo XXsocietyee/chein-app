@@ -1,0 +1,88 @@
+import Testing
+import CheinDesign
+import CheinRoute
+@testable import L01Frame
+
+@MainActor @Test func switchingRootReplacesPushedPagesAndDismissesBothSheets() {
+    let previousExit = CheinRoute.exit
+    defer { CheinRoute.exit = previousExit }
+    let dock: [String: CheinTab] = ["home": .home, "roam": .roam, "clubs": .clubs, "post-feed": .posts]
+    for target in ["home", "roam", "clubs", "post-feed", "template", "me", "channel"] {
+        let session = L01Session()
+        session.boot(page: target == "home" ? "clubs" : "home", state: "normal")
+        session.dockCollapsed = true
+        session.roamTab = 1
+        session.open("post-detail", params: ["id": "p1"])
+        session.open("post-compose", fromCard: true)
+        session.presentSheet(.share)
+        session.presentSheet(.qr)
+        session.dismissSheet()
+        #expect(CheinRoute.hasExit)
+        #expect(session.coveredSheets == [.share])
+
+        session.switchRoot(target, nil, nil)
+
+        #expect(session.rootID == target)
+        #expect(session.stack.isEmpty)
+        #expect(!CheinRoute.hasExit)
+        #expect(!session.cardOrigin)
+        #expect(!session.dockCollapsed)
+        #expect(!session.hidesDock)
+        #expect(session.sheet == nil)
+        #expect(session.coveredSheets.isEmpty)
+        #expect(!session.sheetDismissing)
+        if let tab = dock[target] { #expect(session.tab == tab) }
+        if target == "roam" { #expect(session.roamTab == 0) }
+        session.back()
+        #expect(session.currentID == target)
+    }
+}
+
+@MainActor @Test func rootStateAndBilingualOutcomeSurviveNavigation() {
+    let previousExit = CheinRoute.exit
+    defer { CheinRoute.exit = previousExit }
+    let session = L01Session()
+    session.boot(page: "clubs", state: "signed-out")
+    session.open("friend-profile")
+    session.switchRoot("me", "signed-out", nil)
+    #expect(session.state(for: "me") == "signed-out")
+    #expect(session.outcome == nil)
+
+    session.switchRoot("clubs", nil, nil)
+    #expect(session.state(for: "clubs") == "signed-out")
+    session.switchRoot("me", "normal", nil)
+    #expect(session.state(for: "me") == "normal")
+    #expect(session.state(for: "clubs") == "signed-out")
+
+    session.open("post-compose")
+    let result = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
+    session.switchRoot("post-feed", nil, result)
+    #expect(session.currentID == "post-feed")
+    #expect(session.outcome == result)
+}
+
+@MainActor @Test func invalidRootLeavesTheCurrentFlowIntact() {
+    let previousExit = CheinRoute.exit
+    defer { CheinRoute.exit = previousExit }
+    let session = L01Session()
+    session.boot(page: "roam", state: "normal")
+    session.roamTab = 1
+    session.open("channel-info", params: ["id": "c2"])
+    session.presentSheet(.server)
+    session.presentSheet(.invite)
+    let states = session.states
+    let oldMessage = CheinCopy(zh: "已复制", en: "Copied")
+    session.toast(oldMessage)
+    for id in ["", "channel-info", "unknown-root"] {
+        session.switchRoot(id, "signed-out", CheinCopy(zh: "已退出", en: "Left"))
+        #expect(session.rootID == "roam")
+        #expect(session.roamTab == 1)
+        #expect(session.tab == .roam)
+        #expect(session.stack == ["channel-info"])
+        #expect(CheinRoute.hasExit)
+        #expect(session.states == states)
+        #expect(session.sheet == .invite)
+        #expect(session.coveredSheets == [.server])
+        #expect(session.outcome == oldMessage)
+    }
+}

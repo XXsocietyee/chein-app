@@ -1,0 +1,41 @@
+import Testing
+@testable import L19Games
+@testable import L20Play
+
+@MainActor @Test func merchantRouteKeepsItsOwnSelection() {
+    let session = L20Session(pageID: "play-merchant", state: "normal", params: ["id": "3"])
+    #expect(session.shopID == 3)
+    session.open("play-merchant", state: "photo", params: ["id": "5"])
+    #expect(session.shopID == 5)
+    session.back()
+    #expect(session.shopID == 3)
+    #expect(session.state == "normal")
+    for id in ["", "-1", "6", "bad", "99999999999999999999999"] {
+        let invalid = L20Session(pageID: "play-merchant", state: "normal", params: ["id": id])
+        #expect(invalid.shopID == 0)
+    }
+}
+
+@MainActor @Test func directExplorationPreservesTheDealtBoard() {
+    let direct = L20Session(pageID: "fe-play", state: "normal")
+    #expect(direct.state == "dealt")
+    let fresh = L20Session(pageID: "fe-play", state: "pack")
+    #expect(fresh.state == "pack")
+}
+
+@MainActor @Test func huntProgressBelongsToTheSelectedCity() async throws {
+    let model = L19Session(pageID: "xmas-hunt", state: "hunting", cityID: "hk")
+    #expect(model.city?.id == "hk")
+    model.arriveTree()
+    model.arriveTree()
+    for _ in 0..<60 where model.busy {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(model.xmasGot == 1)
+    model.xmasCityID = "sh"
+    #expect(model.xmasGot == 0)
+    model.xmasCityID = "hk"
+    #expect(model.xmasGot == 1)
+    let fallback = L19Session(pageID: "xmas-hunt", state: "normal", cityID: "unknown")
+    #expect(fallback.city?.id == "sh")
+}
