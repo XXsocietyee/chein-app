@@ -1287,6 +1287,7 @@ struct L16Toast: View {
 }
 
 public struct L16Screen: View {
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var bus = L16Bus()
@@ -1304,19 +1305,23 @@ public struct L16Screen: View {
     }
 
     public var body: some View {
-        let top = stack.last ?? L16Dest(pageID: "character", state: "normal", param: nil)
+        let topID = stack.last?.id
+        let underID = stack.dropLast().last?.id
         ZStack {
             GeometryReader { geo in
                 let pageWidth = max(geo.size.width, 1)
                 ZStack {
-                    if stack.count > 1, let under = stack.dropLast().last {
-                        page(under)
-                            .offset(x: -pageWidth * 0.3 * (1 - min(1, max(0, dragX / pageWidth))))
+                    // Keep each destination's local state until that UUID leaves the stack.
+                    ForEach(stack) { dest in
+                        let isTop = dest.id == topID
+                        let progress = min(1, max(0, dragX / pageWidth))
+                        page(dest)
+                            .opacity(isTop || dest.id == underID ? 1 : 0)
+                            .offset(x: isTop ? dragX : -pageWidth * 0.3 * (1 - progress))
+                            .allowsHitTesting(isTop && !leaving)
+                            .accessibilityHidden(!isTop)
+                            .gesture(backSwipe(pageWidth), including: isTop ? .all : .none)
                     }
-                    page(top)
-                        .id(top.id)
-                        .offset(x: dragX)
-                        .gesture(backSwipe(pageWidth))
                 }
                 .onAppear { width = pageWidth }
                 .onChange(of: pageWidth) { _, newValue in width = newValue }
@@ -1337,6 +1342,11 @@ public struct L16Screen: View {
         .cheinHaptic(.selection, trigger: swipeCancel)
         .onChange(of: bus.pushToken) { _, _ in
             guard let dest = bus.pending else { return }
+            if dest.pageID == "roam", let rootTab {
+                bus.pending = nil
+                rootTab("roam", nil, nil)
+                return
+            }
             stack.append(dest)
             bus.pending = nil
             dragX = width
