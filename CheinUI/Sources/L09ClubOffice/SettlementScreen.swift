@@ -726,6 +726,7 @@ struct ClubSwipeBack: ViewModifier {
                 }
             }
             .simultaneousGesture(edge)
+            .preference(key: CheinInnerNavigation.self, value: true)
     }
 
     private var edge: some Gesture {

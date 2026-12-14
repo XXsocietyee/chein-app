@@ -42,6 +42,8 @@ struct OfficeShareItem: Identifiable, Equatable {
 
 struct OfficeHost<Content: View>: View {
     @ViewBuilder var content: () -> Content
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
     @State private var notice: CheinCopy?
     @State private var noticeHaptic = CheinHaptic.success
     @State private var noticeTick = 0
@@ -74,8 +76,10 @@ struct OfficeHost<Content: View>: View {
                 pushed.append(CheinLink.to(id))
             },
             back: {
-                if pushed.isEmpty { CheinRoute.exitRoute() }
-                else { beginBack(CheinMotion.push) }
+                // L08 pushes this host as a NavigationStack destination. The frame renders it inline.
+                if !pushed.isEmpty { beginBack(CheinMotion.push) }
+                else if isPresented { dismiss() }
+                else { CheinRoute.exitRoute() }
             },
             share: { shareItem = OfficeShareItem(text: $0) },
             customerRemark: { savedRemark?.id == $0 ? savedRemark?.value : nil },
@@ -108,6 +112,9 @@ struct OfficeHost<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty) }
+        #if os(iOS)
+        .navigationBarBackButtonHidden(true)
+        #endif
         .onPreferenceChange(OfficeSheetCoverKey.self) { sheetOpen = $0 }
         .overlay(alignment: .bottom) {
             if let notice {
