@@ -37,6 +37,7 @@ struct CityCodePage: View {
     /// `data-params='{"poiId":"…"}'` — the card is titled with that 据点's name (`RJ.poi(params.poiId || 'p1').name`).
     var params: [String: String] = [:]
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinLocalBack) private var localBack
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var seed = 7
@@ -52,6 +53,14 @@ struct CityCodePage: View {
         _mode = State(initialValue: state)
     }
 
+    private func closeCode() {
+        if session.path.isEmpty, let localBack {
+            localBack()
+        } else {
+            session.pop()
+        }
+    }
+
     private var placeName: CheinCopy {
         L04Data.codeTitle(params["poiId"] ?? "p1")
     }
@@ -65,7 +74,7 @@ struct CityCodePage: View {
             CheinColor.ground.ignoresSafeArea()
             content
         }
-        .l04SwipeBack { session.pop() }
+        .l04SwipeBack { closeCode() }
         // Keyed on the mode too, so the 30 s countdown starts again after 出码失败 → 重试 or 正在出码 → 立即刷新.
         .task(id: "\(mode)-\(cycle)") {
             guard mode == "normal" else { return }
@@ -94,7 +103,7 @@ struct CityCodePage: View {
             }
         case "missing-param":
             gate(symbol: "qrcode", title: L04Copy.codeWontOpen, detail: nil, action: L04Copy.back) {
-                session.pop()
+                closeCode()
             }
         default:
             // `.§qrcard` sits under an empty 44pt nav plus its 24pt margin; the hint is 14pt below, the button 28pt below that.
@@ -120,7 +129,7 @@ struct CityCodePage: View {
     private func gate(symbol: String, title: CheinCopy, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
         VStack(spacing: CheinSpace.sectionTop) {
             HStack {
-                CheinBackButton { session.pop() }
+                CheinBackButton { closeCode() }
                 Spacer()
             }
             .padding(.horizontal, CheinSpace.side)
@@ -180,7 +189,7 @@ struct CityCodePage: View {
     }
 
     private var close: some View {
-        L04Hit(haptic: .light) { session.pop() } label: {
+        L04Hit(haptic: .light) { closeCode() } label: {
             // `.§qrx`: a 30pt #eee disc 12pt in from the corner, inside a 44pt hit area.
             Image(systemName: "xmark")
                 .font(.chein(.caption, weight: .bold))
