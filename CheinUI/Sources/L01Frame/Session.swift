@@ -134,6 +134,7 @@ final class L01Session: ObservableObject {
     @Published var postTab = 0
     @Published var meTab = 0
     @Published var roamTab = 0
+    @Published var firstPassport = false
     @Published var templateTab = 0
     @Published var templateChip = 0
     @Published var carousel = 0
@@ -175,7 +176,8 @@ final class L01Session: ObservableObject {
     @Published var seeBattery = true
     @Published var seeETA = true
     @Published var sharing = false
-    @Published var shareMinutes = 58
+    @Published var shareEnds: Date?
+    @Published var shareStops = 0
     @Published var nearbyWho = 0
     @Published var hideNight = true
     @Published var hideRoam = false
@@ -246,7 +248,22 @@ final class L01Session: ObservableObject {
             rootID = "home"
             stack = [page]
         }
+        if page == "safety-share", state == "sharing" {
+            safetyDur = 1
+            sharing = true
+            shareEnds = Date().addingTimeInterval(58 * 60)
+        }
+        if page == "privacy-nearby", state == "visible" { nearbyWho = 1 }
         applyPageState(page, state)
+    }
+
+    func stopSharing(_ message: CheinCopy) {
+        guard sharing else { return }
+        sharing = false
+        shareEnds = nil
+        states["safety-share"] = "normal"
+        shareStops += 1
+        toast(message)
     }
 
     func applyPageState(_ page: String, _ state: String) {
@@ -264,10 +281,6 @@ final class L01Session: ObservableObject {
                 widgetNotes = false
             default: break
             }
-        case "safety-share":
-            sharing = state == "sharing"
-        case "privacy-nearby":
-            nearbyWho = state == "visible" ? 1 : 0
         case "onb-account":
             let key = state == "normal" ? "save" : String(state.dropFirst(5))
             sheet = .account(key)

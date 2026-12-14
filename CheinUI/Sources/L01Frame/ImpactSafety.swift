@@ -1618,11 +1618,9 @@ struct SafetySharePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var shareEnds: Date?
     @State private var starting = false
     @State private var startTicks = 0
     @State private var pickTicks = 0
-    @State private var stopTicks = 0
     @State private var islandShown = false
     @StateObject private var deck = L01Deck()
 
@@ -1646,17 +1644,6 @@ struct SafetySharePage: View {
                 footLinks.padding(.top, CheinRadius.xs)
             }
         }
-        .onAppear {
-            if state == "sharing" {
-                session.safetyDur = 1
-                session.sharing = true
-                if shareEnds == nil {
-                    shareEnds = Date().addingTimeInterval(58 * 60)
-                    session.shareMinutes = 58
-                }
-            }
-        }
-        .task(id: shareEnds) { await watchShareEnd() }
         .overlay(alignment: .topLeading) {
             // `.sfy-live`: blue capsule by the clock while sharing; tap scrolls back to the manage card
             L01DLiveCapsule(on: session.sharing) { islandShown = false }
@@ -1674,7 +1661,6 @@ struct SafetySharePage: View {
         .overlay { L01DeckHost(deck: deck) }
         .cheinHaptic(.success, trigger: startTicks)
         .cheinHaptic(.light, trigger: pickTicks)
-        .cheinHaptic(.rigid, trigger: stopTicks)
     }
 
     // MARK: form
@@ -1936,12 +1922,7 @@ struct SafetySharePage: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(L01ImpactTime.startShare * 1_000_000_000))
             starting = false
-            if session.safetyDur == 1 {
-                shareEnds = Date().addingTimeInterval(60 * 60)
-                session.shareMinutes = 60
-            } else {
-                shareEnds = nil
-            }
+            session.shareEnds = session.safetyDur == 1 ? Date().addingTimeInterval(60 * 60) : nil
             withAnimation(reduce ? nil : CheinMotion.push) { session.sharing = true }
             startTicks += 1
             // prototype: P.island.notify(...) when the island exists, the toast only as a fallback
@@ -1950,10 +1931,7 @@ struct SafetySharePage: View {
     }
 
     private func stop(_ message: CheinCopy) {
-        withAnimation(reduce ? nil : CheinMotion.push) { session.sharing = false }
-        shareEnds = nil
-        stopTicks += 1
-        session.toast(message)
+        withAnimation(reduce ? nil : CheinMotion.push) { session.stopSharing(message) }
     }
 
     // MARK: manage (sharing)
@@ -1968,10 +1946,8 @@ struct SafetySharePage: View {
                 }
                 if session.safetyDur == 1 {
                     L01ImpactPill(title: CheinCopy(zh: "延长 30 分钟", en: "Add 30 minutes"), kind: .secondary, haptic: .light) {
-                        let base = shareEnds ?? Date().addingTimeInterval(TimeInterval(session.shareMinutes * 60))
-                        let next = base.addingTimeInterval(30 * 60)
-                        shareEnds = next
-                        session.shareMinutes = max(1, Int(ceil(next.timeIntervalSinceNow / 60)))
+                        guard let ends = session.shareEnds else { return }
+                        session.shareEnds = ends.addingTimeInterval(30 * 60)
                         session.toast(CheinCopy(zh: "已延长 30 分钟", en: "Extended by 30 minutes"))
                     }
                 }
@@ -2081,18 +2057,8 @@ struct SafetySharePage: View {
     }
 
     private func minutesLeft(at date: Date) -> Int {
-        guard let shareEnds else { return session.shareMinutes }
+        guard let shareEnds = session.shareEnds else { return 0 }
         return max(0, Int(ceil(shareEnds.timeIntervalSince(date) / 60)))
-    }
-
-    private func watchShareEnd() async {
-        guard session.sharing, session.safetyDur == 1, let ends = shareEnds else { return }
-        let wait = ends.timeIntervalSinceNow
-        if wait > 0 {
-            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-        }
-        guard !Task.isCancelled, session.sharing, session.safetyDur == 1, shareEnds == ends else { return }
-        stop(CheinCopy(zh: "已共享满 1 小时，自动结束", en: "Sharing ended after 1 hour"))
     }
 
     private var sos: some View {
@@ -2173,10 +2139,6 @@ struct PrivacyNearbyPage: View {
                     content
                 }
             }
-        }
-        .onAppear {
-            if state == "visible", session.nearbyWho == 0 { session.nearbyWho = 1 }
-            if state == "normal" { session.nearbyWho = 0 }
         }
         .cheinHaptic(.light, trigger: pickTicks)
     }

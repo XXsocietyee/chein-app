@@ -1509,6 +1509,7 @@ struct OnbStampPage: View {
                 VStack(spacing: 10) {
                     L01OnbPill(title: CheinCopy(zh: "去漫游", en: "Go Roam")) {
                         // the passport now belongs to a brand-new player with 1 stamp: land on 漫游 › 漫游护照
+                        session.firstPassport = true
                         session.roamTab = 1
                         session.open(CheinLink.to("roam"))
                     }

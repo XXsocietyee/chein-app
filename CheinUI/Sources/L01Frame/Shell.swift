@@ -78,6 +78,13 @@ struct L01ShellBody: View {
                 transaction.disablesAnimations = true
             }
         }
+        .cheinHaptic(.rigid, trigger: session.shareStops)
+        .task(id: session.shareEnds) { @MainActor in
+            guard let ends = session.shareEnds else { return }
+            try? await Task.sleep(for: .seconds(max(0, ends.timeIntervalSinceNow)))
+            guard !Task.isCancelled, session.shareEnds == ends else { return }
+            session.stopSharing(CheinCopy(zh: "已共享满 1 小时，自动结束", en: "Sharing ended after 1 hour"))
+        }
         .onChange(of: session.sheet?.id) { old, new in
             if new == nil {
                 session.coveredSheets.removeAll()

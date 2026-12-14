@@ -315,12 +315,28 @@ struct RoamPage: View {
 
     // MARK: 漫游护照 (passport.js)
 
+    private func passportValue(_ stat: L01Fixtures.PassStat) -> String {
+        guard session.firstPassport else { return stat.value }
+        if stat.id == "days" { return "1" }
+        if stat.id == "km" { return "0.0" }
+        return "0"
+    }
+
+    private func passportDetail(_ tile: L01Fixtures.PassTile) -> CheinCopy {
+        guard session.firstPassport else { return tile.detail }
+        switch tile.id {
+        case "history": return CheinCopy(zh: "0 次已完成旅程", en: "0 journeys completed")
+        case "stamp": return CheinCopy(zh: "1 张本机邮票", en: "1 stamp on this device")
+        default: return tile.detail
+        }
+    }
+
     private var passport: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(L01Fixtures.passportStats) { stat in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: stat.value)
+                        Text(verbatim: passportValue(stat))
                             .font(.chein(.largeTitle, weight: .heavy).italic().monospacedDigit())
                             .foregroundStyle(CheinColor.textPrimary)
                             .minimumScaleFactor(0.7)
@@ -357,7 +373,7 @@ struct RoamPage: View {
                             }
                         }
                         .buttonStyle(L01RoamTileStyle())
-                        .accessibilityLabel(Text(tile.title.text(lang) + " " + tile.detail.text(lang)))
+                        .accessibilityLabel(Text(tile.title.text(lang) + " " + passportDetail(tile).text(lang)))
                     }
                 }
                 .scrollTargetLayout()
@@ -450,7 +466,7 @@ struct RoamPage: View {
                             L01Text(tile.title)
                                 .font(.chein(.title2, weight: .bold))
                                 .foregroundStyle(CheinColor.textPrimary)
-                            L01Text(tile.detail)
+                            L01Text(passportDetail(tile))
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                         }
