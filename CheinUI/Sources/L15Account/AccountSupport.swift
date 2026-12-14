@@ -534,11 +534,11 @@ struct AccountChromeModifier: ViewModifier {
             box.content
         }
         .frame(maxWidth: .infinity)
-        .frame(maxHeight: limit)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
         .padding(.horizontal, box.full ? 0 : CheinRadius.xs)
         .padding(.bottom, box.full ? 0 : CheinRadius.xs)
         .simultaneousGesture(headerDrag(height: limit))
+        .frame(maxHeight: limit, alignment: .bottom)
         .transition(.move(edge: .bottom))
     }
 
