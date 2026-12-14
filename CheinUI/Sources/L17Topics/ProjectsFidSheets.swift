@@ -160,6 +160,7 @@ struct L17AuditBody: View {
 
     var body: some View {
         let appealed = session.appealed.contains(projectID)
+        let canAppeal = status == "未通过" && !appealed
         let photos = session.appealPhotos[projectID] ?? 0
         var items = rows
         if appealed {
@@ -172,7 +173,11 @@ struct L17AuditBody: View {
             ))
         }
         return VStack(alignment: .leading, spacing: L17Metric.inset) {
-            L17SheetHeader(title: L17Copy("审核记录", "Review history")) { session.presented = nil }
+            L17SheetHeader(
+                title: L17Copy("审核记录", "Review history"),
+                isComplete: canAppeal, missing: L17Copy("申诉", "Appeal"),
+                onConfirm: canAppeal ? { session.show(.appeal(projectID)) } : nil
+            ) { session.presented = nil }
             if items.isEmpty {
                 L17Text(L17Copy("暂无记录", "No records"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity)
@@ -182,7 +187,7 @@ struct L17AuditBody: View {
                     .padding(.horizontal, L17Metric.tight)
             }
             VStack(spacing: L17Metric.tight) {
-                if status == "未通过" && !appealed {
+                if canAppeal {
                     CheinButton(L17Copy("申诉", "Appeal").text(lang)) { session.show(.appeal(projectID)) }
                 }
                 if appealed {

@@ -542,8 +542,16 @@ struct L17Host<Content: View>: View {
                 .padding(.top, L17Metric.tight)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text(L17Copy("调整高度", "Adjust height").text(lang)))
-            ScrollView {
-                L17OwnedSheets(item: item, session: $session)
+            let body = L17OwnedSheets(item: item, session: $session)
+            Group {
+                if case .audit = item {
+                    ViewThatFits(in: .vertical) {
+                        body.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { body }
+                    }
+                } else {
+                    ScrollView { body }
+                }
             }
             .frame(maxHeight: max(containerHeight - CheinSpace.sectionTop, CheinSpace.rowHeight))
         }
