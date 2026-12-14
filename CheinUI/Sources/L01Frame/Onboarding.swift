@@ -1617,6 +1617,8 @@ fileprivate struct L01OnbHoldSeal: View {
     let onShort: () -> Void
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.scenePhase) private var scenePhase
+    @GestureState private var pressing = false
     @State private var start: Date?
     @State private var rest: CGFloat = 0
     @State private var done = false
@@ -1634,7 +1636,7 @@ fileprivate struct L01OnbHoldSeal: View {
         .contentShape(Circle())
         .gesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { _ in begin() }
+                .updating($pressing) { _, active, _ in active = true }
                 .onEnded { _ in end() }
         )
         .accessibilityElement(children: .ignore)
@@ -1643,7 +1645,14 @@ fileprivate struct L01OnbHoldSeal: View {
         .accessibilityAction { finish() }
         .cheinHaptic(.light, trigger: pressTick)
         .cheinHaptic(.success, trigger: doneTick)
-        .onDisappear { waiter?.cancel() }
+        // GestureState also resets when the system skips onEnded.
+        .onChange(of: pressing) { _, active in
+            if active { begin() } else { cancelHold() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { cancelHold() }
+        }
+        .onDisappear { cancelHold() }
     }
 
     private func progress(at now: Date) -> CGFloat {
@@ -1682,20 +1691,30 @@ fileprivate struct L01OnbHoldSeal: View {
         }
     }
 
+    private func cancelHold() {
+        guard start != nil else { return }
+        waiter?.cancel()
+        waiter = nil
+        start = nil
+        rest = 0
+    }
+
     private func begin() {
-        guard !done, start == nil else { return }
+        guard scenePhase == .active, !done, start == nil else { return }
         start = Date()
         pressTick += 1
         waiter?.cancel()
         waiter = Task { @MainActor in
             guard await l01OnbSleep(L01Time.stampHold) else { return }
-            if start != nil { finish() }
+            guard !Task.isCancelled, pressing, start != nil else { return }
+            finish()
         }
     }
 
     private func end() {
         guard !done, let began = start else { return }
         waiter?.cancel()
+        waiter = nil
         let held = min(1, CGFloat(Date().timeIntervalSince(began) / L01Time.stampHold))
         if held >= 1 {
             finish()
@@ -1709,8 +1728,9 @@ fileprivate struct L01OnbHoldSeal: View {
     }
 
     private func finish() {
-        guard !done else { return }
+        guard scenePhase == .active, !done else { return }
         waiter?.cancel()
+        waiter = nil
         done = true
         start = nil
         rest = 1
