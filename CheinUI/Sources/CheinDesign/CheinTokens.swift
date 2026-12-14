@@ -23,6 +23,15 @@ private struct CheinLangKey: EnvironmentKey {
     static let defaultValue = CheinLang.zh
 }
 
+/// A nested stack owns edge-back while it has a local destination to pop.
+public struct CheinInnerNavigation: PreferenceKey {
+    public static let defaultValue = false
+
+    public static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 private enum CheinRootTabKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable (String, String?, CheinCopy?) -> Void)? = nil
 }
