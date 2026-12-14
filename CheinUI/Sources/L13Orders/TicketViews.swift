@@ -865,7 +865,7 @@ struct L13TicketWalletView: View {
 
     private func openCode(_ ticket: L13Ticket) {
         session.ticketID = ticket.id
-        session.go(CheinLink.to("ticket-detail"))
+        session.go(CheinLink.to("ticket-detail"), params: ["id": ticket.id])
     }
 
     private func start() {
@@ -1169,17 +1169,15 @@ struct L13TicketDetailView: View {
     @State private var brightTold: Date?
     @State private var covers: [L13Cover] = []
 
-    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
-    let ref: String?
+    let ticket: L13Ticket
 
-    init(state: String, ref: String? = nil) {
+    init(state: String, ticket: L13Ticket) {
         self.state = state
-        self.ref = ref
+        self.ticket = ticket
         _live = State(initialValue: state)
         _land = State(initialValue: state == "landscape")
     }
 
-    private var ticket: L13Ticket { L13Fixtures.ticket(ref ?? session.ticketID) }
     private var order: L13Order { session.order(id: ticket.orderID) }
     var body: some View {
         Group {

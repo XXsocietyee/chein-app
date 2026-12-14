@@ -139,7 +139,6 @@ final class L13Session: ObservableObject {
         if carried["id"] == nil {
             switch id {
             case CheinLink.to("order-detail"), CheinLink.to("refund"): carried["id"] = orderID
-            case CheinLink.to("ticket-detail"): carried["id"] = ticketID
             case CheinLink.to("coupon-detail"): carried["id"] = couponID
             default: break
             }

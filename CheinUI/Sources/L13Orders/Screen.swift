@@ -65,10 +65,14 @@ struct L13Page: View {
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state)
         case CheinLink.to("ticket-detail"):
-            if let reason = session.codeBlockReason(for: ref ?? session.ticketID) {
-                L13StatusBlock(title: reason)
+            if let ref, let ticket = session.tickets.first(where: { $0.id == ref }) {
+                if let reason = session.codeBlockReason(for: ref) {
+                    L13StatusBlock(title: reason)
+                } else {
+                    L13TicketDetailView(state: state, ticket: ticket)
+                }
             } else {
-                L13TicketDetailView(state: state, ref: ref)
+                L13StatusBlock(title: L13Copy.focusMissing)
             }
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
