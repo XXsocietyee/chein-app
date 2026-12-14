@@ -104,6 +104,7 @@ struct OfficeHost<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty)
         .onPreferenceChange(OfficeSheetCoverKey.self) { sheetOpen = $0 }
         .overlay(alignment: .bottom) {
             if let notice {
