@@ -54,6 +54,7 @@ struct RoamSessionPage: View {
     @State private var seal: L03SealRequest?
     @State private var sealing: String?
     @State private var dimDot = false
+    @State private var showRecapTitle = false
 
     private var shown: String { mode ?? state }
     private static let holds: Set<String> = ["signed-out", "recap", "no-permission"]
@@ -648,6 +649,10 @@ struct RoamSessionPage: View {
                 L03ReplayBlock(
                     record: L03ReplayRecord(title: L03ReplayText.title.text(lang), when: L03ReplayText.today.text(lang), km: 3.2, mins: 58, stamps: 3, pct: 13.4, glyph: "游")
                 ) { openSheet(.shareMenu) }
+                .onGeometryChange(for: Bool.self) { proxy in
+                    // proto.js bindHeroTitle uses the default threshold for this clear bar.
+                    proxy.frame(in: .named("recapScroll")).minY < -200
+                } action: { showRecapTitle = $0 }
                 ZStack(alignment: .bottom) {
                     L03Map(lit: recapLit, showRoute: true, routeProgress: 1, pins: L03Data.livePOIs.map(L03Data.poi), done: recapDone, viewport: L03Viewport(x: 0.1, y: 0.275, w: 0.8, h: 0.59), onPin: { openSheet(.poi($0.id)) })
                         .frame(height: L03Measure.recapMap)
@@ -750,7 +755,11 @@ struct RoamSessionPage: View {
                     }
             }
         }
-        .navigationTitle(L03Text.thisRoam.text(lang))
+        .coordinateSpace(name: "recapScroll")
+        .navigationTitle(showRecapTitle ? L03Text.thisRoam.text(lang) : "")
+        #if os(iOS)
+        .toolbarBackground(showRecapTitle ? .automatic : .hidden, for: .navigationBar)
+        #endif
         .l03InlineNav()
         .l03HideSystemBack()
         .toolbar {

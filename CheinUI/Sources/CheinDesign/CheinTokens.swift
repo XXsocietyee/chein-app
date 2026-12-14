@@ -70,6 +70,9 @@ public enum CheinColor {
     public static let accent = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
     public static let success = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
     public static let warning = Color(red: 255 / 255, green: 159 / 255, blue: 10 / 255)
+    // v36 zz-replay.js, shared by the route and its moving head.
+    public static let replayRoute = Color(red: 127 / 255, green: 212 / 255, blue: 198 / 255)
+    public static let replayPaper = Color(red: 239 / 255, green: 230 / 255, blue: 210 / 255)
     public static let collectionPaper = Color(red: 244 / 255, green: 238 / 255, blue: 226 / 255)
     public static let collectionInk = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
     public static let sealInk = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
