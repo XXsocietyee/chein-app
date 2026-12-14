@@ -159,6 +159,7 @@ struct CustomerDetailScreen: View {
             if trimmed != remark.text(lang) {
                 remark = CheinCopy(zh: trimmed, en: trimmed)
             }
+            office.saveCustomerRemark(person.id, remark)
             tagFocused = false
             remarkFocused = false
             withAnimation(CheinMotion.push) {
@@ -479,6 +480,7 @@ struct CustomerDetailScreen: View {
 
     private func seedDraft() {
         guard !seeded else { return }
+        if let saved = office.customerRemark(person.id) { remark = saved }
         draftRemark = remark.text(lang)
         seeded = true
     }

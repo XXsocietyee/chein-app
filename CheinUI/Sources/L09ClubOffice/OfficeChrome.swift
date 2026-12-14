@@ -13,6 +13,8 @@ struct OfficeActions {
     var open: (String) -> Void
     var back: () -> Void
     var share: (String) -> Void
+    var customerRemark: (Int) -> CheinCopy? = { _ in nil }
+    var saveCustomerRemark: (Int, CheinCopy) -> Void = { _, _ in }
 
     static let idle = OfficeActions(
         report: { _, _ in },
@@ -43,7 +45,8 @@ struct OfficeHost<Content: View>: View {
     @State private var notice: CheinCopy?
     @State private var noticeHaptic = CheinHaptic.success
     @State private var noticeTick = 0
-    @State private var pushed: String?
+    @State private var pushed: [String] = []
+    @State private var savedRemark: (id: Int, value: CheinCopy)?
     @State private var shareItem: OfficeShareItem?
     @State private var arrived = false
     @State private var drag: CGFloat = 0
@@ -65,10 +68,14 @@ struct OfficeHost<Content: View>: View {
                 drag = 0
                 leaving = false
                 trackingEdge = false
-                pushed = CheinLink.to(id)
+                let route = OfficeRoutes.parse(id)
+                if route.id == "club-customer-detail", savedRemark?.id != (route.memberId ?? 41) { savedRemark = nil }
+                pushed.append(CheinLink.to(id))
             },
             back: { beginBack(CheinMotion.push) },
-            share: { shareItem = OfficeShareItem(text: $0) }
+            share: { shareItem = OfficeShareItem(text: $0) },
+            customerRemark: { savedRemark?.id == $0 ? savedRemark?.value : nil },
+            saveCustomerRemark: { savedRemark = ($0, $1) }
         )
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
@@ -77,12 +84,14 @@ struct OfficeHost<Content: View>: View {
                     .environment(\.office, actions)
                     .offset(x: behindX(width))
                     .brightness(behindDim(width))
-                if let pushed {
-                    OfficeLinkedPage(pageID: pushed)
+                ForEach(pushed.indices, id: \.self) { index in
+                    OfficeLinkedPage(pageID: pushed[index])
                         .environment(\.office, actions)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .background(CheinColor.ground.ignoresSafeArea())
-                        .offset(x: frontX(width))
+                        .offset(x: index == pushed.count - 1 ? frontX(width) : behindX(width))
+                        .brightness(index == pushed.count - 1 ? 0 : behindDim(width))
+                        .allowsHitTesting(index == pushed.count - 1)
                         .simultaneousGesture(edgeSwipe(width))
                         .onAppear {
                             withAnimation(CheinMotion.push) { arrived = true }
@@ -121,13 +130,13 @@ struct OfficeHost<Content: View>: View {
     }
 
     private func beginBack(_ motion: Animation) {
-        guard pushed != nil, !leaving else { return }
+        guard !pushed.isEmpty, !leaving else { return }
         withAnimation(motion) {
             leaving = true
         } completion: {
-            pushed = nil
+            if OfficeRoutes.parse(pushed.removeLast()).id == "club-customers" { savedRemark = nil }
             leaving = false
-            arrived = false
+            arrived = !pushed.isEmpty
             drag = 0
             trackingEdge = false
         }
@@ -140,13 +149,13 @@ struct OfficeHost<Content: View>: View {
     }
 
     private func behindX(_ width: CGFloat) -> CGFloat {
-        guard pushed != nil else { return 0 }
+        guard !pushed.isEmpty else { return 0 }
         let traveled = min(max(frontX(width), 0), width)
         return -width * 0.3 * (1 - traveled / width)
     }
 
     private func behindDim(_ width: CGFloat) -> Double {
-        guard pushed != nil else { return 0 }
+        guard !pushed.isEmpty else { return 0 }
         let traveled = min(max(frontX(width), 0), width)
         return -0.2 * (1 - traveled / width)
     }
