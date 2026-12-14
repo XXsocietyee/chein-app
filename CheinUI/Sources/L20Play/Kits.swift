@@ -1443,14 +1443,17 @@ struct D20Kit: View {
             }
             let lost = verdict?.0 == false
             ZStack {
-                Image(systemName: "hexagon.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(lost ? CheinColor.textTertiary : CheinColor.warning)
-                    .shadow(color: CheinColor.warning.opacity(lost ? 0 : 0.35), radius: CheinSpace.cardGap * 0.75, y: CheinSpace.cardGap * 0.75)
+                if lost {
+                    face.saturation(0).colorMultiply(CheinColor.d20Lost)
+                } else {
+                    face.shadow(color: CheinColor.d20Gold.opacity(0.35), radius: CheinSpace.titleToContent, y: CheinRadius.s)
+                }
                 Text(roll.map(String.init) ?? "20")
-                    .font(.chein(.title1, weight: .heavy).monospacedDigit())
-                    .foregroundStyle(CheinColor.primaryText)
+                    .font(.chein(.largeTitle, weight: .heavy).width(.condensed).monospacedDigit())
+                    .foregroundStyle(CheinColor.d20Ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: CheinHit.minimum)
                     .opacity(rolling ? 0 : 1)
             }
             .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2, height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
@@ -1464,6 +1467,44 @@ struct D20Kit: View {
                     .id(roll ?? 0)
             }
         }
+    }
+
+    private var face: some View {
+        // Preserve the 100 × 100 SVG viewBox and object-bounding-box gradient from GP.d20.
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 100, y: size.height / 100)
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+            var outline = Path()
+            outline.addLines([p(50, 3), p(93, 27), p(93, 73), p(50, 97), p(7, 73), p(7, 27)])
+            outline.closeSubpath()
+            context.fill(outline, with: .linearGradient(
+                Gradient(colors: [CheinColor.d20Light, CheinColor.d20Gold]),
+                startPoint: p(7, 3), endPoint: p(93, 97)
+            ))
+            context.stroke(outline, with: .color(CheinColor.d20Rim), lineWidth: 1.5)
+
+            let seam = CheinColor.primaryText.opacity(0.22)
+            var center = Path()
+            center.addLines([p(50, 22), p(76, 66), p(24, 66)])
+            center.closeSubpath()
+            context.fill(center, with: .color(CheinColor.primaryText.opacity(0.12)))
+            context.stroke(center, with: .color(seam), lineWidth: 1)
+
+            var edges = Path()
+            for (from, to) in [
+                (p(50, 3), p(50, 22)), (p(93, 27), p(76, 66)), (p(7, 27), p(24, 66)),
+                (p(50, 97), p(76, 66)), (p(50, 97), p(24, 66)),
+                (p(93, 73), p(76, 66)), (p(7, 73), p(24, 66))
+            ] {
+                edges.move(to: from)
+                edges.addLine(to: to)
+            }
+            edges.move(to: p(7, 27))
+            edges.addLine(to: p(50, 22))
+            edges.addLine(to: p(93, 27))
+            context.stroke(edges, with: .color(seam), lineWidth: 1)
+        }
+        .accessibilityHidden(true)
     }
 
     private func throwDie() {
