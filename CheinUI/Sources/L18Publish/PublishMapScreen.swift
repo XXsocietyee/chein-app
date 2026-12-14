@@ -2,6 +2,23 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+struct L18MapDraft {
+    @Binding var chapters: [TopicEditorScreen.Chapter]
+    let title: @MainActor (TopicEditorScreen.Chapter, Int) -> CheinCopy
+    let copy: @MainActor (String) -> CheinCopy
+}
+
+private enum L18MapDraftKey: EnvironmentKey {
+    static var defaultValue: L18MapDraft? { nil }
+}
+
+extension EnvironmentValues {
+    var l18MapDraft: L18MapDraft? {
+        get { self[L18MapDraftKey.self] }
+        set { self[L18MapDraftKey.self] = newValue }
+    }
+}
+
 /// 地图模式 (proto publish-topic.js `publish-map`, styles in dnd.js `tt5-map`).
 /// Full-bleed dark map, numbered pins joined by a dotted orange route, a glass card for the selected
 /// stop, a white ＋ FAB and a hint under the nav. Pins follow the finger from the first point of
@@ -17,8 +34,9 @@ struct PublishMapScreen: View {
     @State private var live: String
     @State private var toast: CheinCopy?
     @State private var toastSeq = 0
-    @State private var nodes: [MapStop]
-    @State private var chapters: [CheinCopy]
+    @Environment(\.l18MapDraft) private var draft
+    @State private var nodes: [MapStop] = []
+    @State private var chapters: [CheinCopy] = []
     @State private var selected: Int = 0
     @State private var opened: String?
     @State private var dragging: String?
@@ -42,8 +60,31 @@ struct PublishMapScreen: View {
     init(state: String) {
         self.state = state
         _live = State(initialValue: state)
-        _nodes = State(initialValue: PublishMapScreen.sample)
-        _chapters = State(initialValue: PublishMapScreen.sampleChapters)
+    }
+
+    private func loadRoute() {
+        guard let draft else {
+            nodes = Self.sample
+            chapters = Self.sampleChapters
+            return
+        }
+        var route = draft.chapters
+        let span = CGFloat(max(1, route.reduce(0) { $0 + $1.nodes.count } - 1))
+        chapters = route.indices.map { draft.title(route[$0], $0) }
+        nodes = []
+        for ci in route.indices {
+            for ni in route[ci].nodes.indices {
+                let stop = route[ci].nodes[ni]
+                let point = stop.mapPoint ?? Self.position(stop.name, nodes.count, span)
+                route[ci].nodes[ni].mapPoint = point
+                nodes.append(MapStop(id: stop.id,
+                    name: stop.name == "新节点" ? CheinCopy(zh: "新节点", en: "New stop") : draft.copy(stop.name),
+                    chapter: chapters[ci],
+                    place: stop.addr.isEmpty ? CheinCopy(zh: "还没选地点", en: "No place picked yet") : draft.copy(stop.addr),
+                    game: draft.copy(stop.game.isEmpty ? "细节观察" : stop.game), x: point.x, y: point.y))
+            }
+        }
+        if route != draft.chapters { draft.chapters = route }
     }
 
     /// `empty` renders no pins even though the draft still holds its chapters (proto: `state === 'empty' ? [] : mapNodes(S)`).
@@ -92,10 +133,10 @@ struct PublishMapScreen: View {
         .cheinHaptic(.selection, trigger: pickTick)
         .cheinHaptic(.medium, trigger: addTick)
         .cheinHaptic(.warning, trigger: warnTick)
+        .onAppear { loadRoute() }
         .onChange(of: state) { _, next in
             live = next
-            nodes = PublishMapScreen.sample
-            chapters = PublishMapScreen.sampleChapters
+            loadRoute()
             selected = 0
             dragging = nil
         }
@@ -192,6 +233,14 @@ struct PublishMapScreen: View {
                 dragging = nil
                 dragMoved = false
                 if moved {
+                    if let draft, let pin = nodes.first(where: { $0.id == stopID }) {
+                        for ci in draft.chapters.indices {
+                            if let ni = draft.chapters[ci].nodes.firstIndex(where: { $0.id == stopID }) {
+                                draft.chapters[ci].nodes[ni].mapPoint = CGPoint(x: pin.x, y: pin.y)
+                                break
+                            }
+                        }
+                    }
                     dropTick += 1
                     report(CheinCopy(zh: "已移动节点位置", en: "Stop moved"))
                 } else {
@@ -268,7 +317,11 @@ struct PublishMapScreen: View {
                 report(CheinCopy(zh: "先创建一个章节", en: "Create a chapter first"))
                 return
             }
-            let id = "new-\(nodes.count + 1)-\(addTick)"
+            let id = UUID().uuidString
+            if let draft, let last = draft.chapters.indices.last {
+                draft.chapters[last].nodes.append(TopicEditorScreen.Stop(id: id, name: "新节点", addr: "",
+                    game: "细节观察", desc: "", visit: 0, radius: 300, photos: 0, mapPoint: CGPoint(x: 0.5, y: 0.42)))
+            }
             addTick += 1
             withAnimation(CheinMotion.pop) {
                 nodes.append(MapStop(
@@ -329,6 +382,11 @@ struct PublishMapScreen: View {
         toastSeq += 1
     }
 
+    private static func position(_ name: String, _ i: Int, _ span: CGFloat) -> CGPoint {
+        let h = (Int(name.utf16.first ?? 0) * 37 + i * 53) % 9
+        return CGPoint(x: CGFloat((i % 2 == 1 ? 68 : 30) + h - 4) / 100, y: (22 + CGFloat(i) / span * 50) / 100)
+    }
+
     // MARK: sample draft (D.chapters → chapterFrom, positions from mapNodes())
 
     static let sampleChapters: [CheinCopy] = [
@@ -349,12 +407,8 @@ struct PublishMapScreen: View {
         ]
         let span = CGFloat(max(1, raw.count - 1))
         return raw.enumerated().map { i, item in
-            // mapNodes(): h = (firstChar * 37 + i * 53) % 9; mx = (odd ? 68 : 30) + h - 4; my = 22 + i / N * 50
-            let code = Int(item.1.zh.unicodeScalars.first?.value ?? 0)
-            let h = (code * 37 + i * 53) % 9
-            let mx = CGFloat((i % 2 == 1 ? 68 : 30) + h - 4) / 100
-            let my = (22 + CGFloat(i) / span * 50) / 100
-            return MapStop(id: item.0, name: item.1, chapter: item.2, place: item.3, game: item.4, x: mx, y: my)
+            let point = position(item.1.zh, i, span)
+            return MapStop(id: item.0, name: item.1, chapter: item.2, place: item.3, game: item.4, x: point.x, y: point.y)
         }
     }()
 }

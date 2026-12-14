@@ -285,6 +285,8 @@ struct TopicEditorScreen: View {
         }
         .accessibilityIdentifier(opened ?? (mode == .edit ? "project-edit" : "publish-topic"))
         .l18Push($pushed)
+        .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
+            ? L18MapDraft(chapters: $form.chapters, title: chTitle, copy: show) : nil)
     }
 
     /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.
@@ -4448,6 +4450,7 @@ extension TopicEditorScreen {
         var visit: Int
         var radius: Int
         var photos: Int
+        var mapPoint: CGPoint? = nil
     }
 
     struct Block: Identifiable, Equatable {
