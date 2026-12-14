@@ -48,6 +48,7 @@ public struct L15AccountScreen: View {
                 }
         }
         .animation(CheinMotion.push, value: hub.stack)
+        .preference(key: CheinInnerNavigation.self, value: !hub.stack.isEmpty)
         .modifier(AccountChromeModifier())
         .environmentObject(hub)
         .environment(\.cheinLang, hub.lang)
