@@ -69,14 +69,19 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
         case .passport: AnyView(L04PassportScreen(pageID: id, state: state))
         case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))
-        case .messages: AnyView(L06MessagesScreen(pageID: id, state: state))
+        case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
         case .clubOffice: AnyView(L09ClubOffice.screen(id: id, state: state))
         case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
         case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
-        case .orders: AnyView(L13OrdersRoot(pageID: id, state: state))
+        case .orders:
+            AnyView(L13OrdersRoot(
+                pageID: id,
+                state: state,
+                params: id == "ticket-detail" ? params.filter { $0.key == "id" } : [:]
+            ))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
         case .growth: AnyView(L16Screen(pageID: id, state: state, param: params["param"]))
