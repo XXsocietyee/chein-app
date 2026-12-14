@@ -499,8 +499,9 @@ private struct PrivacyPhoto: View {
     }
 }
 
-private struct WrappingRow: Layout {
+struct WrappingRow: Layout {
     var spacing: CGFloat
+    var rowSpacing: CGFloat? = nil
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let limit = proposal.width ?? .greatestFiniteMagnitude
@@ -512,7 +513,7 @@ private struct WrappingRow: Layout {
             let width = min(size.width, limit)
             if x > 0, x + width > limit {
                 x = 0
-                y += row + spacing
+                y += row + (rowSpacing ?? spacing)
                 row = 0
             }
             row = max(row, size.height)
@@ -530,7 +531,7 @@ private struct WrappingRow: Layout {
             let width = min(size.width, bounds.width)
             if x > bounds.minX, x + width > bounds.maxX {
                 x = bounds.minX
-                y += row + spacing
+                y += row + (rowSpacing ?? spacing)
                 row = 0
             }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: size.height))

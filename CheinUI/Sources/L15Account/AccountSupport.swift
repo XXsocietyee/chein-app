@@ -300,6 +300,7 @@ struct AccountAction: Identifiable {
 struct AccountSheetBox: Identifiable {
     let id = UUID()
     var full: Bool = true
+    var form: Bool = false
     let content: AnyView
 }
 
@@ -420,7 +421,7 @@ final class AccountHub: ObservableObject {
         pulse(.light)
     }
 
-    func present<V: View>(_ view: V, full: Bool = true) {
+    func present<V: View>(_ view: V, full: Bool = true, form: Bool = false) {
         dialog = nil
         actions = []
         actionTitle = nil
@@ -428,7 +429,7 @@ final class AccountHub: ObservableObject {
         if let current = sheet {
             buried.append(current)
         }
-        sheet = AccountSheetBox(full: full, content: AnyView(AccountSheetWrap { view }))
+        sheet = AccountSheetBox(full: full, form: form, content: AnyView(AccountSheetWrap(full: full) { view }))
         pulse(.light)
     }
 
@@ -446,11 +447,12 @@ final class AccountHub: ObservableObject {
 }
 
 struct AccountSheetWrap<Content: View>: View {
+    let full: Bool
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: full ? .infinity : nil, alignment: .top)
     }
 }
 
@@ -461,6 +463,7 @@ struct AccountChromeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .accessibilityHidden(hub.sheet != nil)
             .overlay { sheetLayer }
             .overlay { dialogLayer }
             .overlay { actionLayer }
@@ -497,6 +500,7 @@ struct AccountChromeModifier: ViewModifier {
                         .opacity(AccountMetrics.scrim * max(0, 1 - drag / max(height, 1)))
                         .ignoresSafeArea()
                         .onTapGesture { dismissTop(height: height) }
+                        .accessibilityHidden(true)
                 }
                 ForEach(Array(stack.enumerated()), id: \.element.id) { index, box in
                     let top = index == stack.count - 1
@@ -505,16 +509,21 @@ struct AccountChromeModifier: ViewModifier {
                         .offset(y: top ? drag : CheinRadius.xs)
                         .brightness(top ? 0 : -0.2)
                         .allowsHitTesting(top)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityHidden(!top)
+                        .accessibilityAction(.escape) { hub.closeSheet() }
                         .zIndex(Double(index))
                 }
             }
             .animation(dragging ? nil : CheinMotion.sheet, value: drag)
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(hub.sheet?.form == true ? .container : .all)
     }
 
     private func sheetCard(_ box: AccountSheetBox, height: CGFloat) -> some View {
-        let limit = box.full ? height - CheinSpace.sectionTop : height * 0.62
+        let inset = CheinSpace.sectionTop + (box.form ? CheinSpace.titleToContent : 0)
+        let limit = box.full ? max(0, height - inset) : height * 0.62
         return VStack(spacing: 0) {
             Capsule()
                 .fill(CheinColor.textTertiary)
