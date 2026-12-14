@@ -276,7 +276,7 @@ struct ObjectDetailSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            L05AlbSheetTitle(copy: object.title)
+            L05SheetHeader(title: object.title)
             VStack(spacing: CheinRadius.xs) {
                 L05AlbTap(scale: 0.96) {
                     withAnimation(reduce ? nil : CheinMotion.pop.speed(0.6)) { angle += 180 }
@@ -494,6 +494,7 @@ private struct ObjectSheetStack: View {
                         ScrollView {
                             if let object = L05Objects.all.first(where: { $0.id == id }) {
                                 ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
+                                    .environment(\.l05DismissSheet, { close(travel) })
                             }
                         }
                     }

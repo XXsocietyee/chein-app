@@ -218,7 +218,13 @@ struct JourneyXmasCityPage: View {
         }
         .overlay {
             if book {
-                L05DragSheet(full: true, title: nil, behind: false, onDismiss: { book = false }) {
+                L05DragSheet(
+                    full: true,
+                    title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree codex"),
+                    controls: .closeAndDone,
+                    behind: false,
+                    onDismiss: { book = false }
+                ) {
                     L05XmsBookSheet(city: city, say: say)
                 }
             }
@@ -591,17 +597,6 @@ fileprivate struct L05XmsBookSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                L05Text(
-                    copy: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree codex"),
-                    style: .body,
-                    weight: .semibold,
-                    align: .center
-                )
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, L05XmsGap.ten)
-                .padding(.bottom, L05XmsGap.ten)
-                .accessibilityAddTraits(.isHeader)
                 L05Text(
                     copy: CheinCopy(zh: "2 / \(city.trees.count) 棵已点亮", en: "2 / \(city.trees.count) trees lit"),
                     style: .footnote,

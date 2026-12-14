@@ -624,6 +624,7 @@ struct L05SheetStack<Content: View>: View {
                 L05DragSheet(
                     full: cover.full,
                     title: cover.title,
+                    controls: cover.kind == "memory" ? .close : .none,
                     behind: cover.id != covers.last?.id,
                     onDismiss: { covers.removeAll { $0.id == cover.id } }
                 ) {
@@ -634,9 +635,46 @@ struct L05SheetStack<Content: View>: View {
     }
 }
 
+enum L05SheetControls {
+    case none, close, closeAndDone
+}
+
+struct L05SheetHeader: View {
+    let title: CheinCopy
+    var showsDone = false
+    @Environment(\.l05DismissSheet) private var dismiss
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(spacing: CheinRadius.xs) {
+            CheinGlassClose(action: dismiss)
+            L05Text(copy: title, style: .body, weight: .semibold, align: .center)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                .accessibilityAddTraits(.isHeader)
+            if showsDone {
+                Button(action: dismiss) {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                        .background(CheinColor.accent, in: Circle())
+                }
+                .buttonStyle(L05PressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+            } else {
+                Color.clear.frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+    }
+}
+
 struct L05DragSheet<Content: View>: View {
     var full: Bool
     var title: CheinCopy?
+    var controls: L05SheetControls = .none
     var behind: Bool
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
@@ -666,8 +704,13 @@ struct L05DragSheet<Content: View>: View {
                             .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
                             .padding(.top, CheinRadius.s)
                         if let title {
-                            L05Text(copy: title, style: .body, weight: .semibold, align: .center)
-                                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                            if controls == .none {
+                                L05Text(copy: title, style: .body, weight: .semibold, align: .center)
+                                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                            } else {
+                                L05SheetHeader(title: title, showsDone: controls == .closeAndDone)
+                                    .padding(.top, CheinRadius.s)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
