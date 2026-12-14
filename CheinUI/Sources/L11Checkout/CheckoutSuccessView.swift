@@ -93,7 +93,7 @@ struct CheckoutSuccessView: View {
 
     private var stub: some View {
         Button {
-            store.go(CheinLink.to("ticket-detail"), params: ["id": "k1"])
+            store.go(CheinLink.to("ticket-wallet"))
         } label: {
             HStack(spacing: 0) {
                 CheinPicture(activity.img)
@@ -120,7 +120,7 @@ struct CheckoutSuccessView: View {
                         .stroke(CheinColor.primaryText.opacity(0.18), style: StrokeStyle(lineWidth: 2, dash: [CheinRadius.xs / 2, CheinRadius.xs / 2]))
                         .frame(width: 2)
                 }
-                Image(systemName: "qrcode")
+                Image(systemName: "ticket")
                     .font(.chein(.title2))
                     .foregroundStyle(CheinColor.primaryText)
                     .frame(width: CheinSpace.rowHeight + CheinRadius.m)
@@ -137,7 +137,7 @@ struct CheckoutSuccessView: View {
         .offset(y: burst || reduceMotion ? 0 : 14)
         .opacity(burst || reduceMotion ? 1 : 0)
         .animation(reduceMotion ? nil : CheinMotion.push.delay(0.15), value: burst)
-        .accessibilityLabel(t("查看入场码", "View entry code"))
+        .accessibilityLabel(t("查看票夹", "View tickets"))
     }
 
     private var names: String {
@@ -164,7 +164,7 @@ struct CheckoutSuccessView: View {
                 }
                 .buttonStyle(L11SheetsPressStyle())
                 Button {
-                    store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
+                    store.go(CheinLink.to("order-list"))
                 } label: {
                     row(
                         free ? t("费用", "Fee") : t("实付金额", "Amount paid"),
@@ -254,8 +254,8 @@ struct CheckoutSuccessView: View {
     }
 
     private var orderButton: some View {
-        CheinButton(t("查看订单", "View order"), kind: .secondary) {
-            store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
+        CheinButton(t("查看订单列表", "View orders"), kind: .secondary) {
+            store.go(CheinLink.to("order-list"))
         }
     }
 

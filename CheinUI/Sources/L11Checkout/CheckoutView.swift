@@ -996,7 +996,7 @@ struct CheckoutView: View {
                     actionTitle: t("查看订单", "View order"),
                     busy: false
                 ) {
-                    store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
+                    store.go(CheinLink.to("order-list"))
                 }
             }
             consent

@@ -621,7 +621,7 @@ struct ActivityDetailView: View {
             }
         case "joined":
             CheinButton(pair("查看报名", "View sign-up")) {
-                store.go(CheinLink.to("ticket-detail"), params: ["id": "k1"])
+                store.go(CheinLink.to("ticket-wallet"))
             }
         case "ended":
             CheinButton(pair("查看足迹", "View footprints")) {

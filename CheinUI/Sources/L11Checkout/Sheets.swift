@@ -1023,7 +1023,7 @@ struct L11DialogOverlay: View {
         case .nonrefundable:
             store.confirmNonrefundable()
         case .pendingPay:
-            store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
+            store.go(CheinLink.to("order-list"))
             dismissDialog()
         case .leaveWaitlist, .giveUpSpot:
             store.waitlist = .left
