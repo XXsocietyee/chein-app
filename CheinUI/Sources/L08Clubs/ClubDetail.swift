@@ -76,6 +76,7 @@ private struct L08ScrollOffset: PreferenceKey {
 }
 
 struct ClubDetailPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.l08Root) private var isRoot
@@ -375,7 +376,7 @@ struct ClubDetailPage: View {
                     CheinBackButton { session.back() }
                         .background(.ultraThinMaterial, in: Circle())
                 }
-                if state == "offline" {
+                if state == "offline", !typeSize.isAccessibilitySize {
                     offlineBanner
                 } else {
                     Spacer(minLength: 0)
@@ -509,9 +510,13 @@ struct ClubDetailPage: View {
                 }
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(club.name.text(lang)))
-                L08Text(copy: club.name, style: .title3, weight: .bold)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if typeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                } else {
+                    L08Text(copy: club.name, style: .title3, weight: .bold)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 L08IconButton(symbol: "square.and.arrow.up", label: CheinCopy(zh: "分享俱乐部", en: "Share club")) {
                     posterStyle = 0
                     sheet = .poster
@@ -526,6 +531,11 @@ struct ClubDetailPage: View {
             }
             .padding(.top, -CheinRadius.sheet)
             .padding(.bottom, CheinRadius.s / 2)
+            if typeSize.isAccessibilitySize {
+                L08Text(copy: club.name, style: .title3, weight: .bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if state == "offline" { offlineBanner }
+            }
             HStack(spacing: CheinRadius.s / 2) {
                 Image(systemName: "person.2")
                     .font(.chein(.subhead))
