@@ -506,6 +506,8 @@ struct FEHero: View {
         GeometryReader { geo in
             let cardW = geo.size.width * 0.62
             let cardH = cardW * 1.18
+            // zz-fe-hero.js measures from the phone top. Leave the back button clear.
+            let cardTop = max(CheinHit.minimum, CheinStation.cardTop - geo.frame(in: .global).minY)
             let lift = max(0, -scrollY)
             let fade = 1 - min(1, lift / (cardH * 0.8))
             let collapse = min(1, lift / max(cardH, 1))
@@ -515,19 +517,24 @@ struct FEHero: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         Group {
-                            Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side + cardH)
+                            // The HTML spacer and chapter margin include both stack gaps.
+                            Color.clear.frame(height: cardTop + cardH + CheinStation.chapterGap - 2 * CheinSpace.cardGap)
                             if let crowd = node.crowd, !done {
-                                Txt(crowd, style: .footnote, weight: .semibold, role: .inverse)
-                                    .padding(.horizontal, CheinSpace.side)
-                                    .padding(.vertical, CheinRadius.xs)
-                                    .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.s))
+                                Text(L20Copy.s(crowd).text(lang))
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(CheinColor.exploreQueue)
+                                    .padding(.horizontal, CheinStation.queueSide)
+                                    .padding(.vertical, CheinStation.queueInset)
+                                    .background(CheinColor.warning.opacity(0.18), in: CheinRadius.continuous(CheinRadius.s))
                                     .modifier(FidERise(index: 0, on: landed))
                             }
-                            Txt("\(node.chapter) · \(node.distance)", en: "\(L20Copy.s(node.chapter).en) · \(node.distance)", style: .footnote, role: .secondary)
-                                .modifier(FidERise(index: 1, on: landed))
-                            Txt(node.name, style: .title1, weight: .bold)
-                                .modifier(FidERise(index: 1, on: landed))
-                            hook.modifier(FidERise(index: 2, on: landed))
+                            VStack(alignment: .leading, spacing: CheinStation.titleGap) {
+                                Txt("\(node.chapter) · \(node.distance)", en: "\(L20Copy.s(node.chapter).en) · \(node.distance)", style: .footnote, weight: .semibold, role: .secondary)
+                                Txt(node.name, style: .title1, weight: .bold)
+                            }
+                            .modifier(FidERise(index: 1, on: landed))
+                            hook.padding(.top, CheinStation.noteTop - CheinSpace.cardGap)
+                                .modifier(FidERise(index: 2, on: landed))
                             Txt("店铺", style: .footnote, weight: .semibold, role: .secondary)
                                 .modifier(FidERise(index: 3, on: landed))
                             shop.modifier(FidERise(index: 3, on: landed))
@@ -560,7 +567,7 @@ struct FEHero: View {
                         queue.modifier(FidERise(index: 7, on: landed))
                         stationPerks.modifier(FidERise(index: 7, on: landed))
                     }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, CheinStation.side)
                     .padding(.top, CheinSpace.cardGap)
                     .padding(.bottom, CheinSpace.sectionTop)
                     .onGeometryChange(for: CGFloat.self) { proxy in
@@ -568,7 +575,7 @@ struct FEHero: View {
                     } action: { scrollY = $0 }
                 }
                 card(width: cardW, height: cardH)
-                    .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side)
+                    .padding(.top, cardTop)
                     .scaleEffect(landed ? max(0.75, 1 - collapse * 0.25) : 0.42)
                     .offset(y: (landed ? 0 : CheinSpace.rowHeight) + (-lift * 0.35) + (floatUp ? -CheinRadius.xs : 0))
                     .opacity(landed ? fade : 0)
@@ -696,13 +703,17 @@ struct FEHero: View {
     }
 
     private var hook: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            Txt("小瘾说", style: .caption, weight: .bold, role: .accent)
-            Txt(node.hook)
+        VStack(alignment: .leading, spacing: CheinStation.noteGap) {
+            Text(L20Copy.s("小瘾说").text(lang))
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(CheinColor.exploreNoteTitle)
+            Txt(node.hook, style: .subhead)
+                .lineSpacing(CheinStation.noteLeading)
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinStation.noteInset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.exploreNote.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private var shop: some View {

@@ -3,7 +3,7 @@ import CheinDesign
 import SwiftUI
 
 // Token stand-ins, called out for the lane:
-// Explore purple, orient orange, monopoly red and roam teal have no tokens — accent, warning, destructive, success.
+// Outside the Explore note, purple, orient orange, monopoly red and roam teal use accent, warning, destructive, success.
 // Stamp red #C8102E uses sealInk. Gold medal uses warning.
 // Gaps of 6–14 use cardGap. Gameplay cards use the 22pt card radius.
 // Seal hold is 0.6s (prototype). CheinDesign has springs, not a duration token.
