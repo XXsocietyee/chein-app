@@ -180,6 +180,8 @@ final class L11Store {
         case "official-detail":
             officialState = state
         case "checkout":
+            // A topic SKU or session isn't an activity ticket. Never quote the default activity for it.
+            guard params["topic"] == nil else { applyCheckout("missing-param"); return }
             applyCheckout(state)
             if state != "free" && state != "sold-out" && state != "waitlist" && state != "offered" && state != "closed" {
                 if let a = params["aid"] {
@@ -472,7 +474,7 @@ final class L11Store {
     }
 
     func beginPay(lang: CheinLang) {
-        guard !payBusy else { return }
+        guard checkoutState != "missing-param", !payBusy else { return }
         if picked.count < need {
             triedParticipants = true
             sheet = .participants
