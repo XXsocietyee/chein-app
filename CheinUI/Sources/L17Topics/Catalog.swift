@@ -44,7 +44,7 @@ public struct L17TopicsScreen: View {
                     L17PushedPage(route: route, path: $path)
                 }
         }
-        .preference(key: CheinInnerNavigation.self, value: !path.isEmpty)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !path.isEmpty) }
     }
 }
 

@@ -463,6 +463,10 @@ struct L17Host<Content: View>: View {
     @State private var snapTick = 0
     @State private var dismissing = false
 
+    private var hasOverlay: Bool {
+        !session.stage.stack.isEmpty || session.presented != nil || !layers.isEmpty || session.dialog != nil
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
@@ -471,10 +475,12 @@ struct L17Host<Content: View>: View {
                     .offset(x: swipe)
                     .accessibilityHidden(!layers.isEmpty || session.dialog != nil)
                     .overlay(alignment: .leading) {
-                        Color.clear
-                            .frame(width: CheinSpace.titleToContent)
-                            .contentShape(Rectangle())
-                            .gesture(edgeSwipe(width: geo.size.width))
+                        if !hasOverlay {
+                            Color.clear
+                                .frame(width: CheinSpace.titleToContent)
+                                .contentShape(Rectangle())
+                                .gesture(edgeSwipe(width: geo.size.width))
+                        }
                     }
                 scrim
                 pile
@@ -492,6 +498,7 @@ struct L17Host<Content: View>: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: session.noticeTick)
         .animation(reduceMotion ? nil : CheinMotion.pop, value: session.dialog?.confirmID)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: hasOverlay) }
         .environment(\.l17Session, $session)
         .onChange(of: session.presented?.id) { _, _ in syncLayers() }
         .cheinHaptic(.light, trigger: dismissTick)
@@ -603,18 +610,18 @@ struct L17Host<Content: View>: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs)
             .onChanged { value in
-                guard layers.isEmpty, session.dialog == nil else { return }
+                guard !hasOverlay else { return }
                 swipe = max(0, value.translation.width)
             }
             .onEnded { _ in
-                let go = swipe > width / 2
+                let go = !hasOverlay && swipe > width / 2
                 if go { dismissTick += 1 } else { snapTick += 1 }
                 let motion = reduceMotion ? nil : (go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel)
                 withAnimation(motion, completionCriteria: .logicallyComplete) {
                     swipe = go ? width : 0
                 } completion: {
                     if go {
-                        dismiss()
+                        if !hasOverlay { dismiss() }
                         swipe = 0
                     }
                 }
