@@ -62,7 +62,10 @@ public struct L18PublishScreen: View {
     public var pageID: String
     public var state: String
 
-    public init(pageID: String, state: String) {
+    private let params: [String: String]
+
+    public init(pageID: String, state: String, params: [String: String] = [:]) {
+        self.params = params
         self.pageID = pageID
         self.state = state
     }
@@ -76,7 +79,7 @@ public struct L18PublishScreen: View {
         case "publish-activity":
             PublishActivityScreen(state: state)
         case "publish-topic":
-            TopicEditorScreen(mode: .publish, state: state)
+            TopicEditorScreen(mode: .publish, state: state, initialName: params["name"] ?? "", initialColor: params["color"] ?? "")
         case "project-edit":
             TopicEditorScreen(mode: .edit, state: state)
         case "publish-map":

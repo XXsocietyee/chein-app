@@ -70,7 +70,7 @@ struct TopicEditorScreen: View {
     /// zz-opt.js `DT` (tto-date): picked day/time and the visible month.
     @State private var wheel = WheelDate()
 
-    init(mode: TopicEditorMode, state: String) {
+    init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "") {
         self.mode = mode
         self.state = state
         _live = State(initialValue: state)
@@ -79,7 +79,13 @@ struct TopicEditorScreen: View {
         } else if state == "step2" {
             _form = State(initialValue: Draft.step2())
         } else {
-            _form = State(initialValue: Draft())
+            let name = initialName.trimmingCharacters(in: .whitespacesAndNewlines)
+            var draft = Draft()
+            if mode == .publish, state == "normal", !name.isEmpty {
+                draft.name = String(name.prefix(16))
+                draft.color = initialColor
+            }
+            _form = State(initialValue: draft)
         }
         _soldLocked = State(initialValue: mode == .edit && state == "published")
     }
@@ -286,7 +292,7 @@ struct TopicEditorScreen: View {
         .accessibilityIdentifier(opened ?? (mode == .edit ? "project-edit" : "publish-topic"))
         .l18Push($pushed)
         .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
-            ? L18MapDraft(chapters: $form.chapters, title: chTitle, copy: show) : nil)
+            ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
     }
 
     /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.
@@ -1078,7 +1084,7 @@ struct TopicEditorScreen: View {
                         buzz.play(.selection)
                     }
                     barTab("map", label: c("地图模式（全屏）", "Map mode (full screen)"), on: false) {
-                        openPage("publish-map", params: ["mode": mode == .edit ? "edit" : "pub"])
+                        lockOr { openPage("publish-map", params: ["mode": mode == .edit ? "edit" : "pub"]) }
                     }
                 }
                 Spacer(minLength: CheinRadius.xs)
@@ -4328,6 +4334,7 @@ struct TopicEditorScreen: View {
 extension TopicEditorScreen {
     struct Draft: Equatable {
         var name = ""
+        var color = ""
         var desc = ""
         var plot = ""
         var cats: [String] = []
@@ -4351,6 +4358,7 @@ extension TopicEditorScreen {
         var hours = 0
         var nextStop = 0
         var chapters: [Chapter] = []
+        var mapSelection = 0
         var tickets: [Ticket] = []
         var startDate = ""
         var endDate = ""
