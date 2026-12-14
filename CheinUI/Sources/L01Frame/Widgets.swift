@@ -476,7 +476,7 @@ struct WidgetsGalleryPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             L01Scroll {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: typeSize.isAccessibilitySize ? [] : [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     L01Text(title)
                         .font(.chein(.largeTitle, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -596,15 +596,17 @@ struct WidgetsGalleryPage: View {
     /// `.wg-ctl`: sticky glass control strip under the title.
     private var controls: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                L01Text(CheinCopy(zh: "天色", en: "Sky"))
-                Spacer(minLength: CheinRadius.xs)
-                L01Text(CheinCopy(zh: "跟随日出日落自动切换", en: "Follows sunrise and sunset"))
-                    .multilineTextAlignment(.trailing)
+            if !compactTitle || !typeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                    L01Text(CheinCopy(zh: "天色", en: "Sky"))
+                    Spacer(minLength: CheinRadius.xs)
+                    L01Text(CheinCopy(zh: "跟随日出日落自动切换", en: "Follows sunrise and sunset"))
+                        .multilineTextAlignment(.trailing)
+                }
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
+                .padding(.horizontal, CheinRadius.xs / 2)
             }
-            .font(.chein(.caption, weight: .semibold))
-            .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
-            .padding(.horizontal, CheinRadius.xs / 2)
             galleryPicker(
                 titles: [
                     CheinCopy(zh: "黎明", en: "Dawn"),
@@ -614,10 +616,12 @@ struct WidgetsGalleryPage: View {
                 ],
                 index: skyIndex
             )
-            L01Text(CheinCopy(zh: "外观 · iOS 26", en: "Appearance · iOS 26"))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
-                .padding(.horizontal, CheinRadius.xs / 2)
+            if !compactTitle || !typeSize.isAccessibilitySize {
+                L01Text(CheinCopy(zh: "外观 · iOS 26", en: "Appearance · iOS 26"))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
+                    .padding(.horizontal, CheinRadius.xs / 2)
+            }
             galleryPicker(
                 titles: [
                     CheinCopy(zh: "默认", en: "Default"),
