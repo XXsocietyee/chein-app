@@ -348,7 +348,7 @@ struct L13TicketWalletView: View {
             let screenH = geo.size.height
             let k = max(1, geo.size.width / L13PresentMetrics.designWidth)
             let deckH = min(L13PresentMetrics.deckHeight * k, max(CheinSpace.rowHeight * 4, screenH - 260 * k - CheinSpace.cta - 40))
-            ZStack(alignment: .topLeading) {
+            let wallet = ZStack(alignment: .topLeading) {
                 if showsDeck {
                     atmosphere
                 }
@@ -377,6 +377,18 @@ struct L13TicketWalletView: View {
                     .zIndex(7)
             }
             .frame(width: geo.size.width, height: screenH, alignment: .topLeading)
+            if live == "normal" {
+                ScrollView {
+                    VStack(spacing: CheinRadius.s) {
+                        wallet
+                        pills
+                            .padding(.bottom, CheinHit.minimum)
+                    }
+                }
+                .background(CheinColor.ground)
+            } else {
+                wallet
+            }
         }
         .ignoresSafeArea(.container, edges: [.top, .bottom])
         .modifier(L13Chrome(title: L13Copy.tickets, showsHeading: false, clear: true, trailing: nil))
@@ -1198,7 +1210,10 @@ struct L13TicketDetailView: View {
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { covers.append(L13Cover(body: .ticketMenu)) } label: {
+                Button {
+                    let refundOrderID = live == "normal" ? ticket.orderID : nil
+                    covers.append(L13Cover(body: .ticketMenu(refundOrderID: refundOrderID)))
+                } label: {
                     Image(systemName: "ellipsis")
                         .font(.chein(.body, weight: .semibold))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -1578,7 +1593,7 @@ struct L13Cover: Identifiable {
 
     enum Body {
         case walletMenu
-        case ticketMenu
+        case ticketMenu(refundOrderID: String?)
         case couponMenu
         case seats
         case invite
@@ -1753,14 +1768,20 @@ struct L13CoverHost: View {
                 item(L13Copy.invoices) { session.go(CheinLink.to("invoice-list")) },
                 item(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
             ])
-        case .ticketMenu:
+        case .ticketMenu(let refundOrderID):
             rows([
                 item(L13Copy.viewOrder) {
                     let ticket = L13Fixtures.ticket(session.ticketID)
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("order-detail"))
                 },
-                item(L13Copy.requestTicketRefund, closes: false) { stack.append(L13Cover(body: .refund)) },
+                item(L13Copy.requestTicketRefund, closes: refundOrderID != nil) {
+                    if let refundOrderID {
+                        session.go(CheinLink.to("refund"), params: ["id": refundOrderID])
+                    } else {
+                        stack.append(L13Cover(body: .refund))
+                    }
+                },
                 item(L13Copy.contact, closes: false) { stack.append(L13Cover(body: .service)) }
             ])
         case .couponMenu:
