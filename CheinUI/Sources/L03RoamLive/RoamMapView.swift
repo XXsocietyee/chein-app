@@ -82,7 +82,6 @@ struct RoamMapPage: View {
                         L03Banner(text: L03Text.turnOnBlocks.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
                             confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
                                 mode = "normal"
-                                chrome.say(L03Text.locationOn, lang)
                             }
                         }
                     }
