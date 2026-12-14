@@ -51,6 +51,7 @@ public struct L06MessagesScreen: View {
         }
         .environmentObject(session)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.stack.count > 1) }
         .onAppear { session.lang = lang }
         .onChange(of: lang) { _, new in session.lang = new }
     }

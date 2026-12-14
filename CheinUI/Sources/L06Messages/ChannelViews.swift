@@ -267,18 +267,19 @@ private struct L06EdgeBack: ViewModifier {
         GeometryReader { geo in
             content
                 .offset(x: max(0, offset))
+                .preference(key: CheinInnerNavigation.self, value: true)
                 .onAppear { width = geo.size.width }
                 .onChange(of: geo.size.width) { _, value in width = value }
                 .simultaneousGesture(
                 DragGesture(minimumDistance: CheinRadius.s, coordinateSpace: .local)
                     .onChanged { value in
-                        guard value.startLocation.x < CheinSpace.side * 2, abs(value.translation.width) > abs(value.translation.height) else { return }
+                        guard session.stack.count == 1, value.startLocation.x < CheinSpace.side * 2, abs(value.translation.width) > abs(value.translation.height) else { return }
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) { offset = max(0, value.translation.width) }
                     }
                     .onEnded { value in
-                        guard value.startLocation.x < CheinSpace.side * 2 else { return }
+                        guard session.stack.count == 1, value.startLocation.x < CheinSpace.side * 2 else { return }
                         let travel = max(width, 1)
                         let go = value.predictedEndTranslation.width > travel * 0.5 || value.translation.width > travel * 0.5
                         if go {
