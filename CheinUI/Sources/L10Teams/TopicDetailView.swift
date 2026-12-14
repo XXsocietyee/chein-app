@@ -759,6 +759,7 @@ struct TopicDetailView: View {
                         }
                         .padding(CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(L10Press())
                 }
