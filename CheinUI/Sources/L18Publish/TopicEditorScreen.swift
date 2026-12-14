@@ -84,6 +84,7 @@ struct TopicEditorScreen: View {
             if mode == .publish, state == "normal", !name.isEmpty {
                 draft.name = String(name.prefix(16))
                 draft.color = initialColor
+                _toast = State(initialValue: CheinCopy(zh: "已创建「\(draft.name)」", en: "Created “\(draft.name)”"))
             }
             _form = State(initialValue: draft)
         }
