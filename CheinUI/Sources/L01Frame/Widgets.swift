@@ -2030,9 +2030,11 @@ private struct L01WidgetPing: View {
 
 struct WidgetEditSheet: View {
     @EnvironmentObject private var session: L01Session
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.l01Dismiss) private var l01Dismiss
     @Environment(\.cheinLang) private var lang
     @State private var picks: [Int] = [0, 0]
+    @State private var optionTaps = 0
 
     private var spec: (title: CheinCopy, family: CheinCopy, rows: [(CheinCopy, [CheinCopy])]) {
         switch session.widgetEditKey {
@@ -2098,7 +2100,11 @@ struct WidgetEditSheet: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .padding(.horizontal, CheinRadius.xs / 2)
-                    L01ImpactSegmented(titles: spec.rows[row].1, index: pickBinding(row))
+                    if dynamicTypeSize.isAccessibilitySize {
+                        accessibleOptions(spec.rows[row].1, selection: pickBinding(row))
+                    } else {
+                        L01ImpactSegmented(titles: spec.rows[row].1, index: pickBinding(row))
+                    }
                 }
                 .padding(.bottom, CheinRadius.s + 2)
             }
@@ -2108,8 +2114,34 @@ struct WidgetEditSheet: View {
             }
         }
         .padding(.top, CheinRadius.xs)
+        .cheinHaptic(.selection, trigger: optionTaps)
         .onAppear {
             picks = (session.widgetEditKey == "city" || session.widgetEditKey.isEmpty) ? [1, 0] : [0, 0]
+        }
+    }
+
+    private func accessibleOptions(_ titles: [CheinCopy], selection: Binding<Int>) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            ForEach(titles.indices, id: \.self) { i in
+                let selected = selection.wrappedValue == i
+                Button {
+                    guard !selected else { return }
+                    optionTaps += 1
+                    selection.wrappedValue = i
+                } label: {
+                    L01Text(titles[i])
+                        .font(.chein(.footnote, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(selected ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, CheinRadius.xs)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .background(selected ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01ImpactFadePress())
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
     }
 
