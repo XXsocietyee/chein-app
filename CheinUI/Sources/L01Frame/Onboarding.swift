@@ -137,28 +137,8 @@ fileprivate enum L01OnbFog {
         return out
     }()
 
-    static func draw(_ ctx: inout GraphicsContext, size: CGSize, now: Date, reveals: [L01OnbReveal], drift: Bool) {
-        let rect = CGRect(origin: .zero, size: size)
-        let t = drift ? now.timeIntervalSinceReferenceDate : 0
-        // mist: dark veil + drifting soft blue-grey banks
-        ctx.fill(Path(rect), with: .color(CheinColor.ground.opacity(0.5)))
-        ctx.drawLayer { layer in
-            layer.addFilter(.blur(radius: max(18, size.width * 0.07)))
-            for i in 0..<10 {
-                let fi = Double(i)
-                let bx = jitter(i * 3) * 1.3 - 0.15 + CGFloat(sin(t * 0.06 + fi)) * 0.08
-                let by = jitter(i * 3 + 1) * 1.1 - 0.05 + CGFloat(cos(t * 0.05 + fi * 1.7)) * 0.04
-                let w = size.width * (0.55 + 0.5 * jitter(i * 3 + 2))
-                let h = w * 0.72
-                let shade = 0.2 + 0.16 * Double(jitter(i * 5 + 4))
-                layer.fill(
-                    Path(ellipseIn: CGRect(x: bx * size.width - w / 2, y: by * size.height - h / 2, width: w, height: h)),
-                    with: .color(CheinColor.textPrimary.opacity(shade))
-                )
-            }
-        }
-        ctx.fill(Path(rect), with: .color(CheinColor.textSecondary.opacity(0.42)))
-        ctx.fill(Path(rect), with: .color(CheinColor.accent.opacity(0.06)))
+    static func draw(_ ctx: inout GraphicsContext, size: CGSize, now: Date, start: Date, reveals: [L01OnbReveal], drift: Bool) {
+        CheinMist.draw(&ctx, size: size, elapsed: drift ? now.timeIntervalSince(start) : 0)
         // zz-mist.js "glowing edges": the mask, blurred 10 px, drawn source-atop at 55 % — the mist darkens into a
         // soft rim around every hole before the hole is cut.
         if !reveals.isEmpty {
@@ -244,13 +224,14 @@ fileprivate struct L01OnbMap: View {
 }
 
 fileprivate struct L01OnbMist: View {
+    @State private var start = Date()
     let reveals: [L01OnbReveal]
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
             Canvas { ctx, size in
-                L01OnbFog.draw(&ctx, size: size, now: timeline.date, reveals: reveals, drift: !reduce)
+                L01OnbFog.draw(&ctx, size: size, now: timeline.date, start: start, reveals: reveals, drift: !reduce)
             }
         }
         .allowsHitTesting(false)
@@ -801,6 +782,8 @@ struct OnbLocationPage: View {
         VStack(alignment: .leading, spacing: 0) {
             L01Text(title)
                 .font(.chein(.largeTitle, weight: .heavy))
+                .tracking(lang == .en ? 0.5 : 0)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 10)
