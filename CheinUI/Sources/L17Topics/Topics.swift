@@ -124,14 +124,19 @@ fileprivate enum L17TdDetailData {
         L17TdMerchant(id: "m2", name: L17Copy("老码头咖啡", "Old Dock Coffee"), perk: L17Copy("出示通行证拿铁减 8 元", "Show the pass, ¥8 off a latte"), desc: L17Copy("外滩边上的烘焙工坊", "A bakery by the Bund"), place: L17Copy("外滩信号塔", "Bund Signal Tower"), gift: L17Copy("咖啡券", "Coffee voucher"), symbol: "cup.and.saucer"),
         L17TdMerchant(id: "m3", name: L17Copy("大世界茶室", "Great World teahouse"), perk: L17Copy("免费续一壶茶", "A free refill of tea"), desc: L17Copy("钟声曾经传到的地方", "Where the bell once reached"), place: L17Copy("大世界", "The Great World"), gift: nil, symbol: "cup.and.heat.waves")
     ]
-    static let departNotes: [CheinCopy] = [
-        L17Copy("标准单人票 ¥39", "Standard solo ticket ¥39"),
-        L17Copy("双人同玩票 ¥69 · 2 人同玩一张票", "Pair ticket ¥69 · two people, one ticket"),
-        L17Copy("含 线索卡、到店礼、通关勋章", "Includes clue cards, shop gifts, and a finish badge"),
-        L17Copy("中途可暂停，下次接着玩", "You can pause and pick up next time"),
-        L17Copy("通关得勋章「老建筑年份线索 · 通关」", "Finish to earn the badge “Old Building Date Hunt · clear”"),
-        L17Copy("全程步行约 3.2 公里，请穿舒适的鞋", "About 3.2 km on foot. Wear comfortable shoes")
-    ]
+    static func departNotes(for topic: L17Topic) -> [CheinCopy] {
+        let cart = L17Cart(topicID: topic.id)
+        let prices = topic.price == 0 ? [L17Copy("请在场次页查看票种", "See session options for tickets")] : [
+            L17Copy("标准单人票 ¥\(cart.unit)", "Standard solo ticket ¥\(cart.unit)"),
+            L17Copy("双人同玩票 ¥\(cart.price(for: 1)) · 2 人同玩一张票", "Pair ticket ¥\(cart.price(for: 1)) · two people, one ticket")
+        ]
+        return prices + [
+            L17Copy("含 线索卡、到店礼、通关勋章", "Includes clue cards, shop gifts, and a finish badge"),
+            L17Copy("中途可暂停，下次接着玩", "You can pause and pick up next time"),
+            L17Copy("通关得勋章「\(topic.title.zh) · 通关」", "Finish to earn the badge “\(topic.title.en) · clear”"),
+            L17Copy("全程步行约 3.2 公里，请穿舒适的鞋", "About 3.2 km on foot. Wear comfortable shoes")
+        ]
+    }
     static let gallery: [String] = L17Pic.gallery
     static let walks: [String: CheinCopy] = [
         "n2": L17Copy("直线约 450 米", "About 450 m in a straight line"),
@@ -921,7 +926,7 @@ struct L17TopicDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 L17Text(L17Copy("出发前", "Before you go"), style: .footnote, weight: .semibold)
                     .padding(.bottom, L17Metric.tight)
-                ForEach(L17TdDetailData.departNotes, id: \.zh) { note in
+                ForEach(L17TdDetailData.departNotes(for: topic), id: \.zh) { note in
                     HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
                         Circle().fill(CheinColor.textTertiary).frame(width: 5, height: 5)
                             .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
