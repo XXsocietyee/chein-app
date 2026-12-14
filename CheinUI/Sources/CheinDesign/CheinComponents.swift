@@ -111,6 +111,7 @@ public struct CheinGlassClose: View {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .bold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
@@ -190,13 +191,15 @@ public struct CheinFormConfirm: View {
     @Environment(\.cheinLang) private var lang
     private let isComplete: Bool
     private let missing: String
+    private let actionLabel: String?
     private let action: () -> Void
     @State private var note: String?
     @State private var taps = 0
 
-    public init(isComplete: Bool, missing: String, action: @escaping () -> Void) {
+    public init(isComplete: Bool, missing: String, actionLabel: String? = nil, action: @escaping () -> Void) {
         self.isComplete = isComplete
         self.missing = missing
+        self.actionLabel = actionLabel
         self.action = action
     }
 
@@ -214,13 +217,14 @@ public struct CheinFormConfirm: View {
                 Image(systemName: "checkmark")
                     .font(.system(size: 17, weight: .bold))
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.white)
             .background(CheinColor.accent, in: Circle())
             .opacity(isComplete ? 1 : 0.35)
             .cheinHaptic(isComplete ? .success : .warning, trigger: taps)
-            .accessibilityLabel(Text(CheinCopy(zh: "确认", en: "Confirm").text(lang)))
+            .accessibilityLabel(Text(actionLabel ?? CheinCopy(zh: "确认", en: "Confirm").text(lang)))
 
             if let note {
                 Text(note)
