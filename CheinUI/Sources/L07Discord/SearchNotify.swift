@@ -56,7 +56,7 @@ struct DiscordSearchPage: View {
             if state == "loading" {
                 DiscordSearchField(
                     prompt: CheinCopy(zh: "在 \(DiscordData.server.zh) 中搜索", en: "Search \(DiscordData.server.en)"),
-                    text: session.binding(\.searchQuery)
+                    text: .constant("")
                 )
                 .padding(.top, CheinRadius.s)
                 searchSkeleton
@@ -84,6 +84,7 @@ struct DiscordSearchPage: View {
             guard initializedState != state else { return }
             initializedState = state
             session.searchTab = 0
+            guard state != "loading" else { return }
             session.searchQuery = state == "no-results" ? CheinCopy(zh: "火星", en: "Mars").text(lang) : ""
         }
         .toolbar {
