@@ -197,6 +197,7 @@ struct L06SheetSurface<Content: View>: View {
     @State private var shown = false
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    @State private var contentHeight: CGFloat?
     @State private var panel: CGFloat = 1
     @State private var glassOn = false
     @State private var closing = false
@@ -230,20 +231,28 @@ struct L06SheetSurface<Content: View>: View {
                     ScrollView {
                         content()
                             .padding(CheinSpace.side)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: contentHeight)
                 }
-                .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.92, alignment: .top)
+                .frame(maxWidth: .infinity)
                 .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
                 .background {
                     GeometryReader { proxy in
                         Color.clear.preference(key: L06PanelHeight.self, value: proxy.size.height)
                     }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityHidden(covered)
+                .accessibilityAction(.escape) { close(travel) }
                 .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
                 .offset(y: covered ? CheinRadius.xs : (shown ? max(0, drag) : travel))
                 .animation(dragging ? nil : CheinMotion.sheet, value: shown)
                 .animation(dragging ? nil : CheinMotion.sheet, value: drag)
                 .animation(CheinMotion.sheet, value: covered)
+                .frame(maxHeight: geo.size.height * 0.92, alignment: .bottom)
             }
             .onPreferenceChange(L06PanelHeight.self) { panel = $0 }
         }
