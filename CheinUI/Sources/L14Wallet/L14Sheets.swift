@@ -624,6 +624,7 @@ struct L14Host: View {
     @State private var backDrag: CGFloat = 0
     @State private var screenWidth: CGFloat = 1
     @State private var peek: L14Session?
+    @State private var innerNavigation = false
 
     var body: some View {
         ZStack {
@@ -638,6 +639,7 @@ struct L14Host: View {
             }
             // Keep the route's transition z-index local so it never covers a sheet or alert.
             ZStack { screen }
+                .onPreferenceChange(CheinInnerNavigation.self) { innerNavigation = $0 }
                 .accessibilityHidden(session.sheet != nil || session.dialog != nil || session.showContact)
             L14SheetStack(session: session)
                 .accessibilityHidden(session.dialog != nil || session.showContact)
@@ -669,7 +671,7 @@ struct L14Host: View {
             }
         }
         .cheinWithdrawalContact(isPresented: $session.showContact)
-        .preference(key: CheinInnerNavigation.self, value: session.routes.count > 1)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.routes.count > 1) }
         .onDisappear { session.newTitleDraft = nil }
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
@@ -751,7 +753,7 @@ struct L14Host: View {
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
-                            session.back(animation: nil)
+                            if canSwipe { session.back(animation: nil) }
                             backDrag = 0
                             peek = nil
                         }
@@ -765,6 +767,7 @@ struct L14Host: View {
 
     private var canSwipe: Bool {
         session.routes.count > 1 && session.sheet == nil && session.dialog == nil && session.sheetBehind.isEmpty
+            && !session.showContact && !innerNavigation
     }
 
     private var nav: some View {
