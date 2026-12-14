@@ -504,8 +504,10 @@ final class L11Store {
     }
 
     func stopPaymentPreview() {
-        paymentTask?.cancel()
+        guard let task = paymentTask else { return }
+        task.cancel()
         paymentTask = nil
+        if sheet == .result { sheet = nil }
     }
 
     func confirmPayment() {
@@ -518,9 +520,11 @@ final class L11Store {
         sheet = .result
         paymentTask = Task { @MainActor in
             try await Task.sleep(for: .milliseconds(free ? 1000 : 1400))
+            try Task.checkCancellation()
             payPhase = .ok
             pulse(.success)
             try await Task.sleep(for: .milliseconds(free ? 1100 : 1200))
+            try Task.checkCancellation()
             goSuccess()
         }
     }
@@ -531,9 +535,11 @@ final class L11Store {
         sheet = .result
         paymentTask = Task { @MainActor in
             try await Task.sleep(for: .milliseconds(1100))
+            try Task.checkCancellation()
             payPhase = .fail
             pulse(.error)
             try await Task.sleep(for: .milliseconds(1600))
+            try Task.checkCancellation()
             sheet = nil
             checkoutState = "submit-failed"
         }
@@ -545,9 +551,11 @@ final class L11Store {
         sheet = .result
         paymentTask = Task { @MainActor in
             try await Task.sleep(for: .milliseconds(1300))
+            try Task.checkCancellation()
             sheet = nil
             paymentTask = Task { @MainActor in
                 try await Task.sleep(for: .milliseconds(320))
+                try Task.checkCancellation()
                 paymentTask = nil
                 dialog = .pendingPay
                 pulse(.warning)
@@ -576,6 +584,7 @@ final class L11Store {
         paymentTask = Task { @MainActor in
             // The prototype closes the result sheet first, then pushes 260 ms later.
             try await Task.sleep(for: .milliseconds(260))
+            try Task.checkCancellation()
             paymentTask = nil
             path.append(next)
             pulse(.success)
