@@ -313,7 +313,6 @@ struct AccountPressStyle: ButtonStyle {
 }
 
 final class AccountHub: ObservableObject {
-    let objectWillChange = ObservableObjectPublisher()
     @Published var lang: CheinLang
     @Published var stack: [L15Route] = []
     @Published var toast: String?
