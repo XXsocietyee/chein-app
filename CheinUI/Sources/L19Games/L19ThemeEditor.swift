@@ -410,18 +410,18 @@ struct L19Confirm: View {
     var body: some View {
         ZStack {
             CheinColor.ground.opacity(0.55).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: title.text(lang), style: .title3, weight: .bold)
-                L19Text(text: message.text(lang), style: .body, color: CheinColor.textSecondary)
-                HStack(spacing: CheinSpace.side) {
-                    CheinButton(cancel.text(lang), kind: .secondary) { onCancel() }
-                    CheinButton(confirm.text(lang), haptic: .warning) { onConfirm() }
-                }
+            VStack(spacing: CheinSpace.side - 6) {
+                L19Text(text: title.text(lang), style: .title3, weight: .bold, align: .center)
+                L19Text(text: message.text(lang), style: .subhead, color: CheinColor.textSecondary, align: .center)
+                    .padding(.horizontal, CheinSpace.side / 4)
+                    .padding(.bottom, CheinSpace.side - 4)
+                CheinButton(confirm.text(lang), haptic: .warning) { onConfirm() }
+                CheinButton(cancel.text(lang), kind: .secondary) { onCancel() }
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-            .padding(CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
+            .padding([.horizontal, .bottom], CheinSpace.side + 6)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(.horizontal, CheinSpace.side + 2)
         }
     }
 }
