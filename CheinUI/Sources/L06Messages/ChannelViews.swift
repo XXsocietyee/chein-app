@@ -67,6 +67,7 @@ private struct L06HeightKey: PreferenceKey {
 struct L06DragSheet<Content: View>: View {
     @Binding var isPresented: Bool
     var recessed = false
+    var fitsContent = false
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
@@ -76,7 +77,8 @@ struct L06DragSheet<Content: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            let limit = max(panel, 1)
+            let cap = max(geo.size.height * 0.92, 1)
+            let limit = fitsContent && panel > 1 ? min(panel, cap) : cap
             ZStack(alignment: .bottom) {
                 if isPresented || visible {
                     CheinColor.ground
@@ -91,10 +93,27 @@ struct L06DragSheet<Content: View>: View {
                             .frame(maxWidth: .infinity)
                             .l06HeaderDrag()
                             .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Resize").text(lang)))
-                        content()
+                        if fitsContent {
+                            ViewThatFits(in: .vertical) {
+                                content().fixedSize(horizontal: false, vertical: true)
+                                ScrollView { content() }
+                            }
+                        } else {
+                            content()
+                        }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.92, alignment: .top)
+                    .frame(maxWidth: .infinity, maxHeight: fitsContent ? nil : cap, alignment: .top)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+                    .background {
+                        if fitsContent {
+                            GeometryReader { bounds in
+                                Color.clear.preference(key: L06HeightKey.self, value: bounds.size.height)
+                            }
+                        }
+                    }
+                    .onPreferenceChange(L06HeightKey.self) { panel = $0 }
+                    .padding(.horizontal, fitsContent ? CheinRadius.xs : 0)
+                    .padding(.top, fitsContent ? max(geo.size.height - cap, 0) : 0)
                     .scaleEffect(recessed ? 0.92 : 1)
                     .offset(y: (visible ? 0 : limit) + max(0, dragY) + (recessed ? CheinRadius.xs : 0))
                     .environment(\.l06SheetDrag, L06SheetDrag(move: { y in
@@ -110,7 +129,6 @@ struct L06DragSheet<Content: View>: View {
             .animation(CheinMotion.sheet, value: recessed)
             .animation(CheinMotion.sheet, value: dragY)
             .animation(CheinMotion.glass, value: visible)
-            .onAppear { panel = geo.size.height * 0.92 }
         }
         .allowsHitTesting(isPresented || visible)
         .onAppear { if isPresented { visible = true } }

@@ -46,10 +46,11 @@ enum L06People {
         }
     }
 
-    /// Prototype person colors are hex. CheinDesign has no avatar palette, so each id maps to the nearest token.
+    /// CH.people.you uses its own rose (#C2185B), distinct from the red channel icon.
     static func color(_ id: String) -> Color {
         switch id {
-        case "you", "c3": CheinColor.sealInk
+        case "you": Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
+        case "c3": CheinColor.sealInk
         case "lin", "c1": CheinColor.success
         case "bei", "c2", "mo": CheinColor.accent
         case "host": CheinColor.warning

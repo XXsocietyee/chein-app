@@ -698,7 +698,7 @@ struct ChannelCreateView: View {
         }
         .l06EdgeBack()
         .overlay {
-            L06DragSheet(isPresented: $showClubs) { clubSheet }
+            L06DragSheet(isPresented: $showClubs, fitsContent: true) { clubSheet }
             L06DragSheet(isPresented: $showShare) { L06ShareSurface { showShare = false } }
         }
     }
@@ -1022,12 +1022,10 @@ struct ChannelCreateView: View {
         VStack(spacing: CheinRadius.s) {
             L06ChannelSheetHeader(title: CheinCopy(zh: "关联俱乐部", en: "Linked club"), close: { showClubs = false })
                 .padding(.horizontal, CheinSpace.side)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(clubChoices) { club in clubRow(club) }
-                }
-                .padding(.bottom, CheinSpace.side)
+            VStack(spacing: 0) {
+                ForEach(clubChoices) { club in clubRow(club) }
             }
+            .padding(.bottom, CheinSpace.side)
         }
     }
 
@@ -1196,7 +1194,11 @@ struct ChannelInfoView: View {
         .onAppear(perform: load)
         .l06EdgeBack()
         .overlay {
-            L06DragSheet(isPresented: sheetPresented, recessed: showShare || prompt != nil) {
+            L06DragSheet(
+                isPresented: sheetPresented,
+                recessed: showShare || prompt != nil,
+                fitsContent: (sheet ?? lastSheet) == .notice && !owner
+            ) {
                 sheetBody(sheet ?? lastSheet)
             }
             L06DragSheet(isPresented: $showShare, recessed: prompt != nil) {
@@ -1572,7 +1574,6 @@ struct ChannelInfoView: View {
                 closeSheet()
             }
             .padding(.top, CheinRadius.xs / 2)
-            Spacer(minLength: 0)
         }
         .padding([.horizontal, .bottom], CheinSpace.side)
     }
