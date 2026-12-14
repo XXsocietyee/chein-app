@@ -5,6 +5,7 @@ import CheinAssets
 struct CityStampPage: View {
     let state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var note = ""
@@ -404,7 +405,7 @@ struct CityStampPage: View {
                 VStack(spacing: -CheinSpace.side - CheinRadius.xs) {
                     printer
                     paperTicket
-                        .offset(y: paperOut ? 0 : -L04Metric.photoHeight)
+                        .offset(y: reduceMotion || paperOut ? 0 : -L04Metric.photoHeight)
                 }
                 Text((revealed ? L04Copy.takeHint : L04Copy.scratchLine).text(lang))
                     .font(.chein(.caption))
@@ -427,7 +428,7 @@ struct CityStampPage: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(150))
                 // The slip feeds out of the printer over ~1.6 s, as in the prototype.
-                withAnimation(CheinMotion.sheet.speed(0.22)) { paperOut = true }
+                withAnimation(reduceMotion ? nil : CheinMotion.sheet.speed(0.22)) { paperOut = true }
                 try? await Task.sleep(for: .milliseconds(1550))
                 scratchReady = true
             }
@@ -660,6 +661,7 @@ private struct DashLine: View {
 
 private struct ScratchCard: View {
     @Binding var revealed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let prompt: String
     let label: String
     let poem: String
@@ -682,11 +684,22 @@ private struct ScratchCard: View {
                     .transition(.opacity)
             }
         }
-        .animation(CheinMotion.glass, value: revealed)
+        .animation(reduceMotion ? nil : CheinMotion.glass, value: revealed)
         .background(ink.opacity(0.06), in: CheinRadius.continuous(CheinRadius.xs))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(revealed ? poem : label))
-        .accessibilityAction(named: Text(prompt)) { if armed { revealed = true } }
+        .accessibilityRepresentation {
+            if revealed {
+                Text(poem)
+            } else {
+                Button(action: reveal) { Text(label) }
+                    .disabled(!armed)
+                    .accessibilityAction(named: Text(prompt), reveal)
+            }
+        }
+    }
+
+    private func reveal() {
+        guard armed, !revealed else { return }
+        revealed = true
     }
 
     private var cover: some View {
@@ -714,7 +727,7 @@ private struct ScratchCard: View {
             }
             .contentShape(Rectangle())
             .gesture(scratch(in: geo.size))
-            .onTapGesture(count: 2) { if armed { revealed = true } }
+            .onTapGesture(count: 2, perform: reveal)
         }
         .frame(minHeight: CheinSpace.fieldHeight)
         .clipShape(CheinRadius.continuous(CheinRadius.xs))
