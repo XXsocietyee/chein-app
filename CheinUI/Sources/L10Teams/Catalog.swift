@@ -82,6 +82,7 @@ public struct L10TeamsRoot: View {
             }
         ))
         .environmentObject(session)
+        .preference(key: CheinInnerNavigation.self, value: !path.isEmpty || pageID == "club-topic-detail" || pageID == "club-topic-story")
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .overlay(alignment: .bottom) {
             if let toast = session.toast {
