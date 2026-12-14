@@ -750,7 +750,11 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     var clear: Bool = false
     private let content: Content
     private let bottom: Bottom
-    @State private var collapsed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var scrollY: CGFloat = 0
+    @State private var titleSize: CGSize = .zero
+    // proto.js bindLargeTitle covers 56 pt before handing off to the navigation title.
+    private var titleTravel: CGFloat { CheinSpace.cta + CheinRadius.xs / 2 }
     @State private var heroPast = false
 
     init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder bottom: () -> Bottom) {
@@ -820,9 +824,30 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
+    private func heading(_ title: String) -> some View {
+        Text(L20Copy.s(title).text(lang))
+            .font(.chein(.largeTitle, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     @ViewBuilder private var plainBody: some View {
+        let progress = min(1, max(0, -scrollY / titleTravel))
+        let compact = progress >= 0.92
         VStack(spacing: 0) {
-            PlayNav(title: navTitle ?? largeTitle, trailing: trailing, showTitle: largeTitle == nil || collapsed)
+            PlayNav(title: largeTitle == nil ? navTitle : nil, trailing: trailing)
+                .overlay {
+                    if let largeTitle, compact {
+                        Text(L20Copy.s(navTitle ?? largeTitle).text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
+                            .accessibilityAddTraits(.isHeader)
+                            .allowsHitTesting(false)
+                    }
+                }
             ScrollView {
                 VStack(alignment: .leading, spacing: largeTitle == nil ? CheinSpace.cardGap : 0) {
                     GeometryReader { proxy in
@@ -832,11 +857,13 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                         )
                     }
                     .frame(height: 0)
-                    if let largeTitle, !collapsed {
-                        Text(L20Copy.s(largeTitle).text(lang))
-                            .font(.chein(.largeTitle, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+                    if let largeTitle {
+                        // Preserve scroll geometry, including multi-line Dynamic Type titles.
+                        heading(largeTitle)
+                            .onGeometryChange(for: CGSize.self) { $0.size } action: { titleSize = $0 }
+                            .opacity(reduceMotion && !compact ? 1 : 0)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityHidden(!reduceMotion || compact)
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.bottom, CheinSpace.titleToContent)
                     }
@@ -846,9 +873,24 @@ struct PlayScreen<Content: View, Bottom: View>: View {
             }
             .coordinateSpace(name: "play-scroll")
             .onPreferenceChange(PlayScrollKey.self) { y in
-                let next = y < 0
-                if next != collapsed {
-                    withAnimation(CheinMotion.push) { collapsed = next }
+                if largeTitle != nil { scrollY = max(-titleTravel, y) }
+            }
+            .overlay(alignment: .topLeading) {
+                if let largeTitle, !reduceMotion {
+                    GeometryReader { proxy in
+                        let p = progress
+                        let dx = (proxy.size.width - titleSize.width) / 2 - CheinSpace.side
+                        let dy = (CheinHit.minimum + titleSize.height) / 2
+                        let fade = Double(min(1, (1 - p) / 0.08))
+                        heading(largeTitle)
+                            .scaleEffect(1 - 0.5 * p)
+                            .offset(x: dx * p, y: max(0, scrollY) - dy * p)
+                            .opacity(fade)
+                            .padding(.horizontal, CheinSpace.side)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityHidden(compact)
+                    }
+                    .allowsHitTesting(false)
                 }
             }
             bottom
