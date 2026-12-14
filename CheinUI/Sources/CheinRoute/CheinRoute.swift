@@ -13,7 +13,11 @@ public enum CheinRoute {
     /// Set by the frame while it has pushed pages: pops the outer page. A lane whose own stack is
     /// already at its root calls `exitRoute()` from its back action, so the back button on a page
     /// opened from another lane returns to that lane instead of doing nothing.
-    nonisolated(unsafe) public static var exit: (() -> Void)?
+    nonisolated(unsafe) public static var exit: (() -> Void)? {
+        didSet { exitRevision &+= 1 }
+    }
+    /// A delayed action must not pop a replacement frame.
+    nonisolated(unsafe) public private(set) static var exitRevision: UInt64 = 0
     nonisolated public static var hasExit: Bool { exit != nil }
     @discardableResult
     nonisolated public static func exitRoute() -> Bool {

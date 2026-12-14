@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct CropScreen: View {
@@ -42,9 +43,12 @@ struct CropScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
+            let revision = CheinRoute.exitRevision
+            let stack = hub.stack
             // proto crop bind: the 处理中 pass finishes after one second.
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled, phase == "submitting" else { return }
+            guard revision == CheinRoute.exitRevision, stack == hub.stack else { return }
             finish()
         }
     }
