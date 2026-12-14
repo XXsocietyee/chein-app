@@ -295,30 +295,24 @@ struct L03ReplayBlock: View {
             privTaps += 1
             chrome.say(on ? L03ReplayText.privacyOn : L03ReplayText.privacyOff, lang)
         })
-        return Button { privacy.wrappedValue.toggle() } label: {
-            HStack(spacing: CheinRadius.s) {
-                Text(L03ReplayText.privacy.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+        return HStack(spacing: CheinRadius.s) {
+            Text(L03ReplayText.privacy.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button { privacy.wrappedValue.toggle() } label: {
                 Toggle("", isOn: .constant(hideEnds))
                     .labelsHidden()
                     .tint(CheinColor.success)
                     .allowsHitTesting(false)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
-            .frame(minHeight: CheinHit.minimum)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L03PressStyle())
-        .simultaneousGesture(DragGesture().onEnded { value in
-            let delta = value.translation
-            guard abs(delta.width) > max(abs(delta.height), CheinSpace.side) else { return }
-            privacy.wrappedValue = delta.width > 0
-        })
-        .accessibilityRepresentation {
-            Toggle(L03ReplayText.privacyA11y.text(lang), isOn: privacy)
+            .buttonStyle(L03PressStyle())
+            .accessibilityRepresentation {
+                Toggle(L03ReplayText.privacyA11y.text(lang), isOn: privacy)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
