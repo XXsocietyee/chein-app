@@ -9,6 +9,7 @@ struct DiscordSearchPage: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
     @Namespace private var zoom
+    @State private var initializedState: String?
     @State private var viewing: Int?
     @State private var viewerDrag: CGFloat = 0
     @State private var viewerTaps = 0
@@ -79,17 +80,11 @@ struct DiscordSearchPage: View {
         .cheinHaptic(.selection, trigger: viewerTaps)
         .discordChrome(title: CheinCopy(zh: "搜索", en: "Search").text(lang), showsBack: showsBack)
         .animation(CheinMotion.push, value: session.searchTab)
-        .onAppear {
-            switch state {
-            case "no-results":
-                session.searchQuery = CheinCopy(zh: "火星", en: "Mars").text(lang)
-            case "loading":
-                session.searchTab = 0
-            case "normal":
-                if session.searchQuery.isEmpty { session.searchTab = 0 }
-            default:
-                session.searchTab = session.searchTab
-            }
+        .onChange(of: state, initial: true) { _, state in
+            guard initializedState != state else { return }
+            initializedState = state
+            session.searchTab = 0
+            session.searchQuery = state == "no-results" ? CheinCopy(zh: "火星", en: "Mars").text(lang) : ""
         }
         .toolbar {
             ToolbarItem(placement: DiscordBar.trailing) {
