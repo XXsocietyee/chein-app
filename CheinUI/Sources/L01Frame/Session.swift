@@ -383,6 +383,7 @@ final class L01Session: ObservableObject {
     }
 
     func tapAvatar() {
+        dockCollapsed = false
         if rootID != "me" || !stack.isEmpty {
             open("me")
             menuExpanded = true

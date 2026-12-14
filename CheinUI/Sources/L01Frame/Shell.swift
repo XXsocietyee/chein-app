@@ -227,6 +227,8 @@ struct L01ShellBody: View {
                 if session.dockCollapsed {
                     collapsedTab
                     if session.showsMiniPlayer { miniPlayer }
+                } else if session.menuExpanded {
+                    collapsedTab
                 } else {
                     L01Dock(
                         selection: ["home", "roam", "clubs", "post-feed"].contains(session.rootID) ? session.tab : nil,
@@ -235,17 +237,23 @@ struct L01ShellBody: View {
                 }
                 if session.menuExpanded && !session.dockCollapsed {
                     menuButtons
+                } else {
+                    avatar
                 }
-                avatar
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
     }
 
+    private func resumeGame() {
+        session.setState("play-session", "leg")
+        session.open("play-session")
+    }
+
     private var miniPlayer: some View {
         ZStack(alignment: .trailing) {
-            Button { session.open("play-hub") } label: {
+            Button { resumeGame() } label: {
                 // The gradient sizes to the text (background, not a ZStack layer): a bare gradient in a
                 // ZStack takes every point of height it is offered and the pill filled the screen.
                 VStack(alignment: .leading, spacing: 0) {
@@ -308,7 +316,7 @@ struct L01ShellBody: View {
             Button {
                 session.playing.toggle()
                 if session.playing {
-                    session.open("play-hub")
+                    resumeGame()
                 } else {
                     session.toast(CheinCopy(zh: "已暂停计时", en: "Timer paused"))
                 }
@@ -329,28 +337,30 @@ struct L01ShellBody: View {
 
     private var collapsedTab: some View {
         Button {
-            session.dockCollapsed = false
+            session.select(tab: .home)
         } label: {
             Image(systemName: icon(for: session.rootID))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.title3))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .background(.ultraThinMaterial, in: Circle())
         }
         .buttonStyle(L01PressStyle())
-        .accessibilityLabel(Text(L01Copy.title(session.rootID).text(lang)))
+        .accessibilityLabel(Text(L01Copy.title(session.menuExpanded ? "home" : session.rootID).text(lang)))
     }
 
     private var menuButtons: some View {
         HStack(spacing: 0) {
             menuLink("channel", CheinCopy(zh: "频道", en: "Channels"), "bubble.left.and.bubble.right")
             menuLink("publish", CheinCopy(zh: "发布", en: "Publish"), "paperplane")
+            avatar
         }
         .background(.ultraThinMaterial, in: Capsule())
     }
 
     private func menuLink(_ id: String, _ title: CheinCopy, _ symbol: String) -> some View {
-        Button {
+        let selected = session.rootID == (id == "publish" ? "template" : id)
+        return Button {
             let stay = session.menuExpanded
             session.open(id)
             session.menuExpanded = stay
@@ -359,12 +369,13 @@ struct L01ShellBody: View {
                 Image(systemName: symbol)
                     .font(.chein(.caption, weight: .semibold))
                 Text(title.text(lang))
-                    .font(.chein(.caption, weight: session.rootID == id ? .bold : .medium))
+                    .font(.chein(.caption, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(session.rootID == id ? CheinColor.textPrimary : CheinColor.textSecondary)
-            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
+            .foregroundStyle(selected ? CheinColor.accent : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 2)
+            .background(CheinColor.ground.opacity(selected ? 0.55 : 0), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(L01PressStyle())
     }
@@ -489,12 +500,9 @@ struct L01ShellBody: View {
     private func icon(for id: String) -> String {
         switch id {
         case "home": "house.fill"
-        case "roam": "location.north.line"
+        case "roam": "safari"
         case "clubs": "person.2.fill"
         case "post-feed": "text.bubble"
-        case "template": "paperplane.fill"
-        case "me": "person.fill"
-        case "channel": "bubble.left.and.bubble.right.fill"
         default: "house.fill"
         }
     }
