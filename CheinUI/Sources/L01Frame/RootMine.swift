@@ -193,46 +193,62 @@ struct L01DeckHost: View {
     }
 
     private func sheet(_ card: L01Deck.Card, top: Bool, travel: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            if !card.pop {
-                Capsule()
-                    .fill(CheinColor.textTertiary)
-                    .frame(width: 40, height: 5)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .gesture(dragGesture(travel, enabled: top))
-                    .accessibilityHidden(true)
-            }
+        Group {
             if card.pop {
                 ViewThatFits(in: .vertical) {
                     card.body.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { card.body }
-                }
-                .padding(CheinSpace.side)
-                .overlay(alignment: .topTrailing) {
-                    CheinGlassClose { close() }.padding(CheinRadius.s)
+                        .padding(CheinSpace.side)
+                        .overlay(alignment: .topTrailing) {
+                            CheinGlassClose { close() }.padding(CheinRadius.s)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+                        .padding(.horizontal, CheinSpace.side)
+                        // The centered popup fits within 82% of the viewport (proto.css).
+                        .padding(.vertical, travel * 0.09)
+                    panel(card, top: top, travel: travel)
                 }
             } else {
-                ScrollView {
-                    card.body
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.bottom, CheinSpace.side)
+                panel(card, top: top, travel: travel)
+            }
+        }
+        .accessibilityHidden(!top)
+        .accessibilityAction(.escape) { close() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: card.pop ? .center : .bottom)
+        .offset(y: top ? max(0, drag) : 0)
+        .animation(dragging || reduce ? nil : CheinMotion.sheet, value: drag)
+        .transition(card.pop ? .scale(scale: 0.6) : .move(edge: .bottom))
+    }
+
+    private func panel(_ card: L01Deck.Card, top: Bool, travel: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Capsule()
+                .fill(CheinColor.textTertiary)
+                .frame(width: 40, height: 5)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .gesture(dragGesture(travel, enabled: top))
+                .accessibilityHidden(true)
+                .overlay(alignment: .leading) {
+                    if card.pop {
+                        CheinGlassClose { close() }.padding(.leading, CheinRadius.s)
+                    }
                 }
-                .overlay(alignment: .topLeading) {
+            ScrollView {
+                card.body
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
+            }
+            .overlay(alignment: .topLeading) {
+                if !card.pop {
                     CheinGlassClose { close() }
                         .padding(.leading, CheinRadius.s)
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: card.pop ? nil : travel, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: travel, alignment: .top)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(card.pop ? CheinSpace.side : CheinRadius.xs)
-        .accessibilityHidden(!top)
-        .accessibilityAction(.escape) { close() }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: card.pop ? .center : .bottom)
-        .offset(y: top && !card.pop ? max(0, drag) : 0)
-        .animation(dragging || reduce ? nil : CheinMotion.sheet, value: drag)
-        .transition(card.pop ? .scale(scale: 0.6) : .move(edge: .bottom))
+        .padding(card.pop ? 0 : CheinRadius.xs)
     }
 
     private func dragGesture(_ travel: CGFloat, enabled: Bool) -> some Gesture {
