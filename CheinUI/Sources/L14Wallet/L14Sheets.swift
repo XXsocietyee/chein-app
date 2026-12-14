@@ -618,6 +618,10 @@ struct L14SheetFace: View {
     }
 }
 
+private extension L14Route {
+    var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }
+}
+
 struct L14Host: View {
     @ObservedObject var session: L14Session
     @State private var collapsed = false
@@ -695,7 +699,7 @@ struct L14Host: View {
 
     private var screen: some View {
         VStack(spacing: 0) {
-            nav
+            if !session.route.hasGrowthNavigation { nav }
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -817,8 +821,18 @@ struct L14Host: View {
         }
     }
 
+    private var localBack: (@MainActor @Sendable () -> Void)? {
+        guard session.route.hasGrowthNavigation, session.routes.count > 1 else { return nil }
+        let token = session.route.token
+        return { [weak session] in
+            guard session?.route.token == token, (session?.routes.count ?? 0) > 1 else { return }
+            session?.back()
+        }
+    }
+
     private var page: some View {
         L14PageSwitch(session: session)
+            .environment(\.cheinLocalBack, localBack)
     }
 }
 
@@ -840,16 +854,16 @@ struct L14PeekScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
+            if !session.route.hasGrowthNavigation {
                 HStack(spacing: 0) {
                     if session.routes.count > 1 {
                         CheinBackButton {}
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.horizontal, CheinRadius.xs)
+                .frame(minHeight: CheinSpace.rowHeight)
             }
-            .padding(.horizontal, CheinRadius.xs)
-            .frame(minHeight: CheinSpace.rowHeight)
             L14PageSwitch(session: session)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
