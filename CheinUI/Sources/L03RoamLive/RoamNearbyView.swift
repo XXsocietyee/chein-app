@@ -27,8 +27,9 @@ struct RoamNearbyPage: View {
     @State private var joining = false
     @State private var menu: L03Menu?
     @State private var confirm: L03Confirm?
-    @State private var zoomPlace = false
-    @State private var zoomActivity = false
+    @State private var zoomTarget: String?
+    private var zoomPlace: Bool { zoomTarget == "poi-detail" }
+    private var zoomActivity: Bool { zoomTarget == "activity-detail" }
     @State private var panelDrag: CGFloat = 0
     @State private var dragging = false
     @State private var snapTaps = 0
@@ -91,6 +92,16 @@ struct RoamNearbyPage: View {
         .l03EdgeBack(enabled: !isRoot)
         .cheinHaptic(.selection, trigger: filter)
         .cheinHaptic(.light, trigger: snapTaps)
+        .onChange(of: state) { _, _ in
+            mode = nil
+            zoomTarget = nil
+        }
+        .onChange(of: filter) { _, _ in zoomTarget = nil }
+        .onChange(of: sheet?.id) { _, _ in zoomTarget = nil }
+        .onDisappear {
+            if mode == "loading" { mode = nil }
+            zoomTarget = nil
+        }
     }
 
     private var navBar: some View {
@@ -213,6 +224,12 @@ struct RoamNearbyPage: View {
         switch shown {
         case "loading":
             L03Skeleton(rows: 3)
+                .task(id: mode) {
+                    guard mode == "loading" else { return }
+                    try? await Task.sleep(for: .milliseconds(700))
+                    guard !Task.isCancelled, mode == "loading" else { return }
+                    mode = "normal"
+                }
         case "empty":
             L03StateBox(symbol: "person.2", title: L03Text.noNodes.text(lang), detail: L03Text.noNodesSub.text(lang), actionTitle: L03Text.startTeam.text(lang)) {
                 chrome.go(CheinLink.to("team-create"))
@@ -220,10 +237,6 @@ struct RoamNearbyPage: View {
         case "error":
             L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.nearbyFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
                 mode = "loading"
-                Task {
-                    try? await Task.sleep(for: .milliseconds(700))
-                    mode = "normal"
-                }
             }
         case "denied":
             L03StateBox(symbol: "lock", title: L03Text.cantView.text(lang), actionTitle: L03Text.back.text(lang)) {
@@ -231,6 +244,13 @@ struct RoamNearbyPage: View {
             }
         default:
             list
+                .task(id: zoomTarget) { [target = zoomTarget] in
+                    guard let target else { return }
+                    try? await Task.sleep(for: .milliseconds(360))
+                    guard !Task.isCancelled, zoomTarget == target, sheet == nil else { return }
+                    chrome.go(CheinLink.to(target), params: ["id": zoomPlace ? "p1" : "a1"])
+                    zoomTarget = nil
+                }
         }
     }
 
@@ -244,11 +264,7 @@ struct RoamNearbyPage: View {
             }
             if filter != 1 {
                 Button {
-                    zoomPlace = true
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(360))
-                        chrome.go(CheinLink.to("poi-detail"), params: ["id": "p1"])
-                    }
+                    zoomTarget = "poi-detail"
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "mappin")
@@ -281,11 +297,7 @@ struct RoamNearbyPage: View {
             }
             if filter == 0 {
                 Button {
-                    zoomActivity = true
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(360))
-                        chrome.go(CheinLink.to("activity-detail"), params: ["id": "a1"])
-                    }
+                    zoomTarget = "activity-detail"
                 } label: {
                     HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                         L03HexBadge(symbol: "ticket", gold: true)
