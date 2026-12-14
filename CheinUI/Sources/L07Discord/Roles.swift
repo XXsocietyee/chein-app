@@ -88,9 +88,8 @@ struct DiscordRolesPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: DiscordData.server)
                 DiscordGroup {
-                    ForEach(DiscordData.roleRows.indices, id: \.self) { index in
-                        let row = DiscordData.roleRows[index]
-                        if index > 0 { DiscordHairline() }
+                    ForEach(session.roleRows, id: \.name) { row in
+                        if row.name != session.roleRows.first?.name { DiscordHairline() }
                         Button {
                             openRole(name: row.name)
                         } label: {
@@ -189,8 +188,9 @@ struct DiscordRoleEditPage: View {
     private var ready: Bool { true }
     private var missing: CheinCopy { CheinCopy(zh: "请填写身份组名称", en: "Enter a role name") }
     private var members: [DiscordPerson] {
-        let limit = roleKey == "成员" ? 4 : 2
-        return Array(DiscordData.people.filter { !session.removedMembers.contains($0.id) }.prefix(limit))
+        let available = session.people.filter { !session.removedMembers.contains($0.id) }
+        if roleKey.isEmpty { return Array(available.prefix(2)) }
+        return available.filter { $0.role.zh == roleKey }
     }
 
     var body: some View {
@@ -287,7 +287,7 @@ struct DiscordRoleEditPage: View {
                         }
                     }
                 }
-                if !roleKey.isEmpty, !locked, category == nil {
+                if !roleKey.isEmpty, roleKey != "成员", !locked, category == nil {
                     DiscordDangerButton(title: CheinCopy(zh: "删除身份组", en: "Delete role")) {
                         confirmDelete = true
                     }
@@ -327,8 +327,7 @@ struct DiscordRoleEditPage: View {
                 message: CheinCopy(zh: "成员会回到「成员」身份组。", en: "Members will go back to the \"Members\" role."),
                 confirm: CheinCopy(zh: "删除", en: "Delete")
             ) {
-                session.show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
-                session.pop()
+                session.deleteRole()
             }
         }
         .onAppear(perform: seed)

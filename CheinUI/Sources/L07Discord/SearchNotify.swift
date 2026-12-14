@@ -179,7 +179,7 @@ struct DiscordSearchPage: View {
 
     private var people: some View {
         VStack(spacing: 0) {
-            ForEach(Array(DiscordData.people.enumerated()), id: \.element.id) { index, person in
+            ForEach(Array(session.people.enumerated()), id: \.element.id) { index, person in
                 Button {
                     // Prototype `CH.acts.profile(k)`: push friend-profile with the member's id.
                     if !person.isMe { session.open("friend-profile", params: ["id": person.id]) }

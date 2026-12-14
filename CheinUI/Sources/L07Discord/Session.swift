@@ -116,7 +116,7 @@ struct DiscordPerson: Identifiable, Equatable {
     let id: String
     let name: CheinCopy
     let letter: String
-    let role: CheinCopy
+    var role: CheinCopy
     let tint: Int
     let online: Bool
     let isMe: Bool
@@ -794,6 +794,8 @@ final class DiscordSession: ObservableObject {
     @Published var notifyTab = 0
     @Published var notices: [DiscordNotice]
 
+    @Published private(set) var roleRows = DiscordData.roleRows
+    @Published private(set) var people = DiscordData.people
     @Published var editingRole = ""
     @Published var editingCategory: CheinCopy?
     @Published var roleNameText = ""
@@ -1122,6 +1124,20 @@ final class DiscordSession: ObservableObject {
         }
     }
 
+    func deleteRole() {
+        guard editingCategory == nil, editingRole != "群主", editingRole != "成员",
+              let index = roleRows.firstIndex(where: { $0.name == editingRole }),
+              let base = roleRows.firstIndex(where: { $0.name == "成员" }) else { return }
+        let count = roleRows[index].count
+        roleRows[base].count += count
+        roleRows.remove(at: index)
+        for i in people.indices where people[i].role.zh == editingRole {
+            people[i].role = DiscordData.roleName("成员")
+        }
+        show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
+        pop()
+    }
+
     /// Prototype: `data-busy` then back — no toast of its own.
     func saveRole(needsName: Bool) {
         if needsName {
@@ -1156,8 +1172,7 @@ final class DiscordSession: ObservableObject {
             removedMembers.insert(id)
             show(CheinCopy(zh: "已移除", en: "Removed"))
         case .deleteRole:
-            show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
-            pop()
+            deleteRole()
         case .deleteNotice(let id):
             deleteNotice(id)
         }
