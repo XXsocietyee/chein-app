@@ -207,6 +207,7 @@ struct LoginRoot: View {
     }
 
     private func finish() {
+        session.setState("me", "normal")
         let stack = session.stack
         if stack.count >= 2, stack.last == "login" {
             let pending = stack[stack.count - 2]
