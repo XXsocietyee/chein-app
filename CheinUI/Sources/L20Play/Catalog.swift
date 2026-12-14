@@ -30,5 +30,6 @@ public struct L20PlayHost: View {
     @ViewBuilder public var body: some View {
         L20Router()
             .environmentObject(session)
+            .preference(key: CheinInnerNavigation.self, value: session.canGoBack)
     }
 }
