@@ -147,6 +147,7 @@ private struct L16EdgeBack: ViewModifier {
             }
             .onPreferenceChange(L16WidthKey.self) { width = max($0, 1) }
             .simultaneousGesture(edge)
+            .preference(key: CheinInnerNavigation.self, value: enabled)
             .cheinHaptic(.light, trigger: finishPulse)
             .cheinHaptic(.selection, trigger: cancelPulse)
     }

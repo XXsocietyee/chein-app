@@ -1339,6 +1339,7 @@ public struct L16Screen: View {
         .environmentObject(bus)
         .environmentObject(covers)
         .cheinHaptic(.light, trigger: swipeFinish)
+        .preference(key: CheinInnerNavigation.self, value: stack.count > 1)
         .cheinHaptic(.selection, trigger: swipeCancel)
         .onChange(of: bus.pushToken) { _, _ in
             guard let dest = bus.pending else { return }
