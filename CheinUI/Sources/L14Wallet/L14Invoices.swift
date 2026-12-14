@@ -223,11 +223,6 @@ struct L14InvoiceApply: View {
                             missing: session.t(session.applyBlock() ?? L14Copy.pickOrders),
                             action: { session.beginApplySubmit() }
                         )
-                        HStack(alignment: .center, spacing: CheinRadius.s) {
-                            L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
-                            L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
-                        }
-                        .frame(maxWidth: .infinity)
                     }
                 }
             }
@@ -300,6 +295,14 @@ struct L14InvoiceApply: View {
                 banner(state)
                     .padding(.top, CheinSpace.side)
             }
+
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
+                L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
         }
     }
 
@@ -718,7 +721,12 @@ struct L14InvoiceTitleEdit: View {
             L14FieldBlock(
                 title: session.t(L14Copy.titleName),
                 required: true,
-                text: Binding(get: { name }, set: { name = String($0.prefix(100)) }),
+                text: Binding(get: { name }, set: { [token = session.route.token] value in
+                    name = String(value.prefix(100))
+                    if session.route.token == token, session.newTitleName != nil {
+                        session.newTitleName = name
+                    }
+                }),
                 placeholder: session.t(L14Copy.namePlaceholder),
                 hint: company ? session.t(L14Copy.companyHint) : session.t(L14Copy.personalHint),
                 counter: "\(name.count)/100",
@@ -783,7 +791,7 @@ struct L14InvoiceTitleEdit: View {
             isDefault = title.isDefault
         } else {
             company = true
-            name = ""
+            name = session.newTitleName ?? ""
             tax = ""
             isDefault = session.titles.isEmpty
         }

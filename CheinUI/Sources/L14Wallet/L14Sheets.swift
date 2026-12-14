@@ -627,6 +627,7 @@ struct L14Host: View {
             }
         }
         .cheinWithdrawalContact(isPresented: $session.showContact)
+        .onDisappear { session.newTitleName = nil }
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
             let next = y < CheinSpace.hit && y != 0
