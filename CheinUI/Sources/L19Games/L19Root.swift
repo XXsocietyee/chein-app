@@ -20,6 +20,10 @@ struct L19Stage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
 
+    @AccessibilityFocusState private var closeFocused: Bool
+    private var cardVisible: Bool { model.poster || model.seal != nil }
+    private var pageCovered: Bool { model.sheet != nil || model.dialog != nil || cardVisible }
+
     @State private var drag: CGFloat = 0
     @State private var dragging = false
     @State private var shown = false
@@ -33,11 +37,14 @@ struct L19Stage: View {
                     .offset(x: edge)
                     .scaleEffect(settled ? 1 : 0.92)
                     .simultaneousGesture(edgeSwipe(width: geo.size.width))
+                    .allowsHitTesting(!pageCovered)
+                    .accessibilityHidden(pageCovered)
                 if let behind = model.covered.last, model.sheet != nil {
                     panel(behind, height: panelHeight(behind, in: geo.size.height), scrim: false)
                         .scaleEffect(0.92)
                         .offset(y: CheinSpace.side)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 if let sheet = model.sheet {
                     let height = panelHeight(sheet, in: geo.size.height)
@@ -47,16 +54,34 @@ struct L19Stage: View {
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
                         .onTapGesture { model.sheet = nil }
+                        .allowsHitTesting(!cardVisible)
+                        .accessibilityHidden(true)
                     panel(sheet, height: height, scrim: true)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAction(.escape) { model.sheet = nil }
+                        .allowsHitTesting(!cardVisible)
+                        .accessibilityHidden(cardVisible)
                         .offset(y: open)
                         .scaleEffect(sheet.pops ? (shown ? 1 : 0.92) : 1)
                 }
                 if model.sheet == nil, model.dialog != nil {
                     L19DialogCard()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAction(.escape) { model.dismissDialog() }
+                        .allowsHitTesting(!cardVisible)
+                        .accessibilityHidden(cardVisible)
                         .transition(.scale(scale: 0.92).combined(with: .opacity))
                 }
-                L19PosterCard()
-                L19SealCard()
+                if model.poster {
+                    L19PosterCard()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAction(.escape) { model.poster = false }
+                        .allowsHitTesting(model.seal == nil)
+                        .accessibilityHidden(model.seal != nil)
+                }
+                if model.seal != nil {
+                    L19SealCard().accessibilityAction(.escape) { model.hideSeal() }
+                }
             }
             .animation(dragging || reduceMotion ? nil : (model.sheet?.pops == true ? CheinMotion.pop : CheinMotion.sheet), value: model.sheet?.id)
             .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: drag)
@@ -69,6 +94,8 @@ struct L19Stage: View {
         .overlay(alignment: .bottom) {
             if model.sheet == nil, model.seal == nil {
                 L19OutcomeBanner()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(pageCovered)
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.outcomeTick)
@@ -146,9 +173,19 @@ struct L19Stage: View {
             .padding(.top, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
-            .accessibilityLabel(Text(L19Copy.close.text(lang)))
         if live {
-            bar.gesture(sheetDrag(height: height))
+            let tap = TapGesture().onEnded { model.sheet = nil }
+            bar.gesture(sheetDrag(height: height).exclusively(before: tap))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L19Copy.close.text(lang)))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default) { model.sheet = nil }
+                .accessibilityFocused($closeFocused)
+                .task(id: cardVisible ? nil : model.sheet?.id) {
+                    closeFocused = false
+                    await Task.yield()
+                    if !Task.isCancelled && !cardVisible { closeFocused = true }
+                }
         } else {
             bar
         }
@@ -177,12 +214,12 @@ struct L19Stage: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
-                guard !model.stack.isEmpty, model.sheet == nil, model.dialog == nil, model.seal == nil else { return }
+                guard !model.stack.isEmpty, !pageCovered else { return }
                 guard value.startLocation.x <= CheinSpace.titleToContent else { return }
                 edge = max(0, value.translation.width)
             }
             .onEnded { value in
-                guard edge > 0, !model.stack.isEmpty, model.sheet == nil else {
+                guard edge > 0, !model.stack.isEmpty, !pageCovered else {
                     if edge != 0 { withAnimation(CheinMotion.swipeBackCancel) { edge = 0 } }
                     return
                 }
