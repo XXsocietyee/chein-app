@@ -55,6 +55,9 @@ struct L19ThemeEditor: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
         .modifier(L19SwipeBack { model.back(quietly: true) })
+        .task(id: model.state) {
+            if model.state == "submitting" { await model.finishSave() }
+        }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: resetting)
         .overlay {
             if resetting {

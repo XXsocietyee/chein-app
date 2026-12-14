@@ -439,11 +439,14 @@ final class L19Session: ObservableObject {
     func beginSave() {
         guard state != "submitting" else { return }
         show("submitting")
-        Task { await self.finishSave() }
     }
 
     func finishSave() async {
-        try? await Task.sleep(nanoseconds: 900_000_000)
+        do {
+            try await Task.sleep(nanoseconds: 900_000_000)
+        } catch {
+            return
+        }
         guard pageID == "theme-editor", state == "submitting" else { return }
         show("success")
         report(L19Copy.lookSaved, haptic: .success)
