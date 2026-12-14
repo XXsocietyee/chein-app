@@ -17,6 +17,7 @@ private struct L16CollDeck: Identifiable {
 /// role cards (proto/pages/member/zz-opt.js). `deck` puts the deck the user tapped on 我的 first.
 struct CollectionBookPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     let deck: String?
@@ -87,6 +88,11 @@ struct CollectionBookPage: View {
         .l16EdgeBack()
     }
 
+    private var columnCount: Int {
+        if typeSize.isAccessibilitySize { return 1 }
+        return typeSize > .large ? 2 : 3
+    }
+
     private func deckView(_ item: L16CollDeck) -> some View {
         // `.cb-deck .hd { margin-bottom: 10px }`
         VStack(alignment: .leading, spacing: CheinRadius.xs + 2) {
@@ -105,7 +111,7 @@ struct CollectionBookPage: View {
                         ? "\(item.names.count) collected, \(item.locked) locked"
                         : "已收集 \(item.names.count) 个，未解锁 \(item.locked) 个"))
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s - CheinRadius.xs / 4), count: 3), spacing: CheinRadius.s - CheinRadius.xs / 4) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s - CheinRadius.xs / 4), count: columnCount), spacing: CheinRadius.s - CheinRadius.xs / 4) {
                 ForEach(item.names.indices, id: \.self) { i in
                     card(item.names[i], deck: item, index: i)
                 }
@@ -141,7 +147,7 @@ struct CollectionBookPage: View {
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(deck.seal ? CheinColor.primaryText.opacity(0.72) : CheinColor.textPrimary)
                     .shadow(color: deck.seal ? Color.clear : CheinColor.ground.opacity(0.7), radius: CheinRadius.xs / 2, y: 1)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
                     .padding(CheinRadius.xs * 0.75)
             }
@@ -210,6 +216,7 @@ struct CollectionBookPage: View {
 
 /// Card button: `.cb-card:active { transform: scale(.95) }` plus a haptic per tap.
 private struct L16CollCardButton<Label: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let haptic: CheinHaptic
     private let action: () -> Void
     private let label: () -> Label
@@ -222,14 +229,19 @@ private struct L16CollCardButton<Label: View>: View {
     }
 
     var body: some View {
-        Button {
+        let button = Button {
             taps += 1
             action()
         } label: {
             label()
         }
-        .buttonStyle(L16BadgeWallPress(scale: 0.95))
         .cheinHaptic(haptic, trigger: taps)
+
+        if reduceMotion {
+            button.buttonStyle(.plain)
+        } else {
+            button.buttonStyle(L16BadgeWallPress(scale: 0.95))
+        }
     }
 }
 
