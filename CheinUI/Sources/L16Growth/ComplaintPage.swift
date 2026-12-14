@@ -10,15 +10,9 @@ private struct ComplaintItem: Identifiable {
     var note: CheinCopy
 }
 
-private enum ComplaintSheet: Identifiable {
-    case topic, type, history(ComplaintItem)
-    var id: String {
-        switch self {
-        case .topic: "topic"
-        case .type: "type"
-        case .history(let item): item.id
-        }
-    }
+private enum ComplaintSheet: String, Identifiable {
+    case topic, type
+    var id: String { rawValue }
 }
 
 struct ComplaintPage: View {
@@ -31,6 +25,7 @@ struct ComplaintPage: View {
     @State private var reason = ""
     @State private var contact = ""
     @State private var sheet: ComplaintSheet?
+    @State private var historyItem: ComplaintItem?
     @State private var sheetClose = 0
     @State private var didFinish = false
     @State private var pickTaps = 0
@@ -119,23 +114,22 @@ struct ComplaintPage: View {
         }
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
-        .l16EdgeBack(enabled: sheet == nil)
+        .l16EdgeBack(enabled: sheet == nil && historyItem == nil)
+        .allowsHitTesting(historyItem == nil)
+        .accessibilityHidden(historyItem != nil)
         .overlay {
-            if let item = sheet {
-                switch item {
-                case .topic:
-                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
-                        picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheetClose += 1 }
-                    }
-                case .type:
-                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
-                        picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheetClose += 1 }
-                    }
-                case .history(let row):
-                    L16MotionSheet(menu: true, dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
-                        historyMenu(row)
-                    }
+            if let row = historyItem {
+                L16MotionSheet(menu: true, dismissSignal: sheetClose, onDismiss: { historyItem = nil }) {
+                    historyMenu(row)
                 }
+            }
+        }
+        .l16Sheet(item: $sheet) { item in
+            switch item {
+            case .topic:
+                picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheet = nil }
+            case .type:
+                picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
             }
         }
         .task(id: phase) {
@@ -143,6 +137,7 @@ struct ComplaintPage: View {
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             guard !Task.isCancelled, phase == "submitting", !didFinish else { return }
             sheet = nil
+            historyItem = nil
             didFinish = true
             if topic >= 0 {
                 let name = topics[topic].zh.split(separator: "·").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? topics[topic].zh
@@ -347,7 +342,7 @@ struct ComplaintPage: View {
 
     private func historyRow(_ item: ComplaintItem) -> some View {
         Button {
-            sheet = .history(item)
+            historyItem = item
         } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
@@ -380,7 +375,7 @@ struct ComplaintPage: View {
     }
 
     private func picker(_ title: CheinCopy, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
-        L16HeadedSheet(title: title) {
+        L16Sheet(title: title) {
             VStack(spacing: 0) {
                 ForEach(options.indices, id: \.self) { i in
                     Button {
@@ -400,8 +395,8 @@ struct ComplaintPage: View {
                                 .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                                 .opacity(selected == i ? 1 : 0)
                         }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(minHeight: CheinSpace.cta)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L16ComplOptionPress())
