@@ -382,7 +382,7 @@ struct AddressEditScreen: View {
                 hub.addresses[index].phone = digits
             }
         } else {
-            hub.addresses.append(AccountAddress(id: "a\(hub.addresses.count + 3)", name: trimmed, phone: digits))
+            hub.addresses.append(AccountAddress(id: UUID().uuidString, name: trimmed, phone: digits))
         }
         hub.say(C("参与人信息已保存", "Attendee info saved"))
         hub.back()

@@ -1473,11 +1473,12 @@ enum AccountLinks {
 
 struct ExternalPage: View {
     let pageID: String
+    let state: String
     var params: [String: String] = [:]
     @Environment(\.accountZoom) private var zoom
 
     var body: some View {
-        CheinRoutedPage(id: pageID, params: params) { laneFallback }
+        CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {

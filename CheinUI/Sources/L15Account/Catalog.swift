@@ -85,7 +85,7 @@ struct AccountPageBody: View {
         case "deregister":
             DeregisterScreen(state: route.state)
         default:
-            ExternalPage(pageID: route.pageID, params: route.params)
+            ExternalPage(pageID: route.pageID, state: route.state, params: route.params)
         }
     }
 }

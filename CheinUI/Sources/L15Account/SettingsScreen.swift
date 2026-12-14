@@ -2,6 +2,7 @@ import CheinDesign
 import SwiftUI
 
 struct SettingsScreen: View {
+    @Environment(\.cheinRootTab) private var rootTab
     @EnvironmentObject private var hub: AccountHub
     @StateObject private var deck = LaneDeck()
     let state: String
@@ -84,7 +85,10 @@ struct SettingsScreen: View {
                             C("退出账号？", "Sign out?"),
                             message: C("退出后可以随时重新登录，票夹和记录都会保留", "You can sign back in any time"),
                             confirm: C("退出", "Sign out")
-                        ) { hub.go(CheinLink.to("me"), state: "signed-out") }
+                        ) {
+                            if let rootTab { rootTab("me", "signed-out", nil) }
+                            else { hub.go(CheinLink.to("me"), state: "signed-out") }
+                        }
                     } label: {
                         HStack(spacing: AccountMetrics.stackGap) {
                             Image(systemName: "rectangle.portrait.and.arrow.right")
