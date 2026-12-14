@@ -237,6 +237,7 @@ struct TemplateEditorScreen: View {
                         Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "选择参与方式", en: "Choose how players join").text(lang)))
@@ -656,6 +657,7 @@ struct TemplateEditorScreen: View {
                         .rotationEffect(.degrees(adv ? 90 : 0))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(L18PressStyle())
             .padding(.horizontal, CheinSpace.side)
@@ -711,6 +713,7 @@ struct TemplateEditorScreen: View {
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                     }
                                     .frame(minHeight: CheinSpace.rowHeight)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(L18PressStyle())
                                 .foregroundStyle(CheinColor.textSecondary)
@@ -1302,6 +1305,7 @@ struct TemplateEditorScreen: View {
                             }
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(L18PressStyle())
                     }
