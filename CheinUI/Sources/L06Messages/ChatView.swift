@@ -1342,12 +1342,12 @@ struct L06ChatView: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.surface, in: Circle())
             HStack(spacing: 0) {
-                L06Label(CheinCopy(zh: "会话不可用", en: "Session unavailable"), color: CheinColor.textTertiary)
+                L06Label(CheinCopy(zh: "会话不可用", en: "Session unavailable"), style: .subhead, color: CheinColor.textTertiary)
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up")
                     .font(.chein(.subhead, weight: .bold))
                     .frame(width: 36, height: 36)
-                    .background(CheinColor.secondaryFill, in: Circle())
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
             }
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinRadius.xs / 2)
@@ -1451,7 +1451,7 @@ struct L06ChatView: View {
     var field: some View {
         HStack(alignment: .bottom, spacing: 0) {
             TextField(placeholder.text(lang), text: $model.draft, axis: .vertical)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...5)
                 .focused($fieldFocused)
@@ -1480,7 +1480,7 @@ struct L06ChatView: View {
                 .font(.chein(.subhead, weight: .bold))
                 .foregroundStyle(canSend ? CheinColor.primaryText : CheinColor.textTertiary)
                 .frame(width: 36, height: 36)
-                .background(canSend ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Circle())
+                .background(canSend ? CheinColor.primaryFill : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
