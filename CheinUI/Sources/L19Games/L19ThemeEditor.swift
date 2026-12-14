@@ -46,11 +46,11 @@ struct L19ThemeEditor: View {
                         motionRow
                     }
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    cta
                 }
                 .padding(CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { cta }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
@@ -380,23 +380,40 @@ struct L19ThemeEditor: View {
     }
 
     private var cta: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            CheinButton(L19Proto.text(L19Copy.tryIt, lang), kind: .secondary) {
-                model.go(CheinLink.to("play-session"), state: "normal")
-            }
-            if model.state == "submitting" {
-                ProgressView()
-                    .tint(CheinColor.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                    .accessibilityLabel(Text(L19Proto.text(L19Copy.saveLook, lang)))
-            } else {
-                CheinButton(L19Proto.text(L19Copy.saveLook, lang), haptic: .medium) {
-                    model.beginSave()
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { ctaActions }
+            VStack(spacing: 10) { ctaActions }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 18)
+        .background {
+            LinearGradient(
+                stops: [.init(color: .clear, location: 0), .init(color: CheinColor.settingsGround, location: 0.4)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    @ViewBuilder
+    private var ctaActions: some View {
+        CheinButton(L19Proto.text(L19Copy.tryIt, lang), kind: .secondary) {
+            model.go(CheinLink.to("play-session"), state: "normal")
+        }
+        if model.state == "submitting" {
+            ProgressView()
+                .tint(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .accessibilityLabel(Text(L19Proto.text(L19Copy.saveLook, lang)))
+        } else {
+            CheinButton(L19Proto.text(L19Copy.saveLook, lang), haptic: .medium) {
+                model.beginSave()
             }
         }
-        .padding(.top, CheinSpace.titleToContent)
     }
 }
 
