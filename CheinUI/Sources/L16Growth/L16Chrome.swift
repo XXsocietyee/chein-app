@@ -979,9 +979,9 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                                         guard !covered else { return }
                                         drag = max(0, translation)
                                     },
-                                    end: { translation in
+                                    end: { projected in
                                         guard !covered else { return }
-                                        if translation > panel * 0.5 {
+                                        if projected > panel * 0.45 {
                                             dismisses += 1
                                             dismissSheet()
                                         } else {
@@ -1115,7 +1115,7 @@ struct L16Sheet<Content: View>: View {
                 control?.move(value.translation.height)
             }
             .onEnded { value in
-                control?.end(value.translation.height)
+                control?.end(value.translation.height + value.velocity.height * 0.2)
             }
     }
 }
@@ -1377,7 +1377,8 @@ public struct L16Screen: View {
             .onEnded { value in
                 guard swiping else { return }
                 swiping = false
-                if value.translation.width > pageWidth * 0.5 {
+                let projected = value.translation.width + value.velocity.width * 0.2
+                if projected > pageWidth * 0.5 {
                     swipeFinish += 1
                     finishPop(animation: CheinMotion.swipeBackFinish)
                 } else {
