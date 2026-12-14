@@ -41,6 +41,8 @@ public enum CheinColor {
     public static let accent = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
     public static let success = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
     public static let warning = Color(red: 255 / 255, green: 159 / 255, blue: 10 / 255)
+    public static let collectionPaper = Color(red: 244 / 255, green: 238 / 255, blue: 226 / 255)
+    public static let collectionInk = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
     public static let sealInk = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
     public static let textPrimary = Color(red: 248 / 255, green: 248 / 255, blue: 248 / 255)
     public static let textSecondary = Color(white: 235 / 255, opacity: 0.6)
@@ -119,6 +121,43 @@ public enum CheinHaptic: String, Sendable, CaseIterable {
     case success
     case warning
     case error
+}
+
+/// `.amb > i` with no picture (proto.css:99): the default wash behind every non-photo screen — a cool blue glow
+/// from the top-left, a warm one top-right and a faint one from below, on #0A0A0B.
+public struct CheinAmbientGround: View {
+    public init() {}
+
+    public var body: some View {
+        GeometryReader { geo in
+            let w: CGFloat = geo.size.width
+            let h: CGFloat = geo.size.height
+            ZStack {
+                CheinColor.ground
+                RadialGradient(
+                    colors: [Color(red: 92 / 255, green: 104 / 255, blue: 150 / 255).opacity(0.30), Color.clear],
+                    center: .topLeading,
+                    startRadius: 0,
+                    endRadius: max(w * 1.2, h * 0.55) * 0.62
+                )
+                RadialGradient(
+                    colors: [Color(red: 160 / 255, green: 118 / 255, blue: 84 / 255).opacity(0.24), Color.clear],
+                    center: UnitPoint(x: 1, y: 0.06),
+                    startRadius: 0,
+                    endRadius: max(w * 0.9, h * 0.45) * 0.6
+                )
+                RadialGradient(
+                    colors: [Color(red: 70 / 255, green: 80 / 255, blue: 104 / 255).opacity(0.22), Color.clear],
+                    center: UnitPoint(x: 0.5, y: 1.05),
+                    startRadius: 0,
+                    endRadius: max(w * 1.1, h * 0.5) * 0.7
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
 
 public enum CheinGround {
