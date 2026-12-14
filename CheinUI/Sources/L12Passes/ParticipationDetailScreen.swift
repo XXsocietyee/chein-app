@@ -78,6 +78,7 @@ struct ParticipationDetailScreen: View {
         .animation(reduceMotion ? nil : CheinMotion.push, value: zoomFull)
         .coordinateSpace(name: "l12detail")
         .onPreferenceChange(L12FrameKey.self) { cardFrame = $0 }
+        .accessibilityHidden(sheet != nil || confirmCancel)
         .overlay {
             if let item = sheet {
                 L12LibraryDragSheet(covered: confirmCancel, onDismiss: { sheet = nil }) {
@@ -410,99 +411,93 @@ struct ParticipationDetailScreen: View {
     }
 
     private var codeSheet: some View {
-        ScrollView {
-            VStack(spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.showCodeTitle.text(lang))
-                Image(systemName: "qrcode")
-                    .resizable()
-                    .scaledToFit()
-                    .padding(CheinSpace.side)
-                    .frame(width: L12PassMetric.qr, height: L12PassMetric.qr)
-                    .foregroundStyle(CheinColor.primaryText)
-                    .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
-                    .accessibilityLabel(CheinCopy(zh: "核销二维码，每 30 秒刷新", en: "Redeem QR code, refreshes every 30 seconds").text(lang))
-                Text(L12Copy.codeDigits.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .monospacedDigit()
-                    .tracking(2)
-                    .foregroundStyle(CheinColor.textPrimary)
-                Text(L12Copy.codeHelp.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                CheinButton(L12Copy.brighter.text(lang), kind: .secondary) {
-                    session.report(L12Copy.brighterDone, lang: lang, haptic: .success)
-                }
-                if let toast = session.toast { L12ToastBanner(text: toast) }
+        VStack(spacing: CheinSpace.side) {
+            L12SheetTitle(title: L12Copy.showCodeTitle.text(lang))
+            Image(systemName: "qrcode")
+                .resizable()
+                .scaledToFit()
+                .padding(CheinSpace.side)
+                .frame(width: L12PassMetric.qr, height: L12PassMetric.qr)
+                .foregroundStyle(CheinColor.primaryText)
+                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+                .accessibilityLabel(CheinCopy(zh: "核销二维码，每 30 秒刷新", en: "Redeem QR code, refreshes every 30 seconds").text(lang))
+            Text(L12Copy.codeDigits.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .monospacedDigit()
+                .tracking(2)
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(L12Copy.codeHelp.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            CheinButton(L12Copy.brighter.text(lang), kind: .secondary) {
+                session.report(L12Copy.brighterDone, lang: lang, haptic: .success)
             }
-            .padding(CheinSpace.side)
+            if let toast = session.toast { L12ToastBanner(text: toast) }
         }
+        .padding(CheinSpace.side)
     }
 
     private var scanSheet: some View {
-        ScrollView {
-            VStack(spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.scanTitle.text(lang))
-                Image(systemName: "camera")
-                    .font(.chein(.largeTitle))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: L12PassMetric.qr, height: L12PassMetric.qr)
-                    .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.card))
-                    .overlay {
-                        CheinRadius.continuous(CheinRadius.card)
-                            .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [L12Metric.tight, L12Metric.tight]))
-                    }
-                    .accessibilityLabel(CheinCopy(zh: "相机取景框", en: "Camera frame").text(lang))
-                Text(L12Copy.scanHelp.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                if scanBusy {
-                    L12BusyButton()
-                } else {
-                    CheinButton(L12Copy.simulateScan.text(lang)) { simulateScan() }
+        VStack(spacing: CheinSpace.side) {
+            L12SheetTitle(title: L12Copy.scanTitle.text(lang))
+            Image(systemName: "camera")
+                .font(.chein(.largeTitle))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: L12PassMetric.qr, height: L12PassMetric.qr)
+                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.card))
+                .overlay {
+                    CheinRadius.continuous(CheinRadius.card)
+                        .stroke(CheinColor.textTertiary, style: StrokeStyle(lineWidth: 2, dash: [L12Metric.tight, L12Metric.tight]))
                 }
-                if let toast = session.toast { L12ToastBanner(text: toast) }
+                .accessibilityLabel(CheinCopy(zh: "相机取景框", en: "Camera frame").text(lang))
+            Text(L12Copy.scanHelp.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if scanBusy {
+                L12BusyButton()
+            } else {
+                CheinButton(L12Copy.simulateScan.text(lang)) { simulateScan() }
             }
-            .padding(CheinSpace.side)
+            if let toast = session.toast { L12ToastBanner(text: toast) }
         }
+        .padding(CheinSpace.side)
     }
 
     private var editSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.editSignup.text(lang))
-                L12Group {
-                    L12Cell(title: L12Copy.attendee.text(lang), value: L12Copy.linYe.text(lang), chevron: true) {
-                        sheet = nil
-                        session.open(CheinLink.to("participant-pick"))
-                    }
-                    Divider().padding(.leading, CheinSpace.side)
-                    L12Cell(title: L12Copy.phone.text(lang), value: L12Copy.maskedPhone.text(lang), chevron: true) {
-                        session.report(L12Copy.codeSent, lang: lang, haptic: .success)
-                    }
-                    Divider().padding(.leading, CheinSpace.side)
-                    L12Cell(title: L12Copy.session.text(lang), value: L12Copy.sessionWhen.text(lang), chevron: true) {
-                        session.report(L12Copy.samePrice, lang: lang, haptic: .warning)
-                    }
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L12SheetTitle(title: L12Copy.editSignup.text(lang))
+            L12Group {
+                L12Cell(title: L12Copy.attendee.text(lang), value: L12Copy.linYe.text(lang), chevron: true) {
+                    sheet = nil
+                    session.open(CheinLink.to("participant-pick"))
                 }
-                Text(L12Copy.editFoot.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
-                if saveBusy {
-                    L12BusyButton().padding(.horizontal, CheinSpace.side)
-                } else {
-                    CheinButton(L12Copy.saveEdits.text(lang)) { saveEdits() }
-                        .padding(.horizontal, CheinSpace.side)
+                Divider().padding(.leading, CheinSpace.side)
+                L12Cell(title: L12Copy.phone.text(lang), value: L12Copy.maskedPhone.text(lang), chevron: true) {
+                    session.report(L12Copy.codeSent, lang: lang, haptic: .success)
                 }
-                if let toast = session.toast { L12ToastBanner(text: toast) }
+                Divider().padding(.leading, CheinSpace.side)
+                L12Cell(title: L12Copy.session.text(lang), value: L12Copy.sessionWhen.text(lang), chevron: true) {
+                    session.report(L12Copy.samePrice, lang: lang, haptic: .warning)
+                }
             }
-            .padding(.vertical, CheinSpace.side)
+            Text(L12Copy.editFoot.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+            if saveBusy {
+                L12BusyButton().padding(.horizontal, CheinSpace.side)
+            } else {
+                CheinButton(L12Copy.saveEdits.text(lang)) { saveEdits() }
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            if let toast = session.toast { L12ToastBanner(text: toast) }
         }
+        .padding(.vertical, CheinSpace.side)
     }
 
     private var supportSheet: some View {

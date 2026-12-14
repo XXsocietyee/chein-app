@@ -535,33 +535,42 @@ struct L12LibraryDragSheet<Content: View>: View {
     @State private var glassOn = false
     @State private var drag: CGFloat = 0
     @State private var dragging = false
-    @State private var panelHeight: CGFloat = 1
+    @State private var contentHeight: CGFloat = 0
     @State private var dismissed = false
 
     var body: some View {
         GeometryReader { geo in
             let travel = max(geo.size.height, 1)
             let pull = max(drag, 0)
-            let limit = max(panelHeight, 1)
+            // proto.js openSheet fits short sheets to content and promotes overflow to full height.
+            let medium = travel * 0.62
+            let full = max(CheinHit.minimum, travel - CheinSpace.rowHeight)
+            let measured = contentHeight > 0 ? contentHeight + CheinHit.minimum : medium
+            let limit = measured <= medium ? min(measured, full) : full
             let scrim = (shown ? 1 : 0) * max(0, 1 - pull / limit)
             ZStack(alignment: .bottom) {
                 Color.clear
                     .contentShape(Rectangle())
                     .background(CheinColor.ground.opacity(0.45 * scrim).ignoresSafeArea())
                     .onTapGesture { dismiss(travel: travel) }
+                    .accessibilityHidden(true)
                 VStack(spacing: L12Metric.none) {
                     Capsule()
                         .fill(CheinColor.textPrimary.opacity(0.3))
                         .frame(width: CheinSpace.side * 2 + L12Metric.hair, height: L12Metric.hair)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                         .accessibilityLabel(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang))
-                    content()
-                        .frame(maxWidth: .infinity, maxHeight: travel - CheinSpace.rowHeight, alignment: .top)
-                }
-                .background {
-                    GeometryReader { panel in
-                        Color.clear.preference(key: L12PanelKey.self, value: panel.size.height)
+                    ScrollView {
+                        content()
+                            .frame(maxWidth: .infinity)
+                            .background {
+                                GeometryReader { body in
+                                    Color.clear.preference(key: L12PanelKey.self, value: body.size.height)
+                                }
+                            }
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: max(0, limit - CheinHit.minimum))
                 }
                 .background {
                     Rectangle()
@@ -575,20 +584,24 @@ struct L12LibraryDragSheet<Content: View>: View {
                 .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
                 .offset(y: covered ? L12Metric.tight : 0)
                 .coordinateSpace(name: "l12sheet")
-                .simultaneousGesture(pullGesture(travel: travel))
+                .simultaneousGesture(pullGesture(travel: travel, panelHeight: limit))
                 .allowsHitTesting(!covered)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { dismiss(travel: travel) }
+                .accessibilityHidden(covered)
             }
-            .onPreferenceChange(L12PanelKey.self) { panelHeight = max($0, 1) }
+            .onPreferenceChange(L12PanelKey.self) { contentHeight = $0 }
             .animation(reduceMotion ? nil : CheinMotion.sheet, value: covered)
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container)
         .onAppear {
             withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = true }
             withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = true }
         }
     }
 
-    private func pullGesture(travel: CGFloat) -> some Gesture {
+    private func pullGesture(travel: CGFloat, panelHeight: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: L12Metric.tight, coordinateSpace: .named("l12sheet"))
             .onChanged { value in
                 guard value.startLocation.y < CheinHit.minimum * 2 else { return }
