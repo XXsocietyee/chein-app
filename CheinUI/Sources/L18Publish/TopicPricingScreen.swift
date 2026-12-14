@@ -711,7 +711,7 @@ struct TopicPricingPartnerScreen: View {
             }
         }
         .l18SwipeBack(enabled: sheet == nil && pushed == nil) { back() }
-        .l18Stage(item: $sheet) { _ in profileSheet }
+        .l18Stage(item: $sheet, kind: { _ in .fitted }) { _ in profileSheet }
         .l18TpmToast($toast)
         .onChange(of: state) { _, next in withAnimation(CheinMotion.glass) { live = next } }
         .accessibilityIdentifier(opened ?? "topic-pricing-partner")

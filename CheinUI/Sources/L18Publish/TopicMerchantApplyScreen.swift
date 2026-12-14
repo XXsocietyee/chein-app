@@ -123,7 +123,7 @@ struct TopicMerchantApplyScreen: View {
                 content
             }
         }
-        .l18Stage(item: $sheet) { sheetBody($0) }
+        .l18Stage(item: $sheet, kind: { _ in .fitted }) { sheetBody($0) }
         .l18TpmToast($toast, bottom: isForm ? CheinSpace.cta + CheinSpace.sectionTop : CheinSpace.sectionTop, onUndo: undoDelete)
         .l18SwipeBack(enabled: sheet == nil && pushed == nil) { goBack() }
         .onChange(of: state) { _, next in

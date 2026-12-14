@@ -151,6 +151,7 @@ struct TopicEditorScreen: View {
                 if showsBar { bottomBar }
             }
             .animation(CheinMotion.push, value: live)
+            .accessibilityHidden(share != nil || sheet != nil)
             if live == "submitting" {
                 publishingMask
                     .transition(.opacity)
@@ -2121,7 +2122,7 @@ struct TopicEditorScreen: View {
 
     private var lookSheet: some View {
         VStack(spacing: 0) {
-            sheetHead(c("画面风格", "Visual style"), onLeading: { closeSheet() }) {
+            sheetHead(c("画面风格", "Visual style"), onLeading: { dismissCover() }) {
                 confirmGlass { closeSheet() }
             }
             sheetScroll {
@@ -2915,7 +2916,7 @@ struct TopicEditorScreen: View {
 
     private var imageSheet: some View {
         VStack(spacing: 0) {
-            sheetHead(c("选择图片", "Choose a photo"), onLeading: { openSheet(.story) }) {
+            sheetHead(c("选择图片", "Choose a photo"), onLeading: { dismissCover() }) {
                 confirmGlass(ready: pickSel != nil, missing: c("先选一张图片", "Pick a photo first")) { insertImage() }
                     .accessibilityLabel(c("插入", "Insert").text(lang))
             }
@@ -5206,6 +5207,7 @@ struct L18MotionSheet<Front: View, Behind: View>: View {
                         .offset(y: 8)
                         .opacity(0.8)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 VStack(spacing: 0) {
                     Capsule()

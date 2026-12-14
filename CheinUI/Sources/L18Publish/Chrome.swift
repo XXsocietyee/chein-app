@@ -449,6 +449,7 @@ private struct L18SheetFullKey: PreferenceKey {
 
 enum L18SheetKind {
     case sheet
+    case fitted
     case menu
 }
 
@@ -477,6 +478,7 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                     layerView(layer, top: top)
                         .scaleEffect(top ? 1 : 0.92)
                         .allowsHitTesting(top)
+                        .accessibilityHidden(!top)
                         .zIndex(Double(index))
                 }
             }
@@ -500,10 +502,11 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
     @ViewBuilder
     private func layerView(_ layer: Item, top: Bool) -> some View {
         let menu = kind(layer) == .menu
+        let fitted = kind(layer) == .fitted
         GeometryReader { geo in
-            let limit = full && !menu ? geo.size.height - CheinSpace.sectionTop : geo.size.height * 0.62
+            let limit = (full || fitted) && !menu ? geo.size.height - CheinSpace.sectionTop : geo.size.height * 0.62
             VStack(spacing: 0) {
-                Spacer(minLength: 0).allowsHitTesting(false)
+                Spacer(minLength: fitted ? CheinSpace.sectionTop : 0).allowsHitTesting(false)
                 VStack(spacing: 0) {
                     if !menu {
                         Capsule()
@@ -515,18 +518,26 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                             .gesture(dragGesture)
                     }
                     ZStack(alignment: .top) {
-                        content(layer)
+                        if fitted {
+                            ViewThatFits(in: .vertical) {
+                                content(layer).fixedSize(horizontal: false, vertical: true)
+                                ScrollView { content(layer) }
+                            }
+                        } else {
+                            content(layer)
+                        }
                         if !menu {
                             HStack(spacing: 0) {
                                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
-                                Color.clear.frame(maxWidth: .infinity, minHeight: CheinHit.minimum).contentShape(Rectangle()).gesture(dragGesture)
+                                Color.clear.frame(maxWidth: .infinity).frame(height: CheinHit.minimum).contentShape(Rectangle()).gesture(dragGesture)
                                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
                             }
+                            .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinSpace.side)
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: menu ? nil : limit, alignment: .top)
+                .frame(maxWidth: .infinity, maxHeight: menu || fitted ? nil : limit, alignment: .top)
                 .background(.ultraThinMaterial)
                 .clipShape(CheinRadius.continuous(CheinRadius.sheet))
                 .padding(.horizontal, CheinRadius.xs)
