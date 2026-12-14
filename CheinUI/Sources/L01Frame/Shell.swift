@@ -135,13 +135,14 @@ struct L01ShellBody: View {
                         .offset(x: session.cardOrigin ? 0 : -geo.size.width * 0.3 * (1 - travel))
                         .overlay { CheinColor.settingsGround.opacity(0.2 * (1 - travel)).ignoresSafeArea() }
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.
                 page(session.currentID)
-                    .environment(\.cheinRootTab) { [weak session, origin = session.currentID] id, state, message in
-                        guard let session, session.currentID == origin else { return }
-                        session.switchRoot(id, state, message)
+                    .environment(\.cheinRootTab) { [weak target = session, origin = session.currentID] id, state, message in
+                        guard let target, target.currentID == origin else { return }
+                        target.switchRoot(id, state, message)
                     }
                     .background { if !session.stack.isEmpty { ground } }
                     .offset(x: backX)
