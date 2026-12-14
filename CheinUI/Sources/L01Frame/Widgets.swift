@@ -438,6 +438,7 @@ struct WidgetsGalleryPage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var compactTitle = false
     @State private var eventAt = Date().addingTimeInterval((9 * 60 + 49) * 60 + 12)
     @State private var roamStart: Date?
@@ -475,7 +476,7 @@ struct WidgetsGalleryPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             L01Scroll {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: typeSize.isAccessibilitySize ? [] : [.sectionHeaders]) {
                     L01Text(title)
                         .font(.chein(.largeTitle, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -581,6 +582,17 @@ struct WidgetsGalleryPage: View {
         )
     }
 
+    @ViewBuilder private func galleryPicker(titles: [CheinCopy], index: Binding<Int>) -> some View {
+        let picker = L01ImpactSegmented(titles: titles, index: index, haptic: .light)
+        if typeSize.isAccessibilitySize {
+            ScrollView(.horizontal) {
+                picker.fixedSize(horizontal: true, vertical: false)
+            }
+        } else {
+            picker
+        }
+    }
+
     /// `.wg-ctl`: sticky glass control strip under the title.
     private var controls: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -593,29 +605,27 @@ struct WidgetsGalleryPage: View {
             .font(.chein(.caption, weight: .semibold))
             .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
             .padding(.horizontal, CheinRadius.xs / 2)
-            L01ImpactSegmented(
+            galleryPicker(
                 titles: [
                     CheinCopy(zh: "黎明", en: "Dawn"),
                     CheinCopy(zh: "白天", en: "Day"),
                     CheinCopy(zh: "黄昏", en: "Dusk"),
                     CheinCopy(zh: "夜晚", en: "Night")
                 ],
-                index: skyIndex,
-                haptic: .light
+                index: skyIndex
             )
             L01Text(CheinCopy(zh: "外观 · iOS 26", en: "Appearance · iOS 26"))
                 .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
                 .padding(.horizontal, CheinRadius.xs / 2)
-            L01ImpactSegmented(
+            galleryPicker(
                 titles: [
                     CheinCopy(zh: "默认", en: "Default"),
                     CheinCopy(zh: "深色", en: "Dark"),
                     CheinCopy(zh: "透明", en: "Clear"),
                     CheinCopy(zh: "着色", en: "Tinted")
                 ],
-                index: lookIndex,
-                haptic: .light
+                index: lookIndex
             )
         }
         .padding(.horizontal, CheinSpace.side)
