@@ -725,8 +725,6 @@ struct L14Host: View {
         session.routes.count > 1 && session.sheet == nil && session.dialog == nil && session.sheetBehind.isEmpty
     }
 
-    private var pinsTitle: Bool { session.route.pageID == "invoice-apply" }
-
     private var nav: some View {
         ZStack {
             Text(session.largeTitle())
@@ -735,8 +733,8 @@ struct L14Host: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.rowHeight)
-                .opacity(collapsed || pinsTitle ? 1 : 0)
-                .accessibilityHidden(!(collapsed || pinsTitle))
+                .opacity(collapsed ? 1 : 0)
+                .accessibilityHidden(!collapsed)
             HStack(spacing: 0) {
                 CheinBackButton { session.back() }
                 Spacer(minLength: 0)
@@ -798,12 +796,6 @@ struct L14PeekScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                if session.route.pageID == "invoice-apply" {
-                    Text(session.largeTitle())
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinSpace.rowHeight)
-                }
                 HStack(spacing: 0) {
                     if session.routes.count > 1 {
                         CheinBackButton {}

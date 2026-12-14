@@ -188,7 +188,7 @@ struct L14InvoiceApply: View {
 
     var body: some View {
         let state = session.route.state
-        L14Page(session: session, showsLargeTitle: false) {
+        L14Page(session: session) {
             switch state {
             case "signed-out":
                 L14StateBox(system: "person", title: session.t(L14Copy.signInApply), detail: session.t(L14Copy.syncInvoices), primaryTitle: session.t(L14Copy.wechatSignIn), primaryAction: { session.go(CheinLink.to("login")) }, framed: true)
@@ -263,7 +263,7 @@ struct L14InvoiceApply: View {
                                 .symbolRenderingMode(.monochrome)
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .frame(minHeight: CheinSpace.fieldHeight)
                         .padding(.horizontal, CheinSpace.side)
                         .contentShape(Rectangle())
                     }
@@ -319,9 +319,9 @@ struct L14InvoiceApply: View {
                     selectAll(group)
                 }
             }
-            .padding(.top, CheinSpace.titleToContent)
+            .padding(.top, group.rows.count > 1 ? CheinRadius.xs : CheinRadius.card)
             .padding(.horizontal, CheinSpace.sectionTop)
-            .padding(.bottom, CheinRadius.xs)
+            .padding(.bottom, group.rows.count > 1 ? 0 : 7)
 
             L14Group {
                 ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
@@ -338,17 +338,17 @@ struct L14InvoiceApply: View {
                                 .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(on ? CheinColor.success : CheinColor.textTertiary)
                             Text(session.t(row.name))
-                                .font(.chein(.body))
+                                .font(.chein(.subhead))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text(L14Money.trim(row.amount))
-                                .font(.chein(.body, weight: .semibold))
+                                .font(.chein(.subhead, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: true, vertical: true)
                         }
                         .opacity(group.blocked ? 0.45 : 1)
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .frame(minHeight: CheinSpace.cta)
                         .padding(.horizontal, CheinSpace.side)
                         .contentShape(Rectangle())
                     }
@@ -372,7 +372,7 @@ struct L14InvoiceApply: View {
             Button { session.toggleGroup(group) } label: {
                 Text(session.t(L14Copy.selectAllIssuer))
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(CheinColor.accent)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: CheinHit.minimum, alignment: .leading)
             }

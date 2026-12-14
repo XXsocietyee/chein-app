@@ -708,7 +708,7 @@ struct L14KV: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: rolls ? 46 : CheinSpace.rowHeight, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .contentShape(Rectangle())
     }
