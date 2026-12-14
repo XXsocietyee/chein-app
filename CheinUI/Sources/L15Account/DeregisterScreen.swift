@@ -6,6 +6,7 @@ struct DeregisterScreen: View {
     @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
+    @State private var formPhase = "normal"
     @State private var agreed = false
     @State private var code = ""
     @State private var sent = false
@@ -50,6 +51,7 @@ struct DeregisterScreen: View {
                 } else {
                     VStack(alignment: .leading, spacing: AccountMetrics.tight) {
                         Button {
+                            guard deck.layers.isEmpty else { return }
                             if complete {
                                 formNote = nil
                                 deck.dialog(
@@ -58,6 +60,8 @@ struct DeregisterScreen: View {
                                     confirm: C("确认注销", "Confirm deletion"),
                                     destructive: true
                                 ) {
+                                    guard phase == "normal" || phase == "wechat", complete else { return }
+                                    formPhase = phase
                                     withAnimation(CheinMotion.glass) { phase = "submitting" }
                                 }
                             } else {
@@ -90,6 +94,33 @@ struct DeregisterScreen: View {
                 }
             }
         }
+        .modifier(LaneChrome())
+        .onDisappear {
+            if phase == "submitting" { phase = formPhase }
+            sending = false
+            cancelling = false
+            retrying = false
+            refreshing = false
+            rechecking = false
+        }
+        .task(id: sending) {
+            guard sending else { return }
+            try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled, sending else { return }
+            sending = false
+            sent = true
+            smsHint = C("验证码已发送至尾号 8001 的手机号（演示：123456）", "Verification code sent to the phone ending in 8001 (demo: 123456)")
+            cooldown = 60
+            hub.pulse(.success)
+        }
+        .task(id: cancelling) {
+            guard cancelling else { return }
+            try? await Task.sleep(for: .seconds(0.6))
+            guard !Task.isCancelled, cancelling else { return }
+            cancelling = false
+            withAnimation(CheinMotion.pop) { phase = "normal" }
+            hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
+        }
         .task(id: cooldown) {
             guard cooldown > 0 else { return }
             try? await Task.sleep(for: .seconds(1))
@@ -100,14 +131,14 @@ struct DeregisterScreen: View {
             guard phase == "submitting" else { return }
             // proto deregister bind: submitting → pending after 1.2 s.
             try? await Task.sleep(for: .seconds(1.2))
-            guard phase == "submitting" else { return }
+            guard !Task.isCancelled, phase == "submitting" else { return }
             withAnimation(CheinMotion.pop) { phase = "pending" }
             hub.say(C("注销申请已提交", "Account deletion request submitted"))
         }
         .task(id: retrying) {
             guard retrying else { return }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
-            guard retrying else { return }
+            guard !Task.isCancelled, retrying else { return }
             retrying = false
             withAnimation(CheinMotion.pop) { phase = "normal" }
             hub.pulse(.success)
@@ -115,7 +146,7 @@ struct DeregisterScreen: View {
         .task(id: refreshing) {
             guard refreshing else { return }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
-            guard refreshing else { return }
+            guard !Task.isCancelled, refreshing else { return }
             refreshing = false
             withAnimation(CheinMotion.pop) { phase = "normal" }
             hub.pulse(.success)
@@ -123,12 +154,11 @@ struct DeregisterScreen: View {
         .task(id: rechecking) {
             guard rechecking else { return }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
-            guard rechecking else { return }
+            guard !Task.isCancelled, rechecking else { return }
             rechecking = false
             withAnimation(CheinMotion.pop) { phase = "normal" }
             hub.say(C("已无阻断事项", "No blockers left"))
         }
-        .modifier(LaneChrome())
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
     }
@@ -257,13 +287,8 @@ struct DeregisterScreen: View {
                     confirm: C("撤销申请", "Cancel request")
                 ) {
                     // proto deregCancel: M.busy(600), then the form returns.
+                    guard !cancelling, phase == "pending" || phase == "cooling-ended" else { return }
                     cancelling = true
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(0.6))
-                        cancelling = false
-                        withAnimation(CheinMotion.pop) { phase = "normal" }
-                        hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
-                    }
                 }
             } label: {
                 HStack(spacing: AccountMetrics.tight) {
@@ -442,15 +467,5 @@ struct DeregisterScreen: View {
         guard cooldown == 0, !sending else { return }
         sending = true
         hub.pulse(.light)
-        // proto sendSms: M.busy(700), then a 60 s countdown.
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.7))
-            guard sending else { return }
-            sending = false
-            sent = true
-            smsHint = C("验证码已发送至尾号 8001 的手机号（演示：123456）", "Verification code sent to the phone ending in 8001 (demo: 123456)")
-            cooldown = 60
-            hub.pulse(.success)
-        }
     }
 }
