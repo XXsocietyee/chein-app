@@ -1013,21 +1013,29 @@ extension View {
 
 struct L10SheetTitle: View {
     let title: CheinCopy
+    var centered = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l10Close) private var l10Close
     @Environment(\.l10SheetDrag) private var l10SheetDrag
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
-            L10Text(copy: title, style: .title3, weight: .bold)
-            Spacer(minLength: CheinRadius.xs)
-            CheinGlassClose {
-                dismiss()
-                l10Close()
+            if centered {
+                CheinGlassClose { l10Close() }
+                L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                Color.clear.frame(width: CheinHit.minimum, height: 1)
+            } else {
+                L10Text(copy: title, style: .title3, weight: .bold)
+                Spacer(minLength: CheinRadius.xs)
+                CheinGlassClose {
+                    dismiss()
+                    l10Close()
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.top, centered ? 0 : CheinSpace.side)
         .contentShape(Rectangle())
         .simultaneousGesture(headerDrag)
     }

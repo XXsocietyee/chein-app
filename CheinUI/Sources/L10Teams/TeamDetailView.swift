@@ -58,6 +58,8 @@ struct TeamDetailView: View {
                 }
             }
         }
+        .allowsHitTesting(sheets.isEmpty && !showsPoster)
+        .accessibilityHidden(!sheets.isEmpty || showsPoster)
         .overlay {
             ZStack {
                 ForEach(Array(sheets.enumerated()), id: \.element.id) { index, item in
@@ -858,14 +860,23 @@ struct TeamDetailView: View {
     }
 
     private var reportSheet: some View {
+        VStack(spacing: CheinSpace.side) {
+            L10SheetTitle(title: CheinCopy(zh: "举报队伍", en: "Report team"), centered: true)
+            ViewThatFits(in: .vertical) {
+                reportActions.fixedSize(horizontal: false, vertical: true)
+                ScrollView { reportActions }
+            }
+        }
+    }
+
+    private var reportActions: some View {
         let reasons = [
             CheinCopy(zh: "队名或头像违规", en: "Team name or avatar violation"),
             CheinCopy(zh: "现场骚扰或辱骂", en: "On-site harassment or abuse"),
             CheinCopy(zh: "冒用他人身份", en: "Impersonating someone"),
             CheinCopy(zh: "其他", en: "Other")
         ]
-        return VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L10SheetTitle(title: CheinCopy(zh: "举报队伍", en: "Report team"))
+        return VStack(spacing: 0) {
             ForEach(reasons.indices, id: \.self) { index in
                 L10SheetButton {
                     session.say(CheinCopy(zh: "已提交举报 · 平台会尽快处理", en: "Report submitted · The platform will handle it soon"), lang)
@@ -878,18 +889,17 @@ struct TeamDetailView: View {
                             .foregroundStyle(CheinColor.textTertiary)
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.rowHeight)
+                    .frame(minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
                 }
             }
             L10CloseOnRun(title: CheinCopy(zh: "填写详细举报", en: "Enter report details").text(lang), kind: .secondary) {
                 router.to(CheinLink.to("report"))
             }
-            .padding(CheinSpace.side)
-            Spacer(minLength: 0)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
     }
 
     private func leave() {
@@ -1011,8 +1021,8 @@ private enum DetailSheet: Identifiable, Equatable {
 
     var opensFull: Bool {
         switch self {
-        case .quit, .disband, .kick, .reject, .report: true
-        case .invite, .qr: false
+        case .quit, .disband, .kick, .reject: true
+        case .invite, .qr, .report: false
         }
     }
 }
