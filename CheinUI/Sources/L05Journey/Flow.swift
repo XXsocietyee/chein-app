@@ -49,6 +49,7 @@ public struct L05JourneyFlow: View {
                         .offset(x: travel(index: index, width: width))
                         .zIndex(Double(index))
                         .allowsHitTesting(index == stack.count - 1)
+                        .accessibilityHidden(index != stack.count - 1)
                         .transition(.move(edge: .trailing))
                 }
             }
@@ -66,7 +67,11 @@ public struct L05JourneyFlow: View {
                 }
             },
             back: {
-                guard stack.count > 1, !finishing else { return }
+                guard !swiping, !finishing else { return }
+                guard stack.count > 1 else {
+                    if isRoot { CheinRoute.exitRoute() }
+                    return
+                }
                 withAnimation(CheinMotion.swipeBackFinish) { stack.removeLast() }
             },
             swap: { raw in
