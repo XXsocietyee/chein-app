@@ -1825,7 +1825,7 @@ struct ChannelInfoView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        roomID = session.context["channel"] ?? "c1"
+        roomID = session.context["channel"] ?? session.context["id"] ?? "c1"
         let room = L06ChatBox.room(roomID)
         members = room.members
         title = room.name

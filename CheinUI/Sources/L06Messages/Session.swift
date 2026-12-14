@@ -103,6 +103,11 @@ final class L06Session: ObservableObject {
     @Published var undo: L06Undo?
     @Published var haptic: CheinHaptic = .selection
     @Published var hapticTick = 0
+    @Published var drafts: [L06Draft] = [
+        L06Draft(id: "d1", text: CheinCopy(zh: "外滩夜行第三站的线索，我觉得在老码头附近……", en: "I think the clue for Bund Night Walk stop 3 is near Old Dock…"), when: CheinCopy(zh: "昨天 22:14", en: "Yesterday 22:14"), pics: 1),
+        L06Draft(id: "d2", text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), when: CheinCopy(zh: "12月6日", en: "Dec 6"), pics: 0)
+    ]
+
     @Published var clearedRooms: Set<String> = []
     /// System lines channel-create / channel-info append to a room's message flow (prototype `c.msgs.push({ type: 'sysline' })`):
     /// 你创建了群聊，并邀请了… / 你发布了新的置顶公告 / 你把 X 移出了频道 / 你邀请 X 加入了频道.

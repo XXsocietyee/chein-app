@@ -1352,7 +1352,8 @@ struct L06ChatView: View {
             .padding(.leading, CheinSpace.side)
             .padding(.trailing, CheinRadius.xs / 2)
             .frame(minHeight: CheinHit.minimum)
-            .background(CheinColor.surface, in: Capsule())
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
         }
         .foregroundStyle(CheinColor.textTertiary)
         .padding(.horizontal, CheinRadius.s)
@@ -1472,6 +1473,7 @@ struct L06ChatView: View {
             sendKey
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
     }
 
     var sendKey: some View {

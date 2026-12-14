@@ -1176,11 +1176,6 @@ struct PostComposeView: View {
     @State private var missingNote = false
     @State private var picSerial = 0
     @FocusState private var typing: Bool
-    @State private var drafts: [L06Draft] = [
-        L06Draft(id: "d1", text: CheinCopy(zh: "外滩夜行第三站的线索，我觉得在老码头附近……", en: "I think the clue for Bund Night Walk stop 3 is near Old Dock…"), when: CheinCopy(zh: "昨天 22:14", en: "Yesterday 22:14"), pics: 1),
-        L06Draft(id: "d2", text: CheinCopy(zh: "胶片计划第二站，光线刚刚好。", en: "Film plan stop 2, the light is just right."), when: CheinCopy(zh: "12月6日", en: "Dec 6"), pics: 0)
-    ]
-
     private let vis: [CheinCopy] = [
         CheinCopy(zh: "公开", en: "Public"),
         CheinCopy(zh: "仅关注的人", en: "People you follow only"),
@@ -1644,10 +1639,10 @@ struct PostComposeView: View {
         if let clubID = session.context["clubId"], club.isEmpty, let named = L06Lists.club(clubID) {
             club = named.title.text(lang)
         }
-        if state == "draft", text.isEmpty, let first = drafts.first {
+        if state == "draft", text.isEmpty, let first = session.drafts.first {
             text = first.text.text(lang)
-            pics = [nextPic()]
-            place = lang == .en ? "Old Dock" : "老码头"
+            pics = (0..<first.pics).map { _ in nextPic() }
+            place = first.id == "d1" ? (lang == .en ? "Old Dock" : "老码头") : first.place
         }
         if state == "edit" || session.context["edit"] != nil {
             editing = true
@@ -1765,7 +1760,7 @@ struct PostComposeView: View {
         }
         stageMenu(CheinCopy(zh: "要保存为草稿吗？", en: "Save as draft?"), items: [
             L06MenuItem("保存草稿", "Save draft") {
-                drafts.insert(L06Draft(id: UUID().uuidString, text: CheinCopy(zh: text.isEmpty ? "（图片）" : text, en: text.isEmpty ? "(Photo)" : text), when: CheinCopy(zh: "刚刚", en: "Just now"), pics: pics.count), at: 0)
+                session.drafts.insert(L06Draft(id: UUID().uuidString, text: CheinCopy(zh: text.isEmpty ? "（图片）" : text, en: text.isEmpty ? "(Photo)" : text), when: CheinCopy(zh: "刚刚", en: "Just now"), pics: pics.count, place: place), at: 0)
                 session.toast("已存入草稿箱", "Saved to Drafts")
                 session.back()
             },
@@ -1912,13 +1907,13 @@ struct PostComposeView: View {
 
     @ViewBuilder
     private var draftsList: some View {
-        if drafts.isEmpty {
+        if session.drafts.isEmpty {
             L06PostStateBox(icon: "doc.text", title: CheinCopy(zh: "还没有草稿", en: "No drafts yet"))
                 .padding(.horizontal, -CheinSpace.side)
                 .transition(.opacity)
         } else {
             VStack(spacing: 0) {
-                ForEach(drafts) { draft in
+                ForEach(session.drafts) { draft in
                     HStack(spacing: CheinRadius.s) {
                         Button { pickDraft(draft) } label: {
                             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -1973,8 +1968,8 @@ struct PostComposeView: View {
 
     private func pickDraft(_ draft: L06Draft) {
         text = draft.text.text(lang)
-        pics = draft.pics > 0 ? [nextPic()] : []
-        place = ""
+        pics = (0..<draft.pics).map { _ in nextPic() }
+        place = draft.place
         activity = ""
         sheet = nil
         phase = "normal"
@@ -1996,10 +1991,11 @@ struct PostComposeView: View {
     }
 
     private func deleteDraft(_ draft: L06Draft) {
-        guard let index = drafts.firstIndex(where: { $0.id == draft.id }) else { return }
-        withAnimation(CheinMotion.push) { drafts.remove(at: index) }
-        session.offerUndo(CheinCopy(zh: "草稿已删除", en: "Draft deleted")) {
-            withAnimation(CheinMotion.push) { drafts.insert(draft, at: min(index, drafts.count)) }
+        guard let index = session.drafts.firstIndex(where: { $0.id == draft.id }) else { return }
+        withAnimation(CheinMotion.push) { session.drafts.remove(at: index) }
+        session.offerUndo(CheinCopy(zh: "草稿已删除", en: "Draft deleted")) { [weak session] in
+            guard let session else { return }
+            withAnimation(CheinMotion.push) { session.drafts.insert(draft, at: min(index, session.drafts.count)) }
         }
     }
 }
@@ -2018,11 +2014,12 @@ private struct L06PostToolPress: ButtonStyle {
     }
 }
 
-private struct L06Draft: Identifiable {
+struct L06Draft: Identifiable {
     let id: String
     let text: CheinCopy
     let when: CheinCopy
     let pics: Int
+    var place = ""
 }
 
 private enum ComposeSheet: String, Identifiable {
