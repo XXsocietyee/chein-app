@@ -507,7 +507,7 @@ struct ClubMinePage: View {
 
     /// `.clubs-a-clubrow`: 64 pt logo (radius 16), name, type · members · policy, blue 主理人 chip, chevron.
     private func clubRow(_ club: L08Club, state: String, index: Int) -> some View {
-        Button { session.open("club-detail", state: state) } label: {
+        Button { session.open("club-detail", state: state, clubID: club.id) } label: {
             HStack(spacing: CheinRadius.s) {
                 L08Thumb(path: club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo, width: 64, height: 64, radius: CheinRadius.m)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {

@@ -6,10 +6,12 @@ import CheinAssets
 struct L08Route: Hashable {
     let pageID: String
     let state: String
+    let clubID: String?
 
-    init(pageID: String, state: String = "normal") {
+    init(pageID: String, state: String = "normal", clubID: String? = nil) {
         self.pageID = CheinLink.to(pageID)
         self.state = state
+        self.clubID = clubID
     }
 }
 
@@ -39,8 +41,8 @@ final class L08Session: ObservableObject {
     @Published var undo: L08UndoOffer?
     @Published var undoToken = 0
 
-    func open(_ pageID: String, state: String = "normal") {
-        path.append(L08Route(pageID: pageID, state: state))
+    func open(_ pageID: String, state: String = "normal", clubID: String? = nil) {
+        path.append(L08Route(pageID: pageID, state: state, clubID: clubID))
     }
 
     func back(fromForm: Bool = false) {
@@ -493,7 +495,7 @@ public struct L08Screen: View {
             }
             .navigationDestination(for: L08Route.self) { route in
                 L08SwipeBack {
-                    L08PageBody(pageID: route.pageID, state: route.state, clubID: clubID)
+                    L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID)
                 }
                 .environment(\.l08Root, false)
             }

@@ -1638,7 +1638,8 @@ struct ClubApplyPage: View {
     }
 
     private func goBack() {
-        token = UUID()
+        // Cancel a pending submit; uploads keep running when moving between steps.
+        if submitting { token = UUID() }
         submitting = false
         if mode == "form" && step > 1 {
             withAnimation(CheinMotion.push) {
