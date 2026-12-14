@@ -7,6 +7,7 @@ struct ProfileEditScreen: View {
     let state: String
     @State private var phase: String
     @State private var prepared = false
+    private let avatarSize: CGFloat = 111 // .member-ava and its loading placeholder
 
     init(state: String) {
         self.state = state
@@ -24,13 +25,14 @@ struct ProfileEditScreen: View {
                             detail: C("登录后编辑头像、昵称和路线偏好", "Sign in to edit your avatar, nickname, and route preferences"),
                             actionTitle: C("登录", "Sign in")
                         ) { hub.go("login") }
-                        .padding(.top, CheinSpace.rowHeight)
+                        .modifier(ProfileStatusFrame())
+                        .padding(.top, 20)
                     } else if phase == "loading" {
                         VStack(spacing: AccountMetrics.tight) {
-                            Circle().fill(CheinColor.surface).frame(width: AccountMetrics.profilePhoto, height: AccountMetrics.profilePhoto)
+                            Circle().fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha)).frame(width: avatarSize, height: avatarSize)
                             ForEach(0..<5, id: \.self) { _ in
                                 RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                                    .fill(CheinColor.surface)
+                                    .fill(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha))
                                     .frame(height: CheinSpace.cta)
                             }
                             .padding(.horizontal, CheinSpace.side)
@@ -38,7 +40,7 @@ struct ProfileEditScreen: View {
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
-                        .padding(.top, CheinSpace.rowHeight)
+                        .padding(.top, 10)
                     } else if phase == "error" {
                         AccountStatus(
                             systemImage: "exclamationmark.triangle",
@@ -46,38 +48,62 @@ struct ProfileEditScreen: View {
                             detail: C("网络开小差了，你的资料没有丢失", "Network hiccup; your info isn’t lost"),
                             actionTitle: C("重新加载", "Reload")
                         ) { phase = "normal" }
-                        .padding(.top, CheinSpace.rowHeight)
+                        .modifier(ProfileStatusFrame())
                     } else if phase == "normal" || phase == "editing" || phase == "empty" || phase == "submitting" || phase == "success" || phase == "failed" {
                         form
                     }
                 }
+                .padding(.top, showsSave ? 0 : CheinHit.minimum)
+                .ignoresSafeArea(edges: showsSave ? .top : [])
                 AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more)), hero: true)
+                    .padding(.horizontal, AccountMetrics.thumbGap)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if showsSave {
-                CheinButton(
-                    hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
-                    enabled: phase != "submitting"
-                ) {
-                    withAnimation(CheinMotion.glass) { phase = "submitting" }
-                }
-                .overlay(alignment: .trailing) {
-                    if phase == "submitting" {
-                        AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
-                            .padding(.trailing, CheinSpace.titleToContent)
-                            .allowsHitTesting(false)
+            .background {
+                // .amb > i.img uses the same image behind every profile state.
+                CheinPicture(shown.hero)
+                    .padding(-80)
+                    .blur(radius: 46)
+                    .saturation(1.35)
+                    .overlay(CheinColor.primaryText.opacity(0.28))
+                    .opacity(0.9)
+                    .overlay {
+                        LinearGradient(stops: [
+                            .init(color: CheinColor.ground.opacity(0.15), location: 0),
+                            .init(color: CheinColor.ground.opacity(0.45), location: 0.38),
+                            .init(color: CheinColor.ground, location: 0.78)
+                        ], startPoint: .top, endPoint: .bottom)
                     }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-                .background(alignment: .top) {
-                    LinearGradient(
-                        colors: [CheinColor.ground.opacity(0), CheinColor.ground],
-                        startPoint: .top,
-                        endPoint: .center
-                    )
-                    .padding(.top, -CheinSpace.sectionTop)
+                    .clipped()
+                    .ignoresSafeArea()
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottom) {
+                if showsSave {
+                    CheinButton(
+                        hub.text(phase == "submitting" ? C("保存中…", "Saving…") : C("保存", "Save")),
+                        enabled: phase != "submitting"
+                    ) {
+                        withAnimation(CheinMotion.glass) { phase = "submitting" }
+                    }
+                    .overlay(alignment: .trailing) {
+                        if phase == "submitting" {
+                            AccountSpinner(color: CheinColor.primaryText, size: CheinRadius.m + 2)
+                                .padding(.trailing, CheinSpace.titleToContent)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .background(alignment: .top) {
+                        LinearGradient(
+                            colors: [CheinColor.ground.opacity(0), CheinColor.ground],
+                            startPoint: .top,
+                            endPoint: .center
+                        )
+                        .padding(.top, -CheinSpace.sectionTop)
+                        .allowsHitTesting(false)
+                    }
                 }
             }
         }
@@ -124,7 +150,7 @@ struct ProfileEditScreen: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             hero
-            AccountGroup(rise: 0) {
+            profileGroup(0) {
                 ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: nameSheet)
                 ProfileLine(
                     title: C("个人介绍", "Bio"),
@@ -134,10 +160,10 @@ struct ProfileEditScreen: View {
                     action: intro
                 )
             }
-            AccountGroup(rise: 1) {
+            profileGroup(1) {
                 ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, action: phoneSheet)
             }
-            AccountGroup(rise: 2) {
+            profileGroup(2) {
                 ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: shown.pics.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.pics.isEmpty, action: picsSheet)
                 ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat ? [AccountSample.wechatPicture] : [], trailing: shown.wechat ? nil : C("未填写", "Not set"), trailingEmpty: !shown.wechat, action: wechatSheet)
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
@@ -154,13 +180,22 @@ struct ProfileEditScreen: View {
                 }
             }
         }
-        .padding(.bottom, CheinSpace.sectionTop)
+        .padding(.bottom, 90) // prototype clearance above sticky Save
         .animation(CheinMotion.pop, value: phase)
         .animation(CheinMotion.pop, value: hub.profile.avatarReview)
     }
 
+    // The page inserts a 14 pt spacer in addition to the shared group margin.
+    private func profileGroup<Rows: View>(_ index: Int, @ViewBuilder rows: () -> Rows) -> some View {
+        let group = VStack(spacing: 0, content: rows)
+        return AccountGroup(rise: index) {
+            group.padding(.vertical, AccountMetrics.stackGap)
+        }
+        .padding(.top, index == 0 ? 0 : 14)
+    }
+
     private var hero: some View {
-        VStack(spacing: AccountMetrics.tight) {
+        VStack(spacing: 0) {
             // proto .member-hero: cover photo blurred 2 px at 62 % brightness, fading out from 45 %,
             // under a top scrim (rgba(0,0,0,.25) → 0 at 60 %).
             ZStack {
@@ -168,7 +203,7 @@ struct ProfileEditScreen: View {
                     .blur(radius: AccountMetrics.heroBlur)
                     .saturation(AccountMetrics.heroSaturation)
                     .overlay(CheinColor.primaryText.opacity(AccountMetrics.heroShade))
-                    .padding(-CheinSpace.side)
+                    .padding(-20)
                     .mask(
                         LinearGradient(
                             stops: [.init(color: CheinColor.ground, location: 0.45), .init(color: CheinColor.ground.opacity(0), location: 1)],
@@ -183,73 +218,75 @@ struct ProfileEditScreen: View {
                 )
             }
             .frame(maxWidth: .infinity)
-            .frame(height: AccountMetrics.hero)
+            .frame(height: 250)
             .clipped()
+            .padding(.top, -AccountMetrics.stackGap) // nav 100 minus .member-hero overlap 106
             .id(shown.hero)
             .transition(.opacity)
             .animation(CheinMotion.glass, value: shown.hero)
-            .overlay(alignment: .bottom) {
-                VStack(spacing: AccountMetrics.tight) {
-                    Button(action: avatarSheet) {
-                        ZStack(alignment: .bottom) {
-                            AccountAvatar(path: shown.avatar, size: AccountMetrics.profilePhoto)
-                                .background(CheinColor.surface, in: Circle())
-                                .overlay(Circle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5), lineWidth: AccountMetrics.thumb))
-                                .id(shown.avatar)
-                                .transition(.opacity)
-                                .overlay {
-                                    if hub.profile.uploading {
-                                        // proto .member-ava.uploading::after: 3 pt green ring 5 pt outside, one quarter clear, spinning.
-                                        AccountSpinner(color: CheinColor.success, size: AccountMetrics.profilePhoto + 10, line: AccountMetrics.thumb)
-                                            .transition(.opacity)
-                                    }
+            // Keep longer names and review notices in flow rather than in a fixed-height overlay.
+            VStack(spacing: AccountMetrics.hair) {
+                Button(action: avatarSheet) {
+                    ZStack(alignment: .bottom) {
+                        AccountAvatar(path: shown.avatar, size: avatarSize)
+                            .background(AccountTint.photoGround, in: Circle())
+                            .overlay(Circle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5), lineWidth: AccountMetrics.thumb))
+                            .id(shown.avatar)
+                            .transition(.opacity)
+                            .overlay {
+                                if hub.profile.uploading {
+                                    // proto .member-ava.uploading::after: 3 pt green ring 5 pt outside, one quarter clear, spinning.
+                                    AccountSpinner(color: CheinColor.success, size: avatarSize + 10, line: AccountMetrics.thumb)
+                                        .transition(.opacity)
                                 }
-                            Image(systemName: "pencil")
-                                .font(.chein(.footnote, weight: .bold))
-                                .foregroundStyle(CheinColor.primaryText)
-                                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                                .background(CheinColor.primaryFill, in: Circle())
-                        }
-                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            }
+                        Image(systemName: "pencil")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.primaryText)
+                            .frame(width: CheinRadius.l, height: CheinRadius.l)
+                            .background(CheinColor.primaryFill, in: Circle())
+                            .offset(y: AccountMetrics.hair)
                     }
-                    .buttonStyle(AccountPressStyle())
-                    .accessibilityLabel(Text(hub.text(C("修改头像", "Change avatar"))))
-                    Text(hub.text(displayName))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .modifier(AccountHeroTitle(title: displayName))
-                        .contentTransition(.opacity)
-                        .animation(CheinMotion.glass, value: hub.text(displayName))
-                    if hub.profile.avatarReview {
-                        Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.warning)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                    }
-                    // zz-opt: 更换背景 is a full-width 44 pt row with 12 pt corners.
-                    Button(action: backgroundSheet) {
-                        Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
-                            .font(.chein(.subhead, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .background(CheinColor.primaryFill.opacity(AccountMetrics.ruleAlpha), in: CheinRadius.continuous(CheinRadius.s))
-                    }
-                    .buttonStyle(AccountPressStyle())
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(AccountPressStyle())
+                .accessibilityLabel(Text(hub.text(C("修改头像", "Change avatar"))))
+                Text(hub.text(displayName))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, AccountMetrics.hair)
+                    .modifier(AccountHeroTitle(title: displayName))
+                    .contentTransition(.opacity)
+                    .animation(CheinMotion.glass, value: hub.text(displayName))
+                if hub.profile.avatarReview {
+                    Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.warning)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
                 }
-                .offset(y: CheinSpace.sectionTop)
+                // zz-opt: 更换背景 is a full-width 44 pt row with 12 pt corners.
+                Button(action: backgroundSheet) {
+                    Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill.opacity(AccountMetrics.ruleAlpha), in: CheinRadius.continuous(CheinRadius.s))
+                }
+                .buttonStyle(AccountPressStyle())
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 14)
             }
-            // proto .member-head padding-bottom 18: the first group sits 18 pt under 更换背景
-            // (the head overlay hangs 30 pt below the hero; 12 + 20 − 30 + 16 = 18).
-            Color.clear.frame(height: CheinSpace.sectionTop - 10)
+            .padding(.top, -140)
+            .padding(.bottom, 2) // 18 pt before the first group including cardGap
         }
     }
 
@@ -791,16 +828,16 @@ private struct ProfileLine: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .center, spacing: AccountMetrics.tight) {
+            HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
                     Text(hub.text(title))
-                        .font(.chein(.body))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                     if let detail {
                         Text(hub.text(detail))
-                            .font(.chein(.footnote))
+                            .font(.chein(.subhead))
                             .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(.leading)
@@ -820,7 +857,7 @@ private struct ProfileLine: View {
                     chipWrap
                 } else if let trailing {
                     Text(hub.text(trailing))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
                         .foregroundStyle(trailingEmpty ? CheinColor.textTertiary : CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.trailing)
@@ -829,8 +866,9 @@ private struct ProfileLine: View {
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
             }
+            .padding(.vertical, AccountMetrics.tight)
             .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, 18)
             .contentShape(Rectangle())
         }
         .buttonStyle(AccountPressStyle())
@@ -860,8 +898,22 @@ private struct ProfileLine: View {
             .font(.chein(.caption))
             .foregroundStyle(CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, AccountMetrics.tight)
-            .padding(.vertical, AccountMetrics.hair)
+            .padding(.horizontal, AccountMetrics.hair)
+            .padding(.vertical, AccountMetrics.ring)
             .background(CheinColor.secondaryFill, in: Capsule())
+    }
+}
+
+private struct ProfileStatusFrame: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, -14)
+            .padding(.bottom, CheinSpace.side)
+            .padding(.horizontal, AccountMetrics.stackGap)
+            .overlay(CheinRadius.continuous(CheinRadius.card)
+                .strokeBorder(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha), lineWidth: 0.5)
+                .allowsHitTesting(false))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.l)
     }
 }
