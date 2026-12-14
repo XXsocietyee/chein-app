@@ -10,6 +10,7 @@ struct DiscordSearchPage: View {
     @Environment(\.cheinLang) private var lang
     @Namespace private var zoom
     @State private var initializedState: String?
+    @State private var loadingQuery = ""
     @State private var viewing: Int?
     @State private var viewerDrag: CGFloat = 0
     @State private var viewerTaps = 0
@@ -56,7 +57,7 @@ struct DiscordSearchPage: View {
             if state == "loading" {
                 DiscordSearchField(
                     prompt: CheinCopy(zh: "在 \(DiscordData.server.zh) 中搜索", en: "Search \(DiscordData.server.en)"),
-                    text: .constant("")
+                    text: $loadingQuery
                 )
                 .padding(.top, CheinRadius.s)
                 searchSkeleton
@@ -84,7 +85,7 @@ struct DiscordSearchPage: View {
             guard initializedState != state else { return }
             initializedState = state
             session.searchTab = 0
-            guard state != "loading" else { return }
+            guard state != "loading" else { loadingQuery = ""; return }
             session.searchQuery = state == "no-results" ? CheinCopy(zh: "火星", en: "Mars").text(lang) : ""
         }
         .toolbar {
