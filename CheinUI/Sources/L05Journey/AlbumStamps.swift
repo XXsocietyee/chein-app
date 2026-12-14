@@ -29,6 +29,7 @@ struct StampAlbumPage: View {
                 if collageStates { fab }
             }
         }
+        .accessibilityHidden(openStamp != nil)
         .overlay { veil }
     }
 
@@ -118,7 +119,12 @@ struct StampAlbumPage: View {
             .onTapGesture { closeVeil() }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(Text(CheinCopy(
+                zh: "关闭邮票预览，\(stamp.place.zh)，\(stamp.date)",
+                en: "Close stamp preview, \(stamp.place.en), \(stamp.date)"
+            ).text(lang)))
             .accessibilityAction { closeVeil() }
+            .accessibilityAction(.escape) { closeVeil() }
             .onAppear {
                 Task { @MainActor in veilOn = true }
             }
