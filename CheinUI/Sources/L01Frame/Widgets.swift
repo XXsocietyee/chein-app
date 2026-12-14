@@ -207,7 +207,7 @@ private struct L01WidgetHold<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.cheinLang) private var lang
-    @State private var pressing = false
+    @GestureState private var pressing = false
     @State private var lifted = false
     @State private var lifts = 0
 
@@ -222,23 +222,26 @@ private struct L01WidgetHold<Content: View>: View {
             .animation(reduce ? nil : CheinMotion.pop, value: pressing)
             .animation(reduce ? nil : CheinMotion.pop, value: lifted)
             .contentShape(CheinRadius.continuous(CheinRadius.card))
-            .onTapGesture {
-                guard enabled else { return }
-                tap()
-            }
-            .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: CheinRadius.xs, perform: {
-                guard enabled else { return }
-                pressing = false
-                lifted = true
-                lifts += 1
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(L01WidgetTime.lift * 1_000_000_000))
-                    lifted = false
-                    hold()
-                }
-            }, onPressingChanged: { down in
-                pressing = enabled && down
-            })
+            .gesture(
+                LongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: CheinRadius.xs)
+                    .updating($pressing) { down, state, _ in state = enabled && down }
+                    .exclusively(before: TapGesture())
+                    .onEnded { gesture in
+                        guard enabled else { return }
+                        switch gesture {
+                        case .first:
+                            lifted = true
+                            lifts += 1
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: UInt64(L01WidgetTime.lift * 1_000_000_000))
+                                lifted = false
+                                hold()
+                            }
+                        case .second:
+                            tap()
+                        }
+                    }
+            )
             .cheinHaptic(.medium, trigger: lifts)
             .accessibilityElement(children: combine ? .combine : .contain)
             .accessibilityLabel(Text(label))
