@@ -116,7 +116,7 @@ struct RoamMapPage: View {
 
     private var navBar: some View {
         HStack(spacing: CheinSpace.cardGap) {
-            if !isRoot {
+            if !isRoot || chrome.canExit {
                 CheinBackButton { chrome.pop() }
             }
             Spacer()

@@ -141,6 +141,7 @@ final class L03Chrome: ObservableObject {
     @Published var path: [String] = []
     /// State + params of each pushed page, parallel to `path` (prototype `data-pstate` / `data-params`).
     @Published var hops: [L03Hop] = []
+    var canExit: Bool { CheinRoute.hasExit }
     @Published var popping = false
     @Published var notice: String?
     @Published var dialog: L03Dialog?
@@ -409,16 +410,15 @@ struct L03Root: View {
                     lane(pageID, state: state, params: params, root: true)
                         .offset(x: chrome.path.isEmpty ? 0 : -width * 0.3 * (1 - progress))
                 }
-                if chrome.path.count >= 2 {
-                    let below = chrome.hop(chrome.path.count - 2)
-                    lane(chrome.path[chrome.path.count - 2], state: below.state, params: below.params, root: false)
-                        .offset(x: -width * 0.3 * (1 - progress))
-                }
-                if let top = chrome.path.last {
-                    let hop = chrome.hop(chrome.path.count - 1)
-                    lane(top, state: hop.state, params: hop.params, root: false)
-                        .offset(x: dragX)
-                        .gesture(edgeSwipe(width: width))
+                // Keep the session and its recap alive while the record covers it.
+                ForEach(Array(chrome.path.enumerated()).suffix(2), id: \.offset) { index, id in
+                    let hop = chrome.hop(index)
+                    let top = index == chrome.path.count - 1
+                    lane(id, state: hop.state, params: hop.params, root: false)
+                        .offset(x: top ? dragX : -width * 0.3 * (1 - progress))
+                        .gesture(edgeSwipe(width: width), including: top ? .all : .none)
+                        .allowsHitTesting(top)
+                        .accessibilityHidden(!top)
                 }
             }
             .animation(trackingEdge || reduceMotion ? nil : (chrome.popping ? CheinMotion.swipeBackFinish : CheinMotion.push), value: chrome.path.count)
@@ -960,7 +960,7 @@ struct L03BackToolbar: ViewModifier {
         content
             .l03HideSystemBack()
             .toolbar {
-                if !isRoot {
+                if !isRoot || chrome.canExit {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { chrome.pop() }
                     }

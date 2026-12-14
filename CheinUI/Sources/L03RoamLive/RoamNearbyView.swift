@@ -112,7 +112,7 @@ struct RoamNearbyPage: View {
                 .l03Fit()
                 .padding(.horizontal, CheinSpace.rowHeight + CheinSpace.side)
             HStack {
-                if !isRoot { CheinBackButton { chrome.pop() } }
+                if !isRoot || chrome.canExit { CheinBackButton { chrome.pop() } }
                 Spacer()
                 L03LiveGlass(symbol: "plus", label: L03Text.startTeam.text(lang)) {
                     chrome.go(CheinLink.to("team-create"))

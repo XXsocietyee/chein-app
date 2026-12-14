@@ -26,6 +26,7 @@ enum SessionSheet: Identifiable {
 }
 
 struct RoamSessionPage: View {
+    @Environment(\.cheinRootTab) private var rootTab
     var state: String
     var isRoot: Bool
     @EnvironmentObject private var chrome: L03Chrome
@@ -67,13 +68,13 @@ struct RoamSessionPage: View {
                     topBar
                 }
                 .background(CheinColor.ground.ignoresSafeArea())
+                .l03HideBar()
             } else if shown == "recap" {
                 recap
             } else {
-                liveMap
+                liveMap.l03HideBar()
             }
         }
-        .l03HideBar()
         .l03HideSystemBack()
         .l03Sheet(item: $sheet, tall: { $0.tall }, recessed: cover != nil) { sheetBody($0) }
         .l03Sheet(item: $cover, tall: { $0.tall }) { sheetBody($0) }
@@ -741,7 +742,8 @@ struct RoamSessionPage: View {
                             live.finished = false
                             live.paused = false
                             live.waiting = nil
-                            chrome.go(CheinLink.to("roam"))
+                            if let rootTab { rootTab("roam", nil, nil) }
+                            else { chrome.go(CheinLink.to("roam")) }
                         }
                     }
                 }
@@ -758,7 +760,7 @@ struct RoamSessionPage: View {
         .l03HideSystemBack()
         .toolbar {
             ToolbarItem(placement: .l03Lead) {
-                if !isRoot { CheinBackButton { chrome.pop() } }
+                if !isRoot || chrome.canExit { CheinBackButton { chrome.pop() } }
             }
             ToolbarItem(placement: .l03Trail) {
                 Button { openSheet(.shareCard) } label: {
