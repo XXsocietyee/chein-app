@@ -46,13 +46,30 @@ struct L17TemplateShelf: View {
                             }
                             .padding(.top, CheinSpace.sectionTop * 2)
                         case "empty":
-                            L17EmptyState(
-                                symbol: "sparkles",
-                                title: session.shelfTab == 0 ? L17Copy("还没有主题", "No themes yet") : L17Copy("还没有玩法", "No game modes yet"),
-                                detail: L17Copy("上新后会出现在这里，也可以自己发布一个", "New ones show up here, or you can publish your own"),
-                                actionTitle: L17Copy("去发布", "Post")
-                            ) { showingPublish = true }
-                            .padding(.top, CheinSpace.sectionTop * 2)
+                            VStack(spacing: 14) {
+                                L17Icon(name: "sparkles", style: .title1)
+                                    .frame(width: 56, height: 56)
+                                    .background(CheinColor.surface, in: Circle())
+                                L17Text(session.shelfTab == 0 ? L17Copy("还没有主题", "No themes yet") : L17Copy("还没有玩法", "No game modes yet"), style: .title3, weight: .bold, alignment: .center)
+                                L17Text(L17Copy("上新后会出现在这里，也可以自己发布一个", "New ones show up here, or you can publish your own"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                                Button {
+                                    tick += 1
+                                    showingPublish = true
+                                } label: {
+                                    L17Text(L17Copy("去发布", "Post"), weight: .semibold, color: CheinColor.primaryText, alignment: .center)
+                                        .padding(.horizontal, CheinRadius.card)
+                                        .frame(minHeight: CheinHit.minimum)
+                                        .background(CheinColor.primaryFill, in: Capsule())
+                                }
+                                .buttonStyle(L17PressStyle())
+                                .padding(.top, 10)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, CheinRadius.card)
+                            .padding(.vertical, 32)
+                            .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.vertical, CheinRadius.l)
                         default:
                             Group {
                                 if session.shelfTab == 0 { topicPane(proxy) } else { gamePane(proxy) }
