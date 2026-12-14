@@ -891,6 +891,7 @@ struct ClubEnrollPage: View {
     @State private var open: Set<String> = []
     /// Team id → how many 60 pt skeleton blocks show while its body loads (2 on open, 1 on retry).
     @State private var loading: [String: Int] = [:]
+    @State private var requests: [String: UUID] = [:]
     @State private var failed: Set<String> = []
     @State private var failOnce = true
     @State private var refreshing: Bool
@@ -974,7 +975,12 @@ struct ClubEnrollPage: View {
                 refreshing = false
             }
         }
-        .onDisappear { token = UUID() }
+        .onDisappear {
+            token = UUID()
+            open.subtract(loading.keys)
+            loading.removeAll()
+            requests.removeAll()
+        }
         .l08RsPushes($pushed)
     }
 
@@ -1075,7 +1081,6 @@ struct ClubEnrollPage: View {
             .transition(.opacity)
         } else if failed.contains(team.id) {
             L08RsErrorNote(title: CheinCopy(zh: "报名详情加载失败", en: "Couldn't load sign-up details"), action: L08Strings.retry, delay: 0) {
-                failed.remove(team.id)
                 reveal(team.id, fail: false, blocks: 1)
             }
             .padding(.horizontal, -CheinSpace.side)
@@ -1101,23 +1106,28 @@ struct ClubEnrollPage: View {
     private func toggle(_ id: String) {
         if open.contains(id) {
             open.remove(id)
+            requests[id] = nil
             loading[id] = nil
             return
         }
         open.insert(id)
-        let shouldFail = id == "t2" && failOnce
-        if shouldFail { failOnce = false }
-        reveal(id, fail: shouldFail)
+        reveal(id, fail: id == "t2" && failOnce)
     }
 
     private func reveal(_ id: String, fail: Bool, blocks: Int = 2) {
+        let request = UUID()
+        requests[id] = request
+        failed.remove(id)
         loading[id] = blocks
-        let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
-            guard ticket == token else { return }
+            guard requests[id] == request else { return }
+            requests[id] = nil
             loading[id] = nil
-            if fail { failed.insert(id) }
+            if fail {
+                failOnce = false
+                failed.insert(id)
+            }
         }
     }
 
