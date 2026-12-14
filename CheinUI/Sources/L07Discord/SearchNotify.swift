@@ -28,8 +28,8 @@ struct DiscordSearchPage: View {
         let query = session.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return catalog }
         return catalog.filter { hit in
-            let text = hit.letter + hit.name.text(lang) + channelLine(hit).text(lang) + hit.body.text(lang)
-            return text.lowercased().contains(query.lowercased())
+            [hit.letter, hit.name.text(lang), channelLine(hit).text(lang), hit.body.text(lang)]
+                .contains { $0.localizedCaseInsensitiveContains(query) }
         }
     }
 
