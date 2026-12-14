@@ -691,6 +691,7 @@ struct L08SwipeBack<Content: View>: View {
     @State private var drag: CGFloat = 0
     @State private var width: CGFloat = 1
     @State private var armed = false
+    @State private var childHandlesBack = false
 
     var body: some View {
         content()
@@ -702,7 +703,8 @@ struct L08SwipeBack<Content: View>: View {
                         .onChange(of: geo.size.width) { _, new in width = new }
                 }
             }
-            .simultaneousGesture(edge)
+            .onPreferenceChange(CheinInnerNavigation.self) { childHandlesBack = $0 }
+            .simultaneousGesture(edge, including: childHandlesBack ? .subviews : .all)
             .l08PushIn()
     }
 
@@ -728,6 +730,7 @@ struct L08SwipeBack<Content: View>: View {
                         drag = width
                     } completion: {
                         drag = 0
+                        guard !childHandlesBack else { return }
                         session.back()
                     }
                 } else {
