@@ -627,6 +627,7 @@ struct L14Host: View {
             }
         }
         .cheinWithdrawalContact(isPresented: $session.showContact)
+        .preference(key: CheinInnerNavigation.self, value: session.routes.count > 1)
         .onDisappear { session.newTitleDraft = nil }
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
