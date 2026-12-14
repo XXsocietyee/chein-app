@@ -667,7 +667,7 @@ struct ClubDetailPage: View {
             )
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinColor.ground)
-        } else if state == "posts-empty" {
+        } else if state == "posts-empty" || club.id == L08Data.taste.id {
             if role.joined { composerRow }
             L08StateBox(
                 symbol: "bubble.left",
