@@ -42,11 +42,15 @@ struct CheckoutSuccessView: View {
         Button {
             store.go(CheinLink.to("home"))
         } label: {
+            // Prototype nav text buttons sit in their own glass capsule, like the icon circles.
             Text(t("完成", "Done"))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize()
+                .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Capsule())
+                .l11Glass()
         }
         .buttonStyle(L11SheetsPressStyle())
     }
@@ -147,8 +151,9 @@ struct CheckoutSuccessView: View {
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.xs)
+                .padding(.horizontal, 4)
             L11Card {
+                VStack(spacing: 0) {
                 Button {
                     #if canImport(UIKit)
                     UIPasteboard.general.string = "CY2026121110\(store.successQty)"
@@ -179,6 +184,9 @@ struct CheckoutSuccessView: View {
                     row(t("集合点", "Meeting point"), activity.meeting.text(lang), chevron: true)
                 }
                 .buttonStyle(L11SheetsPressStyle())
+                }
+                // Prototype spacing pass: `.group{padding:6px 0}` around the 62 pt cells.
+                .padding(.vertical, 6)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -186,7 +194,7 @@ struct CheckoutSuccessView: View {
     }
 
     private func row(_ title: String, _ value: String, chevron: Bool = false) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
             Text(title)
                 .font(.chein(.body, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -204,8 +212,9 @@ struct CheckoutSuccessView: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, 18)
         .frame(minHeight: CheinSpace.rowHeight)
+        .contentShape(Rectangle())
     }
 
     private var actions: some View {

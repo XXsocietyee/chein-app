@@ -115,17 +115,17 @@ struct TemplateRoot: View {
             Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     L01TplCover(tint: L01TplTint.of(index), picture: topic.picture)
+                    L01APictureBlur(picture: topic.picture)
                     // proto `.pcard::after`: clear to 78% black from 35% down.
                     LinearGradient(
                         stops: [
-                            .init(color: Color.clear, location: 0.35),
-                            .init(color: CheinColor.ground.opacity(0.78), location: 1)
+                            .init(color: Color.clear, location: 0.45),
+                            .init(color: CheinColor.ground.opacity(0.42), location: 1)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                     .allowsHitTesting(false)
-                    L01TplProgressiveBlur()
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L01TplTag(topic.tag)
                         L01Text(topic.title)

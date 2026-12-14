@@ -55,14 +55,14 @@ extension L06ChatView {
     }
 
     var roomTrailing: some View {
-        HStack(spacing: 0) {
-            L06IconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索消息", en: "Search messages")) {
+        HStack(spacing: CheinRadius.xs) {
+            L06IconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索消息", en: "Search messages"), glass: true) {
                 session.go("dc-search", context: ["channel": model.serverID], outcome: CheinCopy(zh: "已打开搜索", en: "Search opened"))
             }
-            L06IconButton(systemName: "person.2", label: CheinCopy(zh: "成员", en: "Members")) {
+            L06IconButton(systemName: "person.2", label: CheinCopy(zh: "成员", en: "Members"), glass: true) {
                 sheet = .roster
             }
-            L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { roomMore() }
+            L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { roomMore() }
         }
     }
 

@@ -21,15 +21,25 @@ private func roleDetail(_ name: String) -> CheinCopy {
     }
 }
 
+/// Prototype `ROLE_COL`: orange, blue, green, light grey (#C7C7C7), purple, salmon, cyan.
 func roleSwatch(_ index: Int) -> Color {
     switch index {
     case 0: CheinColor.warning
     case 1: CheinColor.accent
     case 2: CheinColor.success
-    case 3: CheinColor.textSecondary
-    case 4: CheinColor.sealInk
+    case 3: CheinColor.textPrimary.opacity(0.78)
+    case 4: CheinColor.accent
     case 5: CheinColor.destructive
     default: CheinColor.accent
+    }
+}
+
+/// Purple (#BF5AF2) and cyan (#5AC8FA) have no token: they are tinted from tokens with this glaze on top of `roleSwatch`.
+func roleSwatchGlaze(_ index: Int) -> Color {
+    switch index {
+    case 4: CheinColor.sealInk.opacity(0.55)
+    case 6: CheinColor.textPrimary.opacity(0.3)
+    default: Color.clear
     }
 }
 
@@ -175,10 +185,8 @@ struct DiscordRoleEditPage: View {
     private var locked: Bool { state == "owner-locked" || roleKey == "群主" }
     private var saving: Bool { state == "saving" || session.isBusy("role") }
     private var category: CheinCopy? { state == "new" ? nil : session.editingCategory }
-    private var ready: Bool {
-        if category != nil { return true }
-        return !session.roleNameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+    /// Prototype: 保存 is a live white pill (no nav-bar check); an empty name is flagged on tap by `saveRole`.
+    private var ready: Bool { true }
     private var missing: CheinCopy { CheinCopy(zh: "请填写身份组名称", en: "Enter a role name") }
     private var members: [DiscordPerson] {
         let limit = roleKey == "成员" ? 4 : 2
@@ -210,11 +218,8 @@ struct DiscordRoleEditPage: View {
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
                     }
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: CheinHit.minimum, maximum: CheinHit.minimum), spacing: CheinRadius.s)],
-                        alignment: .leading,
-                        spacing: CheinRadius.s
-                    ) {
+                    // Prototype `.dre-col`: one row of seven 34 pt swatches, 10 pt apart (44 pt hit frames touch).
+                    HStack(spacing: 0) {
                         ForEach(0..<7, id: \.self) { index in
                             Button {
                                 guard !locked else { return }
@@ -223,6 +228,7 @@ struct DiscordRoleEditPage: View {
                                 // Prototype `.dre-col button`: 34 pt swatch, 3 pt white ring when chosen, 44 pt hit area.
                                 Circle()
                                     .fill(roleSwatch(index))
+                                    .overlay(Circle().fill(roleSwatchGlaze(index)))
                                     .frame(width: 34, height: 34)
                                     .overlay {
                                         Circle()
@@ -323,15 +329,6 @@ struct DiscordRoleEditPage: View {
             ) {
                 session.show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
                 session.pop()
-            }
-        }
-        .toolbar {
-            if !locked {
-                ToolbarItem(placement: DiscordBar.trailing) {
-                    DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                        submitRole()
-                    }
-                }
             }
         }
         .onAppear(perform: seed)
@@ -495,13 +492,6 @@ struct DiscordServerProfilePage: View {
             .background(CheinColor.settingsGround)
         }
         .discordChrome(title: CheinCopy(zh: "服务器个人资料", en: "Server profile").text(lang), showsBack: showsBack, settings: true)
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    saveProfile()
-                }
-            }
-        }
         .onAppear {
             switch state {
             case "saving", "normal":

@@ -55,7 +55,8 @@ struct DiscordChannelCreatePage: View {
                     label: CheinCopy(zh: "频道名称", en: "Channel name"),
                     hint: session.channelNameError ? nil : CheinCopy(zh: "只能包含文字、数字和连字符", en: "Letters, numbers, and hyphens only"),
                     error: session.channelNameError ? missing : nil,
-                    counter: "\(session.channelName.count)/20"
+                    counter: "\(session.channelName.count)/20",
+                    insetLabel: true
                 ) {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: DiscordData.channelKinds[session.channelType].symbol)
@@ -70,6 +71,9 @@ struct DiscordChannelCreatePage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
+                    // Prototype `.field>label` floats inside the `.dcx-prefix` box: content sits below it.
+                    .padding(.top, CheinSpace.titleToContent)
+                    .padding(.bottom, CheinRadius.xs)
                     .discordPrefixInput(error: session.channelNameError)
                     .onChange(of: session.channelName) { value in
                         if value.count > 20 { session.channelName = String(value.prefix(20)) }
@@ -130,13 +134,6 @@ struct DiscordChannelCreatePage: View {
         .discordChrome(title: CheinCopy(zh: "创建频道", en: "Create channel").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }
         .animation(CheinMotion.push, value: session.channelType)
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    submitChannel()
-                }
-            }
-        }
         .onAppear {
             switch state {
             case "private":
@@ -217,13 +214,6 @@ struct DiscordCategoryCreatePage: View {
                 session.categoryNameError = false
             }
         }
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    submitCategory()
-                }
-            }
-        }
     }
 
     private func submitCategory() {
@@ -253,7 +243,8 @@ struct DiscordChannelSettingsPage: View {
                 ))
                 DiscordField(
                     label: CheinCopy(zh: "频道名称", en: "Channel name"),
-                    error: session.settingsNameError ? missing : nil
+                    error: session.settingsNameError ? missing : nil,
+                    insetLabel: true
                 ) {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: "number")
@@ -264,6 +255,8 @@ struct DiscordChannelSettingsPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
+                    .padding(.top, CheinSpace.titleToContent)
+                    .padding(.bottom, CheinRadius.xs)
                     .discordPrefixInput(error: session.settingsNameError)
                 }
                 DiscordField(label: CheinCopy(zh: "频道主题", en: "Channel theme"), insetLabel: true) {
@@ -343,13 +336,6 @@ struct DiscordChannelSettingsPage: View {
             ) {
                 session.show(CheinCopy(zh: "已删除 #\(channelNameZH)", en: "Deleted #\(channelNameEN)"))
                 session.pop()
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    saveChannel()
-                }
             }
         }
         .onAppear {

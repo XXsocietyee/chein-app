@@ -80,18 +80,14 @@ struct RoamStartPage: View {
                             chrome.say(lang == .en ? prefix + " " + name : prefix + name)
                         } label: {
                             HStack(spacing: CheinSpace.cardGap) {
-                                Image(systemName: choice.symbol)
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                                    .background(routeTint(index), in: CheinRadius.continuous(CheinRadius.s))
-                                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                                L03CellIcon(symbol: choice.symbol)
+                                VStack(alignment: .leading, spacing: 3) {
                                     Text(choiceName(index, choice).text(lang))
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.body, weight: .medium))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text(choice.detail.text(lang))
-                                        .font(.chein(.footnote))
+                                        .font(.chein(.subhead))
                                         .foregroundStyle(CheinColor.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -105,25 +101,28 @@ struct RoamStartPage: View {
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     .accessibilityHidden(picked != index)
                             }
-                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, CheinRadius.s)
                             .frame(minHeight: CheinSpace.rowHeight)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(L03PressStyle())
                     }
                 }
+                .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
                 L03SectionTitle(text: L03Text.settings.text(lang))
                 VStack(spacing: 0) {
                     toggle(L03Text.record.text(lang), sub: L03Text.recordSub.text(lang), on: $record)
                     toggle(L03Text.notify.text(lang), sub: nil, on: $notify)
                     toggle(L03Text.background.text(lang), sub: L03Text.backgroundSub.text(lang), on: $background)
                 }
+                .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
                 L03SectionTitle(text: L03Text.checks.text(lang))
                 VStack(spacing: 0) {
                     check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
@@ -142,9 +141,10 @@ struct RoamStartPage: View {
                         sheet = .safety
                     }
                 }
+                .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -158,7 +158,7 @@ struct RoamStartPage: View {
                         .accessibilityLabel(L03Text.loading.text(lang))
                         .transition(.opacity)
                 } else {
-                    L03IconButton(title: L03Text.start.text(lang), symbol: "play", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
+                    L03IconButton(title: L03Text.start.text(lang), symbol: "play.fill", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
                         withAnimation(CheinMotion.glass) { starting = true }
                         Task {
                             try? await Task.sleep(for: .milliseconds(700))
@@ -224,19 +224,20 @@ struct RoamStartPage: View {
         Toggle(isOn: on) {
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(title)
-                    .font(.chein(.body))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let sub {
                     Text(sub)
-                        .font(.chein(.footnote))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .tint(CheinColor.success)
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, 18)
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -245,46 +246,35 @@ struct RoamStartPage: View {
         return title
     }
 
-    private func routeTint(_ index: Int) -> Color {
-        switch index {
-        case 0: return CheinColor.success
-        case 1: return CheinColor.accent
-        default: return CheinColor.warning
-        }
-    }
-
     private func check(_ title: String, symbol: String, sub: String?, value: String?, tint: Color? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: CheinSpace.cardGap) {
-                Image(systemName: symbol)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                    .background(tint ?? CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                L03CellIcon(symbol: symbol)
                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                     Text(title)
-                        .font(.chein(.body))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let sub {
                         Text(sub)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: L03Measure.tight)
                 if let value {
                     Text(value)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(tint ?? CheinColor.textTertiary)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, 18)
+            .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }

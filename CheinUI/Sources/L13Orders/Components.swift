@@ -710,9 +710,11 @@ struct L13LargeTitle: View {
     let copy: CheinCopy
 
     var body: some View {
+        // Prototype .lt / .ticketing-b-lt: 700 34px, margin ≈0 16px 14px under the 52 pt nav row
+        // (the native toolbar already sits a few points lower than the web nav).
         L13Text(copy: copy, style: .largeTitle, weight: .bold)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -725,5 +727,30 @@ struct L13Footnote: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
+    }
+}
+
+/// Prototype `.chips button`: 36 pt pill, 16 pt side padding, 500 15 px (selected 600 on #F8F8F8),
+/// rgba(255,255,255,.08) fill with a .5 px rgba(255,255,255,.14) hairline.
+struct L13FilterChip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: 36)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay {
+                    Capsule().stroke(CheinColor.textPrimary.opacity(isOn ? 0 : 0.14), lineWidth: 0.5)
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(L13PressButtonStyle())
+        .animation(CheinMotion.press, value: isOn)
     }
 }

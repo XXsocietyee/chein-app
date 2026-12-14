@@ -108,9 +108,8 @@ struct MeRoot: View {
                 L01Text(empty ? L01Fixtures.meLevelEmpty : L01Fixtures.meLevel)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .accessibilityHidden(true)
+                HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
+                    L01APin(style: .caption)
                     L01Text(empty
                         ? CheinCopy(zh: "上海 · 连续探索 0 天", en: "Shanghai · 0-day streak")
                         : CheinCopy(zh: "上海 · 连续探索 \(L01Fixtures.streak) 天", en: "Shanghai · \(L01Fixtures.streak)-day streak"))
@@ -195,7 +194,7 @@ struct MeRoot: View {
             session.open("ticket-wallet")
         } label: {
             HStack(spacing: CheinRadius.xs) {
-                Image(systemName: "ticket")
+                Image(systemName: "ticket.fill")
                     .accessibilityHidden(true)
                 Text(CheinCopy(zh: "票夹", en: "Tickets").text(lang))
                     .fixedSize(horizontal: false, vertical: true)
@@ -255,6 +254,7 @@ struct MeRoot: View {
             Button { session.consumeTap { session.open("order-detail", params: ["id": "o1"], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     CheinPicture(L01Pictures.bOrderCover)
+                    L01APictureBlur(picture: L01Pictures.bOrderCover)
                     LinearGradient(
                         stops: [
                             .init(color: Color.clear, location: 0.45),

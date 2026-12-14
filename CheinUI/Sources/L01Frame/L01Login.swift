@@ -31,8 +31,9 @@ struct LoginRoot: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs)
                     .accessibilityAddTraits(.isHeader)
+                // `.subtitle`: 15 px, ink2.
                 L01Text(CheinCopy(zh: "同步你的票夹、俱乐部和城市印记", en: "Sync your wallet, clubs, and city stamps"))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.s)
@@ -45,6 +46,7 @@ struct LoginRoot: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
+        .background { L01ADefaultAmbient() }
         .cheinHaptic(.success, trigger: successes)
         .onAppear {
             if (failed || submitting) && session.loginPhone.isEmpty {

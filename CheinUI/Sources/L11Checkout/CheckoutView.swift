@@ -1205,11 +1205,14 @@ struct CheckoutView: View {
     }
 
     private func note(systemImage: String, icon: Color, title: String, detail: String, detailColor: Color, fill: Color) -> some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        // Prototype `.opt-note`: 16 pt icon (1 pt below the first line), 10 pt gap, 12/14 pt padding, 13 pt text.
+        HStack(alignment: .top, spacing: 10) {
             Image(systemName: systemImage)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
                 .foregroundStyle(icon)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: CheinSpace.side, height: CheinSpace.side)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
             (Text(title)
                 .font(.chein(.footnote, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -1217,9 +1220,10 @@ struct CheckoutView: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(detailColor))
             .fixedSize(horizontal: false, vertical: true)
+            .lineSpacing(2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, 14)
         .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(fill, in: CheinRadius.continuous(CheinRadius.s))

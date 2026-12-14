@@ -216,7 +216,7 @@ struct L05XmsRise<Content: View>: View {
     }
 }
 
-/// `.nav.clear`: dark top gradient + glass back button; once the hero scrolls past, the nav turns to
+/// `.nav.clear`: dark top gradient + bare chevron (as the prototype draws it); once the hero scrolls past, the nav turns to
 /// blurred glass and the title fades in from 6 pt below.
 struct L05XmsNav: View {
     let title: CheinCopy
@@ -261,7 +261,7 @@ struct L05XmsNav: View {
                     .offset(y: past ? 0 : L05XmsGap.six)
                     .accessibilityAddTraits(.isHeader)
                 HStack {
-                    L05Back(overImage: true, action: back)
+                    L05Back(overImage: false, action: back)
                     Spacer(minLength: 0)
                 }
             }

@@ -64,11 +64,12 @@ struct PassRevealScreen: View {
         GeometryReader { geo in
             ZStack {
                 CheinColor.ground
+                // .ticketing-a-ky: #0A0908 with a faint #1A1410 ellipse (90 % × 55 %) at 50 % 30 %, gone by 70 %
                 RadialGradient(
-                    colors: [CheinColor.warning.opacity(0.22), CheinColor.ground],
+                    colors: [CheinColor.warning.opacity(0.07), CheinColor.ground.opacity(0)],
                     center: UnitPoint(x: 0.5, y: 0.3),
                     startRadius: L12Metric.none,
-                    endRadius: geo.size.width
+                    endRadius: geo.size.height * 0.385
                 )
             }
         }
@@ -103,17 +104,29 @@ struct PassRevealScreen: View {
     private var gold: some View {
         GeometryReader { geo in
             // .grad: transparent 0 → #2A1E08 30 % → #8A6414 55 % → #D4A72C 80 % → #F2CF63 100 %
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0), location: 0),
-                    .init(color: CheinColor.warning.opacity(0.16), location: 0.3),
-                    .init(color: CheinColor.warning.opacity(0.52), location: 0.55),
-                    .init(color: CheinColor.warning.opacity(0.84), location: 0.8),
-                    .init(color: CheinColor.warning, location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            // amber stops lifted towards #F2CF63 gold by a white layer that only shows past 55 %
+            ZStack {
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.ground.opacity(0), location: 0),
+                        .init(color: CheinColor.warning.opacity(0.14), location: 0.3),
+                        .init(color: CheinColor.warning.opacity(0.5), location: 0.55),
+                        .init(color: CheinColor.warning.opacity(0.82), location: 0.8),
+                        .init(color: CheinColor.warning, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.textPrimary.opacity(0), location: 0.55),
+                        .init(color: CheinColor.textPrimary.opacity(0.12), location: 0.8),
+                        .init(color: CheinColor.textPrimary.opacity(0.38), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
             .frame(height: geo.size.height * 0.62)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .offset(y: showGradient ? geo.size.height * 0.14 : geo.size.height)

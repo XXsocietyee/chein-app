@@ -26,6 +26,8 @@ struct L03SealRequest: Identifiable, Equatable {
 struct L03SealHoldButton: View {
     let title: String
     var compact = false
+    /// Label only, plain white pill (prototype arrival card `打卡`); still press-and-hold to stamp.
+    var plain = false
     let onSealed: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
@@ -39,21 +41,27 @@ struct L03SealHoldButton: View {
 
     var body: some View {
         HStack(spacing: L03Measure.tight) {
-            Image(systemName: "checkmark")
-                .font(.chein(.body, weight: .semibold))
+            if !plain {
+                Image(systemName: "checkmark")
+                    .font(.chein(.body, weight: .semibold))
+            }
             Text(title)
                 .font(.chein(.body, weight: .semibold))
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: L03Measure.tight / 2) {
-                Circle()
-                    .stroke(CheinColor.primaryText.opacity(0.75), lineWidth: 2)
-                    .frame(width: CheinRadius.s + 2, height: CheinRadius.s + 2)
-                Text(L03SealText.hold.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            if !plain {
+                HStack(spacing: L03Measure.tight / 2) {
+                    Circle()
+                        .stroke(CheinColor.primaryText.opacity(0.75), lineWidth: 2)
+                        .frame(width: CheinRadius.s + 2, height: CheinRadius.s + 2)
+                    Text(L03SealText.hold.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .opacity(0.85)
             }
-            .opacity(0.85)
         }
         .foregroundStyle(CheinColor.primaryText)
         .padding(.horizontal, CheinSpace.side + L03Measure.tight / 2)
@@ -75,7 +83,7 @@ struct L03SealHoldButton: View {
                 )
             }
         }
-        .overlay(Capsule().strokeBorder(CheinColor.sealInk.opacity(0.55), lineWidth: 2))
+        .overlay(Capsule().strokeBorder(CheinColor.sealInk.opacity(plain && progress == 0 ? 0 : 0.55), lineWidth: 2))
         .clipShape(Capsule())
         .scaleEffect(holding ? 0.97 : 1)
         .animation(CheinMotion.press, value: holding)

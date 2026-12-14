@@ -402,7 +402,7 @@ struct L02Square: View {
                     .lineLimit(1)
                 Text(when.text(lang))
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(L02SQTone.ink3)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -637,13 +637,13 @@ struct L02Square: View {
                     Spacer(minLength: CheinRadius.xs)
                     Text(item.when.text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(L02SQTone.ink3)
                         .lineLimit(1)
                 }
                 Text(item.text.text(lang))
                     .font(item.removed ? Font.chein(.subhead).italic() : Font.chein(.subhead))
                     .lineSpacing(CheinRadius.xs / 2)
-                    .foregroundStyle(item.removed ? CheinColor.textTertiary : CheinColor.textPrimary)
+                    .foregroundStyle(item.removed ? L02SQTone.ink3 : CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .l02Wrap()
                 if !item.removed {
@@ -703,7 +703,7 @@ struct L02Square: View {
             L02SQAct(
                 system: item.liked ? "heart.fill" : "heart",
                 count: likes,
-                tint: item.liked ? CheinColor.destructive : CheinColor.textTertiary,
+                tint: item.liked ? CheinColor.destructive : L02SQTone.ink3,
                 label: CheinCopy(zh: "点赞评论，当前 \(likes)", en: "Like comment, currently \(likes)").text(lang),
                 small: true,
                 isOn: item.liked,
@@ -715,7 +715,7 @@ struct L02Square: View {
             }
             L02SQAct(
                 system: "bubble.left",
-                tint: CheinColor.textTertiary,
+                tint: L02SQTone.ink3,
                 label: CheinCopy(zh: "回复评论", en: "Reply to comment").text(lang),
                 small: true
             ) {
@@ -743,7 +743,7 @@ struct L02Square: View {
         Button(action: action) {
             Text(title.text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(L02SQTone.ink3)
                 .lineLimit(1)
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
@@ -767,7 +767,7 @@ struct L02Square: View {
                     text: $draft
                 )
                 .font(.chein(.subhead))
-                .foregroundStyle(sending ? CheinColor.textTertiary : CheinColor.textPrimary)
+                .foregroundStyle(sending ? L02SQTone.ink3 : CheinColor.textPrimary)
                 .focused($composing)
                 .submitLabel(.send)
                 .onSubmit { send() }
@@ -1124,12 +1124,12 @@ struct L02Square: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(CheinCopy(zh: "只改正文，图片、地点和关联保留", en: "Edits text only. Images, places, and links are kept").text(lang))
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(L02SQTone.ink3)
                     .l02Wrap()
                 Spacer(minLength: CheinSpace.side)
                 Text("\(editText.count)/500")
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(L02SQTone.ink3)
                     .monospacedDigit()
             }
             .padding(.horizontal, CheinRadius.xs * 3 / 4)
@@ -1378,7 +1378,7 @@ private struct L02SQSheet<Content: View>: View {
     private func grip(_ cap: CGFloat) -> some View {
         VStack(spacing: 0) {
             Capsule()
-                .fill(CheinColor.textTertiary)
+                .fill(L02SQTone.ink3)
                 .frame(width: CheinSpace.sectionTop + CheinRadius.xs * 3 / 4, height: CheinRadius.xs * 5 / 8)
                 .padding(.top, CheinRadius.xs)
                 .padding(.bottom, title == nil ? CheinRadius.xs : CheinRadius.xs / 2)
@@ -1599,7 +1599,7 @@ private struct L02SQAct: View {
         } label: {
             HStack(spacing: small ? CheinRadius.xs / 2 : CheinRadius.xs * 5 / 8) {
                 Image(systemName: system)
-                    .font(.chein(small ? .subhead : .title3))
+                    .font(.chein(small ? .footnote : .body, weight: .medium))
                     .scaleEffect(pulse ? 1.35 : 1)
                 if let count, count > 0 {
                     Text(L02Format.count(count))
@@ -1687,4 +1687,9 @@ private struct L02SQGlassButton: View {
         .buttonStyle(L02PressStyle(scale: 0.9))
         .accessibilityLabel(Text(label))
     }
+}
+
+/// Prototype `--ink3` (#A8A8A8 on #F8F8F8 ink): time stamps, comment actions and the muted lines of 帖文.
+fileprivate enum L02SQTone {
+    static let ink3: Color = CheinColor.textPrimary.opacity(168.0 / 248.0)
 }

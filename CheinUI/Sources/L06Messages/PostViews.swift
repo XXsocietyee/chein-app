@@ -48,11 +48,11 @@ struct PostDetailView: View {
     var body: some View {
         L06Page(title: showsThreads ? CheinCopy(zh: "帖文", en: "Post") : CheinCopy(zh: "", en: ""), large: false, trailing: {
             if showsThreads {
-                HStack(spacing: 0) {
-                    L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) {
+                HStack(spacing: CheinRadius.xs) {
+                    L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {
                         session.toast("已开启这条帖文的通知", "Notifications on for this post")
                     }
-                    L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { navMore() }
+                    L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }
                 }
             } else {
                 EmptyView()

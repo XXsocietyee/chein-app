@@ -80,7 +80,7 @@ struct ActivityDetailView: View {
     private var tools: some View {
         if hidesTools == false {
             HStack(spacing: CheinRadius.xs) {
-                L11GlassIcon(systemImage: "heart", label: pair("收藏", "Save")) {
+                L11GlassIcon(systemImage: "heart.fill", label: pair("收藏", "Save")) {
                     store.toast(pair("已收藏活动", "Event saved"))
                 }
                 L11GlassIcon(systemImage: "ellipsis", label: pair("更多", "More")) {
@@ -211,7 +211,7 @@ struct ActivityDetailView: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.top, 22)
     }
 
     private var factLine: some View {
@@ -223,8 +223,10 @@ struct ActivityDetailView: View {
 
     private var about: some View {
         L11Section(title: pair("关于这场活动", "About this event")) {
+            // Prototype `.ticketing-a-copy`: 15 pt, line-height 1.6, secondary ink.
             Text(activity.about.text(lang))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(6)
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

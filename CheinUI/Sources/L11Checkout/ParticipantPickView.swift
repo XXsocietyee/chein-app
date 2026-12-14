@@ -109,21 +109,24 @@ struct ParticipantPickView: View {
                         Rectangle()
                             .fill(CheinColor.textTertiary.opacity(0.35))
                             .frame(height: 0.5)
-                            .padding(.leading, CheinSpace.rowHeight)
+                            .padding(.leading, 50)
                     }
                     HStack(spacing: CheinRadius.s) {
                         Button {
                             store.toggleParticipant(person.id, lang: lang)
                         } label: {
                             HStack(spacing: CheinRadius.s) {
+                                // Prototype: 22 pt radio laid out flush (its 44 pt hit area overhangs by 11 pt).
                                 L11Radio(isOn: store.picked.contains(person.id))
-                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                    .padding(.horizontal, -11)
+                                VStack(alignment: .leading, spacing: 2) {
                                     Text(person.name)
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.subhead, weight: .medium))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text(person.phone)
                                         .font(.chein(.footnote))
+                                        .monospacedDigit()
                                         .foregroundStyle(CheinColor.textTertiary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -137,7 +140,7 @@ struct ParticipantPickView: View {
                             store.beginEditParticipant(person.id)
                         } label: {
                             Image(systemName: "pencil")
-                                .font(.chein(.body))
+                                .font(.chein(.subhead))
                                 .foregroundStyle(CheinColor.textTertiary)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
@@ -145,6 +148,7 @@ struct ParticipantPickView: View {
                         .accessibilityLabel(editLabel(person.name))
                     }
                     .padding(.leading, CheinSpace.side)
+                    .padding(.trailing, CheinRadius.s)
                     .frame(minHeight: CheinSpace.rowHeight)
                     .l11Stagger(index, step: 0.04)
                 }
@@ -155,13 +159,13 @@ struct ParticipantPickView: View {
                 store.beginAddParticipant()
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, 14)
             Text(t("参与人信息仅用于报名核验，只会提供给你报名的活动主办方。", "Attendee info is used only for sign-up verification and shared only with the host of the event you sign up for."))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side * 2)
-                .padding(.top, CheinRadius.s)
+                .padding(.top, 7)
         }
     }
 

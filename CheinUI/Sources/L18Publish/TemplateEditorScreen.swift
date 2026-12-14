@@ -146,7 +146,7 @@ struct TemplateEditorScreen: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
             if ["normal", "draft", "rejected", "failed"].contains(live) {
-                L18IconButton(system: "ellipsis", label: L18Copy.more) { overlay = .more }
+                L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { overlay = .more }
             }
         }
         .frame(minHeight: CheinHit.minimum)

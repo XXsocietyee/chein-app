@@ -714,10 +714,10 @@ struct L02CityPicker: View {
                 }
                 .coordinateSpace(.named(space))
                 .scrollDismissesKeyboard(.immediately)
-                // proto.css: the A–Z index sits in its own 44 pt column, grey, 120 pt above the bottom edge
-                .overlay(alignment: .bottomTrailing) {
+                // The A–Z index sits in its own 44 pt column, grey, centred on the screen height (as the prototype shot shows).
+                .overlay(alignment: .trailing) {
                     indexStrip(proxy)
-                        .padding(.bottom, CheinSpace.rowHeight + CheinSpace.titleToContent)
+                        .padding(.top, CheinSpace.sectionTop)
                 }
             }
             L02SNNav(
@@ -843,7 +843,7 @@ struct L02CityPicker: View {
                 mode = "normal"
             }
         default:
-            Image(systemName: "location")
+            Image(systemName: "location.fill")
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text(L02City.shanghai.name.l02(lang))
@@ -883,7 +883,7 @@ struct L02CityPicker: View {
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum - CheinRadius.xs / 2)
                         .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
                         .overlay {
                             if !on {
@@ -898,7 +898,8 @@ struct L02CityPicker: View {
             }
         }
         .padding(.leading, CheinSpace.side)
-        .padding(.trailing, CheinHit.minimum)
+        // proto: the chip grid and the city cards stop 60 pt short of the edge, clear of the A–Z column.
+        .padding(.trailing, CheinHit.minimum + CheinSpace.side)
     }
 
     @ViewBuilder
@@ -913,14 +914,10 @@ struct L02CityPicker: View {
             .padding(.trailing, CheinHit.minimum)
         } else {
             ForEach(found, id: \.0) { group in
+                // The title itself is the scroll target; the index jump anchors it below the nav (proto offsetTop − 110),
+                // so no tall anchor view sits between the letter and its card.
                 groupTitle(group.0)
-                    // scroll target sits a nav bar above the title so a jump lands it below the nav (proto offsetTop − 110)
-                    .background(alignment: .bottom) {
-                        Color.clear
-                            .frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinRadius.xs)
-                            .id(group.0)
-                            .accessibilityHidden(true)
-                    }
+                    .id(group.0)
                 cityGroup(group.1)
             }
         }
@@ -954,7 +951,7 @@ struct L02CityPicker: View {
         .padding(.vertical, CheinRadius.xs - 2)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.leading, CheinSpace.side)
-        .padding(.trailing, CheinHit.minimum)
+        .padding(.trailing, CheinHit.minimum + CheinSpace.side)
     }
 
     // MARK: A–Z index (zz-fix.js: one tall 44 pt strip; touch-drag scrubs, a bubble shows the letter)
@@ -1003,9 +1000,9 @@ struct L02CityPicker: View {
                     scrub = letter
                     scrubTaps += 1
                     if firstTouch {
-                        withAnimation(CheinMotion.push) { proxy.scrollTo(letter, anchor: .top) }
+                        withAnimation(CheinMotion.push) { proxy.scrollTo(letter, anchor: L02MCMetric.letterAnchor) }
                     } else {
-                        proxy.scrollTo(letter, anchor: .top)
+                        proxy.scrollTo(letter, anchor: L02MCMetric.letterAnchor)
                     }
                 }
                 .onEnded { _ in

@@ -159,6 +159,32 @@ fileprivate enum L01OnbFog {
         }
         ctx.fill(Path(rect), with: .color(CheinColor.textSecondary.opacity(0.42)))
         ctx.fill(Path(rect), with: .color(CheinColor.accent.opacity(0.06)))
+        // zz-mist.js "glowing edges": the mask, blurred 10 px, drawn source-atop at 55 % — the mist darkens into a
+        // soft rim around every hole before the hole is cut.
+        if !reveals.isEmpty {
+            ctx.blendMode = .sourceAtop
+            ctx.opacity = 0.55
+            ctx.drawLayer { rim in
+                rim.addFilter(.blur(radius: 10))
+                for r in reveals {
+                    let k = min(1, max(0, now.timeIntervalSince(r.t0) / 0.9))
+                    let e = 1 - pow(1 - k, 3)
+                    guard e > 0 else { continue }
+                    let rad = r.r * CGFloat(0.35 + 0.65 * e)
+                    let c = CGPoint(x: r.fx * size.width + r.dx, y: r.fy * size.height + r.dy)
+                    let g = Gradient(stops: [
+                        .init(color: CheinColor.ground.opacity(0.95 * e), location: 0.25),
+                        .init(color: CheinColor.ground.opacity(0.6 * e), location: 0.6),
+                        .init(color: CheinColor.ground.opacity(0), location: 1)
+                    ])
+                    rim.fill(
+                        Path(ellipseIn: CGRect(x: c.x - rad, y: c.y - rad, width: rad * 2, height: rad * 2)),
+                        with: .radialGradient(g, center: c, startRadius: 0, endRadius: rad)
+                    )
+                }
+            }
+            ctx.opacity = 1
+        }
         // reveal: soft holes that open over ~900 ms
         ctx.blendMode = .destinationOut
         for r in reveals {
@@ -183,7 +209,9 @@ fileprivate enum L01OnbFog {
             let k = now.timeIntervalSince(r.t0) / 1.6
             guard k >= 0, k < 1 else { continue }
             let c = CGPoint(x: r.fx * size.width + r.dx, y: r.fy * size.height + r.dy)
-            let g = Gradient(colors: [CheinColor.warning.opacity(0.32 * (1 - k)), CheinColor.warning.opacity(0)])
+            // rgba(255,214,150,a): a pale warm light, not the system orange.
+            let warm = Color(red: 1, green: 214 / 255, blue: 150 / 255)
+            let g = Gradient(colors: [warm.opacity(0.32 * (1 - k)), warm.opacity(0)])
             ctx.fill(
                 Path(ellipseIn: CGRect(x: c.x - 30, y: c.y - 30, width: 60, height: 60)),
                 with: .radialGradient(g, center: c, startRadius: 0, endRadius: 30)
@@ -485,6 +513,7 @@ struct OnbHeroPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var reveals: [L01OnbReveal] = []
+    @ScaledMetric(relativeTo: .largeTitle) private var heroTitle: CGFloat = 40
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -497,8 +526,9 @@ struct OnbHeroPage: View {
                 cityChip
                     .l01OnbRise(1)
                     .padding(.bottom, 14)
+                // `.onb-h1`: 800 40 px / 1.12 — larger than the 34 pt large-title token.
                 L01Text(CheinCopy(zh: "你的城市，\n还在雾里。", en: "Your city is\nstill in the fog."))
-                    .font(.chein(.largeTitle, weight: .heavy))
+                    .font(.system(size: heroTitle, weight: .heavy))
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .l01OnbRise(2)
@@ -555,9 +585,7 @@ struct OnbHeroPage: View {
 
     private var cityChip: some View {
         HStack(spacing: 6) {
-            Image(systemName: "mappin")
-                .font(.chein(.caption, weight: .semibold))
-                .accessibilityHidden(true)
+            L01APin(style: .footnote)
             L01Text(CheinCopy(zh: "上海 · 316 格迷雾，一格都还没拨开", en: "Shanghai · 316 squares of fog, none cleared yet"))
                 .font(.chein(.footnote, weight: .semibold))
         }
@@ -897,8 +925,8 @@ struct OnbLocationPage: View {
 
     private var why: some View {
         VStack(alignment: .leading, spacing: 10) {
-            whyRow("location.fill", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
-            whyRow("point.topleft.down.curvedto.point.bottomright.up", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
+            whyRow("mappin", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
+            whyRow("point.bottomleft.forward.to.point.topright.scurvepath", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
             whyRow("lock.fill", CheinCopy(zh: "只用来玩", en: "Only for play"), nil, CheinCopy(zh: "位置不出售、不做广告。你的足迹默认只有你自己看得到。", en: "Your location is never sold or used for ads. By default, only you can see your trail."), tint: false)
         }
         .padding(.top, 14)
@@ -916,7 +944,7 @@ struct OnbLocationPage: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: CheinRadius.xs) {
                     L01Text(title)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold)) // `.onb-why b`: 600 15px
                         .foregroundStyle(CheinColor.textPrimary)
                     if let badge {
                         L01Text(badge)
@@ -929,6 +957,7 @@ struct OnbLocationPage: View {
                 }
                 L01Text(detail)
                     .font(.chein(.footnote))
+                    .lineSpacing(3) // `.onb-why span`: 13px / 1.45
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
             }
         }

@@ -27,8 +27,14 @@ struct TopicStoryView: View {
     }
 
     var body: some View {
-        L10Scaffold(title: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), share: false) {
+        L10Scaffold(title: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), share: false, collapsesTitle: true) {
             VStack(alignment: .leading, spacing: 0) {
+                // Prototype nav `{ title }` → large page title in the body; the bar title fades in on scroll.
+                L10Text(copy: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), style: .largeTitle, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 4)
+                    .padding(.bottom, CheinRadius.s)
+                    .accessibilityAddTraits(.isHeader)
                 if phase != "missing-param" {
                     storyTabs
                 }

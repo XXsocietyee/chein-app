@@ -138,9 +138,9 @@ struct GrowthCenterPage: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(CheinColor.secondaryFill)
+                    Capsule().fill(Color.white.opacity(0.14))
                     Capsule()
-                        .fill(LinearGradient(colors: [CheinColor.accent.opacity(0.7), CheinColor.accent], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [l16GrowIndigo, CheinColor.accent], startPoint: .leading, endPoint: .trailing))
                         .frame(width: max(0, geo.size.width * (barShown || reduceMotion ? fraction : 0)))
                 }
             }
@@ -183,7 +183,7 @@ struct GrowthCenterPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [CheinColor.accent.opacity(0.32), CheinColor.accent.opacity(0.16)],
+                colors: [l16GrowIndigo.opacity(0.32), CheinColor.accent.opacity(0.16)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
@@ -793,3 +793,6 @@ private struct L16BoardRowPress: ButtonStyle {
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
+
+/// `#5E5CE6` from `.om-lv` / `.om-bar i` (zz-opt.js); not a CheinDesign token (frozen), so lane-local.
+private let l16GrowIndigo = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)

@@ -40,7 +40,9 @@ struct ClubsPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "俱乐部", en: "Clubs")) {
                     L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
+                        .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                        .background(.ultraThinMaterial, in: Circle())
                 }
                 if state == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后加入俱乐部、参加近期团", en: "Sign in to join clubs and upcoming groups"))
@@ -245,6 +247,7 @@ private struct L01ClubsCard: View {
     private var cover: some View {
         ZStack {
             CheinPicture(club.picture)
+            L01APictureBlur(picture: club.picture)
             LinearGradient(
                 stops: [
                     .init(color: Color.clear, location: 0.45),
@@ -259,16 +262,15 @@ private struct L01ClubsCard: View {
 
     private var cityChip: some View {
         HStack(spacing: CheinRadius.xs / 2) {
-            Image(systemName: "mappin")
-                .font(.chein(.caption))
-                .accessibilityHidden(true)
+            L01APin(style: .caption)
             L01Text(club.city)
         }
         .font(.chein(.caption, weight: .semibold))
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinRadius.s)
-        .padding(.vertical, CheinRadius.xs / 2)
-        .background(.ultraThinMaterial, in: Capsule())
+        // `.chip`: 3 × 9 padding on rgba(255,255,255,.12) — a faint wash, not a frosted material.
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3)
+        .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
         .padding(CheinRadius.s)
     }
 }

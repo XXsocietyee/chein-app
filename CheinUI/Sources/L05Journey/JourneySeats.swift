@@ -218,7 +218,8 @@ struct JourneySeatsPage: View {
                             .offset(y: CheinRadius.xs / 2)
                     }
                 }
-                L05Text(copy: name, style: .caption, color: CheinColor.textTertiary, align: .center)
+                // `.§seat small` is centred while it fits one line; once it wraps the lines run flush-left (阿柚 · 第 2 / 席).
+                L05Text(copy: name, style: .caption, color: CheinColor.textTertiary, align: .leading)
                     .frame(maxWidth: .infinity)
             }
             .frame(width: L05InvSize.seatColumn)

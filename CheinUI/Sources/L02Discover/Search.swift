@@ -89,11 +89,13 @@ struct L02Search: View {
             query = ""
             focused = true
         } label: {
+            // `.home-search-sx`: a 20-pt grey disc with a small black ✕ inside the 44-pt hit area.
             Image(systemName: "xmark")
-                .font(.chein(.caption, weight: .bold))
+                .font(.chein(.caption, weight: .heavy))
+                .imageScale(.small)
                 .foregroundStyle(CheinColor.primaryText)
-                .padding(CheinRadius.xs / 2 + 1)
-                .background(CheinColor.textPrimary.opacity(0.3), in: Circle())
+                .frame(width: CheinRadius.xs * 2.5, height: CheinRadius.xs * 2.5)
+                .background(CheinColor.textPrimary.opacity(0.55), in: Circle())
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
@@ -134,8 +136,8 @@ struct L02Search: View {
                     confirmClear = true
                 } label: {
                     Text(CheinCopy(zh: "清空", en: "Clear").l02(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(168.0 / 248.0))
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
                         .contentShape(Rectangle())
                 }
@@ -473,11 +475,13 @@ struct L02SearchResults: View {
                 query = ""
                 focused = true
             } label: {
+                // `.home-search-sx`: a 20-pt grey disc with a small black ✕ inside the 44-pt hit area.
                 Image(systemName: "xmark")
-                    .font(.chein(.caption, weight: .bold))
+                    .font(.chein(.caption, weight: .heavy))
+                    .imageScale(.small)
                     .foregroundStyle(CheinColor.primaryText)
-                    .padding(CheinRadius.xs / 2 + 1)
-                    .background(CheinColor.textPrimary.opacity(0.3), in: Circle())
+                    .frame(width: CheinRadius.xs * 2.5, height: CheinRadius.xs * 2.5)
+                    .background(CheinColor.textPrimary.opacity(0.55), in: Circle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
@@ -681,22 +685,22 @@ struct L02SearchResults: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.4, maxHeight: CheinSpace.rowHeight * 2.4)
             .clipped()
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                 Text(item.title.l02(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 Text(item.detail.l02(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(199.0 / 248.0))
                     .l02Wrap()
                 tagRow(item.tags)
-                    .padding(.top, CheinSpace.cardGap / 4)
+                    .padding(.top, CheinRadius.xs)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side - 2)
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinSpace.side - 2)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side + 2)
         }
         .background(CheinColor.surface)
         .clipShape(CheinRadius.continuous(CheinRadius.m))

@@ -502,7 +502,8 @@ struct ChannelRoot: View {
                     }
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.leading, CheinRadius.s)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    // `.dc-cath`: 4 pt padding around a 12 px label (the tap area stays full width).
+                    .frame(maxWidth: .infinity, minHeight: CheinRadius.l, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L01PressStyle(scale: 0.98))
@@ -514,6 +515,8 @@ struct ChannelRoot: View {
                     label: CheinCopy(zh: "在\(group.title.zh)中创建频道", en: "Create channel in \(group.title.en)")
                 ) { session.open("dc-channel-create") }
                 .foregroundStyle(CheinColor.textSecondary)
+                .scaleEffect(0.8)
+                .padding(.vertical, -CheinRadius.xs)
                 .padding(.trailing, CheinRadius.xs / 2)
             }
             ForEach(rooms) { room in
@@ -561,7 +564,7 @@ struct ChannelRoot: View {
                 .frame(width: 22)
                 .opacity(unread ? 1 : 0.75)
             L01Text(room.name)
-                .font(.chein(.body, weight: unread ? .semibold : .medium))
+                .font(.chein(.subhead, weight: unread ? .semibold : .medium))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if room.kind == "announce" {
                 Image(systemName: "lock.fill")
@@ -581,7 +584,8 @@ struct ChannelRoot: View {
         }
         .foregroundStyle(unread || mention > 0 ? CheinColor.textPrimary : CheinColor.textSecondary)
         .padding(.horizontal, 10)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.vertical, CheinRadius.xs)
+        .frame(minHeight: CheinSpace.side * 2 + 3)
         .overlay(alignment: .leading) {
             Capsule()
                 .fill(CheinColor.textPrimary)
@@ -601,7 +605,7 @@ struct ChannelRoot: View {
                         .frame(width: 22)
                         .opacity(live ? 1 : 0.75)
                     L01Text(room.name)
-                        .font(.chein(.body, weight: live ? .semibold : .medium))
+                        .font(.chein(.subhead, weight: live ? .semibold : .medium))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if live {
                         L01Text(CheinCopy(zh: "\(room.speaking.count) 人", en: "\(room.speaking.count) in voice"))
@@ -611,7 +615,8 @@ struct ChannelRoot: View {
                 }
                 .foregroundStyle(live ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .padding(.horizontal, 10)
-                .frame(minHeight: CheinHit.minimum)
+                .padding(.vertical, CheinRadius.xs)
+                .frame(minHeight: CheinSpace.side * 2 + 3)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L01ChanRowStyle())

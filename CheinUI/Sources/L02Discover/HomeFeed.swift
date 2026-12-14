@@ -96,7 +96,7 @@ struct L02HomeFeed: View {
                     .accessibilityLabel(Text(L02Copy.back.text(lang)))
             }
             Spacer(minLength: 0)
-            glassIcon("qrcode.viewfinder", CheinCopy(zh: "扫一扫", en: "Scan")) { session.open(CheinLink.to("scan-entry")) }
+            glassIcon("qrcode", CheinCopy(zh: "扫一扫", en: "Scan")) { session.open(CheinLink.to("scan-entry")) }
             glassIcon("magnifyingglass", L02Copy.search) { session.open(CheinLink.to("search")) }
             ZStack(alignment: .topTrailing) {
                 glassIcon("bell", CheinCopy(zh: "通知", en: "Notifications")) { session.open(CheinLink.to("notifications")) }
@@ -460,6 +460,7 @@ struct L02HomeFeed: View {
             if lang == .zh {
                 Text(eyebrow)
                     .font(.chein(.body, weight: .bold))
+                    .fontWidth(.condensed)
                     .foregroundStyle(CheinColor.textPrimary)
                     .textCase(.uppercase)
                     .l02Wrap()
@@ -473,7 +474,7 @@ struct L02HomeFeed: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
                 .l02Wrap()
             Spacer(minLength: CheinSpace.side)
             Button(action: action) {
@@ -483,8 +484,8 @@ struct L02HomeFeed: View {
                         .font(.chein(.caption, weight: .bold))
                         .accessibilityHidden(true)
                 }
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
             }
@@ -556,7 +557,7 @@ struct L02HomeFeed: View {
                     ForEach(0..<2, id: \.self) { _ in
                         CheinRadius.continuous(CheinRadius.card)
                             .fill(CheinColor.surface)
-                            .containerRelativeFrame(.horizontal) { width, _ in width - L02HFMetric.gutter * 2 }
+                            .containerRelativeFrame(.horizontal) { width, _ in (width + L02HFMetric.gutter * 2) * L02HFMetric.recoShare }
                     }
                 }
             }
@@ -581,7 +582,7 @@ struct L02HomeFeed: View {
                             recoCard(topic)
                         }
                         .buttonStyle(L02PressStyle())
-                        .containerRelativeFrame(.horizontal) { width, _ in width - L02HFMetric.gutter * 2 }
+                        .containerRelativeFrame(.horizontal) { width, _ in (width + L02HFMetric.gutter * 2) * L02HFMetric.recoShare }
                         .background {
                             // The first card's position drives the progress thumb continuously (feed.js rail scroll listener).
                             if index == 0 {
@@ -701,7 +702,7 @@ struct L02HomeFeed: View {
                                 .frame(height: CheinSpace.cardGap + 2)
                                 .padding(.trailing, CheinSpace.rowHeight)
                         }
-                        .containerRelativeFrame(.horizontal) { width, _ in width * L02HFMetric.eventShare }
+                        .containerRelativeFrame(.horizontal) { width, _ in (width + L02HFMetric.gutter * 2) * L02HFMetric.eventShare }
                     }
                 }
             }
@@ -793,7 +794,7 @@ struct L02HomeFeed: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle())
-        .containerRelativeFrame(.horizontal) { width, _ in width * L02HFMetric.eventShare }
+        .containerRelativeFrame(.horizontal) { width, _ in (width + L02HFMetric.gutter * 2) * L02HFMetric.eventShare }
         .accessibilityLabel(Text(title))
     }
 
@@ -899,12 +900,12 @@ struct L02HomeFeed: View {
                     xmasIntro
                 }
                 .buttonStyle(L02PressStyle())
-                .containerRelativeFrame(.horizontal) { width, _ in width * L02HFMetric.xmasShare }
+                .containerRelativeFrame(.horizontal) { width, _ in (width + L02HFMetric.gutter * 2) * L02HFMetric.xmasShare }
                 .accessibilityLabel(Text(CheinCopy(zh: "圣诞寻树，选一座城", en: "Christmas Tree Hunt: pick a city").text(lang)))
                 .id("intro")
                 ForEach(L02XmasCities.all) { city in
                     xmasCity(city)
-                        .containerRelativeFrame(.horizontal) { width, _ in width * L02HFMetric.xmasShare }
+                        .containerRelativeFrame(.horizontal) { width, _ in (width + L02HFMetric.gutter * 2) * L02HFMetric.xmasShare }
                         .id(city.id)
                 }
             }
@@ -1322,6 +1323,8 @@ fileprivate enum L02HFMetric {
     static let pacStrip = CheinSpace.rowHeight * 5.8
     /// Christmas cards: 309 of 402.
     static let xmasShare: CGFloat = 309.0 / 402.0
+    /// 推荐主题 card: `.reco{width:355px}` of 402 (the container already excludes the 22-pt content margins).
+    static let recoShare: CGFloat = 355.0 / 402.0
 }
 
 // MARK: - scroll snap (proto `scroll-snap-type: y proximity` on the six full-height pages)

@@ -760,21 +760,21 @@ struct L14Host: View {
     private var trailing: some View {
         switch session.route.pageID {
         case "invoice-list":
-            L14IconButton(system: "ellipsis", label: session.t(L14Copy.more)) { session.present(.more) }
+            L14IconButton(system: "ellipsis", label: session.t(L14Copy.more), glass: true) { session.present(.more) }
                 .opacity(session.sheet == .more ? 0 : 1)
                 .animation(CheinMotion.glass, value: session.sheet == .more)
         case "invoice-title-edit":
             if session.route.state == "edit" {
-                L14IconButton(system: "trash", label: session.t(L14Copy.deleteTitle)) {
+                L14IconButton(system: "trash", label: session.t(L14Copy.deleteTitle), glass: true) {
                     session.ask(.deleteTitle(session.route.titleID ?? "h1"))
                 }
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
         case "points-history":
-            L14IconButton(system: "info.circle", label: session.t(L14Copy.rules)) { session.present(.rules) }
+            L14IconButton(system: "info.circle", label: session.t(L14Copy.rules), glass: true) { session.present(.rules) }
         case "withdraw-history":
-            L14IconButton(system: "plus", label: session.t(L14Copy.startWithdraw)) { session.go("withdraw-apply") }
+            L14IconButton(system: "plus", label: session.t(L14Copy.startWithdraw), glass: true) { session.go("withdraw-apply") }
         case "withdraw-apply":
             L14TextNavButton(title: session.t(L14Copy.records)) { session.go("withdraw-history") }
         default:

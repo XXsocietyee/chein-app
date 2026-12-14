@@ -121,6 +121,7 @@ struct L13Chrome: ViewModifier {
                 }
             }
             .toolbarBackground(clear ? .hidden : .automatic, for: .navigationBar)
+            .l13ClearTopEdge(clear)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .cheinGround(.content)
     }
@@ -892,6 +893,18 @@ extension ToolbarContent {
     func l13OwnGlass() -> some ToolbarContent {
         if #available(iOS 26.0, *) {
             self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
+extension View {
+    /// `nav.clear` pages: the picture runs to the top edge, so iOS 26's top scroll-edge blur must not band it.
+    @ViewBuilder
+    func l13ClearTopEdge(_ clear: Bool) -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectHidden(clear, for: .top)
         } else {
             self
         }

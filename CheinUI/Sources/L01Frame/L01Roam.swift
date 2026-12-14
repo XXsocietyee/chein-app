@@ -12,6 +12,7 @@ struct RoamPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var citySheet = false
+    @State private var pinTaps = 0
     @State private var taps = 0
     @State private var ticketID: String? = L01Fixtures.topics.first?.id
     @State private var tileFrames: [String: CGRect] = [:]
@@ -91,10 +92,20 @@ struct RoamPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: CheinSpace.side)
-            L01IconButton(system: "mappin", label: CheinCopy(zh: "定位", en: "Location")) {
+            // Prototype glass button with the filled teardrop pin (`ic('pin')`), not SF `mappin`.
+            Button {
+                pinTaps += 1
                 citySheet = true
+            } label: {
+                L01APin(style: .body)
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Circle())
             }
+            .buttonStyle(L01PressStyle(scale: 0.9))
             .background(.ultraThinMaterial, in: Circle())
+            .accessibilityLabel(Text(CheinCopy(zh: "定位", en: "Location").text(lang)))
+            .cheinHaptic(.selection, trigger: pinTaps)
             L01IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Maps")) {
                 session.open("roam-map")
             }

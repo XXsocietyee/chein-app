@@ -154,29 +154,33 @@ struct L13OrderDetailView: View {
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        // `.tx`: amount 700 34px · title 600 17px (margin-top 2) · when 12px (margin 3 0 8) · pill.
+        VStack(alignment: .leading, spacing: 0) {
             Text(L13Money.exact(order.wechat))
                 .font(.chein(.largeTitle, weight: .bold))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
             Text(order.title.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
             Text(order.when.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 3)
             // `.ticketing-b-pill` (+ tone): a muted status keeps the plain white-on-glass pill.
             Text(status.text.text(lang))
                 .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(status.tone == .mute ? CheinColor.textPrimary : L13ToneColor.ink(status.tone))
                 .padding(.horizontal, CheinRadius.s - 2)
-                .frame(minHeight: CheinRadius.l - 4)
+                .frame(minHeight: 24)
                 .background(
                     status.tone == .mute ? CheinColor.textPrimary.opacity(0.14) : L13ToneColor.ink(status.tone).opacity(0.2),
                     in: Capsule()
                 )
-                .padding(.top, CheinRadius.xs - 2)
+                .padding(.top, CheinRadius.xs)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .bottomLeading)

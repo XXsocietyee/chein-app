@@ -40,7 +40,7 @@ struct L02TopicList: View {
             trailing: {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     L02TAGlassButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
-                    L02TAGlassButton(system: "map", label: CheinCopy(zh: "地图", en: "Map")) { session.open(CheinLink.to("search-map")) }
+                    L02TAGlassButton(system: "map.fill", label: CheinCopy(zh: "地图", en: "Map")) { session.open(CheinLink.to("search-map")) }
                 }
             },
             content: {
@@ -64,7 +64,7 @@ struct L02TopicList: View {
             Text("EDITOR'S PICKS · \(session.city.short(lang))")
                 .font(.chein(.subhead, weight: .bold).width(.condensed))
                 .tracking(0.3)
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                 .l02Wrap()
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, L02TALayout.subtitleGap)
@@ -398,7 +398,7 @@ struct L02ActivityList: View {
             // `.sum`: margin 4 16 12, 13 pt tertiary; the row keeps its height when there is nothing to count.
             Text(items.isEmpty ? " " : summary(items.count))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(L02TATone.ink3)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, CheinSpace.side)
@@ -472,10 +472,10 @@ struct L02ActivityList: View {
             }
             Text(event.sub.text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(L02TATone.ink2)
                 .multilineTextAlignment(.leading)
                 .l02Wrap()
-                .padding(.top, L02TALayout.subTop)
+                .padding(.top, L02TALayout.subTop * 2)
             if let gap = event.gap {
                 Text(gap.text(lang))
                     .font(.chein(.footnote))
@@ -485,10 +485,10 @@ struct L02ActivityList: View {
             }
             Text(meta(event))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(L02TATone.ink3)
                 .multilineTextAlignment(.leading)
                 .l02Wrap()
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinRadius.s)
             if event.pct >= 0 {
                 HStack(spacing: CheinRadius.xs) {
                     L02TAGrowBar(fraction: CGFloat(event.pct) / 100)
@@ -561,6 +561,12 @@ struct L02ActivityList: View {
 // MARK: - Shared helpers for these two pages
 
 /// Measurements from proto.css / 00-shared.js, expressed in design tokens.
+/// Prototype text inks on the elevated card: `--ink2` #C7C7C7 and `--ink3` #A8A8A8 over #F8F8F8 ink.
+fileprivate enum L02TATone {
+    static let ink2: Color = CheinColor.textPrimary.opacity(199.0 / 248.0)
+    static let ink3: Color = CheinColor.textPrimary.opacity(168.0 / 248.0)
+}
+
 fileprivate enum L02TALayout {
     /// `.nav` content row: 46 pt under the status bar.
     static let nav: CGFloat = CheinHit.minimum + CheinRadius.xs / 4

@@ -117,10 +117,26 @@ struct L02ChipButton: View {
     @State private var taps = 0
 
     var body: some View {
-        CheinChip(title, isOn: isOn) {
+        // `.chips button`: 36-pt capsule, 16-pt sides, 500/15 (600 when selected), .5 hairline on the unselected chip;
+        // the 44-pt hit target is kept by the transparent vertical padding around it.
+        Button {
             taps += 1
             action()
+        } label: {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(CheinColor.textPrimary.opacity(isOn ? 0 : 0.14), lineWidth: 0.5)
+                }
+                .padding(.vertical, CheinRadius.xs / 2)
+                .contentShape(Capsule())
         }
+        .buttonStyle(L02PressStyle())
         .cheinHaptic(.selection, trigger: taps)
     }
 }

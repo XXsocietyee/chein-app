@@ -146,11 +146,29 @@ struct L04Chip: View {
     let action: () -> Void
     @State private var taps = 0
 
+    /// `.chips button`: a 36pt pill, 16pt in, 15pt medium on 8% white with a 14% hairline;
+    /// selected is the white pill with near-black semibold text. The 44pt hit area wraps it.
     var body: some View {
-        CheinChip(title, isOn: isOn) {
+        Button {
             taps += 1
             action()
+        } label: {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(isOn ? Color.clear : CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+                }
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Capsule())
+                .animation(CheinMotion.glass, value: isOn)
         }
+        .buttonStyle(L04Press())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
         .cheinHaptic(.selection, trigger: taps)
     }
 }
@@ -545,7 +563,10 @@ struct L04Header: View {
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .contentShape(Rectangle())
+                            // The prototype's nav share control is a dark round button with a hairline rim.
+                            .background(CheinColor.surface.opacity(0.72), in: Circle())
+                            .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.10), lineWidth: 0.5))
+                            .contentShape(Circle())
                     }
                     .accessibilityLabel(Text(L04Copy.share.text(lang)))
                 }
@@ -875,9 +896,12 @@ struct L04FogMap: View {
                 }
                 if showsLabels(scene) {
                     ForEach(Array(L04Copy.mapDistricts.enumerated()), id: \.offset) { index, name in
+                        // The prototype's district names are ~9pt: lit ones near-white, fogged ones faint.
                         Text(name.text(lang))
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(lit.contains(index) ? CheinColor.warning : CheinColor.textTertiary)
+                            .font(.chein(.caption))
+                            .foregroundStyle(lit.contains(index) ? CheinColor.textPrimary.opacity(0.85) : CheinColor.textTertiary)
+                            .fixedSize()
+                            .scaleEffect(0.72)
                             .position(L04City.project(L04City.center(index), box: box, size: size, meet: meet))
                     }
                 }
@@ -898,6 +922,7 @@ struct L04FogMap: View {
             }
         }
         .background(CheinColor.surface)
+        .clipped()
         .accessibilityLabel(Text(L04Copy.cityMap.text(lang)))
     }
 
@@ -987,20 +1012,21 @@ struct L04Legend: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        HStack(spacing: CheinSpace.side) {
+        // `.§legend`: 12pt gap, 9pt dots, 5/10 padding on a 60% black pill.
+        HStack(spacing: CheinRadius.s) {
             key(CheinColor.warning, L04Copy.litAreas)
-            key(CheinColor.secondaryFill, L04Copy.fogRemains)
+            key(CheinColor.textTertiary, L04Copy.fogRemains)
         }
         .font(.chein(.caption))
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.xs)
+        .padding(.horizontal, CheinRadius.xs + CheinRadius.xs / 4)
+        .padding(.vertical, CheinRadius.xs / 2 + 1)
         .background(CheinColor.settingsGround.opacity(0.6), in: Capsule())
     }
 
     private func key(_ color: Color, _ label: CheinCopy) -> some View {
-        HStack(spacing: CheinRadius.xs) {
-            Circle().fill(color).frame(width: CheinRadius.s, height: CheinRadius.s)
+        HStack(spacing: CheinRadius.xs / 2) {
+            Circle().fill(color).frame(width: CheinRadius.xs + 1, height: CheinRadius.xs + 1)
             Text(label.text(lang)).l04Wrap()
         }
     }

@@ -689,7 +689,7 @@ struct ChannelCreateView: View {
     private var nameOK: Bool { trimmed.count >= 2 }
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "新建群聊", en: "New group chat"), large: false, trailing: { navCreate }) {
+        L06Page(title: CheinCopy(zh: "新建群聊", en: "New group chat"), trailing: { navCreate }) {
             content
         }
         .onAppear {
@@ -715,7 +715,10 @@ struct ChannelCreateView: View {
                 )
                 .padding(.horizontal, CheinRadius.s)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
+                // Prototype nav `.glass-btn` text pill.
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
+                .contentShape(Capsule())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .disabled(working)
@@ -1185,7 +1188,7 @@ struct ChannelInfoView: View {
     private var draftTrimmed: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "频道信息", en: "Channel info"), settings: true, large: false) {
+        L06Page(title: CheinCopy(zh: "频道信息", en: "Channel info"), settings: true) {
             content
         }
         .onAppear(perform: load)
