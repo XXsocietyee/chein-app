@@ -874,7 +874,9 @@ struct L02CityPicker: View {
     private func chipGrid(_ ids: [String], marksCurrent: Bool) -> some View {
         let cities = ids.compactMap { id in L02City.all.first { $0.zh == id } }
         let columns = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3)
-        return LazyVGrid(columns: columns, spacing: CheinRadius.xs) {
+        // Keep the prototype’s 40 pt chips and row positions while extending each tap target.
+        let hitInset = CheinRadius.xs / 4
+        return LazyVGrid(columns: columns, spacing: CheinRadius.xs - 2 * hitInset) {
             ForEach(cities) { city in
                 let on = marksCurrent && city.zh == session.city.zh
                 Button { choose(city) } label: {
@@ -883,7 +885,7 @@ struct L02CityPicker: View {
                         .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum - CheinRadius.xs / 2)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum - 2 * hitInset)
                         .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
                         .overlay {
                             if !on {
@@ -891,12 +893,14 @@ struct L02CityPicker: View {
                                     .stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
                             }
                         }
+                        .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L02PressStyle())
                 .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
             }
         }
+        .padding(.vertical, -hitInset)
         .padding(.leading, CheinSpace.side)
         // proto: the chip grid and the city cards stop 60 pt short of the edge, clear of the A–Z column.
         .padding(.trailing, CheinHit.minimum + CheinSpace.side)
