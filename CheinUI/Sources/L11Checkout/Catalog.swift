@@ -49,6 +49,7 @@ public struct L11CheckoutRoot: View {
                     L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
                 }
         }
+        .preference(key: CheinInnerNavigation.self, value: !store.path.isEmpty)
         .onDisappear { store.stopPaymentPreview() }
         .animation(CheinMotion.push, value: store.path.count)
         .overlay {
