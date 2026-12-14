@@ -1411,7 +1411,7 @@ struct L20Router: View {
         case "poi-challenge": PoiChallengePage()
         default:
             CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
-                .transformEnvironment(\.cheinLocalBack) { [codeBack] in $0 = codeBack }
+                .environment(\.cheinLocalBack, codeBack.map { back in { @MainActor @Sendable in back() } })
         }
     }
 }
