@@ -755,7 +755,7 @@ final class L14Session: ObservableObject {
 
     func sendEmail() {
         afterBusy("send") {
-            self.closeSheet()
+            if self.sheet == .send { self.closeSheet() }
             self.say(L14Copy.emailSent, .success)
         }
     }

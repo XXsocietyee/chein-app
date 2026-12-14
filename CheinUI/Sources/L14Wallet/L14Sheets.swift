@@ -31,16 +31,33 @@ struct L14SheetRouter: View {
                 .accessibilityLabel(Text(session.t(L14Copy.adjustHeight)))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { onGrabberTap() }
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .padding(.horizontal, CheinSpace.side)
-                .contentShape(Rectangle())
-                .gesture(headerDrag)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: CheinRadius.xs) {
+                CheinGlassClose {
+                    guard session.sheet == sheet else { return }
+                    session.closeSheet()
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                    .gesture(headerDrag)
+                    .accessibilityAddTraits(.isHeader)
+                if let primary {
+                    L14IconButton(system: "checkmark", label: session.t(primary.label)) {
+                        guard session.sheet == sheet else { return }
+                        primary.run()
+                    }
+                    .background(CheinColor.accent, in: Circle())
+                    .disabled(sheet == .send && session.busyKey == "send")
+                } else {
+                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, CheinRadius.s)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content
@@ -108,6 +125,29 @@ struct L14SheetRouter: View {
         }
     }
 
+    // v36 mirrors the sheet's primary button in its header. Secondary actions stay in the body.
+    private var primary: (label: CheinCopy, run: () -> Void)? {
+        switch sheet {
+        case .send: (L14Copy.send, { session.sendEmail() })
+        case .rules: (L14Copy.earnInGrowth, { session.go("growth") })
+        case .stages: (L14Copy.gotIt, { session.closeSheet() })
+        case .withdrawal where session.pickedWithdrawal().status == 2:
+            (L14Copy.withdrawAgain, { session.showContact = true })
+        case .more, .support, .pickTitle, .point, .withdrawal: nil
+        }
+    }
+
+    @ViewBuilder
+    private var primaryButton: some View {
+        if let primary {
+            if sheet == .send {
+                L14MarkButton(title: session.t(primary.label), busy: session.busyKey == "send", action: primary.run)
+            } else {
+                CheinButton(session.t(primary.label), action: primary.run)
+            }
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch sheet {
@@ -172,12 +212,12 @@ struct L14SheetRouter: View {
                 counter: "",
                 inset: false
             )
-            L14MarkButton(title: session.t(L14Copy.send), busy: session.busyKey == "send") { session.sendEmail() }
+            primaryButton
         case .rules:
             rule(session.t(L14Copy.ruleEarn))
             rule(session.t(L14Copy.rulePay))
             rule(session.t(L14Copy.ruleRefund))
-            CheinButton(session.t(L14Copy.earnInGrowth)) { session.go("growth") }
+            primaryButton
         case .point:
             if let point = session.pickedPoint() {
                 L14Group(inset: false) {
@@ -202,7 +242,7 @@ struct L14SheetRouter: View {
             stageLine(session.t(L14Copy.ready), session.t(L14Copy.stageReadyBody))
             stageLine(session.t(L14Copy.withdrawing), session.t(L14Copy.stageMovingBody))
             stageLine(session.t(L14Copy.received), session.t(L14Copy.stageDoneBody))
-            CheinButton(session.t(L14Copy.gotIt)) { session.closeSheet() }
+            primaryButton
         }
     }
 
@@ -232,9 +272,7 @@ struct L14SheetRouter: View {
             if item.status == 2 {
                 L14FootNote(text: session.t(L14Copy.failReason))
             }
-            if item.status == 2 {
-                CheinButton(session.t(L14Copy.withdrawAgain)) { session.showContact = true }
-            }
+            primaryButton
             CheinButton(session.t(L14Copy.questionWithdraw), kind: .secondary) { session.present(.support) }
         }
     }
