@@ -12,6 +12,7 @@ struct LoginRoot: View {
     @State private var codeBusy = false
     @State private var loginBusy = false
     @State private var appleBusy = false
+    @State private var signInTask: Task<Void, Never>?
     @State private var successes = 0
 
     private var submitting: Bool { state == "submitting" }
@@ -53,6 +54,17 @@ struct LoginRoot: View {
                 session.loginPhone = "138 0000 0000"
             }
         }
+        .onDisappear { cancelSignIn() }
+        .onChange(of: session.currentID) { _, page in
+            if page != "login" { cancelSignIn() }
+        }
+    }
+
+    private func cancelSignIn() {
+        signInTask?.cancel()
+        signInTask = nil
+        loginBusy = false
+        appleBusy = false
     }
 
     // MARK: fields
@@ -182,10 +194,13 @@ struct LoginRoot: View {
         guard !submitting, !loginBusy, !appleBusy else { return }
         focus = nil
         if apple { appleBusy = true } else { loginBusy = true }
-        Task { @MainActor in
+        signInTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: L01LoginTiming.busy)
+            guard !Task.isCancelled else { return }
+            signInTask = nil
             loginBusy = false
             appleBusy = false
+            guard session.currentID == "login" else { return }
             successes += 1
             finish()
         }
