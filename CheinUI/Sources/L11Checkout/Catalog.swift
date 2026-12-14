@@ -37,7 +37,8 @@ public struct L11CheckoutRoot: View {
 
     public init(pageID: String = "activity-detail", state: String = "normal", params: [String: String] = [:]) {
         let store = L11Store()
-        store.bootstrap(pageID: pageID, state: state, params: params)
+        // A routed URL cannot supply receipt amounts. Internal checkout uses the existing store.
+        store.bootstrap(pageID: pageID, state: state, params: pageID == "checkout-success" ? [:] : params)
         _store = State(wrappedValue: store)
     }
 

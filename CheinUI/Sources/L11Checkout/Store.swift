@@ -177,8 +177,20 @@ final class L11Store {
         case "checkout":
             applyCheckout(state)
             if state != "free" && state != "sold-out" && state != "waitlist" && state != "offered" && state != "closed" {
-                if let a = params["aid"] { aid = a }
-                if let t = params["tid"], activity.tickets.contains(where: { $0.id == t }) { tid = t }
+                if let a = params["aid"] {
+                    guard L11Fixtures.activity(a).id == a else { applyCheckout("missing-param"); return }
+                    aid = a
+                }
+                if let t = params["tid"] {
+                    guard activity.tickets.contains(where: { $0.id == t }) else { applyCheckout("missing-param"); return }
+                    tid = t
+                } else if !activity.tickets.contains(where: { $0.id == tid }) {
+                    tid = ticket.id
+                }
+                if let raw = params["qty"] {
+                    guard let q = Int(raw), (1...maxQty).contains(q) else { applyCheckout("missing-param"); return }
+                    qty = q
+                }
             }
         case "checkout-success":
             applySuccess(state)
@@ -196,7 +208,10 @@ final class L11Store {
 
     func applyActivity(_ state: String, id: String? = nil) {
         activityState = state
-        if let id { aid = L11Fixtures.activity(id).id }
+        if let id {
+            guard L11Fixtures.activity(id).id == id else { activityState = "missing-param"; return }
+            aid = id
+        }
         ownerForm = false
         ownerBusy = false
         cancelReason = ""
