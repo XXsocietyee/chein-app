@@ -333,6 +333,7 @@ struct Badge3DPage: View {
                         .padding(.top, CheinRadius.xs * 0.625)
                         .padding(.horizontal, CheinSpace.side)
                     L05Text(copy: hint, style: .caption, color: CheinColor.textTertiary, align: .center)
+                        .accessibilityHidden(interactive)
                         .padding(.top, CheinRadius.s)
                         .padding(.bottom, CheinSpace.titleToContent)
                         .padding(.horizontal, CheinSpace.side)
@@ -366,7 +367,8 @@ struct Badge3DPage: View {
         switch state {
         case "loading": CheinCopy(zh: "正在准备 3D 徽章…", en: "Preparing 3D badge…")
         case "fallback": CheinCopy(zh: "静态预览", en: "Static preview")
-        case "reduced": CheinCopy(zh: "已减少动态效果", en: "Reduced motion on")
+        case _ where systemReduce || state == "reduced":
+            CheinCopy(zh: "已减少动态效果，点一下翻面", en: "Reduced motion on. Tap to flip.")
         default: CheinCopy(zh: "点一下转一圈，左右拖动", en: "Tap to spin once, drag left or right")
         }
     }
@@ -399,21 +401,48 @@ private struct L05AlbMedalStage: View {
                 L05AlbMono(glyph: badge.glyph, tone: badge.tone, glyphScale: 80.0 / 28.0)
                     .frame(width: medalSide * 1.1, height: medalSide * 1.1)
             default:
-                medal
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(drag)
+                target
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(badge.name.text(lang)))
-                    .accessibilityHint(Text(CheinCopy(zh: "点一下转一圈", en: "Tap to spin once").text(lang)))
+                    .accessibilityValue(Text(face.text(lang)))
+                    .accessibilityHint(Text(CheinCopy(zh: "点一下翻面", en: "Tap to flip").text(lang)))
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { spin() }
+                    .accessibilityAction { flip() }
             }
         }
         .frame(maxWidth: .infinity)
         .frame(height: stageHeight)
         .onAppear(perform: intro)
+        .onChange(of: still) { _, reduced in
+            guard reduced else { return }
+            introTask?.cancel()
+            dragging = false
+            angle = (angle / 180).rounded() * 180
+        }
         .onDisappear { introTask?.cancel() }
+    }
+
+    @ViewBuilder private var target: some View {
+        let stage = medal
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        if still {
+            stage.onTapGesture { flip() }
+        } else {
+            stage.gesture(drag)
+        }
+    }
+
+    private var face: CheinCopy {
+        let back = Int((angle / 180).rounded()) % 2 != 0
+        return back
+            ? CheinCopy(zh: "背面，CHEIN，\(badge.meta.zh)", en: "Back, CHEIN, \(badge.meta.en)")
+            : CheinCopy(zh: "正面，\(badge.glyph)", en: "Front, \(badge.glyph)")
+    }
+
+    private func flip() {
+        introTask?.cancel()
+        withAnimation(turn) { angle = ((angle / 180).rounded() + 1) * 180 }
     }
 
     private var medal: some View {
