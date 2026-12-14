@@ -8,6 +8,7 @@ struct L02MerchantIntro: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @StateObject private var draft: L02MerchantDraft
     @State private var mode: String
     @State private var sheet: Sheet?
@@ -784,7 +785,9 @@ struct L02MerchantIntro: View {
             wizardCTA
         } else if mode == "success" {
             ctaBox {
-                CheinButton(CheinCopy(zh: "返回首页", en: "Back to home").text(lang)) { goHome() }
+                CheinButton(CheinCopy(zh: "返回首页", en: "Back to home").text(lang)) {
+                    if let rootTab { rootTab("home", nil, nil) } else { goHome() }
+                }
             }
         } else if Self.statusStates.contains(mode) {
             ctaBox { statusAction }

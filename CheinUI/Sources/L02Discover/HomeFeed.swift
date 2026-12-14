@@ -9,6 +9,7 @@ struct L02HomeFeed: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @State private var mode = ""
     @State private var segment = 0
     @State private var extra: [L02FeedCard] = []
@@ -826,7 +827,10 @@ struct L02HomeFeed: View {
             )
             atTop(height, 0.152) { head(title, eyebrow) }
             atBottom(height, 0.16) {
-                copyBlock(lead: lead, body: body, button: button) { session.open(CheinLink.to(target)) }
+                copyBlock(lead: lead, body: body, button: button) {
+                    if target == "clubs", let rootTab { rootTab("clubs", nil, nil) }
+                    else { session.open(CheinLink.to(target)) }
+                }
             }
             chevron(proxy, index + 1, height: height)
         }
@@ -868,7 +872,8 @@ struct L02HomeFeed: View {
                     button: CheinCopy(zh: "去发布", en: "Post")
                 ) {
                     // `data-tab="publish"`: the 发布 tab's root page is the template library (proto P.roots).
-                    session.open(CheinLink.to("template"))
+                    if let rootTab { rootTab("template", nil, nil) }
+                    else { session.open(CheinLink.to("template")) }
                 }
             }
             chevron(proxy, 5, height: height)

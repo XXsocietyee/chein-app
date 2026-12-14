@@ -8,6 +8,7 @@ struct L02MyLikes: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @State private var tab = 0
     @State private var phase = ""
     @State private var busy = false
@@ -145,7 +146,10 @@ struct L02MyLikes: View {
                 symbol: emptySymbol,
                 title: emptyTitle.text(lang),
                 actionTitle: tab == 0 ? CheinCopy(zh: "去俱乐部看看", en: "Check out clubs").text(lang) : CheinCopy(zh: "去发现主题", en: "Discover themes").text(lang),
-                action: { session.open(CheinLink.to(tab == 0 ? "clubs" : "topic-list")) }
+                action: {
+                    if tab == 0, let rootTab { rootTab("clubs", nil, nil) }
+                    else { session.open(CheinLink.to(tab == 0 ? "clubs" : "topic-list")) }
+                }
             )
         } else {
             content
@@ -410,6 +414,7 @@ struct L02Notifications: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @State private var tab = 0
     @State private var phase = ""
     @State private var busy = false
@@ -506,7 +511,10 @@ struct L02Notifications: View {
                 title: CheinCopy(zh: "还没有通知", en: "No notifications yet").text(lang),
                 detail: CheinCopy(zh: "有人点赞、评论，或者你报名的活动快开始时，会在这里告诉你", en: "You'll be told here when someone likes or comments, or an event you signed up for is about to start").text(lang),
                 actionTitle: CheinCopy(zh: "去逛逛", en: "Browse").text(lang),
-                action: { session.open(CheinLink.to("home-feed")) }
+                action: {
+                    if let rootTab { rootTab("home", nil, nil) }
+                    else { session.open(CheinLink.to("home-feed")) }
+                }
             )
         } else {
             unreadLine
