@@ -338,6 +338,7 @@ struct CheckoutView: View {
                         .foregroundStyle(CheinColor.textTertiary)
                 }
                 .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
             }
             .buttonStyle(L11SheetsPressStyle())
             participantBody
@@ -458,6 +459,7 @@ struct CheckoutView: View {
                         store.pulse(.selection)
                     } label: {
                         feeLine(quote.ticket.name.text(lang), value: ticketPrice, chevron: true)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(L11SheetsPressStyle())
                     .accessibilityLabel(t("切换票种，当前 \(quote.ticket.name.text(lang))", "Switch ticket type, current: \(quote.ticket.name.text(lang))"))
