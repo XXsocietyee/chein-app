@@ -8,6 +8,7 @@ struct TeamJoinView: View {
 
     @State private var phase: String
     @State private var code = ""
+    @State private var lookupTask: Task<Void, Never>?
     @State private var reloading = false
 
     init(state: String) {
@@ -31,6 +32,7 @@ struct TeamJoinView: View {
                 TeamJoinCTABar { nextButton }
             }
         }
+        .onDisappear { cancelLookup() }
         .task(id: phase) { await advanceIfNeeded() }
     }
 
@@ -93,6 +95,7 @@ struct TeamJoinView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(Text(L10Word.joinCodeLabel.text(lang)))
                     .onChange(of: code) { _, next in
+                        cancelLookup()
                         if next.count > 40 { code = String(next.prefix(40)) }
                     }
                 L10Text(
@@ -124,6 +127,7 @@ struct TeamJoinView: View {
         ) {
             lookup()
         }
+        .disabled(lookupTask != nil)
         .accessibilityLabel(Text(CheinCopy(zh: "用加入码查找队伍", en: "Find a team with a join code").text(lang)))
     }
 
@@ -293,12 +297,22 @@ struct TeamJoinView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func cancelLookup() {
+        lookupTask?.cancel()
+        lookupTask = nil
+    }
+
     private func lookup() {
-        let typed = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard lookupTask == nil else { return }
+        let submittedCode = code
+        let typed = submittedCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !typed.isEmpty else { return }
         session.say(CheinCopy(zh: "正在查找队伍…", en: "Finding teams…"), lang)
-        Task { @MainActor in
+        lookupTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            lookupTask = nil
+            guard code == submittedCode, phase == "code-entry" || phase == "code-error" else { return }
             withAnimation(CheinMotion.push) {
                 phase = typed == L10Word.teamCode ? "normal" : "code-error"
             }
