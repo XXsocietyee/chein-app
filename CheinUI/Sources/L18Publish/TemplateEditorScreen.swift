@@ -1199,11 +1199,21 @@ struct TemplateEditorScreen: View {
         .l18Sheet()
     }
 
+    private func pickerSheet<Content: View>(_ header: L18SheetHeader, @ViewBuilder content: () -> Content) -> some View {
+        let rows = content().padding(.bottom, CheinSpace.titleToContent)
+        return VStack(spacing: CheinRadius.xs) {
+            header.fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .vertical) {
+                rows.fixedSize(horizontal: false, vertical: true)
+                ScrollView { rows }
+            }
+        }
+    }
+
     private var toolSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: CheinCopy(zh: "互动工具", en: "Interactive tools"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })
-                L18Flow(spacing: CheinSpace.cardGap) {
+        pickerSheet(L18SheetHeader(title: CheinCopy(zh: "互动工具", en: "Interactive tools"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L18Flow(spacing: CheinRadius.xs) {
                     ForEach(EditorGames.tools) { tool in
                         let on = draft.tools.contains(tool.key)
                         Button { toggleTool(tool) } label: {
@@ -1226,7 +1236,6 @@ struct TemplateEditorScreen: View {
                     .padding(.horizontal, CheinSpace.side)
             }
         }
-        .l18Sheet()
     }
 
     private var catSheet: some View {
@@ -1281,9 +1290,8 @@ struct TemplateEditorScreen: View {
 
     private var addSheet: some View {
         let left = EditorGames.modules.filter { !draft.modules.contains($0.key) }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: CheinCopy(zh: "添加模块", en: "Add module"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })
+        return pickerSheet(L18SheetHeader(title: CheinCopy(zh: "添加模块", en: "Add module"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 if left.isEmpty {
                     L18Label(copy: CheinCopy(zh: "全部模块已添加", en: "All modules added"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                         .frame(maxWidth: .infinity)
@@ -1312,7 +1320,6 @@ struct TemplateEditorScreen: View {
                 }
             }
         }
-        .l18Sheet()
     }
 
     private var coverSheet: some View {
@@ -1343,9 +1350,8 @@ struct TemplateEditorScreen: View {
 
     private func choiceSheet(_ kind: String) -> some View {
         let spec = EditorGames.choice(kind, draft: draft)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: spec.title, onClose: { overlay = nil })
+        return pickerSheet(L18SheetHeader(title: spec.title, onClose: { overlay = nil })) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 ForEach(spec.options) { option in
                     Button {
                         picks += 1
@@ -1369,7 +1375,6 @@ struct TemplateEditorScreen: View {
                 }
             }
         }
-        .l18Sheet(full: false)
     }
 
     private func toolAction(_ key: String) -> some View {
@@ -2091,6 +2096,7 @@ struct TemplateEditorScreen: View {
     private func sheetKind(_ item: EditorOverlay) -> L18SheetKind {
         switch item {
         case .more, .cover, .tool: .menu
+        case .tools, .add, .choice: .fittedHeader
         default: .sheet
         }
     }

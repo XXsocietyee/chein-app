@@ -450,6 +450,7 @@ private struct L18SheetFullKey: PreferenceKey {
 enum L18SheetKind {
     case sheet
     case fitted
+    case fittedHeader // The sheet keeps its header fixed and scrolls only its rows.
     case menu
 }
 
@@ -501,8 +502,9 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
 
     @ViewBuilder
     private func layerView(_ layer: Item, top: Bool) -> some View {
-        let menu = kind(layer) == .menu
-        let fitted = kind(layer) == .fitted
+        let style = kind(layer)
+        let menu = style == .menu
+        let fitted = style == .fitted || style == .fittedHeader
         GeometryReader { geo in
             let limit = (full || fitted) && !menu ? geo.size.height - CheinSpace.sectionTop : geo.size.height * 0.62
             VStack(spacing: 0) {
@@ -518,7 +520,7 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                             .gesture(dragGesture)
                     }
                     ZStack(alignment: .top) {
-                        if fitted {
+                        if style == .fitted {
                             ViewThatFits(in: .vertical) {
                                 content(layer).fixedSize(horizontal: false, vertical: true)
                                 ScrollView { content(layer) }
@@ -553,6 +555,7 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                 .animation(menu ? CheinMotion.pop : CheinMotion.sheet, value: topShown)
             }
         }
+        .ignoresSafeArea(.container, edges: style == .fittedHeader ? .bottom : [])
         .onPreferenceChange(L18SheetHeightKey.self) { if $0 > 1 { height = $0 } }
     }
 
