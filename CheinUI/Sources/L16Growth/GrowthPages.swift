@@ -120,7 +120,7 @@ struct GrowthCenterPage: View {
 
     private var levelCard: some View {
         let days = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
-        let fraction = Double(exp) / Double(expNext)
+        let fraction = (Double(exp) / Double(expNext) * 100).rounded() / 100
         // zz-opt.js levelCard writes the literal `EXP` in both languages (no dictionary entry translates it).
         let unit = "EXP"
         // `.om-lv { gap: 10px }`
