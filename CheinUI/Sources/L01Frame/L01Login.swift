@@ -47,7 +47,7 @@ struct LoginRoot: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background { L01ADefaultAmbient() }
+        .background { CheinAmbientGround() }
         .cheinHaptic(.success, trigger: successes)
         .onAppear {
             if (failed || submitting) && session.loginPhone.isEmpty {
