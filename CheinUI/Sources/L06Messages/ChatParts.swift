@@ -389,7 +389,7 @@ struct L06ChatPress<Content: View>: View {
     let onTap: () -> Void
     let onHold: (CGRect) -> Void
     @ViewBuilder var content: () -> Content
-    @State private var pressing = false
+    @GestureState private var pressing = false
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -402,13 +402,19 @@ struct L06ChatPress<Content: View>: View {
                 GeometryReader { proxy in
                     Color.clear
                         .contentShape(Rectangle())
-                        .onTapGesture { onTap() }
-                        .onLongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs, perform: {
-                            pressing = false
-                            onHold(proxy.frame(in: .named(L06ChatSpace.name)))
-                        }, onPressingChanged: { down in
-                            pressing = down
-                        })
+                        .gesture(
+                            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
+                                .updating($pressing) { down, state, _ in state = down }
+                                .exclusively(before: TapGesture())
+                                .onEnded { gesture in
+                                    switch gesture {
+                                    case .first:
+                                        onHold(proxy.frame(in: .named(L06ChatSpace.name)))
+                                    case .second:
+                                        onTap()
+                                    }
+                                }
+                        )
                 }
             }
             .accessibilityElement(children: .combine)
