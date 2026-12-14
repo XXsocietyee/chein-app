@@ -106,6 +106,7 @@ public struct L07DiscordRoot: View {
         .animation(CheinMotion.pop, value: session.dialog?.id)
         .animation(CheinMotion.sheet, value: systemSheet.wrappedValue?.id)
         .animation(CheinMotion.push, value: session.path)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
         .cheinHaptic(.success, trigger: session.busyDone)
         .cheinHaptic(.warning, trigger: session.refusal)
         .task(id: session.toastToken) {
