@@ -53,6 +53,7 @@ struct FriendProfileView: View {
     @State private var actions: L06PeopleActionSheet?
     @State private var alert: L06PeopleAlert?
     @State private var scrollY: CGFloat = 0
+    @State private var menuToken: UUID?
     @State private var ready = false
     @State private var shown = false
     @State private var pulse = false
@@ -92,6 +93,8 @@ struct FriendProfileView: View {
             }
         }
         .onAppear(perform: setUp)
+        .onChange(of: session.stack.last?.id) { menuToken = nil }
+        .onDisappear { menuToken = nil }
     }
 
     // MARK: setup
@@ -606,6 +609,7 @@ struct FriendProfileView: View {
     // MARK: sheets
 
     private func present(_ kind: L06PeopleProfileSheet) {
+        menuToken = nil
         sheetKind = kind
         sheetOn = true
         session.bump(.light)
@@ -692,6 +696,7 @@ struct FriendProfileView: View {
     // MARK: actions
 
     private func follow() {
+        menuToken = nil
         if signedOut {
             session.go(CheinLink.to("login"))
             return
@@ -727,24 +732,39 @@ struct FriendProfileView: View {
         }
         let isBlocked = blocked
         let peer = person
+        let routeID = session.stack.last?.id
+        let token = UUID()
+        menuToken = token
+
+        // Only one action from this menu may run, while its profile is still on top.
+        func afterMenu(_ work: @escaping @MainActor () -> Void) {
+            l06PeopleAfter(320) {
+                guard menuToken == token, session.stack.last?.id == routeID,
+                      person == peer, blocked == isBlocked,
+                      actions == nil, alert == nil, !sheetOn else { return }
+                menuToken = nil
+                work()
+            }
+        }
+
         var items: [L06PeopleAction] = [
             L06PeopleAction(title: CheinCopy(zh: "发私信", en: "Send direct message")) {
                 session.go(CheinLink.to("im-chat"), state: isBlocked ? "blocked" : "normal", context: ["peer": peer])
             },
             L06PeopleAction(title: CheinCopy(zh: "分享主页", en: "Share profile")) {
-                l06PeopleAfter(320) { session.openShare() }
+                afterMenu { session.openShare() }
             },
             L06PeopleAction(title: CheinCopy(zh: "举报", en: "Report")) {
-                l06PeopleAfter(320) { present(.report) }
+                afterMenu { present(.report) }
             }
         ]
         if isBlocked {
             items.append(L06PeopleAction(title: CheinCopy(zh: "解除拉黑", en: "Unblock")) {
-                l06PeopleAfter(320) { confirmUnblock() }
+                afterMenu { confirmUnblock() }
             })
         } else {
             items.append(L06PeopleAction(title: CheinCopy(zh: "拉黑", en: "Block"), destructive: true) {
-                l06PeopleAfter(320) { confirmBlock() }
+                afterMenu { confirmBlock() }
             })
         }
         actions = L06PeopleActionSheet(actions: items)
@@ -771,6 +791,7 @@ struct FriendProfileView: View {
     }
 
     private func confirmUnblock() {
+        menuToken = nil
         session.bump(.selection)
         alert = L06PeopleAlert(
             title: CheinCopy(zh: "解除拉黑？", en: "Unblock?"),
