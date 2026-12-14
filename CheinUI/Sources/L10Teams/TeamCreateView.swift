@@ -37,6 +37,12 @@ struct TeamCreateView: View {
     var body: some View {
         L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team"), collapsesTitle: true) {
             VStack(alignment: .leading, spacing: 0) {
+                if ["success", "no-ticket", "signed-out"].contains(phase) {
+                    L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .largeTitle, weight: .bold)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs)
+                        .padding(.bottom, CheinSpace.side + CheinRadius.xs)
+                }
                 if phase == "signed-out" {
                     signedOut
                 } else if phase == "no-ticket" {

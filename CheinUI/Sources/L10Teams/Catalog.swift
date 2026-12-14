@@ -40,9 +40,8 @@ public enum L10Teams {
 public struct L10TeamsRoot: View {
     private let pageID: String
     private let state: String
-    @State private var path: [String] = []
-    @State private var landing: [String: String] = [:]
-    @State private var routeParams: [String: [String: String]] = [:]
+    @State private var path: [L10StackEntry] = []
+    @State private var rootID = UUID()
     @State private var drag: CGFloat = 0
     @State private var pageWidth: CGFloat = 1
     @State private var edgeArmed = false
@@ -58,14 +57,17 @@ public struct L10TeamsRoot: View {
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
             ZStack {
-                if path.isEmpty == false {
-                    page(underID, state: underState)
-                        .offset(x: -width * 0.3 * (1 - min(max(drag, 0), width) / width))
-                        .allowsHitTesting(false)
+                // Keep each stack item's SwiftUI identity and local state until it is popped.
+                ForEach(entries) { entry in
+                    let isTop = entry.id == entries.last?.id
+                    let isUnder = entry.id == entries.dropLast().last?.id
+                    page(entry.pageID, state: entry.state, params: entry.params)
+                        .offset(x: isTop ? drag : -width * 0.3 * (1 - min(max(drag, 0), width) / width))
+                        .opacity(isTop || isUnder ? 1 : 0)
+                        .allowsHitTesting(isTop)
+                        .accessibilityHidden(!isTop)
+                        .simultaneousGesture(edgeSwipe(width: width))
                 }
-                page(topID, state: topState)
-                    .offset(x: drag)
-                    .simultaneousGesture(edgeSwipe(width: width))
             }
             .onAppear { pageWidth = width }
             .onChange(of: width) { _, next in pageWidth = next }
@@ -92,28 +94,16 @@ public struct L10TeamsRoot: View {
         }
     }
 
-    private var topID: String { path.last ?? pageID }
-
-    private var topState: String {
-        path.isEmpty ? state : (landing[topID] ?? "normal")
-    }
-
-    private var underID: String {
-        let ids = [pageID] + path
-        return ids.count > 1 ? ids[ids.count - 2] : pageID
-    }
-
-    private var underState: String {
-        underID == pageID ? state : (landing[underID] ?? "normal")
+    private var entries: [L10StackEntry] {
+        [L10StackEntry(id: rootID, pageID: pageID, state: state, params: [:])] + path
     }
 
     private func push(_ id: String, state next: String, params: [String: String]) {
-        landing[id] = next
-        routeParams[id] = params
+        let entry = L10StackEntry(id: UUID(), pageID: id, state: next, params: params)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            path.append(id)
+            path.append(entry)
             drag = pageWidth
         }
         Task { @MainActor in
@@ -163,7 +153,7 @@ public struct L10TeamsRoot: View {
     }
 
     @ViewBuilder
-    private func page(_ id: String, state: String) -> some View {
+    private func page(_ id: String, state: String, params: [String: String]) -> some View {
         switch id {
         case "team-create":
             TeamCreateView(state: state)
@@ -178,9 +168,16 @@ public struct L10TeamsRoot: View {
         case "club-topic-story":
             TopicStoryView(state: state)
         default:
-            L10ExternalPage(pageID: id, state: state, params: routeParams[id] ?? [:])
+            L10ExternalPage(pageID: id, state: state, params: params)
         }
     }
+}
+
+private struct L10StackEntry: Identifiable {
+    let id: UUID
+    let pageID: String
+    let state: String
+    let params: [String: String]
 }
 
 struct L10ExternalPage: View {
