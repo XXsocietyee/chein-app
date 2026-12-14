@@ -141,7 +141,8 @@ struct ComplaintPage: View {
         .task(id: phase) {
             guard phase == "submitting", !didFinish else { return }
             try? await Task.sleep(nanoseconds: 1_100_000_000)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, phase == "submitting", !didFinish else { return }
+            sheet = nil
             didFinish = true
             if topic >= 0 {
                 let name = topics[topic].zh.split(separator: "·").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? topics[topic].zh
@@ -384,6 +385,7 @@ struct ComplaintPage: View {
                 ForEach(options.indices, id: \.self) { i in
                     Button {
                         pickTaps += 1
+                        if phase == "submitting", i != selected { phase = "normal" }
                         choose(i)
                     } label: {
                         HStack(spacing: CheinRadius.s) {
