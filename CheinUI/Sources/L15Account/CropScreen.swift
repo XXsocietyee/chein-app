@@ -41,7 +41,7 @@ struct CropScreen: View {
             guard phase == "submitting" else { return }
             // proto crop bind: the 处理中 pass finishes after one second.
             try? await Task.sleep(for: .seconds(1))
-            guard phase == "submitting" else { return }
+            guard !Task.isCancelled, phase == "submitting" else { return }
             finish()
         }
     }
