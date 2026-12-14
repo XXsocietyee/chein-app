@@ -57,6 +57,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         for lane in CheinLane.allCases {
             for page in lane.pages where map[page.id] == nil { map[page.id] = lane }
         }
+        map["orient-world"] = .games
         return map
     }()
 
@@ -70,10 +71,10 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))
         case .messages: AnyView(L06MessagesScreen(pageID: id, state: state))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
-        case .clubs: AnyView(L08Screen(pageID: id, state: state))
+        case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
         case .clubOffice: AnyView(L09ClubOffice.screen(id: id, state: state))
         case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
-        case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state))
+        case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
         case .orders: AnyView(L13OrdersRoot(pageID: id, state: state))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
@@ -81,7 +82,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .growth: AnyView(L16Screen(pageID: id, state: state, param: params["param"]))
         case .topics: AnyView(L17TopicsScreen(pageID: id, state: state))
         case .publish: AnyView(L18PublishScreen(pageID: id, state: state))
-        case .games: AnyView(L19GamesRoot(pageID: id, state: state))
+        case .games: AnyView(L19GamesRoot(pageID: id == "orient-world" ? "orienteering" : id, state: state))
         case .play: AnyView(L20PlayHost(pageID: id, state: state))
         }
     }
