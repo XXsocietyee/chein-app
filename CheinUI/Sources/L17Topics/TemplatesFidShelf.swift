@@ -12,6 +12,8 @@ struct L17TemplateShelf: View {
     @State private var feat: Int? = 0
     @State private var tick = 0
     @State private var refreshTick = 0
+    @State private var showingPublish = false
+    @State private var publishPage: String?
     @Namespace private var tabSpace
 
     var body: some View {
@@ -47,7 +49,7 @@ struct L17TemplateShelf: View {
                                 title: session.shelfTab == 0 ? L17Copy("还没有主题", "No themes yet") : L17Copy("还没有玩法", "No game modes yet"),
                                 detail: L17Copy("上新后会出现在这里，也可以自己发布一个", "New ones show up here, or you can publish your own"),
                                 actionTitle: L17Copy("去发布", "Post")
-                            ) { session.go("publish") }
+                            ) { showingPublish = true }
                             .padding(.top, CheinSpace.sectionTop * 2)
                         default:
                             Group {
@@ -69,11 +71,44 @@ struct L17TemplateShelf: View {
                 }
             }
         }
+        .sheet(isPresented: $showingPublish, onDismiss: {
+            if let page = publishPage { session.go(page) }
+            publishPage = nil
+        }) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: L17Metric.stack) {
+                    L17SheetHeader(title: L17Copy("发布模板", "Publish"), onClose: { showingPublish = false })
+                    publishOption("flag", L17Copy("发布主题", "Publish theme"),
+                                  L17Copy("用模板组织一条城市路线", "Organize a city route with a template"), "publish-topic")
+                    publishOption("sparkles", L17Copy("发布玩法模板", "Publish game"),
+                                  L17Copy("设计谜题、任务和奖励", "Design puzzles, tasks, and rewards"), "publish-template")
+                }
+                .padding(.vertical, L17Metric.inset)
+            }
+            .modifier(L17Detent(full: false))
+        }
         .onAppear(perform: applyHandoff)
         .cheinHaptic(.selection, trigger: tick)
         .cheinHaptic(.success, trigger: refreshTick)
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, reading.size)
+    }
+
+    private func publishOption(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy, _ page: String) -> some View {
+        Button {
+            publishPage = page
+            showingPublish = false
+        } label: {
+            HStack(spacing: L17Metric.stack) {
+                L17Icon(name: symbol, style: .title3)
+                VStack(alignment: .leading, spacing: L17Metric.tight) {
+                    L17Text(title, weight: .semibold)
+                    L17Text(detail, style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .padding(.horizontal, L17Metric.inset).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 
     // MARK: glow + top bar
