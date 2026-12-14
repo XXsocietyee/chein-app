@@ -367,12 +367,20 @@ struct ClubDetailPage: View {
     }
 
     private var content: some View {
-        ScrollViewReader { proxy in
+        GeometryReader { viewport in
+            contentList(safeTop: viewport.safeAreaInsets.top)
+        }
+    }
+
+    private func contentList(safeTop: CGFloat) -> some View {
+        // The offline banner precedes the cover and must stay below the status bar.
+        let extendsCover = state != "offline"
+        return ScrollViewReader { proxy in
         List {
             if state == "offline" {
                 Section { offlineBanner }
             }
-            Section { hero }
+            Section { hero(topInset: extendsCover ? safeTop : 0) }
             Section { tabs }
             if role.manage {
                 Section { managerBar }
@@ -384,6 +392,7 @@ struct ClubDetailPage: View {
         .listRowSeparator(.hidden)
         .background(CheinColor.ground)
         .coordinateSpace(name: "club-detail")
+        .ignoresSafeArea(.container, edges: extendsCover ? .top : [])
         .safeAreaInset(edge: .bottom) {
             ZStack {
                 if tab == 2 && !role.joined && !joinHidden {
@@ -463,7 +472,7 @@ struct ClubDetailPage: View {
         .listRowSeparator(.hidden)
     }
 
-    private var hero: some View {
+    private func hero(topInset: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             ZStack(alignment: .topLeading) {
                 Button {
@@ -491,6 +500,7 @@ struct ClubDetailPage: View {
                     CheinBackButton { session.back() }
                         .background(.ultraThinMaterial, in: Circle())
                         .padding(.leading, CheinSpace.side)
+                        .padding(.top, topInset)
                 }
             }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
