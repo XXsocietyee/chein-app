@@ -130,6 +130,7 @@ struct L05SheetPanel<Content: View>: View {
     var onRelease: (CGFloat) -> Void
     var large = false
     var toggleHeight: (() -> Void)? = nil
+    var hasLeadingClose = false
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -205,6 +206,11 @@ struct L05SheetPanel<Content: View>: View {
 
     private var headerStrip: some View {
         HStack(spacing: 0) {
+            if hasLeadingClose {
+                Color.clear
+                    .frame(width: CheinRadius.s + CheinSpace.hit, height: CheinSpace.hit)
+                    .allowsHitTesting(false)
+            }
             Color.clear
                 .frame(height: CheinSpace.hit)
                 .frame(maxWidth: .infinity)

@@ -489,8 +489,9 @@ private struct ObjectSheetStack: View {
                     .contentShape(Rectangle())
                     .onTapGesture { close(travel) }
                     .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    .accessibilityHidden(renameID == nil)
                 if let id = objectID {
-                    L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }) {
+                    L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }, hasLeadingClose: true) {
                         ScrollView {
                             if let object = L05Objects.all.first(where: { $0.id == id }) {
                                 ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
