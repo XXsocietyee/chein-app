@@ -11,7 +11,6 @@ struct ParticipationListScreen: View {
     @State private var live: String
     @State private var tab = 0
     @State private var sheet: L12Sheet?
-    @State private var emptyActionTaps = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -93,36 +92,12 @@ struct ParticipationListScreen: View {
                 retryTitle: L12Copy.retry.text(lang)
             ) { live = "normal" }
         } else if live == "empty" || records.isEmpty {
-            VStack(spacing: CheinSpace.side) {
-                Image(systemName: "flag")
-                    .font(.chein(.title2))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
-                Text(tab == 0 ? L12Copy.emptyParticipation.text(lang) : L12Copy.emptyFilter.text(lang))
-                    .font(.chein(.title3, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    emptyActionTaps += 1
-                    session.open(CheinLink.to("activity-list"))
-                } label: {
-                    Text(L12Copy.seeEvents.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, CheinSpace.side + L12PassMetric.chipGap)
-                        .frame(height: CheinHit.minimum)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                }
-                .buttonStyle(L12LibraryPressStyle())
-                .cheinHaptic(.medium, trigger: emptyActionTaps)
-            }
-            .padding(.vertical, CheinSpace.sectionTop)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: .infinity)
-            .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.12)) }
-            .padding(.horizontal, CheinSpace.side)
+            L12Status(
+                symbol: "flag",
+                title: tab == 0 ? L12Copy.emptyParticipation.text(lang) : L12Copy.emptyFilter.text(lang),
+                actionTitle: L12Copy.seeEvents.text(lang),
+                compactAction: true
+            ) { session.open(CheinLink.to("activity-list")) }
         } else if live == "normal" || live == "privacy" {
             VStack(spacing: L12PassMetric.tilePad) {
                 ForEach(Array(records.enumerated()), id: \.element.id) { index, record in

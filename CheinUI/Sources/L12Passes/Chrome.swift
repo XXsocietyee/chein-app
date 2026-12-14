@@ -174,6 +174,7 @@ struct L12Status: View {
     var detail: String?
     var actionTitle: String?
     var busy = false
+    var compactAction = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -198,7 +199,11 @@ struct L12Status: View {
             if busy {
                 L12BusyButton()
             } else if let actionTitle, let action {
-                CheinButton(actionTitle, action: action)
+                if compactAction {
+                    L12CompactButton(title: actionTitle, primary: true, action: action)
+                } else {
+                    CheinButton(actionTitle, action: action)
+                }
             }
         }
         .padding(.vertical, CheinSpace.sectionTop)
@@ -657,13 +662,13 @@ struct L12CompactButton: View {
             action()
         }) {
             Text(title)
-                .font(.chein(.footnote, weight: .semibold))
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + L12PassMetric.chipGap)
                 .frame(minHeight: CheinHit.minimum)
                 .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L12LibraryPressStyle())
         .cheinHaptic(.medium, trigger: taps)
     }
 }
