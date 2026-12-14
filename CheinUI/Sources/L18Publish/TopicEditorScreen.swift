@@ -4988,7 +4988,9 @@ extension TopicEditorScreen {
                                 .tag(hour)
                         }
                     }
+                    #if os(iOS)
                     .pickerStyle(.wheel)
+                    #endif
                     .frame(width: 84, height: 150)
                     .clipped()
                     Text(":")
@@ -5002,7 +5004,9 @@ extension TopicEditorScreen {
                                 .tag(minute)
                         }
                     }
+                    #if os(iOS)
                     .pickerStyle(.wheel)
+                    #endif
                     .frame(width: 84, height: 150)
                     .clipped()
                 }
