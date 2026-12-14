@@ -1353,6 +1353,7 @@ struct L20Router: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinRadius.s)
             .onChanged { value in
+                guard session.pageID != "citynode-code" else { return }
                 guard session.canGoBack, session.sheet == nil, session.dialog == nil, session.seal == nil else { return }
                 guard LaneBoard.shared.lane.isEmpty, !(session.pageID == "fe-play" && session.heroID != nil) else { return }
                 guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
@@ -1385,6 +1386,14 @@ struct L20Router: View {
             }
     }
 
+    private var codeBack: (@MainActor @Sendable () -> Void)? {
+        guard session.pageID == "citynode-code", session.canGoBack else { return nil }
+        return { [weak session] in
+            guard session?.pageID == "citynode-code", session?.canGoBack == true else { return }
+            session?.back()
+        }
+    }
+
     @ViewBuilder private var page: some View {
         switch session.pageID {
         case "play-kit": PlayKitPage()
@@ -1400,7 +1409,9 @@ struct L20Router: View {
         case "fe-play": FEPlayPage()
         case "free-explore": FreeExplorePage()
         case "poi-challenge": PoiChallengePage()
-        default: CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
+        default:
+            CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
+                .environment(\.cheinLocalBack, codeBack)
         }
     }
 }
