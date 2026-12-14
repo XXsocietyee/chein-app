@@ -66,7 +66,7 @@ struct L06IMListRow: View {
             .accessibilityAction { onTap() }
             .accessibilityActions {
                 ForEach(actions) { action in
-                    Button(action.title.text(lang)) { action.run() }
+                    Button(action.title.text(lang)) { performSwipe(action) }
                 }
             }
     }
@@ -82,13 +82,17 @@ struct L06IMListRow: View {
 
     // MARK: swipe actions
 
+    private func performSwipe(_ action: L06IMListSwipe) {
+        withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+        onOpenChange(false)
+        action.run()
+    }
+
     private var strip: some View {
         HStack(spacing: 0) {
             ForEach(actions) { action in
                 Button {
-                    withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
-                    onOpenChange(false)
-                    action.run()
+                    performSwipe(action)
                 } label: {
                     VStack(spacing: CheinRadius.xs / 2) {
                         Image(systemName: action.symbol)
