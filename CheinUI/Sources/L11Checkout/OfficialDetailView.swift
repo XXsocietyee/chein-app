@@ -15,6 +15,7 @@ private struct L11Mission: Identifiable {
 struct OfficialDetailView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @State private var joining = false
     @State private var reloading = false
 
@@ -380,10 +381,19 @@ struct OfficialDetailView: View {
             return
         }
         if mission.arrive {
-            store.go(CheinLink.to("roam"), params: ["from": "official-detail"])
+            openRoam(params: ["from": "official-detail"])
             return
         }
         store.go(CheinLink.to("topic-detail"), params: ["id": "t1"])
+    }
+
+    private func openRoam(params: [String: String] = [:]) {
+        if let rootTab {
+            store.pulse(.medium)
+            rootTab("roam", nil, nil)
+        } else {
+            store.go(CheinLink.to("roam"), params: params)
+        }
     }
 
     private func status(_ mission: L11Mission) -> CheinCopy {
@@ -498,7 +508,7 @@ struct OfficialDetailView: View {
                 }
             } else if joined {
                 CheinButton(t("去漫游 · 验证到达", "Go Roam · Verify arrival")) {
-                    store.go(CheinLink.to("roam"))
+                    openRoam()
                 }
             } else {
                 L11Pill(title: t("立即报名", "Sign up now"), busy: joining) {

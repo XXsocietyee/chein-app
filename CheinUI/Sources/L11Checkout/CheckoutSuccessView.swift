@@ -8,6 +8,7 @@ import UIKit
 struct CheckoutSuccessView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var burst = false
 
@@ -40,7 +41,12 @@ struct CheckoutSuccessView: View {
 
     private var done: some View {
         Button {
-            store.go(CheinLink.to("home"))
+            if let rootTab {
+                store.pulse(.medium)
+                rootTab("home", nil, nil)
+            } else {
+                store.go(CheinLink.to("home"))
+            }
         } label: {
             // Prototype nav text buttons sit in their own glass capsule, like the icon circles.
             Text(t("完成", "Done"))
