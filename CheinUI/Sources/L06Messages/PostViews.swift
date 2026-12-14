@@ -4,10 +4,12 @@ import CheinAssets
 
 @MainActor
 struct PostDetailView: View {
+    @Environment(\.cheinPosts) private var posts
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     let state: String
+    let context: [String: String]
     @State private var phase = "normal"
     @State private var postID = "th-a"
     @State private var liked = false
@@ -164,7 +166,7 @@ struct PostDetailView: View {
         return VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 ZStack(alignment: .bottomTrailing) {
-                    Button { openProfile(item) } label: { L06PostFace(id: item.authorID, path: L06PostPhoto.face(post: item.id)) }
+                    Button { openProfile(item) } label: { L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : L06PostPhoto.face(post: item.id)) }
                         .buttonStyle(L06ChannelViewsPressStyle())
                     if !item.mine {
                         Button { toggleFollow() } label: {
@@ -805,6 +807,7 @@ struct PostDetailView: View {
     private var viewerPaths: [String] { pictures(phase == "signed-out" ? legacyPost : post) }
 
     private func pictures(_ item: DetailPost) -> [String] {
+        if let local = posts?.post(id: item.id) { return Array(local.photos.prefix(item.images)) }
         let all = L06PostPhoto.pictures(post: item.id, phase: phase)
         return Array(all.prefix(item.images))
     }
@@ -812,13 +815,21 @@ struct PostDetailView: View {
     private func makePost(defaultID: String) -> DetailPost {
         let id = postID.isEmpty ? defaultID : postID
         var item = Self.catalog(id)
+        if let local = posts?.post(id: id) {
+            let label = local.topic.isEmpty ? local.place : local.topic
+            item = DetailPost(id: id, authorID: "me", name: L06People.name("me"), verified: false,
+                              topic: CheinCopy(zh: label, en: label), when: CheinCopy(zh: "刚刚", en: "Just now"),
+                              text: CheinCopy(zh: local.text, en: local.text), images: local.photos.count,
+                              likes: 0, comments: 0, reposts: 0, shares: 0, mine: true)
+        }
+        if let edited = posts?.edits[id] { item.text = CheinCopy(zh: edited, en: edited) }
         if phase == "long-value" { item.text = Self.longText }
         if phase == "no-media" { item.images = 0 }
         return item
     }
 
     private var viewCount: String {
-        return countText(max(1200, max(post.likes, 1) * 28))
+        postID.hasPrefix("np") ? "0" : countText(max(1200, max(post.likes, 1) * 28))
     }
 
     private func retryFromError() {
@@ -828,7 +839,7 @@ struct PostDetailView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
             retrying = false
-            let item = Self.catalog(postID)
+            let item = post
             likeCount = item.likes
             repostCount = item.reposts
             commentCount = item.comments
@@ -862,8 +873,13 @@ struct PostDetailView: View {
     private func load() {
         phase = state
         let fallback = showsThreads ? "th-a" : "hub1"
-        postID = session.context["post"].flatMap { $0.isEmpty ? nil : $0 } ?? fallback
-        let item = Self.catalog(postID)
+        postID = context["post"].flatMap { $0.isEmpty ? nil : $0 } ?? context["id"] ?? fallback
+        if posts?.removed.contains(postID) == true ||
+            (postID.hasPrefix("np") && (phase == "signed-out" || posts?.post(id: postID) == nil)) {
+            phase = "gone"
+            return
+        }
+        let item = post
         likeCount = item.likes
         repostCount = item.reposts
         commentCount = item.comments
@@ -988,6 +1004,7 @@ struct PostDetailView: View {
                 L06MenuItem("分享", "Share") { stageShare() },
                 L06MenuItem("删除", "Delete", destructive: true) {
                     stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
+                        posts?.remove(id: postID)
                         session.toast("动态已删除", "Post deleted")
                         withAnimation(CheinMotion.push) { phase = "empty" }
                     }
@@ -1070,6 +1087,7 @@ struct PostDetailView: View {
     }
 
     private static func replies(for id: String) -> [ThreadReply] {
+        if id.hasPrefix("np") { return [] }
         if id == "p1" || id == "p2" {
             return seed(id).filter { !$0.deleted }.enumerated().map { offset, comment in
                 let extra = comment.subs.map { sub in
@@ -1153,6 +1171,9 @@ struct L06Comment: Identifiable, Equatable {
 
 @MainActor
 struct PostComposeView: View {
+    @Environment(\.cheinPosts) private var posts
+    let route: L06Route
+    @State private var submission: Task<Void, Never>?
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
@@ -1187,10 +1208,11 @@ struct PostComposeView: View {
         CheinCopy(zh: "仅自己可见", en: "Only visible to you")
     ]
 
-    init(state: String) {
-        self.state = state
-        _phase = State(initialValue: state)
-        _failOnce = State(initialValue: state == "failed")
+    init(route: L06Route) {
+        self.route = route
+        state = route.state
+        _phase = State(initialValue: route.state)
+        _failOnce = State(initialValue: route.state == "failed")
     }
 
     private var canPublish: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (!editing && !pics.isEmpty) }
@@ -1216,6 +1238,17 @@ struct PostComposeView: View {
         .cheinGround(.content)
         .animation(CheinMotion.push, value: phase)
         .onAppear(perform: seed)
+        .onDisappear { submission?.cancel() }
+        .onChange(of: posts.map { ObjectIdentifier($0) }) { _, _ in
+            cancelSubmission()
+            autoFeed = false
+            text = ""
+            pics = []
+            phase = "signed-out"
+        }
+        .onChange(of: session.stack.last?.id) { _, top in
+            if top != route.id { cancelSubmission() }
+        }
         .l06EdgeBack()
         .overlay {
             L06DragSheet(isPresented: composePresented, recessed: motionMenu != nil || motionDialog != nil) {
@@ -1646,7 +1679,7 @@ struct PostComposeView: View {
     // MARK: - Actions (post.js CH.acts.cmp*)
 
     private func seed() {
-        if let clubID = session.context["clubId"], club.isEmpty, let named = L06Lists.club(clubID) {
+        if let clubID = route.params["clubId"], club.isEmpty, let named = L06Lists.club(clubID) {
             club = named.title.text(lang)
         }
         if state == "draft", text.isEmpty, let first = session.drafts.first {
@@ -1654,8 +1687,20 @@ struct PostComposeView: View {
             pics = (0..<first.pics).map { _ in nextPic() }
             place = first.id == "d1" ? (lang == .en ? "Old Dock" : "老码头") : first.place
         }
-        if state == "edit" || session.context["edit"] != nil {
+        if state == "edit" || route.params["edit"] != nil {
             editing = true
+            if let id = route.params["edit"], let local = posts?.post(id: id) {
+                text = posts?.edits[id] ?? local.text
+                topic = local.topic
+                place = local.place
+                visibility = local.visibility
+                pics = local.photos.compactMap { path in
+                    L06PostPhoto.picks.firstIndex(of: path).map { L06PostPic(tone: $0) }
+                }
+                picSerial = pics.count
+                return
+            }
+            if let id = route.params["edit"], let edited = posts?.edits[id] { text = edited }
             if text.isEmpty {
                 text = lang == .en ? "Last night's Bund Night Walk was great. The third clue is at the Old Dock." : "昨晚的外滩夜行路线太好玩了，第三个线索在老码头。"
             }
@@ -1764,6 +1809,7 @@ struct PostComposeView: View {
     }
 
     private func cancel() {
+        cancelSubmission()
         if editing || !canPublish {
             session.back()
             return
@@ -1796,10 +1842,27 @@ struct PostComposeView: View {
         finishAfterWait(edit: editing)
     }
 
+    private func cancelSubmission() {
+        submission?.cancel()
+        submission = nil
+        if busy { phase = "normal" }
+    }
+
     private func finishAfterWait(edit: Bool) {
-        Task { @MainActor in
+        submission?.cancel()
+        let owner = posts
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let photos = pics.map { L06PostPhoto(index: $0.tone).path }
+        let location = club.isEmpty ? place : club
+        submission = Task { @MainActor [visibility, topic] in
             try? await Task.sleep(for: .seconds(1))
-            guard phase == "submitting" else { return }
+            guard !Task.isCancelled, session.stack.last?.id == route.id, posts === owner,
+                  phase == "submitting" else { return }
+            submission = nil
+            guard session.edge == 0 else {
+                phase = "normal"
+                return
+            }
             if failOnce {
                 failOnce = false
                 phase = "failed"
@@ -1807,11 +1870,16 @@ struct PostComposeView: View {
                 return
             }
             if edit {
+                if let id = route.params["edit"], !body.isEmpty { posts?.edit(id: id, text: body) }
                 session.toast("已保存修改", "Changes saved")
                 session.back()
                 return
             }
-            let review = visibility == 0 && pics.count > 3
+            let review = visibility == 0 && photos.count > 3
+            if !body.isEmpty || !photos.isEmpty {
+                posts?.save(CheinLocalPost(id: "np" + UUID().uuidString, text: body, topic: topic,
+                                           place: location, photos: photos, visibility: visibility, review: review))
+            }
             sealOn = false
             autoFeed = !review
             phase = review ? "review" : "success"

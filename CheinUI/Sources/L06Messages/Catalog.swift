@@ -98,8 +98,8 @@ public struct L06MessagesScreen: View {
         case "channel-create": ChannelCreateView(state: route.state)
         case "channel-chat": L06ChatView(kind: .room, route: route)
         case "channel-info": ChannelInfoView(state: route.state)
-        case "post-detail": PostDetailView(state: route.state)
-        case "post-compose": PostComposeView(state: route.state)
+        case "post-detail": PostDetailView(state: route.state, context: route.params)
+        case "post-compose": PostComposeView(route: route)
         default: CheinRoutedPage(id: route.pageID, state: route.state, params: route.routedParams) { IMListView(state: "normal") }
         }
     }
