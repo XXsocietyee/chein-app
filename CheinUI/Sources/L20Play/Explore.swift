@@ -575,9 +575,10 @@ struct FEHero: View {
                     } action: { scrollY = $0 }
                 }
                 card(width: cardW, height: cardH)
+                    .rotationEffect(floatUp ? CheinStation.floatTilt : .zero)
                     .padding(.top, cardTop)
                     .scaleEffect(landed ? max(0.75, 1 - collapse * 0.25) : 0.42)
-                    .offset(y: (landed ? 0 : CheinSpace.rowHeight) + (-lift * 0.35) + (floatUp ? -CheinRadius.xs : 0))
+                    .offset(y: (landed ? 0 : CheinSpace.rowHeight) + (-lift * 0.35) + (floatUp ? CheinStation.floatY : 0))
                     .opacity(landed ? fade : 0)
                     .allowsHitTesting(fade > 0.4 && !showSeal)
                 if lift > cardH * 0.6 {
@@ -634,11 +635,14 @@ struct FEHero: View {
             }
             withAnimation(CheinMotion.push) { landed = true }
             withAnimation(CheinMotion.push) { yaw = 360 }
-            Task {
-                try? await Task.sleep(nanoseconds: 900_000_000)
-                yaw = 0
-                withAnimation(CheinMotion.pop.repeatForever(autoreverses: true)) { floatUp = true }
-            }
+        }
+        .task(id: reduce) {
+            floatUp = false
+            guard !reduce else { return }
+            try? await Task.sleep(for: CheinStation.floatDelay)
+            guard !Task.isCancelled, !closing else { return }
+            if yaw == 360 { yaw = 0 }
+            withAnimation(CheinStation.floatMotion) { floatUp = true }
         }
         .onDisappear { isVisible = false }
     }
