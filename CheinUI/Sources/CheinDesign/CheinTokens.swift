@@ -23,7 +23,17 @@ private struct CheinLangKey: EnvironmentKey {
     static let defaultValue = CheinLang.zh
 }
 
+private enum CheinRootTabKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable (String, String?, CheinCopy?) -> Void)? = nil
+}
+
 extension EnvironmentValues {
+    /// Only for explicit tab changes. Detail pushes keep their own navigation stack.
+    public var cheinRootTab: (@MainActor @Sendable (String, String?, CheinCopy?) -> Void)? {
+        get { self[CheinRootTabKey.self] }
+        set { self[CheinRootTabKey.self] = newValue }
+    }
+
     public var cheinLang: CheinLang {
         get { self[CheinLangKey.self] }
         set { self[CheinLangKey.self] = newValue }
