@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// Prototype location marker (`ic('pin')`): a filled teardrop with a round hole — not SF `mappin`
 /// (ball on a needle), which is what the native screens showed in the 12-13 comparison shots.
