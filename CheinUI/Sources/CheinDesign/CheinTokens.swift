@@ -32,11 +32,21 @@ public struct CheinInnerNavigation: PreferenceKey {
     }
 }
 
+private enum CheinLocalBackKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable () -> Void)? = nil
+}
+
 private enum CheinRootTabKey: EnvironmentKey {
     static let defaultValue: (@MainActor @Sendable (String, String?, CheinCopy?) -> Void)? = nil
 }
 
 extension EnvironmentValues {
+    /// Return from a routed page to the nested stack that presented it.
+    public var cheinLocalBack: (@MainActor @Sendable () -> Void)? {
+        get { self[CheinLocalBackKey.self] }
+        set { self[CheinLocalBackKey.self] = newValue }
+    }
+
     /// Only for explicit tab changes. Detail pushes keep their own navigation stack.
     public var cheinRootTab: (@MainActor @Sendable (String, String?, CheinCopy?) -> Void)? {
         get { self[CheinRootTabKey.self] }
