@@ -18,7 +18,11 @@ struct MarketGiftScreen: View {
         self.state = state
         self.showsBack = showsBack
         self.mode = mode
+        #if DEBUG
         _live = State(initialValue: state)
+        #else
+        _live = State(initialValue: state == "claimed" ? "normal" : state)
+        #endif
         _popped = State(initialValue: false)
     }
 
@@ -235,6 +239,7 @@ struct MarketGiftScreen: View {
         }
     }
 
+    #if DEBUG
     private func claimCode() {
         let value = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         busy = true
@@ -260,6 +265,15 @@ struct MarketGiftScreen: View {
             session.report(L12Copy.claimedOk, lang: lang, haptic: .success)
         }
     }
+    #else
+    private func claimCode() {
+        session.report(CheinCopy(zh: "兑换服务尚未接入", en: "Code redemption is not available yet."), lang: lang, haptic: .error)
+    }
+
+    private func claimGift() {
+        session.report(CheinCopy(zh: "礼品领取服务尚未接入", en: "Gift claiming is not available yet."), lang: lang, haptic: .error)
+    }
+    #endif
 }
 
 /// 兑换: stays dim (opacity .45) until a code is typed; a tap while dim toasts 请输入兑换码 instead of doing nothing.
