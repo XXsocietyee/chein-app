@@ -73,6 +73,9 @@ public enum CheinColor {
     // v36 zz-replay.js, shared by the route and its moving head.
     public static let replayRoute = Color(red: 127 / 255, green: 212 / 255, blue: 198 / 255)
     public static let replayPaper = Color(red: 239 / 255, green: 230 / 255, blue: 210 / 255)
+    public static let exploreQueue = Color(red: 255 / 255, green: 179 / 255, blue: 64 / 255)
+    public static let exploreNote = Color(red: 176 / 255, green: 124 / 255, blue: 255 / 255)
+    public static let exploreNoteTitle = Color(red: 201 / 255, green: 164 / 255, blue: 255 / 255)
     public static let collectionPaper = Color(red: 244 / 255, green: 238 / 255, blue: 226 / 255)
     public static let collectionInk = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
     public static let sealInk = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
@@ -119,6 +122,20 @@ public enum CheinSpace {
     public static let cta: CGFloat = 52
     public static let hit: CGFloat = 44
     public static let titleToContent: CGFloat = 24
+}
+
+/// Station detail geometry in v36 zz-fe-hero.js.
+public enum CheinStation {
+    public static let cardTop: CGFloat = 110
+    public static let chapterGap: CGFloat = 28 // 10 below the card, then an 18 pt margin.
+    public static let side: CGFloat = 18
+    public static let titleGap: CGFloat = 6
+    public static let noteTop: CGFloat = 12
+    public static let noteInset: CGFloat = 14
+    public static let noteGap: CGFloat = 4
+    public static let noteLeading: CGFloat = 6
+    public static let queueInset: CGFloat = 5
+    public static let queueSide: CGFloat = 12
 }
 
 public enum CheinRadius {
