@@ -281,16 +281,20 @@ struct RoamSessionPage: View {
     }
 
     @ViewBuilder private var cardOverlay: some View {
-        let floating = shown == "challenge" || shown == "event" || shown == "reward" || shown == "nearby"
-        let underHud = shown == "bg-denied" || shown == "approx"
-        if shown == "recover" || underHud || floating {
-            VStack(spacing: 0) {
-                if shown == "recover" || floating { Spacer(minLength: 0) }
-                overlayCard
-                if shown == "recover" || underHud { Spacer(minLength: 0) }
+        let bottom = shown == "challenge" || shown == "reward" || shown == "nearby"
+        if bottom || shown == "recover" || shown == "event" || shown == "bg-denied" || shown == "approx" {
+            GeometryReader { area in
+                // zz-roam-opt.js positions these panels against the full map.
+                let top: CGFloat = shown == "recover" ? area.size.height * 0.3 : shown == "event" ? 170.0 : 186.0
+                ViewThatFits(in: .vertical) {
+                    overlayCard.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { overlayCard }
+                }
+                .frame(maxHeight: .infinity, alignment: bottom ? .bottom : .top)
+                .padding(.top, bottom ? 110 : top)
+                .padding(.bottom, 150)
             }
-            .padding(.top, underHud ? L03Measure.railDrop : 0)
-            .padding(.bottom, floating ? CheinSpace.rowHeight + CheinSpace.cta : 0)
+            .ignoresSafeArea(.container, edges: .vertical)
         }
     }
 

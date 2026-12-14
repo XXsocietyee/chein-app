@@ -424,7 +424,7 @@ struct L03Root: View {
             .animation(trackingEdge || reduceMotion ? nil : (chrome.popping ? CheinMotion.swipeBackFinish : CheinMotion.push), value: chrome.path.count)
         }
         .background(CheinColor.ground.ignoresSafeArea())
-        .overlay(alignment: .bottom) { notice }
+        .overlay(alignment: .bottom) { notice.allowsHitTesting(false) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.notice)
         .overlay { dialogLayer }
         .overlay { menuLayer }
