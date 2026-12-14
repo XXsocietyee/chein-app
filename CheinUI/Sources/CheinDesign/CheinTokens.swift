@@ -76,6 +76,12 @@ public enum CheinColor {
     public static let exploreQueue = Color(red: 255 / 255, green: 179 / 255, blue: 64 / 255)
     public static let exploreNote = Color(red: 176 / 255, green: 124 / 255, blue: 255 / 255)
     public static let exploreNoteTitle = Color(red: 201 / 255, green: 164 / 255, blue: 255 / 255)
+    // gameplay/_common.js · GP.d20
+    public static let d20Light = Color(red: 246 / 255, green: 197 / 255, blue: 68 / 255)
+    public static let d20Gold = Color(red: 219 / 255, green: 140 / 255, blue: 26 / 255)
+    public static let d20Ink = Color(red: 58 / 255, green: 35 / 255, blue: 0 / 255)
+    public static let d20Rim = Color.white.opacity(0.35)
+    public static let d20Lost = Color(white: 0.7)
     public static let collectionPaper = Color(red: 244 / 255, green: 238 / 255, blue: 226 / 255)
     public static let collectionInk = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
     public static let sealInk = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
