@@ -501,6 +501,7 @@ public struct L08Screen: View {
             }
         }
         .environment(\.l08Root, true)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
         .background(CheinColor.ground)
         .overlay {
             if let dialog = session.dialog {

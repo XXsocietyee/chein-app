@@ -54,6 +54,7 @@ struct L08DtPushedPage: View {
             }
         }
         .simultaneousGesture(edge)
+        .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
     }
 
