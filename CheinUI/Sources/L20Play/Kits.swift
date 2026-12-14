@@ -12,20 +12,22 @@ struct PlayKitPage: View {
     @ViewBuilder var body: some View {
         let index = PlayKits.order.firstIndex(of: session.state) ?? 0
         let id = PlayKits.order[index]
-        PlayScreen(navTitle: "玩法 · 全部", trailing: .filter) {
+        PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
             L20PlayKitGlassCard {
                 KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
             }
             .id(id)
             .transition(.opacity)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.cardGap / 2)
-            HStack(spacing: CheinSpace.cardGap) {
+            .padding(.top, CheinRadius.xs / 2)
+            HStack(spacing: CheinRadius.s) {
                 PButton("‹ 上一种", en: "‹ Previous", kind: .secondary, haptic: .selection) { step(-1) }
                 PButton("下一种 ›", en: "Next ›", kind: .secondary, haptic: .selection) { step(1) }
             }
             .padding(.horizontal, CheinSpace.side)
-            Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .tertiary, align: .center)
+            .padding(.top, CheinRadius.s + CheinRadius.xs / 4)
+            Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .secondary, align: .center)
+                .padding(.top, CheinRadius.s)
                 .frame(maxWidth: .infinity)
         }
         .animation(CheinMotion.glass, value: id)
@@ -50,6 +52,7 @@ fileprivate struct L20PlayKitGlassCard<Content: View>: View {
         let shape = CheinRadius.continuous(CheinRadius.card)
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             content()
+                .padding(.vertical, CheinRadius.xs / 2)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -471,14 +474,15 @@ struct SortKit: View {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     Txt("\(index + 1)", en: "\(index + 1)", weight: .bold)
                         .frame(minWidth: CheinSpace.side + CheinRadius.xs / 4)
-                    Txt("\(row.0) \(row.1)", en: "\(L20Copy.s(row.0).en) \(row.1)")
+                    Txt("\(row.0) \(row.1)", en: "\(L20Copy.s(row.0).en) \(row.1)", style: .subhead)
                     Spacer(minLength: 0)
                     arrow("arrow.up", label: "上移") { move(index, -1) }
                     arrow("arrow.down", label: "下移") { move(index, 1) }
                 }
-                .padding(.leading, CheinSpace.cardGap)
-                .padding(.trailing, CheinRadius.xs / 2)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .padding(.leading, CheinRadius.s)
+                .padding(.trailing, CheinRadius.xs)
+                .frame(minHeight: CheinSpace.cta + CheinRadius.xs / 2)
+                .background(CheinColor.primaryFill.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
             }
             PButton("确认顺序") { grade() }
                 .padding(.top, CheinSpace.cardGap / 4)
@@ -594,8 +598,8 @@ struct ClassifyKit: View {
             KitHead(kicker: "分类", title: "每条证据归到一个人", system: "line.3.horizontal.decrease")
             ForEach(Array(clues.enumerated()), id: \.offset) { index, clue in
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-                    Txt(clue)
-                    Flow {
+                    Txt(clue, style: .subhead)
+                    Flow(spacing: CheinRadius.xs) {
                         ForEach(Array(people.enumerated()), id: \.offset) { person, name in
                             CheinChip(L20Copy.s(name).text(lang), isOn: picks[index] == person) {
                                 picks[index] = person
@@ -604,9 +608,9 @@ struct ClassifyKit: View {
                         }
                     }
                 }
-                .padding(CheinSpace.cardGap)
+                .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinColor.primaryFill.opacity(0.07), in: CheinRadius.continuous(CheinRadius.card))
             }
             if verdict?.0 != true {
                 PButton("提交") {
@@ -695,6 +699,7 @@ struct AccusationKit: View {
 
 /// `.gameplay-lcd`: 56pt mono, tabular digits.
 private struct FidALCD: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: String
     var role: Ink = .primary
 
@@ -703,8 +708,9 @@ private struct FidALCD: View {
             .font(.chein(.largeTitle, weight: .bold).monospaced())
             .foregroundStyle(role.color)
             .contentTransition(.numericText())
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinSpace.side)
+            .scaleEffect(typeSize.isAccessibilitySize ? 1 : 1.6)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinRadius.card)
+            .padding(.vertical, CheinRadius.xs)
             .accessibilityLabel(Text(text))
     }
 }
@@ -720,7 +726,7 @@ struct EstimateKit: View {
             KitHead(kicker: "猜数字", title: "步高里一共有多少户人家？", system: "info.circle")
             FidALCD(text: "\(Int(value))")
             Slider(value: $value, in: 10...200, step: 1)
-                .tint(CheinColor.textPrimary)
+                .tint(CheinColor.accent)
                 .disabled(locked != nil)
                 .accessibilityLabel(Text(L20Copy.s("估计数量").text(lang)))
                 .cheinHaptic(.selection, trigger: Int(value) / 10)
@@ -756,7 +762,7 @@ struct RandomKit: View {
                     .opacity(flipped ? 1 : 0)
                     .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
             }
-            .frame(height: PlayMeasure.tile + CheinSpace.rowHeight - CheinSpace.cardGap)
+            .frame(height: PlayMeasure.tile + CheinSpace.rowHeight - CheinRadius.xs)
             .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .accessibilityElement(children: .combine)
             PButton(count >= 2 ? "完成" : "翻开一张", haptic: .rigid) { draw() }
@@ -1427,7 +1433,7 @@ struct D20Kit: View {
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "D20 检定", title: "翻过院墙看一眼（难度 12）", system: "dice")
-            Flow {
+            Flow(spacing: CheinRadius.xs) {
                 ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
                     CheinChip(L20Copy.s(level.0).text(lang), isOn: picked == index) {
                         picked = index
@@ -1567,9 +1573,10 @@ struct CoinKit: View {
                 Txt(face ?? "?", en: face == nil ? "?" : (face == "正" ? "H" : "T"), style: .title2, weight: .heavy, role: .inverse, align: .center)
                     .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2, height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
                     .background(
-                        RadialGradient(colors: [CheinColor.primaryFill, CheinColor.warning], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight * 2),
+                        RadialGradient(colors: [CheinColor.primaryFill.opacity(0.6), CheinColor.warning], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight * 2),
                         in: Circle()
                     )
+                    .background(CheinColor.warning, in: Circle())
                     .shadow(color: CheinColor.warning.opacity(0.35), radius: CheinSpace.side, y: CheinSpace.cardGap * 0.6)
                     .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
                     .frame(maxWidth: .infinity)
@@ -1591,7 +1598,7 @@ struct CoinKit: View {
     }
 
     private func side(_ text: String) -> some View {
-        Txt(text, style: .footnote, align: .center)
+        Txt(text, style: .subhead, align: .center)
             .padding(CheinSpace.cardGap)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))

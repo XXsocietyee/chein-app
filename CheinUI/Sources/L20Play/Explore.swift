@@ -10,6 +10,9 @@ struct FEPlayPage: View {
     @State private var chipCount: Int?
     @State private var pendingChip = false
 
+    // The cover begins at the same navigation edge before and after the pack opens.
+    private var coverInset: CGFloat { CheinHit.minimum - CheinRadius.xs / 2 }
+
     @ViewBuilder var body: some View {
         ZStack(alignment: .top) {
             CheinColor.ground.ignoresSafeArea()
@@ -36,7 +39,7 @@ struct FEPlayPage: View {
                 }
                 // .fe-packwrap is centered in a 560pt region, 40pt below the cover's top.
                 .frame(maxHeight: 560)
-                .padding(.top, CheinHit.minimum + 40)
+                .padding(.top, coverInset * 2)
             }
             PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools, glass: true)
             if let chipCount {
@@ -83,7 +86,9 @@ struct FEPlayPage: View {
                             .padding(.horizontal, CheinSpace.side)
                     }
                     pass
+                        .padding(.top, session.state == "offline" || session.state == "expired" ? 0 : CheinRadius.s / 2)
                     nodeHeader
+                        .padding(.bottom, -CheinRadius.s / 2)
                     LazyVGrid(
                         columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)],
                         spacing: 11
@@ -114,7 +119,8 @@ struct FEPlayPage: View {
                         .padding(.horizontal, CheinSpace.side)
                     }
                 }
-                .padding(.top, -(CheinSpace.rowHeight + CheinSpace.sectionTop))
+                // .fe-cover has 110pt of overlap with the pass.
+                .padding(.top, -(CheinSpace.rowHeight + CheinSpace.cta - CheinRadius.xs / 2))
                 .opacity(session.state == "pack" ? 0 : 1)
                 .allowsHitTesting(session.state != "pack")
             }
@@ -122,7 +128,8 @@ struct FEPlayPage: View {
         }
         .scrollDisabled(session.state == "pack")
         .background(alignment: .top) { FEPlayBlurBackdrop(path: "gameplay/ch-9914611.jpg", pack: session.state == "pack") }
-        .padding(.top, session.state == "pack" ? CheinHit.minimum : 0)
+        .clipped()
+        .padding(.top, coverInset)
     }
 
     private var cover: some View {
@@ -296,7 +303,7 @@ private struct ExploreTile: View {
                 }
                 .padding(CheinSpace.side - 6)
                 VStack(alignment: .leading, spacing: 3) {
-                    Txt(node.name, weight: .bold, role: shownDone ? .secondary : .primary)
+                    Txt(node.name, style: .subhead, weight: .bold, role: shownDone ? .secondary : .primary)
                     Txt(node.play, style: .caption, role: .secondary)
                 }
                 .padding(CheinSpace.side - 4)
@@ -401,10 +408,15 @@ private struct FoilPack: View {
     private var card: some View {
         ZStack(alignment: .top) {
             LinearGradient(
-                colors: [CheinColor.primaryFill, CheinColor.accent.opacity(0.55), CheinColor.primaryFill, CheinColor.warning.opacity(0.4), CheinColor.success.opacity(0.35), CheinColor.primaryFill],
+                colors: [
+                    CheinColor.accent.opacity(0.16), CheinColor.primaryFill, CheinColor.accent.opacity(0.24),
+                    CheinColor.destructive.opacity(0.17), CheinColor.success.opacity(0.15),
+                    CheinColor.primaryFill, CheinColor.accent.opacity(0.26)
+                ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+            .background(CheinColor.primaryFill)
             GeometryReader { geo in
                 LinearGradient(colors: [.clear, CheinColor.primaryFill.opacity(0.8), .clear], startPoint: .leading, endPoint: .trailing)
                     .frame(width: geo.size.width * 0.45)
@@ -1853,6 +1865,5 @@ fileprivate struct FEPlayBlurBackdrop: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .ignoresSafeArea(edges: pack ? [] : .top)
     }
 }
