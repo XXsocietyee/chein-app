@@ -459,6 +459,7 @@ struct ImpactMonthPage: View {
             }
         }
         .background(alignment: .top) { L01DAmbient(path: L01Pictures.dMonthBackdrop) }
+        .accessibilityHidden(!deck.cards.isEmpty)
         .overlay { L01DeckHost(deck: deck) }
         .task(id: state) { await countUp() }
         .onAppear {
@@ -989,7 +990,9 @@ struct ImpactCardSheet: View {
             L01Text(CheinCopy(zh: "本月足迹卡", en: "This month's card"))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, CheinHit.minimum)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             card
                 .scaleEffect(shown || reduce ? 1 : 0.94)
                 .opacity(shown || reduce ? 1 : 0)

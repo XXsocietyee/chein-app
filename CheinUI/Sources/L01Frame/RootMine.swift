@@ -146,7 +146,7 @@ struct L01PressHold<Content: View>: View {
 }
 
 struct L01DeckHost: View {
-    var deck: L01Deck
+    @ObservedObject var deck: L01Deck
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.cheinLang) private var lang
     @State private var drag: CGFloat = 0
@@ -197,21 +197,29 @@ struct L01DeckHost: View {
             if !card.pop {
                 Capsule()
                     .fill(CheinColor.textTertiary)
-                    .frame(width: CheinSpace.cta, height: CheinRadius.xs)
+                    .frame(width: 40, height: 5)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
                     .gesture(dragGesture(travel, enabled: top))
-                HStack {
-                    Spacer()
-                    CheinGlassClose { close() }
-                }
-                .padding(.horizontal, CheinSpace.side)
+                    .accessibilityHidden(true)
             }
-            ScrollView { card.body.padding(CheinSpace.side) }
+            ScrollView {
+                card.body
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
+            }
+            .overlay(alignment: .topLeading) {
+                if !card.pop {
+                    CheinGlassClose { close() }
+                        .padding(.leading, CheinRadius.s)
+                }
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: card.pop ? nil : travel * 0.92, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: card.pop ? nil : travel, alignment: .top)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .padding(CheinSpace.side)
+        .padding(card.pop ? CheinSpace.side : CheinRadius.xs)
+        .accessibilityHidden(!top)
+        .accessibilityAction(.escape) { close() }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: card.pop ? .center : .bottom)
         .offset(y: top && !card.pop ? max(0, drag) : 0)
         .animation(dragging || reduce ? nil : CheinMotion.sheet, value: drag)
