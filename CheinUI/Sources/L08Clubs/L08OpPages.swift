@@ -713,7 +713,7 @@ struct ClubNotifyPage: View {
                 action: reload
             )
         default:
-            form
+            VStack(alignment: .leading, spacing: CheinRadius.xs) { form }
         }
     }
 
@@ -739,7 +739,10 @@ struct ClubNotifyPage: View {
         }
         L08SectionTitle(copy: CheinCopy(zh: "内容", en: "Content"))
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            L08Text(copy: CheinCopy(zh: "标题", en: "Title"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                L08Text(copy: CheinCopy(zh: "标题", en: "Title"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
+                counter(bad: titleBad, error: CheinCopy(zh: "标题需为 1–80 字", en: "Title must be 1–80 characters"), count: titleText.count, max: 80)
+            }
             L08Field(title: CheinCopy(zh: "例如：周六集合提醒", en: "e.g. Saturday meetup reminder").text(lang), text: $titleText, limit: 90)
                 .overlay(
                     RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
@@ -750,9 +753,11 @@ struct ClubNotifyPage: View {
                     titleBad = false
                     invalidatePreview()
                 }
-            counter(bad: titleBad, error: CheinCopy(zh: "标题需为 1–80 字", en: "Title must be 1–80 characters"), count: titleText.count, max: 80)
-            L08Text(copy: CheinCopy(zh: "内容", en: "Content"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
-                .padding(.top, CheinRadius.xs)
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                L08Text(copy: CheinCopy(zh: "内容", en: "Content"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
+                counter(bad: bodyBad, error: CheinCopy(zh: "内容需为 1–1000 字", en: "Content must be 1–1000 characters"), count: bodyText.count, max: 1000)
+            }
+            .padding(.top, CheinRadius.xs)
             L08Area(title: CheinCopy(zh: "写清集合时间、地点与需要准备的物品", en: "Specify the meeting time, place, and what to bring").text(lang), text: $bodyText, limit: 1100)
                 .overlay(
                     RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
@@ -763,7 +768,6 @@ struct ClubNotifyPage: View {
                     bodyBad = false
                     invalidatePreview()
                 }
-            counter(bad: bodyBad, error: CheinCopy(zh: "内容需为 1–1000 字", en: "Content must be 1–1000 characters"), count: bodyText.count, max: 1000)
         }
         .padding(.horizontal, CheinSpace.side)
         .l08OpRise(1)
@@ -814,10 +818,7 @@ struct ClubNotifyPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
         .padding(.bottom, CheinRadius.xs)
-        .background(
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .bottom)
-        )
+        .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
     }
 
     private var previewCard: some View {
