@@ -7,6 +7,7 @@ import SwiftUI
 
 struct PlayKitPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
@@ -20,7 +21,10 @@ struct PlayKitPage: View {
             .transition(.opacity)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.xs / 2)
-            HStack(spacing: CheinRadius.s) {
+            let steps = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+            steps {
                 PButton("‹ 上一种", en: "‹ Previous", kind: .secondary, haptic: .selection) { step(-1) }
                 PButton("下一种 ›", en: "Next ›", kind: .secondary, haptic: .selection) { step(1) }
             }

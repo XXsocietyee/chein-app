@@ -750,7 +750,8 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     var clear: Bool = false
     private let content: Content
     private let bottom: Bottom
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var scrollY: CGFloat = 0
     @State private var titleSize: CGSize = .zero
     // proto.js bindLargeTitle covers 56 pt before handing off to the navigation title.
@@ -832,8 +833,9 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     }
 
     @ViewBuilder private var plainBody: some View {
+        let reduceMotion = systemReduceMotion || typeSize.isAccessibilitySize
         let progress = min(1, max(0, -scrollY / titleTravel))
-        let compact = progress >= 0.92
+        let compact = !typeSize.isAccessibilitySize && progress >= 0.92
         VStack(spacing: 0) {
             PlayNav(title: largeTitle == nil ? navTitle : nil, trailing: trailing)
                 .overlay {
@@ -850,13 +852,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                 }
             ScrollView {
                 VStack(alignment: .leading, spacing: largeTitle == nil ? CheinSpace.cardGap : 0) {
-                    GeometryReader { proxy in
-                        Color.clear.preference(
-                            key: PlayScrollKey.self,
-                            value: proxy.frame(in: .named("play-scroll")).minY
-                        )
-                    }
-                    .frame(height: 0)
+                    Color.clear.frame(height: 0)
                     if let largeTitle {
                         // Preserve scroll geometry, including multi-line Dynamic Type titles.
                         heading(largeTitle)
@@ -870,10 +866,11 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                     content
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
-            }
-            .coordinateSpace(name: "play-scroll")
-            .onPreferenceChange(PlayScrollKey.self) { y in
-                if largeTitle != nil { scrollY = max(-titleTravel, y) }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .scrollView).minY
+                } action: { y in
+                    if largeTitle != nil { scrollY = max(-titleTravel, y) }
+                }
             }
             .overlay(alignment: .topLeading) {
                 if let largeTitle, !reduceMotion {

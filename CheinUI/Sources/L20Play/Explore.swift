@@ -581,15 +581,19 @@ struct FEHero: View {
                     .offset(y: (landed ? 0 : CheinSpace.rowHeight) + (-lift * 0.35) + (floatUp ? CheinStation.floatY : 0))
                     .opacity(landed ? fade : 0)
                     .allowsHitTesting(fade > 0.4 && !showSeal)
+                    .accessibilityHidden(fade <= 0.4 || showSeal)
                 if lift > cardH * 0.6 {
                     HStack(spacing: CheinSpace.cardGap) {
                         CheinPicture(node.photo)
                             .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
                             .clipShape(CheinRadius.continuous(CheinRadius.xs))
-                        Txt(node.name, weight: .semibold)
+                        Txt(node.name, style: .subhead, weight: .semibold)
+                            .lineLimit(1)
                     }
                     .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .background(.regularMaterial)
+                    .allowsHitTesting(false)
                 }
                 HStack {
                     CheinBackButton { close() }
@@ -756,6 +760,7 @@ struct FEHero: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .padding(.horizontal, CheinSpace.side)
+                .contentShape(Rectangle())
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
