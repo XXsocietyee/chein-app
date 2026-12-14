@@ -884,7 +884,8 @@ struct L08MotionLayer<Content: View>: View {
     }
 
     private func finger(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
+        // The grabber moves with the panel. Measure travel in screen coordinates.
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .global)
             .onChanged { value in
                 guard top else { return }
                 let dy = value.translation.height
@@ -899,7 +900,7 @@ struct L08MotionLayer<Content: View>: View {
                 guard top else { return }
                 let projected = value.predictedEndTranslation.height
                 let sheetHeight = menu ? height : height * 0.92
-                if projected > sheetHeight * 0.5 {
+                if projected > sheetHeight * (menu ? 0.5 : 0.45) {
                     finish(height, closeAll: false)
                 } else {
                     withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {
