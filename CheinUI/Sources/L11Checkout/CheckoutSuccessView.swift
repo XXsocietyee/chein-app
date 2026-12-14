@@ -62,7 +62,7 @@ struct CheckoutSuccessView: View {
     }
 
     private var header: some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: CheinRadius.xs) {
             ZStack {
                 Circle().fill(CheinColor.success)
                 Image(systemName: "checkmark")
@@ -73,6 +73,7 @@ struct CheckoutSuccessView: View {
             .scaleEffect(burst ? 1 : 0.3)
             .opacity(burst ? 1 : 0)
             .animation(reduceMotion ? nil : CheinMotion.pop, value: burst)
+            .padding(.bottom, CheinRadius.s / 2)
             Text(free ? t("报名成功", "You're in") : t("支付成功", "Payment successful"))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
