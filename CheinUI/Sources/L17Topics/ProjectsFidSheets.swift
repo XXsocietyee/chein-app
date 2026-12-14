@@ -454,9 +454,11 @@ struct L17CustomersBody: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
 
+    private func showBroadcast() { session.show(.broadcast) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
-            L17SheetHeader(title: L17Copy("客户", "Customers")) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("客户", "Customers"), isComplete: true, missing: L17Copy("完成", "Done"), onConfirm: showBroadcast) { session.presented = nil }
             L17ProjSheetGroup {
                 ForEach(Array(L17Data.regs.enumerated()), id: \.element.0) { index, row in
                     if index > 0 { Divider().padding(.leading, L17Metric.inset) }
@@ -473,7 +475,7 @@ struct L17CustomersBody: View {
                     .buttonStyle(L17PressStyle())
                 }
             }
-            CheinButton(L17Copy("定向广播", "Targeted broadcast").text(lang)) { session.show(.broadcast) }
+            CheinButton(L17Copy("定向广播", "Targeted broadcast").text(lang), action: showBroadcast)
                 .padding(.top, L17Metric.tight)
         }
         .padding(L17Metric.inset)
@@ -526,9 +528,13 @@ struct L17QRBody: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
 
+    private func saveImage() {
+        session.report(L17Copy("已保存到相册", "Saved to Photos"))
+    }
+
     var body: some View {
         VStack(spacing: L17Metric.inset) {
-            L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code")) { session.presented = nil }
+            L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code"), isComplete: true, missing: L17Copy("完成", "Done"), onConfirm: saveImage) { session.presented = nil }
             Image(systemName: "qrcode")
                 .resizable()
                 .scaledToFit()
@@ -538,9 +544,7 @@ struct L17QRBody: View {
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
                 .accessibilityLabel(Text(L17Copy("主题二维码", "Theme QR code").text(lang)))
             L17Text(L17Copy("玩家扫码直接进入主题购票页", "Players scan the code to go straight to the theme ticket page"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-            CheinButton(L17Copy("保存图片", "Save image").text(lang), haptic: .success) {
-                session.report(L17Copy("已保存到相册", "Saved to Photos"))
-            }
+            CheinButton(L17Copy("保存图片", "Save image").text(lang), haptic: .success, action: saveImage)
         }
         .padding(L17Metric.inset)
     }

@@ -506,8 +506,8 @@ struct L17Host<Content: View>: View {
     @ViewBuilder
     private var scrim: some View {
         if !layers.isEmpty {
-            CheinColor.secondaryFill
-                .opacity(scrimOpacity)
+            CheinColor.ground
+                .opacity(0.5 * scrimOpacity)
                 .ignoresSafeArea()
                 .onTapGesture { beginDismiss(restore: true) }
                 .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: scrimOpacity)
@@ -535,7 +535,11 @@ struct L17Host<Content: View>: View {
     }
 
     private func sheetSurface(_ item: L17Presented, interactive: Bool) -> some View {
-        VStack(spacing: 0) {
+        let compact = switch item {
+        case .audit, .receiver, .customers, .qr: true
+        default: false
+        }
+        return VStack(spacing: 0) {
             Capsule()
                 .fill(CheinColor.textTertiary)
                 .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
@@ -543,17 +547,15 @@ struct L17Host<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text(L17Copy("调整高度", "Adjust height").text(lang)))
             let body = L17OwnedSheets(item: item, session: $session)
-            Group {
-                if case .audit = item {
-                    ViewThatFits(in: .vertical) {
-                        body.fixedSize(horizontal: false, vertical: true)
-                        ScrollView { body }
-                    }
-                } else {
+            if compact {
+                ViewThatFits(in: .vertical) {
+                    body.fixedSize(horizontal: false, vertical: true)
                     ScrollView { body }
                 }
+            } else {
+                ScrollView { body }
+                    .frame(maxHeight: max(containerHeight - CheinSpace.sectionTop, CheinSpace.rowHeight))
             }
-            .frame(maxHeight: max(containerHeight - CheinSpace.sectionTop, CheinSpace.rowHeight))
         }
         .background {
             Rectangle()
@@ -563,7 +565,9 @@ struct L17Host<Content: View>: View {
         }
         .background(CheinColor.surface.opacity(glassOn ? 1 : 0))
         .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.horizontal, item.isFull ? 0 : L17Metric.tight)
+        .padding(.horizontal, compact ? CheinRadius.xs : (item.isFull ? 0 : L17Metric.tight))
+        .padding(.bottom, compact ? CheinRadius.xs : 0)
+        .ignoresSafeArea(.container, edges: .bottom)
         .background {
             GeometryReader { proxy in
                 Color.clear.preference(key: L17SheetHeightKey.self, value: proxy.size.height)
