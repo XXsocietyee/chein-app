@@ -34,16 +34,13 @@ struct PassRevealScreen: View {
     var body: some View {
         L12Nav(title: "", showsBack: showsBack, clear: state != "merchant") {
             if state == "merchant" {
-                ZStack {
-                    L12Wash()
-                    L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
-                }
+                L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
+                    .padding(.top, CheinSpace.side)
             } else if state == "normal" || state == "active" {
                 stage
             }
         }
         .task { await play() }
-        .l12EdgeBack(enabled: showsBack) { session.back() }
     }
 
     private var stage: some View {

@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct L12Nav<Content: View>: View {
@@ -72,7 +73,7 @@ struct L12Nav<Content: View>: View {
             .navigationBarBackButtonHidden(true)
             .toolbar(hidesBar ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
-                if showsBack {
+                if showsBack || CheinRoute.hasExit {
                     ToolbarItem(placement: .topBarLeading) {
                         CheinBackButton { session.back() }
                     }

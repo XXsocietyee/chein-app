@@ -40,8 +40,10 @@ struct MarketMembershipScreen: View {
                     ) { retryLoad() }
                 case "merchant":
                     L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
+                        .padding(.top, CheinSpace.side)
                 case "not-open":
                     L12Status(symbol: "clock", title: L12Copy.notOpen.text(lang))
+                        .padding(.top, CheinSpace.side)
                 case "normal", "active":
                     content
                 default:
