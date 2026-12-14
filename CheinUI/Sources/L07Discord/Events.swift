@@ -674,7 +674,7 @@ struct DiscordEventCard: View {
                         }
                         .padding(CheinRadius.s)
                     }
-                    .frame(height: DiscordMeasure.cover)
+                    .frame(height: DiscordMeasure.cover - CheinRadius.s / 2) // Prototype .dce .cov: 118 pt.
                     .frame(maxWidth: .infinity)
                     .clipped()
 
@@ -793,7 +793,7 @@ struct DiscordCalendarPage: View {
     var body: some View {
         let source = state == "normal" ? session.events : (state == "empty" ? [] : session.events)
         let month = DiscordCalendar.page(offset: session.monthOffset, events: source, showEvents: state != "empty")
-        let listed = DiscordCalendar.events(on: session.selectedDay, from: source)
+        let listed = month.isDecember ? DiscordCalendar.events(on: session.selectedDay, from: source) : []
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: DiscordData.server)
