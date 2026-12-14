@@ -1428,7 +1428,7 @@ struct D20Kit: View {
     @State private var picked = 1
     @State private var roll: Int?
     @State private var rolling = false
-    @State private var verdict: (Bool, String, String)?
+    @State private var verdict: (Bool, String, String, Int)?
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
@@ -1446,7 +1446,7 @@ struct D20Kit: View {
                 if lost {
                     face.saturation(0).colorMultiply(CheinColor.d20Lost)
                 } else {
-                    face.shadow(color: CheinColor.d20Gold.opacity(0.35), radius: CheinSpace.titleToContent, y: CheinRadius.s)
+                    face.shadow(color: CheinColor.d20Shadow, radius: CheinSpace.titleToContent, y: CheinRadius.s)
                 }
                 Text(roll.map(String.init) ?? "20")
                     .font(.chein(.largeTitle, weight: .heavy).width(.condensed).monospacedDigit())
@@ -1463,7 +1463,7 @@ struct D20Kit: View {
             .accessibilityLabel(Text(roll.map(String.init) ?? "20"))
             PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: roll.map { "Rolled \($0), needs at least \(levels[picked].1)" }, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: roll.map { "Rolled \($0), needs at least \(verdict.3)" }, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(roll ?? 0)
             }
         }
@@ -1483,11 +1483,11 @@ struct D20Kit: View {
             ))
             context.stroke(outline, with: .color(CheinColor.d20Rim), lineWidth: 1.5)
 
-            let seam = CheinColor.primaryText.opacity(0.22)
+            let seam = CheinColor.d20Seam
             var center = Path()
             center.addLines([p(50, 22), p(76, 66), p(24, 66)])
             center.closeSubpath()
-            context.fill(center, with: .color(CheinColor.primaryText.opacity(0.12)))
+            context.fill(center, with: .color(CheinColor.d20Facet))
             context.stroke(center, with: .color(seam), lineWidth: 1)
 
             var edges = Path()
@@ -1511,14 +1511,14 @@ struct D20Kit: View {
         guard !rolling else { return }
         verdict = nil
         rolling = true
+        let dc = levels[picked].1
         let value = Int.random(in: 1...20)
         Task {
             try? await Task.sleep(nanoseconds: reduce ? 150_000_000 : 1_200_000_000)
             rolling = false
             roll = value
-            let dc = levels[picked].1
             let ok = value >= dc
-            verdict = (ok, ok ? "成了" : "没过", "掷出 \(value)，需要 ≥ \(dc)")
+            verdict = (ok, ok ? "成了" : "没过", "掷出 \(value)，需要 ≥ \(dc)", dc)
         }
     }
 }
