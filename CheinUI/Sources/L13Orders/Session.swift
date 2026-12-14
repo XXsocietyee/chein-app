@@ -206,6 +206,23 @@ final class L13Session: ObservableObject {
         toast(outcome, haptic: .light)
     }
 
+    var tickets: [L13Ticket] {
+        L13Fixtures.tickets.map { ticket in
+            let status = orders.first { $0.id == ticket.orderID }?.status
+            guard status == .refunding || status == .refunded || status == nil else { return ticket }
+            var blocked = ticket
+            blocked.locked = true
+            blocked.tag = status?.text ?? L13Copy.focusMissing
+            return blocked
+        }
+    }
+
+    func codeBlockReason(for id: String) -> CheinCopy? {
+        guard let ticket = tickets.first(where: { $0.id == id }) else { return L13Copy.focusMissing }
+        if ticket.locked { return ticket.tag ?? L13Copy.focusMissing }
+        return ticket.completed ? L13Copy.clearedNoCode : nil
+    }
+
     func order(id: String? = nil) -> L13Order {
         L13Fixtures.order(id ?? orderID, in: orders)
     }

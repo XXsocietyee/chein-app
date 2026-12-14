@@ -328,7 +328,7 @@ struct L13TicketWalletView: View {
         _qr = State(initialValue: startQR)
     }
 
-    private var tickets: [L13Ticket] { L13Fixtures.tickets }
+    private var tickets: [L13Ticket] { session.tickets }
     private var current: L13Ticket { tickets[min(max(index, 0), tickets.count - 1)] }
 
     private var showsDeck: Bool {
@@ -394,6 +394,9 @@ struct L13TicketWalletView: View {
             }
         }
         .overlay { L13CoverHost(stack: $covers) }
+        .onChange(of: current.locked, initial: true) { _, locked in
+            if locked { flipped = false; qr = "idle" }
+        }
         .task(id: qr) { await resolveCode() }
         .task(id: launching) { await finishLaunch() }
     }
@@ -594,7 +597,7 @@ struct L13TicketWalletView: View {
         let isCurrent = offset == 0
         let face = L13TicketFace(
             ticket: ticket,
-            flipped: isCurrent && flipped,
+            flipped: isCurrent && flipped && !ticket.locked,
             qr: qr,
             seed: seed,
             dragging: swiping && isCurrent,
@@ -837,6 +840,8 @@ struct L13TicketWalletView: View {
         if current.locked {
             if current.tag?.zh == L13Copy.refunding.zh {
                 session.toast(L13Copy.refundLocked, haptic: .warning)
+            } else if let tag = current.tag, tag.zh == L13Copy.refunded.zh || tag.zh == L13Copy.focusMissing.zh {
+                session.toast(tag, haptic: .warning)
             } else {
                 session.toast(L13Copy.lockedLater(current.tag?.text(lang) ?? ""), haptic: .warning)
             }

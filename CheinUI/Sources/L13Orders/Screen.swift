@@ -65,7 +65,11 @@ struct L13Page: View {
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state)
         case CheinLink.to("ticket-detail"):
-            L13TicketDetailView(state: state, ref: ref)
+            if let reason = session.codeBlockReason(for: ref ?? session.ticketID) {
+                L13StatusBlock(title: reason)
+            } else {
+                L13TicketDetailView(state: state, ref: ref)
+            }
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
         case CheinLink.to("coupon-detail"):
@@ -806,6 +810,14 @@ struct L13WalletPass: View {
     private var ticket: L13Ticket { L13Fixtures.ticket(session.ticketID) }
 
     var body: some View {
+        if let reason = session.codeBlockReason(for: session.ticketID) {
+            L13StatusBlock(title: reason)
+        } else {
+            pass
+        }
+    }
+
+    private var pass: some View {
         VStack(spacing: CheinSpace.side) {
             ZStack {
                 passFace
