@@ -15,6 +15,7 @@ enum L13PresentMetrics {
     static let couponLoadHeight: CGFloat = 400
     static let codeBox: CGFloat = 230
     static let code: CGFloat = 210
+    static let resultLineWidth: CGFloat = 264  // ticketing-b-result p: 30ch at 15 pt.
     static let ring: CGFloat = 84
     static let hole: CGFloat = 18
     static let swipe: CGFloat = 60
@@ -148,11 +149,12 @@ struct L13ErrBanner: View {
     @State private var taps = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
+        let passive = action == nil
+        HStack(alignment: .center, spacing: passive ? CheinRadius.xs : CheinSpace.side) {
             Image(systemName: "wifi.slash")
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(passive ? .footnote : .body, weight: .semibold))
             Text(copy.text(lang))
-                .font(.chein(.subhead))
+                .font(.chein(passive ? .footnote : .subhead))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
@@ -183,8 +185,9 @@ struct L13ErrBanner: View {
             }
         }
         .foregroundStyle(CheinColor.destructive)
-        .padding(CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, passive ? CheinRadius.xs : CheinSpace.side)
+        .frame(minHeight: passive ? CheinHit.minimum : CheinSpace.rowHeight)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
     }
 }
@@ -242,10 +245,13 @@ struct L13PresentTools: View {
     let onLand: () -> Void
     let onWallet: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // `.ticketing-b-tools`: three equal tiles, 10 pt apart, icon over label, never wrapping.
-        HStack(alignment: .top, spacing: CheinRadius.s - 2) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.s - 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s - 2))
+        layout {
             tool(L13Copy.brighten, "sun.max", bright, onBright)
             tool(L13Copy.landscape, "rotate.right", land, onLand)
             tool(
@@ -272,9 +278,9 @@ struct L13PresentTools: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: L13PresentMetrics.toolHeight)
             .padding(.vertical, CheinRadius.xs)
-            .padding(.horizontal, CheinRadius.s)
+            .padding(.horizontal, CheinRadius.s / 2)
+            .frame(maxWidth: .infinity, minHeight: L13PresentMetrics.toolHeight)
             .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L13PressStyle())
@@ -1172,6 +1178,7 @@ struct L13TicketDetailView: View {
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var live: String
     @State private var bright = true
     @State private var land: Bool
@@ -1206,6 +1213,7 @@ struct L13TicketDetailView: View {
                 present
             }
         }
+        .background { CheinAmbientGround() }
         .modifier(L13Chrome(title: L13Copy.entryCode, trailing: nil))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .toolbar {
@@ -1235,7 +1243,6 @@ struct L13TicketDetailView: View {
             .frame(width: L13PresentMetrics.cardWidth, height: L13PresentMetrics.ticketLoadHeight)
             .l13Shimmer(radius: CheinRadius.l)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.top, CheinSpace.side)
             .accessibilityLabel(Text(L13Copy.entryCode.text(lang)))
     }
 
@@ -1244,17 +1251,21 @@ struct L13TicketDetailView: View {
             VStack(spacing: CheinSpace.side) {
                 if live == "offline" {
                     L13ErrBanner(copy: L13Copy.offlineBanner)
+                        .padding(.bottom, CheinRadius.s - CheinSpace.side)
                 }
+                // Rotated accessibility text would extend beyond both sides of the display.
+                let rotateCard = land && typeSize <= .large
                 card
-                    .rotationEffect(.degrees(land ? 90 : 0))
-                    .scaleEffect(land ? 0.8 : 1)
-                    .padding(.vertical, land ? L13PresentMetrics.landMargin : 0)
+                    .rotationEffect(.degrees(rotateCard ? 90 : 0))
+                    .scaleEffect(rotateCard ? 0.8 : 1)
+                    .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
                     .animation(CheinMotion.push, value: land)
                 L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
+                    .frame(maxWidth: typeSize > .large ? .infinity : L13PresentMetrics.codeBox)
                     .padding(.top, 4)
                 // `.ticketing-b-note`: margin-top 14, max-width 30ch.
                 L13Text(copy: L13Copy.dynamicNote, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: 230)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.code)
                     .padding(.top, -2)
                 Button {
                     live = "used"
@@ -1265,12 +1276,20 @@ struct L13TicketDetailView: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .fontDesign(.monospaced)
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.vertical, CheinRadius.s / 2)
+                        .overlay {
+                            CheinRadius.continuous(CheinRadius.xs)
+                                .stroke(CheinColor.textPrimary.opacity(0.25), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
+                        }
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
             }
-            .padding(CheinSpace.side)
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, L13PresentMetrics.landMargin)
         }
         .background { glow }
     }
@@ -1287,7 +1306,7 @@ struct L13TicketDetailView: View {
         .allowsHitTesting(false)
     }
 
-    /// `.ticketing-b-qrcard`: 310 wide, padding 22/20/18, h2 700 20 · sub +4 · qr +16 · cd +12 · meta +14.
+    /// The v36 card stays 310 pt wide. Allow for the shorter native title and caption line boxes.
     private var card: some View {
         VStack(spacing: 0) {
             Text(ticket.title.text(lang))
@@ -1302,21 +1321,19 @@ struct L13TicketDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
             qrBlock
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
             countdown
-                .padding(.top, CheinRadius.s)
+                .padding(.top, CheinSpace.side)
             meta
-                .padding(.top, 14)
+                .padding(.top, CheinSpace.side)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 22)
-        .padding(.bottom, 18)
-        // The prototype is laid out at 375 pt and scaled to the phone: 310 → 310 × width / 375.
-        .containerRelativeFrame(.horizontal) { width, _ in
-            min(width - CheinSpace.side * 2, width * L13PresentMetrics.cardWidth / L13PresentMetrics.designWidth)
-        }
+        .padding(.top, CheinSpace.titleToContent)
+        .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2)
+        .frame(maxWidth: L13PresentMetrics.cardWidth)
         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
         .overlay { holes }
+        .compositingGroup()
         .shadow(color: CheinColor.primaryText.opacity(0.55), radius: 26, y: 25)
         .brightness(bright ? 0.08 : 0)
         .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
@@ -1343,6 +1360,9 @@ struct L13TicketDetailView: View {
         ZStack {
             if live == "error" {
                 L13QRCode(seed: "error", dimmed: true)
+                    .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                    .blur(radius: CheinRadius.s / 2)
+                    .accessibilityHidden(true)
                 VStack(spacing: CheinRadius.xs) {
                     Text(L13Copy.codeFailed.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -1365,15 +1385,16 @@ struct L13TicketDetailView: View {
             } else {
                 Button(action: refresh) {
                     L13QRCode(seed: ticket.id + "\(seed)")
-                        .padding(CheinRadius.s)
+                        .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                        .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
                         .overlay { if live != "offline" { L13ScanBand() } }
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "点击刷新二维码", en: "Tap to refresh the QR code").text(lang)))
             }
         }
-        .frame(maxWidth: L13PresentMetrics.codeBox, maxHeight: L13PresentMetrics.codeBox)
         .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: L13PresentMetrics.codeBox)
         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .overlay {
@@ -1471,46 +1492,55 @@ struct L13TicketDetailView: View {
 
     private var used: some View {
         ScrollView {
-            VStack(spacing: CheinSpace.side) {
+            VStack(spacing: CheinRadius.xs) {
                 L13ResultRing(symbol: "checkmark", tint: CheinColor.success, fill: CheinColor.success.opacity(0.18))
                 L13Text(copy: L13Copy.redeemed, style: .title2, weight: .bold, alignment: .center)
-                L13Text(copy: L13Copy.redeemedEntry, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
                 L13Text(
                     copy: CheinCopy(
-                        zh: "\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)",
-                        en: "\(ticket.title.en) · \(order.ticket.en) × \(order.qty)"
+                        zh: "\(L13Copy.redeemedEntry.zh)\n\(ticket.title.zh) · \(order.ticket.zh) × \(order.qty)",
+                        en: "\(L13Copy.redeemedEntry.en)\n\(ticket.title.en) · \(order.ticket.en) × \(order.qty)"
                     ),
                     style: .subhead,
                     color: CheinColor.textSecondary,
                     alignment: .center
                 )
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.resultLineWidth)
+                .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
                 CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
                     session.ticketID = ticket.id
                     session.go(CheinLink.to("play-session"), params: ["id": ticket.id, "title": ticket.title.zh])
                 }
+                .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {
                     session.back()
                 }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.side)
         }
     }
 
     private var expired: some View {
         ScrollView {
-            VStack(spacing: CheinSpace.side) {
+            VStack(spacing: CheinRadius.xs) {
                 L13ResultRing(symbol: "clock", tint: CheinColor.textSecondary, fill: CheinColor.surface)
                 L13Text(copy: L13Copy.expiredTicket, style: .title2, weight: .bold, alignment: .center)
                 L13Text(copy: L13Copy.expiredTicketDetail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.resultLineWidth)
+                    .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
                 CheinButton(L13Copy.otherSessions.text(lang), haptic: .light) {
                     session.go(CheinLink.to("activity-list"))
                 }
+                .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.viewOrder.text(lang), kind: .secondary, haptic: .light) {
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("order-detail"))
                 }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.side)
         }
     }
 
