@@ -955,12 +955,28 @@ struct ImpactMonthPage: View {
     }
 }
 
+/// The enclosing vertical ScrollView supplies width only. Keep the 4:5 artwork
+/// at that width, growing vertically when Dynamic Type needs more room.
+private struct L01ImpactCardLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? content.sizeThatFits(.unspecified).width
+        let natural = content.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: width, height: max(width * 5 / 4, natural.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 /// `impact-card` sheet: the 4:5 share card, four share targets and the privacy line.
 struct ImpactCardSheet: View {
     var monthState: String? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceSize: CGFloat = 78
     @State private var shown = false
     @State private var taps = 0
 
@@ -990,7 +1006,7 @@ struct ImpactCardSheet: View {
         .cheinHaptic(.light, trigger: taps)
     }
 
-    private var card: some View {
+    private var cardContent: some View {
         ZStack(alignment: .topLeading) {
             L01ImpactMapArt().opacity(0.55)
             LinearGradient(
@@ -1011,15 +1027,19 @@ struct ImpactCardSheet: View {
                 }
                 .font(.chein(.caption, weight: .semibold))
                 .tracking(1)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                 Spacer(minLength: CheinSpace.side)
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                     Text(String(format: "%.1f", month.km))
-                        .font(.chein(.largeTitle, weight: .heavy))
+                        .font(.system(size: distanceSize, weight: .heavy))
+                        .tracking(-4)
                         .monospacedDigit()
-                        .dynamicTypeSize(DynamicTypeSize.accessibility2 ... DynamicTypeSize.accessibility5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
                     Text(verbatim: "km")
                         .font(.chein(.title2, weight: .bold))
+                        .fixedSize()
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                 }
                 .foregroundStyle(CheinColor.textPrimary)
@@ -1033,7 +1053,7 @@ struct ImpactCardSheet: View {
                     .fill(CheinColor.textPrimary.opacity(0.2))
                     .frame(height: 0.5)
                     .padding(.top, CheinRadius.s + 2)
-                HStack(alignment: .top, spacing: CheinSpace.side + 2) {
+                L01ImpactFlow(spacing: CheinSpace.side + 2) {
                     cardStat("\(month.years)", CheinCopy(zh: "建筑年份", en: "building years"))
                     cardStat("\(month.club)", CheinCopy(zh: "俱乐部同行", en: "club walks"))
                     cardStat("\(month.lit)", CheinCopy(zh: "新街区", en: "new blocks"))
@@ -1042,7 +1062,10 @@ struct ImpactCardSheet: View {
             }
             .padding(CheinRadius.card)
         }
-        .aspectRatio(4.0 / 5.0, contentMode: .fit)
+    }
+
+    private var card: some View {
+        L01ImpactCardLayout { cardContent }
         .background(CheinColor.ground)
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinRadius.card, y: CheinSpace.side + CheinRadius.xs / 2)
