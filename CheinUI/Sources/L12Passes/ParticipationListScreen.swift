@@ -31,7 +31,7 @@ struct ParticipationListScreen: View {
     }
 
     var body: some View {
-        L12Nav(title: "", showsBack: showsBack) {
+        L12ParticipationNav(showsBack: showsBack) {
             ScrollView {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12LargeTitle(text: L12Copy.myParticipation.text(lang))
@@ -70,15 +70,21 @@ struct ParticipationListScreen: View {
             guard !Task.isCancelled, live == "privacy" else { return }
             sheet = .privacy
         }
+        .allowsHitTesting(sheet == nil)
         .accessibilityHidden(sheet != nil)
         .overlay {
             if sheet == .privacy {
-                L12LibraryDragSheet(onDismiss: { sheet = nil }) { privacy }
+                L12LibraryDragSheet(onDismiss: { sheet = nil }) { dismiss in
+                    L12SheetTitle(
+                        title: L12Copy.privacy.text(lang), dismiss: dismiss,
+                        primary: (L12Copy.agreeContinue.text(lang), false, acceptPrivacy)
+                    )
+                    privacy
+                }
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
-        .l12EdgeBack(enabled: showsBack && sheet == nil) { session.back() }
     }
 
     @ViewBuilder
@@ -230,9 +236,13 @@ struct ParticipationListScreen: View {
         .buttonStyle(L12LibraryPressStyle())
     }
 
+    private func acceptPrivacy() {
+        live = "normal"
+        sheet = nil
+    }
+
     private var privacy: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L12SheetTitle(title: L12Copy.privacy.text(lang), symbol: "lock")
+        VStack(alignment: .leading, spacing: L12Metric.tight) {
             VStack(alignment: .leading, spacing: L12Metric.tight) {
                 Text(CheinCopy(zh: "• 仅在你使用对应功能时收集必要信息", en: "• Collects only the necessary information when you use the related feature").text(lang))
                 Text(CheinCopy(zh: "• 可随时在「设置 · 隐私与定位」中撤回授权", en: "• You can withdraw permission anytime in Settings · Privacy & Location").text(lang))
@@ -268,15 +278,14 @@ struct ParticipationListScreen: View {
                     }
                 }
             }
-            CheinButton(L12Copy.agreeContinue.text(lang)) {
-                live = "normal"
-                sheet = nil
-            }
+            CheinButton(L12Copy.agreeContinue.text(lang), action: acceptPrivacy)
             CheinButton(L12Copy.notNow.text(lang), kind: .secondary) {
                 sheet = nil
                 session.back()
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinHit.minimum)
     }
 }

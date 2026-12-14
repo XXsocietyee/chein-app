@@ -32,7 +32,7 @@ struct ParticipationDetailScreen: View {
 
     @ViewBuilder
     var body: some View {
-        L12Nav(title: "", showsBack: showsBack) {
+        L12ParticipationNav(showsBack: showsBack) {
             Group {
                 if live == "missing-param" {
                     issue(
@@ -78,11 +78,12 @@ struct ParticipationDetailScreen: View {
         .animation(reduceMotion ? nil : CheinMotion.push, value: zoomFull)
         .coordinateSpace(name: "l12detail")
         .onPreferenceChange(L12FrameKey.self) { cardFrame = $0 }
+        .allowsHitTesting(sheet == nil && !confirmCancel)
         .accessibilityHidden(sheet != nil || confirmCancel)
         .overlay {
             if let item = sheet {
-                L12LibraryDragSheet(covered: confirmCancel, onDismiss: { sheet = nil }) {
-                    sheetSurface(item)
+                L12LibraryDragSheet(covered: confirmCancel, onDismiss: { sheet = nil }) { dismiss in
+                    sheetSurface(item, dismiss: dismiss)
                 }
             }
         }
@@ -105,17 +106,30 @@ struct ParticipationDetailScreen: View {
             }
         }
         .overlay { zoomLayer }
-        .l12EdgeBack(enabled: showsBack && sheet == nil && !confirmCancel && !zooming) { session.back() }
     }
 
     @ViewBuilder
-    private func sheetSurface(_ item: L12Sheet) -> some View {
+    private func sheetSurface(_ item: L12Sheet, dismiss: @escaping () -> Void) -> some View {
         switch item {
         case .share: L12ShareSheet { sheet = nil }
-        case .redeemQR: codeSheet
-        case .scanVenue: scanSheet
-        case .editSignup: editSheet
-        case .support: supportSheet
+        case .redeemQR:
+            L12SheetTitle(title: L12Copy.showCodeTitle.text(lang), dismiss: dismiss)
+            codeSheet
+        case .scanVenue:
+            L12SheetTitle(
+                title: L12Copy.scanTitle.text(lang), dismiss: dismiss,
+                primary: (L12Copy.simulateScan.text(lang), scanBusy, simulateScan)
+            )
+            scanSheet
+        case .editSignup:
+            L12SheetTitle(
+                title: L12Copy.editSignup.text(lang), dismiss: dismiss,
+                primary: (L12Copy.saveEdits.text(lang), saveBusy, saveEdits)
+            )
+            editSheet
+        case .support:
+            L12SheetTitle(title: L12Copy.support.text(lang), dismiss: dismiss)
+            supportSheet
         default: EmptyView()
         }
     }
@@ -411,8 +425,7 @@ struct ParticipationDetailScreen: View {
     }
 
     private var codeSheet: some View {
-        VStack(spacing: CheinSpace.side) {
-            L12SheetTitle(title: L12Copy.showCodeTitle.text(lang))
+        VStack(spacing: L12PassMetric.gap) {
             Image(systemName: "qrcode")
                 .resizable()
                 .scaledToFit()
@@ -436,12 +449,13 @@ struct ParticipationDetailScreen: View {
             }
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.card)
+        .padding(.bottom, CheinRadius.sheet)
     }
 
     private var scanSheet: some View {
-        VStack(spacing: CheinSpace.side) {
-            L12SheetTitle(title: L12Copy.scanTitle.text(lang))
+        VStack(spacing: L12PassMetric.gap) {
             Image(systemName: "camera")
                 .font(.chein(.largeTitle))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -464,12 +478,13 @@ struct ParticipationDetailScreen: View {
             }
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.card)
+        .padding(.bottom, CheinRadius.sheet)
     }
 
     private var editSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L12SheetTitle(title: L12Copy.editSignup.text(lang))
             L12Group {
                 L12Cell(title: L12Copy.attendee.text(lang), value: L12Copy.linYe.text(lang), chevron: true) {
                     sheet = nil
@@ -497,26 +512,29 @@ struct ParticipationDetailScreen: View {
             }
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }
-        .padding(.vertical, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinHit.minimum)
     }
 
     private var supportSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L12SheetTitle(title: L12Copy.support.text(lang))
             L12Group {
                 L12Cell(title: L12Copy.liveSupport.text(lang), subtitle: L12Copy.replyTime.text(lang), symbol: "bubble.left", chevron: true) {
                     sheet = nil
                     session.open(CheinLink.to("im-chat"), params: ["id": "sys"])
                 }
+                .padding(.vertical, L12Metric.tight)
                 Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                 L12Cell(title: L12Copy.supportPhone.text(lang), subtitle: L12Copy.supportNumber.text(lang), symbol: "phone", chevron: true) {
                     session.clipboard = L12Data.supportDial
                     session.report(L12Copy.phoneCopied, lang: lang, haptic: .success)
                 }
+                .padding(.vertical, L12Metric.tight)
             }
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }
-        .padding(.vertical, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinHit.minimum)
     }
 
     private func grow() {
@@ -529,6 +547,7 @@ struct ParticipationDetailScreen: View {
     }
 
     private func simulateScan() {
+        guard !scanBusy else { return }
         scanBusy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
@@ -538,6 +557,7 @@ struct ParticipationDetailScreen: View {
     }
 
     private func saveEdits() {
+        guard !saveBusy else { return }
         saveBusy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
