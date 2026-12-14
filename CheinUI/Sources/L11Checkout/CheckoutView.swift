@@ -4,6 +4,7 @@ import CheinAssets
 
 struct CheckoutView: View {
     var store: L11Store
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @State private var joiningWaitlist = false
     @State private var refreshingWaitlist = false
@@ -72,7 +73,7 @@ struct CheckoutView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if showsBody { payBar } else if state == "loading" { loadingBar }
+            if showsBody && !typeSize.isAccessibilitySize { payBar } else if state == "loading" { loadingBar }
         }
         .overlay {
             if let notice {
@@ -90,6 +91,9 @@ struct CheckoutView: View {
 
     private var loaded: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if typeSize.isAccessibilitySize {
+                paymentNotice.padding(.horizontal, CheinSpace.side)
+            }
             if state == "pay-unavailable" { payDownBanner }
             if state == "member-discount" { memberBanner }
             if state != "pay-unavailable" { oneTicketNote }
@@ -109,6 +113,7 @@ struct CheckoutView: View {
             refunds
             if soldOut { waitlist }
             if showsPromo { promo }
+            if typeSize.isAccessibilitySize { payBar }
         }
     }
 
@@ -1000,34 +1005,38 @@ struct CheckoutView: View {
         .buttonStyle(L11SheetsPressStyle())
     }
 
+    @ViewBuilder private var paymentNotice: some View {
+        if flow == "submit-failed" {
+            banner(
+                systemImage: "info.circle",
+                title: t("这次报名还没完成", "This sign-up isn't complete yet"),
+                detail: t("报名服务暂时不可用，请稍后重试", "Sign-up is temporarily unavailable. Please try again later"),
+                tint: CheinColor.accent,
+                actionTitle: t("重新提交", "Resubmit"),
+                busy: false
+            ) {
+                store.beginPay(lang: lang)
+            }
+            .padding(.top, CheinRadius.s)
+        }
+        if flow == "already" {
+            banner(
+                systemImage: "info.circle",
+                title: t("暂不可报名", "Can't sign up yet"),
+                detail: t("你已有该票种报名，请从报名订单继续处理", "You already signed up for this ticket type; continue from the sign-up order"),
+                tint: CheinColor.accent,
+                actionTitle: t("查看订单", "View order"),
+                busy: false
+            ) {
+                store.go(CheinLink.to("order-list"))
+            }
+            .padding(.top, CheinRadius.s)
+        }
+    }
+
     private var payBar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if flow == "submit-failed" {
-                banner(
-                    systemImage: "info.circle",
-                    title: t("这次报名还没完成", "This sign-up isn't complete yet"),
-                    detail: t("报名服务暂时不可用，请稍后重试", "Sign-up is temporarily unavailable. Please try again later"),
-                    tint: CheinColor.accent,
-                    actionTitle: t("重新提交", "Resubmit"),
-                    busy: false
-                ) {
-                    store.beginPay(lang: lang)
-                }
-                .padding(.top, CheinRadius.s)
-            }
-            if flow == "already" {
-                banner(
-                    systemImage: "info.circle",
-                    title: t("暂不可报名", "Can't sign up yet"),
-                    detail: t("你已有该票种报名，请从报名订单继续处理", "You already signed up for this ticket type; continue from the sign-up order"),
-                    tint: CheinColor.accent,
-                    actionTitle: t("查看订单", "View order"),
-                    busy: false
-                ) {
-                    store.go(CheinLink.to("order-list"))
-                }
-                .padding(.top, CheinRadius.s)
-            }
+            if !typeSize.isAccessibilitySize { paymentNotice }
             consent
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 14) {
@@ -1295,7 +1304,10 @@ struct CheckoutView: View {
         busy: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
+        return layout {
             Image(systemName: systemImage)
                 .font(.chein(.body))
                 .foregroundStyle(tint)
