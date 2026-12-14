@@ -53,13 +53,20 @@ struct PrivacyScreen: View {
             guard phase == "submitting" else { return }
             // proto privacy bind: 同意并继续 resolves after 1.1 s.
             try? await Task.sleep(for: .seconds(1.1))
-            guard phase == "submitting" else { return }
+            guard !Task.isCancelled, phase == "submitting" else { return }
             withAnimation(CheinMotion.pop) { phase = "normal" }
             hub.say(C("已同意，可以正常使用了", "Agreed, you can use it now"))
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    private func toggleAgreement() {
+        agreed.toggle()
+        if agreed { consentNote = nil }
+        if !agreed && phase == "submitting" { phase = "pending" }
+        hub.pulse(.selection)
     }
 
     private var consentBody: some View {
@@ -71,9 +78,7 @@ struct PrivacyScreen: View {
             }
             HStack(alignment: .top, spacing: AccountMetrics.tight) {
                 Button {
-                    agreed.toggle()
-                    if agreed { consentNote = nil }
-                    hub.pulse(.selection)
+                    toggleAgreement()
                 } label: {
                     // proto .member-cbox i: 22 pt ring at 35 % white; on = link-blue disc with a white tick.
                     ZStack {
@@ -105,9 +110,7 @@ struct PrivacyScreen: View {
                         .contentShape(Rectangle())
                         // proto: the whole .member-cbox row is the checkbox.
                         .onTapGesture {
-                            agreed.toggle()
-                            if agreed { consentNote = nil }
-                            hub.pulse(.selection)
+                            toggleAgreement()
                         }
                     Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
                         Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
@@ -382,6 +385,7 @@ struct PrivacyScreen: View {
         return VStack(alignment: .leading, spacing: AccountMetrics.tight) {
             HStack(alignment: .top, spacing: AccountMetrics.tight) {
                 Button {
+                    if phase == "submitting" { phase = "pending" }
                     deck.dialog(
                         C("暂不同意？", "Don't agree yet?"),
                         message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
@@ -404,10 +408,11 @@ struct PrivacyScreen: View {
                         .background(CheinColor.primaryFill, in: Capsule())
                 } else {
                     CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
-                        if ready {
+                        guard phase == "pending" else { return }
+                        if agreed {
                             consentNote = nil
                             withAnimation(CheinMotion.glass) { phase = "submitting" }
-                        } else if !agreed {
+                        } else {
                             consentNote = hub.text(C("请先阅读并同意《用户服务协议》和《隐私保护指引》", "Read and agree to the Terms of Service and the Privacy Guidelines first"))
                             hub.pulse(.warning)
                         }
