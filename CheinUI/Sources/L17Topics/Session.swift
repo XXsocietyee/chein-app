@@ -129,6 +129,7 @@ struct L17Session: Equatable {
     var params: [String: String] = [:]
 
     var pageState: String
+    var cart = L17Cart()
     var notice: CheinCopy?
     var noticeTick: Int = 0
     var presented: L17Presented?

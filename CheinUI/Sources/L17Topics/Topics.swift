@@ -1,11 +1,11 @@
 import SwiftUI
 import CheinDesign
 
-@MainActor
-final class L17Cart: ObservableObject {
-    static let shared = L17Cart()
-    @Published var option = 0
-    @Published var qty = 1
+struct L17Cart: Equatable {
+    var topicID: String?
+    var topic: L17Topic { L17Data.topic(topicID) }
+    var option = 0
+    var qty = 1
 
     static let options: [(name: CheinCopy, short: CheinCopy, price: Int, symbol: String)] = [
         (L17Copy("标准单人票", "Standard solo ticket"), L17Copy("单人", "Solo"), 39, "person"),
@@ -15,7 +15,12 @@ final class L17Cart: ObservableObject {
 
     var name: CheinCopy { Self.options[option].name }
     var short: CheinCopy { Self.options[option].short }
-    var unit: Int { Self.options[option].price }
+    func price(for index: Int) -> Int {
+        let base = topic.price
+        let solo = Self.options[0].price
+        return Int((Double(base == 0 ? solo : base) * Double(Self.options[index].price) / Double(solo)).rounded())
+    }
+    var unit: Int { price(for: option) }
     var people: Int { option + 1 }
     var subtotal: Int { unit * qty }
     var headcount: Int { people * qty }
@@ -169,7 +174,7 @@ struct L17TopicDetail: View {
         _tab = State(initialValue: session.wrappedValue.pageState == "route" ? 2 : 0)
         let handed = L17Handoff.topicID
         L17Handoff.topicID = nil
-        _topicID = State(initialValue: handed ?? "t1")
+        _topicID = State(initialValue: session.wrappedValue.params["id"] ?? handed ?? "t1")
     }
 
     /// topic.js `topicOf(params)`: the tapped topic, else t1.
@@ -206,6 +211,7 @@ struct L17TopicDetail: View {
                 content
             }
         }
+        .onAppear { session.cart.topicID = topic.id }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, reading.size)
@@ -692,11 +698,12 @@ struct L17TopicDetail: View {
         }
     }
 
-    private var ctaOff: Bool { blocked }
+    private var ctaOff: Bool { blocked || state == "offline" }
 
     private var ctaReason: CheinCopy? {
         switch state {
         case "sold-out": return L17Copy("本期已售罄，收藏后加场会通知你", "Sold out this period. Save it to get notified when sessions are added")
+        case "offline": return L17Copy("网络未连接，请稍后再试", "No connection. Please try again later")
         case "ended": return L17Copy("主题已截止", "Theme closed")
         default: return nil
         }
@@ -961,7 +968,7 @@ struct L17TopicDetail: View {
             }
             .buttonStyle(L17PressStyle())
             .padding(.top, CheinRadius.s)
-            if !applied && !blocked {
+            if !applied && !ctaOff {
                 rowButton("calendar", L17Copy("查看场次", "View sessions")) { session.present(.sessionPick) }
             }
         }
@@ -1084,6 +1091,7 @@ struct L17TopicDetail: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
+        .disabled(ctaOff)
     }
 
     private func brand(_ symbol: String, _ name: CheinCopy, _ role: CheinCopy, picture: String? = nil, action: @escaping () -> Void) -> some View {
@@ -1386,8 +1394,8 @@ struct L17TopicDetail: View {
                     if state != "ended" {
                         CheinButton(
                             L17Copy("立即解锁", "Unlock now").text(lang),
-                            enabled: state != "sold-out",
-                            disabledReason: state == "sold-out" ? L17Copy("本期已售罄", "Sold out this period").text(lang) : nil
+                            enabled: !ctaOff,
+                            disabledReason: ctaReason?.text(lang)
                         ) {
                             if signedOut { session.go(CheinLink.to("login")) } else { session.present(.buy) }
                         }
@@ -1486,6 +1494,7 @@ struct L17TopicDetail: View {
             .contentShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(L17PressStyle())
+        .disabled(locked && ctaOff)
         .l17TdFrame(index)
         .opacity(flip?.id == index ? 0 : 1)
         .accessibilityLabel(Text(L17Copy("\(chapter.title.zh)，\(locked ? "未解锁，点按解锁" : "展开")", "\(chapter.title.en), \(locked ? "locked, tap to unlock" : "open")").text(lang)))
@@ -1683,7 +1692,7 @@ fileprivate func l17TdYuan(_ value: Double) -> String {
 
 struct L17BuySheet: View {
     @Binding var session: L17Session
-    @ObservedObject private var cart = L17Cart.shared
+    private var cart: L17Cart { session.cart }
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var optionTaps = 0
@@ -1691,7 +1700,7 @@ struct L17BuySheet: View {
     var body: some View {
         let unit = cart.unit
         let people = cart.people
-        let topic = L17Data.topic("t1")
+        let topic = cart.topic
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L17SheetHeader(title: cart.name, onClose: { session.dismissSheet() })
@@ -1703,16 +1712,17 @@ struct L17BuySheet: View {
                 HStack(spacing: L17Metric.tight) {
                     ForEach(L17Cart.options.indices, id: \.self) { index in
                         let item = L17Cart.options[index]
+                        let price = cart.price(for: index)
                         let on = cart.option == index
                         Button(action: {
                             guard !on else { return }
                             optionTaps += 1
-                            withAnimation(reduceMotion ? nil : CheinMotion.push) { cart.option = index }
+                            withAnimation(reduceMotion ? nil : CheinMotion.push) { session.cart.option = index }
                         }) {
                             VStack(spacing: 2) {
                                 L17Icon(name: item.symbol, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
                                 L17Text(item.short, style: .footnote, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary, alignment: .center)
-                                L17Text(L17Copy("¥\(item.price)", "¥\(item.price)"), style: .caption, color: on ? CheinColor.primaryText.opacity(0.7) : CheinColor.textSecondary)
+                                L17Text(L17Copy("¥\(price)", "¥\(price)"), style: .caption, color: on ? CheinColor.primaryText.opacity(0.7) : CheinColor.textSecondary)
                             }
                             .padding(.vertical, CheinRadius.s - 2)
                             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
@@ -1739,7 +1749,7 @@ struct L17BuySheet: View {
                     HStack {
                         L17Text(L17Copy("购买份数", "Tickets"), style: .body)
                         Spacer()
-                        L17TdStepper(value: $cart.qty, range: 1...5, label: L17Copy("购买份数", "Tickets"))
+                        L17TdStepper(value: $session.cart.qty, range: 1...5, label: L17Copy("购买份数", "Tickets"))
                     }
                     .padding(.vertical, L17Metric.tight)
                 }
@@ -1885,7 +1895,7 @@ struct L17SessionSheet: View {
                     session.dismissSheets()
                     // topic.js sess-next: push checkout { topic, ticket, qty, day }.
                     session.go(CheinLink.to("checkout"), params: [
-                        "topic": "t1",
+                        "topic": session.cart.topic.id,
                         "ticket": picked?.1.zh ?? "",
                         "qty": "\(qty)",
                         "day": days[day].1
@@ -1909,7 +1919,7 @@ struct L17SessionSheet: View {
 
 struct L17CheckoutSheet: View {
     @Binding var session: L17Session
-    @ObservedObject private var cart = L17Cart.shared
+    private var cart: L17Cart { session.cart }
     @State private var name = "探索者"
     @State private var phone = ""
     @State private var promo = ""
@@ -1934,7 +1944,7 @@ struct L17CheckoutSheet: View {
     }
 
     var body: some View {
-        let topic = L17Data.topic("t1")
+        let topic = cart.topic
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L17SheetHeader(title: L17Copy("确认订单", "Confirm order"), isComplete: missing == nil, missing: missing ?? L17Copy("请补全订单", "Finish the order"), onConfirm: pay) {
@@ -2136,7 +2146,7 @@ struct L17CheckoutSheet: View {
                 CheinButton(L17Copy("在完整结算页打开", "Open on the full settlement page").text(lang), kind: .secondary) {
                     session.dismissSheets()
                     // topic.js buy sheet: push checkout { topic, sku, qty }.
-                    session.go(CheinLink.to("checkout"), params: ["topic": "t1", "sku": cart.name.zh, "qty": "\(cart.qty)"])
+                    session.go(CheinLink.to("checkout"), params: ["topic": topic.id, "sku": cart.name.zh, "qty": "\(cart.qty)"])
                 }
                 .padding(.top, CheinRadius.s - 2)
             }
