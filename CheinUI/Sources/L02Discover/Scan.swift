@@ -644,7 +644,9 @@ fileprivate struct L02SCSheet<Content: View>: View {
         .offset(y: shown ? drag : height)
         .simultaneousGesture(pull(height))
         .animation(CheinMotion.sheet, value: large)
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { dismiss(then: {}) }
     }
 
     private func grabber(_ height: CGFloat) -> some View {
@@ -750,7 +752,9 @@ fileprivate struct L02SCDialog: View {
             .padding(.horizontal, CheinSpace.side + 2)
             .scaleEffect(shown ? 1 : 1.08)
             .opacity(shown ? 1 : 0)
+            .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { onCancel() }
         }
         .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
     }
