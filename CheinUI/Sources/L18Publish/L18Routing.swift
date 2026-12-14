@@ -88,6 +88,7 @@ private struct L18RoutePushModifier: ViewModifier {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
+        .preference(key: CheinInnerNavigation.self, value: shown != nil)
         .onChange(of: route) { _, next in
             if let next {
                 shown = next

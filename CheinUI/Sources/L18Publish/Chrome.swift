@@ -719,6 +719,7 @@ private struct L18ChromeSwipeBack: ViewModifier {
                     }
             )
             .cheinHaptic(.light, trigger: went)
+            .preference(key: CheinInnerNavigation.self, value: enabled)
             .cheinHaptic(.selection, trigger: cancelled)
     }
 }
