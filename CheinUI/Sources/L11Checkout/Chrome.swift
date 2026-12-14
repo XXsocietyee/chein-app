@@ -254,7 +254,7 @@ struct L11SheetStage<Content: View>: View {
                 .accessibilityHidden(true)
             content(item, requestDismiss)
         }
-        .frame(maxWidth: .infinity, maxHeight: limit, alignment: .top)
+        .frame(maxWidth: .infinity)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
         .clipShape(CheinRadius.continuous(CheinRadius.sheet))
         .environment(\.l11DragRelay, relay)
@@ -267,6 +267,7 @@ struct L11SheetStage<Content: View>: View {
                     }
             }
         }
+        .frame(maxHeight: limit, alignment: .bottom)
     }
 
     private func headerDrag(for item: L11Sheet) -> some Gesture {
