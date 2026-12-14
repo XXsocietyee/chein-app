@@ -475,9 +475,10 @@ struct L17Host<Content: View>: View {
                     .offset(x: swipe)
                     .accessibilityHidden(!layers.isEmpty || session.dialog != nil)
                     .overlay(alignment: .leading) {
-                        if !hasOverlay {
+                        // A horizontal drag starting in the sheet gutter must not activate a ticket row.
+                        if !hasOverlay || !session.stage.stack.isEmpty {
                             Color.clear
-                                .frame(width: CheinSpace.titleToContent)
+                                .frame(width: hasOverlay ? CheinRadius.s : CheinSpace.titleToContent)
                                 .contentShape(Rectangle())
                                 .gesture(edgeSwipe(width: geo.size.width))
                         }
@@ -614,7 +615,8 @@ struct L17Host<Content: View>: View {
                 swipe = max(0, value.translation.width)
             }
             .onEnded { _ in
-                let go = !hasOverlay && swipe > width / 2
+                guard !hasOverlay else { swipe = 0; return }
+                let go = swipe > width / 2
                 if go { dismissTick += 1 } else { snapTick += 1 }
                 let motion = reduceMotion ? nil : (go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel)
                 withAnimation(motion, completionCriteria: .logicallyComplete) {
