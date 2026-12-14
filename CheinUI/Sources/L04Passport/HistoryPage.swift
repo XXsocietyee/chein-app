@@ -235,8 +235,23 @@ struct HistoryPage: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
-            .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
         }
+        .accessibilityLabel(Text("\(run.dateCard.text(lang)) \(run.title.text(lang)) \(run.km) km"))
+        .accessibilityValue(Text(runSummary(run)))
+    }
+
+    private func runSummary(_ run: L04Run) -> String {
+        var details = [
+            "\(L04Copy.shops.text(lang)) \(run.shops)",
+            "\(L04Copy.timeTaken.text(lang)) \(run.time)"
+        ]
+        for medal in run.medals {
+            details.append("\(L04Copy.achievement.text(lang)) \(medal.text(lang))")
+        }
+        if run.stamps > 0 {
+            details.append(L04Copy.stamps(run.stamps).text(lang))
+        }
+        return details.joined(separator: lang == .zh ? "，" : ", ")
     }
 
     private func pair(_ value: String, _ label: CheinCopy) -> some View {
