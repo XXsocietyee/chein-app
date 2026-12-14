@@ -461,6 +461,7 @@ struct L08SheetHeightKey: PreferenceKey {
 struct L08PopCard: View {
     @Environment(\.cheinLang) private var lang
     let dialog: L08Dialog
+    var onConfirmStart: (() -> Void)? = nil
     var onClose: () -> Void
     @State private var shown = false
     @State private var closing = false
@@ -550,6 +551,7 @@ struct L08PopCard: View {
         guard !closing else { return }
         closing = true
         withAnimation(CheinMotion.pop) { shown = false }
+        if confirm { onConfirmStart?() }
         let action = dialog.onConfirm
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(360))
@@ -1143,10 +1145,10 @@ struct L08FmPhotoStrip: View {
 extension View {
     func l08EdgeBack() -> some View { modifier(L08EdgeBack()) }
 
-    func l08Pop(_ dialog: Binding<L08Dialog?>) -> some View {
+    func l08Pop(_ dialog: Binding<L08Dialog?>, onConfirmStart: (() -> Void)? = nil) -> some View {
         overlay {
             if let value = dialog.wrappedValue {
-                L08PopCard(dialog: value) { dialog.wrappedValue = nil }
+                L08PopCard(dialog: value, onConfirmStart: onConfirmStart) { dialog.wrappedValue = nil }
             }
         }
     }
@@ -2388,6 +2390,7 @@ struct ClubEditPage: View {
     @State private var forcedDirty: Bool
     @State private var baseline: L08FmEditSnap?
     @State private var saving = false
+    @State private var discard: L08Dialog?
     @State private var handling: Set<Int> = []
     @State private var showDraft: Bool
     @State private var saveError: Bool
@@ -2522,6 +2525,8 @@ struct ClubEditPage: View {
             checking = false
         }
         .l08Pop($pop)
+        // Invalidate the pending save before the discard dialog animates out.
+        .l08Pop($discard) { token = UUID() }
         .cheinHaptic(.success, trigger: savedTicks)
         .cheinHaptic(.error, trigger: failTicks)
         .cheinHaptic(.warning, trigger: limitTicks)
@@ -2887,7 +2892,7 @@ struct ClubEditPage: View {
 
     private func goBack() {
         if dirty && (recovered || !["loading", "no-permission", "error", "offline"].contains(state)) {
-            pop = L08Dialog(
+            discard = L08Dialog(
                 title: CheinCopy(zh: "放弃本轮修改", en: "Discard this round's changes"),
                 message: nil,
                 confirmTitle: CheinCopy(zh: "确认放弃", en: "Confirm give up"),
