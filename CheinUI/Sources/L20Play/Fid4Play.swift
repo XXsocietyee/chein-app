@@ -55,6 +55,7 @@ extension L20PlayRun {
 extension L20Session {
     /// `P.play.start`: replaces any active run.
     func playStart(_ mode: String, title: String, chapter: String = "", page: String) {
+        if mode == "explore" { doneNodes.removeAll() }
         playRun = L20PlayRun(mode: mode, title: title, chapter: chapter, page: page, paused: false, startedAt: Date())
     }
 
@@ -68,7 +69,7 @@ extension L20Session {
         switch run.page {
         case "play-session": next = "leg"
         case "orienteering": next = run.paused ? "paused" : "running"
-        case "fe-play": next = "dealt"
+        case "fe-play": next = doneNodes.count == ExplorePack.nodes.count ? "all-done" : "dealt"
         default: next = "normal"
         }
         open(run.page, state: next)

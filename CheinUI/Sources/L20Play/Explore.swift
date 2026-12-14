@@ -910,10 +910,12 @@ struct FEHero: View {
         session.report(outcome)
         let id = node.id
         let name = node.name
+        let startedAt = session.playRun?.startedAt
         Task {
             try? await Task.sleep(nanoseconds: 900_000_000)
-            guard session.heroID == id else { return }
-            let count = session.doneNodes.count + 1
+            guard !Task.isCancelled, session.pageID == "fe-play", session.heroID == id,
+                  session.playRun?.startedAt == startedAt, session.doneNodes.insert(id).inserted else { return }
+            let count = session.doneNodes.count
             let total = ExplorePack.nodes.count
             sealGlyph = String(name.prefix(2))
             sealTitle = "\(name) · 已体验"
@@ -921,11 +923,11 @@ struct FEHero: View {
             sealSub = "\(count)/\(total) 枚印章"
             sealSubEn = "\(count)/\(total) seals"
             showSeal = true
-            session.doneNodes.insert(id)
             if count == total {
                 Task {
                     try? await Task.sleep(nanoseconds: 1_200_000_000)
-                    guard session.pageID == "fe-play" else { return }
+                    guard !Task.isCancelled, session.pageID == "fe-play",
+                          session.playRun?.startedAt == startedAt, session.doneNodes.count == total else { return }
                     session.setState("all-done")
                 }
             }

@@ -263,7 +263,8 @@ final class L20Session: ObservableObject {
         case ("fe-play", "station"):
             heroID = "n1"
         case ("fe-play", "pack"), ("fe-play", "dealt"), ("fe-play", "offline"), ("fe-play", "loading"), ("fe-play", "empty"), ("fe-play", "signed-out"):
-            if next != "expired" { doneNodes = ["n4"] }
+            // A direct preview has a sample stamp. Resuming a live pack must keep its own stamps.
+            if playRun?.mode != "explore" { doneNodes = ["n4"] }
             heroID = nil
         case ("play-hub", "no-active"):
             playRun = nil
