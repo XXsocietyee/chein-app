@@ -214,7 +214,8 @@ struct L14InvoiceApply: View {
             }
         } footer: {
             if showsSubmit(state) {
-                L14Footer {
+                // The host safe area already provides the prototype’s bottom clearance.
+                L14Footer(bottomPadding: 0) {
                     VStack(spacing: CheinRadius.s) {
                         L14PrimaryButton(
                             title: session.t(L14Copy.submitRequest),
@@ -323,7 +324,7 @@ struct L14InvoiceApply: View {
                     selectAll(group)
                 }
             }
-            .padding(.top, group.rows.count > 1 ? CheinRadius.xs : CheinRadius.card)
+            .padding(.top, group.rows.count > 1 ? 0 : CheinSpace.side)
             .padding(.horizontal, CheinSpace.sectionTop)
             .padding(.bottom, group.rows.count > 1 ? 0 : 7)
 

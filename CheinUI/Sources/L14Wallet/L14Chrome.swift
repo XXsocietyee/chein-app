@@ -64,13 +64,14 @@ struct L14Page<Content: View, Footer: View>: View {
 }
 
 struct L14Footer<Content: View>: View {
+    var bottomPadding: CGFloat = CheinSpace.sectionTop
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.bottom, bottomPadding)
             .frame(maxWidth: .infinity)
             .background {
                 // `.ticketing-b-foot`: content fades out under the bar (clear → page ground by 35%).
