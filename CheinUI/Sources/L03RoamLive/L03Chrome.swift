@@ -432,6 +432,7 @@ struct L03Root: View {
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.menu?.id)
         // Last, so the notice, dialog and menu layers above are inside it too.
         .environmentObject(chrome)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !chrome.path.isEmpty) }
     }
 
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
