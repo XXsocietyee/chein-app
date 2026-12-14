@@ -55,7 +55,7 @@ struct L01Dock: View {
                                 .matchedGeometryEffect(id: "lens", in: lens)
                         }
                     }
-                    .contentShape(Capsule())
+                    .contentShape(.interaction, Rectangle())
                 }
                 .buttonStyle(L01PressStyle(scale: 0.94))
                 .accessibilityLabel(Text(tab.title.text(lang)))
