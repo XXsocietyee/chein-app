@@ -1327,17 +1327,20 @@ struct CheckoutView: View {
             .layoutPriority(1)
             if let actionTitle {
                 Button(action: action) {
-                    if busy {
-                        ProgressView().tint(CheinColor.textPrimary)
-                    } else {
-                        Text(actionTitle)
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                    Group {
+                        if busy {
+                            ProgressView().tint(CheinColor.textPrimary)
+                        } else {
+                            Text(actionTitle)
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                        }
                     }
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L11SheetsPressStyle())
-                .frame(minHeight: CheinHit.minimum)
                 .layoutPriority(2)
                 .disabled(busy)
             }
