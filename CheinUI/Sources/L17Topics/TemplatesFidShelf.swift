@@ -13,7 +13,9 @@ struct L17TemplateShelf: View {
     @State private var tick = 0
     @State private var refreshTick = 0
     @State private var showingPublish = false
-    @State private var publishPage: String?
+    private enum PublishTarget { case game, theme(String, String) }
+    @State private var creatingTheme = false
+    @State private var publishTarget: PublishTarget?
     @Namespace private var tabSpace
 
     var body: some View {
@@ -72,20 +74,39 @@ struct L17TemplateShelf: View {
             }
         }
         .sheet(isPresented: $showingPublish, onDismiss: {
-            if let page = publishPage { session.go(page) }
-            publishPage = nil
-        }) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: L17Metric.stack) {
-                    L17SheetHeader(title: L17Copy("发布模板", "Publish"), onClose: { showingPublish = false })
-                    publishOption("flag", L17Copy("发布主题", "Publish theme"),
-                                  L17Copy("用模板组织一条城市路线", "Organize a city route with a template"), "publish-topic")
-                    publishOption("sparkles", L17Copy("发布玩法模板", "Publish game"),
-                                  L17Copy("设计谜题、任务和奖励", "Design puzzles, tasks, and rewards"), "publish-template")
-                }
-                .padding(.vertical, L17Metric.inset)
+            creatingTheme = false
+            switch publishTarget {
+            case .theme(let name, let color):
+                session.go("publish-topic", params: ["name": name, "color": color])
+            case .game: session.go("publish-template")
+            case nil: break
             }
-            .modifier(L17Detent(full: false))
+            publishTarget = nil
+        }) {
+            if creatingTheme {
+                L17CreateTheme(onCancel: { showingPublish = false }) { name, color in
+                    publishTarget = .theme(name, color)
+                    showingPublish = false
+                }
+                .modifier(L17Detent(full: true))
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: L17Metric.stack) {
+                        L17SheetHeader(title: L17Copy("发布模板", "Publish"), onClose: { showingPublish = false })
+                        publishOption("flag", L17Copy("发布主题", "Publish theme"),
+                                      L17Copy("用模板组织一条城市路线", "Organize a city route with a template")) {
+                            creatingTheme = true
+                        }
+                        publishOption("sparkles", L17Copy("发布玩法模板", "Publish game"),
+                                      L17Copy("设计谜题、任务和奖励", "Design puzzles, tasks, and rewards")) {
+                            publishTarget = .game
+                            showingPublish = false
+                        }
+                    }
+                    .padding(.vertical, L17Metric.inset)
+                }
+                .modifier(L17Detent(full: false))
+            }
         }
         .onAppear(perform: applyHandoff)
         .cheinHaptic(.selection, trigger: tick)
@@ -94,11 +115,8 @@ struct L17TemplateShelf: View {
         .environment(\.dynamicTypeSize, reading.size)
     }
 
-    private func publishOption(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy, _ page: String) -> some View {
-        Button {
-            publishPage = page
-            showingPublish = false
-        } label: {
+    private func publishOption(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: L17Metric.stack) {
                 L17Icon(name: symbol, style: .title3)
                 VStack(alignment: .leading, spacing: L17Metric.tight) {
@@ -761,6 +779,203 @@ struct L17TemplateShelf: View {
         case "team": return CheinColor.accent
         default: return CheinColor.success
         }
+    }
+}
+
+/// data.js create-theme stores editable sRGB values. The font is preview-only.
+private struct L17ThemeDraft {
+    static let palette = [0x8FE388, 0x7FD4C6, 0x9AA0A6, 0xE9E6F5, 0xB8A4F4,
+                          0x7C9CF5, 0xF4D35E, 0xF6A57C, 0xF28B9B, 0x2E2E33]
+    var input = "" {
+        didSet {
+            guard input.utf16.count > 16 else { return }
+            var length = 0
+            input = String(input.prefix { length += $0.utf16.count; return length <= 16 })
+        }
+    }
+    var name: String { input.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var position: CGFloat = 0 {
+        didSet { position = min(max(0, position), CGFloat(Self.palette.count - 1)) }
+    }
+
+    // proto.js bindCreateTheme interpolates the channels under the centre of the strip.
+    var rgb: Int {
+        let lower = Int(position)
+        let a = Self.palette[lower], b = Self.palette[Int(position.rounded(.up))]
+        let fraction = position - CGFloat(lower)
+        func byte(_ shift: Int) -> Int {
+            let x = (a >> shift) & 255, y = (b >> shift) & 255
+            return Int((CGFloat(x) + CGFloat(y - x) * fraction).rounded())
+        }
+        return (byte(16) << 16) | (byte(8) << 8) | byte(0)
+    }
+
+    var hex: String { String(format: "#%06X", rgb) }
+}
+
+private struct L17CreateTheme: View {
+    let onCancel: () -> Void
+    let onCreate: (String, String) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
+    @State private var draft = L17ThemeDraft()
+    @State private var fontIndex = 0
+    @State private var missingName = false
+
+    private let fonts: [(CheinCopy, Font.Design)] = [
+        (L17Copy("经典", "Classic"), .default), (L17Copy("优雅", "Elegant"), .serif),
+        (L17Copy("趣味", "Fun"), .rounded), (L17Copy("打字机", "Typewriter"), .monospaced),
+        (L17Copy("窄体", "Condensed"), .default)
+    ]
+
+    private func tint(_ rgb: Int) -> Color {
+        Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+
+    private var ink: Color {
+        let rgb = draft.rgb
+        let luma = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255)
+        return luma > 153_000 ? CheinColor.primaryText : CheinColor.textPrimary
+    }
+
+    var body: some View {
+        VStack(spacing: L17Metric.stack) {
+            HStack {
+                CheinGlassClose(action: onCancel)
+                Spacer()
+                Button(L17Copy("创建", "Create").text(lang), action: create)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .padding(.horizontal, L17Metric.inset)
+                    .frame(minHeight: L17Metric.control)
+                    .background(CheinColor.textPrimary.opacity(0.4), in: Capsule())
+                    .opacity(draft.name.isEmpty ? 0.55 : 1)
+                    .buttonStyle(L17PressStyle())
+            }
+            .padding(.horizontal, L17Metric.inset)
+            GeometryReader { area in
+                ScrollView {
+                    VStack(spacing: L17Metric.inset) {
+                        Spacer(minLength: L17Metric.tight)
+                        nameField
+                        fontChips
+                        swatches
+                    }
+                    .padding(.bottom, L17Metric.stack)
+                    .frame(minHeight: area.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .padding(.top, L17Metric.inset)
+        .foregroundStyle(ink)
+        .background(tint(draft.rgb).ignoresSafeArea())
+    }
+
+    private var nameField: some View {
+        let label = L17Copy("主题名称", "Theme name").text(lang)
+        return VStack(spacing: L17Metric.tight) {
+            if missingName {
+                L17Toast(copy: L17Copy("先给主题起个名字", "Name your theme first"))
+                    .task {
+                        try? await Task.sleep(for: .seconds(2))
+                        if !Task.isCancelled { missingName = false }
+                    }
+            }
+            Text(L17Copy("新建主题", "New theme").text(lang))
+                .font(.chein(.footnote, weight: .semibold)).opacity(0.65)
+            TextField(label, text: $draft.input, prompt: Text(label).foregroundColor(ink.opacity(0.45)))
+                .font(.chein(.title1, weight: .bold))
+                .fontDesign(fonts[fontIndex].1)
+                .fontWidth(fontIndex == 4 ? .condensed : .standard)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: L17Metric.control)
+                .tint(ink)
+                .focused($focused)
+                .accessibilityLabel(Text(label))
+                .onChange(of: draft.input) { _, _ in missingName = false }
+        }
+        .padding(.horizontal, L17Metric.block)
+    }
+
+    private func create() {
+        guard !draft.name.isEmpty else {
+            focused = true
+            missingName = true
+            return
+        }
+        onCreate(draft.name, draft.hex)
+    }
+
+    private var fontChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: L17Metric.tight) {
+                ForEach(fonts.indices, id: \.self) { index in
+                    Button { fontIndex = index } label: {
+                        Text(fonts[index].0.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(index == fontIndex ? CheinColor.primaryText : ink)
+                            .padding(.horizontal, L17Metric.stack)
+                            .frame(minHeight: L17Metric.row - L17Metric.bar)
+                            .background(CheinColor.textPrimary.opacity(index == fontIndex ? 0.75 : 0.28), in: Capsule())
+                            .frame(minWidth: L17Metric.control, minHeight: L17Metric.control)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(index == fontIndex ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, L17Metric.inset)
+        }
+        .defaultScrollAnchor(.center)
+        .buttonStyle(.plain)
+        .cheinHaptic(.selection, trigger: fontIndex)
+    }
+
+    private var swatches: some View {
+        let step = L17Metric.block * 2
+        let side = L17Metric.row - L17Metric.bar
+        let selected = Int(draft.position.rounded())
+        return GeometryReader { area in
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 0) {
+                        ForEach(L17ThemeDraft.palette.indices, id: \.self) { index in
+                            let rgb = L17ThemeDraft.palette[index]
+                            Button {
+                                withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                                    proxy.scrollTo(index, anchor: .center)
+                                }
+                            } label: {
+                                Circle().fill(tint(rgb))
+                                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(index == selected ? 1 : 0.55), lineWidth: 3))
+                                    .frame(width: side, height: side)
+                                    .scaleEffect(index == selected ? 1.28 : 1)
+                                    .frame(width: step, height: step)
+                                    .contentShape(Rectangle())
+                            }
+                            .id(index)
+                            .accessibilityLabel(Text(L17Copy("颜色", "Color").text(lang) + String(format: " #%06X", rgb)))
+                            .accessibilityAddTraits(index == selected ? .isSelected : [])
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .background {
+                        GeometryReader { rail in
+                            Color.clear.preference(key: L17ScrollKey.self, value: rail.frame(in: .named("l17ThemeRail")).minX)
+                        }
+                    }
+                }
+                .safeAreaPadding(.horizontal, max(0, (area.size.width - step) / 2))
+                .scrollTargetBehavior(.viewAligned)
+                .coordinateSpace(name: "l17ThemeRail")
+                .onPreferenceChange(L17ScrollKey.self) { x in
+                    draft.position = ((area.size.width - step) / 2 - x) / step
+                }
+            }
+        }
+        .frame(height: step)
+        .buttonStyle(.plain)
+        .cheinHaptic(.selection, trigger: selected)
     }
 }
 
