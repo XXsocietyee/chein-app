@@ -832,7 +832,7 @@ struct L14Host: View {
 
     private var page: some View {
         L14PageSwitch(session: session)
-            .environment(\.cheinLocalBack, localBack)
+            .transformEnvironment(\.cheinLocalBack) { [localBack] in $0 = localBack }
     }
 }
 
