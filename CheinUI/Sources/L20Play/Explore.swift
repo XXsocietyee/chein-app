@@ -608,10 +608,11 @@ struct FEHero: View {
             }
         }
         .cheinHaptic(.light, trigger: opened)
-        .accessibilityAddTraits(.isModal)
         .overlay {
             LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share])
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .onAppear {
             isVisible = true
             opened += 1

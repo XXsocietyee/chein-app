@@ -359,6 +359,7 @@ struct PlayMerchantPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(minWidth: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, minHeight: CheinSpace.cta)
                     .background(CheinColor.secondaryFill, in: Capsule())
+                    .contentShape(Capsule())
                 }
                 .accessibilityLabel(Text(L20Copy.s("评价").text(lang)))
                 PButton("已核销", enabled: false, reason: "商家已核销") {}

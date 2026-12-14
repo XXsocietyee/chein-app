@@ -1202,6 +1202,7 @@ struct DialogCard: View {
             .opacity(shown ? 1 : 0)
         }
         .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
 
@@ -1322,11 +1323,14 @@ struct L20Router: View {
 
     @ViewBuilder var body: some View {
         GeometryReader { geo in
+            let showsHero = session.heroID != nil && session.pageID == "fe-play"
             ZStack(alignment: .bottom) {
                 page
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .offset(x: swipe)
-                if session.heroID != nil, session.pageID == "fe-play" {
+                    .allowsHitTesting(!showsHero && session.dialog == nil)
+                    .accessibilityHidden(showsHero || session.dialog != nil)
+                if showsHero {
                     FEHero()
                 }
                 PlaySheets()
