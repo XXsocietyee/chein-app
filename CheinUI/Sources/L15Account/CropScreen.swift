@@ -24,18 +24,20 @@ struct CropScreen: View {
     private var title: CheinCopy { hero ? C("裁剪背景", "Crop background") : C("裁剪头像", "Crop avatar") }
 
     var body: some View {
-        AccountScreen(ground: .settings) {
-            // proto .member-crop .title: 600 17 pt, 62 pt from the top, 10 pt above the stage.
-            Text(hub.text(title))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinSpace.rowHeight)
-                .padding(.bottom, CheinRadius.s - 2)
-            stage
-            bar
+        GeometryReader { geo in
+            AccountScreen(ground: .settings) {
+                // proto .member-crop .title: 600 17 pt, 62 pt from the top, 10 pt above the stage.
+                Text(hub.text(title))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, max(0, CheinSpace.rowHeight - geo.frame(in: .global).minY))
+                    .padding(.bottom, CheinRadius.s - 2)
+                stage
+                bar
+            }
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
@@ -216,7 +218,8 @@ struct CropScreen: View {
             Text(symbol)
                 .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
@@ -233,6 +236,7 @@ struct CropScreen: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
             Spacer(minLength: 0)
@@ -248,8 +252,10 @@ struct CropScreen: View {
                 } label: {
                     Text(hub.text(C("还原", "Restore")))
                         .font(.chein(.body, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(AccountPressStyle())
                 // proto .bar justify-content:space-between: 还原 sits centred between 取消 and 选取.
