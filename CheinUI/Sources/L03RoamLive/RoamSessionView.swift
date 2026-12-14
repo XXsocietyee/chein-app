@@ -645,8 +645,7 @@ struct RoamSessionPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 L03ReplayBlock(
-                    record: L03ReplayRecord(title: L03ReplayText.title.text(lang), when: L03ReplayText.today.text(lang), km: 3.2, mins: 58, stamps: 3, pct: 13.4, glyph: "游"),
-                    lit: recapLit
+                    record: L03ReplayRecord(title: L03ReplayText.title.text(lang), when: L03ReplayText.today.text(lang), km: 3.2, mins: 58, stamps: 3, pct: 13.4, glyph: "游")
                 ) { openSheet(.shareMenu) }
                 ZStack(alignment: .bottom) {
                     L03Map(lit: recapLit, showRoute: true, routeProgress: 1, pins: L03Data.livePOIs.map(L03Data.poi), done: recapDone, viewport: L03Viewport(x: 0.1, y: 0.275, w: 0.8, h: 0.59), onPin: { openSheet(.poi($0.id)) })
