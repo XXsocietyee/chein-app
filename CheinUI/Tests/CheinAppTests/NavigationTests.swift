@@ -86,3 +86,25 @@ import CheinRoute
         #expect(session.outcome == oldMessage)
     }
 }
+
+@MainActor @Test func publishedPostStaysInItsOwnSignedInSession() throws {
+    let session = L01Session()
+    let old = session.posts
+    let post = CheinLocalPost(id: "np1", text: "夜行", topic: "#城市", place: "外滩", photos: ["fe-night.jpg"], visibility: 0, review: false)
+    old.save(post)
+    old.save(post)
+    old.save(CheinLocalPost(id: "np2", text: "审核中", topic: "", place: "", photos: [], visibility: 0, review: true))
+    #expect(session.publishedCards.count == 1)
+    old.edit(id: post.id, text: "新正文")
+    let card = try #require(session.publishedCards.first)
+    #expect(card.body.zh == "#城市 新正文")
+    #expect(card.photos == 1)
+    #expect(card.mine)
+    session.switchRoot("me", "signed-out", nil)
+    old.save(post)
+    #expect(session.posts !== old)
+    #expect(session.publishedCards.isEmpty)
+    #expect(session.posts.edits.isEmpty)
+    old.remove(id: post.id)
+    #expect(old.post(id: post.id) == nil)
+}

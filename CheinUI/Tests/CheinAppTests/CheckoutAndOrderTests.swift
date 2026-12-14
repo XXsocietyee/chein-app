@@ -96,6 +96,10 @@ import CheinDesign
     #expect(session.issuerID == "g1")
     #expect(session.applyBlock() == nil)
     session.setState("unknown")
+    session.setState("max")
+    session.setState("failed")
+    session.toggleOrder("o1", group: "g1", blocked: false)
+    #expect(session.applyTotal == 126)
     let nonce = session.submitNonce
     session.beginApplySubmit()
     #expect(session.submitNonce == nonce)
