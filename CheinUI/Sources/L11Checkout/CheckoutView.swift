@@ -122,10 +122,9 @@ struct CheckoutView: View {
                 "Going with a friend? Buy a \"Couple ticket\", or after paying, tap \"Invite companion\" in Tickets and send the open seat to your friend."
             ),
             detailColor: CheinColor.textSecondary,
-            fill: CheinColor.secondaryFill
+            fill: CheinColor.textPrimary.opacity(0.06)
         )
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     private var memberBanner: some View {
@@ -138,7 +137,7 @@ struct CheckoutView: View {
             fill: CheinColor.success.opacity(0.13)
         )
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinRadius.s)
     }
 
     private var payDownBanner: some View {
@@ -151,7 +150,6 @@ struct CheckoutView: View {
             fill: CheinColor.warning.opacity(0.14)
         )
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     private var familyAges: some View {
@@ -307,12 +305,12 @@ struct CheckoutView: View {
     }
 
     private var participants: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        VStack(alignment: .leading, spacing: 0) {
             Button {
                 store.sheet = .participants
                 store.pulse(.selection)
             } label: {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                HStack(alignment: .center, spacing: 6) {
                     HStack(spacing: CheinRadius.xs) {
                         Text(t("参与人信息", "Attendee info"))
                             .font(.chein(.body, weight: .bold))
@@ -324,18 +322,18 @@ struct CheckoutView: View {
                             .accessibilityHidden(true)
                         Text(t("必填", "Required"))
                             .font(.chein(.caption, weight: .medium))
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .layoutPriority(1)
                     Spacer(minLength: CheinRadius.s)
                     Text("\(store.picked.count)/\(store.need)")
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                         .monospacedDigit()
                     Image(systemName: "chevron.right")
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                 }
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
@@ -344,7 +342,6 @@ struct CheckoutView: View {
             participantBody
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     @ViewBuilder
@@ -366,6 +363,7 @@ struct CheckoutView: View {
                     store.checkoutState = "normal"
                 }
             }
+            .padding(.bottom, 22)
         } else {
             let people = store.picked.compactMap { id in store.participants.first { $0.id == id } }
             if people.isEmpty == false {
@@ -375,7 +373,7 @@ struct CheckoutView: View {
                             store.sheet = .participants
                             store.pulse(.selection)
                         } label: {
-                            HStack(spacing: CheinRadius.m) {
+                            HStack(spacing: 14) {
                                 Text(person.name)
                                     .font(.chein(.subhead))
                                     .foregroundStyle(CheinColor.textPrimary)
@@ -386,7 +384,9 @@ struct CheckoutView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
                             }
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                            .padding(.bottom, 22)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .topLeading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(L11SheetsPressStyle())
                         .l11Stagger(index, step: 0.04)
@@ -407,6 +407,7 @@ struct CheckoutView: View {
                     store.sheet = .participants
                     store.pulse(.selection)
                 }
+                .padding(.bottom, 22)
             }
         }
     }
@@ -421,7 +422,7 @@ struct CheckoutView: View {
                     CheinPicture(activity.img)
                         .frame(width: 64, height: 64)
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(activity.name.text(lang))
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -443,11 +444,14 @@ struct CheckoutView: View {
                     .layoutPriority(1)
                     Spacer(minLength: 0)
                 }
+                .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: CheinSpace.rowHeight)
             }
             .buttonStyle(L11SheetsPressStyle())
             .accessibilityLabel(t("在地图中打开 \(activity.address.text(lang))", "Open in Maps \(activity.address.text(lang))"))
         }
+        // The attendee row already includes the section gap below its text in its 44 pt hit area.
+        .padding(.top, -CheinSpace.sectionTop)
     }
 
     private var fees: some View {
@@ -466,18 +470,22 @@ struct CheckoutView: View {
                 } else {
                     feeLine(quote.ticket.name.text(lang), value: ticketPrice)
                 }
+                feeSeparator
                 // The mini-program sells one ticket per order (zz-opt): no quantity stepper.
                 feeLine(t("截止日期", "Deadline"), value: quote.ticket.deadline.text(lang))
                 if quote.ticket.price > 0 {
+                    feeSeparator
                     feeLine(t("订单金额", "Order amount"), value: L11Money.plain(quote.subtotal))
                     // No coupon row: the backend prices server-side (zz-opt).
                     if store.promo.isEmpty == false {
+                        feeSeparator
                         feeLine(
                             t("优惠码 \(store.promo)", "Promo code \(store.promo)"),
                             value: "-\(L11Money.plain(quote.promo))",
                             valueColor: CheinColor.success
                         )
                     }
+                    feeSeparator
                     Button {
                         store.usePoints.toggle()
                         store.pulse(.selection)
@@ -488,9 +496,17 @@ struct CheckoutView: View {
                     .accessibilityAddTraits(.isToggle)
                     .accessibilityValue(store.usePoints ? t("已开启", "On") : t("已关闭", "Off"))
                 }
+                feeSeparator
                 feeLine(t("总计", "Total"), value: L11Money.plain(quote.total), emphasize: true)
             }
         }
+        .padding(.top, 22 - CheinSpace.sectionTop)
+    }
+
+    private var feeSeparator: some View {
+        Divider()
+            .padding(.leading, CheinSpace.side)
+            .accessibilityHidden(true)
     }
 
     private var canSwitchTicket: Bool {
@@ -620,7 +636,8 @@ struct CheckoutView: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
     }
 
     private var pointsTitle: some View {
@@ -642,13 +659,14 @@ struct CheckoutView: View {
     }
 
     private var pointsValue: some View {
-        HStack(spacing: CheinRadius.s) {
+        HStack(spacing: 4) {
             Text("-\(L11Money.fixed(quote.pointsMoney))")
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.success)
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
             CheckoutMark(isOn: store.usePoints)
+                .frame(width: CheinRadius.card)
         }
     }
 
@@ -673,7 +691,8 @@ struct CheckoutView: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: emphasize ? CheinSpace.rowHeight : CheinSpace.rowHeight)
+        .padding(.vertical, 13)
+        .frame(minHeight: emphasize ? 53 : 47)
         .contentTransition(.numericText())
         .animation(CheinMotion.pop, value: value)
     }
@@ -682,20 +701,26 @@ struct CheckoutView: View {
         L11Section(title: t("包含内容", "What's included")) {
             L11Card {
                 feeLine(t("线索卡", "Clue card"), value: t("每人 1 套", "1 set per person"))
+                feeSeparator
                 feeLine(t("终点热饮", "Hot drink at the finish"), value: t("每人 1 杯", "1 cup per person"))
+                feeSeparator
                 feeLine(t("入场方式", "Entry method"), value: t("出示票夹入场码", "Show wallet entry code"))
             }
         }
+        .padding(.top, 22 - CheinSpace.sectionTop)
     }
 
     private var refunds: some View {
         L11Section(title: t("退款规则", "Refund rules")) {
             L11Card {
                 feeLine(t("集合前 24 小时以上", "More than 24 hours before meetup"), value: t("全额退", "Full refund"))
+                feeSeparator
                 feeLine(t("集合前 24 小时内", "Within 24 hours before meetup"), value: t("退 50%", "50% off"))
+                feeSeparator
                 feeLine(t("开始后", "After start"), value: t("不退", "Non-refundable"))
             }
         }
+        .padding(.top, 22 - CheinSpace.sectionTop)
     }
 
     private var showsPromo: Bool {
@@ -976,7 +1001,7 @@ struct CheckoutView: View {
     }
 
     private var payBar: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        VStack(alignment: .leading, spacing: 0) {
             if flow == "submit-failed" {
                 banner(
                     systemImage: "info.circle",
@@ -988,6 +1013,7 @@ struct CheckoutView: View {
                 ) {
                     store.beginPay(lang: lang)
                 }
+                .padding(.top, CheinRadius.s)
             }
             if flow == "already" {
                 banner(
@@ -1000,10 +1026,11 @@ struct CheckoutView: View {
                 ) {
                     store.go(CheinLink.to("order-list"))
                 }
+                .padding(.top, CheinRadius.s)
             }
             consent
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                HStack(alignment: .center, spacing: 14) {
                     sum
                     cta
                 }
@@ -1014,9 +1041,9 @@ struct CheckoutView: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinSpace.side)
+        .background(CheinColor.settingsGround.opacity(0.86))
         .background(.ultraThinMaterial)
+        .overlay(alignment: .top) { Divider() }
     }
 
     private var consent: some View {
@@ -1025,8 +1052,9 @@ struct CheckoutView: View {
             consentAlert = false
             store.pulse(.selection)
         } label: {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
+            HStack(alignment: .center, spacing: 10) {
                 CheckoutMark(isOn: store.consent, alert: consentAlert && store.consent == false)
+                    .frame(width: CheinRadius.card)
                 Text(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and phone number with the host for sign-up verification"))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -1034,6 +1062,7 @@ struct CheckoutView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L11SheetsPressStyle())
         .accessibilityAddTraits(.isToggle)
@@ -1041,7 +1070,7 @@ struct CheckoutView: View {
     }
 
     private var sum: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(L11Money.plain(quote.total))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -1052,6 +1081,7 @@ struct CheckoutView: View {
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(minWidth: 76, alignment: .leading)
     }
 
     private var savedLine: String {
@@ -1222,7 +1252,8 @@ struct CheckoutView: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(detailColor))
             .fixedSize(horizontal: false, vertical: true)
-            .lineSpacing(2)
+            .lineSpacing(3)
+            .padding(.vertical, 1.5)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 14)
