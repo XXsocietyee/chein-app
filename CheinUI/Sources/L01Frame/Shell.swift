@@ -20,6 +20,7 @@ struct L01ShellBody: View {
     @State private var dragY: CGFloat = 0
     @State private var sheetShown = false
     @State private var sheetHeight: CGFloat = 1
+    @State private var accountContentHeight: CGFloat = 440
     @State private var backX: CGFloat = 0
     @State private var innerNavigation = false
 
@@ -627,7 +628,7 @@ struct L01ShellBody: View {
             if session.sheet != nil {
                 GeometryReader { geo in
                     let height = max(geo.size.height, 1)
-                    let activeHeight = session.sheet.map { sheetIsTall($0) ? height : height * 0.72 } ?? height
+                    let activeHeight = session.sheet.map { sheetLimit($0, available: height) } ?? height
                     let progress = sheetShown ? max(0, 1 - max(0, dragY) / activeHeight) : 0
                     let layers = session.coveredSheets + (session.sheet.map { [$0] } ?? [])
                     ZStack(alignment: .bottom) {
@@ -659,7 +660,51 @@ struct L01ShellBody: View {
         }
     }
 
+    private func sheetLimit(_ sheet: L01Sheet, available: CGFloat) -> CGFloat {
+        if case .account = sheet, !session.sheetFull {
+            return min(available, accountContentHeight + CheinHit.minimum)
+        }
+        return sheetIsTall(sheet) ? available : available * 0.72
+    }
+
+    @ViewBuilder
     private func sheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool) -> some View {
+        if case .account(let key) = sheet {
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(CheinColor.textPrimary.opacity(0.22))
+                    .frame(width: 40, height: 5)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                    .gesture(sheetDrag(limit: sheetHeight))
+                    .overlay(alignment: .trailing) {
+                        CheinGlassClose { session.dismissSheet() }
+                    }
+                ScrollView {
+                    AccountSheet(trigger: key)
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 18)
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear
+                                    .onAppear { accountContentHeight = proxy.size.height }
+                                    .onChange(of: proxy.size.height) { _, h in accountContentHeight = h }
+                            }
+                        }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            .frame(height: sheetLimit(sheet, available: height))
+            .background(Color(red: 44 / 255, green: 44 / 255, blue: 47 / 255))
+            .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+            .padding(.horizontal, 10)
+            .allowsHitTesting(draggable)
+        } else {
+            standardSheetCard(sheet, height: height, draggable: draggable)
+        }
+    }
+
+    private func standardSheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool) -> some View {
         VStack(spacing: 0) {
             Capsule()
                 .fill(CheinColor.textTertiary)
@@ -715,7 +760,7 @@ struct L01ShellBody: View {
                 case .qr: qrSheet
                 case .share: shareSheet
                 case .impactCard: ImpactCardSheet()
-                case .account(let key): AccountSheet(trigger: key)
+                case .account: EmptyView() // Handled by sheetCard.
                 case .playerCode: playerCodeSheet
                 case .shareProfile: shareProfileSheet
                 case .widgetEdit: WidgetEditSheet()

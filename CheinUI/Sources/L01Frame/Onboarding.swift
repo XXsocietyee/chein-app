@@ -292,13 +292,14 @@ fileprivate struct L01OnbWorld: View {
     var dot: CGPoint? = nil
     var smallDot = false
     var shade = true
+    var showsMist = true
     var accuracy: CGPoint? = nil
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 L01OnbMap()
-                L01OnbMist(reveals: reveals)
+                if showsMist { L01OnbMist(reveals: reveals) }
                 if let accuracy {
                     Circle()
                         .fill(CheinColor.accent.opacity(0.16))
@@ -335,7 +336,7 @@ fileprivate struct L01OnbWorld: View {
 
 // MARK: Controls
 
-fileprivate enum L01OnbPillKind { case primary, secondary, ghost }
+fileprivate enum L01OnbPillKind { case primary, secondary, sheetSecondary, ghost }
 
 fileprivate struct L01OnbPillStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -363,7 +364,7 @@ fileprivate struct L01OnbPill: View {
     private var fg: Color {
         switch kind {
         case .primary: CheinColor.primaryText
-        case .secondary: CheinColor.textPrimary
+        case .secondary, .sheetSecondary: CheinColor.textPrimary
         case .ghost: CheinColor.textSecondary
         }
     }
@@ -372,6 +373,7 @@ fileprivate struct L01OnbPill: View {
         switch kind {
         case .primary: CheinColor.primaryFill
         case .secondary: CheinColor.secondaryFill
+        case .sheetSecondary: Color(red: 72 / 255, green: 72 / 255, blue: 76 / 255)
         case .ghost: CheinColor.textPrimary.opacity(0.07)
         }
     }
@@ -804,6 +806,8 @@ struct OnbLocationPage: View {
                 dot: previewMode == "denied" ? nil : walkDot,
                 smallDot: true,
                 shade: false,
+                // walkPreview creates its mist canvas only after the first 450 ms.
+                showsMist: previewMode != "walk" || reduce || !reveals.isEmpty,
                 accuracy: previewMode == "reduced" ? CGPoint(x: 0.52, y: 0.5) : nil
             )
             tag.padding(12)
@@ -925,7 +929,7 @@ struct OnbLocationPage: View {
 
     private var why: some View {
         VStack(alignment: .leading, spacing: 10) {
-            whyRow("mappin", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
+            whyRow("mappin.circle.fill", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
             whyRow("point.bottomleft.forward.to.point.topright.scurvepath", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
             whyRow("lock.fill", CheinCopy(zh: "只用来玩", en: "Only for play"), nil, CheinCopy(zh: "位置不出售、不做广告。你的足迹默认只有你自己看得到。", en: "Your location is never sold or used for ads. By default, only you can see your trail."), tint: false)
         }
@@ -2107,10 +2111,10 @@ struct AccountSheet: View {
                 L01OnbPill(title: CheinCopy(zh: "通过 Apple 继续", en: "Continue with Apple"), icon: "apple.logo", busy: busy == "apple", height: L01OnbM.sheetPill, haptic: .light) {
                     sign("apple")
                 }
-                L01OnbPill(title: CheinCopy(zh: "微信登录", en: "Sign in with WeChat"), kind: .secondary, busy: busy == "wechat", height: L01OnbM.sheetPill, haptic: .light) {
+                L01OnbPill(title: CheinCopy(zh: "微信登录", en: "Sign in with WeChat"), kind: .sheetSecondary, busy: busy == "wechat", height: L01OnbM.sheetPill, haptic: .light) {
                     sign("wechat")
                 }
-                L01OnbPill(title: CheinCopy(zh: "手机号登录", en: "Sign in with phone number"), kind: .secondary, height: L01OnbM.sheetPill, haptic: .light) {
+                L01OnbPill(title: CheinCopy(zh: "手机号登录", en: "Sign in with phone number"), kind: .sheetSecondary, height: L01OnbM.sheetPill, haptic: .light) {
                     close()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak session] in
                         session?.open(CheinLink.to("login"))
