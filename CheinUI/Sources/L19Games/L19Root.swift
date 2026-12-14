@@ -11,6 +11,7 @@ public struct L19GamesRoot: View {
     public var body: some View {
         L19Stage()
             .environmentObject(model)
+            .preference(key: CheinInnerNavigation.self, value: model.canGoBack)
             .cheinHaptic(model.haptic, trigger: model.hapticTick)
     }
 }
