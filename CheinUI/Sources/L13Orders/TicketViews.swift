@@ -1357,31 +1357,21 @@ struct L13TicketDetailView: View {
 
     @ViewBuilder
     private var qrBlock: some View {
+        if live == "error" && typeSize.isAccessibilitySize {
+            retryPrompt
+        } else {
+            squareCode
+        }
+    }
+
+    private var squareCode: some View {
         ZStack {
             if live == "error" {
                 L13QRCode(seed: "error", dimmed: true)
                     .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
                     .blur(radius: CheinRadius.s / 2)
                     .accessibilityHidden(true)
-                VStack(spacing: CheinRadius.xs) {
-                    Text(L13Copy.codeFailed.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(action: retry) {
-                        Text((retrying ? L13Copy.generating : L13Copy.tapRetry).text(lang))
-                            .font(.chein(.subhead, weight: .semibold))
-                            .foregroundStyle(CheinColor.primaryFill)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.primaryText, in: Capsule())
-                    }
-                    .buttonStyle(L13PressStyle())
-                }
-                .padding(CheinSpace.side)
+                retryPrompt
             } else {
                 Button(action: refresh) {
                     L13QRCode(seed: ticket.id + "\(seed)")
@@ -1403,8 +1393,33 @@ struct L13TicketDetailView: View {
         }
     }
 
+    private var retryPrompt: some View {
+        VStack(spacing: CheinRadius.xs) {
+            Text(L13Copy.codeFailed.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: retry) {
+                Text((retrying ? L13Copy.generating : L13Copy.tapRetry).text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryFill)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryText, in: Capsule())
+            }
+            .buttonStyle(L13PressStyle())
+        }
+        .padding(CheinSpace.side)
+    }
+
     private var countdown: some View {
-        HStack(alignment: .center, spacing: 10) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        return layout {
             Group {
                 if live == "offline" {
                     Text(L13Copy.offlineCode.text(lang))

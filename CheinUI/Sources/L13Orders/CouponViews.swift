@@ -324,6 +324,7 @@ struct L13CouponDetailView: View {
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var bright = true
     @State private var land: Bool
     @State private var seed = 0
@@ -435,6 +436,7 @@ struct L13CouponDetailView: View {
                         session.pulse(.success)
                     }
                 }
+                let rotateCard = land && !typeSize.isAccessibilitySize
                 // `.ticketing-b-qrcard.plain`: 310 (scaled from the 375 pt design), padding 22/20/18,
                 // h2 · sub +4 · qr +16 · cd +12; no punched holes.
                 VStack(spacing: 0) {
@@ -467,9 +469,9 @@ struct L13CouponDetailView: View {
                 .shadow(color: CheinColor.primaryText.opacity(0.55), radius: 26, y: 25)
                 .brightness(bright ? 0.08 : 0)
                 .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
-                .rotationEffect(.degrees(land ? 90 : 0))
-                .scaleEffect(land ? 0.8 : 1)
-                .padding(.vertical, land ? L13PresentMetrics.landMargin : 0)
+                .rotationEffect(.degrees(rotateCard ? 90 : 0))
+                .scaleEffect(rotateCard ? 0.8 : 1)
+                .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
                 .animation(CheinMotion.push, value: land)
                 .animation(CheinMotion.push, value: bright)
                 L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
@@ -506,33 +508,24 @@ struct L13CouponDetailView: View {
 
     @ViewBuilder
     private var qrBlock: some View {
+        if live == "error" && typeSize.isAccessibilitySize {
+            retryPrompt
+        } else {
+            squareCode
+        }
+    }
+
+    private var squareCode: some View {
         ZStack {
             if live == "error" {
                 L13QRCode(seed: "coupon-error", dimmed: true)
-                VStack(spacing: CheinRadius.xs) {
-                    Text(L13Copy.codeMissing.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(action: retry) {
-                        Text((retrying ? CheinCopy(zh: "加载中…", en: "Loading…") : L13Copy.tapRetry).text(lang))
-                            .font(.chein(.subhead, weight: .semibold))
-                            .foregroundStyle(CheinColor.primaryFill)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.primaryText, in: Capsule())
-                    }
-                    .buttonStyle(L13PressStyle())
-                }
-                .padding(CheinSpace.side)
+                retryPrompt
             } else {
                 Button(action: refresh) {
                     L13QRCode(seed: coupon.id + "\(seed)")
                         .padding(CheinRadius.s)
                         .overlay { L13ScanBand() }
+                        .rotationEffect(.degrees(land && typeSize.isAccessibilitySize ? 90 : 0))
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
@@ -544,8 +537,33 @@ struct L13CouponDetailView: View {
         .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
+    private var retryPrompt: some View {
+        VStack(spacing: CheinRadius.xs) {
+            Text(L13Copy.codeMissing.text(lang))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.primaryText)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: retry) {
+                Text((retrying ? CheinCopy(zh: "加载中…", en: "Loading…") : L13Copy.tapRetry).text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryFill)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryText, in: Capsule())
+            }
+            .buttonStyle(L13PressStyle())
+        }
+        .padding(CheinSpace.side)
+    }
+
     private var countdown: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinSpace.side))
+        return layout {
             if live != "error" {
                 (
                     Text(lang == .en ? "QR code refreshes in " : "二维码 ")
