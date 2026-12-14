@@ -25,8 +25,6 @@ struct L17SheetRouter: View {
             L17BroadcastSheet(session: $session)
         case .qr:
             L17QRSheet(session: $session)
-        case .withdraw:
-            L17WithdrawSheet(session: $session)
         case .receiver:
             L17ReceiverSheet(session: $session)
         case .preview(let id):

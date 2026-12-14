@@ -5,6 +5,7 @@ import CheinDesign
 
 struct L17Earnings: View {
     @Binding var session: L17Session
+    @State private var showContact = false
     @Environment(\.cheinLang) private var lang
 
     private var empty: Bool { session.pageState == "empty" }
@@ -27,6 +28,7 @@ struct L17Earnings: View {
                 content
             }
         }
+        .cheinWithdrawalContact(isPresented: $showContact)
     }
 
     // Hero skeleton (label, amount, four round actions) above the list skeleton, with the `.sk` sweep.
@@ -81,7 +83,7 @@ struct L17Earnings: View {
             switch session.dialogPick {
             case "unlink-payee":
                 session.report(L17Copy("已解除绑定", "Unlinked"))
-            case "earn-got-it", "pending-ok":
+            case "pending-ok":
                 session.report(L17Copy("知道了", "Got it"))
             default:
                 break
@@ -97,17 +99,7 @@ struct L17Earnings: View {
                 .padding(.top, L17Metric.tight)
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
                 action("arrow.right", L17Copy("提现", "Withdraw"), primary: true) {
-                    if empty {
-                        session.ask(L17Dialog(
-                            title: L17Copy("联系平台客服提现", "Contact platform support to withdraw"),
-                            message: L17Copy("还没有可提现的收益。请在小程序客服会话里确认金额。平台不直接打款。", "No withdrawable earnings yet. Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."),
-                            confirmTitle: L17Copy("知道了", "Got it"),
-                            cancelTitle: nil,
-                            confirmID: "earn-got-it"
-                        ))
-                    } else {
-                        session.show(.withdraw)
-                    }
+                    showContact = true
                 }
                 action("list.bullet", L17Copy("明细", "Details"), primary: false) { session.go("income-detail") }
                 action("chart.bar", L17Copy("分析", "Analytics"), primary: false) { session.go("earnings-analysis") }
@@ -228,7 +220,7 @@ struct L17Earnings: View {
         VStack(alignment: .leading, spacing: L17Metric.stack) {
             L17Text(L17Copy("我的资产", "My assets"), style: .title3, weight: .bold)
             VStack(spacing: 0) {
-                Button(action: { session.show(.withdraw) }) {
+                Button(action: { showContact = true }) {
                     asset(L17Copy("可提现", "Withdrawable"), L17Data.money(L17Data.withdrawable), "dollarsign.circle")
                 }
                 .buttonStyle(L17EarnRowPress())
@@ -282,161 +274,6 @@ struct L17Earnings: View {
         case 2: return L17Copy("活动分润", "Event revenue share")
         case 5: return L17Copy("邀请奖励", "Invite rewards")
         default: return L17Copy("其他", "Other")
-        }
-    }
-}
-
-// MARK: - withdraw sheet
-
-struct L17WithdrawSheet: View {
-    @Binding var session: L17Session
-    @State private var amount = ""
-    @State private var busy = false
-    @State private var done: Double?
-    @FocusState private var focused: Bool
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var value: Double? { Double(amount) }
-
-    /// `wdCheck` in projects.js, in the same order.
-    private var problem: CheinCopy? {
-        guard !amount.isEmpty else { return nil }
-        guard let value, value > 0 else { return L17Copy("请输入正确的金额", "Enter a valid amount") }
-        if value > L17Data.withdrawable { return L17Copy("超出可提现金额", "Exceeds withdrawable amount") }
-        if value < 1 { return L17Copy("单笔最少 1 元", "Minimum 1 per payment") }
-        return nil
-    }
-
-    private var ready: Bool { problem == nil && !amount.isEmpty }
-
-    private var missing: CheinCopy {
-        problem ?? L17Copy("请输入提现金额", "Enter an amount to withdraw")
-    }
-
-    private var available: CheinCopy {
-        L17Copy("可提现 ¥\(L17Data.money(L17Data.withdrawable))", "Withdrawable ¥\(L17Data.money(L17Data.withdrawable))")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: L17Metric.inset) {
-            L17SheetHeader(title: L17Copy("提现", "Withdraw"), isComplete: ready && done == nil && !busy, missing: missing, onConfirm: submit) {
-                session.presented = nil
-            }
-            if let done {
-                result(done)
-                    .transition(.l17EarnInsert)
-            } else {
-                form
-                    .transition(.opacity)
-            }
-        }
-        .padding(L17Metric.inset)
-    }
-
-    private var form: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
-            HStack(spacing: L17Metric.tight) {
-                L17Text(L17Copy("¥", "¥"), style: .title1, weight: .bold)
-                amountField
-            }
-            .padding(.horizontal, L17Metric.inset)
-            .frame(minHeight: CheinSpace.fieldHeight)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
-            .contentShape(Rectangle())
-            .onTapGesture { focused = true }
-            HStack(alignment: .center) {
-                L17Text(problem ?? available, style: .caption, color: problem == nil ? CheinColor.textTertiary : CheinColor.destructive)
-                    .animation(reduceMotion ? nil : CheinMotion.glass, value: problem)
-                Spacer(minLength: L17Metric.tight)
-                Button(action: {
-                    amount = L17Data.plain(L17Data.withdrawable)
-                    focused = false
-                }) {
-                    L17Text(L17Copy("全部提现", "Withdraw all"), style: .caption, weight: .semibold)
-                        .frame(minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(L17PressStyle())
-            }
-            .padding(.horizontal, CheinRadius.xs / 2)
-            L17Banner(symbol: "info.circle", text: L17Copy("请在小程序客服会话里确认金额。平台不直接打款。", "Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."))
-            VStack(spacing: L17Metric.tight) {
-                L17EarnPill(
-                    title: L17Copy("提交提现申请", "Submit withdrawal request"),
-                    isComplete: ready,
-                    busy: busy,
-                    reason: amount.isEmpty ? L17Copy("请输入提现金额", "Enter an amount to withdraw") : nil
-                ) {
-                    if ready { submit() } else { session.report(missing) }
-                }
-                CheinButton(L17Copy("提现记录", "Withdrawal history").text(lang), kind: .secondary) {
-                    session.go("withdraw-history")
-                    session.presented = nil
-                }
-            }
-            .padding(.top, L17Metric.tight)
-        }
-    }
-
-    @ViewBuilder
-    private var amountField: some View {
-        #if os(iOS)
-        TextField(L17Copy("0.00", "0.00").text(lang), text: $amount)
-            .font(.chein(.title1, weight: .bold))
-            .monospacedDigit()
-            .foregroundStyle(CheinColor.textPrimary)
-            .keyboardType(.decimalPad)
-            .focused($focused)
-            .disabled(busy)
-            .accessibilityLabel(Text(L17Copy("提现金额", "Withdrawal amount").text(lang)))
-        #else
-        TextField(L17Copy("0.00", "0.00").text(lang), text: $amount)
-            .font(.chein(.title1, weight: .bold))
-            .monospacedDigit()
-            .foregroundStyle(CheinColor.textPrimary)
-            .focused($focused)
-            .disabled(busy)
-            .accessibilityLabel(Text(L17Copy("提现金额", "Withdrawal amount").text(lang)))
-        #endif
-    }
-
-    private func result(_ done: Double) -> some View {
-        VStack(spacing: L17Metric.stack) {
-            L17Icon(name: "checkmark", style: .title1, color: CheinColor.success)
-                .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
-                .background(CheinColor.success.opacity(0.18), in: Circle())
-            L17Text(L17Copy("提现申请已提交", "Withdrawal request submitted"), style: .title3, weight: .semibold, alignment: .center)
-            L17Text(L17Copy("¥\(L17Data.money(done)) · 请在小程序客服会话里确认金额。平台不直接打款。", "¥\(L17Data.money(done)) · Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-            VStack(spacing: L17Metric.tight) {
-                CheinButton(L17Copy("查看提现记录", "View withdrawal history").text(lang)) {
-                    session.go("withdraw-history")
-                    session.presented = nil
-                }
-                CheinButton(L17Copy("完成", "Done").text(lang), kind: .secondary) { session.presented = nil }
-            }
-            .padding(.top, L17Metric.stack)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    /// The prototype marks the button busy for 900 ms, then swaps the sheet to the result and toasts.
-    private func submit() {
-        guard ready, let value, !busy else {
-            if !busy { session.report(missing) }
-            return
-        }
-        focused = false
-        busy = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(L17EarnPace.submit))
-            busy = false
-            if reduceMotion {
-                done = value
-            } else {
-                withAnimation(CheinMotion.pop) { done = value }
-            }
-            session.report(L17Copy("提现申请已提交", "Withdrawal request submitted"))
         }
     }
 }
@@ -504,6 +341,7 @@ struct L17ReceiverSheet: View {
 
 struct L17IncomeDetail: View {
     @Binding var session: L17Session
+    @State private var showContact = false
     @State private var segment = 0
     @State private var filter = 0
     @State private var loadingMore = false
@@ -545,11 +383,10 @@ struct L17IncomeDetail: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .cheinWithdrawalContact(isPresented: $showContact)
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "income-ok" {
                 session.report(L17Copy("好", "OK"))
-            } else if session.dialogPick == "income-support" {
-                session.report(L17Copy("知道了", "Got it"))
             }
         }
     }
@@ -735,13 +572,7 @@ struct L17IncomeDetail: View {
             .buttonStyle(L17PressStyle())
             .l17EarnRise(0)
             CheinButton(L17Copy("联系平台客服提现", "Contact platform support to withdraw").text(lang)) {
-                session.ask(L17Dialog(
-                    title: L17Copy("联系平台客服提现", "Contact platform support to withdraw"),
-                    message: L17Copy("请在小程序客服会话里确认金额。平台不直接打款。", "Confirm the amount in the mini program's support chat. The platform doesn't send payouts directly."),
-                    confirmTitle: L17Copy("知道了", "Got it"),
-                    cancelTitle: nil,
-                    confirmID: "income-support"
-                ))
+                showContact = true
             }
             L17Text(L17Copy("各主题结算", "Settlement by theme"), style: .title3, weight: .bold)
                 .padding(.top, L17Metric.block)

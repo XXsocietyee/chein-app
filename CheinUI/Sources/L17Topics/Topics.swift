@@ -174,12 +174,12 @@ struct L17TopicDetail: View {
         _tab = State(initialValue: session.wrappedValue.pageState == "route" ? 2 : 0)
         let handed = L17Handoff.topicID
         L17Handoff.topicID = nil
-        _topicID = State(initialValue: session.wrappedValue.params["id"] ?? handed ?? "t1")
+        _topicID = State(initialValue: session.wrappedValue.params["id"] ?? session.wrappedValue.params["topic"] ?? handed ?? "t1")
     }
 
     /// topic.js `topicOf(params)`: the tapped topic, else t1.
     private var topic: L17Topic { L17Data.topic(topicID) }
-    private var state: String { session.pageState }
+    private var state: String { topic.id == topicID ? session.pageState : "missing-param" }
     private var blocked: Bool { state == "sold-out" || state == "ended" }
     private var applied: Bool { state == "applied" }
     private var signedOut: Bool { state == "signed-out" }
@@ -211,7 +211,7 @@ struct L17TopicDetail: View {
                 content
             }
         }
-        .onAppear { session.cart.topicID = topic.id }
+        .onAppear { session.cart.topicID = topicID }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, reading.size)
@@ -1082,7 +1082,11 @@ struct L17TopicDetail: View {
                 Spacer(minLength: L17Metric.tight)
                 VStack(alignment: .trailing, spacing: 4) {
                     L17Text(L17Copy("¥\(price)", "¥\(price)"), style: .body, weight: .semibold)
-                    L17Text(left > 0 ? L17Copy("余 \(left) 席", "\(left) seats left") : (state == "ended" ? L17Copy("已截止", "Closed") : L17Copy("已售罄", "Sold out")), style: .caption, color: left > 0 ? CheinColor.success : CheinColor.destructive)
+                    if let ctaReason {
+                        L17Text(ctaReason, style: .caption, color: CheinColor.textSecondary)
+                    } else {
+                        L17Text(L17Copy("余 \(left) 席", "\(left) seats left"), style: .caption, color: CheinColor.success)
+                    }
                 }
             }
             .padding(CheinRadius.s + 2)

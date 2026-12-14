@@ -8,8 +8,6 @@ enum L17EarnPace {
     static let countUp: Double = 1.3
     /// `.sk` shimmer cycle in proto.css.
     static let shimmer: Double = 1.2
-    /// `.btn.busy` before the withdraw request resolves.
-    static let submit: Double = 0.9
     /// `.btn.busy` before 加载更多 inserts the next page.
     static let loadMore: Double = 0.8
     /// Stagger step of the shared `.rise` entrance (0.04 s × index, first 10 items).
