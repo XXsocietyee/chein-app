@@ -12,7 +12,8 @@ struct TeamDetailView: View {
     @State private var sheets: [DetailSheet] = []
     @State private var showsPoster = false
     @State private var showsPosterShare = false
-    @State private var busyID: Int?
+    @State private var approvingIDs: Set<Int> = []
+    @State private var rejectingIDs: Set<Int> = []
     @State private var reloading = false
     @State private var qrCopied = false
     @State private var leaving: Set<Int> = []
@@ -380,7 +381,8 @@ struct TeamDetailView: View {
     }
 
     private func applicantRow(_ person: Applicant) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        let busy = approvingIDs.contains(person.id) || rejectingIDs.contains(person.id)
+        return HStack(alignment: .center, spacing: CheinRadius.s) {
             L10Avatar(name: person.name.text(lang), diameter: CheinHit.minimum, picture: person.avatar)
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L10Text(copy: person.name, style: .body, weight: .semibold)
@@ -391,17 +393,18 @@ struct TeamDetailView: View {
             }
             L10MiniButton(
                 title: CheinCopy(zh: "拒绝", en: "Decline").text(lang),
-                kind: .danger
+                kind: .danger,
+                enabled: !busy
             ) { present(.reject(person)) }
             .accessibilityLabel(Text(CheinCopy(zh: "拒绝 \(person.name.text(lang))", en: "Decline \(person.name.text(lang))").text(lang)))
             L10MiniButton(
-                title: busyID == person.id ? "" : CheinCopy(zh: "同意", en: "Approve").text(lang),
+                title: approvingIDs.contains(person.id) ? "" : CheinCopy(zh: "同意", en: "Approve").text(lang),
                 kind: .primary,
-                enabled: openSeats > 0 && busyID != person.id
+                enabled: openSeats > 0 && !busy
             ) { approve(person) }
             .accessibilityLabel(Text(CheinCopy(zh: "同意 \(person.name.text(lang))", en: "Approve \(person.name.text(lang))").text(lang)))
             .overlay {
-                if busyID == person.id {
+                if approvingIDs.contains(person.id) {
                     ProgressView()
                         .tint(CheinColor.primaryText)
                 }
@@ -728,7 +731,11 @@ struct TeamDetailView: View {
                 ],
                 confirm: CheinCopy(zh: "拒绝申请", en: "Decline request")
             ) {
+                guard team.applicants.contains(person), !approvingIDs.contains(person.id),
+                      rejectingIDs.insert(person.id).inserted else { return }
                 slideOut(person.id) {
+                    defer { rejectingIDs.remove(person.id) }
+                    guard team.applicants.contains(person) else { return }
                     team.applicants.removeAll { $0.id == person.id }
                     session.say(CheinCopy(zh: "已拒绝 · 这条申请已处理", en: "Declined · This request was handled"), lang)
                 }
@@ -891,15 +898,21 @@ struct TeamDetailView: View {
     }
 
     private func approve(_ person: Applicant) {
-        guard openSeats > 0 else { return }
-        busyID = person.id
+        guard openSeats > 0, team.applicants.contains(person), !rejectingIDs.contains(person.id),
+              approvingIDs.insert(person.id).inserted else { return }
         Task { @MainActor in
+            defer { approvingIDs.remove(person.id) }
             try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled, team.applicants.contains(person),
+                  !team.members.contains(where: { $0.id == person.id }) else { return }
+            guard openSeats > 0 else {
+                session.say(CheinCopy(zh: "队伍已满", en: "Team is full"), lang)
+                return
+            }
             withAnimation(CheinMotion.pop) {
                 team.applicants.removeAll { $0.id == person.id }
                 team.members.append(Member(id: person.id, name: person.name, leader: false, avatar: person.avatar))
             }
-            busyID = nil
             session.feel(.success)
             session.say(agreedCopy(person), lang)
         }
