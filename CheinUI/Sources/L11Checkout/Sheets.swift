@@ -6,6 +6,7 @@ struct L11SheetHost: View {
     var store: L11Store
     var sheet: L11Sheet
     let closeSheet: () -> Void
+    @State private var contentHeight: CGFloat?
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -30,10 +31,13 @@ struct L11SheetHost: View {
                 }
             }
             .l11SheetHeader()
-            ViewThatFits(in: .vertical) {
-                surfaceContent(sheet).fixedSize(horizontal: false, vertical: true)
-                ScrollView { surfaceContent(sheet) }
+            ScrollView {
+                surfaceContent(sheet)
+                    .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: contentHeight)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
