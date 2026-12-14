@@ -149,7 +149,7 @@ struct VideoBountyPage: View {
             }
         }
         .l16Sheet(isPresented: $rules) {
-            L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules")) {
+            L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules"), onConfirm: { rules = false }) {
                 Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textSecondary)

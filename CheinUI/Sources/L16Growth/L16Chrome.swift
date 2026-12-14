@@ -945,6 +945,14 @@ struct L16GlassIn<Content: View>: View {
     }
 }
 
+private struct L16SheetHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value += nextValue()
+    }
+}
+
 struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     var base: Base
     @Binding var item: Item?
@@ -953,6 +961,8 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     @EnvironmentObject private var covers: L16Covers
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mounted: Item?
+    @State private var mountedFull = false
+    @State private var measuredHeight: CGFloat = 0
     @State private var open = false
     @State private var drag: CGFloat = 0
     @State private var level = 0
@@ -961,18 +971,27 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
 
     var body: some View {
         base
+            .allowsHitTesting(mounted == nil)
+            .accessibilityHidden(mounted != nil)
             .overlay {
                 GeometryReader { geo in
                     if let mounted {
-                        let panel = full ? max(geo.size.height - CheinSpace.rowHeight, 1) : max(geo.size.height * 0.62, 1)
+                        let medium = max(geo.size.height * 0.62, 1)
+                        let expanded = mountedFull || measuredHeight > medium
+                        let panel = expanded
+                            ? max(geo.size.height - CheinSpace.sectionTop - CheinSpace.titleToContent, 1)
+                            : (measuredHeight > 0 ? measuredHeight : medium)
+                        let inset = expanded ? 0 : CheinRadius.xs
                         let covered = counted && covers.depth > level + 1
-                        let y = open ? (covered ? CheinRadius.xs : drag) : panel
+                        let y = open ? (covered ? CheinRadius.xs : drag) : panel + inset
                         let scrim = open ? max(0, 1 - max(0, drag) / panel) : 0
                         ZStack(alignment: .bottom) {
-                            CheinColor.secondaryFill
-                                .opacity(scrim)
+                            CheinColor.settingsGround
+                                .opacity(0.5 * scrim)
                                 .ignoresSafeArea()
+                                .contentShape(Rectangle())
                                 .onTapGesture { dismissSheet() }
+                                .accessibilityHidden(true)
                             sheet(mounted)
                                 .environment(\.l16SheetControl, L16SheetControl(
                                     move: { translation in
@@ -990,8 +1009,20 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                                     },
                                     close: { dismissSheet() }
                                 ))
-                                .frame(maxWidth: .infinity, maxHeight: panel, alignment: .top)
-                                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
+                                .onPreferenceChange(L16SheetHeight.self) { height in
+                                    if height > 0 { measuredHeight = height }
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: panel, alignment: .top)
+                                // Keep the measured width stable when larger type promotes a short sheet.
+                                .padding(.horizontal, mountedFull ? 0 : CheinRadius.xs - inset)
+                                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+                                .padding(.horizontal, inset)
+                                .padding(.bottom, inset)
+                                .accessibilityElement(children: .contain)
+                                .accessibilityAddTraits(.isModal)
+                                .accessibilityAction(.escape) { dismissSheet() }
+                                .accessibilityHidden(!open || covered)
                                 .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
                                 .offset(y: y)
                         }
@@ -1000,7 +1031,7 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                     }
                 }
                 .allowsHitTesting(open)
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container)
             }
             .cheinHaptic(.light, trigger: dismisses)
             .onChange(of: item.map { String(describing: $0.id) } ?? "", initial: true) { _, newValue in
@@ -1014,6 +1045,8 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
 
     private func present(_ next: Item) {
         mounted = next
+        mountedFull = full
+        measuredHeight = 0
         drag = 0
         if !counted {
             level = covers.depth
@@ -1025,14 +1058,17 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     }
 
     private func dismissSheet() {
-        guard open || counted else { return }
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+        guard open else { return }
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
             drag = 0
             open = false
-        }
-        if counted {
-            covers.depth = max(0, covers.depth - 1)
-            counted = false
+        } completion: {
+            guard !open else { return }
+            mounted = nil
+            if counted {
+                covers.depth = max(0, covers.depth - 1)
+                counted = false
+            }
         }
         if item != nil { item = nil }
     }
@@ -1067,46 +1103,72 @@ struct L16Sheet<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            VStack(spacing: CheinRadius.xs) {
+        VStack(spacing: title.zh.isEmpty ? -CheinRadius.s : 0) {
+            VStack(spacing: 0) {
                 if control != nil {
                     Capsule()
                         .fill(CheinColor.textTertiary)
                         .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity)
                         .padding(.top, CheinRadius.xs)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: CheinRadius.sheet, alignment: .top)
                         .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
                 }
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L16GlassIn {
-                        CheinGlassClose {
-                            if let control { control.close() } else { dismiss() }
+                if !title.zh.isEmpty {
+                    HStack(spacing: CheinRadius.xs) {
+                        closeButton
+                        Text(title.text(lang))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityAddTraits(.isHeader)
+                        if let onConfirm {
+                            CheinFormConfirm(isComplete: ready ?? true, missing: missing ?? "", action: onConfirm)
+                        } else {
+                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
                     }
-                    Text(title.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                    if let ready, let missing, let onConfirm {
-                        CheinFormConfirm(isComplete: ready, missing: missing, action: onConfirm)
-                    } else {
-                        Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    }
+                    .padding(.bottom, CheinSpace.side)
                 }
             }
+            .frame(minHeight: CheinHit.minimum + CheinRadius.s, alignment: .top)
+            .overlay(alignment: .topLeading) {
+                if title.zh.isEmpty { closeButton.padding(.top, CheinRadius.s) }
+            }
             .contentShape(Rectangle())
-            .gesture(headerDrag)
+            .simultaneousGesture(headerDrag)
+            .background {
+                GeometryReader { geo in
+                    Color.clear.preference(key: L16SheetHeight.self, value: geo.size.height)
+                }
+            }
+            .zIndex(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: L16SheetHeight.self, value: geo.size.height)
+                    }
+                }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+    }
+
+    private var closeButton: some View {
+        L16GlassIn {
+            CheinGlassClose {
+                if let control { control.close() } else { dismiss() }
+            }
+        }
     }
 
     private var headerDrag: some Gesture {
@@ -1123,7 +1185,6 @@ struct L16Sheet<Content: View>: View {
 struct L16ShareSheet: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
-    @Environment(\.dismiss) private var dismiss
 
     private let items: [(CheinCopy, String, CheinCopy)] = [
         (CheinCopy(zh: "微信好友", en: "WeChat friends"), "bubble.left", CheinCopy(zh: "已发送给微信好友", en: "Sent to a WeChat friend")),
@@ -1147,7 +1208,7 @@ struct L16ShareSheet: View {
 
     private func shareButton(_ item: (CheinCopy, String, CheinCopy)) -> some View {
         Button {
-            dismiss()
+            bus.showShare = false
             bus.say(item.2, lang: lang)
         } label: {
             VStack(spacing: CheinRadius.xs) {
@@ -1320,7 +1381,7 @@ public struct L16Screen: View {
                             .offset(x: isTop ? dragX : -pageWidth * 0.3 * (1 - progress))
                             .allowsHitTesting(isTop && !leaving)
                             .accessibilityHidden(!isTop)
-                            .gesture(backSwipe(pageWidth), including: isTop ? .all : .none)
+                            .gesture(backSwipe(pageWidth), including: isTop ? (covers.depth > 0 ? .subviews : .all) : .none)
                     }
                 }
                 .onAppear { width = pageWidth }
@@ -1339,7 +1400,7 @@ public struct L16Screen: View {
         .environmentObject(bus)
         .environmentObject(covers)
         .cheinHaptic(.light, trigger: swipeFinish)
-        .preference(key: CheinInnerNavigation.self, value: stack.count > 1)
+        .preference(key: CheinInnerNavigation.self, value: stack.count > 1 || covers.depth > 0)
         .cheinHaptic(.selection, trigger: swipeCancel)
         .onChange(of: bus.pushToken) { _, _ in
             guard let dest = bus.pending else { return }

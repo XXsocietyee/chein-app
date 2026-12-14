@@ -418,15 +418,16 @@ struct GrowthCenterPage: View {
     private func statSheet(_ key: String) -> some View {
         let copy = statCopy(key)
         let isBadge = key == "徽章"
-        return L16Sheet(title: copy.0) {
+        let finish = {
+            sheet = nil
+            if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
+        }
+        return L16Sheet(title: copy.0, onConfirm: finish) {
             Text(copy.1.text(lang))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CheinButton((isBadge ? CheinCopy(zh: "查看徽章", en: "View badge") : CheinCopy(zh: "知道了", en: "Got it")).text(lang)) {
-                sheet = nil
-                if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
-            }
+            CheinButton((isBadge ? CheinCopy(zh: "查看徽章", en: "View badge") : CheinCopy(zh: "知道了", en: "Got it")).text(lang), action: finish)
         }
     }
 
