@@ -23,8 +23,8 @@ public enum L20Play {
 public struct L20PlayHost: View {
     @StateObject private var session: L20Session
 
-    public init(pageID: String = "play-hub", state: String = "normal") {
-        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state))
+    public init(pageID: String = "play-hub", state: String = "normal", params: [String: String] = [:]) {
+        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state, params: params))
     }
 
     @ViewBuilder public var body: some View {

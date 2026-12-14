@@ -524,7 +524,7 @@ struct MerchantRateSheet: View {
 }
 
 /// `ui.group` row with the prototype's icon; `busy` rows spin for 0.9 s like `data-busy` before running.
-fileprivate struct FidCBusyRow: View {
+struct FidCBusyRow: View {
     @Environment(\.cheinLang) private var lang
     let zh: String
     let system: String

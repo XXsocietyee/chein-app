@@ -1399,17 +1399,16 @@ struct LaneSwipeBack: ViewModifier {
 }
 
 struct FEToolsSheet: View {
-    @Environment(\.cheinLang) private var lang
     @Environment(\.laneNav) private var laneNav
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
         LaneSheetCard(title: "游玩工具") {
-            CheinRow(L20Copy.s("我的权益").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("free-explore")) }
-            CheinRow(L20Copy.s("入场码").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("citynode-code")) }
-            CheinRow(L20Copy.s("旅程手记").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("journey-report")) }
-            CheinRow(L20Copy.s("漫游记录").text(lang)) { laneClose(session, laneNav); session.open(CheinLink.to("roam-history")) }
-            CheinRow(L20Copy.s("玩法说明").text(lang)) { laneOpen(session, laneNav, .feRules) }
+            FidCBusyRow(zh: "我的权益", system: "gift", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("free-explore")) }
+            FidCBusyRow(zh: "入场码", system: "qrcode", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("citynode-code")) }
+            FidCBusyRow(zh: "旅程手记", system: "pencil", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("journey-report")) }
+            FidCBusyRow(zh: "漫游记录", system: "point.topleft.down.to.point.bottomright.curvepath", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("roam-history")) }
+            FidCBusyRow(zh: "玩法说明", system: "info.circle", busy: false) { laneOpen(session, laneNav, .feRules) }
         }
     }
 }

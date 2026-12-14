@@ -141,7 +141,6 @@ final class L20Session: ObservableObject {
     @Published var dialog: L20Dialog?
     @Published var heroID: String?
     @Published var link: String
-    @Published var shopID = 0
     @Published var released: Set<Int> = [0, 1, 2]
     @Published var doneNodes: Set<String> = ["n4"]
     @Published var hideEnds = true
@@ -159,7 +158,7 @@ final class L20Session: ObservableObject {
     @Published var roundStarted = true
     @Published var posterStyle = 0
     @Published var seal: L20Seal?
-    /// Params for a page owned by another lane (`CheinRoutedPage`), e.g. channel-chat `id`.
+    /// Route parameters restored with the current page on back navigation.
     @Published var params: [String: String] = [:]
     /// `P.play`: the active run, the finished runs (newest first) and the one just finished.
     @Published var playRun: L20PlayRun? = L20PlayRun.seed
@@ -170,18 +169,24 @@ final class L20Session: ObservableObject {
 
     var canGoBack: Bool { !stack.isEmpty }
 
-    init(pageID: String, state: String) {
+    init(pageID: String, state: String, params: [String: String] = [:]) {
         // Direct fe-play links show the dealt board. The hub explicitly requests pack for a new run.
         let requested = pageID == "fe-play" && state == "normal" ? "dealt" : state
         let states: [String] = L20Play.pages.first { $0.id == pageID }?.states ?? []
         let resolved = states.isEmpty || states.contains(requested) ? requested : states[0]
         self.pageID = pageID
         self.state = resolved
+        self.params = params
         self.link = CheinLink.to(pageID)
         apply(resolved)
     }
 
-    var shop: ShopSpot { Shops.all[min(max(shopID, 0), Shops.all.count - 1)] }
+    var shopID: Int {
+        guard let raw = params["id"], let id = Int(raw), Shops.all.indices.contains(id) else { return 0 }
+        return id
+    }
+
+    var shop: ShopSpot { Shops.all[shopID] }
 
     func report(_ zh: String) { outcome = L20Copy.s(zh) }
     func report(_ copy: CheinCopy) { outcome = copy }

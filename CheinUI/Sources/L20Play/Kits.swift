@@ -663,7 +663,11 @@ struct AccusationKit: View {
             .animation(CheinMotion.glass, value: picked)
             Txt("已获证词 3 条 · 指认后不能更改", style: .footnote, role: .secondary)
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: {
+                    picked = nil
+                    armed = false
+                    self.verdict = nil
+                }, onContinue: onContinue)
             } else {
                 let name = picked.map { people[$0].0 } ?? ""
                 PButton(armed ? "确认指认 \(name)？" : "指认", en: armed ? "Confirm you're accusing \(L20Copy.s(name).en)?" : nil, haptic: armed ? .heavy : .medium) {
