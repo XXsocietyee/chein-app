@@ -3,6 +3,7 @@ import CheinDesign
 import SwiftUI
 
 struct CropScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     let state: String
     let params: [String: String]
@@ -226,7 +227,11 @@ struct CropScreen: View {
     }
 
     private var bar: some View {
-        HStack(spacing: CheinSpace.side) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+        return layout {
             Button {
                 if phase == "submitting" { phase = "normal" }
                 hub.back()
@@ -239,7 +244,7 @@ struct CropScreen: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
-            Spacer(minLength: 0)
+            if !stacked { Spacer(minLength: 0) }
             if ["normal", "failed", "submitting"].contains(phase) {
                 Button {
                     withAnimation(CheinMotion.push) {
@@ -259,7 +264,7 @@ struct CropScreen: View {
                 }
                 .buttonStyle(AccountPressStyle())
                 // proto .bar justify-content:space-between: 还原 sits centred between 取消 and 选取.
-                Spacer(minLength: 0)
+                if !stacked { Spacer(minLength: 0) }
             }
             if phase == "error" {
                 confirm(C("使用原图", "Use original")) { finish() }
