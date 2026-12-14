@@ -205,7 +205,7 @@ struct RoamMapPage: View {
     }
 
     private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil) -> some View {
-        HStack(spacing: CheinRadius.s / 2) {
+        HStack(spacing: 3) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.caption, weight: .semibold))
@@ -220,9 +220,10 @@ struct RoamMapPage: View {
             }
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, L03Measure.tight)
-        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        .padding(.horizontal, 5)
+        .frame(minHeight: 32)
         .background(.ultraThinMaterial, in: Capsule())
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
     }
 
@@ -349,7 +350,7 @@ struct RoamMapPage: View {
             CheinColor.textPrimary.opacity(0.08).frame(height: 1)
         }
         .animation(reduceMotion ? nil : .timingCurve(0.3, 1.35, 0.5, 1, duration: 0.42), value: segment)
-        .padding(.horizontal, largeText ? 0 : CheinSpace.side)
+        .padding(.horizontal, largeText || lang == .en ? 0 : CheinSpace.side)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
@@ -362,6 +363,8 @@ struct RoamMapPage: View {
                 .font(.chein(.subhead, weight: segment == index ? .bold : .semibold))
                 .foregroundStyle(segment == index ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
+                .lineLimit(largeText ? nil : 2)
+                .minimumScaleFactor(largeText ? 1 : 0.9)
                 .l03Fit()
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
