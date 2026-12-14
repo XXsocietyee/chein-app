@@ -477,21 +477,23 @@ struct L08Banners: View {
 public struct L08Screen: View {
     private let pageID: String
     private let state: String
+    private let clubID: String?
     @StateObject private var session = L08Session()
 
-    public init(pageID: String, state: String = "normal") {
+    public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
+        self.clubID = params["id"] ?? params["clubId"]
         self.state = state
     }
 
     public var body: some View {
         NavigationStack(path: $session.path) {
             L08SwipeBack {
-                L08PageBody(pageID: pageID, state: state)
+                L08PageBody(pageID: pageID, state: state, clubID: clubID)
             }
             .navigationDestination(for: L08Route.self) { route in
                 L08SwipeBack {
-                    L08PageBody(pageID: route.pageID, state: route.state)
+                    L08PageBody(pageID: route.pageID, state: route.state, clubID: clubID)
                 }
                 .environment(\.l08Root, false)
             }
@@ -529,10 +531,11 @@ public struct L08Screen: View {
 struct L08PageBody: View {
     let pageID: String
     let state: String
+    var clubID: String? = nil
 
     var body: some View {
         switch pageID {
-        case "club-detail": ClubDetailPage(state: state)
+        case "club-detail": ClubDetailPage(state: state, clubID: clubID).id(clubID)
         case "club-members": ClubMembersPage(state: state)
         case "club-mine": ClubMinePage(state: state)
         case "club-badges": ClubBadgesPage(state: state)

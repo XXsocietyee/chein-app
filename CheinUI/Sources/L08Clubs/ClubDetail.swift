@@ -200,8 +200,12 @@ struct ClubDetailPage: View {
     @State private var busyKey: String?
     @State private var postsRetrying = false
 
-    init(state: String) {
-        self.state = state
+    private let club: L08Club
+
+    init(state: String, clubID: String? = nil) {
+        let selected = L08Data.club(id: clubID, state: state)
+        self.state = selected == nil ? "gone" : state
+        club = selected ?? L08Data.bund  // The terminal "gone" screen never displays club data.
         let role = L08Role(state: state)
         _roleState = State(initialValue: state)
         _tab = State(initialValue: role.defaultTab)
@@ -214,7 +218,6 @@ struct ClubDetailPage: View {
     private var welcomeText: String { welcomeOverride ?? club.welcome.text(lang) }
 
     private var role: L08Role { L08Role(state: roleState) }
-    private var club: L08Club { L08Data.club(for: roleState) }
     private var terminal: Bool {
         ["loading", "error", "signed-out", "gone", "dissolved"].contains(state)
     }
