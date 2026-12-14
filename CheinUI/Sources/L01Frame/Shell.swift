@@ -21,6 +21,7 @@ struct L01ShellBody: View {
     @State private var sheetShown = false
     @State private var sheetHeight: CGFloat = 1
     @State private var backX: CGFloat = 0
+    @State private var innerNavigation = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -140,6 +141,10 @@ struct L01ShellBody: View {
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.
                 page(session.currentID)
+                    .onPreferenceChange(CheinInnerNavigation.self) { active in
+                        innerNavigation = active
+                        if active { backX = 0 }
+                    }
                     .environment(\.cheinRootTab) { [weak target = session, origin = session.currentID] id, state, message in
                         guard let target, target.currentID == origin else { return }
                         target.switchRoot(id, state, message)
@@ -150,7 +155,7 @@ struct L01ShellBody: View {
             }
             // Edge swipe-back runs alongside the page's own controls. The old 44 pt hit strip over
             // the leading edge swallowed every tap on the back buttons that sit there.
-            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: session.stack.isEmpty ? .subviews : .all)
+            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: session.stack.isEmpty || innerNavigation ? .subviews : .all)
         }
     }
 
@@ -172,9 +177,10 @@ struct L01ShellBody: View {
                 // Finish or cancel by projected position (position + velocity × 0.2 s), per the motion rules.
                 let projected = backX + value.velocity.width * 0.2
                 if projected > width * 0.5 {
+                    let origin = session.stack
                     withAnimation(CheinMotion.swipeBackFinish) { backX = width }
                     DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
-                        session.back()
+                        if !innerNavigation && session.stack == origin { session.back() }
                         backX = 0
                     }
                 } else {
