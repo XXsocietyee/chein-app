@@ -102,7 +102,11 @@ public enum CheinLane: String, CaseIterable, Sendable {
                 state: state,
                 params: id == "publish-topic" ? params.filter { $0.key == "name" || $0.key == "color" } : [:]
             ))
-        case .games: AnyView(L19GamesRoot(pageID: id == "orient-world" ? "orienteering" : id, state: state))
+        case .games:
+            AnyView(L19GamesRoot(
+                pageID: id == "orient-world" ? "orienteering" : id, state: state,
+                cityID: id == "xmas-hunt" ? params["city"] : nil
+            ))
         case .play:
             AnyView(L20PlayHost(
                 pageID: id, state: state,
