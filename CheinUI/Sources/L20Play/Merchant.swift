@@ -395,11 +395,18 @@ struct MerchantMoreSheet: View {
     @ViewBuilder var body: some View {
         LaneSheetCard(title: "更多") {
             if session.state == "normal" {
-                FidCBusyRow(zh: "扫描门店码", system: "qrcode") {
+                FidCBusyRow(zh: "扫描门店码", system: "qrcode", canFinish: { [shopID = session.shopID] in
+                    guard session.pageID == "play-merchant", session.state == "normal",
+                          session.shopID == shopID else { return false }
+                    if laneNav == nil { return session.sheet == .merchantMore }
+                    return session.sheet == nil && LaneBoard.shared.lane.last == .merchantMore
+                }) {
                     laneClose(session, laneNav)
                     session.report("已记录到店")
                     session.setState("arrived")
                 }
+                .id(session.shopID)
+                .id(ObjectIdentifier(session))
             } else {
                 FidCBusyRow(zh: "拍摄到店凭证", system: "camera", busy: false) { laneOpen(session, laneNav, .merchantTask) }
                 FidCBusyRow(zh: "本站任务", system: "dice", busy: false) { laneOpen(session, laneNav, .merchantGame) }
@@ -522,6 +529,7 @@ fileprivate struct FidCBusyRow: View {
     let zh: String
     let system: String
     var busy = true
+    var canFinish: () -> Bool = { true }
     let action: () -> Void
     @State private var working = false
     @State private var taps = 0
@@ -533,12 +541,6 @@ fileprivate struct FidCBusyRow: View {
             taps += 1
             guard busy else { action(); return }
             working = true
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: FidCTiming.busy)
-                working = false
-                finished += 1
-                action()
-            }
         } label: {
             HStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: system)
@@ -564,6 +566,17 @@ fileprivate struct FidCBusyRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(FidCPressStyle(scale: 0.98))
+        .task(id: working) { @MainActor in
+            guard working else { return }
+            do { try await Task.sleep(nanoseconds: FidCTiming.busy) }
+            catch { return }
+            guard !Task.isCancelled, working else { return }
+            working = false
+            guard canFinish() else { return }
+            finished += 1
+            action()
+        }
+        .onDisappear { working = false }
         .cheinHaptic(.selection, trigger: taps)
         .cheinHaptic(.success, trigger: finished)
         .accessibilityLabel(Text(L20Copy.s(zh).text(lang)))
