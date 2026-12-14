@@ -2374,6 +2374,7 @@ struct L08FmEditSnap: Equatable {
 }
 
 struct ClubEditPage: View {
+    @Environment(\.cheinRootTab) private var rootTab
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
     let state: String
@@ -3207,9 +3208,13 @@ struct ClubEditPage: View {
             say(CheinCopy(zh: "俱乐部已解散", en: "Club disbanded"))
             try? await Task.sleep(for: .milliseconds(600))
             guard ticket == token else { return }
-            let tab: String = CheinRoute.canOpen("clubs") ? "clubs" : "club-mine"
             session.toast = nil
-            session.path = [L08Route(pageID: CheinLink.to(tab))]
+            if let rootTab {
+                rootTab("clubs", nil, nil)
+            } else {
+                let tab = CheinRoute.canOpen("clubs") ? "clubs" : "club-mine"
+                session.path = [L08Route(pageID: CheinLink.to(tab))]
+            }
         }
     }
 }
