@@ -89,6 +89,7 @@ struct L01ShellBody: View {
         }
         .onChange(of: session.sheet?.id) { old, new in
             if new == nil {
+                session.sheetFull = false
                 session.coveredSheets.removeAll()
                 dragY = 0
                 sheetShown = false
