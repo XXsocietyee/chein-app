@@ -78,7 +78,7 @@ struct L05RankBoard: View {
     }
 
     private func podiumColumn(_ person: L05Person, place: Int, block: CGFloat, ring: Color) -> some View {
-        L05RptRow(action: { l05.open(CheinLink.to("friend-profile")) }) {
+        Group {
             VStack(spacing: CheinRadius.xs - 2) {
                 L05RptAvatar(
                     person: person,

@@ -282,6 +282,8 @@ struct JourneyLandingPage: View {
     }
 
     private func claim() {
+        mode = 0
+        rulePass = 0
         state = state == "gift" ? "gift-claimed" : "claimed"
     }
 

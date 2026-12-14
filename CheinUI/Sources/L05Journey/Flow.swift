@@ -43,7 +43,7 @@ public struct L05JourneyFlow: View {
             let width = max(geo.size.width, 1)
             ZStack {
                 ForEach(Array(stack.enumerated()), id: \.element.id) { index, frame in
-                    page(frame.pageID, params: frame.params, state: binding(index))
+                    page(frame.pageID, params: frame.params, state: binding(index, frame))
                         .environment(\.l05, bridge(isRoot: index == 0))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .offset(x: travel(index: index, width: width))
@@ -129,10 +129,17 @@ public struct L05JourneyFlow: View {
             }
     }
 
-    private func binding(_ index: Int) -> Binding<String> {
+    private func binding(_ index: Int, _ frame: L05Frame) -> Binding<String> {
         Binding(
-            get: { stack[index].state },
-            set: { stack[index].state = $0 }
+            get: {
+                guard stack.indices.contains(index), stack[index].id == frame.id else { return frame.state }
+                return stack[index].state
+            },
+            set: { value in
+                guard stack.indices.contains(index), stack[index].id == frame.id,
+                      stack[index].pageID == frame.pageID else { return }
+                stack[index].state = value
+            }
         )
     }
 

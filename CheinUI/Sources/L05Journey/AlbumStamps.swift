@@ -235,6 +235,7 @@ struct StampCameraPage: View {
     @State private var flash = 0.0
     @State private var sway = false
     @State private var shooting = false
+    @State private var shotTask: Task<Void, Never>?
     @State private var saveTask: Task<Void, Never>?
 
     private var shot: Bool { state == "shot" || state == "saving" || state == "save-error" }
@@ -266,7 +267,10 @@ struct StampCameraPage: View {
             }
             armSave()
         }
-        .onDisappear { saveTask?.cancel() }
+        .onDisappear {
+            shotTask?.cancel()
+            saveTask?.cancel()
+        }
     }
 
     /// §sg night gradient, dimmed 60 % outside the viewfinder (box-shadow 0 0 0 999px rgba(0,0,0,.6)).
@@ -348,7 +352,13 @@ struct StampCameraPage: View {
             if state == "save-error" {
                 saveError
             }
-            CheinGlassClose { l05.back() }
+            CheinGlassClose {
+                if !l05.isRoot {
+                    shotTask?.cancel()
+                    saveTask?.cancel()
+                }
+                l05.back()
+            }
                 .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -401,8 +411,9 @@ struct StampCameraPage: View {
         tx.disablesAnimations = true
         withTransaction(tx) { flash = 0.95 }
         withAnimation(reduce ? nil : CheinMotion.glass.speed(0.55)) { flash = 0 }
-        Task { @MainActor in
+        shotTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 420_000_000)
+            guard !Task.isCancelled, state == "normal" else { return }
             state = "shot"
         }
     }
