@@ -1644,6 +1644,7 @@ struct L13EdgeBack: ViewModifier {
             }
             .onPreferenceChange(L13PanelKey.self) { width = max($0, 1) }
             .simultaneousGesture(gesture)
+            .preference(key: CheinInnerNavigation.self, value: !blocked)
     }
 
     private var gesture: some Gesture {

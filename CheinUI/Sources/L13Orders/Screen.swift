@@ -25,6 +25,7 @@ public struct L13OrdersRoot: View {
                 }
         }
         .tint(CheinColor.textPrimary)
+        .preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty)
         .cheinGround(.content)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .overlay { L13SheetStack() }
