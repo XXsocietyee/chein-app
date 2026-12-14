@@ -83,6 +83,12 @@ struct POIDetailPage: View {
                 .accessibilityLabel(L03Text.share.text(lang))
             }
         }
+        .l03EdgeBack(enabled: !isRoot)
+        .safeAreaInset(edge: .bottom) {
+            if interactive { cta }
+        }
+        .allowsHitTesting(sheet == nil)
+        .accessibilityHidden(sheet != nil)
         .overlay {
             L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.tall }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
@@ -97,10 +103,6 @@ struct POIDetailPage: View {
             if let confirm {
                 L03ConfirmBox(confirm: confirm) { self.confirm = nil }
             }
-        }
-        .l03EdgeBack(enabled: !isRoot)
-        .safeAreaInset(edge: .bottom) {
-            if interactive { cta }
         }
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
         .cheinHaptic(.selection, trigger: starTaps)
