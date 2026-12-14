@@ -832,7 +832,7 @@ struct L14Host: View {
 
     private var page: some View {
         L14PageSwitch(session: session)
-            .transformEnvironment(\.cheinLocalBack) { [localBack] in $0 = localBack }
+            .environment(\.cheinLocalBack, localBack.map { back in { @MainActor @Sendable in back() } })
     }
 }
 
