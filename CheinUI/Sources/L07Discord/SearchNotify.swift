@@ -28,8 +28,8 @@ struct DiscordSearchPage: View {
         let query = session.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return catalog }
         return catalog.filter { hit in
-            let blob = [hit.name.zh, hit.name.en, hit.body.zh, hit.body.en, hit.channel.zh, hit.channel.en, hit.time?.zh ?? "", hit.time?.en ?? ""].joined(separator: " ")
-            return blob.localizedCaseInsensitiveContains(query)
+            let text = hit.letter + hit.name.text(lang) + channelLine(hit).text(lang) + hit.body.text(lang)
+            return text.lowercased().contains(query.lowercased())
         }
     }
 
@@ -41,7 +41,7 @@ struct DiscordSearchPage: View {
             zh: "📌 俱乐部守则：集合不迟到、拍照先征得同意、离队前在频道里说一声。",
             en: "📌 Club rules: arrive on time, ask before taking photos, and say so in the channel before leaving the group."
         )
-        return [
+        let rows = [
             DiscordSearchHit(id: "m1", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: CheinCopy(zh: "12月9日 10:00", en: "Dec 9 10:00"), body: rules),
             DiscordSearchHit(id: "m2", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "公告", en: "Announcements"), time: nil, body: CheinCopy(zh: "本周活动：周五外滩夜行，周日苏州河骑行。报名请看 #活动通知", en: "This week's events: Bund Night Walk on Friday, Suzhou Creek ride on Sunday. Sign up in #event-notices")),
             DiscordSearchHit(id: "m3", name: host, letter: "陈", tint: 2, channel: CheinCopy(zh: "闲聊", en: "Chat"), time: CheinCopy(zh: "今天 18:02", en: "Today 18:02"), body: CheinCopy(zh: "各位今晚的外滩夜行照常，天气不错 🌙", en: "Tonight's Bund Night Walk is on as usual. Nice weather 🌙")),
@@ -50,6 +50,13 @@ struct DiscordSearchPage: View {
             DiscordSearchHit(id: "m6", name: lin, letter: "野", tint: 1, channel: CheinCopy(zh: "集合点", en: "Meeting point"), time: nil, body: CheinCopy(zh: "@探索者 你从哪个口进来？我在 2 号门等", en: "@Explorer Which gate are you coming in from? I'm waiting at Gate 2")),
             DiscordSearchHit(id: "m7", name: mo, letter: "墨", tint: 0, channel: CheinCopy(zh: "照片墙", en: "Photo wall"), time: nil, body: CheinCopy(zh: "这组好出片！", en: "This set is great for photos!"))
         ]
+        // v36 appends the server after subConvs, which already includes its main chat.
+        return rows + rows.filter { chatID($0) == "c1" }.map { hit in
+            DiscordSearchHit(
+                id: "server-" + hit.id, name: hit.name, letter: hit.letter, tint: hit.tint,
+                channel: hit.channel, time: hit.time, body: hit.body
+            )
+        }
     }
 
     var body: some View {
@@ -208,8 +215,8 @@ struct DiscordSearchPage: View {
         return role
     }
 
-    /// Image messages across the server's channels, in channel order (#闲聊, then #照片墙), as the prototype collects them.
-    private static let mediaFills: [String] = ["fe-night.jpg", "shanghai-slice.jpg", "fe-night.jpg"]
+    /// Image messages across the server's channels, in channel order (#闲聊, #照片墙, then the server chat), as the prototype collects them.
+    private static let mediaFills: [String] = ["fe-night.jpg", "shanghai-slice.jpg", "fe-night.jpg", "fe-night.jpg"]
 
     private var media: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
