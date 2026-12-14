@@ -11,7 +11,7 @@ public struct L19GamesRoot: View {
     public var body: some View {
         L19Stage()
             .environmentObject(model)
-            .preference(key: CheinInnerNavigation.self, value: model.canGoBack)
+            .background { Color.clear.preference(key: CheinInnerNavigation.self, value: model.canGoBack) }
             .cheinHaptic(model.haptic, trigger: model.hapticTick)
     }
 }
@@ -32,6 +32,7 @@ struct L19Stage: View {
     private var large: Bool { largeOverride ?? (model.sheet?.prefersLarge == true) }
     @State private var shown = false
     @State private var edge: CGFloat = 0
+    @State private var pageHandlesBack = false
     @State private var settled = true
 
     var body: some View {
@@ -40,7 +41,8 @@ struct L19Stage: View {
                 page
                     .offset(x: edge)
                     .scaleEffect(settled ? 1 : 0.92)
-                    .simultaneousGesture(edgeSwipe(width: geo.size.width))
+                    .onPreferenceChange(CheinInnerNavigation.self) { pageHandlesBack = $0 }
+                    .simultaneousGesture(edgeSwipe(width: geo.size.width), including: pageHandlesBack ? .subviews : .all)
                     .allowsHitTesting(!pageCovered)
                     .accessibilityHidden(pageCovered)
                 if let behind = model.covered.last, model.sheet != nil {
