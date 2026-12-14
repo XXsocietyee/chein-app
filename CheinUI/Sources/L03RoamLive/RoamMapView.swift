@@ -160,39 +160,59 @@ struct RoamMapPage: View {
     }
 
     private var topPills: some View {
-        HStack(alignment: .top, spacing: L03Measure.tight) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                cityPills
+                Spacer(minLength: L03Measure.tight)
+                mapPills
+            }
+            VStack(spacing: L03Measure.tight) {
+                cityPills.frame(maxWidth: .infinity, alignment: .leading)
+                mapPills.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var cityPills: some View {
+        HStack(spacing: L03Measure.tight) {
             Button { chrome.go(CheinLink.to("city-picker")) } label: {
                 pill(L03Text.shanghai.text(lang), symbol: "mappin", trailing: "chevron.down")
             }
             Button { chrome.go(CheinLink.to("roam-passport")) } label: {
                 pill(L03Text.litPct.text(lang) + " \(percent)%")
             }
-            Spacer(minLength: L03Measure.tight)
+        }
+        .buttonStyle(L03L03MapPressStyle())
+    }
+
+    private var mapPills: some View {
+        HStack(spacing: L03Measure.tight) {
             zoomButton
             listButton
         }
-        .buttonStyle(L03L03MapPressStyle())
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil) -> some View {
-        HStack(spacing: L03Measure.tight) {
+        HStack(spacing: CheinRadius.s / 2) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.caption, weight: .semibold))
             }
             Text(title)
                 .font(.chein(.footnote, weight: .semibold))
-                .l03Fit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             if let trailing {
                 Image(systemName: trailing)
                     .font(.chein(.caption, weight: .semibold))
             }
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, L03Measure.tight)
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         .background(.ultraThinMaterial, in: Capsule())
+        .contentShape(Rectangle())
     }
 
     private var sideButtons: some View {
