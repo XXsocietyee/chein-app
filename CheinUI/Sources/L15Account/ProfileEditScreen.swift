@@ -358,6 +358,7 @@ private struct ProfileEditor<Fields: View>: View {
     var form = false
     let onConfirm: () -> Void
     @ViewBuilder let fields: () -> Fields
+    @State private var fieldsHeight: CGFloat?
 
     var body: some View {
         VStack(spacing: CheinSpace.side) {
@@ -375,21 +376,14 @@ private struct ProfileEditor<Fields: View>: View {
                         .padding(.trailing, CheinSpace.side)
                 }
             }
-            if form {
-                scrollableFields
-            } else {
-                ViewThatFits(in: .vertical) {
-                    fieldStack.fixedSize(horizontal: false, vertical: true)
-                    scrollableFields
-                }
+            ScrollView {
+                fieldStack
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fieldsHeight = $0 }
             }
-        }
-    }
-
-    private var scrollableFields: some View {
-        ScrollView { fieldStack }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+            .frame(maxHeight: form ? nil : fieldsHeight)
+        }
     }
 
     private var fieldStack: some View {
