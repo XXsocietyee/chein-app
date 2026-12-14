@@ -251,9 +251,9 @@ enum L17Data {
 
     static let themes: [L17Theme] = [
         theme("st-treasure-hunter", "城市藏宝猎人", "外滩秘宝猎人", "Bund treasure hunter", "沿外滩寻找失落的藏宝图", "Hunt the Bund for a lost treasure map", 1, 150, 3, 6, "map"),
-        theme("st-anomaly-coordinate", "异常事务局：不存在的坐标", "异常坐标", "Coordinates that should not exist", "城市里出现了不该存在的坐标", "Coordinates showed up that the city should not have", 1, 120, 3, 5, "scope"),
-        theme("st-apocalypse-broadcast", "末日广播：最后一座中继站", "最后一座中继站", "The last relay station", "在信号中断前找到最后的中继站", "Find the last relay before the signal dies", 1, 180, 3, 6, "antenna.radiowaves.left.and.right"),
-        theme("st-time-pollution", "时间污染：被删除的今天", "被删除的今天", "The deleted today", "把被删除的一天找回来", "Get the deleted day back", 1, 100, 3, 5, "clock.arrow.circlepath"),
+        theme("st-anomaly-coordinate", "异常事务局：不存在的坐标", "异常事务局：不存在的坐标", "Coordinates that should not exist", "城市里出现了不该存在的坐标", "Coordinates showed up that the city should not have", 1, 120, 3, 5, "scope"),
+        theme("st-apocalypse-broadcast", "末日广播：最后一座中继站", "末日广播：最后一座中继站", "The last relay station", "在信号中断前找到最后的中继站", "Find the last relay before the signal dies", 1, 180, 3, 6, "antenna.radiowaves.left.and.right"),
+        theme("st-time-pollution", "时间污染：被删除的今天", "时间污染：被删除的今天", "The deleted today", "把被删除的一天找回来", "Get the deleted day back", 1, 100, 3, 5, "clock.arrow.circlepath"),
         theme("st-flavor-tour", "风味巡游", "街头寻味猎人", "Street flavor hunter", "一条巷子一口味道", "One lane, one flavor", 2, 240, 4, 4, "fork.knife"),
         theme("st-midlife-day", "不惑之年", "四十岁出逃指南", "A guide to leaving at forty", "把一天过成一部短片", "Live one day like a short film", 2, 180, 4, 4, "film"),
         theme("st-prebuilt-life", "预制人生", "反预制人生实验", "An experiment against the script", "今天偏离标准答案一次", "Miss the standard answer once today", 2, 180, 4, 4, "square.dashed"),
