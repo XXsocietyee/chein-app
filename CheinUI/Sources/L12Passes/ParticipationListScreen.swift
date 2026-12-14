@@ -11,6 +11,7 @@ struct ParticipationListScreen: View {
     @State private var live: String
     @State private var tab = 0
     @State private var sheet: L12Sheet?
+    @State private var emptyActionTaps = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -92,11 +93,36 @@ struct ParticipationListScreen: View {
                 retryTitle: L12Copy.retry.text(lang)
             ) { live = "normal" }
         } else if live == "empty" || records.isEmpty {
-            L12Status(
-                symbol: "flag",
-                title: tab == 0 ? L12Copy.emptyParticipation.text(lang) : L12Copy.emptyFilter.text(lang),
-                actionTitle: L12Copy.seeEvents.text(lang)
-            ) { session.open(CheinLink.to("activity-list")) }
+            VStack(spacing: CheinSpace.side) {
+                Image(systemName: "flag")
+                    .font(.chein(.title2))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
+                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                Text(tab == 0 ? L12Copy.emptyParticipation.text(lang) : L12Copy.emptyFilter.text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    emptyActionTaps += 1
+                    session.open(CheinLink.to("activity-list"))
+                } label: {
+                    Text(L12Copy.seeEvents.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, CheinSpace.side + L12PassMetric.chipGap)
+                        .frame(height: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(L12LibraryPressStyle())
+                .cheinHaptic(.medium, trigger: emptyActionTaps)
+            }
+            .padding(.vertical, CheinSpace.sectionTop)
+            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.12)) }
+            .padding(.horizontal, CheinSpace.side)
         } else if live == "normal" || live == "privacy" {
             VStack(spacing: L12PassMetric.tilePad) {
                 ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
@@ -111,9 +137,7 @@ struct ParticipationListScreen: View {
 
     private func card(_ record: L12Record) -> some View {
         VStack(alignment: .leading, spacing: L12Metric.hair) {
-            Button {
-                session.open(CheinLink.to("participation-detail"), params: ["id": record.id])
-            } label: {
+            Group {
                 HStack(alignment: .top, spacing: L12PassMetric.gap) {
                     thumb(record)
                     VStack(alignment: .leading, spacing: L12Metric.hair) {
@@ -133,12 +157,13 @@ struct ParticipationListScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(L12LibraryPressStyle())
+            .allowsHitTesting(false)
             if record.voucher {
                 HStack(alignment: .center, spacing: L12PassMetric.gap) {
                     Color.clear
                         .frame(width: L12PassMetric.thumb)
                         .accessibilityHidden(true)
+                        .allowsHitTesting(false)
                     Button {
                         session.open(CheinLink.to("ticket-detail"), params: ["id": "k1"])
                     } label: {
@@ -159,7 +184,16 @@ struct ParticipationListScreen: View {
             }
         }
         .padding(L12PassMetric.inset)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background {
+            Button {
+                session.open(CheinLink.to("participation-detail"), params: ["id": record.id])
+            } label: {
+                CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L12LibraryPressStyle())
+            .accessibilityLabel(record.name.text(lang))
+        }
     }
 
     private func thumb(_ record: L12Record) -> some View {
