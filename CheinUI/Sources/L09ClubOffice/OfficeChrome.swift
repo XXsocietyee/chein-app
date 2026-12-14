@@ -73,7 +73,10 @@ struct OfficeHost<Content: View>: View {
                 if route.id == "club-customer-detail", savedRemark?.id != (route.memberId ?? 41) { savedRemark = nil }
                 pushed.append(CheinLink.to(id))
             },
-            back: { beginBack(CheinMotion.push) },
+            back: {
+                if pushed.isEmpty { CheinRoute.exitRoute() }
+                else { beginBack(CheinMotion.push) }
+            },
             share: { shareItem = OfficeShareItem(text: $0) },
             customerRemark: { savedRemark?.id == $0 ? savedRemark?.value : nil },
             saveCustomerRemark: { savedRemark = ($0, $1) }
@@ -104,7 +107,7 @@ struct OfficeHost<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !pushed.isEmpty) }
         .onPreferenceChange(OfficeSheetCoverKey.self) { sheetOpen = $0 }
         .overlay(alignment: .bottom) {
             if let notice {
