@@ -192,24 +192,18 @@ extension View {
     @ViewBuilder
     public func cheinHaptic(_ haptic: CheinHaptic, trigger: some Equatable) -> some View {
         #if os(iOS)
-        switch haptic {
-        case .selection:
-            sensoryFeedback(.selection, trigger: trigger)
-        case .light:
-            sensoryFeedback(.impact(weight: .light), trigger: trigger)
-        case .medium:
-            sensoryFeedback(.impact(weight: .medium), trigger: trigger)
-        case .rigid:
-            sensoryFeedback(.impact(flexibility: .rigid), trigger: trigger)
-        case .heavy:
-            sensoryFeedback(.impact(weight: .heavy), trigger: trigger)
-        case .success:
-            sensoryFeedback(.success, trigger: trigger)
-        case .warning:
-            sensoryFeedback(.warning, trigger: trigger)
-        case .error:
-            sensoryFeedback(.error, trigger: trigger)
+        // Keep view identity stable when the feedback changes during a gesture.
+        let feedback: SensoryFeedback = switch haptic {
+        case .selection: .selection
+        case .light: .impact(weight: .light)
+        case .medium: .impact(weight: .medium)
+        case .rigid: .impact(flexibility: .rigid)
+        case .heavy: .impact(weight: .heavy)
+        case .success: .success
+        case .warning: .warning
+        case .error: .error
         }
+        sensoryFeedback(feedback, trigger: trigger)
         #else
         self
         #endif
