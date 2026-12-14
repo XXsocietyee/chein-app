@@ -1348,6 +1348,7 @@ struct L16Toast: View {
 }
 
 public struct L16Screen: View {
+    @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1416,6 +1417,7 @@ public struct L16Screen: View {
         }
         .onChange(of: bus.popToken) { _, _ in
             guard stack.count > 1 else {
+                if let localBack { localBack(); return }
                 if !CheinRoute.exitRoute() {
                     bus.say(CheinCopy(zh: "已返回", en: "Went back"), lang: lang)
                 }
