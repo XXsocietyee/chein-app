@@ -171,10 +171,10 @@ final class L20Session: ObservableObject {
     var canGoBack: Bool { !stack.isEmpty }
 
     init(pageID: String, state: String) {
-        // Hosts boot every page with "normal"; a page without that state opens on its first registered state
-        // instead of rendering blank.
+        // Direct fe-play links show the dealt board. The hub explicitly requests pack for a new run.
+        let requested = pageID == "fe-play" && state == "normal" ? "dealt" : state
         let states: [String] = L20Play.pages.first { $0.id == pageID }?.states ?? []
-        let resolved: String = states.isEmpty || states.contains(state) ? state : states[0]
+        let resolved = states.isEmpty || states.contains(requested) ? requested : states[0]
         self.pageID = pageID
         self.state = resolved
         self.link = CheinLink.to(pageID)
