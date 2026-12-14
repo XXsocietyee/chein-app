@@ -163,7 +163,7 @@ private struct L05AlbCollage: View {
     private let canvas: CGFloat = 402
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                 Text("\(stamps.count)")
                     .font(.chein(.largeTitle, weight: .light))
@@ -205,11 +205,8 @@ private struct L05AlbCollage: View {
     @ViewBuilder
     private var footer: some View {
         if state == "next-page" {
-            HStack(spacing: CheinRadius.xs) {
-                ProgressView().controlSize(.mini)
-                L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
-            }
-            .frame(maxWidth: .infinity)
+            L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                .frame(maxWidth: .infinity)
         } else if state == "page-failed" {
             L05HitButton(action: retry) {
                 L05Text(copy: CheinCopy(zh: "这一页没读到 · 点此重试", en: "Couldn't read this page · Tap to retry"), style: .caption, color: CheinColor.textTertiary, align: .center)
