@@ -5,6 +5,8 @@ import SwiftUI
 struct PlayHubPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    // The prototype limits the rules paragraph to 30ch at 13pt.
+    @ScaledMetric(relativeTo: .footnote) private var ruleWidth: CGFloat = 225
     @State private var cardTaps = 0
     @State private var shown = false
 
@@ -103,6 +105,7 @@ struct PlayHubPage: View {
             }
             .padding(.horizontal, CheinRadius.s + 2)
             .padding(.vertical, CheinRadius.xs / 2)
+            .frame(minHeight: CheinSpace.hit + CheinSpace.titleToContent)
             .background(CheinColor.surface.opacity(0.7), in: CheinRadius.continuous(CheinRadius.card))
             .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill.opacity(0.5), lineWidth: 0.5) }
         }
@@ -136,8 +139,10 @@ struct PlayHubPage: View {
                     .padding(.horizontal, CheinRadius.s - 2)
                     .padding(.vertical, CheinRadius.xs / 2 + 1)
                     .background(.ultraThinMaterial, in: Capsule())
-                    Spacer(minLength: CheinSpace.sectionTop)
+                    .padding(.trailing, CheinHit.minimum)
+                    Spacer(minLength: 0)
                     Txt(game.title, style: .title1, weight: .heavy)
+                        .padding(.trailing, CheinHit.minimum)
                         .padding(.bottom, CheinRadius.xs / 2)
                     if lang == .zh {
                         // English hides this line (zz-en.js): the title already reads in English.
@@ -149,7 +154,7 @@ struct PlayHubPage: View {
                     }
                     Txt(game.rule, style: .footnote)
                         .opacity(0.82)
-                        .frame(maxWidth: CheinSpace.rowHeight * 4 + CheinSpace.sectionTop, alignment: .leading)
+                        .frame(maxWidth: ruleWidth, alignment: .leading)
                         .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinRadius.xs, y: 1)
                         .padding(.bottom, CheinRadius.s)
                     HStack(spacing: CheinRadius.s - 2) {

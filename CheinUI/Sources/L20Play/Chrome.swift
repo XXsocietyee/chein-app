@@ -824,7 +824,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         VStack(spacing: 0) {
             PlayNav(title: navTitle ?? largeTitle, trailing: trailing, showTitle: largeTitle == nil || collapsed)
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: largeTitle == nil ? CheinSpace.cardGap : 0) {
                     GeometryReader { proxy in
                         Color.clear.preference(
                             key: PlayScrollKey.self,

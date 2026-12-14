@@ -34,7 +34,9 @@ struct FEPlayPage: View {
                     dealIn = !reduce
                     session.setState("dealt")
                 }
-                .padding(.top, CheinSpace.rowHeight)
+                // .fe-packwrap is centered in a 560pt region, 40pt below the cover's top.
+                .frame(maxHeight: 560)
+                .padding(.top, CheinHit.minimum + 40)
             }
             PlayNav(title: nil, trailing: session.state == "pack" ? nil : .tools, glass: true)
             if let chipCount {
@@ -120,6 +122,7 @@ struct FEPlayPage: View {
         }
         .scrollDisabled(session.state == "pack")
         .background(alignment: .top) { FEPlayBlurBackdrop(path: "gameplay/ch-9914611.jpg", pack: session.state == "pack") }
+        .padding(.top, session.state == "pack" ? CheinHit.minimum : 0)
     }
 
     private var cover: some View {
@@ -1860,6 +1863,6 @@ fileprivate struct FEPlayBlurBackdrop: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .ignoresSafeArea(edges: .top)
+        .ignoresSafeArea(edges: pack ? [] : .top)
     }
 }
