@@ -31,7 +31,6 @@ enum L14Sheet: String, Identifiable {
     case point
     case withdrawal
     case stages
-    case withdrawCS
     var id: String { rawValue }
 }
 
@@ -224,6 +223,7 @@ final class L14Session: ObservableObject {
     @Published var pickedPointID: String?
     @Published var pickedWithdrawID = "x1"
     @Published var email = "tanxz@example.com"
+    @Published var showContact = false
     @Published var sheet: L14Sheet?
     /// Sheets a newer one has covered. The covered sheet scales back to 0.92.
     @Published var sheetBehind: [L14Sheet] = []
@@ -788,7 +788,7 @@ final class L14Session: ObservableObject {
         return [
             (L14Copy.stageRequest, true),
             (L14Copy.stageReview, true),
-            (L14Copy.stageBank, past),
+            (L14Copy.stepOffline, past),
             (last, past)
         ]
     }

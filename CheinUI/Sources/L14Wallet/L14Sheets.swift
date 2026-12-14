@@ -105,7 +105,6 @@ struct L14SheetRouter: View {
         case .point: session.t(L14Copy.pointDetail)
         case .withdrawal: session.t(L14Copy.withdrawDetail)
         case .stages: session.t(L14Copy.stageGuide)
-        case .withdrawCS: session.t(L14Copy.contactPlatform)
         }
     }
 
@@ -204,15 +203,6 @@ struct L14SheetRouter: View {
             stageLine(session.t(L14Copy.withdrawing), session.t(L14Copy.stageMovingBody))
             stageLine(session.t(L14Copy.received), session.t(L14Copy.stageDoneBody))
             CheinButton(session.t(L14Copy.gotIt)) { session.closeSheet() }
-        case .withdrawCS:
-            (Text(session.t(L14Copy.confirmInChat) + " ")
-                + Text(session.t(L14Copy.noDirectPay)).bold()
-                + Text(" " + session.t(L14Copy.supportOffline)))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            CheinButton(session.t(L14Copy.openChat)) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
-            CheinButton(session.t(L14Copy.gotIt), kind: .secondary) { session.closeSheet() }
         }
     }
 
@@ -233,8 +223,7 @@ struct L14SheetRouter: View {
             .frame(maxWidth: .infinity)
             L14StageTrack(stages: session.withdrawStages(item.status).map { (session.t($0.0), $0.1) })
             L14Group(inset: false) {
-                L14KV(key: session.t(L14Copy.bankCard), value: session.t(L14Copy.bankValue))
-                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue), rule: true)
+                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
                 L14KV(key: session.t(L14Copy.appliedAt), value: item.time, rule: true)
                 L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
                     session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
@@ -244,7 +233,7 @@ struct L14SheetRouter: View {
                 L14FootNote(text: session.t(L14Copy.failReason))
             }
             if item.status == 2 {
-                CheinButton(session.t(L14Copy.withdrawAgain)) { session.go("withdraw-apply") }
+                CheinButton(session.t(L14Copy.withdrawAgain)) { session.showContact = true }
             }
             CheinButton(session.t(L14Copy.questionWithdraw), kind: .secondary) { session.present(.support) }
         }
@@ -637,6 +626,7 @@ struct L14Host: View {
                 .accessibilityAddTraits(.updatesFrequently)
             }
         }
+        .cheinWithdrawalContact(isPresented: $session.showContact)
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
             let next = y < CheinSpace.hit && y != 0
