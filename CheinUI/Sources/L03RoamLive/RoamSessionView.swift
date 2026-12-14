@@ -215,6 +215,7 @@ struct RoamSessionPage: View {
                 }
                 .buttonStyle(L03PressStyle())
                 .accessibilityLabel((live.challengeAccepted || shown == "challenge" ? L03Text.challengeOn : L03Text.challenge).text(lang))
+                .disabled(shown == "approx")
                 Button { mode = "event" } label: {
                     Text(L03Text.festival.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -225,6 +226,7 @@ struct RoamSessionPage: View {
                         .background(.ultraThinMaterial, in: Capsule())
                 }
                 .buttonStyle(L03PressStyle())
+                .disabled(shown == "approx")
                 Button { openSheet(.list) } label: {
                     Label(L03Text.list.text(lang), systemImage: "line.3.horizontal.decrease")
                         .font(.chein(.footnote, weight: .semibold))
@@ -488,31 +490,32 @@ struct RoamSessionPage: View {
     }
 
     private var dock: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
-            if let waiting = live.waiting {
+        let paused = live.paused || shown == "approx"
+        return VStack(alignment: .leading, spacing: CheinRadius.s) {
+            if shown != "approx", let waiting = live.waiting {
                 arrive(waiting)
             }
             HStack(spacing: CheinSpace.cardGap) {
                 VStack(alignment: .leading, spacing: L03Measure.tight) {
                     HStack(spacing: L03Measure.tight) {
                         Circle()
-                            .fill(live.paused ? CheinColor.textTertiary : CheinColor.sealInk)
+                            .fill(paused ? CheinColor.textTertiary : CheinColor.sealInk)
                             .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                            .opacity(live.paused || reduceMotion ? 1 : (livePulse ? 1 : 0.35))
+                            .opacity(paused || reduceMotion ? 1 : (livePulse ? 1 : 0.35))
                             .onAppear {
                                 guard !reduceMotion else { return }
                                 withAnimation(CheinMotion.glass.repeatForever(autoreverses: true)) {
                                     livePulse = true
                                 }
                             }
-                        Text(live.paused ? L03Text.paused.text(lang) : L03Text.liveChip.text(lang))
+                        Text(paused ? L03Text.paused.text(lang) : L03Text.liveChip.text(lang))
                             .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(live.paused ? CheinColor.textSecondary : CheinColor.destructive)
+                            .foregroundStyle(paused ? CheinColor.textSecondary : CheinColor.destructive)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, CheinRadius.s)
                     .padding(.vertical, 6)
-                    .background(live.paused ? CheinColor.secondaryFill : CheinColor.destructive.opacity(0.2), in: Capsule())
+                    .background(paused ? CheinColor.secondaryFill : CheinColor.destructive.opacity(0.2), in: Capsule())
                     Text(nextLine)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
@@ -520,10 +523,11 @@ struct RoamSessionPage: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 L03RoundButton(symbol: "xmark", label: L03Text.end.text(lang), danger: true) { askEnd(L03Text.endSaved) }
-                L03RoundButton(symbol: live.paused ? "play" : "pause.fill", label: live.paused ? L03Text.play.text(lang) : L03Text.pause.text(lang), primary: true, prominent: true) {
+                L03RoundButton(symbol: paused ? "play" : "pause.fill", label: paused ? L03Text.play.text(lang) : L03Text.pause.text(lang), primary: true, prominent: true) {
                     live.paused.toggle()
                     chrome.say(live.paused ? L03Text.pausedRec : L03Text.resume, lang)
                 }
+                .disabled(shown == "approx")
             }
         }
         .padding(14)
@@ -1444,6 +1448,7 @@ struct RoamSessionPage: View {
     }
 
     private func syncHold(_ value: String) {
+        live.approximate = value == "approx"
         live.held = Self.holds.contains(value)
         live.challengeLive = value == "challenge" || live.challengeAccepted
     }
@@ -1480,7 +1485,7 @@ struct RoamSessionPage: View {
     }
 
     private func checkIn(_ id: String) {
-        live.checkIn(id)
+        guard live.checkIn(id) else { return }
         stamp = id
         stampTaps += 1
         Task {
@@ -1495,6 +1500,10 @@ struct RoamSessionPage: View {
 
     /// The hold closed: play 落印, then the check-in lands (stamp, toast, reward chooser).
     private func beginSeal(_ id: String) {
+        guard !live.approximate else {
+            chrome.say(L03Text.approxMsg, lang)
+            return
+        }
         guard seal == nil else { return }
         closeAllSheets()
         sealing = id

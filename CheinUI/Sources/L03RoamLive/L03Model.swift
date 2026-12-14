@@ -500,7 +500,7 @@ enum L03Text {
     static let settingsMsg = CheinCopy(zh: "设置 › 城瘾 › 位置 › 始终", en: "Settings › Chein › Location › Always")
     static let goSettings = CheinCopy(zh: "去设置", en: "Go to settings")
     static let approxTitle = CheinCopy(zh: "精确位置已关闭", en: "Precise location is off")
-    static let approxMsg = CheinCopy(zh: "大概位置误差约 1 公里，街区不会被点亮，打卡也无法确认。", en: "Location is off by about 1 km. Blocks won't light up and check-ins can't be confirmed.")
+    static let approxMsg = CheinCopy(zh: "漫游进度已保留。打开精确位置后可继续点亮街区和打卡。", en: "Your progress is saved. Turn on Precise Location to keep lighting up blocks and checking in.")
     static let preciseTitle = CheinCopy(zh: "允许使用精确位置？", en: "Allow precise location?")
     static let precise = CheinCopy(zh: "打开精确位置", en: "Turn On Precise Location")
     static let challenge = CheinCopy(zh: "限时挑战", en: "Timed challenge")
@@ -767,6 +767,7 @@ final class L03Live: ObservableObject {
     @Published var speed = 1
     @Published var finished = false
     @Published var waiting: String?
+    @Published var approximate = false
     @Published var held = false
     @Published var visible = true
     @Published var greeted: Set<String> = []
@@ -787,6 +788,7 @@ final class L03Live: ObservableObject {
 
     /// Advances the fixture walk. Returns district ids newly lit, or "done".
     func tick(dt: Double) -> [String] {
+        guard !approximate else { return [] }
         if challengeLive {
             challengeAcc += dt
             while challengeAcc >= 1, challengeLeft > 0 {
@@ -813,9 +815,11 @@ final class L03Live: ObservableObject {
         return newly
     }
 
-    func checkIn(_ id: String) {
+    func checkIn(_ id: String) -> Bool {
+        guard !approximate else { return false }
         done.insert(id)
         waiting = nil
         lastFind = id
+        return true
     }
 }
