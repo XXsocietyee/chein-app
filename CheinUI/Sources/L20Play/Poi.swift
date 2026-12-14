@@ -7,7 +7,7 @@ import SwiftUI
 struct PoiChallengePage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
-    @State private var retrying = false
+    @State private var retryTask: Task<Void, Never>?
     @State private var retried = 0
 
     @ViewBuilder var body: some View {
@@ -72,11 +72,14 @@ struct PoiChallengePage: View {
                 .frame(maxWidth: .infinity)
             Txt(detail, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
-            FidABusyButton(title: "重试", busy: retrying) {
-                retrying = true
-                Task {
+            FidABusyButton(title: "重试", busy: retryTask != nil) {
+                guard retryTask == nil else { return }
+                let failedState = session.state
+                retryTask = Task { @MainActor in
                     try? await Task.sleep(nanoseconds: 900_000_000)
-                    retrying = false
+                    guard !Task.isCancelled else { return }
+                    retryTask = nil
+                    guard session.pageID == "poi-challenge", session.state == failedState else { return }
                     retried += 1
                     session.setState("photo")
                 }
@@ -87,11 +90,20 @@ struct PoiChallengePage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, PlayMeasure.tile - CheinSpace.cardGap)
         .cheinHaptic(.success, trigger: retried)
+        .onDisappear { cancelRetry() }
+    }
+
+    private func cancelRetry() {
+        retryTask?.cancel()
+        retryTask = nil
     }
 
     /// `返回地图`: a plain secondary-ink text button, full width, 44 pt.
     private var mapBack: some View {
-        Tap(action: { session.back() }, haptic: .light) {
+        Tap(action: {
+            cancelRetry()
+            session.back()
+        }, haptic: .light) {
             Txt("返回地图", role: .secondary, align: .center)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
