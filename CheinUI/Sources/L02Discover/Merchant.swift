@@ -98,7 +98,8 @@ struct L02MerchantIntro: View {
             intro
         } else {
             ScrollView {
-                content
+                // Keep the wizard and status branches out of the surrounding scroll view’s generic type.
+                AnyView(content)
                     .padding(.bottom, CheinSpace.side)
                     .background(alignment: .top) {
                         GeometryReader { proxy in
