@@ -2,7 +2,19 @@ import CheinAssets
 import CheinDesign
 import SwiftUI
 
+// proto/proto.js projects the release velocity 200 ms forward in points.
+enum L01SheetRelease {
+    case dismiss, expand, restore
+
+    static func action(_ offset: CGFloat, velocity: CGFloat, height: CGFloat) -> Self {
+        let projected = offset + velocity * 0.2
+        if projected > height * 0.45 { return .dismiss }
+        return projected < -40 ? .expand : .restore
+    }
+}
+
 struct L01ShellBody: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @State private var dragY: CGFloat = 0
@@ -60,6 +72,12 @@ struct L01ShellBody: View {
         .animation(CheinMotion.sheet, value: session.undo?.id)
         .animation(CheinMotion.push, value: session.currentID)
         .animation(CheinMotion.push, value: session.cardOrigin)
+        .transaction { transaction in
+            if reduceMotion {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
         .onChange(of: session.sheet?.id) { old, new in
             if new == nil {
                 session.coveredSheets.removeAll()
@@ -73,14 +91,22 @@ struct L01ShellBody: View {
                 dragY = 0
                 sheetShown = false
                 DispatchQueue.main.async {
+                    guard session.sheet?.id == new, !session.sheetDismissing else { return }
                     withAnimation(CheinMotion.sheet) { sheetShown = true }
                 }
             }
         }
         .onChange(of: session.sheetDismissing) { _, on in
             guard on else { return }
+            if reduceMotion {
+                dragY = 0
+                session.finishSheetDismiss()
+                return
+            }
+            let closing = session.sheet
             withAnimation(CheinMotion.sheet) { dragY = max(sheetHeight, 1) }
             DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
+                guard session.sheetDismissing, session.sheet == closing else { return }
                 dragY = 0
                 session.finishSheetDismiss()
             }
@@ -574,7 +600,8 @@ struct L01ShellBody: View {
             if session.sheet != nil {
                 GeometryReader { geo in
                     let height = max(geo.size.height, 1)
-                    let progress = sheetShown ? max(0, 1 - max(0, dragY) / height) : 0
+                    let activeHeight = session.sheet.map { sheetIsTall($0) ? height : height * 0.72 } ?? height
+                    let progress = sheetShown ? max(0, 1 - max(0, dragY) / activeHeight) : 0
                     let layers = session.coveredSheets + (session.sheet.map { [$0] } ?? [])
                     ZStack(alignment: .bottom) {
                         CheinColor.ground.opacity(0.72 * progress)
@@ -590,8 +617,8 @@ struct L01ShellBody: View {
                                 .animation(CheinMotion.sheet, value: top)
                         }
                     }
-                    .onAppear { sheetHeight = height }
-                    .onChange(of: height) { _, next in sheetHeight = next }
+                    .onAppear { sheetHeight = activeHeight }
+                    .onChange(of: activeHeight) { _, next in sheetHeight = next }
                 }
             }
         }
@@ -612,7 +639,7 @@ struct L01ShellBody: View {
                 .frame(width: CheinSpace.cta, height: CheinRadius.xs)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
-                .gesture(sheetDrag(limit: height))
+                .gesture(sheetDrag(limit: sheetHeight))
             sheetBody(sheet)
         }
         .frame(maxWidth: .infinity, maxHeight: sheetIsTall(sheet) ? height : height * 0.72, alignment: .bottom)
@@ -626,12 +653,16 @@ struct L01ShellBody: View {
                 let raw = value.translation.height
                 dragY = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
             }
-            .onEnded { _ in
-                if dragY > limit * 0.5 {
+            .onEnded { value in
+                guard !session.sheetDismissing else { return }
+                let action = L01SheetRelease.action(dragY, velocity: value.velocity.height, height: limit)
+                if action == .dismiss {
                     session.dismissSheet()
                 } else {
-                    if dragY < -CheinSpace.side { session.sheetFull = true }
-                    withAnimation(CheinMotion.sheet) { dragY = 0 }
+                    withAnimation(CheinMotion.sheet) {
+                        if action == .expand { session.sheetFull = true }
+                        dragY = 0
+                    }
                 }
             }
     }
