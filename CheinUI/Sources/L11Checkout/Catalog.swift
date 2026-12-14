@@ -49,6 +49,7 @@ public struct L11CheckoutRoot: View {
                     L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
                 }
         }
+        .onDisappear { store.stopPaymentPreview() }
         .animation(CheinMotion.push, value: store.path.count)
         .overlay {
             L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 }), covered: store.dialog != nil, onLift: { store.pulse(.light) }) { item in
