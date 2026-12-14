@@ -239,7 +239,7 @@ struct ProfileEditScreen: View {
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, CheinSpace.side)
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.s))
+                            .background(CheinColor.primaryFill.opacity(AccountMetrics.ruleAlpha), in: CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(AccountPressStyle())
                     .padding(.horizontal, CheinSpace.side)
