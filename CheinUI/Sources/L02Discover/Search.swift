@@ -937,6 +937,7 @@ struct L02SearchResults: View {
 
     /// `P.nav.setState('loading')` + 900 ms → `empty` for zzz / xyz / 无…, otherwise `normal`.
     private func runSearch() {
+        query = session.keyword
         invalidateSearch()
         let token = searchToken
         withAnimation(CheinMotion.push) {
