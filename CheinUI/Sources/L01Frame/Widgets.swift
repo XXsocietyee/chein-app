@@ -2090,6 +2090,7 @@ struct WidgetEditSheet: View {
                     L01Text(spec.family).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
                 }
             }
+            .padding(.trailing, CheinHit.minimum)
             .padding(.bottom, CheinSpace.side)
             ForEach(spec.rows.indices, id: \.self) { row in
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {

@@ -203,13 +203,22 @@ struct L01DeckHost: View {
                     .gesture(dragGesture(travel, enabled: top))
                     .accessibilityHidden(true)
             }
-            ScrollView {
-                card.body
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.side)
-            }
-            .overlay(alignment: .topLeading) {
-                if !card.pop {
+            if card.pop {
+                ViewThatFits(in: .vertical) {
+                    card.body.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { card.body }
+                }
+                .padding(CheinSpace.side)
+                .overlay(alignment: .topTrailing) {
+                    CheinGlassClose { close() }.padding(CheinRadius.s)
+                }
+            } else {
+                ScrollView {
+                    card.body
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinSpace.side)
+                }
+                .overlay(alignment: .topLeading) {
                     CheinGlassClose { close() }
                         .padding(.leading, CheinRadius.s)
                 }
