@@ -26,6 +26,7 @@ struct L19Stage: View {
 
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    @State private var samples: [(time: Date, y: CGFloat)] = []
     @State private var largeOverride: Bool?
     private var large: Bool { largeOverride ?? (model.sheet?.prefersLarge == true) }
     @State private var shown = false
@@ -86,7 +87,6 @@ struct L19Stage: View {
                 }
             }
             .animation(dragging || reduceMotion ? nil : (model.sheet?.pops == true ? CheinMotion.pop : CheinMotion.sheet), value: model.sheet?.id)
-            .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: drag)
             .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: shown)
             .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.covered.count)
             .animation(reduceMotion ? nil : CheinMotion.pop, value: model.dialog?.id)
@@ -103,6 +103,8 @@ struct L19Stage: View {
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.outcomeTick)
         .onChange(of: model.sheet?.id) { _, id in
             drag = 0
+            dragging = false
+            samples.removeAll()
             largeOverride = nil
             if id == nil {
                 shown = false
@@ -207,17 +209,26 @@ struct L19Stage: View {
                 dragging = true
                 let dy = value.translation.height
                 drag = dy < 0 ? -pow(-dy, 0.7) : dy
+                samples.append((value.time, drag))
+                if samples.count > 6 { samples.removeFirst() }
             }
-            .onEnded { value in
+            .onEnded { _ in
                 dragging = false
-                // proto.js sheetDrag uses a 200 ms velocity projection.
-                let projected = drag + value.velocity.height * 0.2
-                if projected > height * 0.45 {
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = height }
-                    model.sheet = nil
-                    var reset = Transaction()
-                    reset.disablesAnimations = true
-                    withTransaction(reset) { drag = 0 }
+                // proto.js sheetDrag projects the resisted displacement, not the finger velocity.
+                var projected = drag
+                if let start = samples.first, let end = samples.last {
+                    let duration = max(0.001, end.time.timeIntervalSince(start.time))
+                    projected += (end.y - start.y) / duration * 0.2
+                }
+                samples.removeAll(keepingCapacity: true)
+                if projected > height * 0.45, let sheet = model.sheet {
+                    model.pulse(.light)
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                        drag = height + 40
+                    } completion: {
+                        guard model.sheet == sheet, drag == height + 40 else { return }
+                        model.sheet = nil
+                    }
                 } else {
                     if projected < -40 && !large { toggleHeight() }
                     withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
