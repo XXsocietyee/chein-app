@@ -158,13 +158,13 @@ struct L17TemplateShelf: View {
     private var glow: some View {
         let showing = session.shelfTab == 0 && session.pageState == "normal" && !featuredTopics.isEmpty
         let tint = showing ? L17TplTint.of(featuredTopics[featIndex]) : Color.clear
-        return ZStack {
-            ForEach(Array(L17TplTint.palette.enumerated()), id: \.offset) { _, color in
-                RadialGradient(colors: [color.opacity(0.32), .clear], center: .top, startRadius: 0, endRadius: L17Metric.poster * 0.7)
-                    .opacity(showing && color == tint ? 1 : 0)
-            }
+        // .topic-template-sh-glow fades at 70% of the 120% × 70% ellipse.
+        return GeometryReader { proxy in
+            let radius = CGFloat(420 * 0.7 * 0.7)
+            RadialGradient(colors: [tint, .clear], center: .top, startRadius: 0, endRadius: radius)
+                .scaleEffect(x: proxy.size.width * 0.84 / radius, y: 1, anchor: .top)
         }
-        .frame(height: L17Metric.poster * 0.75)
+        .frame(height: 420)
         .frame(maxWidth: .infinity)
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)

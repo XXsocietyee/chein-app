@@ -327,12 +327,15 @@ extension View {
     }
 }
 
-/// Shelf / theme tints. The prototype glows each theme in its own hue; the app keeps to the token palette.
+/// template.js THEMES and FEATURED_TOPICS. CSS HSL(35%, 34%) converted to SwiftUI HSB.
 enum L17TplTint {
-    static let palette: [Color] = [CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.sealInk, CheinColor.destructive]
+    static let hues: [String: Double] = [
+        "st-anomaly-coordinate": 216, "st-flavor-tour": 31, "st-apocalypse-broadcast": 264,
+        "st-old-movie": 211, "st-time-pollution": 36, "st-treasure-hunter": 19, "st-heat-escape": 209
+    ]
 
     static func of(_ theme: L17Theme) -> Color {
-        let index = L17Data.themes.firstIndex(where: { $0.id == theme.id }) ?? 0
-        return palette[index % palette.count]
+        guard let hue = hues[theme.id] else { return .clear }
+        return Color(hue: hue / 360, saturation: 0.238 / 0.459, brightness: 0.459, opacity: 0.85)
     }
 }
