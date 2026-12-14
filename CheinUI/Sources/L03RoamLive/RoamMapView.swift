@@ -173,8 +173,10 @@ struct RoamMapPage: View {
     private var topPills: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) {
+                // Leave the northern map pin a full touch target between the two groups.
                 cityPills
-                Spacer(minLength: L03Measure.tight)
+                    .frame(maxWidth: dynamicTypeSize <= .large ? 146 : nil, alignment: .leading)
+                Spacer(minLength: CheinHit.minimum)
                 mapPills
             }
             VStack(spacing: L03Measure.tight) {

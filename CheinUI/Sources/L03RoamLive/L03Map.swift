@@ -294,7 +294,27 @@ struct L03Map: View {
     private func pinFace(_ poi: L03POI, scale: CGFloat) -> some View {
         let s: CGFloat = min(max(scale, 0.7), 1.6)
         let isDone = done.contains(poi.id)
-        return VStack(spacing: 0) {
+        // SVG anchors the marker centre, independent of the label's line count.
+        return ZStack {
+            Circle()
+                .fill(CheinColor.primaryFill.opacity(0.12))
+                .frame(width: 34 * s, height: 34 * s)
+            Circle()
+                .fill(isDone ? L03MapInk.pinDone : L03Paint.color(poi.tone))
+                .frame(width: 22 * s, height: 22 * s)
+                .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 2.5 * s))
+            if isDone {
+                Image(systemName: "checkmark")
+                    .font(.chein(.caption, weight: .heavy))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .scaleEffect(s * 0.85)
+            } else {
+                Circle()
+                    .fill(CheinColor.primaryFill)
+                    .frame(width: 6.8 * s, height: 6.8 * s)
+            }
+        }
+        .overlay(alignment: .top) {
             if pinLabels {
                 Text(poi.name.text(lang))
                     .font(.chein(.caption, weight: .semibold))
@@ -303,26 +323,9 @@ struct L03Map: View {
                     .l03Fit()
                     .shadow(color: CheinColor.primaryText, radius: 0, x: 0, y: 1)
                     .shadow(color: CheinColor.primaryText, radius: 1.5)
-                    .frame(maxWidth: CheinSpace.rowHeight * 2)
-            }
-            ZStack {
-                Circle()
-                    .fill(CheinColor.primaryFill.opacity(0.12))
-                    .frame(width: 34 * s, height: 34 * s)
-                Circle()
-                    .fill(isDone ? L03MapInk.pinDone : L03Paint.color(poi.tone))
-                    .frame(width: 22 * s, height: 22 * s)
-                    .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 2.5 * s))
-                if isDone {
-                    Image(systemName: "checkmark")
-                        .font(.chein(.caption, weight: .heavy))
-                        .foregroundStyle(CheinColor.primaryText)
-                        .scaleEffect(s * 0.85)
-                } else {
-                    Circle()
-                        .fill(CheinColor.primaryFill)
-                        .frame(width: 6.8 * s, height: 6.8 * s)
-                }
+                    .frame(maxWidth: CheinSpace.rowHeight * 2.5)
+                    .fixedSize()
+                    .alignmentGuide(.top) { $0[.bottom] }
             }
         }
     }
