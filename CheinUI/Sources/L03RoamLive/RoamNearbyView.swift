@@ -436,7 +436,7 @@ struct RoamNearbyPage: View {
 
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            L03SheetHeader(title: title) { sheet = nil }
+            L03SheetHeader(title: title, showsDone: true) { sheet = nil }
                 .l03HeaderDrag()
             VStack(spacing: 0) {
                 ForEach(Array(options.enumerated()), id: \.offset) { index, option in
@@ -445,13 +445,14 @@ struct RoamNearbyPage: View {
                     } label: {
                         HStack {
                             Text(option.text(lang))
-                                .font(.chein(.body))
+                                .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .l03Fit()
                             Spacer(minLength: L03Measure.tight)
                             if selected == index {
                                 Image(systemName: "checkmark")
-                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .foregroundStyle(CheinColor.accent)
+                                    .accessibilityHidden(true)
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
@@ -459,6 +460,7 @@ struct RoamNearbyPage: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L03L03MapPressStyle())
+                    .accessibilityAddTraits(selected == index ? .isSelected : [])
                 }
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))

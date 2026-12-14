@@ -929,20 +929,43 @@ struct L03UndoBar: View {
 
 struct L03SheetHeader: View {
     let title: String
+    // Only pickers whose primary action is data-close share the close handler.
+    var showsDone = false
     let close: () -> Void
+    @Environment(\.cheinLang) private var lang
     @Environment(\.l03SheetDrag) private var drag
 
     var body: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .contentShape(Rectangle())
-                .gesture(finger)
+        HStack(spacing: L03Measure.tight) {
             CheinGlassClose(action: close)
                 .modifier(L03GlassIn())
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .accessibilityAddTraits(.isHeader)
+                .gesture(finger)
+            if showsDone {
+                Button(action: close) {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(CheinColor.accent, in: Circle())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L03PressStyle())
+                .accessibilityLabel(Text(L03Text.done.text(lang)))
+                .modifier(L03GlassIn())
+            } else {
+                Color.clear
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
