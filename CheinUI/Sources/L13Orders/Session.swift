@@ -209,7 +209,10 @@ final class L13Session: ObservableObject {
     var tickets: [L13Ticket] {
         L13Fixtures.tickets.map { ticket in
             let status = orders.first { $0.id == ticket.orderID }?.status
-            guard status == .refunding || status == .refunded || status == nil else { return ticket }
+            switch status {
+            case .refunding, .refunded, .pendingPayment, .cancelled, nil: break
+            default: return ticket
+            }
             var blocked = ticket
             blocked.locked = true
             blocked.tag = status?.text ?? L13Copy.focusMissing

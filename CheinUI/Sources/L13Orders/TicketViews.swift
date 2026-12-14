@@ -840,7 +840,7 @@ struct L13TicketWalletView: View {
         if current.locked {
             if current.tag?.zh == L13Copy.refunding.zh {
                 session.toast(L13Copy.refundLocked, haptic: .warning)
-            } else if let tag = current.tag, tag.zh == L13Copy.refunded.zh || tag.zh == L13Copy.focusMissing.zh {
+            } else if let tag = current.tag, [L13Copy.refunded, L13Copy.focusMissing, L13Copy.cancelled, L13Copy.awaitingPayment].contains(tag) {
                 session.toast(tag, haptic: .warning)
             } else {
                 session.toast(L13Copy.lockedLater(current.tag?.text(lang) ?? ""), haptic: .warning)
