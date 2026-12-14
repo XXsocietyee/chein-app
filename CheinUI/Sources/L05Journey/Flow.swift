@@ -53,6 +53,7 @@ public struct L05JourneyFlow: View {
                         .transition(.move(edge: .trailing))
                 }
             }
+            .preference(key: CheinInnerNavigation.self, value: stack.count > 1)
             .simultaneousGesture(backSwipe(width: width))
         }
         .l05Toast($toast)
