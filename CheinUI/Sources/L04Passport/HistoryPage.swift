@@ -153,7 +153,7 @@ struct HistoryPage: View {
     private var map: some View {
         L04Hit(haptic: .light) { session.open(CheinLink.to("roam-map")) } label: {
             ZStack(alignment: .bottomLeading) {
-                L04FogMap(scene: .overview)
+                L04FogMap(scene: .overview, historyOverview: true)
                 L04Legend()
                     .padding(CheinRadius.xs + CheinRadius.xs / 4)
             }

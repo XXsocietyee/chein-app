@@ -832,6 +832,7 @@ struct L04FogMap: View {
     var litCount: Int = 8
     var showsRoute: Bool = false
     var scene: L04MapScene? = nil
+    var historyOverview = false
     var walked: CGFloat = 1
     var onPin: ((String) -> Void)? = nil
     @Environment(\.cheinLang) private var lang
@@ -888,6 +889,11 @@ struct L04FogMap: View {
                     }
                     for (offset, key) in keys.enumerated() {
                         let full = L04City.route(key)
+                        if historyOverview {
+                            let color = CheinColor.warning.opacity(offset == 0 ? 0.8 : 0.6)
+                            stroke(&context, full, box: box, size: canvasSize, meet: meet, color: color, width: CheinRadius.xs / 2)
+                            continue
+                        }
                         stroke(&context, full, box: box, size: canvasSize, meet: meet, color: CheinColor.textPrimary.opacity(0.35), width: CheinRadius.xs / 2)
                         let fraction: CGFloat = keys.count == 1 ? walked : 1
                         let tone = offset == 0 ? CheinColor.warning : CheinColor.warning.opacity(0.6)
