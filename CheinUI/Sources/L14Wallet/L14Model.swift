@@ -352,6 +352,7 @@ final class L14Session: ObservableObject {
 
     func setState(_ state: String) {
         guard !routes.isEmpty else { return }
+        if invoiceWriteLocked && (state == "failed" || state == "max") { return }
         if state == "signed-out" { newTitleDraft = nil }
         var copy = routes
         copy[copy.count - 1].state = state
@@ -494,8 +495,14 @@ final class L14Session: ObservableObject {
         return countLine + "\n" + t(L14Copy.successDetail)
     }
 
+    var invoiceWriteLocked: Bool {
+        (route.pageID == "invoice-apply" || route.pageID == "invoice-title-edit") &&
+            (route.state == "submitting" || route.state == "unknown")
+    }
+
     func applyBlock() -> CheinCopy? {
         switch route.state {
+        case "submitting": return L14Copy.processing
         case "max": return L14Copy.maxMerge
         case "failed": return L14Copy.orderChanged
         case "unknown": return L14Copy.applyUnconfirmed
@@ -509,6 +516,7 @@ final class L14Session: ObservableObject {
     }
 
     func toggleOrder(_ id: String, group: String, blocked: Bool) {
+        guard !invoiceWriteLocked else { return }
         if blocked {
             say(L14Copy.issuerLater, .warning)
             return
@@ -524,6 +532,7 @@ final class L14Session: ObservableObject {
     }
 
     func toggleGroup(_ group: L14ApplyGroup) {
+        guard !invoiceWriteLocked else { return }
         if let issuerID, issuerID != group.id, !selectedOrders.isEmpty {
             say(L14Copy.separateIssuer, .warning)
             return
@@ -540,6 +549,7 @@ final class L14Session: ObservableObject {
     }
 
     func chooseTitle(_ id: String) {
+        guard !invoiceWriteLocked else { return }
         selectedTitleID = id
         closeSheet()
         if route.state == "no-title" { setState("normal") }
@@ -549,7 +559,7 @@ final class L14Session: ObservableObject {
     func resetApplySelection() {
         selectedOrders = []
         issuerID = nil
-        setState("normal")
+        if !invoiceWriteLocked { setState("normal") }
         chime(.selection)
     }
 
@@ -558,12 +568,15 @@ final class L14Session: ObservableObject {
             say(reason, .warning)
             return
         }
+        guard route.pageID == "invoice-apply", route.state == "normal" else { return }
+        let submittedRoute = route.token
         submitNonce += 1
         let nonce = submitNonce
         setState("submitting")
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_200_000_000)
-            guard self.submitNonce == nonce, self.route.pageID == "invoice-apply", self.route.state == "submitting" else { return }
+            guard self.submitNonce == nonce, self.route.token == submittedRoute,
+                  self.route.pageID == "invoice-apply", self.route.state == "submitting" else { return }
             self.setState("success")
             self.chime(.success)
         }
@@ -618,18 +631,21 @@ final class L14Session: ObservableObject {
     }
 
     func beginTitleSave(name: String, tax: String, company: Bool, isDefault: Bool, missing: CheinCopy?) {
+        guard route.pageID == "invoice-title-edit", !invoiceWriteLocked else { return }
         if let missing {
             say(missing, .warning)
             return
         }
         submitNonce += 1
         let nonce = submitNonce
+        let submittedRoute = route.token
         let editing = editingTitle
         let titleID = route.titleID
         setState("submitting")
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
-            guard self.submitNonce == nonce, self.route.state == "submitting" else { return }
+            guard self.submitNonce == nonce, self.route.token == submittedRoute,
+                  self.route.pageID == "invoice-title-edit", self.route.state == "submitting" else { return }
             self.commitTitle(name: name, tax: tax, company: company, isDefault: isDefault, editing: editing, titleID: titleID)
         }
     }
@@ -695,7 +711,9 @@ final class L14Session: ObservableObject {
     }
 
     func confirmApply() {
+        guard route.pageID == "invoice-apply", route.state == "unknown" else { return }
         afterBusy("apply-query") {
+            guard self.route.state == "unknown" else { return }
             self.setState("success")
             self.chime(.success)
         }
@@ -710,7 +728,9 @@ final class L14Session: ObservableObject {
     }
 
     func confirmEdit() {
+        guard route.pageID == "invoice-title-edit", route.state == "unknown" else { return }
         afterBusy("edit-query") {
+            guard self.route.state == "unknown" else { return }
             self.newTitleDraft = nil
             self.say(L14Copy.saveConfirmed, .success)
             if self.routes.count > 1 { self.back() } else { self.setState("normal") }

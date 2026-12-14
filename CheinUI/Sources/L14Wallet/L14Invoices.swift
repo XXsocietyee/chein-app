@@ -268,11 +268,13 @@ struct L14InvoiceApply: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L14Press())
+                    .disabled(session.invoiceWriteLocked)
                 }
             } else {
                 L14Banner(title: session.t(L14Copy.noTitles), actionTitle: session.t(L14Copy.addTitleShort)) {
                     session.go(CheinLink.to("invoice-title-edit"))
                 }
+                .disabled(session.invoiceWriteLocked)
                 .padding(.top, CheinRadius.xs)
             }
 
@@ -282,6 +284,7 @@ struct L14InvoiceApply: View {
             } else {
                 ForEach(L14Fixture.applyGroups) { group in
                     groupBlock(group)
+                        .disabled(session.invoiceWriteLocked)
                 }
                 L14SectionTitle(text: session.t(L14Copy.invoiceAmount))
                 L14Group {
@@ -300,6 +303,7 @@ struct L14InvoiceApply: View {
                 L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
                 L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
             }
+            .disabled(session.invoiceWriteLocked)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
@@ -673,6 +677,7 @@ struct L14InvoiceTitleEdit: View {
                             }
                         )
                         L14DevButton(title: session.t(L14Copy.simSaveFailed)) { session.setState("failed") }
+                            .disabled(session.invoiceWriteLocked)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -703,7 +708,7 @@ struct L14InvoiceTitleEdit: View {
         return charsOK && (value.count == 15 || value.count == 18 || value.count == 20)
     }
 
-    private var locked: Bool { session.route.state == "submitting" || session.route.state == "unknown" }
+    private var locked: Bool { session.invoiceWriteLocked }
 
     private func form(_ state: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -712,7 +717,7 @@ struct L14InvoiceTitleEdit: View {
                     .font(.chein(.footnote, weight: .medium))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinRadius.xs)
-                L14Choice(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1, locked: session.route.state == "submitting") { [token = session.route.token] index in
+                L14Choice(titles: [session.t(L14Copy.company), session.t(L14Copy.personal)], selected: company ? 0 : 1, locked: locked) { [token = session.route.token] index in
                     withAnimation(CheinMotion.pop) { company = index == 0 }
                     if session.route.token == token { session.newTitleDraft?.company = company }
                 }
