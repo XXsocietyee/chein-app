@@ -31,6 +31,7 @@ struct RoamSessionPage: View {
     var isRoot: Bool
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var live = L03Live()
     @State private var mode: String?
@@ -732,32 +733,23 @@ struct RoamSessionPage: View {
                 }
                 .buttonStyle(L03PressStyle())
                 .padding(.horizontal, CheinSpace.side)
-                VStack(spacing: CheinSpace.cardGap) {
-                    CheinButton(L03Text.shareCard.text(lang)) { openSheet(.shareCard) }
-                    HStack(spacing: CheinSpace.cardGap) {
-                        CheinButton(L03Text.viewRecord.text(lang), kind: .secondary) { chrome.go(CheinLink.to("roam-record"), params: ["ts": "s1"]) }
-                        CheinButton(L03Text.done.text(lang), kind: .secondary) {
-                            live.progress = 0
-                            live.elapsed = 0
-                            live.lit = []
-                            live.arrived = []
-                            live.done = []
-                            live.finished = false
-                            live.paused = false
-                            live.waiting = nil
-                            if let rootTab { rootTab("roam", nil, nil) }
-                            else { chrome.go(CheinLink.to("roam")) }
-                        }
-                    }
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                if typeSize.isAccessibilitySize { recapActions }
                 }
                 .modifier(L03Rise())
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .background(CheinColor.ground.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typeSize.isAccessibilitySize {
+                recapActions
+                    .background {
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: CheinColor.ground, location: 0.4)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea(edges: .bottom)
+                    }
+            }
+        }
         .navigationTitle(L03Text.thisRoam.text(lang))
         .l03InlineNav()
         .l03HideSystemBack()
@@ -775,6 +767,29 @@ struct RoamSessionPage: View {
                 .accessibilityLabel(L03Text.share.text(lang))
             }
         }
+    }
+
+    private var recapActions: some View {
+        VStack(spacing: 10) {
+            CheinButton(L03Text.shareCard.text(lang)) { openSheet(.shareCard) }
+            HStack(spacing: 10) {
+                CheinButton(L03Text.viewRecord.text(lang), kind: .secondary) { chrome.go(CheinLink.to("roam-record"), params: ["ts": "s1"]) }
+                CheinButton(L03Text.done.text(lang), kind: .secondary) {
+                    live.progress = 0
+                    live.elapsed = 0
+                    live.lit = []
+                    live.arrived = []
+                    live.done = []
+                    live.finished = false
+                    live.paused = false
+                    live.waiting = nil
+                    if let rootTab { rootTab("roam", nil, nil) }
+                    else { chrome.go(CheinLink.to("roam")) }
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 18)
     }
 
     private var recapLit: Set<String> { live.lit.isEmpty ? L03Data.litLive : live.lit }
