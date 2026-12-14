@@ -474,6 +474,7 @@ struct FEHero: View {
     @State private var landed = false
     @State private var showSeal = false
     @State private var closing = false
+    @State private var isVisible = false
     @State private var thump: CGFloat = 0
     @State private var opened = 0
     @State private var sealGlyph = ""
@@ -598,6 +599,7 @@ struct FEHero: View {
                         label: "自由探索",
                         onImpact: impact,
                         onDone: {
+                            guard isVisible else { return }
                             showSeal = false
                             session.heroID = nil
                         }
@@ -611,6 +613,7 @@ struct FEHero: View {
             LaneLayer(owned: [.feTools, .feRules, .feCode, .poster, .share])
         }
         .onAppear {
+            isVisible = true
             opened += 1
             if reduce {
                 landed = true
@@ -624,6 +627,7 @@ struct FEHero: View {
                 withAnimation(CheinMotion.pop.repeatForever(autoreverses: true)) { floatUp = true }
             }
         }
+        .onDisappear { isVisible = false }
     }
 
     /// `.feh-bg`: the node's own photo, blurred 34 / saturate 1.25 / scale 1.2, under a dark wash.
@@ -913,7 +917,8 @@ struct FEHero: View {
         let startedAt = session.playRun?.startedAt
         Task {
             try? await Task.sleep(nanoseconds: 900_000_000)
-            guard !Task.isCancelled, session.pageID == "fe-play", session.heroID == id,
+            guard !Task.isCancelled, isVisible, !closing,
+                  session.pageID == "fe-play", session.heroID == id,
                   session.playRun?.startedAt == startedAt, session.doneNodes.insert(id).inserted else { return }
             let count = session.doneNodes.count
             let total = ExplorePack.nodes.count
@@ -926,7 +931,7 @@ struct FEHero: View {
             if count == total {
                 Task {
                     try? await Task.sleep(nanoseconds: 1_200_000_000)
-                    guard !Task.isCancelled, session.pageID == "fe-play",
+                    guard !Task.isCancelled, isVisible, session.pageID == "fe-play", session.heroID == id,
                           session.playRun?.startedAt == startedAt, session.doneNodes.count == total else { return }
                     session.setState("all-done")
                 }
@@ -948,7 +953,7 @@ struct FEHero: View {
         }
         Task {
             try? await Task.sleep(nanoseconds: 380_000_000)
-            guard !showSeal else { return }
+            guard isVisible, !showSeal else { return }
             session.heroID = nil
         }
     }
