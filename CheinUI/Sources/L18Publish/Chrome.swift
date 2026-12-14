@@ -719,7 +719,8 @@ private struct L18ChromeSwipeBack: ViewModifier {
                     }
             )
             .cheinHaptic(.light, trigger: went)
-            .preference(key: CheinInnerNavigation.self, value: enabled)
+            // While a sheet or discard prompt blocks this gesture, the frame must not pop instead.
+            .preference(key: CheinInnerNavigation.self, value: true)
             .cheinHaptic(.selection, trigger: cancelled)
     }
 }

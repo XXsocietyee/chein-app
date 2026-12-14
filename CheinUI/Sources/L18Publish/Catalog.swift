@@ -61,6 +61,9 @@ public enum L18Publish {
 public struct L18PublishScreen: View {
     public var pageID: String
     public var state: String
+    @Environment(\.l18PopAction) private var popAction
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.dismiss) private var dismiss
 
     private let params: [String: String]
 
@@ -70,7 +73,15 @@ public struct L18PublishScreen: View {
         self.state = state
     }
 
-    @ViewBuilder public var body: some View {
+    public var body: some View {
+        // Preserve an explicit L18 push. A NavigationStack destination must pop before the frame.
+        page.environment(\.l18PopAction, popAction ?? (isPresented ? L18PopAction(run: { dismiss() }) : nil))
+            #if os(iOS)
+            .navigationBarBackButtonHidden(true)
+            #endif
+    }
+
+    @ViewBuilder private var page: some View {
         switch pageID {
         case "publish-template":
             PublishTemplateScreen(state: state)
