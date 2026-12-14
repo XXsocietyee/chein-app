@@ -459,11 +459,6 @@ private struct FoilPack: View {
     }
 }
 
-private struct HeroScrollKey: PreferenceKey {
-    static var defaultValue: CGFloat = .zero
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 struct FEHero: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -508,13 +503,6 @@ struct FEHero: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         Group {
-                            Color.clear
-                                .frame(height: 0)
-                                .background {
-                                    GeometryReader { proxy in
-                                        Color.clear.preference(key: HeroScrollKey.self, value: proxy.frame(in: .named("fe-hero")).minY)
-                                    }
-                                }
                             Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side + cardH)
                             if let crowd = node.crowd, !done {
                                 Txt(crowd, style: .footnote, weight: .semibold, role: .inverse)
@@ -561,10 +549,12 @@ struct FEHero: View {
                         stationPerks.modifier(FidERise(index: 7, on: landed))
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.cardGap)
                     .padding(.bottom, CheinSpace.sectionTop)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .scrollView).minY
+                    } action: { scrollY = $0 }
                 }
-                .coordinateSpace(name: "fe-hero")
-                .onPreferenceChange(HeroScrollKey.self) { scrollY = $0 }
                 card(width: cardW, height: cardH)
                     .padding(.top, CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side)
                     .scaleEffect(landed ? max(0.75, 1 - collapse * 0.25) : 0.42)

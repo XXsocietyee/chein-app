@@ -5,6 +5,7 @@ import SwiftUI
 struct PlayHubPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @Environment(\.dynamicTypeSize) private var typeSize
     // The prototype limits the rules paragraph to 30ch at 13pt.
     @ScaledMetric(relativeTo: .footnote) private var ruleWidth: CGFloat = 225
     @State private var cardTaps = 0
@@ -79,7 +80,16 @@ struct PlayHubPage: View {
 
     // MARK: active run (.pf-active)
 
+    private var largeText: Bool { typeSize.isAccessibilitySize }
+
+    private func actionLayout(spacing: CGFloat) -> AnyLayout {
+        largeText
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(spacing: spacing))
+    }
+
     private func activeRow(_ run: L20PlayRun) -> some View {
+        let layout = actionLayout(spacing: CheinRadius.s)
         let mode = L20PlayModes.name(run.mode)
         let status = run.paused ? "已暂停" : "进行中"
         let statusEN = run.paused ? "Paused" : "In progress"
@@ -87,24 +97,32 @@ struct PlayHubPage: View {
         let titleEN = L20Copy.s(run.title).en
         let detailEN = run.chapter.isEmpty ? titleEN : "\(titleEN) · \(run.chapterEN)"
         return Tap(action: { session.playOpenActive() }, haptic: .selection) {
-            HStack(spacing: CheinRadius.s) {
-                FidDLiveDot(paused: run.paused)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Txt("\(status) · \(mode)", en: "\(statusEN) · \(L20Copy.s(mode).en)", weight: .semibold)
+            layout {
+                if !largeText { FidDLiveDot(paused: run.paused) }
+                VStack(alignment: .leading, spacing: largeText ? CheinRadius.xs : CheinRadius.xs / 4) {
+                    if largeText {
+                        HStack(spacing: CheinRadius.s) {
+                            FidDLiveDot(paused: run.paused)
+                            Txt(status, en: statusEN, weight: .semibold)
+                        }
+                        Txt(mode, weight: .semibold)
+                    } else {
+                        Txt("\(status) · \(mode)", en: "\(statusEN) · \(L20Copy.s(mode).en)", weight: .semibold)
+                    }
                     Txt(detailZH, en: detailEN, style: .caption, role: .secondary)
-                        .lineLimit(1)
+                        .lineLimit(largeText ? nil : 1)
                 }
-                Spacer(minLength: 0)
+                if !largeText { Spacer(minLength: 0) }
                 Text(L20Copy.s("继续").text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.primaryText)
                     .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.hit - CheinRadius.xs)
+                    .frame(maxWidth: largeText ? .infinity : nil, minHeight: CheinSpace.hit - CheinRadius.xs)
                     .background(CheinColor.primaryFill, in: Capsule())
                     .frame(minHeight: CheinSpace.hit)
             }
             .padding(.horizontal, CheinRadius.s + 2)
-            .padding(.vertical, CheinRadius.xs / 2)
+            .padding(.vertical, largeText ? CheinRadius.s : CheinRadius.xs / 2)
             .frame(minHeight: CheinSpace.hit + CheinSpace.titleToContent)
             .background(CheinColor.surface.opacity(0.7), in: CheinRadius.continuous(CheinRadius.card))
             .overlay { CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill.opacity(0.5), lineWidth: 0.5) }
@@ -123,6 +141,7 @@ struct PlayHubPage: View {
     }
 
     private func gameCard(_ game: HubGame) -> some View {
+        let footer = actionLayout(spacing: CheinRadius.s - 2)
         let active = run?.matches(game.mode) ?? false
         let tall = CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.s
         let shape = CheinRadius.continuous(CheinRadius.l)
@@ -138,11 +157,11 @@ struct PlayHubPage: View {
                     }
                     .padding(.horizontal, CheinRadius.s - 2)
                     .padding(.vertical, CheinRadius.xs / 2 + 1)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(.ultraThinMaterial, in: largeText ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule()))
                     .padding(.trailing, CheinHit.minimum)
                     Spacer(minLength: 0)
                     Txt(game.title, style: .title1, weight: .heavy)
-                        .padding(.trailing, CheinHit.minimum)
+                        .padding(.trailing, largeText ? 0 : CheinHit.minimum)
                         .padding(.bottom, CheinRadius.xs / 2)
                     if lang == .zh {
                         // English hides this line (zz-en.js): the title already reads in English.
@@ -157,11 +176,12 @@ struct PlayHubPage: View {
                         .frame(maxWidth: ruleWidth, alignment: .leading)
                         .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinRadius.xs, y: 1)
                         .padding(.bottom, CheinRadius.s)
-                    HStack(spacing: CheinRadius.s - 2) {
+                    footer {
                         HStack(spacing: CheinRadius.xs - 2) {
                             if active {
                                 Image(systemName: "play.fill")
                                     .font(.chein(.caption, weight: .bold))
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                     .foregroundStyle(game.ink.color)
                             }
                             Text(L20Copy.s(active ? "继续" : "开始").text(lang))
@@ -169,9 +189,9 @@ struct PlayHubPage: View {
                                 .foregroundStyle(CheinColor.primaryText)
                         }
                         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                        .frame(minHeight: CheinSpace.hit)
+                        .frame(maxWidth: largeText ? .infinity : nil, minHeight: CheinSpace.hit)
                         .background(CheinColor.primaryFill, in: Capsule())
-                        .fixedSize()
+                        .fixedSize(horizontal: !largeText, vertical: true)
                         if let last = lastPlayed(game.mode) {
                             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                                 Txt("上次 · \(last.title)", en: "Last played · \(L20Copy.s(last.title).en)", style: .caption, weight: .semibold)
@@ -218,6 +238,7 @@ struct PlayHubPage: View {
             Tap(action: { session.sheet = .hubRules(game.mode) }, haptic: .light) {
                 Image(systemName: "info.circle")
                     .font(.chein(.body, weight: .semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: CheinSpace.hit, height: CheinSpace.hit)
                     .background(.ultraThinMaterial, in: Circle())
