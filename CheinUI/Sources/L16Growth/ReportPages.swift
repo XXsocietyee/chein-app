@@ -203,6 +203,8 @@ struct L16MotionSheet<Content: View>: View {
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
+    @EnvironmentObject private var covers: L16Covers
+    @State private var counted = false
     @StateObject private var motion = L16SheetMotion()
     @State private var presented = false
     @State private var popped = false
@@ -255,6 +257,17 @@ struct L16MotionSheet<Content: View>: View {
         }
         .ignoresSafeArea(edges: .bottom)
         .cheinHaptic(.light, trigger: dismissPulse)
+        // Each mounted layer blocks page swipes until its exit animation finishes.
+        .onAppear {
+            guard !counted else { return }
+            covers.depth += 1
+            counted = true
+        }
+        .onDisappear {
+            guard counted else { return }
+            covers.depth = max(0, covers.depth - 1)
+            counted = false
+        }
         .onChange(of: motion.releaseID) { _, _ in
             let projected = motion.releaseValue
             let travel = motion.travel > 1 ? motion.travel : motion.screen * 0.5
