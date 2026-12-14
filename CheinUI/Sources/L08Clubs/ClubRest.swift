@@ -1216,7 +1216,7 @@ struct ClubJoinRequestsPage: View {
     private var pending: Int { rows.filter { leaving[$0.id] == nil }.count }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join requests")) {
+        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join request")) {
             if rows.isEmpty {
                 L08RsBox(
                     symbol: "person.2",
@@ -1295,7 +1295,7 @@ struct ClubJoinRequestsPage: View {
                 L08RsSmall(title: CheinCopy(zh: "拒绝", en: "Decline"), enabled: !busy, haptic: .selection, label: CheinCopy(zh: "拒绝 \(row.name.zh)", en: "Decline \(row.name.en)")) {
                     rejecting = row
                 }
-                L08RsSmall(title: CheinCopy(zh: "通过", en: "Approve"), primary: true, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
+                L08RsSmall(title: CheinCopy(zh: "通过", en: "Approved"), primary: true, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
                     approve(row)
                 }
             }
@@ -1360,7 +1360,7 @@ struct L08JoinRequest: Identifiable {
     let mutual: CheinCopy
     var avatar: String = ""
     static let samples: [L08JoinRequest] = [
-        L08JoinRequest(id: "r1", name: CheinCopy(zh: "小满", en: "Xiao Man"), when: CheinCopy(zh: "10 分钟前", en: "10 min ago"), note: CheinCopy(zh: "想拍外滩夜景，周五晚上都有空", en: "Want to shoot the Bund at night. Free every Friday evening."), mutual: CheinCopy(zh: "阿柚 等 2 位成员是好友", en: "Friends with Ayou and 2 other members"), avatar: "member/memoji-2.webp"),
+        L08JoinRequest(id: "r1", name: CheinCopy(zh: "小满", en: "Xiao Man"), when: CheinCopy(zh: "10 分钟前", en: "10 min ago"), note: CheinCopy(zh: "想拍外滩夜景，周五晚上都有空", en: "Want to shoot the Bund at night. Free every Friday evening."), mutual: CheinCopy(zh: "阿柚 等 2 位成员是好友", en: "A-You and 2 other members are friends"), avatar: "member/memoji-2.webp"),
         L08JoinRequest(id: "r2", name: CheinCopy(zh: "Kiki", en: "Kiki"), when: CheinCopy(zh: "1 小时前", en: "1h ago"), note: CheinCopy(zh: "苏州河摄影社的，想一起走夜行线", en: "From the Suzhou Creek photo club, wants to join the night walk"), mutual: CheinCopy(zh: "", en: ""), avatar: "member/memoji-1.webp"),
         L08JoinRequest(id: "r3", name: CheinCopy(zh: "阿北", en: "A-Bei"), when: CheinCopy(zh: "昨天", en: "Yesterday"), note: CheinCopy(zh: "", en: ""), mutual: CheinCopy(zh: "杭州 · 第一次来上海", en: "Hangzhou · First time in Shanghai"), avatar: "avatar.jpg")
     ]
