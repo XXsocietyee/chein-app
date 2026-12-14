@@ -85,7 +85,12 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
         case .growth: AnyView(L16Screen(pageID: id, state: state, param: params["param"]))
-        case .topics: AnyView(L17TopicsScreen(pageID: id, state: state))
+        case .topics:
+            AnyView(L17TopicsScreen(
+                pageID: id,
+                state: state,
+                params: id == "topic-detail" ? params.filter { $0.key == "id" || $0.key == "topic" } : [:]
+            ))
         case .publish: AnyView(L18PublishScreen(pageID: id, state: state))
         case .games: AnyView(L19GamesRoot(pageID: id == "orient-world" ? "orienteering" : id, state: state))
         case .play: AnyView(L20PlayHost(pageID: id, state: state))
