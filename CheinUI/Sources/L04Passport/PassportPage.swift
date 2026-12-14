@@ -329,6 +329,13 @@ struct PassportPage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(riddle.tag.text(lang) + " " + riddle.text.text(lang)))
+                .accessibilityValue(Text(
+                    (riddle.done ? L04Copy.riddleSolved : CheinCopy(zh: "未解开", en: "Unsolved")).text(lang)
+                ))
+                .accessibilityHint(Text(
+                    riddle.done ? "" : CheinCopy(zh: "打开漫游出发页", en: "Opens the Roam start page").text(lang)
+                ))
             }
         }
         .padding(CheinSpace.side)
