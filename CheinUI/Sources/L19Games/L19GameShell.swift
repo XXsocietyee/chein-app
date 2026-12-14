@@ -14,8 +14,7 @@ enum L19GameFile {
         case "orienteering", "play-session": relative = "proto/games/world/index.html"
         default: return nil
         }
-        // An app that ships the games as a folder reference (`games/` or `proto/games/`) is used first;
-        // the source-tree lookup covers previews and the simulator.
+        // Simulator builds must exercise the same installed files as real devices.
         let inGames = String(relative.dropFirst("proto/".count))
         for candidate in [relative, inGames] {
             if let url = Bundle.main.resourceURL?.appendingPathComponent(candidate),
@@ -23,7 +22,7 @@ enum L19GameFile {
                 return url
             }
         }
-        return L19Media.locate(relative)
+        return nil
     }
 
     /// zz-games.js titles (i18n.js English): 城市大富翁 City Monopoly, 城市迷雾 City Mist, 城市定向 City Orienteering.
