@@ -164,13 +164,13 @@ struct CollectionBookPage: View {
         GeometryReader { geo in
             let w = geo.size.width * 0.58
             ZStack {
-                CheinColor.primaryFill
+                CheinColor.collectionPaper
                 Text(String(name.zh.prefix(1)))
                     .font(.chein(.title3, weight: .bold))
                     .fontDesign(.serif)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: w, height: w)
-                    .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs))
+                    .background(CheinColor.collectionInk, in: CheinRadius.continuous(CheinRadius.xs))
                     .rotationEffect(.degrees(-6))
                     .accessibilityHidden(true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

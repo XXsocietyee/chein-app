@@ -212,7 +212,7 @@ struct L16Page<Content: View>: View {
             }
             footer()
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .background { CheinAmbientGround() }
     }
 
     private var nav: some View {
