@@ -187,6 +187,7 @@ public struct CheinField: View {
 }
 
 public struct CheinFormConfirm: View {
+    @Environment(\.cheinLang) private var lang
     private let isComplete: Bool
     private let missing: String
     private let action: () -> Void
@@ -219,6 +220,7 @@ public struct CheinFormConfirm: View {
             .background(CheinColor.primaryFill, in: Circle())
             .opacity(isComplete ? 1 : 0.35)
             .cheinHaptic(isComplete ? .success : .warning, trigger: taps)
+            .accessibilityLabel(Text(CheinCopy(zh: "确认", en: "Confirm").text(lang)))
 
             if let note {
                 Text(note)
