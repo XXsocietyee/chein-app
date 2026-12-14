@@ -226,11 +226,14 @@ fileprivate enum L01OnbFog {
 fileprivate struct L01OnbMap: View {
     var body: some View {
         GeometryReader { geo in
+            let height = max(geo.size.height, geo.size.width * 606 / 600)
+            let gain = 1.55
             CheinPicture(L01Pictures.darkMap)
-                .frame(width: geo.size.width, height: geo.size.height * 1.2)
-                .offset(y: -geo.size.height * 0.04)
-                .brightness(0.18)
-                .contrast(1.12)
+                .frame(width: geo.size.width, height: height)
+                .offset(y: (height - geo.size.height) * (0.5 - 0.4))
+                // CSS brightness multiplies RGB. SwiftUI brightness adds, and contrast pivots at 0.5.
+                .brightness((gain - 1) / (2 * gain))
+                .contrast(gain * 1.12)
                 .saturation(0.9)
                 .frame(width: geo.size.width, height: geo.size.height)
                 .clipped()
@@ -372,7 +375,7 @@ fileprivate struct L01OnbPill: View {
     private var bg: Color {
         switch kind {
         case .primary: CheinColor.primaryFill
-        case .secondary: CheinColor.secondaryFill
+        case .secondary: CheinColor.textPrimary.opacity(0.08)
         case .sheetSecondary: Color(red: 72 / 255, green: 72 / 255, blue: 76 / 255)
         case .ghost: CheinColor.textPrimary.opacity(0.07)
         }
@@ -399,6 +402,11 @@ fileprivate struct L01OnbPill: View {
             .padding(.vertical, CheinRadius.xs)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(bg, in: Capsule())
+            .overlay {
+                if kind == .secondary {
+                    Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5)
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(L01OnbPillStyle())
@@ -412,7 +420,6 @@ fileprivate struct L01OnbPill: View {
 /// `.onb-top`: back · three step bars · spacer.
 fileprivate struct L01OnbTopBar: View {
     let step: Int
-    var glass = false
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
@@ -420,9 +427,8 @@ fileprivate struct L01OnbTopBar: View {
         ZStack {
             HStack {
                 CheinBackButton { session.back() }
-                    .background {
-                        if glass { Circle().fill(.ultraThinMaterial) }
-                    }
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
                 Spacer()
             }
             HStack(spacing: L01OnbM.stepGap) {
@@ -641,18 +647,19 @@ struct OnbLocationPage: View {
     var body: some View {
         ZStack {
             background
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    L01OnbTopBar(step: 2)
-                        .padding(.horizontal, -L01OnbM.pageInset)
-                        .padding(.bottom, 14)
-                    content
+            // CSS sticky bottom follows short content and pins only when the page overflows.
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 0) {
+                    explanation
+                    actions
                 }
-                .padding(.horizontal, L01OnbM.pageInset)
-                .padding(.bottom, CheinSpace.side)
+                .fixedSize(horizontal: false, vertical: true)
+                ScrollView { explanation }
+                    .scrollDisabled(modal)
+                    .safeAreaInset(edge: .bottom, spacing: 0) { actions }
             }
-            .scrollDisabled(modal)
-            .safeAreaInset(edge: .bottom, spacing: 0) { actions }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .accessibilityHidden(modal)
             if modal {
                 L01OnbSystemAlert(precise: state == "loc-precise", preciseOn: $session.preciseOn) { grant($0) }
                     .zIndex(10)
@@ -677,6 +684,15 @@ struct OnbLocationPage: View {
 
     // MARK: copy per state
 
+    private var explanation: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L01OnbTopBar(step: 2)
+                .padding(.bottom, 14)
+            VStack(alignment: .leading, spacing: 0) { content }
+                .padding(.horizontal, L01OnbM.pageInset)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch bodyState {
@@ -689,6 +705,7 @@ struct OnbLocationPage: View {
             allowedStatus
                 .l01OnbRise(2)
                 .padding(.top, 16)
+                .padding(.bottom, 22)
         case "loc-reduced":
             heading(
                 CheinCopy(zh: "你开启的是大致位置", en: "You chose approximate location"),
@@ -929,7 +946,7 @@ struct OnbLocationPage: View {
 
     private var why: some View {
         VStack(alignment: .leading, spacing: 10) {
-            whyRow("mappin.circle.fill", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
+            whyRow("mappin", CheinCopy(zh: "使用 App 期间", en: "While Using the App"), CheinCopy(zh: "推荐", en: "Recommended"), CheinCopy(zh: "打开城瘾时点亮街道、到站盖印。关掉 App，定位就停。", en: "Lights up streets and stamps stops while Chein is open. Close the app and location stops."), tint: true)
             whyRow("point.bottomleft.forward.to.point.topright.scurvepath", CheinCopy(zh: "始终", en: "Always"), CheinCopy(zh: "可选", en: "Optional"), CheinCopy(zh: "只有你打开「后台漫游记录」时才会再问。不开，一样能玩。", en: "We only ask if you turn on Background Roam Log. Without it, everything still works."), tint: false)
             whyRow("lock.fill", CheinCopy(zh: "只用来玩", en: "Only for play"), nil, CheinCopy(zh: "位置不出售、不做广告。你的足迹默认只有你自己看得到。", en: "Your location is never sold or used for ads. By default, only you can see your trail."), tint: false)
         }
@@ -941,7 +958,7 @@ struct OnbLocationPage: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(tint ? CheinColor.accent : CheinColor.textPrimary)
+                .foregroundStyle(tint ? CheinColor.accent : CheinColor.textPrimary.opacity(0.72))
                 .frame(width: L01OnbM.whyIcon, height: L01OnbM.whyIcon)
                 .background(tint ? CheinColor.accent.opacity(0.18) : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
                 .accessibilityHidden(true)
@@ -959,9 +976,12 @@ struct OnbLocationPage: View {
                             .background(tint ? CheinColor.accent.opacity(0.22) : CheinColor.textPrimary.opacity(0.12), in: CheinRadius.continuous(CheinRadius.xs))
                     }
                 }
+                .frame(minHeight: 21)
                 L01Text(detail)
                     .font(.chein(.footnote))
-                    .lineSpacing(3) // `.onb-why span`: 13px / 1.45
+                    // Inline spans sit on the page's 15 × 1.4 line grid.
+                    .lineSpacing(5)
+                    .padding(.vertical, 2.5)
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
             }
         }
@@ -990,7 +1010,8 @@ struct OnbLocationPage: View {
                 .background(ok ? CheinColor.success.opacity(0.2) : CheinColor.textPrimary.opacity(0.1), in: Circle())
                 .accessibilityHidden(true)
             L01Text(text)
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(3)
                 .foregroundStyle(ok ? CheinColor.textPrimary : CheinColor.textPrimary.opacity(0.62))
         }
         .accessibilityElement(children: .ignore)
@@ -1294,7 +1315,7 @@ struct OnbStampPage: View {
             L01OnbWorld(reveals: reveals, dot: manual ? nil : CGPoint(x: 0.5, y: 0.69))
                 .ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
-                L01OnbTopBar(step: 3, glass: true)
+                L01OnbTopBar(step: 3)
                 VStack(alignment: .leading, spacing: 0) {
                     location.l01OnbRise(0)
                     L01Text(manual
