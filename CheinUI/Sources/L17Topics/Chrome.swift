@@ -469,6 +469,7 @@ struct L17Host<Content: View>: View {
                 L17Ground()
                 content()
                     .offset(x: swipe)
+                    .accessibilityHidden(!layers.isEmpty || session.dialog != nil)
                     .overlay(alignment: .leading) {
                         Color.clear
                             .frame(width: CheinSpace.titleToContent)
@@ -526,6 +527,7 @@ struct L17Host<Content: View>: View {
                     .animation(reduceMotion ? nil : CheinMotion.sheet, value: layers.map(\.id))
                     .animation(reduceMotion ? nil : (menu ? CheinMotion.pop : CheinMotion.sheet), value: menuOn)
                     .allowsHitTesting(top)
+                    .accessibilityHidden(!top)
                     .zIndex(Double(index))
                     .simultaneousGesture(sheetDrag)
             }
@@ -638,6 +640,7 @@ struct L17Host<Content: View>: View {
 
     private func beginDismiss(restore: Bool) {
         guard !dismissing, !layers.isEmpty else { return }
+        let presentedAtStart = session.presented?.id
         dismissing = true
         dismissTick += 1
         let menu = layers.last.map(isMenu) ?? false
@@ -655,6 +658,11 @@ struct L17Host<Content: View>: View {
             glassOn = !layers.isEmpty
             menuOn = layers.last.map(isMenu) ?? false
             dismissing = false
+            // A menu action may request another sheet while the menu is animating out.
+            if session.presented != nil, session.presented?.id != presentedAtStart {
+                syncLayers()
+                return
+            }
             let next = restore ? layers.last : nil
             if session.presented?.id != next?.id {
                 session.presented = next
