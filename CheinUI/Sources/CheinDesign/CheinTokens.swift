@@ -127,6 +127,10 @@ public enum CheinSpace {
 /// Station detail geometry in v36 zz-fe-hero.js.
 public enum CheinStation {
     public static let cardTop: CGFloat = 110
+    public static let floatDelay = Duration.milliseconds(1050)
+    public static let floatY: CGFloat = -6
+    public static let floatTilt = Angle.degrees(-0.6)
+    public static let floatMotion = Animation.easeInOut(duration: 2.1).repeatForever(autoreverses: true)
     public static let chapterGap: CGFloat = 28 // 10 below the card, then an 18 pt margin.
     public static let side: CGFloat = 18
     public static let titleGap: CGFloat = 6
