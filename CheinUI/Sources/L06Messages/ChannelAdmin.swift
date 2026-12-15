@@ -831,7 +831,9 @@ struct ChannelCreateView: View {
                         // proto.js bindLargeTitle switches at 92% of 56 pt.
                         proxy.frame(in: .named("channel-create")).minY <= -52
                     } action: { scrolled = $0 }
-                if phase == "failed" { failBanner }
+                if phase == "failed" {
+                    failBanner.padding(.bottom, CheinRadius.s)
+                }
                 groupMark
                 swatches
                 nameField
