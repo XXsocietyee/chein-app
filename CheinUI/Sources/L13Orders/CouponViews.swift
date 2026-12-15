@@ -433,7 +433,7 @@ struct L13CouponDetailView: View {
                 L13LargeTitle(copy: L13Copy.showCoupon)
                     .tracking(lang == .en ? 1 : 0)
                     .padding(.horizontal, -CheinSpace.side)
-                    .padding(.bottom, -CheinRadius.s)
+                    .padding(.bottom, -CheinRadius.s - CheinRadius.xs)
                     .accessibilityAddTraits(.isHeader)
                 if live == "poll-error" {
                     L13ErrBanner(copy: L13Copy.pollError, actionTitle: L13Copy.retry) {

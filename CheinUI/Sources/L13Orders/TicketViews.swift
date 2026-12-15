@@ -156,6 +156,7 @@ struct L13ErrBanner: View {
             Text(copy.text(lang))
                 .font(.chein(.footnote))
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, passive ? 0 : CheinRadius.s)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
                 Button {
