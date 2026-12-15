@@ -649,6 +649,7 @@ private struct L08PushInModifier: ViewModifier {
 }
 
 struct L08HoldModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let lifted: Bool
     @Binding var lock: Bool
     let onHold: () -> Void
@@ -656,9 +657,9 @@ struct L08HoldModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(lifted ? 1.02 : (pressing ? 0.98 : 1))
-            .animation(CheinMotion.press, value: pressing)
-            .animation(CheinMotion.pop, value: lifted)
+            .scaleEffect(reduceMotion ? 1 : (lifted ? 1.02 : (pressing ? 0.98 : 1)))
+            .animation(reduceMotion ? nil : CheinMotion.press, value: pressing)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: lifted)
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.48, maximumDistance: 8)
                     .updating($pressing) { _, state, _ in

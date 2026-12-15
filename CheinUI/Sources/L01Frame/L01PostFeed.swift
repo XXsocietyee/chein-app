@@ -264,6 +264,7 @@ struct L01ThreadCard: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var likeTicks = 0
     @State private var repostTicks = 0
     @State private var lightTicks = 0
@@ -467,8 +468,10 @@ struct L01ThreadCard: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
             CheinRadius.continuous(CheinRadius.xs)
                 .strokeBorder(CheinColor.secondaryFill.opacity(0.5), lineWidth: 1)
-            L01FeedBurst(trigger: tileBursts[i] ?? 0)
-                .position(burstPoints[i] ?? .zero)
+            if !reduceMotion {
+                L01FeedBurst(trigger: tileBursts[i] ?? 0)
+                    .position(burstPoints[i] ?? .zero)
+            }
         }
         .contentShape(CheinRadius.continuous(CheinRadius.xs))
         .onTapGesture(count: 2, coordinateSpace: .local) { point in
@@ -678,7 +681,10 @@ struct L01ThreadCard: View {
             session.consumeTap(action)
         } label: {
             HStack(spacing: CheinRadius.xs / 2) {
-                if spin {
+                if reduceMotion {
+                    Image(systemName: symbol)
+                        .font(.chein(.body))
+                } else if spin {
                     Image(systemName: symbol)
                         .font(.chein(.body))
                         .modifier(L01FeedSpinPop(trigger: pop))
