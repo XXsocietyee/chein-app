@@ -49,6 +49,11 @@ public struct L11CheckoutRoot: View {
                     L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
                 }
         }
+        #if os(iOS)
+        .fullScreenCover(item: $store.orderDestination, content: ordersPage)
+        #else
+        .sheet(item: $store.orderDestination, content: ordersPage)
+        #endif
         .preference(key: CheinInnerNavigation.self, value: !store.path.isEmpty)
         .onDisappear { store.stopPaymentPreview() }
         .animation(CheinMotion.push, value: store.path.count)
@@ -83,6 +88,11 @@ public struct L11CheckoutRoot: View {
                 }
             }
         }
+    }
+
+    private func ordersPage(_ destination: L11Dest) -> some View {
+        CheinRoutedPage(id: destination.id, state: destination.state, params: destination.params)
+            .environment(\.cheinLocalBack) { [weak store] in store?.orderDestination = nil }
     }
 
     @ViewBuilder

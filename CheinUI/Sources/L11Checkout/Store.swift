@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 import CheinDesign
 
-struct L11Dest: Hashable {
+struct L11Dest: Hashable, Identifiable {
     var id: String
     var state: String
     var params: [String: String]
@@ -75,6 +75,7 @@ enum L11PayPhase: Equatable {
 
 @Observable
 final class L11Store {
+    var orderDestination: L11Dest?
     var path: [L11Dest] = [] {
         didSet { if path != oldValue { stopPaymentPreview() } }
     }
@@ -324,7 +325,14 @@ final class L11Store {
     }
 
     func go(_ id: String, state: String = "normal", params: [String: String] = [:]) {
-        path.append(L11Dest(id, state: state, params: params))
+        let destination = L11Dest(id, state: state, params: params)
+        // Orders owns a separate NavigationStack. Keep checkout's local path intact.
+        if (id == "ticket-wallet" || id == "order-list"), CheinRoute.canOpen(id) {
+            stopPaymentPreview()
+            orderDestination = destination
+        } else {
+            path.append(destination)
+        }
         pulse(.medium)
     }
 

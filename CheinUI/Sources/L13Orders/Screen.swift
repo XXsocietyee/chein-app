@@ -7,6 +7,7 @@ public struct L13OrdersRoot: View {
     private let state: String
     private let params: [String: String]
     @StateObject private var session = L13Session()
+    @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinLang) private var lang
 
     /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon).
@@ -24,17 +25,29 @@ public struct L13OrdersRoot: View {
                         .id(hop)
                 }
         }
+        #if os(iOS)
+        .fullScreenCover(item: $session.projectDestination, content: projectsPage)
+        #else
+        .sheet(item: $session.projectDestination, content: projectsPage)
+        #endif
         .tint(CheinColor.textPrimary)
         .preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty)
         .cheinGround(.content)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .overlay { L13SheetStack() }
         .overlay { L13Overlay() }
-        .onAppear { session.lang = lang }
+        .onAppear {
+            session.lang = lang
+            session.rootBack = localBack
+        }
         .onChange(of: lang) { _, new in session.lang = new }
         // Last, so the sheet stack and overlay above are inside it too (they read L13Session and
         // crashed with "No ObservableObject of type L13Session" when it sat before them).
         .environmentObject(session)
+    }
+
+    private func projectsPage(_ destination: L13Hop) -> some View {
+        CheinRoutedPage(id: destination.id, state: destination.state, params: destination.params)
     }
 }
 

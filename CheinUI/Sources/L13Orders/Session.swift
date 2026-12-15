@@ -7,7 +7,7 @@ import UIKit
 import AppKit
 #endif
 
-struct L13Hop: Hashable {
+struct L13Hop: Hashable, Identifiable {
     var id: String
     var state: String
     var zoom = false
@@ -73,6 +73,8 @@ enum L13Consent {
 @MainActor
 final class L13Session: ObservableObject {
     @Published var path: [L13Hop] = []
+    @Published var projectDestination: L13Hop?
+    var rootBack: (@MainActor @Sendable () -> Void)?
     @Published var orders: [L13Order] = L13Fixtures.orders
     @Published var sheetStack: [L13Presented] = []
     @Published var sheetDrag: CGFloat = 0
@@ -143,7 +145,12 @@ final class L13Session: ObservableObject {
             default: break
             }
         }
-        path.append(L13Hop(id: id, state: state, zoom: zoom, params: carried))
+        let hop = L13Hop(id: id, state: state, zoom: zoom, params: carried)
+        if id == "my-projects", CheinRoute.canOpen(id) {
+            projectDestination = hop
+        } else {
+            path.append(hop)
+        }
         pulse(.light)
     }
 
@@ -159,7 +166,10 @@ final class L13Session: ObservableObject {
     }
 
     func back() {
-        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
+        guard !path.isEmpty else {
+            if let rootBack { rootBack() } else { CheinRoute.exitRoute() }
+            return
+        }
         let zoomed = path.last?.zoom == true
         path.removeLast()
         if zoomed { settleTick += 1 }
