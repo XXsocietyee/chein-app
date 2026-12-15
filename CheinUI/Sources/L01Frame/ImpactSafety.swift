@@ -55,13 +55,14 @@ struct L01ImpactSegmented: View {
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                             }
                         }
-                        .contentShape(Capsule())
+                        .padding(.vertical, CheinRadius.xs / 4)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L01ImpactFadePress())
                 .accessibilityAddTraits(index == i ? .isSelected : [])
             }
         }
-        .padding(CheinRadius.xs / 4)
+        .padding(.horizontal, CheinRadius.xs / 4)
         .background(CheinColor.surface, in: Capsule())
         .cheinHaptic(haptic, trigger: taps)
     }

@@ -467,6 +467,7 @@ struct L05LinkButton: View {
             )
             .padding(.horizontal, CheinRadius.xs)
             .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+            .contentShape(Rectangle())
         }
     }
 }

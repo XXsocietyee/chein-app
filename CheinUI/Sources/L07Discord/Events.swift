@@ -942,9 +942,11 @@ struct DiscordCalendarPage: View {
                 }
             .background(selected ? CheinColor.accent : Color.clear, in: CheinRadius.continuous(CheinRadius.s))
             .opacity(cell.inMonth ? 1 : 0.35)
+            .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
         .allowsHitTesting(cell.inMonth)
+        .accessibilityHidden(!cell.inMonth)
         .accessibilityLabel(cell.inMonth ? DiscordCalendar.dayAria(day: cell.day, hasEvent: cell.hasEvent).text(lang) : "\(cell.day)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

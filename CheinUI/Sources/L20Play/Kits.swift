@@ -237,6 +237,7 @@ private struct FidAHintRow: View {
             Tap(action: action, haptic: .light) {
                 Txt(level >= count ? "实在解不出，揭示答案" : "要个提示", style: .footnote, weight: .semibold, role: .secondary)
                     .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             Txt("当前最高 90 解谜分", style: .footnote, role: .tertiary)
             Spacer(minLength: 0)
