@@ -29,6 +29,7 @@ enum L03RoamLiveContract {
     for id in ["roam-map", "roam-start", "official-routes"] {
         #expect(L03Entry.resolve(id, hosted: true) == .session(id))
     }
+    #expect(L03Entry.resolve("roam-session", hosted: true) == .session("roam-start"))
     #expect(L03Entry.resolve("poi-detail", hosted: true) == .missingPOI)
     #expect(L03Entry.resolve("official-route", hosted: true) == .missingRoute)
     for id in L03RoamLiveContract.ids {

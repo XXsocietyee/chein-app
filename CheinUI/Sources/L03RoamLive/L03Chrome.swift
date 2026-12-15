@@ -399,6 +399,7 @@ enum L03Entry: Equatable {
         guard hosted else { return .local }
         switch id {
         case "roam-map", "roam-start", "official-routes": return .session(id)
+        case "roam-session": return .session("roam-start")
         case "poi-detail": return .missingPOI
         case "official-route": return .missingRoute
         default: return .local
