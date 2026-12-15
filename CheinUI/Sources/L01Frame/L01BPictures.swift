@@ -39,16 +39,19 @@ extension L01Fixtures.FeedCard {
 /// 15% → 45% → ground (78%) wash; a new picture cross-fades in over .45 s (`P.setAmb`).
 struct L01BAmbient: View {
     let picture: String
+    var postFeed = false
 
     var body: some View {
         ZStack {
             CheinColor.ground
             ZStack {
                 CheinPicture(picture)
-                    .padding(-CheinSpace.rowHeight * 1.8)
+                    .padding(postFeed ? -80 : -CheinSpace.rowHeight * 1.8)
                     .blur(radius: 46)
                     .saturation(1.35)
-                    .brightness(-0.28)
+                    // CSS brightness(.72) multiplies the blurred image without crushing dark tones.
+                    .brightness(postFeed ? 0 : -0.28)
+                    .colorMultiply(postFeed ? Color(white: 0.72) : .white)
                     .opacity(0.9)
                     .id(picture)
                     .transition(.opacity)

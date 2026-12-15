@@ -19,6 +19,8 @@ enum L01FeedSize {
     static let burst: CGFloat = 86
     static let actPill: CGFloat = 32
     static let refreshDot: CGFloat = 26
+    // v36 .state-box increases the gap between title and compose row by 126 pt in both languages.
+    static let refreshHeight: CGFloat = 126
 }
 
 /// Motion values of the Threads renderer (threads.js keyframes th2-heart / th2-spin / th2-burst).
@@ -114,7 +116,9 @@ struct PostFeedPage: View {
                 L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                         .background(.ultraThinMaterial, in: Circle())
+                        .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 1).allowsHitTesting(false) }
                 }
+                .padding(.top, -CheinRadius.xs)
                 if state == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
@@ -132,11 +136,12 @@ struct PostFeedPage: View {
                         ) { session.open("post-compose") }
                     } else {
                         feed
+                            .padding(.top, CheinRadius.xs)
                     }
                 }
             }
         }
-        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop)) }
+        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop), postFeed: true) }
         .task(id: state) {
             guard state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
@@ -160,11 +165,10 @@ struct PostFeedPage: View {
     /// threads.js refreshing: a shimmering 26 pt dot above the compose row until the state settles.
     private var refreshDot: some View {
         Circle()
-            .fill(CheinColor.surface)
+            .fill(CheinColor.textPrimary.opacity(0.06))
             .frame(width: L01FeedSize.refreshDot, height: L01FeedSize.refreshDot)
             .l01ClubsShimmer()
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinSpace.side + CheinRadius.xs / 4)
+            .frame(maxWidth: .infinity, minHeight: L01FeedSize.refreshHeight)
             .transition(.opacity)
             .accessibilityLabel(Text(CheinCopy(zh: "刷新中", en: "Refreshing").text(lang)))
     }
@@ -185,7 +189,7 @@ private struct L01FeedComposeRow: View {
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?"))
                         .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.64))
                 }
                 Spacer(minLength: 0)
             }
