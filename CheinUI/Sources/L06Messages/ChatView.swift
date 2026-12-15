@@ -1471,7 +1471,7 @@ struct L06ChatView: View {
                 Image(systemName: "face.smiling")
                     .font(.chein(.title3))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L06PressStyle())
