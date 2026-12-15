@@ -1392,6 +1392,7 @@ extension MPParityRoute {
         case "subpackageMember/market/library/index": .library(kind: .all)
         case "subpackageMember/market/gift/index": .gift(token: "")
         case "subpackagePass/reveal/index": .reveal(paid: nil)
+        case "subpackageA/pages/video-bounty/index": .videoBounty(campaignKey: nil, topicID: nil)
         case "subpackageJourney/pages/promo/index": .journeyPromo
         case "pages/club/settlement/index": .clubSettlement(clubID: nil, mine: true, personal: false)
         case "post-compose": .screen(page: "pages/square/list/index", query: [:])

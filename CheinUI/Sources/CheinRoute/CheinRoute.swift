@@ -51,6 +51,7 @@ public enum CheinSessionPage {
         case "market-gift": "subpackageMember/market/gift/index"
         case "pass-reveal": "subpackagePass/reveal/index"
         case "journey-promo": "subpackageJourney/pages/promo/index"
+        case "video-bounty": "subpackageA/pages/video-bounty/index"
         case "post-compose": "post-compose"
         case "activity-list": "pages/activity/list/index"
         case "square", "post-detail": "pages/square/list/index"

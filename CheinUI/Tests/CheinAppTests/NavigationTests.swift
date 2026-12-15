@@ -127,6 +127,8 @@ import CheinRoute
 @Test func sessionRoutesUseFixedParentsAndRejectQueryStrings() {
     #expect(CheinSessionPage.path(for: "participation-detail") == "subpackageMember/mycanyu/mycanyu")
     #expect(CheinSessionPage.path(for: "report-detail") == "subpackageMember/report-mine/index")
+    #expect(CheinSessionPage.path(for: "video-bounty") == "subpackageA/pages/video-bounty/index")
+    #expect(CheinSessionPage.path(for: "video-bounty?topicId=1") == nil)
     #expect(CheinSessionPage.path(for: "my-teams") == "subpackageRoam/my-teams/index")
     #expect(CheinSessionPage.path(for: "roam-nearby") == "subpackageRoam/nearby/index")
     #expect(CheinSessionPage.path(for: "search-results") == "pages/search2/index")
