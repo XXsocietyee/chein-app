@@ -83,6 +83,18 @@ extension AnyTransition {
     }
 }
 
+// A button's built-in press competes with the enclosing stop's long press.
+struct L18NodeTap: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onTapGesture { configuration.trigger() }
+            .accessibilityRepresentation {
+                Button { configuration.trigger() } label: { configuration.label }
+                    .buttonStyle(.plain)
+            }
+    }
+}
+
 /// Touch-down feedback used by cards and rows (`:active{transform:scale(.98)}`).
 struct L18TopicEdPress: ButtonStyle {
     var scale: CGFloat = 0.98
@@ -192,11 +204,12 @@ struct L18TopicEdIcon: View {
     var label: CheinCopy
     var tint: Color = CheinColor.textSecondary
     var disabled = false
+    var nodeControl = false
     var action: () -> Void
     @State private var taps = 0
 
     var body: some View {
-        Button {
+        let icon = Button {
             taps += 1
             action()
         } label: {
@@ -208,7 +221,13 @@ struct L18TopicEdIcon: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(L18TopicEdPress(scale: 0.88))
+        Group {
+            if nodeControl {
+                icon.buttonStyle(L18NodeTap())
+            } else {
+                icon.buttonStyle(L18TopicEdPress(scale: 0.88))
+            }
+        }
         .disabled(disabled)
         .opacity(disabled ? 0.3 : 1)
         .accessibilityLabel(label.text(lang))
@@ -751,7 +770,7 @@ struct L18TopicEdSlot: ViewModifier {
         Group {
             #if os(iOS)
             if #available(iOS 18.0, *), grab, group.hasPrefix("node:") {
-                slot.gesture(L18NodeHold(handle: handleNodeHold))
+                slot.contentShape(Rectangle()).gesture(L18NodeHold(handle: handleNodeHold))
             } else {
                 standard
             }
@@ -829,6 +848,7 @@ struct L18TopicEdSlot: ViewModifier {
     private func lift() {
         guard count > 0, index < count else { return }
         let rects = (0..<count).map { frames.slots[frames.key(group, $0)] ?? .zero }
+        guard !group.hasPrefix("node:") || rects.allSatisfy({ !$0.isEmpty }) else { return }
         let gap: CGFloat = count > 1 ? max(0, rects[1].minY - rects[0].maxY) : CheinRadius.xs
         let start = L18TopicEdDrag(
             group: group,

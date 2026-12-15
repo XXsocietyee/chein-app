@@ -737,7 +737,7 @@ struct TopicEditorScreen: View {
                     .frame(width: CheinHit.minimum - CheinRadius.s, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress(scale: 0.88))
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("第 \(nodeIndex + 1) 个节点", "Stop \(nodeIndex + 1)").text(lang))
             Button {
                 guard !holdAte else { return }
@@ -749,7 +749,7 @@ struct TopicEditorScreen: View {
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress())
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("更换节点照片", "Change node photo").text(lang))
             Button {
                 guard !holdAte else { return }
@@ -762,9 +762,9 @@ struct TopicEditorScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress())
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("选择地点", "Choose a location").text(lang))
-            L18TopicEdIcon(system: "ellipsis", label: c("编辑节点 \(node.name)", "Edit stop \(Self.english[node.name] ?? node.name)")) {
+            L18TopicEdIcon(system: "ellipsis", label: c("编辑节点 \(node.name)", "Edit stop \(Self.english[node.name] ?? node.name)"), nodeControl: true) {
                 guard !holdAte else { return }
                 beginNodeEdit(chapterIndex, nodeIndex)
             }
