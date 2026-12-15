@@ -34,7 +34,9 @@ struct L06IMListRow: View {
     @Environment(\.cheinLang) private var lang
     @State private var offset: CGFloat = 0
     @State private var start: CGFloat = 0
-    @State private var axis = 0
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @GestureState private var tracking = false
+    @State private var axis: Axis?
     @State private var pressing = false
 
     private var reveal: CGFloat { CGFloat(actions.count) * L06IMListMetric.action }
@@ -45,7 +47,9 @@ struct L06IMListRow: View {
             .frame(maxWidth: .infinity)
             .background(alignment: .trailing) {
                 strip
-                    .opacity(offset < 0 ? 1 : 0)
+                    .frame(width: max(0, -offset), alignment: .trailing)
+                    .clipped()
+                    .allowsHitTesting(isOpen && !tracking && offset == -reveal)
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
             .overlay {
@@ -54,10 +58,17 @@ struct L06IMListRow: View {
                     .opacity(highlighted ? 1 : 0)
                     .allowsHitTesting(false)
             }
-            .animation(CheinMotion.glass, value: highlighted)
+            .animation(reduce ? nil : CheinMotion.glass, value: highlighted)
+            .onChange(of: tracking) { _, active in
+                // System interruptions and scroll arbitration can skip onEnded.
+                guard !active, let locked = axis else { return }
+                axis = nil
+                if locked == .horizontal { settle(start < 0 && isOpen) }
+            }
             .onChange(of: isOpen) { _, open in
-                if !open, offset != 0 {
-                    withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                if !open {
+                    if axis == .horizontal { axis = .vertical }
+                    if offset != 0 { settle(false) }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -83,8 +94,7 @@ struct L06IMListRow: View {
     // MARK: swipe actions
 
     private func performSwipe(_ action: L06IMListSwipe) {
-        withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
-        onOpenChange(false)
+        settle(false)
         action.run()
     }
 
@@ -148,7 +158,7 @@ struct L06IMListRow: View {
                 .opacity(pressing ? 0.45 : 0)
                 .allowsHitTesting(false)
         }
-        .animation(CheinMotion.press, value: pressing)
+        .animation(reduce ? nil : CheinMotion.press, value: pressing)
         .contentShape(Rectangle())
         .onTapGesture { tap() }
         .onLongPressGesture(minimumDuration: 0.48, maximumDistance: 8, perform: { hold() }, onPressingChanged: { pressing = $0 })
@@ -301,8 +311,7 @@ struct L06IMListRow: View {
 
     private func tap() {
         if offset != 0 || isOpen {
-            withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
-            onOpenChange(false)
+            settle(false)
             return
         }
         onTap()
@@ -311,40 +320,44 @@ struct L06IMListRow: View {
     private func hold() {
         pressing = false
         if offset != 0 {
-            withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
-            onOpenChange(false)
+            settle(false)
         }
         onHold()
     }
 
+    private func settle(_ open: Bool) {
+        withAnimation(reduce ? nil : CheinMotion.swipeBackCancel) {
+            offset = open ? -reveal : 0
+        }
+        onOpenChange(open)
+    }
+
     private var drag: some Gesture {
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($tracking) { _, active, _ in active = true }
             .onChanged { value in
                 let dx = value.translation.width
                 let dy = value.translation.height
-                if axis == 0 {
-                    if abs(dx) > abs(dy) * 1.3 {
-                        axis = 1
-                        start = offset
-                        pressing = false
-                        onOpenChange(true)
-                    } else {
-                        axis = 2
+                if axis == nil {
+                    guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
+                        if abs(dy) > 10 { axis = .vertical }
+                        return
                     }
+                    axis = .horizontal
+                    start = offset
+                    pressing = false
+                    onOpenChange(true)
                 }
-                guard axis == 1 else { return }
+                guard axis == .horizontal else { return }
                 var x = start + dx
                 if x > 0 { x *= 0.25 }
                 if x < -reveal { x = -reveal + (x + reveal) * 0.3 }
                 offset = x
             }
             .onEnded { _ in
-                let wasSwiping = axis == 1
-                axis = 0
-                guard wasSwiping else { return }
-                let open = offset < -reveal * 0.4
-                withAnimation(CheinMotion.swipeBackCancel) { offset = open ? -reveal : 0 }
-                onOpenChange(open)
+                defer { axis = nil }
+                guard axis == .horizontal else { return }
+                settle(offset < -reveal * 0.4)
             }
     }
 }
