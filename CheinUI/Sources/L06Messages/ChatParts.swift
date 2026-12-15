@@ -426,7 +426,7 @@ struct L06ChatTextBounds: PreferenceKey {
 
 #if canImport(UIKit)
 /// Native press recognizers fail when the enclosing scroll view starts panning.
-private struct L06ChatTouch: UIViewRepresentable {
+struct L06ChatTouch: UIViewRepresentable {
     let heading: CGRect?
     @Binding var pressing: Bool
     let onTap: () -> Void

@@ -165,8 +165,14 @@ struct L06IMListRow: View {
         }
         .animation(reduce ? nil : CheinMotion.press, value: pressing)
         .contentShape(Rectangle())
+        #if canImport(UIKit)
+        .overlay {
+            L06ChatTouch(heading: nil, pressing: $pressing, onTap: tap, onHold: hold)
+        }
+        #else
         .onTapGesture { tap() }
         .onLongPressGesture(minimumDuration: 0.48, maximumDistance: 8, perform: { hold() }, onPressingChanged: { pressing = $0 })
+        #endif
         .simultaneousGesture(drag)
     }
 
