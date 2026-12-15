@@ -1,5 +1,8 @@
 import SwiftUI
 import CheinDesign
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
 /// One swipe action behind a 消息 row (`.msgx-acts` buttons, 72 pt each).
 struct L06IMListSwipe: Identifiable {
@@ -39,11 +42,14 @@ struct L06IMListRow: View {
     @GestureState private var tracking = false
     @State private var axis: Axis?
     @State private var pressing = false
+    @State private var consumed = false
+    @GestureState private var legacyDown = false
 
     private var reveal: CGFloat { CGFloat(actions.count) * L06IMListMetric.action }
 
     var body: some View {
-        card
+        interactiveCard
+            .simultaneousGesture(drag)
             .offset(x: offset)
             .frame(maxWidth: .infinity)
             .background(alignment: .trailing) {
@@ -128,6 +134,46 @@ struct L06IMListRow: View {
 
     // MARK: the row
 
+    @ViewBuilder
+    private var interactiveCard: some View {
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            card
+                .onTapGesture { if !consumed { tap() } }
+                .gesture(L06RowHold(
+                    pressing: { down in
+                        // Closing the strip moves the row before this finger lifts.
+                        if down { consumed = false }
+                        pressing = down
+                    },
+                    activate: {
+                        consumed = true
+                        hold()
+                    }
+                ))
+        } else {
+            legacyCard
+        }
+        #else
+        legacyCard
+        #endif
+    }
+
+    private var legacyCard: some View {
+        card.gesture(
+            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
+                .updating($legacyDown) { value, state, _ in state = value }
+                .exclusively(before: TapGesture())
+                .onEnded { result in
+                    switch result {
+                    case .first: hold()
+                    case .second: tap()
+                    }
+                }
+        )
+        .onChange(of: legacyDown) { _, down in pressing = down }
+    }
+
     private var card: some View {
         let stacked = AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
         let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75))
@@ -165,15 +211,6 @@ struct L06IMListRow: View {
         }
         .animation(reduce ? nil : CheinMotion.press, value: pressing)
         .contentShape(Rectangle())
-        #if canImport(UIKit)
-        .overlay {
-            L06ChatTouch(heading: nil, pressing: $pressing, onTap: tap, onHold: hold)
-        }
-        #else
-        .onTapGesture { tap() }
-        .onLongPressGesture(minimumDuration: 0.48, maximumDistance: 8, perform: { hold() }, onPressingChanged: { pressing = $0 })
-        #endif
-        .simultaneousGesture(drag)
     }
 
     private var previewText: some View {
@@ -372,3 +409,37 @@ struct L06IMListRow: View {
             }
     }
 }
+
+#if os(iOS)
+@available(iOS 18.0, *)
+private struct L06RowHold: UIGestureRecognizerRepresentable {
+    let pressing: (Bool) -> Void
+    let activate: () -> Void
+
+    final class Recognizer: UILongPressGestureRecognizer {
+        var pressing: (Bool) -> Void = { _ in }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesBegan(touches, with: event)
+            if state == .possible { pressing(true) }
+        }
+
+        override func reset() {
+            super.reset()
+            pressing(false)
+        }
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let gesture = Recognizer()
+        gesture.minimumPressDuration = 0.48
+        gesture.allowableMovement = CheinRadius.xs
+        gesture.pressing = pressing
+        return gesture
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+        if recognizer.state == .began { activate() }
+    }
+}
+#endif
