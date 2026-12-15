@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 import CheinDesign
 import CheinAssets
 
@@ -297,6 +300,81 @@ struct L13PresentTools: View {
     }
 }
 
+#if os(iOS)
+// Reject vertical movement before claiming the pan, so a tall ticket scrolls with its parent.
+@available(iOS 18.0, *)
+private struct L13TicketGesture: UIGestureRecognizerRepresentable {
+    var activate: () -> Void
+    var move: (CGFloat) -> Void
+    var finish: (CGSize) -> Void
+
+    final class Recognizer: UIGestureRecognizer {
+        private var start = CGPoint.zero
+        private(set) var delta = CGSize.zero
+        private(set) var isTap = false
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard numberOfTouches == 1, let touch = touches.first else {
+                state = state == .possible ? .failed : .cancelled
+                return
+            }
+            start = touch.location(in: nil)
+            delta = .zero
+            isTap = false
+        }
+
+        private var moved: Bool { max(abs(delta.width), abs(delta.height)) > 6 }
+
+        private func updateDelta(_ touches: Set<UITouch>) {
+            guard let point = touches.first?.location(in: nil) else { return }
+            delta = CGSize(width: point.x - start.x, height: point.y - start.y)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            updateDelta(touches)
+            if state == .possible {
+                guard moved else { return }
+                guard abs(delta.width) > abs(delta.height) else {
+                    state = .failed
+                    return
+                }
+                state = .began
+            } else {
+                state = .changed
+            }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            updateDelta(touches)
+            if state == .possible && moved && abs(delta.width) <= abs(delta.height) {
+                state = .failed
+                return
+            }
+            isTap = state == .possible && !moved
+            state = .ended
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            state = state == .possible ? .failed : .cancelled
+        }
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        Recognizer(target: nil, action: nil)
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed: move(recognizer.delta.width)
+        case .ended:
+            if recognizer.isTap { activate() } else { finish(recognizer.delta) }
+        case .cancelled: finish(.zero)
+        default: break
+        }
+    }
+}
+#endif
+
 struct L13TicketWalletView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: String
@@ -310,6 +388,7 @@ struct L13TicketWalletView: View {
     @State private var seed = 1
     @State private var bumpSeed = false
     @GestureState(resetTransaction: Transaction(animation: CheinMotion.swipeBackCancel)) private var drag: CGFloat = 0
+    @State private var accessibleDrag: CGFloat = 0
     @State private var launching = false
     @State private var lit = false
     @State private var launchHaptic = 0
@@ -656,11 +735,12 @@ struct L13TicketWalletView: View {
         let hidden = abs(offset) > 1 || (flipped && offset != 0)
         let isCurrent = offset == 0
         // Keep direct feedback up to the switch threshold. The gesture still reads the full translation.
+        let drag = self.drag + accessibleDrag
         let displayDrag = reduceMotion ? min(max(drag, -L13PresentMetrics.swipe), L13PresentMetrics.swipe) : drag
         let activate = {
             if isCurrent { flip() } else { go(to: index + offset) }
         }
-        let face = L13TicketFace(
+        let card = L13TicketFace(
             ticket: ticket,
             flipped: isCurrent && flipped && !ticket.locked,
             qr: qr,
@@ -672,11 +752,7 @@ struct L13TicketWalletView: View {
             onFull: { openCode(ticket) }
         )
         .frame(width: size.width, height: typeSize.isAccessibilitySize ? nil : size.height)
-        // A short drag cancels the tap, even when the moving ticket stays under the finger.
-        .simultaneousGesture(
-            swipe.exclusively(before: TapGesture().onEnded { activate() }),
-            including: flipped ? .subviews : .all
-        )
+        let face = interactiveCard(card, activate: activate)
         .rotation3DEffect(
             .degrees(offset == 0 ? 0 : (offset < 0 ? -18 : 18)),
             axis: (x: 0, y: 1, z: 0),
@@ -729,19 +805,45 @@ struct L13TicketWalletView: View {
         }
     }
 
+    @ViewBuilder
+    private func interactiveCard<Content: View>(_ card: Content, activate: @escaping () -> Void) -> some View {
+        // A short drag cancels the tap, even when the moving ticket stays under the finger.
+        let standard = card.simultaneousGesture(
+            swipe.exclusively(before: TapGesture().onEnded { activate() }),
+            including: flipped ? .subviews : .all
+        )
+        #if os(iOS)
+        if #available(iOS 18.0, *), typeSize.isAccessibilitySize {
+            if flipped {
+                card
+            } else {
+                card.gesture(L13TicketGesture(activate: activate, move: { accessibleDrag = $0 }) { delta in
+                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { accessibleDrag = 0 }
+                    switchTicket(delta)
+                })
+            }
+        } else {
+            standard
+        }
+        #else
+        standard
+        #endif
+    }
+
     private var swipe: some Gesture {
-        // Leave the vertical scroll view time to claim a drag over a tall ticket.
         DragGesture(minimumDistance: typeSize.isAccessibilitySize ? 20 : 6, coordinateSpace: .global)
             .updating($drag) { value, translation, _ in
                 guard !flipped, !launching else { return }
                 let dx = value.translation.width
                 translation = abs(dx) > abs(value.translation.height) ? dx : 0
             }
-            .onEnded { value in
-                let dx = value.translation.width
-                guard !flipped, abs(dx) > abs(value.translation.height), abs(dx) > L13PresentMetrics.swipe else { return }
-                go(to: index + (dx < 0 ? 1 : -1))
-            }
+            .onEnded { switchTicket($0.translation) }
+    }
+
+    private func switchTicket(_ translation: CGSize) {
+        let dx = translation.width
+        guard !flipped, abs(dx) > abs(translation.height), abs(dx) > L13PresentMetrics.swipe else { return }
+        go(to: index + (dx < 0 ? 1 : -1))
     }
 
     private var pills: some View {
