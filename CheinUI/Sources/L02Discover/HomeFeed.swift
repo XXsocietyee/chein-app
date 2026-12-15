@@ -10,6 +10,7 @@ struct L02HomeFeed: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.l02MerchantAccess) private var merchantAccess
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,7 +50,7 @@ struct L02HomeFeed: View {
                             }
                             .padding(.top, -L02HFMetric.leadIn)
                         }
-                        .scrollTargetBehavior(L02HFSnap(page: geo.size.height, count: 6))
+                        .scrollTargetBehavior(L02HFSnap(page: geo.size.height, count: merchantAccess.publishIndex + 2))
                         .refreshable { await pullRefresh() }
                         // Each `.page` is the full 874-pt phone (status bar included): the copy sits at
                         // 15.2 % / 29.1 % / 34 % of the whole screen, under the clear nav.
@@ -428,19 +429,21 @@ struct L02HomeFeed: View {
             tint: CheinColor.accent,
             photo: L02Pic.club
         )
-        story(
-            index: 3,
-            height: height,
-            proxy: proxy,
-            title: CheinCopy(zh: "成为商家", en: "Partner with Chein"),
-            eyebrow: "MERCHANTS",
-            lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your store a city hub."),
-            body: CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),
-            button: CheinCopy(zh: "申请入驻", en: "Apply to join"),
-            page: "merchant-intro",
-            tint: CheinColor.warning,
-            photo: L02Pic.shop
-        )
+        if merchantAccess == .preview {
+            story(
+                index: 3,
+                height: height,
+                proxy: proxy,
+                title: CheinCopy(zh: "成为商家", en: "Partner with Chein"),
+                eyebrow: "MERCHANTS",
+                lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your store a city hub."),
+                body: CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),
+                button: CheinCopy(zh: "申请入驻", en: "Apply to join"),
+                page: "merchant-intro",
+                tint: CheinColor.warning,
+                photo: L02Pic.shop
+            )
+        }
         publish(proxy, height: height)
         xmas(proxy, height: height)
     }
@@ -891,7 +894,7 @@ struct L02HomeFeed: View {
     // MARK: - 发布你的城市主题
 
     private func publish(_ proxy: ScrollViewProxy, height: CGFloat) -> some View {
-        page(4, height: height) {
+        page(merchantAccess.publishIndex, height: height) {
             CheinColor.ground
             L02HFDots(count: 26, colors: [CheinColor.sealInk, CheinColor.warning, CheinColor.success, CheinColor.accent, CheinColor.destructive])
             atTop(height, 0.152) { head(CheinCopy(zh: "发布你的城市主题", en: "Publish your city theme"), "PUBLISH YOUR CITY THEME") }
@@ -906,14 +909,14 @@ struct L02HomeFeed: View {
                     else { session.open(CheinLink.to("template")) }
                 }
             }
-            chevron(proxy, 5, height: height)
+            chevron(proxy, merchantAccess.publishIndex + 1, height: height)
         }
     }
 
     // MARK: - 圣诞颂歌
 
     private func xmas(_ proxy: ScrollViewProxy, height: CGFloat) -> some View {
-        page(5, height: height) {
+        page(merchantAccess.publishIndex + 1, height: height) {
             RadialGradient(
                 colors: [CheinColor.sealInk.opacity(0.4), CheinColor.sealInk.opacity(0.1), CheinColor.ground],
                 center: .top,

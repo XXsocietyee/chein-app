@@ -30,3 +30,18 @@ enum L02DiscoverContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func merchantFormsAndReceiptsStayInPreview() throws {
+    let page = try #require(L02Discover.pages.first { $0.id == "merchant-intro" })
+    let hosted = L02MerchantAccess(hosted: true)
+    let preview = L02MerchantAccess(hosted: false)
+    for state in page.states + ["unknown"] {
+        #expect(hosted.previewState(state) == nil)
+        #expect(preview.previewState(state) == state)
+    }
+    #expect(!hosted.showsNotice(page: page.id))
+    #expect(preview.showsNotice(page: page.id))
+    #expect(hosted.showsNotice(page: "activity-list"))
+    #expect(hosted.publishIndex == 3)
+    #expect(preview.publishIndex == 4)
+}

@@ -1,10 +1,39 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
+
+/// PlayerLaunch hides onboarding in the player app. Only the standalone prototype owns a draft.
+enum L02MerchantAccess {
+    case hidden, preview
+
+    init(hosted: Bool) { self = hosted ? .hidden : .preview }
+
+    func previewState(_ state: String) -> String? { self == .preview ? state : nil }
+    func showsNotice(page: String) -> Bool { self == .preview || page != "merchant-intro" }
+    var publishIndex: Int { self == .preview ? 4 : 3 }
+}
+
+extension EnvironmentValues {
+    var l02MerchantAccess: L02MerchantAccess { L02MerchantAccess(hosted: cheinSessionPage != nil) }
+}
+
+struct L02MerchantIntro: View {
+    let state: String
+    @Environment(\.l02MerchantAccess) private var access
+
+    var body: some View {
+        if let previewState = access.previewState(state) {
+            L02MerchantPreview(state: previewState)
+        } else {
+            L02HomeFeed(state: "normal")
+        }
+    }
+}
 
 /// `merchant-intro` — 成为商家 (proto home-search/merchant.js, which overrides the feed.js explainer, plus the
 /// zz-fix.js illustration and the "why is 继续 disabled" note). Full-bleed intro → 4-step wizard → 提交成功
 /// with a review timeline → status mode (审核中 / 未通过 / 已通过) and the 主理人身份处理 block (has-clubs).
-struct L02MerchantIntro: View {
+private struct L02MerchantPreview: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
@@ -84,7 +113,7 @@ struct L02MerchantIntro: View {
         .task(id: mode) {
             guard mode == "submitting" else { return }
             try? await Task.sleep(nanoseconds: L02Timing.beat * 2)
-            guard mode == "submitting" else { return }
+            guard !Task.isCancelled, mode == "submitting" else { return }
             doneTaps += 1
             go("success")
         }

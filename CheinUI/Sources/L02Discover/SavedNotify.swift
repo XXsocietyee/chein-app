@@ -413,6 +413,7 @@ fileprivate enum L02SNMetric {
 
 struct L02Notifications: View {
     let state: String
+    @Environment(\.l02MerchantAccess) private var merchantAccess
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
@@ -432,7 +433,9 @@ struct L02Notifications: View {
     private var tabs: [String] {
         [L02Copy.all.text(lang), CheinCopy(zh: "互动", en: "Social").text(lang), L02Copy.events.text(lang), CheinCopy(zh: "系统", en: "System").text(lang)]
     }
-    private var rows: [L02Notice] { session.notices.filter { tab == 0 || $0.kind == tab } }
+    private var rows: [L02Notice] {
+        session.notices.filter { merchantAccess.showsNotice(page: $0.page) && (tab == 0 || $0.kind == tab) }
+    }
     /// zz-discover.js: the card shows on `normal` until 打开 is tapped once (`pushOn = true` whatever the answer).
     private var showPushCard: Bool { live == "normal" && !session.pushOn }
 
