@@ -34,12 +34,9 @@ struct PostDetailView: View {
     @State private var motionMenu: L06Menu?
     @State private var motionDialog: L06Dialog?
     @State private var burstTicks: [Int: Int] = [:]
-    @State private var scrolled: CGFloat = 0
     @State private var retrying = false
     @State private var appeared = false
     @FocusState private var writing: Bool
-
-    private static let space = "l06-post-detail"
 
     private var showsThreads: Bool {
         !["loading", "error", "gone", "missing", "closed", "empty", "signed-out"].contains(phase)
@@ -159,7 +156,6 @@ struct PostDetailView: View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L06PostOffsetProbe(space: Self.space)
                     if typeSize.isAccessibilitySize { viewLabel }
                     mainPost
                     topicRow
@@ -168,22 +164,14 @@ struct PostDetailView: View {
                     Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.sectionTop)
                 }
             }
-            .coordinateSpace(name: Self.space)
             .scrollDismissesKeyboard(.interactively)
-            .onPreferenceChange(L06PostOffsetKey.self) { value in scrolled = value }
             LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.6), CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                 .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent * 2)
                 .frame(maxWidth: .infinity)
                 .allowsHitTesting(false)
                 .ignoresSafeArea(edges: .bottom)
-            VStack(alignment: .trailing, spacing: CheinRadius.s) {
-                if scrolled > 160 && !writing {
-                    L06PostFab { open("post-compose") }
-                        .padding(.trailing, CheinSpace.side)
-                        .transition(.scale(scale: 0.4).combined(with: .offset(y: CheinSpace.sectionTop)).combined(with: .opacity).animation(CheinMotion.pop))
-                }
-                replyBar
-            }
+            // v36 hides the floating compose button on detail. The reply bar opens the full editor.
+            replyBar
         }
     }
 

@@ -195,45 +195,6 @@ extension View {
     }
 }
 
-/// Scroll offset reader for the Threads template (FAB ＋ shows after ~160pt).
-struct L06PostOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-@MainActor
-struct L06PostOffsetProbe: View {
-    let space: String
-
-    var body: some View {
-        GeometryReader { geo in
-            Color.clear.preference(key: L06PostOffsetKey.self, value: -geo.frame(in: .named(space)).minY)
-        }
-        .frame(height: 0)
-    }
-}
-
-/// Floating glass ＋ (threads.js .th2-fab): springs in from scale .4 once the page scrolls.
-@MainActor
-struct L06PostFab: View {
-    let action: () -> Void
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "plus")
-                .font(.chein(.title2, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum + CheinRadius.s, height: CheinHit.minimum + CheinRadius.s)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
-                .shadow(color: CheinColor.ground.opacity(0.4), radius: CheinRadius.m, y: CheinRadius.s)
-        }
-        .buttonStyle(L06ChannelViewsPressStyle())
-        .accessibilityLabel(Text(CheinCopy(zh: "发帖", en: "Post").text(lang)))
-    }
-}
-
 /// Prototype `.state-box`: icon circle, bold title, grey detail, white primary pill (optional busy spinner), optional grey pill.
 @MainActor
 struct L06PostStateBox: View {
