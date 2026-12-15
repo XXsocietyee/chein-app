@@ -85,6 +85,7 @@ struct LegalScreen: View {
             .accessibilityValue(Text(hub.text(open ? C("已展开", "Expanded") : C("已收起", "Collapsed"))))
             if open {
                 bodyText(section.body)
+                    .padding(.top, 5)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
