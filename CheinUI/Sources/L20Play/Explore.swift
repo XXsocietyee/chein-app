@@ -5,6 +5,8 @@ import SwiftUI
 struct FEPlayPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject private var session: L20Session
+    @ScaledMetric(relativeTo: .title2) private var claimSize: CGFloat = 24
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var dealIn = false
     @State private var sealTotal = 12
     @State private var chipCount: Int?
@@ -78,19 +80,18 @@ struct FEPlayPage: View {
                 cover
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     if session.state == "offline" {
-                        Banner(zh: "网络未连接，核销要联网，卡包照常可看", role: .destructive, system: "wifi.slash")
-                            .padding(.horizontal, CheinSpace.side)
+                        offlineNotice
                     }
                     if session.state == "expired" {
                         Banner(zh: "这包权益已过期 · 只能翻看集章记录", role: .warning)
                             .padding(.horizontal, CheinSpace.side)
                     }
                     pass
-                        .padding(.top, session.state == "offline" || session.state == "expired" ? 0 : CheinRadius.s / 2)
+                        .padding(.top, session.state == "offline" || session.state == "expired" ? 6 : 10)
                     nodeHeader
                         .padding(.bottom, -CheinRadius.s / 2)
                     LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)],
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 11), count: typeSize.isAccessibilitySize ? 1 : 2),
                         spacing: 11
                     ) {
                         ForEach(Array(ExplorePack.nodes.enumerated()), id: \.element.id) { index, node in
@@ -99,6 +100,7 @@ struct FEPlayPage: View {
                             }
                         }
                     }
+                    .coordinateSpace(name: "fe-grid")
                     .padding(.horizontal, CheinSpace.side)
                     .opacity(session.state == "pack" ? 0 : 1)
                     if session.state == "all-done" {
@@ -124,12 +126,36 @@ struct FEPlayPage: View {
                 .opacity(session.state == "pack" ? 0 : 1)
                 .allowsHitTesting(session.state != "pack")
             }
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.bottom, 40)
         }
         .scrollDisabled(session.state == "pack")
         .background(alignment: .top) { FEPlayBlurBackdrop(path: "gameplay/ch-9914611.jpg", pack: session.state == "pack") }
         .clipped()
         .padding(.top, coverInset)
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    // zz-platform.js wraps ui.offline() in another 16 pt inset above .fe-pass.
+    private var offlineNotice: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "wifi.slash")
+                .font(.chein(.subhead, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(L20Copy.s("网络未连接，核销要联网，卡包照常可看").text(lang))
+                .font(.chein(.footnote))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
+        }
+        .foregroundStyle(Color(red: 1, green: 105 / 255, blue: 97 / 255))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background {
+            CheinRadius.continuous(CheinRadius.s)
+                .fill(CheinColor.ground.opacity(0.88))
+                .overlay { CheinRadius.continuous(CheinRadius.s).fill(CheinColor.sealInk.opacity(0.14)) }
+        }
+        .padding(.horizontal, CheinSpace.side * 2)
     }
 
     private var cover: some View {
@@ -154,12 +180,23 @@ struct FEPlayPage: View {
     private var pass: some View {
         let done = session.doneNodes.count
         let total = ExplorePack.nodes.count
-        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Txt(ExplorePack.title, style: .title2, weight: .heavy)
-                .padding(.top, CheinRadius.xs / 2)
-            Txt(ExplorePack.sub, style: .footnote, role: .secondary)
-                .lineSpacing(CheinRadius.xs / 2)
-            HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(L20Copy.s(ExplorePack.title).text(lang))
+                .font(.system(size: claimSize, weight: .heavy))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: claimSize * 1.3)
+            Text(L20Copy.s(ExplorePack.sub).text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(Color.white.opacity(0.72))
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 2)
+                .padding(.bottom, 8)
+            let progress = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinSpace.cardGap))
+                : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap))
+            progress {
                 SegmentRing(done: done, total: total)
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                     (Text(L20Copy.s("今晚身份 · ").text(lang))
@@ -178,7 +215,7 @@ struct FEPlayPage: View {
 
     private var nodeHeader: some View {
         HStack {
-            Txt("探索节点", weight: .bold)
+            Txt("探索节点", style: .subhead, weight: .bold)
             Spacer(minLength: CheinSpace.side)
             Button {
                 session.sheet = .feTools
@@ -200,6 +237,7 @@ struct FEPlayPage: View {
 }
 
 private struct SegmentRing: View {
+    @ScaledMetric(relativeTo: .caption) private var diameter: CGFloat = 78
     @Environment(\.cheinLang) private var lang
     let done: Int
     let total: Int
@@ -209,30 +247,32 @@ private struct SegmentRing: View {
             Canvas { context, size in
                 let count = max(total, 1)
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let radius = min(size.width, size.height) / 2 - 4
+                let radius = min(size.width, size.height) / 2 - 6
                 let gap = 4 / radius
                 let sweep = (2 * Double.pi) / Double(count) - gap
                 var start = -Double.pi / 2
                 for index in 0..<count {
                     var path = Path()
                     path.addArc(center: center, radius: radius, startAngle: .radians(start), endAngle: .radians(start + sweep), clockwise: false)
-                    let ink = index < done ? Color(red: 176 / 255, green: 124 / 255, blue: 1) : CheinColor.secondaryFill
+                    let ink = index < done ? Color(red: 176 / 255, green: 124 / 255, blue: 1) : Color.white.opacity(0.14)
                     context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     start += sweep + gap
                 }
             }
             VStack(spacing: 0) {
-                Txt("\(done)/\(total)", en: "\(done)/\(total)", style: .title3, weight: .bold, align: .center)
+                Txt("\(done)/\(total)", en: "\(done)/\(total)", style: .title3, weight: .heavy, align: .center)
+                    .fontWidth(.compressed)
                 Txt("已完成", style: .caption, role: .secondary, align: .center)
             }
         }
-        .frame(width: CheinSpace.rowHeight + CheinSpace.side, height: CheinSpace.rowHeight + CheinSpace.side)
+        .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L20Copy.both("\(done)/\(total) 已完成", "\(done)/\(total) completed").text(lang)))
     }
 }
 
 private struct ExploreTile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     let node: ExploreNode
@@ -256,15 +296,6 @@ private struct ExploreTile: View {
         _shownDone = State(initialValue: done)
     }
 
-    /// `.fe-tile` starts stacked at the grid centre (top + 120 pt), tilted ±(6 + 2i)°, at 0.6×.
-    private var dealOffset: CGSize {
-        let column = index % 2
-        let row = index / 2
-        let x = (column == 0 ? 1 : -1) * (PlayMeasure.tile / 2)
-        let y = 120 - (CGFloat(row) * (PlayMeasure.tile + CheinSpace.cardGap) + PlayMeasure.tile / 2)
-        return CGSize(width: x, height: y)
-    }
-
     @ViewBuilder var body: some View {
         Button {
             presses += 1
@@ -283,39 +314,42 @@ private struct ExploreTile: View {
                     ],
                     startPoint: .top, endPoint: .bottom
                 )
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    mark(node.chapter, bold: true)
+                // Keep the queue label in flow so long translations cannot cover the shop name.
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .top, spacing: 4) {
+                        mark(node.chapter, bold: true)
+                        Spacer(minLength: 0)
+                        if shownDone { FidETileStamp(fresh: fresh) }
+                    }
                     if !shownDone {
-                        HStack(spacing: CheinRadius.xs / 2) {
+                        HStack(spacing: 3) {
                             Circle().fill(dot).frame(width: 6, height: 6)
                             Txt(node.open, style: .caption, weight: .semibold)
                         }
-                        .padding(.horizontal, CheinRadius.s)
-                        .padding(.vertical, 3)
-                        .background(CheinColor.ground.opacity(0.5), in: CheinRadius.continuous(CheinRadius.xs))
+                        .padding(.leading, 9)
+                        .padding(.trailing, 15)
+                        .frame(minHeight: 26)
+                        .background(Color.black.opacity(0.42), in: Capsule())
+                        .padding(.top, 4)
                     }
                     if let crowd = node.crowd, !shownDone {
                         Txt(crowd, style: .caption, weight: .semibold, role: .inverse)
-                            .padding(.horizontal, CheinRadius.s)
+                            .padding(.horizontal, 8)
                             .padding(.vertical, 3)
                             .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.xs))
+                            .padding(.top, 4)
                     }
+                    Spacer(minLength: 4)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Txt(node.name, style: .subhead, weight: .bold, role: shownDone ? .secondary : .primary)
+                        Txt(node.play, style: .caption, role: .secondary)
+                    }
+                    .padding([.horizontal, .bottom], 2)
                 }
-                .padding(CheinSpace.side - 6)
-                VStack(alignment: .leading, spacing: 3) {
-                    Txt(node.name, style: .subhead, weight: .bold, role: shownDone ? .secondary : .primary)
-                    Txt(node.play, style: .caption, role: .secondary)
-                }
-                .padding(CheinSpace.side - 4)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                if shownDone {
-                    FidETileStamp(fresh: fresh)
-                        .padding(CheinSpace.side - 6)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                }
+                .padding(10)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: PlayMeasure.tile)
+            .frame(minHeight: PlayMeasure.tile)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(LanePressStyle())
@@ -323,7 +357,15 @@ private struct ExploreTile: View {
         .rotation3DEffect(.degrees(flip), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
         .scaleEffect(shown ? 1 : 0.6)
         .rotationEffect(.degrees(shown ? 0 : Double(index % 2 == 1 ? 1 : -1) * Double(6 + index * 2)))
-        .offset(shown ? .zero : dealOffset)
+        // zz-platform.js measures each tile against the grid before dealing from its center.
+        .visualEffect { [shown, index, stacked = typeSize.isAccessibilitySize] effect, proxy in
+            let center = proxy.frame(in: .named("fe-grid")).midY
+            let shift = (proxy.size.width + 11) / 2
+            return effect.offset(
+                x: shown || stacked ? 0 : (index.isMultiple(of: 2) ? shift : -shift),
+                y: shown ? 0 : 120 - center
+            )
+        }
         .opacity(shown ? 1 : 0)
         .onAppear {
             if !animate || reduce {
@@ -350,6 +392,14 @@ private struct ExploreTile: View {
             "\(node.chapter)，\(node.name)\(shownDone ? "，已体验" : "")",
             "\(L20Copy.s(node.chapter).en), \(L20Copy.s(node.name).en)\(shownDone ? ", tried" : "")"
         ).text(lang)))
+        .accessibilityValue(Text(status))
+    }
+
+    private var status: String {
+        guard !shownDone else { return "" }
+        let open = L20Copy.s(node.open).text(lang)
+        guard let crowd = node.crowd else { return open }
+        return open + ", " + L20Copy.s(crowd).text(lang)
     }
 
     private var dot: Color {
@@ -362,9 +412,9 @@ private struct ExploreTile: View {
 
     private func mark(_ title: String, bold: Bool) -> some View {
         Txt(title, style: .caption, weight: bold ? .bold : .semibold)
-            .padding(.horizontal, CheinRadius.s)
-            .padding(.vertical, 3)
-            .background(CheinColor.ground.opacity(0.5), in: CheinRadius.continuous(CheinRadius.xs))
+            .padding(.horizontal, 15)
+            .frame(minHeight: 26)
+            .background(Color.black.opacity(0.5), in: Capsule())
     }
 }
 
