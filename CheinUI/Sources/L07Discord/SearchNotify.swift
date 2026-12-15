@@ -657,10 +657,11 @@ private extension View {
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive, action: delete) { Label(deleteTitle, systemImage: "trash") }
+                    .tint(CheinColor.swipeDelete)
                 Button(action: mute) { Label(muteTitle, systemImage: "bell.slash") }
-                    .tint(CheinColor.sealInk)
+                    .tint(CheinColor.swipeMute)
                 Button(action: pin) { Label(pinTitle, systemImage: "pin") }
-                    .tint(CheinColor.textTertiary)
+                    .tint(CheinColor.swipePin)
             }
         #else
         self.modifier(DiscordNoticeDrag(

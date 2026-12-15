@@ -67,6 +67,9 @@ public enum CheinColor {
     public static let primaryText = Color.black
     public static let secondaryFill = Color(white: 120 / 255, opacity: 0.28)
     public static let destructive = Color(red: 255 / 255, green: 90 / 255, blue: 95 / 255)
+    public static let swipePin = Color(red: 99 / 255, green: 99 / 255, blue: 102 / 255)
+    public static let swipeMute = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
+    public static let swipeDelete = Color(red: 255 / 255, green: 59 / 255, blue: 48 / 255)
     public static let accent = Color(red: 10 / 255, green: 132 / 255, blue: 255 / 255)
     public static let success = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
     public static let warning = Color(red: 255 / 255, green: 159 / 255, blue: 10 / 255)
