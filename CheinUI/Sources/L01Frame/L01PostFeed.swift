@@ -308,19 +308,19 @@ struct L01ThreadCard: View {
 
     /// threads.js `prof`: push friend-profile with the author's name (your own posts go to 主页).
     private func openProfile() {
-        if card.mine {
-            session.open("me")
-        } else {
-            session.open("friend-profile", params: ["name": card.name.zh])
+        session.consumeTap {
+            if card.mine {
+                session.open("me")
+            } else {
+                session.open("friend-profile", params: ["name": card.name.zh])
+            }
         }
     }
 
     private var avatarColumn: some View {
         let on = session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
-            Button {
-                session.consumeTap { openProfile() }
-            } label: {
+            Button(action: openProfile) {
                 L01FeedAvatar(picture: card.bFace)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
                     .contentShape(Rectangle())
@@ -359,15 +359,14 @@ struct L01ThreadCard: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
-            Button {
-                session.consumeTap { openProfile() }
-            } label: {
-                L01Text(card.name)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.leading)
-            }
-            .buttonStyle(.plain)
+            L01Text(card.name)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.leading)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: openProfile)
+                // The adjacent 44pt avatar announces this name and activates the same profile.
+                .accessibilityHidden(true)
             if card.verified {
                 Image(systemName: "checkmark.seal.fill")
                     .font(.chein(.footnote))
