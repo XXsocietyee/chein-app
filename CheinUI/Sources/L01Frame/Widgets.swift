@@ -398,7 +398,9 @@ private struct L01WidgetNote: View {
         }
         .padding(.horizontal, CheinRadius.xs)
         .padding(.vertical, CheinRadius.xs - 2)
+        .padding(1) // Reserve the CSS border inside the available annotation width.
         .background(CheinColor.widget(0x141208, 0.86), in: CheinRadius.continuous(CheinRadius.xs))
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.xs))
         .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.widgetNoteBorder, lineWidth: 1))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .allowsHitTesting(false)
@@ -416,6 +418,7 @@ private struct L01WidgetNote: View {
         return Text("\(tag)\(data)")
             .font(font)
             .foregroundStyle(CheinColor.widgetNoteInk)
+            .tracking(0.25)
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -437,6 +440,13 @@ private extension View {
 }
 
 // MARK: - widgets-gallery
+
+private struct L01GalleryTitle: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
 
 struct WidgetsGalleryPage: View {
     let state: String
@@ -488,6 +498,7 @@ struct WidgetsGalleryPage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinRadius.xs / 2)
                         .padding(.bottom, CheinSpace.titleToContent)
+                        .anchorPreference(key: L01GalleryTitle.self, value: .bounds) { $0 }
                     Section {
                         home.padding(.top, CheinRadius.xs)
                         lockScreen
@@ -500,7 +511,7 @@ struct WidgetsGalleryPage: View {
             }
             .onPreferenceChange(L01OffsetKey.self) { y in compactTitle = y < -CheinHit.minimum }
         }
-        .background { wall.ignoresSafeArea() }
+        .backgroundPreferenceValue(L01GalleryTitle.self) { title in wall(title).ignoresSafeArea() }
         .animation(reduce ? nil : CheinMotion.push, value: session.widgetSky)
         .animation(reduce ? nil : CheinMotion.push, value: session.widgetLook)
         .animation(reduce ? nil : CheinMotion.glass, value: session.widgetNotes)
@@ -528,29 +539,33 @@ struct WidgetsGalleryPage: View {
 
     // MARK: chrome
 
-    private var wall: some View {
-        // `.wg-wall > i`: home-hero-fog.jpg (center 30 % / cover, brightness .62, saturate .8) under a navy → black wash
-        ZStack {
-            CheinColor.ground
-            GeometryReader { geo in
-                CheinPicture(L01Pictures.dFogWall)
-                    .frame(width: geo.size.width, height: geo.size.height + 180)
-                    .offset(y: -180 * 0.3)
-                    .colorMultiply(Color(white: 0.62))
-                    .saturation(0.8)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-            }
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.widget(0x080C1C, 0.35), location: 0),
-                    .init(color: CheinColor.widget(0x080C1C, 0.15), location: 0.4),
-                    .init(color: CheinColor.widget(0x05060A, 0.75), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+    private func wall(_ title: Anchor<CGRect>?) -> some View {
+        // .wg-wall starts after the title, sticks at the viewport top, and extends
+        // 180pt above its origin. The wash and photo share that same overscan.
+        GeometryReader { geo in
+            let bleed: CGFloat = 180
+            let origin = title.map { geo[$0].maxY } ?? 0
+            CheinPicture(L01Pictures.dFogWall)
+                .frame(width: geo.size.width, height: geo.size.height + bleed)
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CheinColor.widget(0x080C1C, 0.35), location: 0),
+                            .init(color: CheinColor.widget(0x080C1C, 0.15), location: 0.4),
+                            .init(color: CheinColor.widget(0x05060A, 0.75), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .compositingGroup()
+                .colorMultiply(Color(white: 0.62))
+                .saturation(0.8)
+                .offset(y: max(0, origin) - bleed)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                .clipped()
         }
+        .background(CheinColor.ground)
         .accessibilityHidden(true)
     }
 
