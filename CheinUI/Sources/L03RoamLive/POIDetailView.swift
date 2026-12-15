@@ -73,20 +73,20 @@ struct POIDetailPage: View {
         .background(L03Ambient())
         .navigationTitle(shown == "catalog" ? poi.name.text(lang) : L03Text.spot.text(lang))
         .l03LargeNav()
-        .l03Back(isRoot: isRoot)
+        .l03Back(isRoot: isRoot, enabled: sheet == nil)
         .toolbar {
-            ToolbarItem(placement: .l03Trail) {
-                Button { sheet = .share } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .foregroundStyle(CheinColor.textPrimary)
+            if sheet == nil {
+                ToolbarItem(placement: .l03Trail) {
+                    Button { sheet = .share } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .accessibilityLabel(L03Text.share.text(lang))
                 }
-                .accessibilityLabel(L03Text.share.text(lang))
-                .accessibilityHidden(sheet != nil)
-                .disabled(sheet != nil)
             }
         }
-        .l03EdgeBack(enabled: !isRoot)
+        .l03EdgeBack(enabled: !isRoot && sheet == nil)
         .safeAreaInset(edge: .bottom) {
             if interactive {
                 cta

@@ -978,13 +978,14 @@ struct L03SheetHeader: View {
 
 struct L03BackToolbar: ViewModifier {
     var isRoot: Bool
+    var enabled: Bool
     @EnvironmentObject private var chrome: L03Chrome
 
     func body(content: Content) -> some View {
         content
             .l03HideSystemBack()
             .toolbar {
-                if !isRoot || chrome.canExit {
+                if enabled && (!isRoot || chrome.canExit) {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { chrome.pop() }
                     }
@@ -994,8 +995,8 @@ struct L03BackToolbar: ViewModifier {
 }
 
 extension View {
-    func l03Back(isRoot: Bool) -> some View {
-        modifier(L03BackToolbar(isRoot: isRoot))
+    func l03Back(isRoot: Bool, enabled: Bool = true) -> some View {
+        modifier(L03BackToolbar(isRoot: isRoot, enabled: enabled))
     }
 
     @ViewBuilder
