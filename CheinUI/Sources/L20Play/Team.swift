@@ -7,6 +7,10 @@ struct PlayLeadPage: View {
     @EnvironmentObject private var session: L20Session
     @State private var arrivedTick = 0
 
+    private var inlineLeadActions: Bool {
+        session.state == "verify" || session.state == "settled"
+    }
+
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: session.state == "member" ? "我的队伍" : "领队台", trailing: .chat) {
             switch session.state {
@@ -25,8 +29,13 @@ struct PlayLeadPage: View {
             default:
                 leader
             }
+            if inlineLeadActions {
+                bar
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.titleToContent)
+            }
         } bottom: {
-            bar
+            if !inlineLeadActions { bar }
         }
         .onAppear { _ = CheinLink.to("channel-chat") }
         .onChange(of: session.state) { _, next in
@@ -139,54 +148,76 @@ struct PlayLeadPage: View {
     }
 
     private var verify: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             Txt("核销门票", style: .title3, weight: .bold).padding(.horizontal, CheinSpace.side)
-            Txt("扫队员的入场码，或在下面直接确认。", role: .secondary).padding(.horizontal, CheinSpace.side)
+            Txt("扫队员的入场码，或在下面直接确认。", style: .subhead, role: .secondary).lineSpacing(4).padding(.horizontal, CheinSpace.side)
             PlayCard {
-                ForEach(Array(Squad.people.enumerated()), id: \.element.name) { row, mate in
-                    HStack(spacing: CheinSpace.cardGap) {
-                        avatar(mate.name)
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
-                            Txt(mate.name, weight: .semibold)
-                            Txt("标准票 · ¥39", style: .footnote, role: .secondary)
-                        }
-                        Spacer(minLength: 0)
-                        if session.verified.contains(mate.name) {
-                            Txt("已核销", style: .caption, weight: .semibold, role: .success)
-                                .padding(.horizontal, CheinSpace.cardGap / 2)
-                                .frame(minHeight: CheinSpace.side + CheinRadius.xs)
-                                .background(CheinColor.success.opacity(0.16), in: Capsule())
-                                .transition(.scale(scale: 0.8).combined(with: .opacity))
-                        } else {
-                            FidCBusyPill(zh: "核销", compact: true, busy: false, haptic: .success) {
-                                withAnimation(CheinMotion.pop) { _ = session.verified.insert(mate.name) }
-                                session.report(L20Copy.both("已核销 \(mate.name)", "\(L20Copy.s(mate.name).en) is redeemed"))
+                VStack(spacing: 0) {
+                    ForEach(Array(Squad.people.enumerated()), id: \.element.name) { row, mate in
+                        HStack(spacing: CheinRadius.s) {
+                            avatar(mate.name)
+                            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
+                                Txt(mate.name, style: .subhead, weight: .semibold)
+                                Txt("标准票 · ¥39", style: .caption, role: .secondary)
                             }
-                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            Spacer(minLength: 0)
+                            if session.verified.contains(mate.name) {
+                                Txt("已核销", style: .caption, weight: .semibold, role: .success)
+                                    .padding(.horizontal, CheinSpace.cardGap / 2)
+                                    .frame(minHeight: CheinSpace.side + CheinRadius.xs)
+                                    .background(CheinColor.success.opacity(0.16), in: Capsule())
+                                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            } else {
+                                FidCBusyPill(zh: "核销", compact: true, busy: false, haptic: .success) {
+                                    withAnimation(CheinMotion.pop) { _ = session.verified.insert(mate.name) }
+                                    session.report(L20Copy.both("已核销 \(mate.name)", "\(L20Copy.s(mate.name).en) is redeemed"))
+                                }
+                                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            }
                         }
+                        .frame(minHeight: CheinHit.minimum)
+                        .modifier(L20PlayLeadRule(first: row == 0))
                     }
-                    .modifier(L20PlayLeadRule(first: row == 0))
                 }
             }
             .padding(.horizontal, CheinSpace.side)
         }
+        .padding(.top, -CheinSpace.cardGap)
     }
 
     private var settle: some View {
         let done = session.state == "settled"
-        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        return VStack(alignment: .leading, spacing: done ? CheinRadius.s : CheinSpace.cardGap) {
             Txt(done ? "已集体结算" : "集体结算", style: .title3, weight: .bold).padding(.horizontal, CheinSpace.side)
                 .id(done)
                 .transition(.opacity)
-            Txt(done ? "奖励已发到每个人的漫游护照。" : "结束这一局，按全队进度给每人发奖励。没走完的人会按完成的站数结算。", role: .secondary)
+            Txt(done ? "奖励已发到每个人的漫游护照。" : "结束这一局，按全队进度给每人发奖励。没走完的人会按完成的站数结算。", style: done ? .subhead : .body, role: .secondary)
+                .lineSpacing(done ? 4 : 0)
                 .padding(.horizontal, CheinSpace.side)
             PlayCard {
-                KV(key: "全队用时", value: "1:42:05")
-                KV(key: "完成站数", value: "11 / 12")
-                KV(key: "每人奖励", value: "5 枚城瘾 · 120 城币")
-                KV(key: "未完成", value: "林野 · 差 1 站")
+                VStack(spacing: done ? 0 : CheinSpace.cardGap) {
+                    summaryRow(done: done, key: "全队用时", value: "1:42:05")
+                    summaryRow(done: done, key: "完成站数", value: "11 / 12")
+                    summaryRow(done: done, key: "每人奖励", value: "5 枚城瘾 · 120 城币")
+                    summaryRow(done: done, key: "未完成", value: "林野 · 差 1 站")
+                }
             }
             .padding(.horizontal, CheinSpace.side)
+        }
+        .padding(.top, done ? -CheinSpace.cardGap : 0)
+    }
+
+    @ViewBuilder private func summaryRow(done: Bool, key: String, value: String) -> some View {
+        if done {
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                Txt(key, style: .subhead, role: .secondary)
+                Txt(value, style: .subhead, weight: .semibold, align: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.vertical, CheinRadius.xs)
+            .frame(minHeight: 38)
+        } else {
+            KV(key: key, value: value)
         }
     }
 
@@ -745,6 +776,7 @@ struct ShakeTask: View {
 }
 
 struct QuietTask: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @Environment(\.sensorSeal) private var sensorSeal
     @EnvironmentObject private var session: L20Session
@@ -753,18 +785,26 @@ struct QuietTask: View {
     @State private var noisy = false
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            brief("静默", "保持安静 10 秒，听见老码头的钟")
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            PlayCard {
+                VStack(alignment: .leading, spacing: 6) {
+                    Txt("静默", weight: .bold)
+                    Txt("保持安静 10 秒，听见老码头的钟", style: .subhead, role: .secondary)
+                        .lineSpacing(4)
+                }
+            }
             TimelineView(.periodic(from: .now, by: 0.16)) { context in
                 let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.16)
                 HStack(alignment: .bottom, spacing: 5) {
                     ForEach(0..<16, id: \.self) { index in
                         Capsule()
-                            .fill(CheinColor.accent)
+                            .fill(Color(red: 100 / 255, green: 210 / 255, blue: 1))
                             .frame(width: 10, height: wave(tick, index))
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2 + CheinSpace.side, alignment: .bottom)
+                .frame(height: 140, alignment: .bottom)
+                .frame(maxWidth: .infinity)
+                .frame(height: typeSize.isAccessibilitySize ? 140 : 330)
             }
             .accessibilityHidden(true)
             Txt(noteZh, en: noteEn)
@@ -800,6 +840,7 @@ struct QuietTask: View {
                 .accessibilityLabel(Text(L20Copy.s("按住保持安静").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
+        .padding(.top, -CheinSpace.cardGap)
         .task(id: holding) {
             guard holding else { return }
             var n = 10

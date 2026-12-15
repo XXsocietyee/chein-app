@@ -1563,12 +1563,13 @@ struct DiceKit: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "掷骰子", title: "掷到几，就做第几件事", system: "dice")
             Button(action: throwDice) {
-                HStack(spacing: CheinSpace.sectionTop - CheinSpace.cardGap / 2) {
+                HStack(spacing: 18) {
                     FidADie(value: faces.0).modifier(FidATumble(on: rolling))
+                        .frame(maxWidth: .infinity)
                     FidADie(value: faces.1).modifier(FidATumble(on: rolling))
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CheinSpace.sectionTop - CheinSpace.cardGap / 2)
+                .padding(.vertical, 10)
             }
             .buttonStyle(.plain)
             .cheinHaptic(.rigid, trigger: throwID)
@@ -1576,8 +1577,8 @@ struct DiceKit: View {
                 ForEach(table, id: \.self) { item in
                     Txt(item, style: .caption)
                         .padding(CheinSpace.cardGap / 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
                 }
             }
             PButton("掷骰子", enabled: !rolling, haptic: .rigid) { throwDice() }

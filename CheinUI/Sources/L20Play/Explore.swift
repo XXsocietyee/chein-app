@@ -1517,6 +1517,11 @@ struct FreeExplorePage: View {
             default:
                 ledger
             }
+        } bottom: {
+            if session.state == "catalog" {
+                PButton("购买权益包") { session.open(CheinLink.to("topic-pricing"), params: ["id": "t1"]) }
+                    .padding(.bottom, -CheinSpace.side)
+            }
         }
         .overlay {
             LaneLayer(owned: [.exploreDate, .exploreSwap, .exploreReview, .exploreRefund, .reserveActions])
@@ -1525,12 +1530,12 @@ struct FreeExplorePage: View {
 
     private var catalog: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Txt("一猫三主 · 自由探索", style: .title3, weight: .bold)
+            Txt("一猫三主 · 自由探索", style: .title2, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
             ForEach(Array(["红砖街角", "嘉澜庭", "步高里"].enumerated()), id: \.offset) { index, chapter in
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    Txt("\(chapter) · 每人1次", en: "\(L20Copy.s(chapter).en) · 1 per person", style: .footnote, weight: .semibold, role: .secondary)
-                        .padding(.horizontal, CheinSpace.side)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    Txt("\(chapter) · 每人1次", en: "\(L20Copy.s(chapter).en) · 1 per person", style: .subhead, weight: .semibold, role: .secondary)
+                        .padding(.leading, 4)
                     L20PlayGroup {
                         ForEach(Array(BenefitUnits.stores.enumerated()), id: \.offset) { store, name in
                             if store > 0 { L20PlayHairline() }
@@ -1540,17 +1545,13 @@ struct FreeExplorePage: View {
                                 Txt((index + store) % 3 == 0 ? "暂不可用" : "可用", role: .secondary)
                             }
                             .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinSpace.rowHeight)
+                            .frame(minHeight: CheinSpace.rowHeight + 4)
                         }
                     }
-                    .padding(.horizontal, -CheinSpace.side)
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
-            }
-            PButton("购买权益包") { session.open(CheinLink.to("topic-pricing"), params: ["id": "t1"]) }
-                .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.sectionTop)
+            }
         }
     }
 

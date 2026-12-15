@@ -108,6 +108,7 @@ struct PlayHubPage: View {
                         Txt(mode, weight: .semibold)
                     } else {
                         Txt("\(status) · \(mode)", en: "\(statusEN) · \(L20Copy.s(mode).en)", weight: .semibold)
+                            .lineLimit(typeSize <= .large ? 1 : nil)
                     }
                     Txt(detailZH, en: detailEN, style: .caption, role: .secondary)
                         .lineLimit(largeText ? nil : 1)
@@ -159,7 +160,7 @@ struct PlayHubPage: View {
                     .padding(.vertical, CheinRadius.xs / 2 + 1)
                     .background(.ultraThinMaterial, in: largeText ? AnyShape(CheinRadius.continuous(CheinRadius.card)) : AnyShape(Capsule()))
                     .padding(.trailing, CheinHit.minimum)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 4)
                     Txt(game.title, style: .title1, weight: .heavy)
                         .padding(.trailing, largeText ? 0 : CheinHit.minimum)
                         .padding(.bottom, CheinRadius.xs / 2)
@@ -172,8 +173,9 @@ struct PlayHubPage: View {
                             .padding(.bottom, CheinRadius.xs)
                     }
                     Txt(game.rule, style: .footnote)
+                        .lineSpacing(3)
                         .opacity(0.82)
-                        .frame(maxWidth: ruleWidth, alignment: .leading)
+                        .frame(maxWidth: largeText ? .infinity : ruleWidth, alignment: .leading)
                         .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinRadius.xs, y: 1)
                         .padding(.bottom, CheinRadius.s)
                     footer {
@@ -185,7 +187,7 @@ struct PlayHubPage: View {
                                     .foregroundStyle(game.ink.color)
                             }
                             Text(L20Copy.s(active ? "继续" : "开始").text(lang))
-                                .font(.chein(.body, weight: .bold))
+                                .font(.chein(.subhead, weight: .bold))
                                 .foregroundStyle(CheinColor.primaryText)
                         }
                         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
