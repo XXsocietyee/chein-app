@@ -456,23 +456,21 @@ struct L06ChatPress<Content: View>: View {
                 GeometryReader { proxy in
                     // Allow for touch expansion near the timestamp without moving the text.
                     let heading = anchors[.heading].map { proxy[$0].insetBy(dx: 0, dy: -12) }
-                    Color.clear
+                    let hitArea = Color.clear
                         .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
-                        .simultaneousGesture(
-                            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
-                                .updating($pressing) { down, state, _ in state = down }
-                                .exclusively(before: TapGesture())
-                                .onEnded { gesture in
-                                    switch gesture {
-                                    case .first:
-                                        let frame = proxy.frame(in: .named(L06ChatSpace.name))
-                                        let body = anchors[.body].map { proxy[$0] }
-                                        onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
-                                    case .second:
-                                        onTap()
-                                    }
-                                }
-                        )
+                    let hold = LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
+                        .updating($pressing) { down, state, _ in state = down }
+                        .onEnded { _ in
+                            let frame = proxy.frame(in: .named(L06ChatSpace.name))
+                            let body = anchors[.body].map { proxy[$0] }
+                            onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
+                        }
+                    if textOnly {
+                        // Plain text has no tap action. Let the scroll view handle drags immediately.
+                        hitArea.simultaneousGesture(hold)
+                    } else {
+                        hitArea.gesture(hold.exclusively(before: TapGesture().onEnded { onTap() }))
+                    }
                 }
             }
             .accessibilityElement(children: .combine)
