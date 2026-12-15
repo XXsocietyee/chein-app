@@ -25,7 +25,11 @@ struct QuestifyApp: App {
     var body: some Scene {
         WindowGroup {
             if CheinNativeUI.enabled {
-                CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage))
+                CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), login: {
+                    AnyView(NativeLoginHost(session: sessionContainer.session))
+                })
+                .modifier(AppLanguageEnvironment(stored: storedLanguage))
+                .task { await sessionContainer.session?.bootstrap() }
             } else {
             Group {
                 #if DEBUG
