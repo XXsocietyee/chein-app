@@ -42,6 +42,7 @@ struct L06ChatView: View {
 
     @EnvironmentObject var session: L06Session
     @Environment(\.cheinLang) var lang
+    @Environment(\.dynamicTypeSize) var typeSize
     let kind: Kind
     let route: L06Route
 
@@ -567,18 +568,25 @@ struct L06ChatView: View {
         }
     }
 
+    func profileFace(_ bubble: L06Bubble, size: CGFloat, label: CheinCopy) -> some View {
+        Button { openProfile(bubble.author) } label: {
+            L06ChatFace(id: bubble.author, size: size)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .top)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L06PressStyle())
+        .disabled(bubble.author == "me")
+        .accessibilityLabel(Text(label.text(lang)))
+    }
+
     func chatRow(_ bubble: L06Bubble) -> some View {
         let mine = bubble.author == "me"
-        return HStack(alignment: mine ? .center : .top, spacing: 9) {
+        return HStack(alignment: mine ? .center : .top, spacing: mine ? 9 : 4) {
             if mine {
                 Spacer(minLength: CheinSpace.sectionTop)
                 sendState(bubble)
             } else {
-                Button { openProfile(bubble.author) } label: {
-                    L06ChatFace(id: bubble.author, size: 34)
-                }
-                .buttonStyle(L06PressStyle())
-                .accessibilityLabel(Text(name(bubble.author).text(lang)))
+                profileFace(bubble, size: 34, label: name(bubble.author))
             }
             VStack(alignment: mine ? .trailing : .leading, spacing: CheinRadius.xs / 2) {
                 if !mine {
@@ -607,6 +615,8 @@ struct L06ChatView: View {
                 Spacer(minLength: CheinSpace.sectionTop)
             }
         }
+        // Keep the 34 pt face at x=14 and incoming text at x=57.
+        .padding(.leading, mine ? 0 : -5)
     }
 
     func whoLine(_ bubble: L06Bubble) -> some View {
@@ -671,6 +681,8 @@ struct L06ChatView: View {
         L06ChatPress(
             flash: model.flashID == bubble.id,
             label: accessLabel(bubble),
+            textOnly: bubble.kind == .text,
+            alignment: kind == .direct && bubble.author == "me" ? .trailing : .leading,
             onTap: { tap(bubble) },
             onHold: { rect in openLift(bubble.id, rect: rect) },
             content: content
@@ -818,7 +830,7 @@ struct L06ChatView: View {
                 .padding(.vertical, 2)
                 .background(mine ? CheinColor.accent.opacity(0.18) : CheinColor.secondaryFill, in: shape)
                 .overlay(shape.stroke(mine ? CheinColor.accent : CheinColor.secondaryFill, lineWidth: room ? 1 : 0.5))
-                .frame(minHeight: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L06PressStyle())

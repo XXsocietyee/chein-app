@@ -410,11 +410,35 @@ struct L06ChatViewer: View {
     }
 }
 
+/// In a room text row the name opens a profile; only the message is lifted.
+struct L06ChatTextBounds: PreferenceKey {
+    enum Part { case heading, body }
+    static var defaultValue: [Part: Anchor<CGRect>] { [:] }
+
+    static func reduce(value: inout [Part: Anchor<CGRect>], nextValue: () -> [Part: Anchor<CGRect>]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+private struct L06ChatHitArea: Shape {
+    let heading: CGRect?
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        if let heading, rect.intersects(heading) {
+            path.addRect(rect.intersection(heading))
+        }
+        return path
+    }
+}
+
 /// Bubble press wrapper: shrinks while pressed, taps through, and after 0.48 s reports a long press with the
 /// bubble's frame in the chat coordinate space so the lift menu can grow from the bubble itself.
 struct L06ChatPress<Content: View>: View {
     var flash = false
     let label: CheinCopy
+    let textOnly: Bool
+    let alignment: Alignment
     let onTap: () -> Void
     let onHold: (CGRect) -> Void
     @ViewBuilder var content: () -> Content
@@ -427,10 +451,12 @@ struct L06ChatPress<Content: View>: View {
             .brightness(flash ? 0.1 : 0)
             .animation(CheinMotion.press, value: pressing)
             .animation(CheinMotion.pop, value: flash)
-            .overlay {
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
+            .overlayPreferenceValue(L06ChatTextBounds.self) { anchors in
                 GeometryReader { proxy in
+                    let heading = anchors[.heading].map { proxy[$0] }
                     Color.clear
-                        .contentShape(Rectangle())
+                        .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
                         .gesture(
                             LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
                                 .updating($pressing) { down, state, _ in state = down }
@@ -438,7 +464,9 @@ struct L06ChatPress<Content: View>: View {
                                 .onEnded { gesture in
                                     switch gesture {
                                     case .first:
-                                        onHold(proxy.frame(in: .named(L06ChatSpace.name)))
+                                        let frame = proxy.frame(in: .named(L06ChatSpace.name))
+                                        let body = anchors[.body].map { proxy[$0] }
+                                        onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
                                     case .second:
                                         onTap()
                                     }
@@ -449,7 +477,10 @@ struct L06ChatPress<Content: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(label.text(lang)))
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { onTap() }
+            .accessibilityAction {
+                // A plain text tap has no action. VoiceOver activation opens its menu.
+                if textOnly { onHold(.zero) } else { onTap() }
+            }
             .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { onHold(.zero) }
     }
 }

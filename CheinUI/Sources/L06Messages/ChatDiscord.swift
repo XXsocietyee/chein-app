@@ -322,28 +322,42 @@ extension L06ChatView {
             if let reply = bubble.replyTo {
                 dcReply(reply)
             }
-            HStack(alignment: .top, spacing: CheinRadius.s) {
+            HStack(alignment: .top, spacing: 10) {
                 if grouped {
-                    Color.clear.frame(width: 40, height: 1)
+                    Color.clear.frame(width: CheinHit.minimum, height: 1)
                 } else {
-                    Button { openProfile(bubble.author) } label: {
-                        L06ChatFace(id: bubble.author, size: 40)
-                    }
-                    .buttonStyle(L06PressStyle())
-                    .disabled(mine)
-                    .accessibilityLabel(Text(dcName(bubble.author).text(lang)))
+                    profileFace(bubble, size: 40, label: dcName(bubble.author))
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    if !grouped {
-                        dcHeader(bubble, index: index, role: role)
+                    if !grouped && bubble.kind == .text && !typeSize.isAccessibilitySize {
+                        // Extend short lines into the empty space beside the heading.
+                        pressable(bubble) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                dcHeader(bubble, index: index, role: role)
+                                    .anchorPreference(key: L06ChatTextBounds.self, value: .bounds) { [.heading: $0] }
+                                    // Leave a full 44 × 44 square beside the excluded heading.
+                                    .padding(.trailing, CheinHit.minimum)
+                                dcBody(bubble)
+                                    .opacity(bubble.sending ? 0.55 : 1)
+                                    .anchorPreference(key: L06ChatTextBounds.self, value: .bounds) { [.body: $0] }
+                            }
+                        }
+                        .accessibilityValue(Text([roleTag(role)?.text(lang), dcTimeLabel(index).text(lang)]
+                            .compactMap { $0 }.joined(separator: ", ")))
+                    } else {
+                        if !grouped {
+                            dcHeader(bubble, index: index, role: role)
+                        }
+                        pressable(bubble) { dcBody(bubble) }
+                            .opacity(bubble.sending ? 0.55 : 1)
                     }
-                    pressable(bubble) { dcBody(bubble) }
-                        .opacity(bubble.sending ? 0.55 : 1)
                     reactRow(bubble, room: true)
                     dcStatus(bubble)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // Reserve two points of the outer gutter for the wider avatar button.
+            .padding(.leading, -2)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, grouped ? 1 : CheinRadius.xs)
@@ -365,6 +379,8 @@ extension L06ChatView {
             }
             .buttonStyle(.plain)
             .disabled(bubble.author == "me")
+            // The adjacent 44 pt avatar is the accessible control for this same action.
+            .accessibilityHidden(true)
             if let tag = roleTag(role) {
                 roleChip(tag, role: role)
             }
@@ -517,7 +533,7 @@ extension L06ChatView {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: CheinRadius.l)
+            .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
