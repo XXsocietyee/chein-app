@@ -559,13 +559,16 @@ private struct L11TopBleed: ViewModifier {
 
 #Preview("Official") {
     L11CheckoutRoot(pageID: "official-detail", state: "normal")
+        .l11CheckoutPreview(true)
 }
 
 #Preview("Official ended") {
     L11CheckoutRoot(pageID: "official-detail", state: "ended")
+        .l11CheckoutPreview(true)
         .environment(\.cheinLang, .en)
 }
 
 #Preview("Official joined") {
     L11CheckoutRoot(pageID: "official-detail", state: "joined")
+        .l11CheckoutPreview(true)
 }

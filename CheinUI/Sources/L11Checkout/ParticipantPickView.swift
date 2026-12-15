@@ -325,13 +325,16 @@ struct L11ParticipantForm: View {
 
 #Preview("Participants") {
     L11CheckoutRoot(pageID: "participant-pick", state: "normal")
+        .l11CheckoutPreview(true)
 }
 
 #Preview("Participants full") {
     L11CheckoutRoot(pageID: "participant-pick", state: "max")
+        .l11CheckoutPreview(true)
         .environment(\.cheinLang, .en)
 }
 
 #Preview("Participants empty") {
     L11CheckoutRoot(pageID: "participant-pick", state: "empty")
+        .l11CheckoutPreview(true)
 }

@@ -897,13 +897,16 @@ struct L11ReviewSheet: View {
 
 #Preview("Activity") {
     L11CheckoutRoot(pageID: "activity-detail", state: "normal")
+        .l11CheckoutPreview(true)
 }
 
 #Preview("Activity sold out") {
     L11CheckoutRoot(pageID: "activity-detail", state: "sold-out")
+        .l11CheckoutPreview(true)
         .environment(\.cheinLang, .en)
 }
 
 #Preview("Activity owner") {
     L11CheckoutRoot(pageID: "activity-detail", state: "owner")
+        .l11CheckoutPreview(true)
 }
