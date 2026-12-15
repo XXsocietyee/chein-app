@@ -206,8 +206,11 @@ struct DiscordServerCreatePage: View {
             }
             agreement
         }
-        .padding(.bottom, 120)
+        .padding(.bottom, 120 - agreementHitPadding)
     }
+
+    // The HTML spacer follows the 18 pt line box. Borrow its top for the 44 pt tap target.
+    private var agreementHitPadding: CGFloat { CheinHit.minimum - 18 }
 
     private var agreement: some View {
         Button {
@@ -215,7 +218,7 @@ struct DiscordServerCreatePage: View {
         } label: {
             (Text(CheinCopy(zh: "创建即表示你同意城瘾的 ", en: "By creating, you agree to Chein's ").text(lang))
                 .foregroundStyle(CheinColor.textSecondary)
-            + Text(CheinCopy(zh: "社区准则", en: "Community guidelines").text(lang))
+            + Text(CheinCopy(zh: "社区准则", en: "Community\u{00A0}guidelines").text(lang))
                 .foregroundStyle(CheinColor.accent)
                 .fontWeight(.semibold)
             + Text(lang == .en ? "." : "。")
@@ -223,11 +226,14 @@ struct DiscordServerCreatePage: View {
             .font(.chein(.footnote))
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .topLeading)
+            .lineSpacing(2)
+            .padding(.vertical, 1)
+            .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
+            .padding(.bottom, agreementHitPadding)
             .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
-        .padding(.horizontal, CheinSpace.sectionTop)
+        .padding(.horizontal, 32)
     }
 
     private func templateMark(_ id: Int) -> String {

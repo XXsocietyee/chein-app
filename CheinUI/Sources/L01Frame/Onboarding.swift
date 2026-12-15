@@ -946,20 +946,31 @@ struct OnbLocationPage: View {
                 .background(tint ? CheinColor.accent.opacity(0.18) : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: CheinRadius.xs) {
-                    L01Text(title)
-                        .font(.chein(.subhead, weight: .semibold)) // `.onb-why b`: 600 15px
-                        .foregroundStyle(CheinColor.textPrimary)
-                    if let badge {
-                        L01Text(badge)
-                            .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(tint ? CheinColor.accent : CheinColor.textPrimary.opacity(0.85))
-                            .padding(.horizontal, CheinRadius.xs)
-                            .padding(.vertical, 2)
-                            .background(tint ? CheinColor.accent.opacity(0.22) : CheinColor.textPrimary.opacity(0.12), in: CheinRadius.continuous(CheinRadius.xs))
+                let heading = L01Text(title)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                if let badge {
+                    let tag = L01Text(badge)
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(tint ? CheinColor.accent : CheinColor.textPrimary.opacity(0.85))
+                        .padding(.horizontal, CheinRadius.xs)
+                        .padding(.vertical, 2)
+                        .background(tint ? CheinColor.accent.opacity(0.22) : CheinColor.textPrimary.opacity(0.12), in: CheinRadius.continuous(CheinRadius.xs))
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: CheinRadius.xs) {
+                            heading
+                            tag
+                        }
+                        .fixedSize(horizontal: true, vertical: true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            heading
+                            tag
+                        }
                     }
+                    .frame(minHeight: 21)
+                } else {
+                    heading.frame(minHeight: 21)
                 }
-                .frame(minHeight: 21)
                 L01Text(detail)
                     .font(.chein(.footnote))
                     // Inline spans sit on the page's 15 × 1.4 line grid.
