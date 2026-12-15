@@ -63,5 +63,16 @@ enum L16GrowthContract {
             #expect(dest.growthSessionID == entry)
         }
     }
-    #expect(L16Dest(pageID: "character", state: "normal").growthSessionID == nil)
+    #expect(L16Dest(pageID: "character", state: "normal").growthSessionID == "participation-list")
+}
+
+@Test func albumSegmentsAndCharactersRequireRealCollections() {
+    for (deck, entry) in [("seal", "p3-stamp-album"), ("badge", "badges"), ("post", "p3-object-cards"),
+                          ("char", "participation-list"), ("unknown", "p3-stamp-album")] {
+        #expect(L16Dest(pageID: "collection-book", state: "normal", param: deck).growthSessionID == entry)
+    }
+    #expect(L16Dest(pageID: "collection-book", state: "loading").growthSessionID == "p3-stamp-album")
+    #expect(L16Dest(pageID: "badge-3d", state: "normal", param: "sample").growthSessionID == "badges")
+    #expect(L16Dest(pageID: "character", state: "running", param: "42").growthSessionID == "participation-list")
+    #expect(L16Dest(pageID: "report", state: "normal").growthSessionID == nil)
 }

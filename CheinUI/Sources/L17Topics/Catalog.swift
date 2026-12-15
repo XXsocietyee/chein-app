@@ -20,7 +20,22 @@ public enum L17Topics {
     ]
 }
 
+extension L17Topics {
+    /// Only the host's catalog can select a real project, article, template or ticket.
+    static func sessionEntry(for page: String) -> String? {
+        switch page {
+        case "project-detail": "my-projects"
+        case "info-detail": "info-guide"
+        case "template-detail", "template-shelf", "topic-preview", "topic-template-detail": "template-shelf"
+        case "topic-detail", "topic-tickets": "topic-list"
+        default: nil
+        }
+    }
+}
+
 public struct L17TopicsScreen: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
     private let pageID: String
     @State private var session: L17Session
     @State private var path: [L17Route] = []
@@ -36,6 +51,30 @@ public struct L17TopicsScreen: View {
     }
 
     public var body: some View {
+        if let sessionPage, let entry = L17Topics.sessionEntry(for: path.last?.id ?? pageID) {
+            if let target = CheinSessionPage.path(for: entry) {
+                sessionPage(target)
+                    .environment(\.cheinLocalBack, { leaveSessionPage() })
+            } else {
+                L17EmptyState(
+                    symbol: "exclamationmark.triangle",
+                    title: L17Copy("此页面暂不可用", "This page is currently unavailable"),
+                    actionTitle: L17Copy("返回", "Back"),
+                    action: leaveSessionPage
+                )
+            }
+        } else {
+            topicStack
+        }
+    }
+
+    private func leaveSessionPage() {
+        if !path.isEmpty { path.removeLast() }
+        else if let localBack { localBack() }
+        else { CheinRoute.exitRoute() }
+    }
+
+    private var topicStack: some View {
         // Every `session.go(id)` pushes a real page: this lane's own screen, or the owning lane's
         // screen through `CheinRoutedPage` (proto `data-push`), with system swipe-back.
         NavigationStack(path: $path) {

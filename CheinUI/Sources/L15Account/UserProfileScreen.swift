@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinAssets
 import CheinDesign
 import SwiftUI
@@ -5,6 +6,7 @@ import SwiftUI
 struct UserProfileScreen: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinSessionPage) private var sessionPage
     let state: String
     let params: [String: String]
     @State private var phase: String
@@ -15,6 +17,10 @@ struct UserProfileScreen: View {
         self.state = state
         self.params = params
         _phase = State(initialValue: state)
+    }
+
+    private var canSelectMember: Bool {
+        sessionPage != nil && CheinSessionPage.path(for: "follow-list") != nil
     }
 
     private var isSelf: Bool { phase == "self" || params["self"] == "1" }
@@ -37,8 +43,11 @@ struct UserProfileScreen: View {
                             systemImage: "person",
                             title: C("链接已失效", "Link has expired"),
                             detail: C("这个主页链接缺少用户信息", "This profile link is missing user info"),
-                            actionTitle: C("返回", "Back")
-                        ) { hub.back() }
+                            actionTitle: canSelectMember ? C("查看关注与粉丝", "View following and followers") : C("返回", "Back")
+                        ) {
+                            if canSelectMember { hub.go("follow-list") }
+                            else { hub.back() }
+                        }
                     } else if phase == "loading" {
                         profileSkeleton
                     } else if phase == "error" {

@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -30,7 +31,23 @@ extension EnvironmentValues {
     }
 }
 
+extension L15Route {
+    /// Links can request a tab or the signed-in viewer, never a sample member's identity.
+    var socialSessionID: String? {
+        switch pageID {
+        case "follow-list":
+            params["tab"] == "1" ? "follow-list-followers" : "follow-list"
+        case "user-profile" where state == "self" || params["self"] == "1":
+            "user-profile-self"
+        default:
+            nil
+        }
+    }
+}
+
 public struct L15AccountScreen: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
     private let root: L15Route
     @StateObject private var hub: AccountHub
     @Namespace private var zoom
@@ -41,6 +58,19 @@ public struct L15AccountScreen: View {
     }
 
     public var body: some View {
+        let route = hub.stack.last ?? root
+        if let sessionPage, let id = route.socialSessionID, let path = CheinSessionPage.path(for: id) {
+            sessionPage(path)
+                .environment(\.cheinLocalBack, {
+                    if hub.stack.isEmpty, let localBack { localBack() }
+                    else { hub.back() }
+                })
+        } else {
+            accountStack
+        }
+    }
+
+    private var accountStack: some View {
         NavigationStack(path: $hub.stack) {
             AccountPageBody(route: root)
                 .navigationDestination(for: L15Route.self) { route in
@@ -57,6 +87,7 @@ public struct L15AccountScreen: View {
 }
 
 struct AccountPageBody: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     let route: L15Route
 
     var body: some View {
@@ -66,9 +97,20 @@ struct AccountPageBody: View {
         case "crop":
             CropScreen(state: route.state, params: route.params)
         case "user-profile":
-            UserProfileScreen(state: route.state, params: route.params)
+            if sessionPage != nil {
+                UserProfileScreen(state: "missing-param", params: [:])
+            } else {
+                UserProfileScreen(state: route.state, params: route.params)
+            }
         case "follow-list":
-            FollowListScreen(state: route.state, params: route.params)
+            if sessionPage != nil {
+                AccountScreen {
+                    AccountNav(title: C("关注与粉丝", "Following and followers"))
+                    AccountStatus(systemImage: "person.2", title: C("关注与粉丝暂不可用", "Following and followers are unavailable"))
+                }
+            } else {
+                FollowListScreen(state: route.state, params: route.params)
+            }
         case "address-list":
             AddressListScreen(state: route.state, params: route.params)
         case "address-edit":

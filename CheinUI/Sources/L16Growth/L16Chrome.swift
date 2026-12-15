@@ -71,7 +71,16 @@ struct L16Dest: Identifiable {
     var growthSessionID: String? {
         switch pageID {
         case "video-bounty", "appeal": pageID
-        case "orient-score": "participation-list"
+        case "orient-score", "character": "participation-list"
+        case "badge-3d": "badges"
+        case "collection-book":
+            // Only select the section. The host resolves earned items and eligible roles.
+            switch param {
+            case "badge": "badges"
+            case "post": "p3-object-cards"
+            case "char": "participation-list"
+            default: "p3-stamp-album"
+            }
         default: nil
         }
     }
