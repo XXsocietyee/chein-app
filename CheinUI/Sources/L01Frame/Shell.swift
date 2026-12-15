@@ -1274,18 +1274,19 @@ private struct L01PostLauncher: View {
                     }
                     .buttonStyle(L01PressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    .accessibilityAction(.escape) { toggle(false) }
                     .padding(.trailing, (diameter - CheinSpace.cta) / 2)
                 } else {
                     trigger
                 }
             }
-            .frame(height: diameter)
+            .frame(minHeight: diameter)
             .padding(.trailing, CheinSpace.postLauncherSide)
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .foregroundStyle(CheinColor.textPrimary)
         .ignoresSafeArea(edges: .bottom)
-        .accessibilityAction(.escape) { toggle(false) }
+        .accessibilityElement(children: .contain)
         .onChange(of: expanded) { _, open in focused = open ? 0 : -1 }
         .cheinHaptic(.medium, trigger: activations)
     }
@@ -1305,7 +1306,7 @@ private struct L01PostLauncher: View {
                     .onEnded { _ in toggle(true) }
                     .exclusively(before: TapGesture().onEnded { session.open("post-compose") })
             )
-            .accessibilityElement()
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(label))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { session.open("post-compose") }
@@ -1335,6 +1336,7 @@ private struct L01PostLauncher: View {
         }
         .buttonStyle(L01PressStyle())
         .accessibilityFocused($focused, equals: index)
+        .accessibilityAction(.escape) { toggle(false) }
         .padding(.trailing, (diameter - CheinSpace.cta) / 2)
         .padding(.leading, CheinSpace.side)
         .offset(y: -distance)
