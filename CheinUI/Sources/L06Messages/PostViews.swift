@@ -127,12 +127,12 @@ struct PostDetailView: View {
 
     // MARK: - Threads detail (threads.js det override)
 
-    // threads.js .th2-views stays with the centered title when the post scrolls.
+    // threads.js .th2-views stays with the title. At AX sizes, let the count scroll with the post.
     private var threadHeader: some View {
         ZStack {
             VStack(spacing: 0) {
                 L06Label(CheinCopy(zh: "帖文", en: "Post"), weight: .bold)
-                L06Label(CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                if !typeSize.isAccessibilitySize { viewLabel }
             }
             .padding(.horizontal, CheinSpace.side + CheinHit.minimum * 2 + CheinRadius.xs)
             HStack(spacing: CheinRadius.xs) {
@@ -149,11 +149,17 @@ struct PostDetailView: View {
         }
     }
 
+    private var viewLabel: some View {
+        L06Label(CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
+            .frame(maxWidth: .infinity)
+    }
+
     private var threads: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L06PostOffsetProbe(space: Self.space)
+                    if typeSize.isAccessibilitySize { viewLabel }
                     mainPost
                     topicRow
                     sortRow
@@ -180,6 +186,7 @@ struct PostDetailView: View {
     private var mainPost: some View {
         let item = post
         let expanded = typeSize.isAccessibilitySize
+        let faceRadius = (CheinHit.minimum - CheinRadius.xs) / 2
         let metadata = expanded ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
                                 : AnyLayout(HStackLayout(spacing: CheinRadius.xs / 2))
         return VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -187,7 +194,7 @@ struct PostDetailView: View {
                 ZStack(alignment: .bottomTrailing) {
                     Button { openProfile(item) } label: {
                         L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : L06PostPhoto.face(post: item.id))
-                            .scaleEffect((CheinHit.minimum - CheinRadius.xs) / CheinHit.minimum)
+                            .scaleEffect(faceRadius * 2 / CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(L06ChannelViewsPressStyle())
@@ -201,10 +208,14 @@ struct PostDetailView: View {
                                 .overlay(Circle().strokeBorder(CheinColor.ground, lineWidth: 2.5))
                                 .rotationEffect(.degrees(following ? 360 : 0))
                                 .animation(CheinMotion.pop, value: following)
-                                .contentShape(Circle().inset(by: -CheinRadius.s))
+                                // Keep the badge on the rim, but move its hit circle clear of the avatar center.
+                                .offset(x: -CheinRadius.xs / 2, y: -CheinRadius.xs / 2)
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .contentShape(Circle())
                         }
                         .buttonStyle(L06ChannelViewsPressStyle())
-                        .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
+                        .offset(x: faceRadius, y: faceRadius)
+                        .accessibilityAddTraits(following ? .isSelected : [])
                         .accessibilityLabel(Text(CheinCopy(zh: "关注 \(item.name.zh)", en: "Follow \(item.name.en)").text(lang)))
                     }
                 }
@@ -230,7 +241,7 @@ struct PostDetailView: View {
                             .padding(.leading, expanded ? 0 : CheinRadius.xs / 2)
                             .layoutPriority(1)
                     }
-                    .frame(minHeight: CheinHit.minimum)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L06ChannelViewsPressStyle())
