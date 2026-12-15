@@ -28,9 +28,6 @@ private enum L02SQMetric {
     static let follow = CheinSpace.sectionTop
     /// 32 pt send button.
     static let send = CheinRadius.m * 2
-    /// 22 pt between post actions, 18 pt between comment actions.
-    static let actGap = CheinSpace.side + CheinRadius.xs * 3 / 4
-    static let commentActGap = CheinRadius.s * 3 / 2
     /// 56 pt state-box icon.
     static let stateIcon = CheinHit.minimum + CheinRadius.s
     /// 520 pt viewer stage.
@@ -114,6 +111,7 @@ struct L02Square: View {
     var params: [String: String] = [:]
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var booted = false
@@ -392,20 +390,27 @@ struct L02Square: View {
             }
             .buttonStyle(L02PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "打开用户主页", en: "Open user profile").text(lang)))
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                Text(author.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                Text(when.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(L02SQTone.ink3)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !own { followPill }
-            L02SQGlassButton(system: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions").text(lang)) {
-                openPop(.postMenu)
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+                : AnyLayout(HStackLayout(spacing: L02SQMetric.gap))
+            layout {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    Text(author.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    Text(when.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(L02SQTone.ink3)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: L02SQMetric.gap) {
+                    if !own { followPill }
+                    L02SQGlassButton(system: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions").text(lang)) {
+                        openPop(.postMenu)
+                    }
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -421,9 +426,9 @@ struct L02Square: View {
             Text(followed ? L02Copy.following.text(lang) : L02Copy.follow.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(followed ? CheinColor.textSecondary : CheinColor.primaryText)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .padding(.horizontal, CheinSpace.side * 7 / 8)
-                .frame(height: L02SQMetric.follow)
+                .frame(minHeight: L02SQMetric.follow)
                 .background(followed ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
@@ -529,7 +534,7 @@ struct L02Square: View {
     }
 
     private var actions: some View {
-        HStack(spacing: L02SQMetric.actGap) {
+        L02Flow(spacing: CheinRadius.xs / 2) {
             L02SQAct(
                 system: liked ? "heart.fill" : "heart",
                 count: likeCount,
@@ -570,8 +575,9 @@ struct L02Square: View {
             ) {
                 openShare()
             }
-            Spacer(minLength: 0)
         }
+        // Keep the first icon on the post text edge while expanding its tap target.
+        .padding(.leading, -CheinHit.minimum / 4)
         .padding(.top, CheinRadius.xs)
     }
 
@@ -626,16 +632,19 @@ struct L02Square: View {
         HStack(alignment: .top, spacing: L02SQMetric.gap) {
             commentAvatar(item)
             VStack(alignment: .leading, spacing: CheinRadius.xs * 3 / 8) {
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs))
+                layout {
                     Text(item.who.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: CheinRadius.xs)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
                     Text(item.when.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(L02SQTone.ink3)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
                 Text(item.text.text(lang))
                     .font(item.removed ? Font.chein(.subhead).italic() : Font.chein(.subhead))
@@ -651,6 +660,7 @@ struct L02Square: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinHit.minimum * 2, alignment: .top)
         .accessibilityElement(children: .contain)
     }
 
@@ -659,19 +669,23 @@ struct L02Square: View {
             session.open(CheinLink.to("friend-profile"), params: ["name": item.who.zh])
         } label: {
             L02SQAvatar(name: item.who.text(lang), size: L02SQMetric.small, mine: item.mine)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "打开用户主页", en: "Open user profile").text(lang)))
-        .overlay(alignment: .bottomTrailing) {
+        .overlay {
             if !item.mine && !item.followed && !item.removed {
                 followBadge(item)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }
+        .padding(-CheinRadius.xs / 2)
     }
 
     private func followBadge(_ item: L02Comment) -> some View {
-        let shift = CheinHit.minimum / 2 - L02SQMetric.badge / 2 + CheinRadius.xs / 2
+        let badge = L02SQMetric.badge
+        let shift = CheinHit.minimum - badge
         return Button {
             if let at = index(of: item.id) {
                 withAnimation(CheinMotion.pop) { comments[at].followed = true }
@@ -686,17 +700,22 @@ struct L02Square: View {
                 .frame(width: L02SQMetric.badge, height: L02SQMetric.badge)
                 .background(CheinColor.primaryFill, in: Circle())
                 .overlay(Circle().stroke(CheinColor.ground, lineWidth: 2))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Circle())
+                .offset(x: shift / 2, y: -CheinHit.minimum / 2)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum + badge)
+                // On the photo only the badge follows. Expand into the empty gutter below it.
+                .contentShape(Path { path in
+                    path.addRect(CGRect(x: shift, y: 0, width: badge, height: badge))
+                    path.addRect(CGRect(x: 0, y: badge, width: CheinHit.minimum, height: CheinHit.minimum))
+                })
         }
         .buttonStyle(L02PressStyle(scale: 0.85))
-        .offset(x: shift, y: shift)
+        .offset(y: shift + badge / 2)
         .accessibilityLabel(Text(CheinCopy(zh: "关注：\(item.who.zh)", en: "Follow \(item.who.en)").text(lang)))
     }
 
     private func commentLine(_ item: L02Comment) -> some View {
         let likes = item.likes + (item.liked ? 1 : 0)
-        return HStack(spacing: L02SQMetric.commentActGap) {
+        return L02Flow(spacing: 0) {
             L02SQAct(
                 system: item.liked ? "heart.fill" : "heart",
                 count: likes,
@@ -730,10 +749,10 @@ struct L02Square: View {
                     openSheet(.report)
                 }
             }
-            Spacer(minLength: 0)
         }
+        .padding(.leading, -CheinRadius.xs * 3 / 4)
         .padding(.vertical, -CheinRadius.xs)
-        .padding(.top, CheinRadius.xs / 4)
+        .padding(.top, 5)
     }
 
     private func lineText(_ title: CheinCopy, label: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -742,7 +761,7 @@ struct L02Square: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(L02SQTone.ink3)
                 .lineLimit(1)
-                .frame(minHeight: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
@@ -778,15 +797,17 @@ struct L02Square: View {
                         .padding(.trailing, L02SQMetric.gap)
                         .transition(.opacity)
                         .accessibilityAddTraits(.updatesFrequently)
-                } else {
+                } else if composerReady {
                     sendButton
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
             .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.xs * 3 / 4)
+            .padding(.trailing, sending || !composerReady ? CheinRadius.xs * 3 / 4 : 0)
             .frame(minHeight: CheinHit.minimum)
             .background(CheinColor.surface, in: Capsule())
             .animation(CheinMotion.pop, value: sending)
+            .animation(CheinMotion.pop, value: composerReady)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, L02SQMetric.gap)
@@ -805,8 +826,7 @@ struct L02Square: View {
     }
 
     private var sendButton: some View {
-        let ready = composerReady
-        return Button {
+        Button {
             send()
         } label: {
             Image(systemName: "arrow.up")
@@ -814,16 +834,11 @@ struct L02Square: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: L02SQMetric.send, height: L02SQMetric.send)
                 .background(CheinColor.accent, in: Circle())
-                .frame(minWidth: CheinHit.minimum - CheinRadius.xs, minHeight: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.88))
-        .scaleEffect(ready ? 1 : 0.6)
-        .opacity(ready ? 1 : 0)
-        .allowsHitTesting(ready)
-        .animation(CheinMotion.pop, value: ready)
         .accessibilityLabel(Text(CheinCopy(zh: "发送", en: "Send").text(lang)))
-        .accessibilityHidden(!ready)
     }
 
     private func send() {
@@ -1606,7 +1621,7 @@ private struct L02SQAct: View {
                 }
             }
             .foregroundStyle(tint)
-            .frame(minHeight: CheinHit.minimum)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.88))
