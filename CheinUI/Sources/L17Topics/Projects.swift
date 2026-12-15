@@ -900,7 +900,8 @@ struct L17ProjectDetail: View {
                     L17Mark(symbol: project.symbol)
                 }
             }
-                .frame(height: 244)
+                .frame(height: 250)
+                .frame(height: 244, alignment: .bottom)
                 .frame(maxWidth: .infinity)
                 .clipShape(Rectangle())
                 .overlay {
