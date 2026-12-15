@@ -755,25 +755,23 @@ import SwiftUI
                 .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
             }
 
-            Button {
-                CYHaptics.selection.play()
-                bookmarkTapped(post, actions: actions)
-            } label: {
-                Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: actionIconSize, height: actionIconSize)
-                    .cyIconSwap(value: post.isBookmarked == 1)
-                    .cySuccessBounce(trigger: post.isBookmarked == 1)
-                    .foregroundStyle(post.isBookmarked == 1 ? CYDS.Tone.text : CYDS.Tone.text2)
-                    .frame(minHeight: CYDS.Size.touch)
-                    .contentShape(Rectangle())
+            if post.generation == .communityV1 {
+                Button { bookmarkTapped(post, actions: actions) } label: {
+                    Image(systemName: post.isBookmarked == 1 ? "star.fill" : "star")
+                        .resizable().scaledToFit()
+                        .frame(width: actionIconSize, height: actionIconSize)
+                        .cyIconSwap(value: post.isBookmarked == 1)
+                        .cySuccessBounce(trigger: post.isBookmarked == 1)
+                        .foregroundStyle(post.isBookmarked == 1 ? CYDS.Tone.text : CYDS.Tone.text2)
+                        .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHint(Text("social.editor.bookmark"))
+                .disabled(instantBusy || contentGeneration != .communityV1 || post.id <= 0)
+                .accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : [])
+                .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add")))
+                .accessibilityIdentifier("square.detail.bookmark")
             }
-            .disabled(instantBusy)
-            .accessibilityAddTraits(post.isBookmarked == 1 ? .isSelected : [])
-            .accessibilityLabel(Text(LocalizedStringKey(post.isBookmarked == 1 ? "square.bookmark.remove" : "square.bookmark.add")))
-            .accessibilityHint(Text("social.editor.bookmark"))
-            .accessibilityIdentifier("square.detail.bookmark")
 
             if let route = makeShareRoute(for: post) {
                 ShareLink(item: route.url, preview: SharePreview(Self.sharePreviewTitle(route.payload.excerpt))) {
@@ -1160,7 +1158,8 @@ import SwiftUI
     /// MP `favoriteClick`: sign in, then `community.request` `POST /api/creativesquare/bookmark` with `id`, `bookmark` (1 or 0), and `request_id`.
     /// That client rewrites the call onto the existing community bookmark. This card does not open a second write.
     private func bookmarkTapped(_ post: SquarePost, actions: SocialActionCoordinator) {
-        guard post.id > 0 else { return }
+        guard post.id > 0, post.generation == .communityV1, contentGeneration == .communityV1 else { return }
+        CYHaptics.selection.play()
         instantOrReview(.action(.bookmark, enabled: post.isBookmarked != 1), target: .post(post.id),
                         fallback: .init(purpose: .bookmark, target: .post(post.id), text: "", enabled: post.isBookmarked != 1), actions: actions)
     }
@@ -1175,7 +1174,6 @@ import SwiftUI
         if contentGeneration == .communityV1, post.isLiked == 1 { return }
         likeTapped(post, actions: actions)
     }
-    /// Like stays on the community writer. Bookmark follows `favoriteClick` for every post: the same community bookmark, sent at once.
     private func sendsBookmarkNow(_ command: SocialActionCommand) -> Bool {
         if case .postAction(.bookmark, _, _) = command { return true }
         return false
@@ -1185,7 +1183,7 @@ import SwiftUI
     private func instantOrReview(_ command: SocialActionCommand, target: SocialActionTarget, fallback: EditorRoute,
                                  actions: SocialActionCoordinator) {
         let bookmark = sendsBookmarkNow(command)
-        guard (contentGeneration == .communityV1 || bookmark), actions.availability(for: command, target: target) == .approved else {
+        guard contentGeneration == .communityV1, actions.availability(for: command, target: target) == .approved else {
             if bookmark { instantMessage = "i18nR3.actionFailed"; return }
             editor = fallback
             return

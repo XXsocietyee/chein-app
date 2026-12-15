@@ -122,24 +122,24 @@ import XCTest
         let id = try XCTUnwrap(controller.begin(post: saved, collectionScope: reader.scope))
         await controller.prepare(id); h.wire.unreadableAfterWrite = true
         await controller.confirm(try XCTUnwrap(controller.review))
-        // B: PR #219 (5876b8686, 94f850130) matches live mylike postUnlike: code 200 drops the card with no
-        // info read-back, and a finished write keeps no pending lock, so there is nothing to recover on return.
-        XCTAssertEqual(controller.phase, .removed); XCTAssertEqual(h.wire.writes, 1)
-        let completion = ProfileFavoriteRemovalPresentation(id: id, postID: saved.id, scope: reader.scope)
-        let refreshed = expectation(description: "Current Settings collection refreshed")
-        completion.finish(controller: controller,
-            isCurrent: { owner.accepts(first, current: .current(h.session)) },
-            onRemoved: { await model.refresh(reader: reader, pageSize: 10); refreshed.fulfill() })
-        await fulfillment(of: [refreshed], timeout: 2)
-        XCTAssertTrue(model.state.visibleRows(scope: reader.scope).isEmpty)
+        XCTAssertEqual(controller.phase, .unknown); controller.retire(id)
         XCTAssertTrue(owner.close(first.id)); XCTAssertTrue(owner.open(.current(h.session)))
         let returned = try XCTUnwrap(owner.route), current = try XCTUnwrap(returned.access.removal)
         XCTAssertTrue(current === controller)
         await model.refresh(reader: returned.access.reader, pageSize: 10)
         XCTAssertTrue(model.state.visibleRows(scope: reader.scope).isEmpty)
+        XCTAssertEqual(current.recoveryAvailability(collectionScope: reader.scope), .pending([saved.id]))
+        let recovery = try XCTUnwrap(current.beginRecovery(postID: saved.id, collectionScope: reader.scope))
+        h.wire.unreadableAfterWrite = false; await current.reconcile(recovery)
+        XCTAssertEqual(current.phase, .removed); XCTAssertEqual(h.wire.writes, 1)
+        let completion = ProfileFavoriteRemovalPresentation(id: recovery, postID: saved.id, scope: reader.scope)
+        let refreshed = expectation(description: "Current Settings collection refreshed")
+        completion.finish(controller: current,
+            isCurrent: { owner.accepts(returned, current: .current(h.session)) },
+            onRemoved: { await model.refresh(reader: reader, pageSize: 10); refreshed.fulfill() })
+        await fulfillment(of: [refreshed], timeout: 2)
+        XCTAssertTrue(model.state.visibleRows(scope: reader.scope).isEmpty)
         XCTAssertEqual(current.recoveryAvailability(collectionScope: reader.scope), .pending([]))
-        XCTAssertNil(current.beginRecovery(postID: saved.id, collectionScope: reader.scope))
-        XCTAssertEqual(h.wire.writes, 1)
     }
     func testMatchingUnauthorizedReadExpiresNormalSessionWithoutWrite() async throws {
         let h = try await fixture(), scope = h.session.profileFavoritesReader.scope
@@ -147,13 +147,19 @@ import XCTest
         h.wire.unauthorizedRead = true
         let id = try XCTUnwrap(controller.begin(post: post(), collectionScope: scope))
         await controller.prepare(id)
-        // B: PR #219 (94f850130) removed the info read before 取消收藏, so prepare sends nothing and cannot see a 401.
-        // The matching 401 now arrives on the bookmark write and must still expire the normal session.
+        XCTAssertNil(h.session.account); XCTAssertNil(h.session.makeProfileFavoriteRemovalController(scope: scope))
+        XCTAssertEqual(h.wire.writes, 0)
+    }
+
+    func testMatchingUnauthorizedWriteExpiresNormalSessionAfterReview() async throws {
+        let h = try await fixture(), scope = h.session.profileFavoritesReader.scope
+        let controller = try XCTUnwrap(h.session.makeProfileFavoriteRemovalController(scope: scope))
+        let id = try XCTUnwrap(controller.begin(post: post(), collectionScope: scope))
+        await controller.prepare(id)
         XCTAssertEqual(controller.phase, .reviewed); XCTAssertNotNil(h.session.account); XCTAssertEqual(h.wire.writes, 0)
         h.wire.unauthorizedWrite = true
         await controller.confirm(try XCTUnwrap(controller.review))
         XCTAssertNil(h.session.account); XCTAssertNil(h.session.makeProfileFavoriteRemovalController(scope: scope))
         XCTAssertEqual(h.wire.writes, 1)
     }
-
 }
