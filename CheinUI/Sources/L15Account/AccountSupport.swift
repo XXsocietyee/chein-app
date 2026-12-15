@@ -1223,13 +1223,17 @@ struct AccountPrimaryBar: View {
 
 /// cy-tabs `fill`: equal-width labels, a 36 × 3 pt bar that springs under the selection, a 1 pt rule below.
 struct AccountTabs: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     let titles: [CheinCopy]
     @Binding var selection: Int
     @Namespace private var mark
 
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             ForEach(titles.indices, id: \.self) { index in
                 Button {
                     guard selection != index else { return }
