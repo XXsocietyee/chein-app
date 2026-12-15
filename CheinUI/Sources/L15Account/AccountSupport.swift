@@ -1273,7 +1273,6 @@ struct AccountTabs: View {
 /// M.tcell: the whole row flips a native switch (green when on) and toasts the outcome.
 struct AccountToggleRow: View {
     @Environment(\.layoutDirection) private var layoutDirection
-    @GestureState private var dragAxis: Axis?
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
     var subtitle: CheinCopy?
@@ -1322,15 +1321,10 @@ struct AccountToggleRow: View {
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
             .simultaneousGesture(
-                DragGesture(minimumDistance: CheinSpace.side)
-                    .updating($dragAxis) { gesture, axis, _ in
-                        guard axis == nil else { return }
-                        let delta = gesture.translation
-                        axis = abs(delta.width) > abs(delta.height) ? .horizontal : .vertical
-                    }
+                DragGesture(minimumDistance: CheinSpace.side, coordinateSpace: .global)
                     .onEnded { gesture in
                         let delta = gesture.translation
-                        guard dragAxis == .horizontal, abs(delta.width) > abs(delta.height) else { return }
+                        guard abs(delta.width) >= CheinSpace.side, abs(delta.height) < CheinSpace.side else { return }
                         setPreference(layoutDirection == .rightToLeft ? delta.width < 0 : delta.width > 0)
                     }
                     .exclusively(before: TapGesture().onEnded { flip() })
