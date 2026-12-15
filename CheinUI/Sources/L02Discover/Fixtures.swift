@@ -402,7 +402,7 @@ enum L02MerchantCopy {
     static let heads: [CheinCopy] = [
         .init(zh: "先认识你的店", en: "Tell us about your shop"),
         .init(zh: "告诉大家怎样找到你", en: "Tell people\nhow to find you"),
-        .init(zh: "补齐审核需要的资料", en: "Complete the review details"),
+        .init(zh: "补齐审核需要的资料", en: "Complete the\nreview details"),
         .init(zh: "确认这份入驻信息", en: "Confirm your\nsign-up details")
     ]
     static let steps: [CheinCopy] = [
