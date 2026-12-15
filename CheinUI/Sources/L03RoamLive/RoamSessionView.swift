@@ -326,9 +326,15 @@ struct RoamSessionPage: View {
         }
     }
 
+    private var cardActions: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: L03Measure.tight))
+            : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap))
+    }
+
     private var recoverCard: some View {
         card(title: L03Text.recoverTitle.text(lang), detail: L03Text.recoverMsg.text(lang)) {
-            HStack(spacing: CheinSpace.cardGap) {
+            cardActions {
                 CheinButton(L03Text.endSave.text(lang), kind: .secondary) {
                     chrome.ask(L03Dialog(title: L03Text.recoverEndTitle, message: L03Text.recoverEndMsg, confirm: L03Text.endSave, destructive: false) {
                         live.progress = 0
@@ -347,7 +353,7 @@ struct RoamSessionPage: View {
 
     private var backgroundCard: some View {
         card(title: L03Text.bgTitle.text(lang), detail: L03Text.bgMsg.text(lang)) {
-            HStack(spacing: CheinSpace.cardGap) {
+            cardActions {
                 CheinButton(L03Text.fine.text(lang), kind: .secondary) { mode = "normal" }
                 CheinButton(L03Text.goSettings.text(lang)) {
                     chrome.ask(L03Dialog(title: L03Text.settingsTitle, message: L03Text.settingsMsg, confirm: L03Text.goSettings, destructive: false) {
@@ -371,7 +377,7 @@ struct RoamSessionPage: View {
     private var challengeCard: some View {
         card(title: L03Text.challengeTitle.text(lang), detail: L03Text.challengeMsg.text(lang)) {
             progressBar(Double(900 - live.challengeLeft) / 900)
-            HStack(spacing: CheinSpace.cardGap) {
+            cardActions {
                 CheinButton(live.challengeAccepted ? L03Text.collapse.text(lang) : L03Text.notNow.text(lang), kind: .secondary) { mode = "normal" }
                 CheinButton(live.challengeAccepted ? L03Text.getDirections.text(lang) : L03Text.acceptChallenge.text(lang), haptic: .success) {
                     if live.challengeAccepted {
@@ -410,7 +416,7 @@ struct RoamSessionPage: View {
                     }
                 }
             }
-            HStack(spacing: CheinSpace.cardGap) {
+            cardActions {
                 CheinButton(L03Text.collapse.text(lang), kind: .secondary) { mode = "normal" }
                 CheinButton(L03Text.eventPage.text(lang)) { chrome.go(CheinLink.to("official-detail")) }
             }
