@@ -197,6 +197,7 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
     let symbol: String
     var picture: String? = nil
     let title: CheinCopy
+    var gameplay = false
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
@@ -230,20 +231,29 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
     }
 
     private var backdrop: some View {
-        ZStack {
+        let height: CGFloat = gameplay ? 520 : L17Metric.poster
+        return ZStack {
             L17Mark(symbol: symbol, picture: picture)
                 .frame(maxWidth: .infinity)
-                .frame(height: L17Metric.poster)
-                .scaleEffect(1.24)
-                .blur(radius: CheinSpace.sectionTop + CheinRadius.xs / 2)
+                .frame(height: height)
+                .scaleEffect(x: 1.24, y: gameplay ? 1.30 : 1.24)
+                .blur(radius: gameplay ? 36 : CheinSpace.sectionTop + CheinRadius.xs / 2)
                 .saturation(1.35)
-            LinearGradient(
-                colors: [CheinColor.secondaryFill, CheinColor.secondaryFill.opacity(0.6), CheinColor.ground.opacity(0.58), CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            if gameplay {
+                LinearGradient(stops: [
+                    .init(color: Color(white: 136 / 255).opacity(0.2), location: 0.46),
+                    .init(color: Color.black.opacity(0.58), location: 0.62),
+                    .init(color: Color.black, location: 0.82)
+                ], startPoint: .top, endPoint: .bottom)
+            } else {
+                LinearGradient(
+                    colors: [CheinColor.secondaryFill, CheinColor.secondaryFill.opacity(0.6), CheinColor.ground.opacity(0.58), CheinColor.ground],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
         }
-        .frame(height: L17Metric.poster)
+        .frame(height: height)
         .clipped()
         .scaleEffect(reduceMotion ? 1 : 1 + recede * 0.06 + max(0, -offset) / L17Metric.poster)
         .offset(y: reduceMotion ? 0 : -max(0, offset) * 0.65)
@@ -269,8 +279,12 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
             .offset(y: collapsed || reduceMotion ? 0 : L17Metric.tight - 2)
             .accessibilityHidden(!collapsed)
             trailing()
+                .background {
+                    if gameplay { Circle().fill(CheinColor.ground.opacity(0.25)) }
+                }
         }
-        .padding(.horizontal, L17Metric.tight)
+        .padding(.leading, L17Metric.tight)
+        .padding(.trailing, gameplay ? L17Metric.inset : L17Metric.tight)
         .frame(minHeight: CheinHit.minimum)
         .background {
             Rectangle()
