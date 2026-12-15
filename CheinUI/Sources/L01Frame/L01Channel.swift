@@ -2026,7 +2026,8 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
     @State private var base: CGFloat = 0
-    @State private var dragging = false
+    @GestureState private var tracking = false
+    @State private var axis: Axis?
     @State private var pressed = false
     @State private var full = false
     @State private var rowWidth: CGFloat = 320
@@ -2067,7 +2068,7 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                 holds += 1
                 onHold()
             } onPressingChanged: { down in
-                withAnimation(CheinMotion.press) { pressed = down && offset == 0 }
+                withAnimation(reduce ? nil : CheinMotion.press) { pressed = down && offset == 0 }
             }
             .simultaneousGesture(drag)
             .offset(x: offset)
@@ -2076,6 +2077,7 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                     actionStrip
                         .frame(width: max(-offset, 0))
                         .frame(maxHeight: .infinity)
+                        .allowsHitTesting(openRow == id && !tracking && offset == -revealWidth)
                 }
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -2086,8 +2088,21 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                     .onChange(of: geo.size.width) { _, next in rowWidth = next }
             }
         )
+        .onChange(of: tracking) { _, active in
+            // On cancellation, restore the prior reveal without committing a full swipe.
+            guard !active, let locked = axis else { return }
+            axis = nil
+            guard locked == .horizontal else { return }
+            full = false
+            settle(openRow == id ? base : 0)
+        }
         .onChange(of: openRow) { _, next in
-            if next != id && offset != 0 && !dragging { settle(0) }
+            guard next != id else { return }
+            if axis == .horizontal {
+                axis = .vertical
+                full = false
+            }
+            if offset != 0 { settle(0) }
         }
         .cheinHaptic(.light, trigger: holds)
         .cheinHaptic(.medium, trigger: fullTicks)
@@ -2142,17 +2157,22 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: 10)
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .updating($tracking) { _, active, _ in active = true }
             .onChanged { value in
                 let dx = value.translation.width
                 let dy = value.translation.height
-                if !dragging {
-                    guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else { return }
-                    dragging = true
+                if axis == nil {
+                    guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
+                        if abs(dy) > 10 { axis = .vertical }
+                        return
+                    }
+                    axis = .horizontal
                     pressed = false
                     base = offset
                     openRow = id
                 }
+                guard axis == .horizontal else { return }
                 var x = base + dx
                 if x > 0 { x *= 0.25 }
                 if deleteAct == nil, x < -revealWidth {
@@ -2167,8 +2187,8 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                 offset = x
             }
             .onEnded { _ in
-                guard dragging else { return }
-                dragging = false
+                defer { axis = nil }
+                guard axis == .horizontal else { return }
                 if full, let deleteAct {
                     full = false
                     withAnimation(reduce ? nil : CheinMotion.swipeBackFinish) { offset = -rowWidth }
