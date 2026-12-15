@@ -197,6 +197,7 @@ private struct L01ClubsTabPress: ButtonStyle {
 /// press scale .98, tap zooms into club-detail, long-press lifts it with the glass menu.
 private struct L01ClubsCard: View {
     let club: L01Fixtures.Club
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
@@ -208,6 +209,11 @@ private struct L01ClubsCard: View {
                 ZStack(alignment: .bottomLeading) {
                     cover
                     VStack(alignment: .leading, spacing: 5) {
+                        if typeSize.isAccessibilitySize {
+                            cityChip
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.top, CheinRadius.s)
+                        }
                         L01Text(club.name)
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -233,7 +239,9 @@ private struct L01ClubsCard: View {
                     .padding(.bottom, CheinRadius.s)
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3 + CheinSpace.side + 2, alignment: .bottomLeading)
-                .overlay(alignment: .topTrailing) { cityChip }
+                .overlay(alignment: .topTrailing) {
+                    if !typeSize.isAccessibilitySize { cityChip }
+                }
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .contentShape(CheinRadius.continuous(CheinRadius.card))
             }
@@ -272,6 +280,6 @@ private struct L01ClubsCard: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 3)
         .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
-        .padding(CheinRadius.s)
+        .padding(typeSize.isAccessibilitySize ? 0 : CheinRadius.s)
     }
 }

@@ -263,6 +263,7 @@ struct L01ThreadCard: View {
     let card: L01Fixtures.FeedCard
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var likeTicks = 0
     @State private var repostTicks = 0
     @State private var lightTicks = 0
@@ -358,51 +359,77 @@ struct L01ThreadCard: View {
 
     // MARK: header
 
+    @ViewBuilder
     private var header: some View {
-        HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
-            L01Text(card.name)
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) { headerAuthor }
+                if card.topic != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) { headerTopic }
+                }
+                HStack(spacing: CheinRadius.xs) { headerActions }
+            }
+        } else {
+            HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
+                headerAuthor
+                headerTopic
+                headerActions
+            }
+            .frame(minHeight: CheinSpace.side + CheinRadius.xs / 2)
+        }
+    }
+
+    @ViewBuilder
+    private var headerAuthor: some View {
+        L01Text(card.name)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .multilineTextAlignment(.leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: openProfile)
+            // The adjacent 44pt avatar announces this name and activates the same profile.
+            .accessibilityHidden(true)
+        if card.verified {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.accent)
+                .accessibilityLabel(Text(CheinCopy(zh: "已认证", en: "Verified").text(lang)))
+        }
+    }
+
+    @ViewBuilder
+    private var headerTopic: some View {
+        if let topic = card.topic {
+            Image(systemName: "chevron.right")
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
+            L01Text(topic)
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.leading)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: openProfile)
-                // The adjacent 44pt avatar announces this name and activates the same profile.
-                .accessibilityHidden(true)
-            if card.verified {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.accent)
-                    .accessibilityLabel(Text(CheinCopy(zh: "已认证", en: "Verified").text(lang)))
-            }
-            if let topic = card.topic {
-                Image(systemName: "chevron.right")
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
-                L01Text(topic)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-            }
-            L01Text(card.when)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
-                .padding(.leading, CheinRadius.xs / 2)
-            Spacer(minLength: 0)
-            // threads.js `.th2-hd .mk`: outside a club the more-button shows the 帖文 mark (`sv('mark', 17)`), not dots.
-            Button {
-                session.consumeTap { session.menu = session.postMoreMenu() }
-            } label: {
-                L01AThreadsMark(size: 17)
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(L01PressStyle(scale: 0.9))
-            .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
-            .padding(.vertical, -CheinRadius.s)
-            .padding(.trailing, -CheinRadius.s + CheinRadius.xs / 4)
         }
-        .frame(minHeight: CheinSpace.side + CheinRadius.xs / 2)
+    }
+
+    @ViewBuilder
+    private var headerActions: some View {
+        L01Text(card.when)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textTertiary)
+            .padding(.leading, typeSize.isAccessibilitySize ? 0 : CheinRadius.xs / 2)
+        Spacer(minLength: 0)
+        // threads.js `.th2-hd .mk`: outside a club the more-button shows the 帖文 mark (`sv('mark', 17)`), not dots.
+        Button {
+            session.consumeTap { session.menu = session.postMoreMenu() }
+        } label: {
+            L01AThreadsMark(size: 17)
+                .foregroundStyle(CheinColor.textTertiary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle(scale: 0.9))
+        .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+        .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s)
+        .padding(.trailing, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
     }
 
     // MARK: media
