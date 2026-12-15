@@ -33,7 +33,7 @@ struct CityStampPage: View {
     private var limit: Int { lang == .zh ? 30 : 90 }
     private var ink: Color { CheinCityStamp.ink }
     private var paper: Color { CheinCityStamp.paper }
-    private var mute: Color { CheinColor.primaryText.opacity(0.45) }
+    private var mute: Color { CheinColor.primaryText.opacity(0.6) }
 
     var body: some View {
         ZStack {
@@ -688,6 +688,42 @@ private struct DashLine: View {
     }
 }
 
+private struct ScratchTrace {
+    var holes = Path()
+
+    mutating func erase(at point: CGPoint, in size: CGSize) {
+        let radius = CheinSpace.side
+        let brush = CGRect(origin: point, size: .zero).insetBy(dx: -radius, dy: -radius)
+        guard brush.intersects(CGRect(origin: .zero, size: size)) else { return }
+        holes.addEllipse(in: brush)
+    }
+
+    // On release, count fully erased samples every four pixels as in roam.js. Overlaps count once.
+    func exceedsThreshold(in size: CGSize) -> Bool {
+        let width = Int(size.width)
+        let height = Int(size.height)
+        guard width > 0, height > 0, !holes.isEmpty else { return false }
+        var mask = [UInt8](repeating: 0, count: width * height)
+        return mask.withUnsafeMutableBytes { pixels in
+            guard let context = CGContext(
+                data: pixels.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ) else { return false }
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            context.setFillColor(gray: 1, alpha: 1)
+            context.addPath(holes.cgPath)
+            context.fillPath()
+            var clear = 0
+            for i in stride(from: 0, to: pixels.count, by: 4) where pixels[i] == 255 {
+                clear += 1
+            }
+            return clear * 4 * 10 > pixels.count * 6
+        }
+    }
+}
+
 private struct ScratchCard: View {
     @Binding var revealed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -696,9 +732,7 @@ private struct ScratchCard: View {
     let poem: String
     let ink: Color
     var armed: Bool = true
-    private let columns = 16
-    private let rows = 6
-    @State private var cleared: Set<Int> = []
+    @State private var trace = ScratchTrace()
 
     var body: some View {
         Text(poem)
@@ -730,31 +764,19 @@ private struct ScratchCard: View {
 
     private var cover: some View {
         GeometryReader { geo in
-            Canvas { context, size in
-                let cellW = size.width / CGFloat(columns)
-                let cellH = size.height / CGFloat(rows)
-                for index in 0..<(columns * rows) where cleared.contains(index) == false {
-                    let rect = CGRect(
-                        x: CGFloat(index % columns) * cellW,
-                        y: CGFloat(index / columns) * cellH,
-                        width: cellW + 1,
-                        height: cellH + 1
-                    )
-                    context.fill(Path(rect), with: .color(CheinCityStamp.scratch))
-                }
+            ZStack(alignment: .leading) {
+                CheinCityStamp.scratch
+                Text(prompt)
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(ink.opacity(0.75))
+                    .padding(.horizontal, CheinRadius.s)
+                    .l04Wrap(.center)
+                trace.holes.fill(CheinColor.primaryText).blendMode(.destinationOut)
             }
-            .overlay(alignment: .leading) {
-                if cleared.isEmpty {
-                    Text(prompt)
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(ink.opacity(0.65))
-                        .padding(.horizontal, CheinRadius.s)
-                        .l04Wrap(.center)
-                }
-            }
+            .compositingGroup()
             .contentShape(Rectangle())
             .gesture(scratch(in: geo.size))
-            .onTapGesture(count: 2, perform: reveal)
+            .onChange(of: geo.size) { _, _ in trace = ScratchTrace() }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.xs))
     }
@@ -763,23 +785,11 @@ private struct ScratchCard: View {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 guard armed else { return }
-                let cellW = size.width / CGFloat(columns)
-                let cellH = size.height / CGFloat(rows)
-                let column = min(columns - 1, max(0, Int(value.location.x / cellW)))
-                let row = min(rows - 1, max(0, Int(value.location.y / cellH)))
-                for dy in -1...1 {
-                    for dx in -1...1 {
-                        let nextColumn = column + dx
-                        let nextRow = row + dy
-                        guard nextColumn >= 0, nextColumn < columns, nextRow >= 0, nextRow < rows else { continue }
-                        cleared.insert(nextRow * columns + nextColumn)
-                    }
-                }
+                trace.erase(at: value.location, in: size)
             }
             .onEnded { _ in
-                guard armed else { return }
-                let total = columns * rows
-                if cleared.count * 10 > total * 6 { revealed = true }
+                guard armed, trace.exceedsThreshold(in: size) else { return }
+                reveal()
             }
     }
 }
