@@ -82,17 +82,25 @@ struct POIDetailPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                 }
                 .accessibilityLabel(L03Text.share.text(lang))
+                .accessibilityHidden(sheet != nil)
+                .disabled(sheet != nil)
             }
         }
         .l03EdgeBack(enabled: !isRoot)
         .safeAreaInset(edge: .bottom) {
-            if interactive { cta }
+            if interactive {
+                cta
+                    .accessibilityHidden(sheet != nil)
+                    .allowsHitTesting(sheet == nil)
+            }
         }
         .allowsHitTesting(sheet == nil)
         .accessibilityHidden(sheet != nil)
         .overlay {
             L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.tall }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
             }
         }
         .overlay {
