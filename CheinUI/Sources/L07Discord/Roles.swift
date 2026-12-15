@@ -195,6 +195,7 @@ private struct DiscordEditor<Content: View, Footer: View>: View {
             }
             .coordinateSpace(name: "discord-editor")
             .frame(maxHeight: contentHeight)
+            .padding(.top, -CheinRadius.xs)
             .scrollDismissesKeyboard(.interactively)
             footer()
                 .padding(.horizontal, CheinSpace.side)
@@ -255,7 +256,7 @@ struct DiscordRoleEditPage: View {
                     .opacity(locked ? 0.45 : 1)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.s)
-                    .onChange(of: session.roleNameText) { value in
+                    .onChange(of: session.roleNameText) { _, value in
                         if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             session.roleNameError = false
                         }
@@ -523,7 +524,7 @@ struct DiscordServerProfilePage: View {
                 ) {
                     TextField("", text: session.binding(\.profileName))
                         .submitLabel(.done)
-                        .onChange(of: session.profileName) { value in
+                        .onChange(of: session.profileName) { _, value in
                             if value.count > 32 { session.profileName = String(value.prefix(32)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                 session.profileError = false
