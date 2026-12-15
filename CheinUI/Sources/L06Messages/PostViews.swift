@@ -63,6 +63,7 @@ struct PostDetailView: View {
                         statusView.transition(.opacity)
                     } else {
                         legacyThread
+                            .padding(.top, -CheinSpace.titleToContent)
                     }
                 }
             }
@@ -460,7 +461,7 @@ struct PostDetailView: View {
             .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinRadius.m, y: CheinRadius.xs)
         }
         .padding(.horizontal, CheinRadius.s)
-        .padding(.bottom, CheinRadius.s)
+        .padding(.bottom, writing ? 12 : 0)
         .animation(CheinMotion.glass, value: replyTarget)
     }
 
@@ -603,10 +604,12 @@ struct PostDetailView: View {
 
     private var legacyThread: some View {
         let item = legacyPost
+        // post.js .channel-pbody starts at x=69 and .channel-media fixes its single photo to 161 pt.
+        let legacyIndent: CGFloat = typeSize.isAccessibilitySize ? 0 : 69 - CheinSpace.side
         let live = legacy.filter { !$0.deleted }.count
         return VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: CheinRadius.s) {
                         Button { legacyAvatar() } label: { L06PostFace(id: item.authorID, path: L06People.picture(item.authorID) ?? "avatar.jpg") }
                             .buttonStyle(L06ChannelViewsPressStyle())
@@ -630,13 +633,23 @@ struct PostDetailView: View {
                         L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多操作", en: "More actions")) { open("login") }
                     }
                     Text(L06PostRich.text(item.text.text(lang)))
-                        .font(.chein(.body))
+                        .font(.chein(.subhead))
+                        .lineSpacing(5)
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, legacyIndent)
                     if item.images > 0 {
-                        mediaRow(paths: pictures(item), likes: false)
+                        let paths = pictures(item)
+                        if paths.count == 1 {
+                            tile(0, path: paths[0], likes: false)
+                                .frame(height: 161)
+                                .padding(.leading, legacyIndent)
+                        } else {
+                            mediaRow(paths: paths, likes: false)
+                                .padding(.leading, legacyIndent)
+                        }
                     }
-                    HStack(spacing: CheinSpace.side) {
+                    HStack(spacing: 0) {
                         Button { open("login") } label: { actionLabel(Image(systemName: "heart"), "", tint: CheinColor.textPrimary) }
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "点赞，当前 \(item.likes)", en: "Like, currently \(item.likes)").text(lang)))
@@ -650,7 +663,7 @@ struct PostDetailView: View {
                             .buttonStyle(L06ChannelViewsPressStyle())
                             .accessibilityLabel(Text(CheinCopy(zh: "转发帖文", en: "Repost post").text(lang)))
                     }
-                    .padding(.leading, -CheinRadius.xs)
+                    .padding(.leading, legacyIndent - CheinRadius.xs)
                     hairline
                     ForEach(legacy) { comment in
                         legacyRow(comment)
@@ -660,9 +673,9 @@ struct PostDetailView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, CheinSpace.side)
                 }
-                .padding(CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
             }
-            CheinButton(CheinCopy(zh: "登录后参与评论", en: "Log in to join the comments").text(lang), kind: .secondary) { open("login") }
+            CheinButton(CheinCopy(zh: "登录后参与评论", en: "Sign in to join the comments").text(lang), kind: .secondary) { open("login") }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinRadius.s)
         }

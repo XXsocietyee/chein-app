@@ -55,7 +55,7 @@ struct ClubsPage: View {
                         ],
                         index: $session.clubsTab
                     )
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinSpace.side)
                     createRow
                     pane
                         .id(tab)
@@ -63,6 +63,7 @@ struct ClubsPage: View {
                 }
             }
         }
+        .padding(.top, -15)
         .background(alignment: .top) { ambient }
     }
 
@@ -81,8 +82,8 @@ struct ClubsPage: View {
             L01InlineButton(title: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, 10)
     }
 
     @ViewBuilder
@@ -206,7 +207,7 @@ private struct L01ClubsCard: View {
             } label: {
                 ZStack(alignment: .bottomLeading) {
                     cover
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    VStack(alignment: .leading, spacing: 5) {
                         L01Text(club.name)
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -219,7 +220,7 @@ private struct L01ClubsCard: View {
                                 .multilineTextAlignment(.leading)
                         }
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                         L01Text(club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join"))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)

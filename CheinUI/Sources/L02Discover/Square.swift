@@ -793,7 +793,7 @@ struct L02Square: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, L02SQMetric.gap)
-        .padding(.bottom, L02SQMetric.gap)
+        .padding(.bottom, composing ? L02SQMetric.gap : 0)
         .background(alignment: .bottom) {
             LinearGradient(
                 stops: [

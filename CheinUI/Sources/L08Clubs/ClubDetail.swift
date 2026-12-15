@@ -237,13 +237,7 @@ struct ClubDetailPage: View {
                     primaryBack: true
                 )
             case "signed-out":
-                L08StateBox(
-                    symbol: "person",
-                    title: CheinCopy(zh: "登录后查看俱乐部", en: "Log in to view clubs"),
-                    detail: L08Strings.signInDetail,
-                    primary: CheinCopy(zh: "登录", en: "Log in"),
-                    primaryPage: CheinLink.to("login")
-                )
+                signInCard
             case "gone":
                 L08StateBox(
                     symbol: "exclamationmark.triangle",
@@ -287,6 +281,46 @@ struct ClubDetailPage: View {
                 .animation(CheinMotion.sheet, value: session.sharePresented)
             }
         }
+    }
+
+    private var signInCard: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                Image(systemName: "person.fill")
+                    .font(.chein(.title2))
+                    .frame(width: 56, height: 56)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                    .accessibilityHidden(true)
+                Text(CheinCopy(zh: "登录后查看俱乐部", en: "Sign in to view clubs").text(lang))
+                    .font(.chein(.title3, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(L08Strings.signInDetail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 250)
+                Button {
+                    session.open(CheinLink.to("login"))
+                } label: {
+                    Text(CheinCopy(zh: "登录", en: "Sign in").text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(L08PressStyle())
+                .padding(.top, 10)
+            }
+            .multilineTextAlignment(.center)
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 32)
+            .frame(maxWidth: .infinity)
+            .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, 28)
+        }
+        .background { CheinAmbientGround() }
     }
 
     /// `ui.skeleton('detail')` pulled up under the clear header: a 260 pt cover block, then a title bar (70 %),
@@ -809,7 +843,7 @@ struct ClubDetailPage: View {
 
     private func postCard(_ post: L08Post, index: Int) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
+            HStack(alignment: .top, spacing: 4) {
                 Button {
                     guard !holdLock else { return }
                     profile(post.author)
@@ -855,7 +889,7 @@ struct ClubDetailPage: View {
                             guard !holdLock else { return }
                             profile(post.author)
                         } label: {
-                            L08Text(copy: post.author, style: .body, weight: .semibold)
+                            L08Text(copy: post.author, style: .subhead, weight: .semibold)
                         }
                         .buttonStyle(L08PressStyle())
                         if post.notice {
@@ -869,13 +903,14 @@ struct ClubDetailPage: View {
                                 en: post.when.en + (post.edited ? " · Edited" : "")
                             ),
                             style: .footnote,
-                            color: CheinColor.textTertiary
+                            color: CheinColor.textSecondary
                         )
                         Spacer(minLength: CheinRadius.xs)
                         L08IconButton(symbol: "ellipsis.circle", label: CheinCopy(zh: "更多", en: "More")) {
                             guard !holdLock else { return }
                             sheet = .postMenu(post.id)
                         }
+                        .padding(.vertical, -10)
                     }
                     Button {
                         guard !holdLock else { return }
@@ -884,10 +919,11 @@ struct ClubDetailPage: View {
                         }
                     } label: {
                         Text(post.body(lang))
-                            .font(.chein(.body))
+                            .font(.chein(.subhead))
+                            .lineSpacing(4)
                             .foregroundStyle(CheinColor.textPrimary)
                             .multilineTextAlignment(.leading)
-                            .lineLimit(expanded.contains(post.id) ? nil : 3)
+                            .lineLimit(expanded.contains(post.id) ? nil : 4)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(L08PressStyle())
@@ -895,7 +931,7 @@ struct ClubDetailPage: View {
                     if post.showsImage && !post.picture.isEmpty {
                         L08Photo(path: post.picture)
                             .frame(maxWidth: .infinity)
-                            .frame(height: L08Pic.postImageHeight)
+                            .aspectRatio(4 / 3, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
                             .overlay {
                                 if burst == post.id {
