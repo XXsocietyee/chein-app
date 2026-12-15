@@ -145,6 +145,9 @@ struct PlayHubPage: View {
     private func gameCard(_ game: HubGame) -> some View {
         let footer = actionLayout(spacing: CheinRadius.s - 2)
         let active = run?.matches(game.mode) ?? false
+        let isExplore = game.mode == "explore"
+        let tint = isExplore ? Color(red: 176 / 255, green: 124 / 255, blue: 1) : game.ink.color
+        let copyWidth = lang == .en && !isExplore ? englishRuleWidth : ruleWidth
         let tall = CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.s
         let shape = CheinRadius.continuous(CheinRadius.l)
         return ZStack(alignment: .topTrailing) {
@@ -154,7 +157,7 @@ struct PlayHubPage: View {
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: CheinRadius.xs - 2) {
-                        Circle().fill(game.ink.color).frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                        Circle().fill(tint).frame(width: CheinRadius.xs, height: CheinRadius.xs)
                         Txt(game.tag, style: .caption, weight: .bold)
                     }
                     .padding(.horizontal, CheinRadius.s - 2)
@@ -176,7 +179,7 @@ struct PlayHubPage: View {
                     Txt(game.rule, style: .footnote)
                         .lineSpacing(3)
                         .opacity(0.82)
-                        .frame(maxWidth: largeText ? .infinity : (lang == .en ? englishRuleWidth : ruleWidth), alignment: .leading)
+                        .frame(maxWidth: largeText ? .infinity : copyWidth, alignment: .leading)
                         .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinRadius.xs, y: 1)
                         .padding(.bottom, CheinRadius.s)
                     footer {
@@ -185,7 +188,7 @@ struct PlayHubPage: View {
                                 Image(systemName: "play.fill")
                                     .font(.chein(.caption, weight: .bold))
                                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                    .foregroundStyle(game.ink.color)
+                                    .foregroundStyle(tint)
                             }
                             Text(L20Copy.s(active ? "继续" : "开始").text(lang))
                                 .font(.chein(.subhead, weight: .bold))

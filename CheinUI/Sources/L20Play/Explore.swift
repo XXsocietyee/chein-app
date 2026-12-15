@@ -1618,7 +1618,7 @@ struct FreeExplorePage: View {
                         withAnimation(CheinMotion.pop) { session.reserveStore = index }
                     } label: {
                         Text(L20Copy.s(name).text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
+                            .font(.chein(lang == .zh ? .subhead : .footnote, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(selected ? CheinColor.primaryText : CheinColor.textPrimary)
                             .padding(.horizontal, CheinSpace.side)
