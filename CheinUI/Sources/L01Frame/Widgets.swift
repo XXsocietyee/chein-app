@@ -50,6 +50,8 @@ private extension CheinColor {
     }
 
     static let widgetTint = widget(0xF2C46D)
+    static let widgetNoteInk = widget(0xFFF3B0)
+    static let widgetNoteBorder = widget(0xFFD60A)
 }
 
 /// Sky × appearance palette (`.wg-root[data-sky][data-ap]` CSS variables), built from CheinColor tokens.
@@ -389,15 +391,15 @@ private struct L01WidgetNote: View {
             Text(verbatim: lines[0].text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .fontDesign(.monospaced)
-                .foregroundStyle(CheinColor.warning)
+                .foregroundStyle(CheinColor.widgetNoteBorder)
             row(CheinCopy(zh: "数据", en: "Data"), lines[1], mono: true)
             row(CheinCopy(zh: "刷新", en: "Refresh"), lines[2], mono: false)
             row(CheinCopy(zh: "意图", en: "Intent"), lines[3], mono: false)
         }
         .padding(.horizontal, CheinRadius.xs)
         .padding(.vertical, CheinRadius.xs - 2)
-        .background(CheinColor.ground.opacity(0.86), in: CheinRadius.continuous(CheinRadius.xs))
-        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.warning, lineWidth: 1))
+        .background(CheinColor.widget(0x141208, 0.86), in: CheinRadius.continuous(CheinRadius.xs))
+        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.widgetNoteBorder, lineWidth: 1))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -405,14 +407,17 @@ private struct L01WidgetNote: View {
     }
 
     private func row(_ label: CheinCopy, _ value: CheinCopy, mono: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 3) {
-            L01Text(label)
-                .foregroundStyle(CheinColor.warning.opacity(0.62))
-            L01Text(value)
-                .fontDesign(mono ? .monospaced : .default)
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.92))
-        }
-        .font(.chein(.caption, weight: .medium))
+        // The label and its value share a line box, so wrapped lines use the whole width.
+        let tag = Text(verbatim: label.text(lang) + "\u{2002}")
+            .foregroundStyle(CheinColor.widgetNoteInk.opacity(0.62))
+        let font = Font.chein(.caption, weight: .medium)
+        let data = Text(verbatim: value.text(lang))
+            .font(mono ? font.monospaced() : font)
+        return Text("\(tag)\(data)")
+            .font(font)
+            .foregroundStyle(CheinColor.widgetNoteInk)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -422,7 +427,7 @@ private extension View {
         overlay {
             if on {
                 CheinRadius.continuous(radius + 3)
-                    .strokeBorder(CheinColor.warning, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .strokeBorder(CheinColor.widgetNoteBorder, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     .padding(-3)
                     .allowsHitTesting(false)
                     .transition(.opacity)

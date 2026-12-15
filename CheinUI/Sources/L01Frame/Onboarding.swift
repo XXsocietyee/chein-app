@@ -782,7 +782,7 @@ struct OnbLocationPage: View {
         VStack(alignment: .leading, spacing: 0) {
             L01Text(title)
                 .font(.chein(.largeTitle, weight: .heavy))
-                .tracking(lang == .en ? 1.1 : 0)
+                .tracking(lang == .en ? (bodyState == "loc-reduced" ? -0.5 : 1.1) : 0)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)

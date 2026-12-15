@@ -296,6 +296,7 @@ struct TopicMerchantInfoScreen: View {
 
     private func chip(_ copy: CheinCopy, key: Bool = false) -> some View {
         L18Label(copy: copy, style: .caption, color: key ? CheinColor.warning : CheinColor.textSecondary)
+            .tracking(live == "closed" && key && lang == .en ? 0.25 : 0)
             .lineSpacing(2)
             .padding(.horizontal, CheinRadius.xs + 1)
             .padding(.vertical, CheinRadius.xs / 2 + 1)
@@ -387,7 +388,7 @@ struct TopicMerchantInfoScreen: View {
             Button {
                 open("income-detail")
             } label: {
-                L18Label(copy: CheinCopy(zh: "台账", en: "Ledger"), style: .footnote, color: CheinColor.textSecondary)
+                L18Label(copy: CheinCopy(zh: "台账", en: "Ledger"), style: .footnote, color: live == "closed" ? CheinColor.accent : CheinColor.textSecondary)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
                     .contentShape(Rectangle())
             }
