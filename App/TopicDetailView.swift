@@ -100,7 +100,6 @@ struct TopicDetailView: View {
     @State private var contactNameDraft = ""
     @State private var contactNameError: String?
     @State private var contactNameBusy = false
-    @State private var contactPhoneAlert = false
     @FocusState private var contactNameFocused: Bool
     @State private var popupBusy = false
     @State private var resultSheetTitle: String?
@@ -435,16 +434,15 @@ struct TopicDetailView: View {
                     .accessibilityIdentifier("topic.contactSheet.error")
             }
             if needPhone {
-                // WeChat `getPhoneNumber`. Not wired: no WeChat SDK and no `/api/getwxbindphone`.
-                Button(action: {}) {
+                Button(action: openContactProfileFix) {
                     HStack(spacing: CYDS.Space.x3) {
                         Text(verbatim: PlayCloseCopy.text("手机号", "Phone", locale))
                             .cyText(.body)
-                            .foregroundStyle(contactPhoneAlert ? CYDS.Tone.danger : CYDS.Tone.text2)
+                            .foregroundStyle(CYDS.Tone.text2)
                         Spacer(minLength: CYDS.Space.x2)
-                        Text(verbatim: PlayCloseCopy.text("绑定手机号", "Bind phone", locale))
+                        Text(verbatim: PlayCloseCopy.text("查看个人资料", "View profile", locale))
                             .cyText(.body)
-                            .foregroundStyle(contactPhoneAlert ? CYDS.Tone.danger : CYDS.Tone.text)
+                            .foregroundStyle(CYDS.Tone.text)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(CYDS.Tone.text3)
@@ -453,7 +451,7 @@ struct TopicDetailView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(PlayCloseCopy.text("绑定手机号", "Bind phone", locale))
+                .accessibilityLabel(PlayCloseCopy.text("查看个人资料中的手机号", "View phone number in profile", locale))
                 .accessibilityIdentifier("topic.contactSheet.bindPhone")
             } else {
                 HStack(spacing: CYDS.Space.x3) {
@@ -2110,7 +2108,7 @@ struct TopicDetailView: View {
         value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value)
     }
     /// Name blur/confirm (`onCheckoutNameSave`). An empty leave is not an error. The name is not
-    /// posted until a phone is already bound. The phone itself is the WeChat bind row, not a text field.
+    /// posted until a phone is already bound.
     private func saveCheckoutName() {
         let draft = contactNameDraft
         if !contactSavedName.isEmpty || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
