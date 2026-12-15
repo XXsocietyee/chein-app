@@ -69,6 +69,11 @@ struct L06ChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if kind == .room && typeSize.isAccessibilitySize {
+                roomTitle
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             if showsHero { hero }
             if model.phase == "offline" && !showsHero {
                 L06Banner(text: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
@@ -137,7 +142,7 @@ struct L06ChatView: View {
     var header: some View {
         HStack(spacing: CheinRadius.xs) {
             CheinBackButton { session.back() }
-            if kind == .room { roomTitle }
+            if kind == .room && !typeSize.isAccessibilitySize { roomTitle }
             Spacer(minLength: CheinRadius.xs)
             trailingButtons
         }
@@ -155,6 +160,7 @@ struct L06ChatView: View {
     var trailingButtons: some View {
         if kind == .room {
             roomTrailing
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
         } else {
             HStack(spacing: CheinRadius.xs) {
                 if !isSystem {
@@ -1397,6 +1403,10 @@ struct L06ChatView: View {
         return CheinCopy(zh: "发消息…", en: "Send a message…")
     }
 
+    private var composerIconSize: DynamicTypeSize {
+        kind == .room && typeSize.isAccessibilitySize ? .xLarge : typeSize
+    }
+
     var activeComposer: some View {
         VStack(spacing: CheinRadius.xs) {
             if let reply = model.messages.first(where: { $0.id == model.replyID }) {
@@ -1404,7 +1414,9 @@ struct L06ChatView: View {
             }
             HStack(alignment: .bottom, spacing: 6) {
                 plusButton
+                    .dynamicTypeSize(composerIconSize)
                 voiceToggle
+                    .dynamicTypeSize(composerIconSize)
                 if model.voice {
                     voiceHold
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -1490,6 +1502,7 @@ struct L06ChatView: View {
             Button { sheet = .emoji } label: {
                 Image(systemName: "face.smiling")
                     .font(.chein(.title3))
+                    .dynamicTypeSize(composerIconSize)
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
@@ -1497,6 +1510,7 @@ struct L06ChatView: View {
             .buttonStyle(L06PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "表情", en: "Emoji").text(lang)))
             sendKey
+                .dynamicTypeSize(composerIconSize)
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))

@@ -739,22 +739,28 @@ struct ChannelRoot: View {
             let haystack = [item.title.zh, item.title.en, item.body.zh, item.body.en].joined(separator: " ")
             return haystack.localizedCaseInsensitiveContains(query)
         }
+        let header = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: CheinRadius.xs) {
+                header {
                     L01Text(CheinCopy(zh: "消息", en: "Messages"))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: CheinRadius.xs)
-                    L01ChanGlassButton(symbol: "pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
-                        session.open("im-new")
-                    }
-                    L01ChanAnchor { frame in
-                        L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
-                            present(L01ChanLift(frame: frame(), preview: nil, title: nil, items: messagesMore))
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
+                    HStack(spacing: CheinRadius.xs) {
+                        L01ChanGlassButton(symbol: "pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
+                            session.open("im-new")
+                        }
+                        L01ChanAnchor { frame in
+                            L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                                present(L01ChanLift(frame: frame(), preview: nil, title: nil, items: messagesMore))
+                            }
                         }
                     }
+                    .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                 }
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, CheinRadius.s)
@@ -851,7 +857,10 @@ struct ChannelRoot: View {
         let count = unreadCount(item)
         let muted = isMuted(item)
         let current = status(item)
-        return HStack(alignment: .center, spacing: 11) {
+        let stacked = AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        let detail = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.xs))
+        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 11) {
             ZStack(alignment: .bottomTrailing) {
                 if let symbol = item.symbol {
                     Image(systemName: symbol)
@@ -877,13 +886,14 @@ struct ChannelRoot: View {
                         .offset(x: 3, y: 3)
                 }
             }
+            .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                heading {
                     Text(item.title.text(lang))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: false, vertical: true)
                     if let tag = item.tag {
                         L01ChanTag(title: tag, symbol: item.kind == .sent || item.kind == .outvite ? "paperplane.fill" : nil, tone: .neutral)
@@ -894,13 +904,13 @@ struct ChannelRoot: View {
                             .foregroundStyle(CheinColor.textTertiary)
                             .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)))
                     }
-                    Spacer(minLength: 4)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                     Text(item.time.text(lang))
                         .font(.chein(.caption).monospacedDigit())
                         .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize()
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
-                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                detail {
                     Text(item.body.text(lang))
                         .font(.chein(.footnote))
                         .lineSpacing(1.5)
@@ -1309,6 +1319,7 @@ fileprivate struct L01ChanRailButton: View {
         case picture(String)
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     let content: Face
     let tint: Color
     let selected: Bool
@@ -1341,6 +1352,7 @@ fileprivate struct L01ChanRailButton: View {
         Button(action: tap) {
             ZStack {
                 face
+                    .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                     .frame(width: L01ChanMetric.icon, height: L01ChanMetric.icon)
                     .background(fill, in: CheinRadius.continuous(selected ? CheinRadius.m : CheinRadius.card))
                     .clipShape(CheinRadius.continuous(selected ? CheinRadius.m : CheinRadius.card))
@@ -1348,6 +1360,7 @@ fileprivate struct L01ChanRailButton: View {
                     .overlay(alignment: .bottomTrailing) {
                         if badge > 0 {
                             L01ChanCount(value: badge, muted: false)
+                                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
                                 .overlay(Capsule().stroke(CheinColor.ground, lineWidth: 3))
                                 .offset(x: 4, y: 3)
                                 .transition(.scale.combined(with: .opacity))
@@ -1451,6 +1464,7 @@ fileprivate struct L01ChanAvatar: View {
 }
 
 fileprivate struct L01ChanTag: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var symbol: String? = nil
     let tone: L01ChanTone
@@ -1463,7 +1477,7 @@ fileprivate struct L01ChanTag: View {
             }
             Text(title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
-                .fixedSize()
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         }
         .foregroundStyle(tone.ink)
         .padding(.horizontal, 6)
@@ -1473,6 +1487,7 @@ fileprivate struct L01ChanTag: View {
 }
 
 fileprivate struct L01ChanStatusChip: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let status: L01ChanStatus
     @Environment(\.cheinLang) private var lang
 
@@ -1487,7 +1502,7 @@ fileprivate struct L01ChanStatusChip: View {
             }
             Text(status.title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
-                .fixedSize()
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 .contentTransition(.opacity)
         }
         .foregroundStyle(status.tone.ink)
@@ -1561,6 +1576,7 @@ fileprivate struct L01ChanBanner: View {
 }
 
 fileprivate struct L01ChanSearch: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let placeholder: CheinCopy
     @Binding var text: String
     @Environment(\.cheinLang) private var lang
@@ -1569,6 +1585,7 @@ fileprivate struct L01ChanSearch: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.footnote, weight: .semibold))
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                 .foregroundStyle(CheinColor.textTertiary)
             TextField(placeholder.text(lang), text: $text)
                 .font(.chein(.subhead))
@@ -1579,6 +1596,7 @@ fileprivate struct L01ChanSearch: View {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.chein(.footnote))
+                        .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                         .foregroundStyle(CheinColor.textTertiary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())

@@ -12,6 +12,7 @@ struct IMListView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     @State private var phase: String
     @State private var items: [L06IMListItem]
@@ -41,6 +42,7 @@ struct IMListView: View {
                     more()
                 }
             }
+            .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
         }) {
             content
         }

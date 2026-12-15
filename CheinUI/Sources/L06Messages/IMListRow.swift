@@ -32,6 +32,7 @@ struct L06IMListRow: View {
     let onHold: () -> Void
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var offset: CGFloat = 0
     @State private var start: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -128,21 +129,25 @@ struct L06IMListRow: View {
     // MARK: the row
 
     private var card: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        let stacked = AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75))
+        let detail = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.xs))
+        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: CheinRadius.s) {
             avatar
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75) {
+                heading {
                     L06Label(item.title, style: .subhead, weight: .semibold)
                         .layoutPriority(1)
                     tags
-                    Spacer(minLength: CheinRadius.xs / 2)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs / 2) }
                     Text(L06IMListClock.label(item.at).text(lang))
                         .font(.chein(.caption))
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize()
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
-                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                detail {
                     previewText
                         .frame(maxWidth: .infinity, alignment: .leading)
                     trailing
@@ -246,7 +251,7 @@ struct L06IMListRow: View {
         .padding(.horizontal, CheinRadius.xs * 0.75)
         .padding(.vertical, 1)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
-        .fixedSize()
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
     }
 
     private func pill(_ copy: CheinCopy, tone: L06IMListTone, symbol: String? = nil) -> some View {
@@ -262,7 +267,7 @@ struct L06IMListRow: View {
         .padding(.horizontal, CheinRadius.xs * 0.75)
         .padding(.vertical, 1)
         .background(tone.fill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
-        .fixedSize()
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         .contentTransition(.opacity)
     }
 

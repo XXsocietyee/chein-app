@@ -27,6 +27,7 @@ extension L06ChatView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: CheinRadius.xs / 2) {
                     Image(systemName: channelIcon(model.channelType))
+                        .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                     Text(model.createdName ?? model.channelName, lang: lang)
@@ -42,6 +43,7 @@ extension L06ChatView {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Image(systemName: "chevron.right")
+                        .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(L06ChatInk.muted)
                 }
