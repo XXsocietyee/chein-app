@@ -31,6 +31,7 @@ enum L06Presentation: EnvironmentKey, Hashable {
         case "im-list": return CheinCopy(zh: "消息", en: "Messages")
         case "im-chat": return CheinCopy(zh: "聊天", en: "Chat")
         case "im-new": return CheinCopy(zh: "新消息", en: "New message")
+        case "friend-profile": return CheinCopy(zh: "个人主页", en: "Profile")
         case "blocked-users": return CheinCopy(zh: "黑名单", en: "Blocked")
         case "social-privacy": return CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy")
         case "channel-create": return CheinCopy(zh: "新建群聊", en: "New group chat")
@@ -38,6 +39,14 @@ enum L06Presentation: EnvironmentKey, Hashable {
         case "channel-info": return CheinCopy(zh: "频道信息", en: "Channel info")
         default: return nil
         }
+    }
+}
+
+extension L06Session {
+    func friendProfileBack(local: (@MainActor @Sendable () -> Void)?) -> (() -> Void)? {
+        if stack.count == 1, let local { return { local() } }
+        guard canGoBack else { return nil }
+        return { self.back() }
     }
 }
 
@@ -74,6 +83,7 @@ public struct L06MessagesScreen: View {
 private struct L06RouteStack: View {
     @StateObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinLocalBack) private var localBack
     let presentation: L06Presentation
 
     init(root: L06Route, presentation: L06Presentation) {
@@ -141,10 +151,37 @@ private struct L06RouteStack: View {
     @ViewBuilder
     private func screen(_ route: L06Route) -> some View {
         if let title = presentation.unavailableTitle(for: route.pageID) {
-            unavailable(title, pageID: route.pageID)
+            if route.pageID == "friend-profile" {
+                missingProfile(title)
+            } else {
+                unavailable(title, pageID: route.pageID)
+            }
         } else {
             destination(route)
         }
+    }
+
+    // Render the prototype's missing state directly. FriendProfileView initializes a demo user before onAppear.
+    private func missingProfile(_ title: CheinCopy) -> some View {
+        let back = session.friendProfileBack(local: localBack)
+        return VStack(alignment: .leading, spacing: 0) {
+            if let back { CheinBackButton(action: back) }
+            ScrollView {
+                L06Label(title, style: .largeTitle, weight: .bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
+                L06PeopleEmpty(
+                    icon: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"),
+                    detail: CheinCopy(zh: "没有找到这位玩家", en: "Couldn't find this player"),
+                    actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                    action: back
+                )
+                .accessibilityIdentifier("friend-profile.missing")
+            }
+        }
+        .cheinGround(.content)
     }
 
     private func unavailable(_ title: CheinCopy, pageID: String) -> some View {

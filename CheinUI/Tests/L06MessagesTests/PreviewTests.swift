@@ -22,7 +22,29 @@ import Testing
 }
 
 @MainActor @Test func messageGuardDoesNotInterceptOtherDestinations() {
-    for page in ["friend-profile", "post-detail", "post-compose", "login"] {
+    for page in ["post-detail", "post-compose", "login"] {
         #expect(EnvironmentValues().l06Presentation.unavailableTitle(for: page) == nil)
     }
+}
+
+@MainActor @Test func unverifiedProfileNeverOpensScriptedActionsOutsidePreview() {
+    let title = EnvironmentValues().l06Presentation.unavailableTitle(for: "friend-profile")
+    #expect(title?.zh == "个人主页")
+    #expect(title?.en == "Profile")
+    #expect(L06Presentation.preview.unavailableTitle(for: "friend-profile") == nil)
+}
+
+@MainActor @Test func missingFriendProfileReturnsToItsActualPresenter() {
+    let session = L06Session(pageID: "post-detail", state: "normal")
+    let parent = L06Session(pageID: "post-detail", state: "normal")
+    parent.go("friend-profile")
+    session.go("friend-profile", state: "blocked", context: ["id": "31"])
+    let inside = session.friendProfileBack(local: { parent.back() })
+    inside?()
+    #expect(session.stack.count == 1)
+    #expect(parent.stack.count == 2)
+    let outside = session.friendProfileBack(local: { parent.back() })
+    outside?()
+    #expect(parent.stack.count == 1)
+    #expect(session.toastText == nil)
 }
