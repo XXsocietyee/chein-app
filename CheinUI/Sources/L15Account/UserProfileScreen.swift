@@ -4,6 +4,7 @@ import SwiftUI
 
 struct UserProfileScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     let params: [String: String]
     @State private var phase: String
@@ -116,16 +117,26 @@ struct UserProfileScreen: View {
 
     @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = CheinProfile.statSize
 
+    private var statLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+    }
+
     private var stats: some View {
-        HStack(spacing: 0) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             stat(isSelf ? "12" : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
-            hairline
+            if !typeSize.isAccessibilitySize { hairline }
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
-            hairline
-            VStack(spacing: AccountMetrics.stackGap) {
+            if !typeSize.isAccessibilitySize { hairline }
+            statLayout {
                 Text("1,024")
                     .font(CheinProfile.statFont(size: statSize))
                     .monospacedDigit()
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(hub.text(C("获赞", "Likes received")))
                     .font(.chein(.caption))
@@ -156,10 +167,11 @@ struct UserProfileScreen: View {
 
     private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: AccountMetrics.stackGap) {
+            statLayout {
                 Text(value)
                     .font(CheinProfile.statFont(size: statSize))
                     .monospacedDigit()
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(CheinColor.textPrimary)
                     .contentTransition(.numericText())
                     .animation(CheinMotion.pop, value: value)
@@ -175,7 +187,10 @@ struct UserProfileScreen: View {
     }
 
     private var actions: some View {
-        HStack(spacing: AccountMetrics.tight) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
+        return layout {
             if isSelf {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
             } else {
