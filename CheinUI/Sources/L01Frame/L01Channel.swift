@@ -1884,18 +1884,23 @@ struct L01ChanLiftLayer: View {
                 ? liftTop + previewHeight + 10
                 : min(source.maxY + CheinRadius.xs, size.height - menuHeight - CheinSpace.side)
             ZStack(alignment: .topLeading) {
-                backdrop(lifted: lifted)
-                if let preview = lift.preview {
-                    preview
-                        .frame(width: source.width, height: previewHeight, alignment: .top)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                        .clipShape(CheinRadius.continuous(CheinRadius.m))
-                        .shadow(color: CheinColor.ground.opacity(0.55), radius: 25, y: 20)
-                        .scaleEffect(shown && !reduce ? 1.03 : 1)
-                        .offset(x: source.minX, y: shown ? liftTop : source.minY)
-                        .allowsHitTesting(false)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityHidden(true)
+                ZStack(alignment: .topLeading) {
+                    backdrop(lifted: lifted)
+                    if let preview = lift.preview {
+                        preview
+                            .frame(width: source.width, height: previewHeight, alignment: .top)
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                            .clipShape(CheinRadius.continuous(CheinRadius.m))
+                            .shadow(color: CheinColor.ground.opacity(0.55), radius: 25, y: 20)
+                            .scaleEffect(shown && !reduce ? 1.03 : 1)
+                            .offset(x: source.minX, y: shown ? liftTop : source.minY)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .accessibilityRepresentation {
+                    Button { dismiss(then: nil) } label: {
+                        Text(CheinCopy(zh: "关闭", en: "Close").text(lang))
+                    }
                 }
                 ViewThatFits(in: .vertical) {
                     menu.fixedSize(horizontal: false, vertical: true)
@@ -1930,8 +1935,6 @@ struct L01ChanLiftLayer: View {
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture { dismiss(then: nil) }
-        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-        .accessibilityAddTraits(.isButton)
     }
 
     private var menu: some View {
