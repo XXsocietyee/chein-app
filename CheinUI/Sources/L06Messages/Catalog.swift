@@ -185,7 +185,7 @@ private struct L06RouteStack: View {
                 if presentation == .preview {
                     IMListView(state: "normal")
                 } else {
-                    unavailable(CheinCopy(zh: "消息", en: "Messages"))
+                    unavailable(CheinCopy(zh: "消息", en: "Messages"), pageID: route.pageID)
                 }
             }
         }
