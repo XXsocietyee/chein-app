@@ -20,16 +20,66 @@ public enum L06Messages {
     ]
 }
 
+enum L06Presentation: EnvironmentKey, Hashable {
+    case standard, preview
+    static let defaultValue = L06Presentation.standard
+
+    /// These screens own scripted conversations. Route IDs and parameters never grant a live session.
+    func unavailableTitle(for pageID: String) -> CheinCopy? {
+        guard self == .standard else { return nil }
+        switch pageID {
+        case "im-list": return CheinCopy(zh: "消息", en: "Messages")
+        case "im-chat": return CheinCopy(zh: "聊天", en: "Chat")
+        case "im-new": return CheinCopy(zh: "新消息", en: "New message")
+        case "channel-create": return CheinCopy(zh: "新建群聊", en: "New group chat")
+        case "channel-chat": return CheinCopy(zh: "频道", en: "Channel")
+        case "channel-info": return CheinCopy(zh: "频道信息", en: "Channel info")
+        default: return nil
+        }
+    }
+}
+
+extension EnvironmentValues {
+    var l06Presentation: L06Presentation {
+        get { self[L06Presentation.self] }
+        set { self[L06Presentation.self] = newValue }
+    }
+}
+
+extension View {
+    /// Only standalone previews may opt into simulated messages and receipts.
+    public func cheinMessagesPreview(_ enabled: Bool) -> some View {
+        environment(\.l06Presentation, enabled ? .preview : .standard)
+    }
+}
+
 @MainActor
 public struct L06MessagesScreen: View {
-    @StateObject private var session: L06Session
-    @Environment(\.cheinLang) private var lang
+    @Environment(\.l06Presentation) private var presentation
+    private let root: L06Route
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
-        _session = StateObject(wrappedValue: L06Session(pageID: pageID, state: state, params: params))
+        root = L06Route(pageID: pageID, state: state, params: params)
     }
 
     public var body: some View {
+        // Discard the preview's navigation, action closures and pending toasts when leaving it.
+        L06RouteStack(root: root, presentation: presentation).id(presentation)
+    }
+}
+
+@MainActor
+private struct L06RouteStack: View {
+    @StateObject private var session: L06Session
+    @Environment(\.cheinLang) private var lang
+    let presentation: L06Presentation
+
+    init(root: L06Route, presentation: L06Presentation) {
+        self.presentation = presentation
+        _session = StateObject(wrappedValue: L06Session(pageID: root.pageID, state: root.state, params: root.params))
+    }
+
+    var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack {
@@ -88,6 +138,25 @@ public struct L06MessagesScreen: View {
 
     @ViewBuilder
     private func screen(_ route: L06Route) -> some View {
+        if let title = presentation.unavailableTitle(for: route.pageID) {
+            unavailable(title)
+        } else {
+            destination(route)
+        }
+    }
+
+    private func unavailable(_ title: CheinCopy) -> some View {
+        L06Page(title: title, root: true) {
+            ScrollView {
+                L06Status(title: CheinCopy(zh: "消息功能暂不可用", en: "Messaging is currently unavailable"),
+                          detail: CheinCopy(zh: "当前无法连接到会话，不能查看或发送消息。", en: "You can’t view or send messages here right now."))
+                    .accessibilityIdentifier("messages.unavailable")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: L06Route) -> some View {
         switch route.pageID {
         case "im-list": IMListView(state: route.state)
         case "im-chat": L06ChatView(kind: .direct, route: route)
@@ -100,12 +169,19 @@ public struct L06MessagesScreen: View {
         case "channel-info": ChannelInfoView(state: route.state)
         case "post-detail": PostDetailView(state: route.state, context: route.params)
         case "post-compose": PostComposeView(route: route)
-        default: CheinRoutedPage(id: route.pageID, state: route.state, params: route.routedParams) { IMListView(state: "normal") }
+        default:
+            CheinRoutedPage(id: route.pageID, state: route.state, params: route.routedParams) {
+                if presentation == .preview {
+                    IMListView(state: "normal")
+                } else {
+                    unavailable(CheinCopy(zh: "消息", en: "Messages"))
+                }
+            }
         }
     }
 }
 
-#Preview("消息") { L06MessagesScreen(pageID: "im-list", state: "normal") }
-#Preview("聊天") { L06MessagesScreen(pageID: "im-chat", state: "normal") }
-#Preview("频道") { L06MessagesScreen(pageID: "channel-chat", state: "normal") }
-#Preview("帖文") { L06MessagesScreen(pageID: "post-detail", state: "normal") }
+#Preview("消息") { L06MessagesScreen(pageID: "im-list", state: "normal").cheinMessagesPreview(true) }
+#Preview("聊天") { L06MessagesScreen(pageID: "im-chat", state: "normal").cheinMessagesPreview(true) }
+#Preview("频道") { L06MessagesScreen(pageID: "channel-chat", state: "normal").cheinMessagesPreview(true) }
+#Preview("帖文") { L06MessagesScreen(pageID: "post-detail", state: "normal").cheinMessagesPreview(true) }
