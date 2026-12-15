@@ -47,22 +47,22 @@ struct RoamMapPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             if shown == "loading" {
-                CheinColor.surface.ignoresSafeArea()
+                CheinColor.surface.overlay(CheinColor.textPrimary.opacity(0.1)).ignoresSafeArea()
                 VStack {
                     Spacer()
-                    VStack(spacing: CheinSpace.cardGap) {
+                    VStack(spacing: CheinRadius.s) {
                         ForEach(0..<3, id: \.self) { _ in
                             Capsule()
-                                .fill(CheinColor.surface)
-                                .frame(height: CheinSpace.titleToContent)
+                                .fill(CheinColor.textPrimary.opacity(0.06))
+                                .frame(height: 22)
                         }
                     }
-                    .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+                    .padding(14)
+                    .background(CheinColor.ground.opacity(0.66), in: CheinRadius.continuous(CheinRadius.l))
                     .padding(.horizontal, CheinRadius.s)
-                    .padding(.bottom, CheinSpace.titleToContent)
+                    .padding(.bottom, 26)
                 }
+                .ignoresSafeArea(.container, edges: .bottom)
                 zoomList
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
@@ -243,31 +243,44 @@ struct RoamMapPage: View {
 
     @ViewBuilder private var banners: some View {
         if shown == "no-permission" {
-            L03Banner(text: L03Text.turnOnBlocks.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
-                confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
-                    mode = "normal"
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: "mappin")
+                Text(L03Text.turnOnBlocks.text(lang))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button {
+                    confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
+                        mode = "normal"
+                    }
+                } label: {
+                    Text(L03Text.turnOn.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.accent)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(L03PressStyle())
             }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.warning)
+            .padding(.horizontal, 14)
+            .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+            .padding(.horizontal, CheinSpace.side)
         }
         if shown == "offline" {
-            offlineBanner
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: "wifi.slash")
+                Text(L03Text.offlineCache.text(lang))
+                    .l03Fit()
+            }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.destructive)
+            .padding(.horizontal, 14)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+            .padding(.horizontal, CheinSpace.side)
         }
-    }
-
-    private var offlineBanner: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Image(systemName: "wifi.slash")
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.destructive)
-            Text(L03Text.offlineCache.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
-        }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var dock: some View {

@@ -62,14 +62,14 @@ struct RoamSessionPage: View {
     var body: some View {
         Group {
             if shown == "signed-out" {
-                ZStack(alignment: .top) {
-                    L03StateBox(symbol: "person", title: L03Text.signInTitle.text(lang), detail: L03Text.signInDetail.text(lang), actionTitle: L03Text.signIn.text(lang)) {
-                        chrome.go(CheinLink.to("login"))
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) {
                     topBar
+                    ScrollView {
+                        RoamStatusPanel()
+                            .padding(.vertical, 28)
+                    }
                 }
-                .background(CheinColor.ground.ignoresSafeArea())
+                .background(CheinAmbientGround())
                 .l03HideBar()
             } else if shown == "recap" {
                 recap
@@ -285,14 +285,12 @@ struct RoamSessionPage: View {
 
     private var permissionBox: some View {
         VStack(spacing: CheinSpace.cardGap) {
-            L03StateBox(symbol: "location.slash", title: L03Text.locationOff.text(lang), detail: L03Text.locationFollow.text(lang), actionTitle: L03Text.goTurnOn.text(lang)) {
+            RoamStatusPanel(onPermission: {
                 chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03Text.allowRoam, confirm: L03Text.allow, destructive: false) {
                     mode = "normal"
                 })
-            }
+            })
         }
-        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.card))
-        .padding(.horizontal, CheinSpace.side)
     }
 
     @ViewBuilder private var cardOverlay: some View {

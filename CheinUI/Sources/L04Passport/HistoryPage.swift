@@ -19,14 +19,15 @@ struct HistoryPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                L04Header(title: L04Copy.history)
+            VStack(alignment: .leading, spacing: 0) {
+                L04Header(title: L04Copy.history, titleSpacing: 0)
+                    .padding(.bottom, 20)
                 if mode == "signed-out" {
-                    L04StateBox(symbol: "person", title: L04Copy.loginToView, detail: L04Copy.loginHistory, actionTitle: L04Copy.login) {
+                    historyState(symbol: "person.fill", title: L04Copy.loginToView, detail: L04Copy.loginHistory, actionTitle: L04Copy.login) {
                         session.open(CheinLink.to("login"))
                     }
                 } else if mode == "error" {
-                    L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.historyFailed, actionTitle: L04Copy.retry) {
+                    historyState(symbol: "exclamationmark.triangle.fill", title: L04Copy.historyFailed, actionTitle: L04Copy.retry) {
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(900))
                             session.succeed()
@@ -50,14 +51,18 @@ struct HistoryPage: View {
                             canLoadMore = true
                         } label: {
                             Text(L04Copy.partialBanner.text(lang))
-                                .font(.chein(.footnote, weight: .semibold))
+                                .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.destructive)
                                 .l04Wrap()
-                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                                .padding(CheinSpace.side)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                                .frame(minHeight: CheinHit.minimum, alignment: .top)
+                                .contentShape(Rectangle())
                         }
                         .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.xs)
                     }
                     if mode == "normal" || mode == "partial" {
                         // `.§tot` 18pt above `.§tools`, then 16pt to the fog map and to the first card.
@@ -69,13 +74,13 @@ struct HistoryPage: View {
                             if canLoadMore { more }
                         }
                     } else if mode == "in-progress" {
-                        tools
-                        L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.roamingNow, detail: L04Copy.collectedAfter, actionTitle: L04Copy.backToMap) {
+                        tools.padding(.bottom, CheinSpace.side)
+                        historyState(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.roamingNow, detail: L04Copy.collectedAfter, actionTitle: L04Copy.backToMap) {
                             session.open(CheinLink.to("roam-session"))
                         }
                     } else if mode == "empty" {
-                        tools
-                        L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.noHistory, actionTitle: L04Copy.firstRoam) {
+                        tools.padding(.bottom, CheinSpace.side)
+                        historyState(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.noHistory, actionTitle: L04Copy.firstRoam) {
                             session.open(CheinLink.to("roam-start"))
                         }
                     }
@@ -83,7 +88,46 @@ struct HistoryPage: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .l04Fill(CheinColor.ground)
+        .background(CheinAmbientGround())
+    }
+
+    private func historyState(
+        symbol: String, title: CheinCopy, detail: CheinCopy? = nil,
+        actionTitle: CheinCopy, action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.chein(.title2, weight: .semibold))
+                .frame(width: 56, height: 56)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+            Text(title.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .l04Wrap(.center)
+            if let detail {
+                Text(detail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l04Wrap(.center)
+            }
+            L04Hit(haptic: .medium, action: action) {
+                Text(actionTitle.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .l04Wrap(.center)
+                    .padding(.horizontal, CheinRadius.card)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .padding(.top, 10)
+        }
+        .foregroundStyle(CheinColor.textPrimary)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, CheinRadius.card)
+        .padding(.vertical, 32)
+        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, 28)
     }
 
     private var totals: some View {
@@ -278,11 +322,11 @@ struct HistoryPage: View {
     }
 
     private var skeleton: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: CheinRadius.s) {
             ForEach(0..<3, id: \.self) { _ in
-                CheinRadius.continuous(CheinRadius.card)
-                    .fill(CheinColor.surface)
-                    .frame(height: L04Metric.cardMap)
+                CheinRadius.continuous(CheinRadius.s)
+                    .fill(CheinColor.textPrimary.opacity(0.06))
+                    .frame(height: 180)
                     .padding(.horizontal, CheinSpace.side)
             }
         }

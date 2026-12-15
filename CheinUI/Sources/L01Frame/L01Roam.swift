@@ -51,8 +51,8 @@ struct RoamPage: View {
                         )
                     )
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s + 2)
-                    .padding(.bottom, CheinSpace.side + 2)
+                    .padding(.top, 2)
+                    .padding(.bottom, CheinRadius.s)
                     if session.roamTab == 0 {
                         startPane
                             .transition(.opacity)
@@ -112,7 +112,6 @@ struct RoamPage: View {
             .background(.ultraThinMaterial, in: Circle())
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs)
     }
 
     private var permission: some View {
@@ -211,7 +210,6 @@ struct RoamPage: View {
         }
         .frame(height: L01RoamMetric.mapWindow)
         .clipped()
-        .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "地图", en: "Maps").text(lang)))
     }
@@ -752,7 +750,6 @@ private struct L01RoamStateBox: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CheinSpace.sectionTop + 2)
         .padding(.horizontal, CheinRadius.card)
-        .background(CheinColor.surface.opacity(0.6), in: CheinRadius.continuous(CheinRadius.card))
         .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.side * 1.75)
@@ -773,8 +770,9 @@ private struct L01RoamMap: View {
                 CheinPicture("gameplay/map-9914601-dark.jpg")
                     .frame(width: geo.size.width, height: geo.size.height * 1.1)
                     .offset(y: -geo.size.height * 0.04)
-                    .brightness(reduceTransparency ? -0.1 : 0.14)
-                    .contrast(1.15)
+                    // CSS brightness(1.6) multiplies channels. SwiftUI brightness adds a constant.
+                    .brightness(reduceTransparency ? -0.1 : 0.1875)
+                    .contrast(reduceTransparency ? 1.15 : 1.84)
                     .saturation(1.1)
                     .opacity(0.85)
             }
