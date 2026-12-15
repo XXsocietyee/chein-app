@@ -116,6 +116,35 @@ class CoreSerialEvidenceControls(unittest.TestCase):
             with self.subTest(malformed=malformed),self.assertRaisesRegex(ValueError,'Malformed Core selection'):
                 native.core_serial_command({'methods':malformed},complete_core=set(methods))
 
+    def test_large_core_subset_bounds_both_swift_filter_and_expanded_darwin_xctest_arguments(self):
+        import re
+        methods = [f'QuestifyCoreTests/Feature{i // 10}/testCase{i}_' + 'x' * 70 for i in range(15789)]
+        inventory = set(methods) | {'QuestifyCoreTests/Feature1578/testOmitted'}
+        batches = native.core_serial_batches({'methods': methods}, inventory)
+        self.assertGreater(len(batches), 1)
+        self.assertEqual([m for _, selected, _ in batches for m in selected], methods)
+        self.assertEqual(len({stem for stem, _, _ in batches}), len(batches))
+        for stem, selected, argv in batches:
+            self.assertLess(sum(len(s.encode()) + 1 for s in argv), 600 * 1024)
+            self.assertLess(sum(len(s.encode()) + 1 for s in selected), 600 * 1024)
+            self.assertIn('--no-parallel', argv)
+            self.assertIn('--skip-build', argv)
+            pattern = re.compile(argv[argv.index('--filter') + 1])
+            self.assertEqual({m for m in inventory if pattern.search(m.replace('/', '.', 1))}, set(selected))
+        self.assertEqual(len(native.core_serial_batches({'methods': methods}, set(methods))), 1)
+
+    def test_v1_whole_class_subset_retains_original_exact_filter(self):
+        import re
+        method = 'QuestifyCoreTests/A/testOne'
+        argv = native.core_serial_command({'methods': [method]}, {method, 'QuestifyCoreTests/B/testTwo'})
+        self.assertEqual(argv[-1], '^(?:' + re.escape('QuestifyCoreTests.A/testOne') + ')$')
+
+    def test_darwin_filter_budget_accounts_for_environment_and_child_argv(self):
+        with self.assertRaisesRegex(ValueError, 'argument budget'):
+            native.check_core_arg_budget(['swift', 'test', '--filter', 'tiny'], ['x' * 500000],
+                                         {'LARGE': 'y' * 600000}, 1048576)
+        native.check_core_arg_budget(['swift', 'test'], ['x' * 2000000], {}, 1048576)
+
     def test_unfiltered_core_command_is_bound_to_manifest_and_reparsed_exact_union(self):
         import tempfile
         from pathlib import Path
@@ -209,6 +238,44 @@ class CoreSerialEvidenceControls(unittest.TestCase):
                 self.assertFalse((out/'core.xml').exists());self.assertTrue((out/'core-test.stdout').exists())
                 if code==0:self.assertEqual(native.reparse_actual_result(out,plan)['actual'],receipt['actual'])
                 else:self.assertIn('returncode=124',receipt['error'])
+
+
+    def test_split_core_execution_shares_budget_and_reparses_every_command(self):
+        import json, os, tempfile, time
+        from pathlib import Path
+        from unittest.mock import patch
+        plan, _, _ = CurrentNativeControls().fixture()
+        methods = plan['groups']['core'] = ['QuestifyCoreTests/A/testOne', 'QuestifyCoreTests/B/testTwo']
+        timeouts = []
+
+        def execute(argv, cwd, timeout, **kwargs):
+            if argv[:2] == ['swift', '-print-target-info']:
+                return 0, json.dumps({'target': {'triple': 'arm64-apple-macosx'}}).encode()
+            if argv[:2] == ['swift', 'test']:
+                timeouts.append(timeout)
+                return 0, self.transcript([methods[len(timeouts) - 1]])
+            return 0, b'/sdk'
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'RUNNER_TEMP': tmp}), \
+                patch.object(native, 'CORE_ARG_BYTES', 32), patch.object(native, 'execute', side_effect=execute), \
+                patch.object(native, 'toolchain', return_value={}), patch.object(native, 'core_bundle_ledger', return_value=[]), \
+                patch.object(control, 'source_identity', return_value=plan['identity']):
+            root = Path(tmp)
+            out = root / 'result'
+            (root / 'start').write_text(str(time.monotonic()))
+            native.execute_current(root, plan, 'core', out, root / 'start')
+            self.assertEqual(len(timeouts), 2)
+            self.assertLess(timeouts[1], timeouts[0])
+            receipt = native.reparse_actual_result(out, plan)
+            self.assertEqual([row['method'] for row in receipt['actual']], methods)
+            commands = native.read_json(out / 'commands.json')
+            second = [c for c in commands if c['argv'][:2] == ['swift', 'test']][1]
+            second['argv'][second['argv'].index('--filter') + 1] = '.*'
+            native.write_json(out / 'commands.json', commands)
+            receipt['commands_sha256'] = native.digest(out / 'commands.json')
+            native.write_json(out / 'receipt.json', receipt)
+            with self.assertRaises(ValueError):
+                native.reparse_actual_result(out, plan)
 
 
 class XCTestDiagnosticControls(unittest.TestCase):
