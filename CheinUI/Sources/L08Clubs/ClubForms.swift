@@ -323,9 +323,12 @@ struct L08DragSheet<Content: View>: View {
     var buried: Bool = false
     var full: Bool = false
     var cover: Bool = false
+    var dismissTitle: CheinCopy? = nil
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
     @State private var visible = false
     @State private var offset: CGFloat = 800
     @State private var dragging = false
@@ -355,11 +358,74 @@ struct L08DragSheet<Content: View>: View {
         .ignoresSafeArea()
         .allowsHitTesting((visible || presented) && !buried)
         .cheinHaptic(.light, trigger: dismisses)
+        .transaction { transaction in
+            if dismissTitle != nil && reduceMotion {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
         .onAppear { sync(presented) }
         .onChange(of: presented) { _, show in sync(show) }
     }
 
-    private func sheet(in geo: GeometryProxy) -> some View {
+    @ViewBuilder private func sheet(in geo: GeometryProxy) -> some View {
+        if let dismissTitle {
+            dismissibleSheet(dismissTitle, in: geo)
+        } else {
+            standardSheet(in: geo)
+        }
+    }
+
+    private func dismissibleSheet(_ title: CheinCopy, in geo: GeometryProxy) -> some View {
+        let height = max(1, geo.size.height - 54)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet)
+        return VStack(spacing: 0) {
+            VStack(spacing: 20) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: 36, height: 5)
+                    .padding(.top, 9)
+                L08Text(copy: title, style: .body, weight: .semibold)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 64)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.bottom, CheinSpace.side)
+            .contentShape(Rectangle())
+            .gesture(drag)
+            .overlay(alignment: .topLeading) {
+                Button { requestClose(height) } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: 39, height: 39)
+                        .background(CheinColor.secondaryFill, in: Circle())
+                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16)))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L08ClubFormsPressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                .padding(.leading, 11)
+                .padding(.top, 38)
+            }
+            content()
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height, alignment: .top)
+        .onAppear { sheetHeight = height }
+        .onChange(of: height) { _, next in sheetHeight = next }
+        .background(CheinColor.surface.opacity(0.8), in: shape)
+        .background(.ultraThinMaterial, in: shape)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(CheinColor.textPrimary.opacity(0.12)).allowsHitTesting(false))
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { requestClose(height) }
+        .accessibilityHidden(!visible || buried)
+    }
+
+    private func standardSheet(in geo: GeometryProxy) -> some View {
         let limit = cover ? geo.size.height : (full ? geo.size.height - CheinSpace.rowHeight : geo.size.height * 0.62)
         return VStack(spacing: 0) {
             if !cover {
@@ -2399,6 +2465,7 @@ struct L08FmEditSnap: Equatable {
 }
 
 struct ClubEditPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinRootTab) private var rootTab
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -2559,8 +2626,13 @@ struct ClubEditPage: View {
         .cheinHaptic(.warning, trigger: limitTicks)
         .cheinHaptic(.success, trigger: handledTicks)
         .cheinHaptic(.selection, trigger: quotaTicks)
+        .accessibilityHidden(sheet != nil && heldSheet.id == "dissolve")
         .overlay {
-            L08DragSheet(presented: sheet != nil, full: heldSheet.id == "dissolve", onDismiss: { sheet = nil }) {
+            L08DragSheet(
+                presented: sheet != nil,
+                dismissTitle: heldSheet.id == "dissolve" ? CheinCopy(zh: "解散前待处理", en: "To do before disbanding") : nil,
+                onDismiss: { sheet = nil }
+            ) {
                 editSheet(heldSheet)
             }
         }
@@ -3046,7 +3118,7 @@ struct ClubEditPage: View {
         case .dissolve:
             ScrollView {
                 dissolveSheet
-                    .padding(.vertical, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.cta)
             }
         }
     }
@@ -3101,21 +3173,27 @@ struct ClubEditPage: View {
             )
         ]
         let ready = handled.count == items.count
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L08Text(copy: CheinCopy(zh: "解散前待处理", en: "To do before disbanding"), style: .body, weight: .semibold)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinRadius.xs / 2)
-            L08Text(copy: CheinCopy(zh: "这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。", en: "These fund records are kept even if the original partnership or theme is hidden. You can only disband after each item is handled and the system confirms the final status."), style: .footnote, color: CheinColor.textSecondary)
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinSpace.side))
+        return VStack(alignment: .leading, spacing: 0) {
+            L08Text(copy: CheinCopy(zh: "这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。", en: "These fund records are kept even if the original partnership or theme is hidden. You can only disband after each item is handled and the system confirms the final status."), style: .footnote, color: CheinColor.textPrimary.opacity(0.82))
+                .lineSpacing(2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinSpace.side + 4)
-            L08Group {
+                .padding(.bottom, CheinRadius.s)
+            VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    if index > 0 { divider }
-                    HStack(alignment: .center, spacing: CheinRadius.s) {
-                        VStack(alignment: .leading, spacing: 2) {
+                    row {
+                        VStack(alignment: .leading, spacing: 3) {
                             L08Text(copy: item.0, style: .body, weight: .semibold)
-                            L08Text(copy: item.1, style: .footnote, color: CheinColor.textSecondary)
+                                .lineSpacing(4)
+                                .padding(.vertical, 2)
+                                .padding(.trailing, typeSize.isAccessibilitySize ? 0 : CheinSpace.sectionTop)
+                            L08Text(copy: item.1, style: .subhead, color: CheinColor.textPrimary.opacity(0.7))
+                                .lineSpacing(2)
+                                .padding(.vertical, 1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if handled.contains(index) {
@@ -3134,12 +3212,16 @@ struct ClubEditPage: View {
                                 .transition(.opacity)
                         }
                     }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, 18)
                     .padding(.vertical, CheinRadius.s)
                     .frame(minHeight: CheinSpace.rowHeight)
                     .animation(CheinMotion.pop, value: handled)
                 }
             }
+            .padding(.vertical, 6)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.cardGap)
             VStack(spacing: CheinRadius.xs) {
                 Button {
                     guard ready else {
@@ -3165,16 +3247,12 @@ struct ClubEditPage: View {
                 }
                 .buttonStyle(L08ClubFormsPressStyle())
                 .accessibilityHint(Text(ready ? "" : CheinCopy(zh: "还有待处理的资金", en: "Funds are still pending").text(lang)))
-                if !ready {
-                    L08Text(copy: CheinCopy(zh: "逐笔处理完上面的资金后才能解散", en: "Handle each item above before disbanding"), style: .footnote, color: CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                L08ReadyButton(title: CheinCopy(zh: "改为转让主理人", en: "Transfer club manager instead"), kind: .secondary) {
+                L08ReadyButton(title: CheinCopy(zh: "改为转让主理人", en: "Transfer club host instead"), kind: .secondary) {
                     transfer()
                 }
+                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16)).allowsHitTesting(false))
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
+            .padding(.horizontal, 19)
         }
     }
 
