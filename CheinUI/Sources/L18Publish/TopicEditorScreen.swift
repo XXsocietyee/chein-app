@@ -9,6 +9,7 @@ struct TopicEditorScreen: View {
     var mode: TopicEditorMode
     var state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
@@ -100,6 +101,7 @@ struct TopicEditorScreen: View {
             }
             VStack(spacing: 0) {
                 nav.padding(.top, -6)
+                    .zIndex(1)
                 Group {
                     if live == "loading" {
                         ScrollView { L18TopicEdSkeleton() }
@@ -152,6 +154,8 @@ struct TopicEditorScreen: View {
                         }
                     } else if live == "step3" || live == "failed" {
                         ticketsPage
+                            // The nested .lt uses -10 pt, only when no status banner precedes it.
+                            .padding(.top, mode == .publish && live == "step3" && !typeSize.isAccessibilitySize ? -10 : 0)
                     } else {
                         createPage
                     }
@@ -950,7 +954,7 @@ struct TopicEditorScreen: View {
     @ViewBuilder
     private var statusBanner: some View {
         if live == "failed" {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: 0) {
                 L18TopicEdResult(tone: .bad, title: c("这次还没有保存", "Not saved yet"), message: c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish.")) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
                         .accessibilityLabel(c("重新发布", "Republish").text(lang))
@@ -969,6 +973,8 @@ struct TopicEditorScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L18TopicEdPress())
+                // Share the result card's 18 pt bottom inset without touching its retry control.
+                .padding(.top, typeSize.isAccessibilitySize ? 0 : -14)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(c("为什么会这样", "Why this happened").text(lang))
                 if failWhy {
@@ -977,7 +983,6 @@ struct TopicEditorScreen: View {
                         .transition(.l18TopicInsert)
                 }
             }
-            .padding(.top, 4)
             .l18TopicRise(0)
         } else if live == "rejected" {
             L18TopicEdResult(
@@ -4223,7 +4228,7 @@ struct TopicEditorScreen: View {
         }
         .frame(minHeight: CheinHit.minimum)
         // The missing-fields action already contributes a 44 pt hit area.
-        .padding(.top, 6)
+        .padding(.top, 10)
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.pop, value: missing)
     }

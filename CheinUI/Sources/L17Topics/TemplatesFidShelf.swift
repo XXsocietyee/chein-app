@@ -86,6 +86,7 @@ struct L17TemplateShelf: View {
                     .padding(.bottom, CheinSpace.sectionTop + L17Metric.stack)
                     .animation(reduceMotion ? nil : CheinMotion.push, value: session.shelfTab)
                 }
+                .padding(.top, session.pageState == "normal" ? -6 : 0)
                 .refreshable {
                     try? await Task.sleep(nanoseconds: 700_000_000)
                     await MainActor.run {
@@ -294,7 +295,7 @@ struct L17TemplateShelf: View {
             .contentMargins(.horizontal, L17Metric.inset, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $feat)
-            .padding(.top, L17Metric.stack + 1)
+            .padding(.top, 10)
             dots
                 .padding(.bottom, -8)
             tagRow(L17ShelfCatalog.topicRow, selected: session.topicFilter) { pickTopic($0) }

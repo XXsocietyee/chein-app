@@ -215,15 +215,32 @@ struct PublishTemplateScreen: View {
         }
     }
 
+    // The reference wraps each English phrase once. Let the system reflow narrower widths.
+    @ViewBuilder
+    private func introLine(_ copy: CheinCopy) -> some View {
+        let preferred = copy.text(lang)
+        let plain = preferred.replacingOccurrences(of: "\n", with: " ")
+        if lang == .en && !typeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: preferred).fixedSize()
+                Text(verbatim: plain)
+            }
+            .accessibilityLabel(Text(verbatim: plain))
+        } else {
+            Text(verbatim: plain)
+        }
+    }
+
     private var copy: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(CheinCopy(zh: "把你玩过的一段路", en: "Turn a stretch you've played").text(lang))
+            introLine(CheinCopy(zh: "把你玩过的一段路", en: "Turn a stretch you've\nplayed"))
                 .font(.system(size: introSize, weight: .heavy))
                 .foregroundStyle(CheinColor.textPrimary)
-            Text(CheinCopy(zh: "做成别人也能走的玩法", en: "Turn it into a game others can play too").text(lang))
+            introLine(CheinCopy(zh: "做成别人也能走的玩法", en: "Turn it into a game\nothers can play too"))
                 .font(.system(size: introSize))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
         }
+        .tracking(lang == .en ? 0.4 : 1)
         .lineSpacing(2)
         .fixedSize(horizontal: false, vertical: true)
     }
