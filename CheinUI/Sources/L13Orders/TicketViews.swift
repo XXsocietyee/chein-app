@@ -826,13 +826,15 @@ struct L13TicketWalletView: View {
                     .fill(L13TicketPaint.launchFill)
                     .scaleEffect(x: launching ? 1 : 0.001, y: 1, anchor: .leading)
                     .accessibilityHidden(true)
-                Capsule()
-                    .fill(CheinColor.textPrimary.opacity(0.9))
-                    .frame(width: 64)
-                    .rotationEffect(.degrees(-18))
-                    .offset(x: lit ? 300 : -90)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                if !typeSize.isAccessibilitySize && !reduceMotion {
+                    Capsule()
+                        .fill(CheinColor.textPrimary.opacity(0.9))
+                        .frame(width: 64)
+                        .rotationEffect(.degrees(-18))
+                        .offset(x: lit ? 300 : -90)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "play.fill")
                         .font(.chein(.footnote, weight: .bold))
@@ -863,6 +865,7 @@ struct L13TicketWalletView: View {
         .frame(maxWidth: .infinity)
         .onAppear {
             // `.ticketing-b-start.lit .shine`: one slow 1.1 s sweep, 120 ms after the page lands.
+            guard !typeSize.isAccessibilitySize, !reduceMotion else { return }
             withAnimation(CheinMotion.push.speed(0.33).delay(0.12)) { lit = true }
         }
         .animation(CheinMotion.push, value: launching)
