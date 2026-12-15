@@ -483,7 +483,7 @@ struct CityStampPage: View {
     private var paperTicket: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .top, spacing: CheinRadius.xs) {
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     Text(L04Copy.departed.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
@@ -540,7 +540,7 @@ struct CityStampPage: View {
     }
 
     private func labeled(_ title: CheinCopy, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
             Text(title.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(mute)

@@ -153,6 +153,7 @@ struct L17TopicDetail: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var reading = L17Reading.shared
     @ObservedObject private var prep = L17PrepStore.shared
     @State private var tab = 0
@@ -219,7 +220,7 @@ struct L17TopicDetail: View {
         .onAppear { session.cart.topicID = topicID }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
         .l17Chrome($session)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 
     // MARK: states
@@ -374,40 +375,39 @@ struct L17TopicDetail: View {
             let viewport = max(outer.size.height, CheinSpace.rowHeight * 8)
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        // Measure the whole lead-in together so scrolling past the cover cannot change its estimated height.
-                        VStack(alignment: .leading, spacing: 0) {
-                            cover(viewport: viewport, proxy: proxy)
-                                .id("s1")
-                            gallery
-                                .id("s2")
-                            banner
-                            stats
-                            if showsJourney { journey }
+                    VStack(alignment: .leading, spacing: 0) {
+                        cover(viewport: viewport, proxy: proxy)
+                            .id("s1")
+                        gallery
+                            .id("s2")
+                        banner
+                        stats
+                        if showsJourney { journey }
+                        Color.clear.frame(height: 1).id("tabs")
+                        LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                            Section {
+                                pane
+                                    .id(tab)
+                                    .transition(.opacity)
+                                    .padding(.horizontal, L17Metric.inset)
+                                    .padding(.bottom, CheinSpace.rowHeight)
+                            } header: {
+                                L17Tabs(titles: [L17Copy("详情", "Details"), L17Copy("剧情", "Story"), L17Copy("路线", "Route")], selection: tabBinding)
+                                    .padding(.horizontal, L17Metric.inset)
+                                    .padding(.top, 4)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(CheinColor.ground)
+                            }
                         }
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                            guard state == "route", !didJump, height > 0 else { return }
-                            // topic.js positions the tab strip 300 pt below the screen edge.
-                            let top = outer.frame(in: .global).minY + CheinHit.minimum
-                            let space = max(1, outer.size.height - CheinHit.minimum)
-                            let position = (CheinSpace.sectionTop * 10 - top) / space
-                            didJump = true
-                            proxy.scrollTo("tabs", anchor: UnitPoint(x: 0.5, y: min(0.5, max(0, position))))
-                        }
-                        Color.clear.frame(height: 0).id("tabs")
-                        Section {
-                            pane
-                                .id(tab)
-                                .transition(.opacity)
-                                .padding(.horizontal, L17Metric.inset)
-                                .padding(.bottom, CheinSpace.rowHeight)
-                        } header: {
-                            L17Tabs(titles: [L17Copy("详情", "Details"), L17Copy("剧情", "Story"), L17Copy("路线", "Route")], selection: tabBinding)
-                                .padding(.horizontal, L17Metric.inset)
-                                .padding(.top, 4)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(CheinColor.ground)
-                        }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        guard state == "route", !didJump, height > 0 else { return }
+                        // Match topic.js tabs.offsetTop - 300 using the actual viewport.
+                        let top = outer.frame(in: .global).minY + CheinHit.minimum
+                        let space = max(1, outer.size.height - CheinHit.minimum)
+                        let position = (CheinSpace.sectionTop * 10 - top) / space
+                        didJump = true
+                        proxy.scrollTo("tabs", anchor: UnitPoint(x: 0.5, y: min(0.5, max(0, position))))
                     }
                     .background(alignment: .top) {
                         GeometryReader { geo in

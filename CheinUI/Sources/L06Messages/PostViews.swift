@@ -252,6 +252,7 @@ struct PostDetailView: View {
             .padding(.trailing, -CheinRadius.s)
             Text(L06PostRich.text(item.text.text(lang)))
                 .font(.chein(.subhead))
+                .tracking(lang == .en ? 0.4 : 0)
                 .lineSpacing(CheinRadius.xs / 2)
                 .padding(.top, CheinRadius.xs)
                 .foregroundStyle(CheinColor.textPrimary)
