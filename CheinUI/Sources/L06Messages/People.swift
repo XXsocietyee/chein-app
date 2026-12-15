@@ -161,9 +161,15 @@ enum L06Lists {
     static func club(_ id: String) -> L06Named? { clubs.first { $0.id == id } }
     static func topic(_ id: String) -> L06Named? { topics.first { $0.id == id } }
 
+    // User-selectable avatar colours in channel-admin.js (COLORS).
     static let groupColors: [Color] = [
-        CheinColor.success, CheinColor.accent, CheinColor.destructive, CheinColor.warning,
-        CheinColor.sealInk, CheinColor.textSecondary, CheinColor.secondaryFill
+        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
+        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
     ]
 }
 

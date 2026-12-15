@@ -285,10 +285,10 @@ fileprivate struct L06ChannelFoot: View {
     let copy: CheinCopy
 
     var body: some View {
-        L06Label(copy, style: .footnote, color: CheinColor.textTertiary)
+        L06Label(copy, style: .footnote, color: CheinColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-            .padding(.top, CheinRadius.xs)
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, L06ChannelMetric.gap18)
     }
 }
 
@@ -518,27 +518,41 @@ fileprivate struct L06ChannelField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             if let label {
-                L06Label(label, style: .footnote, weight: .medium, color: CheinColor.textTertiary)
-                    .padding(.horizontal, CheinRadius.xs / 2)
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    L06Label(label, style: .caption, weight: .medium, color: CheinColor.textSecondary)
+                        .accessibilityHidden(true)
+                    TextField(prompt.text(lang), text: $text)
+                        .focused($focused)
+                        .accessibilityLabel(Text(label.text(lang)))
+                }
+                .padding(.vertical, CheinRadius.s)
+                .frame(minHeight: CheinSpace.rowHeight + CheinRadius.xs / 2)
+                .modifier(L06ChannelFieldSkin(focused: focused, error: error, tall: false, onSheet: onSheet))
+            } else {
+                input
             }
-            input
             if hint != nil || counter != nil {
                 HStack(alignment: .top, spacing: CheinRadius.xs) {
                     if let hint {
-                        L06Label(hint, style: .footnote, color: error ? CheinColor.destructive : CheinColor.textTertiary)
+                        L06Label(hint, style: .footnote, color: hintColor)
                     }
                     Spacer(minLength: CheinRadius.xs)
                     if let counter {
                         Text(counter)
                             .font(.chein(.footnote))
                             .monospacedDigit()
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .foregroundStyle(hintColor)
                     }
                 }
                 .padding(.horizontal, CheinRadius.xs * 0.75)
             }
         }
         .onChange(of: focusTick) { _, _ in focused = true }
+    }
+
+    private var hintColor: Color {
+        if error { return CheinColor.destructive }
+        return label == nil ? CheinColor.textTertiary : CheinColor.textSecondary
     }
 
     @ViewBuilder
@@ -658,12 +672,15 @@ fileprivate struct L06ChannelCreated {
 
 @MainActor
 struct ChannelCreateView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var phase: String
-    @State private var name: String
+    @State private var name = ""
+    @State private var showingExample: Bool
+    @State private var scrolled = false
     @State private var issue: L06ChannelNameIssue
     @State private var colorIndex = 0
     @State private var picks: [String] = []
@@ -681,17 +698,39 @@ struct ChannelCreateView: View {
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
-        _name = State(initialValue: state == "failed" ? "免费送票群" : "")
+        _showingExample = State(initialValue: state == "failed")
         _issue = State(initialValue: state == "failed" ? .sensitive : .clear)
     }
 
     private var working: Bool { busy || phase == "submitting" }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var nameOK: Bool { trimmed.count >= 2 }
+    private var showsForm: Bool { phase != "signed-out" && phase != "success" }
+    private let title = CheinCopy(zh: "新建群聊", en: "New group chat")
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "新建群聊", en: "New group chat"), trailing: { navCreate }) {
-            content
+        Group {
+            if showsForm {
+                VStack(spacing: 0) {
+                    HStack(spacing: CheinRadius.xs) {
+                        if session.canGoBack { CheinBackButton { session.back() } }
+                        Spacer(minLength: CheinRadius.xs)
+                        navCreate
+                    }
+                    .padding(.trailing, CheinSpace.side)
+                    .overlay {
+                        if scrolled && !typeSize.isAccessibilitySize {
+                            L06Label(title, weight: .semibold, lines: 1)
+                                .padding(.horizontal, CheinSpace.rowHeight + CheinSpace.sectionTop)
+                                .accessibilityAddTraits(.isHeader)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    form
+                }
+                .background(CheinAmbientGround().ignoresSafeArea())
+            } else {
+                L06Page(title: title) { content }
+            }
         }
         .onAppear {
             if phase == "submitting" { startFinish(after: 1.2) }
@@ -703,34 +742,23 @@ struct ChannelCreateView: View {
         }
     }
 
-    @ViewBuilder
     private var navCreate: some View {
-        if phase == "signed-out" || phase == "success" {
-            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        } else {
-            Button(action: create) {
-                L06Label(
-                    CheinCopy(zh: "创建", en: "Create"),
-                    weight: .semibold,
-                    color: nameOK && !working ? CheinColor.textPrimary : CheinColor.textTertiary
-                )
-                .padding(.horizontal, CheinRadius.s)
+        Button(action: create) {
+            L06Label(CheinCopy(zh: "创建", en: "Create"), style: .subhead, weight: .semibold)
+                .padding(.horizontal, L06ChannelMetric.gap10)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                // Prototype nav `.glass-btn` text pill.
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
                 .contentShape(Capsule())
-            }
-            .buttonStyle(L06ChannelViewsPressStyle())
-            .disabled(working)
-            .accessibilityLabel(Text(CheinCopy(zh: "创建", en: "Create").text(lang)))
         }
+        .buttonStyle(L06ChannelViewsPressStyle())
+        .disabled(working)
+        .accessibilityLabel(Text(CheinCopy(zh: "创建", en: "Create").text(lang)))
     }
 
     @ViewBuilder
     private var content: some View {
-        switch phase {
-        case "signed-out":
+        if phase == "signed-out" {
             ScrollView {
                 L06ChannelStateBox(
                     icon: "person",
@@ -741,10 +769,8 @@ struct ChannelCreateView: View {
                     session.go("login")
                 }
             }
-        case "success":
+        } else {
             ScrollView { success }
-        default:
-            form
         }
     }
 
@@ -795,17 +821,30 @@ struct ChannelCreateView: View {
     private var form: some View {
         ScrollView {
             VStack(spacing: 0) {
+                L06Label(title, style: .largeTitle, weight: .bold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.titleToContent)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityHidden(scrolled && !typeSize.isAccessibilitySize)
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        // proto.js bindLargeTitle switches at 92% of 56 pt.
+                        proxy.frame(in: .named("channel-create")).minY <= -52
+                    } action: { scrolled = $0 }
                 if phase == "failed" { failBanner }
                 groupMark
                 swatches
                 nameField
                 settingsCard
                 L06ChannelFoot(copy: CheinCopy(zh: "关联俱乐部后，俱乐部成员可以在「频道」里直接找到这个群聊。", en: "Once linked to a club, club members can find this group chat directly in Channels."))
-                L06ChannelGroupTitle(copy: CheinCopy(zh: "邀请成员 · 已选 \(picks.count)", en: "Invite members · \(picks.count) selected"))
+                L06ChannelGroupTitle(copy: CheinCopy(zh: "邀请成员 · 已选 \(picks.count)", en: "Invite members · Selected \(picks.count)"))
                 friendsSection
-                ctaButton
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .coordinateSpace(name: "channel-create")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ctaButton
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -823,7 +862,6 @@ struct ChannelCreateView: View {
         .padding(.vertical, CheinRadius.s)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s)
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 
@@ -838,7 +876,7 @@ struct ChannelCreateView: View {
         }
         .buttonStyle(L06ChannelViewsPressStyle())
         .frame(maxWidth: .infinity)
-        .padding(.bottom, L06ChannelMetric.gap18)
+        .padding(.bottom, L06ChannelMetric.gap14)
         .accessibilityLabel(Text(CheinCopy(zh: "更换群头像颜色", en: "Change group avatar color").text(lang)))
     }
 
@@ -861,26 +899,33 @@ struct ChannelCreateView: View {
         }
         .animation(CheinMotion.pop, value: colorIndex)
         .frame(maxWidth: .infinity)
-        .padding(.bottom, L06ChannelMetric.gap10)
+        .padding(.bottom, CheinRadius.xs)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "群头像颜色", en: "Group avatar color").text(lang)))
+    }
+
+    // A direct failed-state preview has an input example but no draft yet.
+    private var nameInput: Binding<String> {
+        Binding(get: {
+            showingExample ? CheinCopy(zh: "免费送票群", en: "Free ticket group").text(lang) : name
+        }, set: { value in
+            showingExample = false
+            name = String(value.prefix(20))
+            if issue != .clear { withAnimation(CheinMotion.press) { issue = .clear } }
+        })
     }
 
     private var nameField: some View {
         L06ChannelField(
             label: CheinCopy(zh: "群名称", en: "Group name"),
             prompt: CheinCopy(zh: "例如：周末城市漫游小队", en: "e.g. Weekend city roam squad"),
-            text: $name,
+            text: nameInput,
             hint: hintCopy,
             counter: "\(name.count)/20",
             error: issue != .clear,
             focusTick: focusTick
         )
         .padding(.horizontal, CheinSpace.side)
-        .onChange(of: name) { _, value in
-            if value.count > 20 { name = String(value.prefix(20)) }
-            if issue != .clear { withAnimation(CheinMotion.press) { issue = .clear } }
-        }
     }
 
     private var hintCopy: CheinCopy {
@@ -1008,7 +1053,11 @@ struct ChannelCreateView: View {
         .buttonStyle(L06ChannelViewsPressStyle())
         .disabled(working)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, L06ChannelMetric.gap18)
+        .padding(.top, CheinRadius.s)
+        .background {
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: CheinColor.ground, location: 0.4)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        }
         .accessibilityLabel(Text(CheinCopy(zh: "创建", en: "Create").text(lang)))
     }
 
@@ -1073,6 +1122,11 @@ struct ChannelCreateView: View {
 
     private func create() {
         guard !working else { return }
+        if showingExample {
+            session.bump(.error)
+            focusTick += 1
+            return
+        }
         let value = trimmed
         if value.count < 2 {
             withAnimation(CheinMotion.press) { issue = .short }
