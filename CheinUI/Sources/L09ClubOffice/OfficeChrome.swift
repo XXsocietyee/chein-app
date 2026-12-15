@@ -28,7 +28,16 @@ private struct OfficeActionsKey: EnvironmentKey {
     static let defaultValue = OfficeActions.idle
 }
 
+private struct OfficeEventOpsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var officeEventOps: Bool {
+        get { self[OfficeEventOpsKey.self] }
+        set { self[OfficeEventOpsKey.self] = newValue }
+    }
+
     var office: OfficeActions {
         get { self[OfficeActionsKey.self] }
         set { self[OfficeActionsKey.self] = newValue }
@@ -318,6 +327,8 @@ struct OfficePage<Content: View>: View {
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
+    @Environment(\.officeEventOps) private var eventOps
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -326,6 +337,12 @@ struct OfficePage<Content: View>: View {
                 }
                 HStack(spacing: 0) {
                     CheinBackButton { (onBack ?? office.back)() }
+                        .background {
+                            if eventOps {
+                                Circle().fill(CheinColor.secondaryFill)
+                                    .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 1) }
+                            }
+                        }
                     Spacer(minLength: 0)
                     if let trailing {
                         trailing
@@ -347,8 +364,8 @@ struct OfficePage<Content: View>: View {
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, CheinRadius.xs / 2)
-                        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+                        .padding(.top, eventOps ? 0 : CheinRadius.xs / 2)
+                        .padding(.bottom, eventOps ? 0 : CheinRadius.s + CheinRadius.xs / 4)
                     }
                     content()
                     Color.clear.frame(height: CheinSpace.sectionTop)
@@ -357,7 +374,10 @@ struct OfficePage<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .background {
+            if eventOps { CheinAmbientGround().ignoresSafeArea() }
+            else { CheinColor.ground.ignoresSafeArea() }
+        }
     }
 }
 
@@ -370,15 +390,24 @@ struct OfficeSection<Trailing: View>: View {
         self.trailing = trailing
     }
 
+    @Environment(\.officeEventOps) private var eventOps
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+        let stacked = eventOps && typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(alignment: eventOps ? .center : .firstTextBaseline, spacing: eventOps ? CheinRadius.xs : CheinSpace.side))
+        layout {
             OfficeText(copy: title, style: .title3, weight: .bold)
-            Spacer(minLength: CheinSpace.side)
+            if !stacked { Spacer(minLength: eventOps ? 0 : CheinSpace.side) }
             trailing()
         }
-        .padding(.top, CheinSpace.sectionTop)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, eventOps ? 22 : CheinSpace.sectionTop)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.bottom, eventOps ? 9 : CheinSpace.side)
     }
 }
 
@@ -394,6 +423,8 @@ struct OfficeCard<Content: View>: View {
     var raised: Bool = false
     @ViewBuilder var content: () -> Content
 
+    @Environment(\.officeEventOps) private var eventOps
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             content()
@@ -401,9 +432,9 @@ struct OfficeCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             ZStack {
-                CheinRadius.continuous(CheinRadius.card).fill(CheinColor.surface)
+                CheinRadius.continuous(eventOps ? CheinRadius.m : CheinRadius.card).fill(CheinColor.surface)
                 if raised {
-                    CheinRadius.continuous(CheinRadius.card).fill(CheinColor.secondaryFill.opacity(0.5))
+                    CheinRadius.continuous(eventOps ? CheinRadius.m : CheinRadius.card).fill(CheinColor.secondaryFill.opacity(0.5))
                 }
             }
         }
@@ -454,6 +485,8 @@ struct OfficeMiniButton: View {
     let action: () -> Void
     @State private var taps = 0
 
+    @Environment(\.officeEventOps) private var eventOps
+
     var body: some View {
         Button(action: {
             guard enabled else { return }
@@ -465,9 +498,11 @@ struct OfficeMiniButton: View {
                 .foregroundStyle(prominent ? CheinColor.primaryText : CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
+                .padding(.horizontal, eventOps ? 13 : CheinSpace.side)
+                .frame(minHeight: eventOps ? 32 : CheinHit.minimum)
                 .background(prominent ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(OfficePressStyle())
         .disabled(!enabled)
@@ -510,6 +545,8 @@ struct OfficeLine: View {
     var action: (() -> Void)?
     @State private var taps = 0
 
+    @Environment(\.officeEventOps) private var eventOps
+
     var body: some View {
         Group {
             if let action {
@@ -528,10 +565,10 @@ struct OfficeLine: View {
     }
 
     private func row(chevron: Bool) -> some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
+        HStack(alignment: .center, spacing: eventOps ? CheinRadius.s : CheinSpace.side) {
+            VStack(alignment: .leading, spacing: eventOps ? 2 : CheinSpace.xsSpace) {
                 Text(title)
-                    .font(.chein(.body))
+                    .font(.chein(eventOps ? .subhead : .body, weight: eventOps ? .medium : nil))
                     .foregroundStyle(titleColor)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle, !subtitle.isEmpty {
@@ -541,10 +578,10 @@ struct OfficeLine: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: CheinSpace.side)
+            Spacer(minLength: eventOps ? 0 : CheinSpace.side)
             if let value {
                 Text(value)
-                    .font(.chein(.body))
+                    .font(.chein(eventOps ? .subhead : .body))
                     .foregroundStyle(valueColor)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
@@ -556,7 +593,7 @@ struct OfficeLine: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .frame(minHeight: eventOps ? 64 : CheinSpace.rowHeight)
         .contentShape(Rectangle())
     }
 }
@@ -1065,6 +1102,8 @@ struct OfficeCallButton: View {
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
 
+    @Environment(\.officeEventOps) private var eventOps
+
     var body: some View {
         Button(action: {
             taps += 1
@@ -1073,8 +1112,10 @@ struct OfficeCallButton: View {
             Image(systemName: "phone.fill")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.success)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: eventOps ? 34 : CheinHit.minimum, height: eventOps ? 34 : CheinHit.minimum)
                 .background(CheinColor.success.opacity(0.16), in: Circle())
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(OfficePressStyle())
         .accessibilityLabel(Text(label.text(lang)))

@@ -111,6 +111,7 @@ struct EventOpsScreen: View {
     @Namespace private var recurThumb
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(state: String) {
         _mode = State(initialValue: state)
@@ -196,6 +197,7 @@ struct EventOpsScreen: View {
                     .transition(L09EventOpsMotion.appear)
             }
         }
+        .environment(\.officeEventOps, true)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsEditor {
                 ctaBar
@@ -292,7 +294,6 @@ struct EventOpsScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs)
         .frame(maxWidth: .infinity)
         .background {
             LinearGradient(
@@ -556,26 +557,40 @@ struct EventOpsScreen: View {
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textTertiary)
                     }
-                    .frame(minHeight: CheinHit.minimum)
+                    .frame(maxWidth: typeSize > .large ? nil : 80, minHeight: CheinHit.minimum, alignment: .trailing)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(ClubPressStyle())
+                .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -10)
             }
             OfficeText(
                 copy: CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: Dec 13, 19:30 – Dec 15, 22:30"),
                 style: .caption,
                 color: CheinColor.warning
             )
+            .lineSpacing(3)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.s)
+            .padding(.bottom, CheinSpace.side)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinRadius.xs) {
+                HStack(spacing: 10) {
                     ForEach(rosterTabs, id: \.0) { key, label in
                         let n = roster[key]?.count ?? 0
-                        CheinChip(n > 0 ? "\(label.text(lang)) \(n)" : label.text(lang), isOn: tab == key) {
+                        let active = tab == key
+                        Button {
                             guard tab != key else { return }
                             withAnimation(CheinMotion.push) { tab = key }
+                        } label: {
+                            Text(n > 0 ? "\(label.text(lang)) \(n)" : label.text(lang))
+                                .font(.chein(.subhead, weight: active ? .semibold : .medium))
+                                .foregroundStyle(active ? CheinColor.primaryText : CheinColor.textPrimary)
+                                .padding(.horizontal, CheinSpace.side)
+                                .frame(minHeight: 36)
+                                .background(active ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                                .overlay { Capsule().strokeBorder(CheinColor.textPrimary.opacity(active ? 0 : 0.14), lineWidth: 1) }
+                                .frame(minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                         .accessibilityAddTraits(tab == key ? .isSelected : [])
                     }
                 }
@@ -624,14 +639,19 @@ struct EventOpsScreen: View {
     private func memberRow(_ person: Person, first: Bool) -> some View {
         let arrivedTab = tab == "arrived"
         let locked = mode == "cancelled"
-        return HStack(spacing: CheinRadius.s) {
-            OfficeMark(name: person.name.text(lang))
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: person.phone.zh.isEmpty ? CheinRadius.s : 7))
+        return layout {
+            // B.mark uses the original first character even when the full name is localized.
+            OfficeMark(name: person.name.zh, diameter: 38)
+                .padding(.trailing, person.phone.zh.isEmpty || typeSize.isAccessibilitySize ? 0 : 5)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                OfficeText(copy: person.name, style: .body, weight: .medium)
+                OfficeText(copy: person.name, style: .subhead, weight: .medium)
                 OfficeText(
                     copy: tab == "waitlist" ? (person.wait ?? CheinCopy(zh: "", en: "")) : (person.phone.zh.isEmpty ? CheinCopy(zh: "未留号码", en: "No number left") : person.phone),
                     style: .caption,
-                    color: CheinColor.textTertiary
+                    color: CheinColor.textSecondary
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -650,17 +670,18 @@ struct EventOpsScreen: View {
                         prominent: !arrivedTab,
                         enabled: !locked && markingID == nil
                     ) { beginMark(person) }
+                    .layoutPriority(1)
                     .opacity(locked ? 0.4 : 1)
                     .transition(.opacity)
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.s)
+        .padding(.vertical, 7)
         .overlay(alignment: .top) {
             if !first {
                 Divider()
-                    .padding(.leading, CheinSpace.side + CheinSpace.hit + CheinRadius.s)
+                    .padding(.leading, 64)
             }
         }
         .animation(CheinMotion.glass, value: markingID)
