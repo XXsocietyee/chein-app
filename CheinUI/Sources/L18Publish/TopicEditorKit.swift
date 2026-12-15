@@ -705,7 +705,7 @@ struct L18TopicEdSlot: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
+        let slot = content
             .background(
                 GeometryReader { geo in
                     Color.clear
@@ -721,7 +721,15 @@ struct L18TopicEdSlot: ViewModifier {
             .zIndex(lifted ? 2 : 0)
             .animation(lifted ? nil : CheinMotion.pop, value: shift)
             .animation(CheinMotion.pop, value: lifted)
-            .simultaneousGesture(gesture, including: grab ? .all : .subviews)
+
+        Group {
+            // A stop contains edit buttons. Once the hold wins they must not also receive the release.
+            if grab, group.hasPrefix("node:") {
+                slot.highPriorityGesture(gesture)
+            } else {
+                slot.simultaneousGesture(gesture, including: grab ? .all : .subviews)
+            }
+        }
             .onChange(of: holding) { _, now in
                 if !now, lifted { withAnimation(CheinMotion.pop) { drag = nil } }
             }
