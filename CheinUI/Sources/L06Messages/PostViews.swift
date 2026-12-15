@@ -9,6 +9,7 @@ struct PostDetailView: View {
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorSchemeContrast) private var contrast
     let state: String
     let context: [String: String]
     @State private var phase = "normal"
@@ -53,7 +54,7 @@ struct PostDetailView: View {
                     threadHeader
                     threads.transition(.opacity)
                 }
-                .cheinGround(.content)
+                .background { CheinAmbientGround() }
             } else {
                 L06Page(title: CheinCopy(zh: "", en: ""), large: false) {
                     if showsStatus {
@@ -125,6 +126,15 @@ struct PostDetailView: View {
 
     // MARK: - Threads detail (threads.js det override)
 
+    // threads.js uses proto.css ink3 for metadata and ink2 for reply actions.
+    private var threadMetadata: Color {
+        contrast == .increased ? Color(white: 207 / 255) : L06ChatInk.muted
+    }
+
+    private var threadSecondary: Color {
+        contrast == .increased ? Color(white: 230 / 255) : L06ChatInk.secondary
+    }
+
     // threads.js .th2-views stays with the title. At AX sizes, let the count scroll with the post.
     private var threadHeader: some View {
         ZStack {
@@ -146,10 +156,21 @@ struct PostDetailView: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.trailing, CheinSpace.side)
         }
+        .background {
+            // v36 post-detail navigation fades into the ambient layer below the header.
+            LinearGradient(stops: [
+                .init(color: CheinColor.ground.opacity(0.72), location: 0),
+                .init(color: CheinColor.ground.opacity(0.5), location: 0.45),
+                .init(color: CheinColor.ground.opacity(0), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+            .padding(.bottom, -56)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+        }
     }
 
     private var viewLabel: some View {
-        L06Label(CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
+        L06Label(CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views"), style: .caption, color: threadMetadata, alignment: .center)
             .frame(maxWidth: .infinity)
     }
 
@@ -229,11 +250,11 @@ struct PostDetailView: View {
                         .layoutPriority(1)
                         if !item.topic.zh.isEmpty {
                             if !expanded {
-                                Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+                                Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(threadMetadata)
                             }
                             L06Label(item.topic, style: .subhead, weight: .semibold, lines: expanded ? nil : 1)
                         }
-                        L06Label(item.when, style: .footnote, color: CheinColor.textTertiary)
+                        L06Label(item.when, style: .footnote, color: threadMetadata)
                             .padding(.leading, expanded ? 0 : CheinRadius.xs / 2)
                             .layoutPriority(1)
                     }
@@ -257,7 +278,7 @@ struct PostDetailView: View {
             if item.images > 0 {
                 mediaRow(paths: pictures(item), likes: true)
                     .padding(.top, CheinRadius.s)
-                L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: CheinColor.textTertiary)
+                L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: threadMetadata)
                     .padding(.top, CheinRadius.s)
             }
             actionRow
@@ -272,10 +293,10 @@ struct PostDetailView: View {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "magnifyingglass").font(.chein(.footnote))
                 L06Label(post.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : post.topic, style: .footnote, weight: .semibold)
-                L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: CheinColor.textTertiary)
+                L06Label(CheinCopy(zh: "· 5,143 篇帖文", en: "· 5,143 posts"), style: .footnote, color: threadMetadata)
                 Image(systemName: "chevron.right")
                     .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(threadMetadata)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(CheinColor.textPrimary)
@@ -314,8 +335,8 @@ struct PostDetailView: View {
             // threads.js 查看动态 pushes `notifications`, which zz-messages.js redirects to the one 消息 list.
             Button { open("im-list") } label: {
                 HStack(spacing: CheinRadius.xs / 2) {
-                    L06Label(CheinCopy(zh: "查看动态", en: "View updates"), style: .footnote, color: CheinColor.textTertiary)
-                    Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+                    L06Label(CheinCopy(zh: "查看动态", en: "View updates"), style: .footnote, color: threadMetadata)
+                    Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(threadMetadata)
                 }
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
@@ -363,7 +384,7 @@ struct PostDetailView: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 HStack(spacing: CheinRadius.xs) {
                     L06Label(reply.who, weight: .semibold)
-                    L06Label(reply.when, style: .footnote, color: CheinColor.textTertiary)
+                    L06Label(reply.when, style: .footnote, color: threadMetadata)
                     Spacer(minLength: 0)
                 }
                 Text(L06PostRich.text(reply.text.text(lang)))
@@ -380,7 +401,7 @@ struct PostDetailView: View {
                                     .contentTransition(.numericText())
                             }
                         }
-                        .foregroundStyle(reply.liked ? CheinColor.destructive : CheinColor.textSecondary)
+                        .foregroundStyle(reply.liked ? CheinColor.destructive : threadSecondary)
                         .padding(.horizontal, CheinRadius.xs)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
@@ -394,7 +415,7 @@ struct PostDetailView: View {
                                 Text(countText(reply.replies)).font(.chein(.footnote)).monospacedDigit()
                             }
                         }
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(threadSecondary)
                         .padding(.horizontal, CheinRadius.xs)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
@@ -446,7 +467,7 @@ struct PostDetailView: View {
                     L06Avatar(id: "me")
                         .scaleEffect(0.64)
                         .frame(width: CheinRadius.l, height: CheinRadius.l)
-                    TextField(placeholder, text: $draft)
+                    TextField(placeholder, text: $draft, prompt: Text(placeholder).foregroundColor(threadMetadata))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary)
                         .submitLabel(.send)
@@ -493,7 +514,7 @@ struct PostDetailView: View {
                     Image(systemName: name).font(.chein(.title3))
                 }
             }
-            .foregroundStyle(CheinColor.textSecondary)
+            .foregroundStyle(threadSecondary)
             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             .contentShape(Rectangle())
         }
