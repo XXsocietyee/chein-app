@@ -372,18 +372,25 @@ struct L17TopicDetail: View {
 
     private var content: some View {
         GeometryReader { outer in
-            let viewport = max(outer.size.height, CheinSpace.rowHeight * 8)
+            let inset = outer.safeAreaInsets.top
+            let viewport = max(outer.size.height + inset + outer.safeAreaInsets.bottom, CheinSpace.rowHeight * 8)
+            // topic.js places the tabs 300 pt from the screen top, including the navigation bar.
+            let lead = max(0, min(viewport / 2, 300 - inset - CheinHit.minimum))
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        cover(viewport: viewport, proxy: proxy)
+                        cover(viewport: viewport, inset: inset, proxy: proxy)
                             .id("s1")
                         gallery
                             .id("s2")
                         banner
                         stats
                         if showsJourney { journey }
-                        Color.clear.frame(height: 1).id("tabs")
+                        Color.clear
+                            .frame(height: lead)
+                            .id("route-start")
+                            .padding(.top, -lead)
+                            .allowsHitTesting(false)
                         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                             Section {
                                 pane
@@ -402,12 +409,8 @@ struct L17TopicDetail: View {
                     }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         guard state == "route", !didJump, height > 0 else { return }
-                        // Match topic.js tabs.offsetTop - 300 using the actual viewport.
-                        let top = outer.frame(in: .global).minY + CheinHit.minimum
-                        let space = max(1, outer.size.height - CheinHit.minimum)
-                        let position = (CheinSpace.sectionTop * 10 - top) / space
                         didJump = true
-                        proxy.scrollTo("tabs", anchor: UnitPoint(x: 0.5, y: min(0.5, max(0, position))))
+                        proxy.scrollTo("route-start", anchor: .top)
                     }
                     .background(alignment: .top) {
                         GeometryReader { geo in
@@ -423,8 +426,10 @@ struct L17TopicDetail: View {
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     nav(solid: solidNav, menu: true)
+                        .padding(.top, inset)
                 }
             }
+            .ignoresSafeArea(.container, edges: .vertical)
         }
         .coordinateSpace(.named(L17TdSpace.name))
         .overlay { overlays }
@@ -488,7 +493,7 @@ struct L17TopicDetail: View {
 
     // MARK: cover (welcome)
 
-    private func cover(viewport: CGFloat, proxy: ScrollViewProxy) -> some View {
+    private func cover(viewport: CGFloat, inset: CGFloat, proxy: ScrollViewProxy) -> some View {
         let chapter = L17Data.chapters[min(deck, L17Data.chapters.count - 1)]
         let key = L17TdSplit.title(chapter.title).0
         return ZStack(alignment: .bottomLeading) {
@@ -510,7 +515,7 @@ struct L17TopicDetail: View {
                 if state == "offline" {
                     L17Banner(symbol: "wifi.slash", text: L17Copy("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), tone: CheinColor.destructive)
                         .padding(.horizontal, L17Metric.inset)
-                        .padding(.top, CheinHit.minimum + L17Metric.tight)
+                        .padding(.top, inset + CheinHit.minimum + L17Metric.tight)
                 }
                 VStack(spacing: 4) {
                     Text(L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters").text(lang))
@@ -524,9 +529,9 @@ struct L17TopicDetail: View {
                         .animation(reduceMotion ? nil : CheinMotion.glass, value: deck)
                 }
                 .multilineTextAlignment(.center)
-                .padding(.top, state == "offline" ? L17Metric.stack : CheinHit.minimum + CheinSpace.titleToContent)
+                .padding(.top, state == "offline" ? L17Metric.stack : max(108, inset + CheinHit.minimum))
                 L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
-                    .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
+                    .padding(.top, CheinSpace.sectionTop * 2)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -561,7 +566,7 @@ struct L17TopicDetail: View {
         }
         .frame(height: viewport)
         .clipped()
-        .padding(.top, -CheinHit.minimum)
+        .padding(.top, -CheinHit.minimum - inset)
     }
 
     // MARK: gallery hero
