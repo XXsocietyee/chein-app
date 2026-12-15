@@ -572,7 +572,9 @@ struct GoalsPage: View {
                             .matchedGeometryEffect(id: "thumb", in: metricThumb)
                     }
                 }
+                .contentShape(Rectangle())
         }
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func span(_ start: String, _ end: String) -> CheinCopy {

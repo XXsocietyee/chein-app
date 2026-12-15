@@ -1272,6 +1272,8 @@ struct AccountTabs: View {
 
 /// M.tcell: the whole row flips a native switch (green when on) and toasts the outcome.
 struct AccountToggleRow: View {
+    @Environment(\.layoutDirection) private var layoutDirection
+    @GestureState private var dragAxis: Axis?
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
     var subtitle: CheinCopy?
@@ -1311,25 +1313,45 @@ struct AccountToggleRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityHidden(true)
-            Toggle(isOn: Binding(get: { isOn }, set: { next in
-                guard next != isOn else { return }
-                flip()
-            })) {
-                Text(hub.text(title))
+            ZStack {
+                Toggle(hub.text(title), isOn: .constant(isOn))
+                    .labelsHidden()
+                    .tint(CheinColor.success)
+                    .allowsHitTesting(false)
             }
-            .labelsHidden()
-            .tint(CheinColor.success)
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .accessibilityLabel(Text(hub.text(title)))
-            .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: CheinSpace.side)
+                    .updating($dragAxis) { gesture, axis, _ in
+                        guard axis == nil else { return }
+                        let delta = gesture.translation
+                        axis = abs(delta.width) > abs(delta.height) ? .horizontal : .vertical
+                    }
+                    .onEnded { gesture in
+                        let delta = gesture.translation
+                        guard dragAxis == .horizontal, abs(delta.width) > abs(delta.height) else { return }
+                        setPreference(layoutDirection == .rightToLeft ? delta.width < 0 : delta.width > 0)
+                    }
+                    .exclusively(before: TapGesture().onEnded { flip() })
+            )
+            .accessibilityRepresentation {
+                Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: setPreference))
+                    .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
+            }
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
     }
 
     private func flip() {
-        withAnimation(CheinMotion.pop) { isOn.toggle() }
-        hub.say(isOn ? onText : offText, haptic: .selection)
+        setPreference(!isOn)
+    }
+
+    private func setPreference(_ next: Bool) {
+        guard next != isOn else { return }
+        withAnimation(CheinMotion.pop) { isOn = next }
+        hub.say(next ? onText : offText, haptic: .selection)
     }
 }
 
