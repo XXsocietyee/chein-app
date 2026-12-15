@@ -1244,7 +1244,6 @@ private struct L01PostLauncher: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.dynamicTypeSize) private var size
     @Binding var expanded: Bool
-    @GestureState private var down = false
     @State private var activations = 0
     @AccessibilityFocusState private var focused: Int?
 
@@ -1295,26 +1294,24 @@ private struct L01PostLauncher: View {
     }
 
     private var trigger: some View {
-        Image(systemName: "plus")
-            .font(.chein(.title3, weight: .bold))
-            .frame(width: diameter, height: diameter)
-            .background(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial), in: CheinRadius.continuous(CheinRadius.l))
-            .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textPrimary.opacity(0.2), lineWidth: 0.5))
-            .contentShape(Rectangle())
-            .scaleEffect(down && !reduce ? 0.96 : 1)
-            .animation(CheinMotion.press, value: down)
-            .gesture(
-                LongPressGesture(minimumDuration: L01Time.fanHold, maximumDistance: CheinRadius.xs)
-                    .updating($down) { value, state, _ in state = value }
-                    .onEnded { _ in toggle(true) }
-                    .exclusively(before: TapGesture().onEnded { session.open("post-compose") })
-            )
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(label))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { session.open("post-compose") }
-            .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { toggle(true) }
-            .accessibilityFocused($focused, equals: -1)
+        Button {
+            if !expanded { session.open("post-compose") }
+        } label: {
+            Image(systemName: "plus")
+                .font(.chein(.title3, weight: .bold))
+                .frame(width: diameter, height: diameter)
+                .background(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial), in: CheinRadius.continuous(CheinRadius.l))
+                .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textPrimary.opacity(0.2), lineWidth: 0.5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle(scale: reduce ? 1 : 0.96))
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: L01Time.fanHold, maximumDistance: CheinRadius.xs)
+                .onEnded { _ in toggle(true) }
+        )
+        .accessibilityLabel(Text(label))
+        .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { toggle(true) }
+        .accessibilityFocused($focused, equals: -1)
     }
 
     private func shortcut(_ item: L01MenuItem, index: Int) -> some View {

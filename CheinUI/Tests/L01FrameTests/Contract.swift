@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 @testable import L01Frame
 
@@ -51,6 +52,17 @@ enum L01FrameContract {
     #expect(!session.plusVisible)
     session.open("post-feed")
     #expect(!session.hidesDock)
+}
+
+@MainActor @Test func slowPostScrollAccumulatesWithoutFlickering() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    for offset in 1...120 { session.updateScroll(-CGFloat(offset)) }
+    #expect(session.plusVisible && session.hidesDock)
+    session.updateScroll(-115)
+    #expect(session.plusVisible)
+    session.updateScroll(-112)
+    #expect(!session.plusVisible)
 }
 
 @MainActor @Test func postShortcutsCarryThePrototypeParameters() {

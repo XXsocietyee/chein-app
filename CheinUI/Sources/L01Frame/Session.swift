@@ -451,11 +451,19 @@ final class L01Session: ObservableObject {
             // proto.js restores the dock when scrolling back, even far from the top.
             let distance = -y
             let delta = distance - feedOffset
-            feedOffset = distance
-            if delta > CheinSpace.postScrollDelta && distance > CheinSpace.postLauncher {
-                if !plusVisible { plusVisible = true }
-            } else if delta < -CheinSpace.postScrollDelta || distance < CheinSpace.postLauncherSide {
-                if plusVisible { plusVisible = false }
+            // Accumulate small samples from the last turning point on high-refresh displays.
+            if plusVisible {
+                if delta < -CheinSpace.postScrollDelta || distance < CheinSpace.postLauncherSide {
+                    plusVisible = false
+                    feedOffset = distance
+                } else {
+                    feedOffset = max(feedOffset, distance)
+                }
+            } else if delta > CheinSpace.postScrollDelta && distance > CheinSpace.postLauncher {
+                plusVisible = true
+                feedOffset = distance
+            } else {
+                feedOffset = min(feedOffset, distance)
             }
         } else if rootID == "template" {
             plusVisible = scrolled
