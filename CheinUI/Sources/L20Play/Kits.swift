@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // play-kit: the 25 kits of `proto/pages/gameplay/kits.js`, shown one at a time in a glass card
@@ -7,6 +8,7 @@ import SwiftUI
 
 struct PlayKitPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
 
@@ -15,7 +17,11 @@ struct PlayKitPage: View {
         let id = PlayKits.order[index]
         PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
             L20PlayKitGlassCard {
-                KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
+                if L20Play.needsStation(id, hosted: sessionPage != nil) {
+                    StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
+                } else {
+                    KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
+                }
             }
             .id(id)
             .transition(.opacity)
