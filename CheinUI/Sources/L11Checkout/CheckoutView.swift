@@ -75,8 +75,21 @@ struct CheckoutView: View {
         .safeAreaInset(edge: .bottom) {
             if showsBody && !typeSize.isAccessibilitySize { payBar } else if state == "loading" { loadingBar }
         }
+        .accessibilityHidden(notice == .price)
         .overlay {
-            if let notice {
+            if notice == .price {
+                Color.black.opacity(0.72)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: dismissNotice)
+                    .accessibilityHidden(true)
+                    .transition(.opacity.animation(.easeInOut(duration: 0.3)))
+                noticeCard(.price)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape, dismissNotice)
+                    .transition(.modifier(active: PriceNoticeMotion(shown: false),
+                                          identity: PriceNoticeMotion(shown: true)))
+            } else if let notice {
                 noticeCard(notice)
                     .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
@@ -1172,6 +1185,11 @@ struct CheckoutView: View {
         }
     }
 
+    private func dismissNotice() {
+        notice = nil
+        store.pulse(.selection)
+    }
+
     private func follow(_ state: String) async {
         notice = nil
         if state == "offered" {
@@ -1203,36 +1221,36 @@ struct CheckoutView: View {
     private func noticeCard(_ notice: CheckoutNotice) -> some View {
         let pending = notice == .pending
         return ZStack {
-            CheinColor.ground
-                .opacity(0.72)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    self.notice = nil
-                    store.pulse(.selection)
-                }
-            let panel = VStack(alignment: pending ? .center : .leading, spacing: pending ? 10 : CheinSpace.side) {
+            if pending {
+                CheinColor.ground
+                    .opacity(0.72)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: dismissNotice)
+            }
+            let panel = VStack(spacing: 10) {
                 Text(notice == .price
                      ? t("价格已更新", "Price updated")
                      : t("你有一笔待支付订单", "You have an unpaid order"))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: pending ? nil : 25)
                 Text(notice == .price
                      ? t("活动方刚调整了价格：¥39 → ¥45。是否按新价格继续？之前填写的信息都保留。", "The organizer just changed the price: ¥39 → ¥45. Continue at the new price? Everything you entered is kept.")
                      : t("「外滩夜行 · 标准票」还有 12 分钟自动取消。同一场次只能保留一笔待支付订单。", "\"Bund Night Walk · Standard ticket\" auto-cancels in 12 minutes. Only one unpaid order is allowed per session."))
-                    .font(.chein(pending && !typeSize.isAccessibilitySize ? .subhead : .body))
-                    .lineSpacing(pending ? 4 : 0)
-                    .foregroundStyle(pending ? CheinColor.textPrimary.opacity(0.8) : CheinColor.textSecondary)
+                    .font(.chein(typeSize.isAccessibilitySize ? .body : .subhead))
+                    .lineSpacing(4)
+                    .foregroundStyle(pending ? CheinColor.textPrimary.opacity(0.8) : Color(white: 199 / 255))
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, pending ? 0 : 4)
+                    .padding(.vertical, pending ? 0 : 2)
+                    .padding(.bottom, pending ? 0 : 12)
                 if notice == .price {
-                    CheinButton(t("按 ¥45 继续", "Continue at ¥45")) {
+                    PriceNoticeButton(title: t("按 ¥45 继续", "Continue at ¥45"), primary: true) {
                         self.notice = nil
                         store.checkoutState = "normal"
                     }
-                    CheinButton(t("返回", "Back"), kind: .secondary) {
-                        self.notice = nil
-                        store.pulse(.selection)
-                    }
+                    PriceNoticeButton(title: t("返回", "Back"), primary: false, action: dismissNotice)
                 } else {
                     CheinButton(t("查看我的订单", "View my orders")) {
                         self.notice = nil
@@ -1244,16 +1262,29 @@ struct CheckoutView: View {
                     }
                 }
             }
-            .multilineTextAlignment(pending ? .center : .leading)
-            .padding(.horizontal, pending ? 22 : CheinSpace.side)
-            .padding(.vertical, pending ? 28 : CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: pending ? .center : .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .multilineTextAlignment(.center)
+            // The v36 price dialog includes a one-point border in its padding box.
+            .padding(.horizontal, pending ? 22 : 23)
+            .padding(.top, pending ? 28 : 31)
+            .padding(.bottom, pending ? 28 : 23)
+            .frame(maxWidth: .infinity)
+            .background(pending ? CheinColor.surface : Color(red: 28 / 255, green: 28 / 255, blue: 31 / 255),
+                        in: CheinRadius.continuous(CheinRadius.sheet))
+            .overlay {
+                if !pending {
+                    CheinRadius.continuous(CheinRadius.sheet)
+                        .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+            }
             .contentShape(CheinRadius.continuous(CheinRadius.sheet))
-            .padding(.horizontal, pending ? 18 : CheinSpace.side)
+            .padding(.horizontal, 18)
             .padding(.vertical, CheinSpace.side)
             ViewThatFits(in: .vertical) {
+                // Only a fitted price panel may extend past the safe area to center on screen.
                 panel.fixedSize(horizontal: false, vertical: true)
+                    .frame(maxHeight: pending ? nil : .infinity)
+                    .ignoresSafeArea(.container, edges: typeSize.isAccessibilitySize || pending ? [] : .vertical)
                 ScrollView { panel }
             }
         }
@@ -1373,6 +1404,46 @@ struct CheckoutView: View {
 
     private func t(_ zh: String, _ en: String) -> String {
         CheinCopy(zh: zh, en: en).text(lang)
+    }
+}
+
+// proto.css .dialog scales and fades at different speeds.
+private struct PriceNoticeMotion: ViewModifier {
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown || reduceMotion ? 1 : 1.08)
+            .animation(reduceMotion ? nil : .timingCurve(0.32, 1.28, 0.52, 1, duration: 0.35), value: shown)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.2), value: shown)
+    }
+}
+
+private struct PriceNoticeButton: View {
+    let title: String
+    let primary: Bool
+    let action: () -> Void
+    @State private var taps = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(primary ? Color.black : Color.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(primary ? Color.white : Color(red: 72 / 255, green: 72 / 255, blue: 76 / 255), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(L11PressStyle(scale: reduceMotion ? 1 : 0.97))
+        .cheinHaptic(.medium, trigger: taps)
     }
 }
 
