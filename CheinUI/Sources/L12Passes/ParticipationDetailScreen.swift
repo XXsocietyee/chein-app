@@ -89,20 +89,13 @@ struct ParticipationDetailScreen: View {
         }
         .overlay {
             if confirmCancel {
-                L12PopSurface {
-                    L12DialogCover(
-                        title: L12Copy.cancelSignupTitle.text(lang),
-                        message: L12Copy.cancelSignupBody.text(lang),
-                        confirm: L12Copy.cancelSignup.text(lang),
-                        cancel: L12Copy.cancel.text(lang),
-                        danger: true,
-                        onConfirm: {
-                            confirmCancel = false
-                            live = "cancelled"
-                        },
-                        onCancel: { confirmCancel = false }
-                    )
-                }
+                L12CancelSignupDialog(
+                    onConfirm: {
+                        confirmCancel = false
+                        live = "cancelled"
+                    },
+                    onCancel: { confirmCancel = false }
+                )
             }
         }
         .overlay { zoomLayer }
@@ -562,6 +555,140 @@ struct ParticipationDetailScreen: View {
             try? await Task.sleep(nanoseconds: 900_000_000)
             saveBusy = false
             session.report(L12Copy.editsSaved, lang: lang, haptic: .success)
+        }
+    }
+}
+
+// proto.css .dialog and proto.js rvIcon("warn"), scoped to participation-detail.
+private struct L12CancelSignupDialog: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+    @State private var shown = false
+    @State private var feedback: Bool?
+
+    private var motion: Animation? {
+        reduceMotion ? nil : .timingCurve(0.32, 1.28, 0.52, 1, duration: 0.35)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            // Center in the full viewport while keeping the scrolling fallback inside safe bounds.
+            let shift = (geo.safeAreaInsets.bottom - geo.safeAreaInsets.top) / 2
+            ZStack {
+                Color.black.opacity(shown ? 0.72 : 0)
+                    .ignoresSafeArea()
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: shown)
+                    .onTapGesture { dismiss(onCancel) }
+                    .accessibilityHidden(true)
+                ViewThatFits(in: .vertical) {
+                    panel
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, abs(shift))
+                        .offset(y: shift)
+                    ScrollView { panel }
+                }
+                .padding(.horizontal, 18)
+                .opacity(shown ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: shown)
+                .scaleEffect(shown || reduceMotion ? 1 : 1.08)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { dismiss(onCancel) }
+        .cheinHaptic(feedback == true ? .warning : .medium, trigger: feedback)
+        .onAppear { withAnimation(motion) { shown = true } }
+    }
+
+    private var panel: some View {
+        let shape = RoundedRectangle(cornerRadius: CheinRadius.sheet, style: .circular)
+        return VStack(spacing: 0) {
+            warning
+                .padding(.bottom, 14)
+            Text(L12Copy.cancelSignupTitle.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 25)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 10)
+            Text(L12Copy.cancelSignupBody.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(Color(white: 199 / 255))
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 2)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 22)
+            VStack(spacing: 10) {
+                action(L12Copy.cancelSignup.text(lang), destructive: true, perform: onConfirm)
+                action(L12Copy.cancel.text(lang), destructive: false, perform: onCancel)
+            }
+        }
+        .multilineTextAlignment(.center)
+        // Includes the dialog outline and the warning icon's 4 pt top margin.
+        .padding(.top, 35)
+        .padding(.horizontal, 23)
+        .padding(.bottom, 23)
+        .background(Color(red: 28 / 255, green: 28 / 255, blue: 31 / 255), in: shape)
+        .overlay { shape.strokeBorder(.white.opacity(0.1), lineWidth: 0.5).allowsHitTesting(false) }
+    }
+
+    private var warning: some View {
+        Path { path in
+            path.move(to: CGPoint(x: 12, y: 4))
+            path.addLine(to: CGPoint(x: 21, y: 20))
+            path.addLine(to: CGPoint(x: 3, y: 20))
+            path.closeSubpath()
+            path.move(to: CGPoint(x: 12, y: 10))
+            path.addLine(to: CGPoint(x: 12, y: 14.5))
+            path.move(to: CGPoint(x: 12, y: 17.2))
+            path.addLine(to: CGPoint(x: 12, y: 17.5))
+        }
+        .stroke(CheinColor.exploreQueue, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+        .frame(width: 24, height: 24)
+        .scaleEffect(40.0 / 24.0)
+        .frame(width: 40, height: 40)
+        .accessibilityHidden(true)
+    }
+
+    private func action(_ title: String, destructive: Bool, perform: @escaping () -> Void) -> some View {
+        Button {
+            feedback = destructive
+            dismiss(perform)
+        } label: {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(destructive ? CheinColor.destructive : Color.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(destructive ? Color.white : Color(red: 72 / 255, green: 72 / 255, blue: 76 / 255), in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DialogPress(reduceMotion: reduceMotion))
+    }
+
+    private struct DialogPress: ButtonStyle {
+        let reduceMotion: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+                .brightness(configuration.isPressed ? 0.08 : 0)
+                .animation(reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.18), value: configuration.isPressed)
+        }
+    }
+
+    private func dismiss(_ action: @escaping () -> Void) {
+        guard shown else { return }
+        withAnimation(motion, completionCriteria: .logicallyComplete) {
+            shown = false
+        } completion: {
+            action()
         }
     }
 }

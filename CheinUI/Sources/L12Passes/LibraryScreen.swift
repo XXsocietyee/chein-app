@@ -577,21 +577,6 @@ struct L12EdgeBack: ViewModifier {
     }
 }
 
-struct L12PopSurface<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-
-    var body: some View {
-        content()
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-            .onAppear {
-                withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
-            }
-    }
-}
-
 struct L12LibraryDragSheet<Content: View>: View {
     var covered: Bool = false
     let onDismiss: () -> Void
