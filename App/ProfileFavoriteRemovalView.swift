@@ -260,6 +260,7 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
                     }
                 }
             }
+            .formStyle(.grouped).cyGroupedSurface()
             .navigationTitle(Text("profile.favoriteRemoval.title")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("action.close") { close() }.accessibilityIdentifier("profile.favoriteRemoval.close")
