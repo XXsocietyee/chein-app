@@ -458,7 +458,7 @@ struct L06ChatPress<Content: View>: View {
                     let heading = anchors[.heading].map { proxy[$0].insetBy(dx: 0, dy: -12) }
                     Color.clear
                         .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
-                        .gesture(
+                        .simultaneousGesture(
                             LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
                                 .updating($pressing) { down, state, _ in state = down }
                                 .exclusively(before: TapGesture())
