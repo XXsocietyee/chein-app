@@ -776,6 +776,7 @@ private struct ScratchCard: View {
             .compositingGroup()
             .contentShape(Rectangle())
             .gesture(scratch(in: geo.size))
+            .simultaneousGesture(TapGesture(count: 2).onEnded { reveal() })
             .onChange(of: geo.size) { _, _ in trace = ScratchTrace() }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.xs))
