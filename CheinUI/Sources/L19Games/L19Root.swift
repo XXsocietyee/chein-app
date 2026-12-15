@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 public struct L19GamesRoot: View {
@@ -17,6 +18,8 @@ public struct L19GamesRoot: View {
 }
 
 struct L19Stage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
     @EnvironmentObject private var model: L19Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
@@ -36,6 +39,29 @@ struct L19Stage: View {
     @State private var settled = true
 
     var body: some View {
+        if let sessionPage, let entry = L19Games.entry(for: model.pageID, state: model.state, hosted: true) {
+            if let path = CheinSessionPage.path(for: entry) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
+            } else {
+                L19Empty(title: L19Copy.noCity.text(lang), detail: "", actionTitle: L19Copy.back.text(lang), icon: "tree.fill") {
+                    if let back { back() } else { model.back(quietly: true) }
+                }
+            }
+        } else {
+            stage
+        }
+    }
+
+    private var back: (@MainActor @Sendable () -> Void)? {
+        guard model.canGoBack else { return localBack }
+        return { [weak model] in
+            guard model?.canGoBack == true else { return }
+            model?.back(quietly: true)
+        }
+    }
+
+    private var stage: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 page

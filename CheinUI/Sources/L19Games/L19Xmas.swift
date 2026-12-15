@@ -1,5 +1,10 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
+
+private extension L19Copy {
+    static let officialHunt = CheinCopy(zh: "查看正式寻树路线", en: "View official hunt routes")
+}
 
 enum L19XmasBest {
     static func english(_ source: CheinCopy) -> String {
@@ -96,6 +101,7 @@ struct L19Knit: View {
 }
 
 struct L19XmasIntro: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -207,7 +213,9 @@ struct L19XmasIntro: View {
                 action: { model.back(quietly: true) }
             )
         default:
-            if model.xmasResume {
+            if sessionPage != nil {
+                L19XmasButton(L19Copy.officialHunt.text(lang)) { model.go("journey-xmas") }
+            } else if model.xmasResume {
                 resumeCard
             }
             LazyVGrid(
@@ -253,7 +261,7 @@ struct L19XmasIntro: View {
         Button {
             openHunt(city.id, state: "normal")
         } label: {
-            let lit = model.xmasLit[city.id] ?? 0
+            let lit = sessionPage == nil ? (model.xmasLit[city.id] ?? 0) : 0
             // The prototype's lit span inherits left/bottom as well as right/top.
             // Keep the cream inset, using navy for readable text over the photo.
             VStack(alignment: .leading, spacing: 0) {
@@ -367,6 +375,7 @@ fileprivate struct L19XmasRowPress: ButtonStyle {
 }
 
 struct L19XmasHunt: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -566,23 +575,28 @@ struct L19XmasHunt: View {
 
     private func list(_ city: L19XmasCity) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            actionLayout {
-                VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
-                    L19Text(text: L19Proto.text(L19Copy.lastReached, lang), style: .caption, weight: .semibold, color: L19XmasInk.gold)
-                    L19Text(
-                        text: resumeStop(city),
-                        style: .footnote,
-                        weight: .bold
-                    )
+            if sessionPage != nil {
+                L19XmasButton(L19Copy.officialHunt.text(lang)) { model.go("journey-xmas") }
+                    .padding(.bottom, 12)
+            } else {
+                actionLayout {
+                    VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
+                        L19Text(text: L19Proto.text(L19Copy.lastReached, lang), style: .caption, weight: .semibold, color: L19XmasInk.gold)
+                        L19Text(
+                            text: resumeStop(city),
+                            style: .footnote,
+                            weight: .bold
+                        )
+                    }
+                    L19XmasSmallButton(title: L19Copy.continueWalk.text(lang), primary: true, haptic: .success) {
+                        model.show("hunting")
+                    }
                 }
-                L19XmasSmallButton(title: L19Copy.continueWalk.text(lang), primary: true, haptic: .success) {
-                    model.show("hunting")
-                }
+                .padding(.vertical, 6)
+                .padding(.horizontal, CheinRadius.s)
+                .background(L19XmasInk.gold.opacity(0.12), in: CheinRadius.continuous(CheinRadius.card))
+                .padding(.bottom, 12)
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, CheinRadius.s)
-            .background(L19XmasInk.gold.opacity(0.12), in: CheinRadius.continuous(CheinRadius.card))
-            .padding(.bottom, 12)
             L19Text(text: city.blurb.text(lang), style: .footnote, weight: .semibold)
                 .lineSpacing(2)
                 .frame(minHeight: 18)
@@ -622,8 +636,10 @@ struct L19XmasHunt: View {
                 .padding(.bottom, 8)
             }
             actionLayout {
-                L19XmasSmallButton(title: collectionCount(got: model.xmasGot, trees: city.trees), primary: false, tall: true) {
-                    model.show("book")
+                if sessionPage == nil {
+                    L19XmasSmallButton(title: collectionCount(got: model.xmasGot, trees: city.trees), primary: false, tall: true) {
+                        model.show("book")
+                    }
                 }
                 L19Text(text: L19Proto.text(L19Copy.tapRoute, lang), style: .caption, color: L19XmasInk.mute)
             }
@@ -682,9 +698,13 @@ struct L19XmasHunt: View {
                     model.show("normal")
                 }
                 .frame(width: typeSize >= .xLarge ? nil : 96)
-                L19XmasButton(L19Copy.chooseRoute.text(lang), haptic: .success) {
-                    model.xmasStep = 0
-                    model.show("flip")
+                if sessionPage != nil {
+                    L19XmasButton(L19Copy.officialHunt.text(lang)) { model.go("journey-xmas") }
+                } else {
+                    L19XmasButton(L19Copy.chooseRoute.text(lang), haptic: .success) {
+                        model.xmasStep = 0
+                        model.show("flip")
+                    }
                 }
             }
             .padding(.top, 6)

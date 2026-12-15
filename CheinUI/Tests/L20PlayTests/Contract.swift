@@ -35,6 +35,7 @@ enum L20PlayContract {
     let entries = [
         "play-arrive": "participation-list", "play-scan": "participation-list",
         "play-proof": "participation-list", "play-merchant": "participation-list",
+        "play-circle": "play-circle", "poi-challenge": "poi-challenge", "play-recap": "roam-history",
         "play-lead": "my-teams", "fe-play": "order-list", "free-explore": "order-list"
     ]
     for page in L20Play.pages {
@@ -49,4 +50,11 @@ enum L20PlayContract {
         #expect(L20Play.needsStation(kit, hosted: true) == ["scan", "photo"].contains(kit))
         #expect(!L20Play.needsStation(kit, hosted: false))
     }
+}
+
+@Test func localSensorResultsRequireACompletedTask() {
+    #expect(L20Play.sensorState("done", hosted: true, completed: false) == "list")
+    #expect(L20Play.sensorState("done", hosted: true, completed: true) == "done")
+    #expect(L20Play.sensorState("done", hosted: false, completed: false) == "done")
+    #expect(L20Play.sensorState("shake", hosted: true, completed: false) == "shake")
 }

@@ -1,6 +1,7 @@
 import CheinAssets
 import CheinDesign
 import SwiftUI
+import CheinRoute
 
 struct PlayLeadPage: View {
     @Environment(\.cheinLang) private var lang
@@ -496,7 +497,11 @@ private func finishKit(_ session: L20Session, seal: ((String) -> Void)?, title: 
 struct PlaySensorPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
-    @State private var cleared = 0
+    @Environment(\.cheinSessionPage) private var sessionPage
+    private var hosted: Bool { sessionPage != nil }
+    private var state: String {
+        L20Play.sensorState(session.state, hosted: hosted, completed: !session.sensorDone.isEmpty)
+    }
     @State private var sealTitle: String?
     @State private var kitWin = 0
     @State private var thump: CGFloat = 0
@@ -536,15 +541,24 @@ struct PlaySensorPage: View {
         }
         .environment(\.sensorSeal) { title in
             kitWin += 1
-            withAnimation(CheinMotion.glass) { sealTitle = title }
+            if hosted {
+                session.setState("done")
+            } else {
+                withAnimation(CheinMotion.glass) { sealTitle = title }
+            }
         }
         .cheinHaptic(.success, trigger: kitWin)
     }
 
     private var sensor: some View {
         PlayScreen(navTitle: nav) {
+            if hosted && state != "list" && state != "done" {
+                Txt("本地练习 · 手动操作", en: "Local practice · Manual controls", style: .footnote, role: .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.cardGap)
+            }
             Group {
-                switch session.state {
+                switch state {
                 case "list": list
                 case "done": done
                 case "compass": CompassTask()
@@ -556,22 +570,24 @@ struct PlaySensorPage: View {
                 default: list
                 }
             }
-            .padding(.top, session.state == "done" || session.state == "quiet" ? 0 : -CheinSpace.cardGap)
-        }
-        .onChange(of: session.state) { _, next in
-            if next == "done" { cleared += 1 }
+            .padding(.top, state == "done" || state == "quiet" ? 0 : -CheinSpace.cardGap)
         }
     }
 
     private var nav: String {
-        if session.state == "list" { return "体感小游戏" }
-        return Sensors.kits.first { $0.id == session.state }?.title ?? "完成"
+        if state == "list" { return "体感小游戏" }
+        return Sensors.kits.first { $0.id == state }?.title ?? "完成"
     }
 
     private var list: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            Txt("有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。", role: .secondary)
-                .padding(.horizontal, CheinSpace.side)
+            if hosted {
+                Txt("在这里用按钮或拖动练习，无需授权传感器。成绩仅在本次练习中显示。", en: "Practice with taps and drags. No sensor access is needed. Results last for this practice session.", role: .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+            } else {
+                Txt("有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。", role: .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: CheinRadius.s) {
                 ForEach(Sensors.kits, id: \.id) { kit in
                     Tap(action: { session.setState(kit.id) }, haptic: .selection) {
@@ -602,10 +618,18 @@ struct PlaySensorPage: View {
         VStack(spacing: CheinRadius.s) {
             FidCDoneMark()
             Txt("这一关过了", en: "This level is cleared", style: .title3, weight: .bold, align: .center)
-            Txt("线索已放进本局线索。", en: "The clue was added to this round's clues.", style: .subhead, role: .secondary, align: .center)
+            if hosted {
+                Txt("本次练习已完成，不计入漫游护照。", en: "Practice complete. No passport stamp was issued.", style: .subhead, role: .secondary, align: .center)
+            } else {
+                Txt("线索已放进本局线索。", en: "The clue was added to this round's clues.", style: .subhead, role: .secondary, align: .center)
+            }
             VStack(spacing: 10) {
                 PButton("再玩一个") { session.setState("list") }
-                PButton("回到故事", kind: .secondary) { session.open(CheinLink.to("play-session"), state: "story", outcome: "已打开故事") }
+                if hosted {
+                    PButton("我的参与", en: "My activities", kind: .secondary) { session.open("participation-list") }
+                } else {
+                    PButton("回到故事", kind: .secondary) { session.open(CheinLink.to("play-session"), state: "story", outcome: "已打开故事") }
+                }
             }
             .padding(.top, 44)
         }

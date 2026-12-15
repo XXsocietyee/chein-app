@@ -16,11 +16,17 @@ struct PlayKitPage: View {
         let index = PlayKits.order.firstIndex(of: session.state) ?? 0
         let id = PlayKits.order[index]
         PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
+            if sessionPage != nil {
+                Txt("本地练习 · 积分和奖励仅供体验", en: "Local practice · Points and rewards are simulated", style: .footnote, role: .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             L20PlayKitGlassCard {
                 if L20Play.needsStation(id, hosted: sessionPage != nil) {
                     StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
                 } else {
-                    KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
+                    KitHost(id: id, onContinue: {
+                        if sessionPage != nil { step(1) } else { session.report("已记在你的收藏里") }
+                    })
                 }
             }
             .id(id)
@@ -727,6 +733,7 @@ private struct FidALCD: View {
 }
 
 struct EstimateKit: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var value = 80.0
@@ -741,10 +748,18 @@ struct EstimateKit: View {
                 .disabled(locked != nil)
                 .accessibilityLabel(Text(L20Copy.s("估计数量").text(lang)))
                 .cheinHaptic(.selection, trigger: Int(value) / 10)
-            Txt("答案与容差都不下发 · 明天 10:00 揭晓", style: .footnote, role: .secondary)
-            PButton("押这个数", enabled: locked == nil, reason: locked == nil ? nil : "已押注，揭晓后通知你") { locked = Int(value) }
-            if let locked {
-                KitVerdict(ok: true, title: "已押 \(locked) 户", titleEn: "Staked \(locked) households", bodyText: "竞猜不当场出结果，揭晓后通知你。", reward: false, showMark: false, nextTitle: "好", onContinue: onContinue)
+            if sessionPage != nil {
+                if let locked {
+                    KitVerdict(ok: true, title: "你猜有 \(locked) 户", titleEn: "Your guess: \(locked) households", bodyText: "本地练习，不会发送开奖通知。", bodyEn: "Local practice. No notification will be sent.", reward: false, showMark: false, nextTitle: "好", onContinue: onContinue)
+                } else {
+                    PButton("确认猜测", en: "Confirm guess") { locked = Int(value) }
+                }
+            } else {
+                Txt("答案与容差都不下发 · 明天 10:00 揭晓", style: .footnote, role: .secondary)
+                PButton("押这个数", enabled: locked == nil, reason: locked == nil ? nil : "已押注，揭晓后通知你") { locked = Int(value) }
+                if let locked {
+                    KitVerdict(ok: true, title: "已押 \(locked) 户", titleEn: "Staked \(locked) households", bodyText: "竞猜不当场出结果，揭晓后通知你。", reward: false, showMark: false, nextTitle: "好", onContinue: onContinue)
+                }
             }
         }
     }
@@ -888,6 +903,7 @@ private struct FidANote: Identifiable {
 }
 
 struct NoteKit: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
@@ -899,7 +915,11 @@ struct NoteKit: View {
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            KitHead(kicker: "留言", title: "给下一个路过的人留一句", system: "pencil")
+            if sessionPage != nil {
+                Txt("留言仅在本次练习中可见", en: "Your note is visible only in this practice session", role: .secondary)
+            } else {
+                KitHead(kicker: "留言", title: "给下一个路过的人留一句", system: "pencil")
+            }
             ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
                 let fresh = posted && index == 0
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -940,8 +960,12 @@ struct NoteKit: View {
                 }
             }
             if posted {
-                KitVerdict(ok: true, title: "留言已贴上", bodyText: "后面的人会看到它", points: "+10 解谜分", onContinue: onContinue)
-                    .id(notes.count)
+                if sessionPage != nil {
+                    PButton("下一种 ›", en: "Next ›", action: onContinue)
+                } else {
+                    KitVerdict(ok: true, title: "留言已贴上", bodyText: "后面的人会看到它", points: "+10 解谜分", onContinue: onContinue)
+                        .id(notes.count)
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 import CheinDesign
 import SwiftUI
+import CheinRoute
 
 struct L19ThemePicker: View {
     @EnvironmentObject private var model: L19Session
@@ -8,6 +9,7 @@ struct L19ThemePicker: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var heroTitle: CGFloat = 24
     @State private var selections = 0
+    @Environment(\.cheinSessionPage) private var sessionPage
 
     private var stateBox: Bool { model.state == "empty" || model.state == "error" }
     private var row: AnyLayout {
@@ -266,7 +268,7 @@ struct L19ThemePicker: View {
             row {
                 VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                     L19Text(
-                        text: liveLine(theme.live),
+                        text: sessionPage == nil ? liveLine(theme.live) : CheinCopy(zh: "本地试玩", en: "Local game").text(lang),
                         style: .caption,
                         weight: .semibold,
                         color: CheinColor.success
@@ -419,8 +421,9 @@ struct L19ThemePicker: View {
         model.selectedTheme = index
         model.authorLook = L19Look.author(for: theme)
         model.look = model.authorLook
+        if sessionPage != nil, let saved = L19Look.saved(for: theme.id) { model.look = saved }
         model.resetPlay()
-        model.go(CheinLink.to("play-session"), state: "intro")
+        model.go(CheinLink.to("play-session"), state: "intro", params: ["theme": theme.id])
     }
 
     /// `● 11 人正在玩这条线` rewrites to `● 11 people are playing this route`.

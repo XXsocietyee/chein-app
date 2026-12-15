@@ -1,8 +1,11 @@
 import CheinDesign
 import SwiftUI
+import CheinRoute
 
 /// play-hub (`proto/pages/gameplay/zz-platform.js` + `zzz-fix.js` scrim): one platform, three different games.
 struct PlayHubPage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    private var hosted: Bool { sessionPage != nil }
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -14,7 +17,7 @@ struct PlayHubPage: View {
 
     @ViewBuilder var body: some View {
         PlayScreen(largeTitle: "开始漫游", trailing: .rank) {
-            switch session.state {
+            switch hosted ? "normal" : session.state {
             case "signed-out":
                 StateBox(system: "person", title: "登录后查看", detail: "登录后开始漫游，三种玩法共用一本漫游护照", action: "登录") {
                     session.open("login")
@@ -29,7 +32,7 @@ struct PlayHubPage: View {
     }
 
     /// The active run (`S.active`); 未进行 when the state is no-active or the run was finished.
-    private var run: L20PlayRun? { session.state == "no-active" ? nil : session.playRun }
+    private var run: L20PlayRun? { hosted || session.state == "no-active" ? nil : session.playRun }
     private var recent: [RecapFix] { Array(session.playHistory.prefix(4)) }
 
     private var hub: some View {
@@ -49,26 +52,30 @@ struct PlayHubPage: View {
                 quick("ticket", "漫游护照") { session.open("roam-passport") }
                 quick("map", "全部主题") { session.open("theme-picker") }
             }
-            HStack {
-                Txt("最近", style: .title3, weight: .bold)
-                Spacer(minLength: 0)
-                Tap(action: { session.open("roam-history") }, haptic: .selection) {
-                    HStack(spacing: CheinRadius.xs / 2) {
-                        Txt("全部", role: .secondary)
-                        Image(systemName: "chevron.right")
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textSecondary)
+            if hosted {
+                PButton("我的参与", en: "My activities", kind: .secondary) { session.open("participation-list") }
+            } else {
+                HStack {
+                    Txt("最近", style: .title3, weight: .bold)
+                    Spacer(minLength: 0)
+                    Tap(action: { session.open("roam-history") }, haptic: .selection) {
+                        HStack(spacing: CheinRadius.xs / 2) {
+                            Txt("全部", role: .secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.chein(.footnote, weight: .semibold))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
+                        .frame(minHeight: CheinSpace.hit)
+                        .contentShape(Rectangle())
                     }
-                    .frame(minHeight: CheinSpace.hit)
-                    .contentShape(Rectangle())
                 }
-            }
-            .padding(.top, CheinRadius.xs)
-            VStack(spacing: 0) {
-                ForEach(Array(recent.enumerated()), id: \.offset) { index, item in
-                    historyRow(item, index: index)
-                    if index < recent.count - 1 {
-                        CheinColor.secondaryFill.opacity(0.3).frame(height: 0.5)
+                .padding(.top, CheinRadius.xs)
+                VStack(spacing: 0) {
+                    ForEach(Array(recent.enumerated()), id: \.offset) { index, item in
+                        historyRow(item, index: index)
+                        if index < recent.count - 1 {
+                            CheinColor.secondaryFill.opacity(0.3).frame(height: 0.5)
+                        }
                     }
                 }
             }
@@ -190,7 +197,7 @@ struct PlayHubPage: View {
                                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                     .foregroundStyle(tint)
                             }
-                            Text(L20Copy.s(active ? "继续" : "开始").text(lang))
+                            Text(hosted ? (isExplore ? L20Copy.both("查看订单", "View orders") : L20Copy.both("本地试玩", "Play locally")).text(lang) : L20Copy.s(active ? "继续" : "开始").text(lang))
                                 .font(.chein(.subhead, weight: .bold))
                                 .foregroundStyle(CheinColor.primaryText)
                         }
@@ -198,7 +205,7 @@ struct PlayHubPage: View {
                         .frame(maxWidth: largeText ? .infinity : nil, minHeight: CheinSpace.hit)
                         .background(CheinColor.primaryFill, in: Capsule())
                         .fixedSize(horizontal: !largeText, vertical: true)
-                        if let last = lastPlayed(game.mode) {
+                        if !hosted, let last = lastPlayed(game.mode) {
                             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                                 Txt("上次 · \(last.title)", en: "Last played · \(L20Copy.s(last.title).en)", style: .caption, weight: .semibold)
                                 Txt(last.line, style: .caption)
@@ -272,10 +279,10 @@ struct PlayHubPage: View {
         case "orient":
             session.sheet = .orientPick
         case "explore":
-            session.playStart("explore", title: ExplorePack.title, page: "fe-play")
+            if !hosted { session.playStart("explore", title: ExplorePack.title, page: "fe-play") }
             session.open("fe-play", state: "pack")
         default:
-            session.playStart("monopoly", title: "徐汇梧桐区", page: "monopoly")
+            if !hosted { session.playStart("monopoly", title: "徐汇梧桐区", page: "monopoly") }
             session.open("monopoly", outcome: "已打开城市大富翁")
         }
     }
@@ -391,6 +398,7 @@ struct HubRulesSheet: View {
 }
 
 struct OrientPickSheet: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
 
@@ -399,13 +407,13 @@ struct OrientPickSheet: View {
             VStack(spacing: CheinRadius.s - 2) {
                 option("cover-9913601", "主题路线 · 剧情定向", "跟着故事按顺序走站点，到点打卡解锁下一章", trailing: .prism) {
                     session.sheet = nil
-                    session.playStart("orient", title: "老建筑年份线索", chapter: "第 1 章", page: "play-session")
-                    session.open("play-session", state: "leg", outcome: "已开始主题路线")
+                    if sessionPage == nil { session.playStart("orient", title: "老建筑年份线索", chapter: "第 1 章", page: "play-session") }
+                    session.open("play-session", state: "leg", outcome: sessionPage == nil ? "已开始主题路线" : nil)
                 }
                 option("cover-9914301", "计分定向 · 检查点", "5 个检查点，60 分钟，越快越高分", trailing: .flag) {
                     session.sheet = nil
-                    session.playStart("score", title: "徐汇梧桐区定向", page: "orienteering")
-                    session.open("orienteering", outcome: "已开始计分定向")
+                    if sessionPage == nil { session.playStart("score", title: "徐汇梧桐区定向", page: "orienteering") }
+                    session.open("orienteering", outcome: sessionPage == nil ? "已开始计分定向" : nil)
                 }
                 option("cover-9914001", "换一条主题路线", "浏览全部城市主题", trailing: .chevron) {
                     session.sheet = nil

@@ -1,5 +1,6 @@
 import CheinDesign
 import SwiftUI
+import CheinRoute
 
 struct L19ThemeEditor: View {
     @EnvironmentObject private var model: L19Session
@@ -8,6 +9,8 @@ struct L19ThemeEditor: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title2) private var previewTitle: CGFloat = 24
     @State private var resetting = false
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @State private var loaded = false
 
     private var theme: L19Theme { model.theme }
     private var tokens: L19LookTokens { L19LookPalette.tokens(family: model.look.family, palette: model.look.palette) }
@@ -38,8 +41,8 @@ struct L19ThemeEditor: View {
                         .padding(.trailing, CheinRadius.s)
                         .padding(.bottom, CheinSpace.titleToContent)
                         .accessibilityAddTraits(.isHeader)
-                    if model.state == "success" {
-                        L19Banner(text: L19Proto.text(L19Copy.lookSaved, lang), tone: CheinColor.success, icon: "checkmark")
+                    if model.state == "success" && (sessionPage == nil || loaded) {
+                        L19Banner(text: sessionPage == nil ? L19Proto.text(L19Copy.lookSaved, lang) : CheinCopy(zh: "外观已保存到本机", en: "Look saved on this device").text(lang), tone: CheinColor.success, icon: "checkmark")
                             .padding(.bottom, CheinRadius.s)
                     } else if model.state == "error" {
                         L19Banner(text: L19Proto.text(L19Copy.lookFailed, lang), tone: CheinColor.destructive, icon: "exclamationmark.triangle", actionTitle: L19Copy.retry.text(lang)) {
@@ -78,7 +81,19 @@ struct L19ThemeEditor: View {
         .allowsHitTesting(!resetting)
         .modifier(L19SwipeBack(enabled: !resetting) { model.back(quietly: true) })
         .task(id: model.state) {
-            if model.state == "submitting" { await model.finishSave() }
+            if sessionPage != nil {
+                if !loaded {
+                    loaded = true
+                    model.look = L19Look.saved(for: theme.id) ?? model.authorLook
+                    if model.state == "success" || model.state == "submitting" { model.show("normal") }
+                } else if model.state == "submitting" {
+                    let saved = model.look.save(for: theme.id)
+                    model.show(saved ? "success" : "error")
+                    model.pulse(saved ? .success : .error)
+                }
+            } else if model.state == "submitting" {
+                await model.finishSave()
+            }
         }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: resetting)
         .overlay {
@@ -455,7 +470,7 @@ struct L19ThemeEditor: View {
     @ViewBuilder
     private var ctaActions: some View {
         CheinButton(L19Proto.text(L19Copy.tryIt, lang), kind: .secondary) {
-            model.go(CheinLink.to("play-session"), state: "normal")
+            model.go(CheinLink.to("play-session"), state: "normal", params: ["theme": theme.id])
         }
         if model.state == "submitting" {
             ProgressView()

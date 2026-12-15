@@ -9,13 +9,32 @@ import AppKit
 
 extension L19Stop: Identifiable {}
 
-struct L19Look: Equatable {
+struct L19Look: Equatable, Codable {
     var family: String
     var palette: String
     var font: String
     var background: String
     var size: Int
     var reduceMotion: Bool
+
+    private var valid: Bool {
+        (14...22).contains(size) && L19LookTable.families.contains { $0.0 == family }
+            && L19LookTable.palettes(for: family).contains { $0.0 == palette }
+            && L19LookTable.fonts.contains { $0.0 == font }
+            && L19LookTable.backgrounds.contains { $0.0 == background }
+    }
+
+    func save(for themeID: String, in defaults: UserDefaults = .standard) -> Bool {
+        guard valid, let data = try? JSONEncoder().encode(self) else { return false }
+        defaults.set(data, forKey: "local.game.look.\(themeID)")
+        return Self.saved(for: themeID, in: defaults) == self
+    }
+
+    static func saved(for themeID: String, in defaults: UserDefaults = .standard) -> Self? {
+        guard let data = defaults.data(forKey: "local.game.look.\(themeID)"),
+              let look = try? JSONDecoder().decode(Self.self, from: data), look.valid else { return nil }
+        return look
+    }
 
     static func author(for theme: L19Theme) -> L19Look {
         L19Look(family: theme.family, palette: theme.palette, font: theme.font, background: "auto", size: 17, reduceMotion: false)

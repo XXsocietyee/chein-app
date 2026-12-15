@@ -26,9 +26,15 @@ public enum L20Play {
         switch pageID {
         case "play-arrive", "play-scan", "play-proof", "play-merchant": return "participation-list"
         case "play-lead": return "my-teams"
+        case "play-circle", "poi-challenge", "roam-history", "participation-list": return pageID
+        case "play-recap": return "roam-history"
         case "fe-play", "free-explore": return "order-list"
         default: return nil
         }
+    }
+
+    static func sensorState(_ state: String, hosted: Bool, completed: Bool) -> String {
+        hosted && state == "done" && !completed ? "list" : state
     }
 
     static func needsStation(_ kit: String, hosted: Bool) -> Bool {
