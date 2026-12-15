@@ -298,6 +298,7 @@ struct L13PresentTools: View {
 }
 
 struct L13TicketWalletView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
@@ -616,6 +617,8 @@ struct L13TicketWalletView: View {
     private func deckCard(_ ticket: L13Ticket, offset: Int, size: CGSize) -> some View {
         let hidden = abs(offset) > 1 || (flipped && offset != 0)
         let isCurrent = offset == 0
+        // Keep direct feedback up to the switch threshold. The gesture still reads the full translation.
+        let displayDrag = reduceMotion ? min(max(drag, -L13PresentMetrics.swipe), L13PresentMetrics.swipe) : drag
         let activate = {
             if isCurrent { flip() } else { go(to: index + offset) }
         }
@@ -624,8 +627,8 @@ struct L13TicketWalletView: View {
             flipped: isCurrent && flipped && !ticket.locked,
             qr: qr,
             seed: seed,
-            dragging: drag != 0 && isCurrent,
-            drag: drag,
+            dragging: !reduceMotion && drag != 0 && isCurrent,
+            drag: displayDrag,
             onFlip: flip,
             onRetry: regenerate,
             onFull: { openCode(ticket) }
@@ -643,7 +646,7 @@ struct L13TicketWalletView: View {
             perspective: 0.5
         )
         .scaleEffect(offset == 0 ? 1 : (abs(offset) == 1 ? 0.86 : 0.8))
-        .offset(x: CGFloat(offset) * (size.width + L13PresentMetrics.neighborGap) + (abs(offset) <= 1 ? drag : 0))
+        .offset(x: CGFloat(offset) * (size.width + L13PresentMetrics.neighborGap) + (abs(offset) <= 1 ? displayDrag : 0))
         .brightness(offset == 0 ? 0 : -0.45)
         .opacity(hidden ? 0 : 1)
         .zIndex(isCurrent ? 2 : 1)
@@ -676,6 +679,13 @@ struct L13TicketWalletView: View {
                 }
             } else {
                 face
+            }
+        }
+        .transaction { transaction in
+            // The account sheet can present this wallet outside the frame's motion policy.
+            if reduceMotion && !transaction.disablesAnimations {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
             }
         }
     }
