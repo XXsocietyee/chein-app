@@ -5,8 +5,12 @@ import CheinAssets
 struct ActivityDetailView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var compactTitle = false
     @State private var reloading = false
 
+    private var pageTitle: String { pair("活动详情", "Event details") }
     private var state: String { store.activityState }
     private var activity: L11Activity { store.activity }
     private var hidesTools: Bool {
@@ -16,64 +20,105 @@ struct ActivityDetailView: View {
     var body: some View {
         L11Scroll(
             scrollTo: store.ownerForm ? "owner-form" : (store.ticketAttention ? "tickets" : nil),
-            scrollToken: store.ticketScroll
+            scrollToken: store.ticketScroll,
+            ambient: true
         ) {
-            if state == "loading" {
-                L11Skeleton()
-            } else if state == "error" {
-                L11Status(
-                    systemImage: "exclamationmark.triangle",
-                    title: pair("活动详情无法打开", "Couldn’t open event details"),
-                    detail: pair("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
-                    actionTitle: pair("重新读取", "Reload"),
-                    busy: reloading,
-                    action: {
-                        guard reloading == false else { return }
-                        reloading = true
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(900))
-                            reloading = false
-                            store.applyActivity("normal")
-                        }
-                    }
-                )
-            } else if state == "empty" {
-                L11Status(
-                    systemImage: "calendar",
-                    title: pair("活动不存在", "Event doesn't exist"),
-                    actionTitle: pair("返回活动列表", "Back to events"),
-                    action: { store.go(CheinLink.to("activity-list")) }
-                )
-            } else if state == "missing-param" {
-                L11Status(
-                    systemImage: "exclamationmark.triangle",
-                    title: pair("链接缺少活动信息", "Link is missing event info"),
-                    detail: pair("这条链接不完整，换个入口再试", "This link is incomplete. Try another entry point"),
-                    actionTitle: pair("返回", "Back"),
-                    action: { store.pop() }
-                )
-            } else if state == "gate" {
-                L11Status(
-                    systemImage: "lock",
-                    title: pair("来自俱乐部的活动，加入后查看", "An event from a club. Join to view"),
-                    detail: pair("这是外滩夜行俱乐部的成员活动", "This is a Bund Night Walk club member event"),
-                    actionTitle: pair("去加入俱乐部", "Join a club"),
-                    action: { store.go(CheinLink.to("club-detail"), params: ["id": "c1"]) }
-                )
-            } else if state == "normal" || state == "joined" || state == "sold-out" || state == "ended" || state == "cancelled" || state == "owner" {
-                loaded
-            } else {
-                loaded
+            VStack(alignment: .leading, spacing: 0) {
+                Text(pageTitle)
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 6)
+                    .onGeometryChange(for: Bool.self) {
+                        $0.frame(in: .scrollView).maxY < CheinHit.minimum
+                    } action: { compactTitle = $0 }
+                content.padding(.top, 22)
+                if typeSize.isAccessibilitySize && !hidesTools { bar }
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            if hidesTools == false { bar }
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                CheinBackButton { store.pop() }
+                Spacer(minLength: 0)
+                tools
+            }
+            .overlay {
+                if compactTitle && !typeSize.isAccessibilitySize {
+                    Text(pageTitle)
+                        .font(.chein(.body, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, CheinHit.minimum * 2 + CheinRadius.s)
+                        .allowsHitTesting(false)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, -6)
+            .background {
+                if compactTitle { Rectangle().fill(.ultraThinMaterial).ignoresSafeArea(edges: .top) }
+            }
+            .animation(reduceMotion ? nil : CheinMotion.glass, value: compactTitle)
         }
-        .l11Nav(
-            title: pair("活动详情", "Event details"),
-            back: { store.pop() },
-            trailing: { tools }
-        )
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !typeSize.isAccessibilitySize && !hidesTools { bar }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if state == "loading" {
+            L11Skeleton()
+        } else if state == "error" {
+            L11Status(
+                outlined: true,
+                systemImage: "exclamationmark.triangle",
+                title: pair("活动详情无法打开", "Couldn’t open event details"),
+                detail: pair("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                actionTitle: pair("重新读取", "Reload"),
+                busy: reloading,
+                action: {
+                    guard reloading == false else { return }
+                    reloading = true
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(900))
+                        reloading = false
+                        store.applyActivity("normal")
+                    }
+                }
+            )
+        } else if state == "empty" {
+            L11Status(
+                outlined: true,
+                systemImage: "calendar",
+                title: pair("活动不存在", "Event doesn't exist"),
+                actionTitle: pair("返回活动列表", "Back to events"),
+                action: { store.go(CheinLink.to("activity-list")) }
+            )
+        } else if state == "missing-param" {
+            L11Status(
+                outlined: true,
+                systemImage: "exclamationmark.triangle",
+                title: pair("链接缺少活动信息", "Link is missing event info"),
+                detail: pair("这条链接不完整，换个入口再试", "This link is incomplete. Try another entry point"),
+                actionTitle: pair("返回", "Back"),
+                action: { store.pop() }
+            )
+        } else if state == "gate" {
+            L11Status(
+                outlined: true,
+                systemImage: "lock",
+                title: pair("来自俱乐部的活动，加入后查看", "An event from a club. Join to view"),
+                detail: pair("这是外滩夜行俱乐部的成员活动", "This is a Bund Night Walk club member event"),
+                actionTitle: pair("去加入俱乐部", "Join a club"),
+                action: { store.go(CheinLink.to("club-detail"), params: ["id": "c1"]) }
+            )
+        } else {
+            loaded
+        }
     }
 
     @ViewBuilder
@@ -110,9 +155,27 @@ struct ActivityDetailView: View {
     }
 
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            CheinPicture(activity.img)
-                .l11CoverZoom()
+        VStack(alignment: .leading, spacing: 5) {
+            Text(badgeText)
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(badgeTone)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(badgeFill, in: Capsule())
+            Text(activity.name.text(lang))
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(activity.date.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: 200, alignment: .bottomLeading)
+        .background {
+            CheinPicture(activity.img).l11CoverZoom()
             LinearGradient(
                 stops: [
                     .init(color: CheinColor.primaryText.opacity(0.05), location: 0.2),
@@ -121,25 +184,10 @@ struct ActivityDetailView: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L11Badge(text: badgeText, tone: badgeTone, fill: badgeFill)
-                Text(activity.name.text(lang))
-                    .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(activity.date.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(CheinSpace.side)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 200)
         .background(CheinColor.surface)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     private var badgeText: String {
@@ -178,7 +226,7 @@ struct ActivityDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(pair("退款进度见对应订单详情", "See the order details for refund progress"))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -193,7 +241,7 @@ struct ActivityDetailView: View {
     }
 
     private var facts: some View {
-        L11Card {
+        VStack(spacing: 0) {
             L11ValueRow(title: pair("分类", "Category"), value: activity.category.text(lang))
             factLine
             L11ValueRow(title: pair("集合点", "Meeting point"), value: activity.address.text(lang), underlinesValue: true) {
@@ -210,6 +258,7 @@ struct ActivityDetailView: View {
                 store.go(CheinLink.to("topic-detail"), params: ["id": activity.topic])
             }
         }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 22)
     }
@@ -222,18 +271,18 @@ struct ActivityDetailView: View {
     }
 
     private var about: some View {
-        L11Section(title: pair("关于这场活动", "About this event")) {
+        L11Section(title: pair("关于这场活动", "About this event"), eventSpacing: true) {
             // Prototype `.ticketing-a-copy`: 15 pt, line-height 1.6, secondary ink.
             Text(activity.about.text(lang))
                 .font(.chein(.subhead))
                 .lineSpacing(6)
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var host: some View {
-        L11Section(title: activity.shop ? pair("主办方", "Host") : pair("主理人", "Host")) {
+        L11Section(title: activity.shop ? pair("主办方", "Host") : pair("主理人", "Host"), eventSpacing: true) {
             Button {
                 if activity.shop { store.go(CheinLink.to("merchant-intro")) } else { store.go(CheinLink.to("friend-profile"), params: ["id": "u1"]) }
             } label: {
@@ -262,7 +311,7 @@ struct ActivityDetailView: View {
 
     private var roster: some View {
         let extra = activity.joined - L11Fixtures.people.count
-        return L11Section(title: rosterTitle) {
+        return L11Section(title: rosterTitle, eventSpacing: true) {
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: CheinHit.minimum), spacing: CheinRadius.xs)],
                 alignment: .leading,
@@ -296,7 +345,7 @@ struct ActivityDetailView: View {
     }
 
     private var templates: some View {
-        L11Section(title: pair("关联玩法模板", "Linked game template")) {
+        L11Section(title: pair("关联玩法模板", "Linked game template"), eventSpacing: true) {
             ForEach(activity.templates, id: \.id) { template in
                 Button {
                     store.go(CheinLink.to("template-detail"), params: ["id": template.id])
@@ -330,7 +379,7 @@ struct ActivityDetailView: View {
     }
 
     private var tickets: some View {
-        L11Section(title: pair("票种", "Ticket type")) {
+        L11Section(title: pair("票种", "Ticket type"), eventSpacing: true) {
             ForEach(Array(activity.tickets.enumerated()), id: \.element.id) { index, ticket in
                 ticketCard(ticket)
                     .l11Stagger(index, step: 0.06)
@@ -463,7 +512,7 @@ struct ActivityDetailView: View {
 
     private var reviews: some View {
         let comments = store.extraComments + activity.comments
-        return L11Section(title: "") {
+        return L11Section(title: "", eventSpacing: true) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
@@ -590,19 +639,21 @@ struct ActivityDetailView: View {
         .l11Settle()
     }
 
-    @ViewBuilder
     private var bar: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
-            L11Pill(title: pair("分享", "Share"), systemImage: "square.and.arrow.up", kind: .secondary, fills: false) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+        return layout {
+            L11Pill(title: pair("分享", "Share"), systemImage: "square.and.arrow.up", kind: .secondary, fills: typeSize.isAccessibilitySize) {
                 store.openShare()
             }
             mainAction
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinSpace.sectionTop)
         .background(
             LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea(edges: .bottom)
         )
     }
 
@@ -647,6 +698,7 @@ struct ActivityDetailView: View {
     private func disabledAction(_ title: String, reason: String) -> some View {
         VStack(alignment: .center, spacing: CheinRadius.xs) {
             CheinButton(title, enabled: false) {}
+                .opacity(0.4)
             Text(reason)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
