@@ -2,6 +2,12 @@ import CheinAssets
 import CheinDesign
 import SwiftUI
 
+enum L01BackSwipe {
+    static func accepts(_ movement: CGSize) -> Bool {
+        movement.width > abs(movement.height)
+    }
+}
+
 // proto/proto.js projects the release velocity 200 ms forward in points.
 enum L01SheetRelease {
     case dismiss, expand, restore
@@ -203,14 +209,13 @@ struct L01ShellBody: View {
             .onChanged { value in
                 // Only drags that start at the screen edge, and only over a pushed page.
                 guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
-                let raw = value.translation.width
-                backX = raw < 0 ? raw / 3 : raw
+                backX = L01BackSwipe.accepts(value.translation) ? value.translation.width : 0
             }
             .onEnded { value in
                 guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
                 // Finish or cancel by projected position (position + velocity × 0.2 s), per the motion rules.
                 let projected = backX + value.velocity.width * 0.2
-                if projected > width * 0.5 {
+                if L01BackSwipe.accepts(value.translation), projected > width * 0.5 {
                     let origin = session.stack
                     withAnimation(CheinMotion.swipeBackFinish) { backX = width }
                     DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {

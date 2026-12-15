@@ -44,6 +44,21 @@ public enum CheinSessionPage {
 
     public static func path(for id: String) -> String? {
         switch id {
+        case "home-feed", "topic-list": "pages/index/index"
+        case "roam", "roam-map": "pages/roam/index"
+        case "roam-start": "roam-start"
+        case "roam-passport": "roam-passport"
+        case "clubs": "pages/talent/list/index"
+        case "template", "template-shelf": "pages/template/index"
+        case "notifications": "notifications"
+        case "notify-settings": "notify-settings"
+        case "scan-entry": "scan-entry"
+        case "follow-list": "follow-list"
+        case "follow-list-followers": "follow-list-followers"
+        case "user-profile-self": "user-profile-self"
+        case "journey-xmas": "subpackageJourney/pages/xmas/index"
+        case "play-circle": "pages/play/circle/index"
+        case "poi-challenge": "pages/play/poi-challenge/index"
         case "market", "market-pass": "subpackageMember/market/passes/index"
         case "market-pass-order": "subpackageMember/market/pass-order/index"
         case "market-membership": "subpackageMember/market/membership/index"
@@ -54,21 +69,21 @@ public enum CheinSessionPage {
         case "video-bounty": "subpackageA/pages/video-bounty/index"
         case "post-compose": "post-compose"
         case "activity-list": "pages/activity/list/index"
-        case "square", "post-detail": "pages/square/list/index"
+        case "square", "post-detail", "post-feed": "pages/square/list/index"
         case "my-likes": "pages/mylike/mylike"
         case "search", "search-results": "pages/search2/index"
         case "search-map": "pages/searchmap/index"
         case "official-routes": "subpackageRoam/official-routes/index"
         case "roam-nearby": "subpackageRoam/nearby/index"
-        case "roam-history": "subpackageRoam/history/index"
+        case "roam-history", "impact-memory": "subpackageRoam/history/index"
         case "tools-anniversary": "subpackageTools/anniversary/index"
         case "tools-export": "subpackageTools/exploration-export/index"
         case "tools-goals": "subpackageTools/exploration-goals/index"
-        case "tools-monthly-recap": "subpackageTools/monthly-recap/index"
+        case "tools-monthly-recap", "impact-month": "subpackageTools/monthly-recap/index"
         case "p3-badge-wall", "badges": "subpackageP3/pages/badge-wall/index/index"
         case "p3-object-cards": "subpackageP3/pages/object-cards/index/index"
         case "p3-stamp-album": "subpackageP3/pages/stamp-album/index/index"
-        case "p3-stamp-camera": "subpackageP3/pages/stamp-camera/index/index"
+        case "p3-stamp-camera", "onb-stamp": "subpackageP3/pages/stamp-camera/index/index"
         case "club-apply": "pages/club/apply/index"
         case "club-create": "pages/club/create/index"
         case "club-workbench": "pages/club/workbench/index"
@@ -143,8 +158,8 @@ public struct CheinRoutedPage<Fallback: View>: View {
     }
 
     public var body: some View {
-        if let sessionPage, let path = CheinSessionPage.path(for: id) {
-            sessionPage(path)
+        if let sessionPage, let path = CheinSessionPage.path(for: id == "follow-list" && params["tab"] == "1" ? "follow-list-followers" : id) {
+            sessionPage(path).id(path)
         } else if let routed = CheinRoute.view(id, state: state, params: params) {
             routed
         } else {

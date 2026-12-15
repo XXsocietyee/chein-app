@@ -75,6 +75,7 @@ public enum L02Discover {
 }
 
 public struct L02DiscoverScreen: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @StateObject private var session: L02Session
     private let lang: CheinLang
 
@@ -130,6 +131,7 @@ public struct L02DiscoverScreen: View {
                         .zIndex(Double(index))
                         .transition(.move(edge: .trailing))
                         .allowsHitTesting(top && edge == 0)
+                        .accessibilityHidden(!top)
                 }
             }
             .simultaneousGesture(edgeSwipe(geo.size.width))
@@ -149,13 +151,15 @@ public struct L02DiscoverScreen: View {
             .onEnded { value in
                 guard edgeArmed else { return }
                 edgeArmed = false
-                let go = value.predictedEndTranslation.width > width * 0.5
+                let go = value.translation.width > abs(value.translation.height) && value.predictedEndTranslation.width > width * 0.5
                 if go {
                     withAnimation(CheinMotion.swipeBackFinish) { edge = width }
+                    let origin = session.stack.last?.token
                     Task {
+                        defer { edge = 0 }
                         try? await Task.sleep(nanoseconds: L02Timing.beat)
+                        guard !Task.isCancelled, session.stack.count > 1, session.stack.last?.token == origin else { return }
                         session.pop(animated: false)
-                        edge = 0
                     }
                 } else {
                     withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
@@ -165,6 +169,16 @@ public struct L02DiscoverScreen: View {
 
     @ViewBuilder
     private func screen(_ frame: L02Frame) -> some View {
+        if let sessionPage, let path = CheinSessionPage.path(for: frame.id == "merchant-intro" ? "home-feed" : frame.id) {
+            sessionPage(path)
+                .environment(\.cheinLocalBack, { [weak session] in session?.pop() })
+        } else {
+            localScreen(frame)
+        }
+    }
+
+    @ViewBuilder
+    private func localScreen(_ frame: L02Frame) -> some View {
         switch frame.id {
         case "home-feed": L02HomeFeed(state: frame.state)
         case "topic-list": L02TopicList(state: frame.state)

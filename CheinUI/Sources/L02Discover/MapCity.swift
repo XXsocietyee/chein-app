@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 
 // search-map (proto home-search/search.js + zz-discover.js "搜索这片区域" / 图层) and
@@ -669,6 +670,9 @@ private struct L02MCBreathDot: View {
 }
 
 struct L02CityPicker: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @AppStorage("homeIndex.manualCity") private var manualCity = ""
+    @AppStorage("homeIndex.recentCities") private var manualRecent = ""
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
@@ -753,7 +757,12 @@ struct L02CityPicker: View {
         .cheinHaptic(.selection, trigger: scrubTaps)
         .onAppear {
             if mode.isEmpty { mode = state }
-            recent = L02MCRecent.cities
+            if sessionPage != nil {
+                session.city = L02City.all.first { $0.zh == manualCity || $0.zh == manualCity + "市" } ?? .shanghai
+                recent = manualRecent.split(separator: ",").map(String.init)
+            } else {
+                recent = L02MCRecent.cities
+            }
         }
         .onChange(of: state) { mode = state }
         .task(id: live) {
@@ -767,8 +776,10 @@ struct L02CityPicker: View {
         let recentCities = recent.filter { !L02City.hot.contains($0) }
         return VStack(alignment: .leading, spacing: 0) {
             searchField
-            groupTitle(L02MCCopy.current.l02(lang))
-            current
+            if sessionPage == nil {
+                groupTitle(L02MCCopy.current.l02(lang))
+                current
+            }
             if !recentCities.isEmpty {
                 groupTitle(L02MCCopy.recent.l02(lang))
                 chipGrid(recentCities, marksCurrent: false)
@@ -1037,13 +1048,22 @@ struct L02CityPicker: View {
         guard !choosing else { return }
         choosing = true
         pickTaps += 1
-        recent = L02MCRecent.push(city.zh)
+        if sessionPage != nil {
+            manualCity = city.zh.hasSuffix("市") ? String(city.zh.dropLast()) : city.zh
+            recent = [city.zh] + recent.filter { $0 != city.zh }.prefix(3)
+            manualRecent = recent.joined(separator: ",")
+        } else {
+            recent = L02MCRecent.push(city.zh)
+        }
         session.city = city
         session.say(CheinCopy(zh: "已切换到\(city.zh)", en: "Switched to \(city.en)"), lang)
+        let origin = session.stack.last?.token
+        let revision = CheinRoute.exitRevision
         Task {
+            defer { choosing = false }
             try? await Task.sleep(nanoseconds: L02MCTiming.short)
+            guard !Task.isCancelled, session.stack.last?.token == origin, CheinRoute.exitRevision == revision else { return }
             session.pop()
-            choosing = false
         }
     }
 }

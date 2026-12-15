@@ -89,7 +89,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
             ))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
-        case .growth: AnyView(L16Screen(pageID: id, state: state, param: params["param"]))
+        case .growth: AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"]))
         case .topics:
             AnyView(L17TopicsScreen(
                 pageID: id,

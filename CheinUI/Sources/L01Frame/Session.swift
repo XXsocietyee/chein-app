@@ -309,7 +309,7 @@ final class L01Session: ObservableObject {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
-        if dest == "notifications" || dest == "im-list" {
+        if (preview && dest == "notifications") || dest == "im-list" {
             cardOrigin = false
             channelFromClub = false
             channelServer = "dm"

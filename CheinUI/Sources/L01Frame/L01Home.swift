@@ -13,7 +13,9 @@ struct HomePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(L01HomeCity.storageKey) private var cityKey = L01HomeCity.fallback
+    @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
+    @AppStorage("homeIndex.manualCity") private var manualCity = ""
+    private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
     @State private var citySheet = false
     @State private var taps = 0
     @State private var retries = 0
@@ -227,7 +229,24 @@ struct HomePage: View {
 
     private func feedWrap(_ proxy: ScrollViewProxy) -> some View {
         Group {
-            if showsFeed {
+            if showsFeed && !loginHost.isPreview {
+                HStack(spacing: CheinRadius.s) {
+                    Button { session.open("home-feed") } label: {
+                        HStack {
+                            L01Text(CheinCopy(zh: "推荐主题", en: "Featured themes"))
+                                .font(.chein(.title2, weight: .bold))
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L01HomeFadeStyle())
+                    Spacer(minLength: 0)
+                    L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                    L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(CheinSpace.side)
+            } else if showsFeed {
                 L01HomeFeed { target in
                     taps += 1
                     if reduceMotion {
@@ -303,8 +322,17 @@ enum L01HomeCity {
     static let hot = ["上海市", "北京市", "杭州市", "成都市", "广州市", "深圳市"]
     private static let english: [String: String] = [
         "上海市": "Shanghai", "北京市": "Beijing", "杭州市": "Hangzhou", "成都市": "Chengdu",
-        "广州市": "Guangzhou", "深圳市": "Shenzhen", "苏州市": "Suzhou"
+        "广州市": "Guangzhou", "深圳市": "Shenzhen", "苏州市": "Suzhou",
+        "重庆市": "Chongqing", "武汉市": "Wuhan", "西安市": "Xi’an", "南京市": "Nanjing",
+        "天津市": "Tianjin", "长沙市": "Changsha", "郑州市": "Zhengzhou", "青岛市": "Qingdao",
+        "厦门市": "Xiamen", "昆明市": "Kunming", "沈阳市": "Shenyang", "济南市": "Jinan", "合肥市": "Hefei"
     ]
+
+    static func selected(_ raw: String) -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return fallback }
+        return name.hasSuffix("市") ? name : name + "市"
+    }
 
     static func short(_ key: String, _ lang: CheinLang) -> String {
         if lang == .en { return english[key] ?? key }
@@ -318,15 +346,19 @@ enum L01HomeCity {
 
 /// Small bottom sheet: current location, recent and hot cities, then 全部城市 for the full A–Z page.
 struct L01HomeCitySheet: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     @Binding var isPresented: Bool
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
-    @AppStorage(L01HomeCity.storageKey) private var cityKey = L01HomeCity.fallback
+    @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
+    @AppStorage("homeIndex.manualCity") private var manualCity = ""
+    private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
     @AppStorage(L01HomeCity.recentKey) private var recentRaw = L01HomeCity.recentFallback
     @State private var picks = 0
 
+    @AppStorage("homeIndex.recentCities") private var manualRecent = ""
     private var recent: [String] {
-        Array(recentRaw.split(separator: ",").map(String.init).filter { $0 != cityKey }.prefix(3))
+        Array((loginHost.isPreview ? recentRaw : manualRecent).split(separator: ",").map(String.init).filter { $0 != cityKey }.prefix(3))
     }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs + 2), count: 3)
@@ -346,19 +378,19 @@ struct L01HomeCitySheet: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
                 .padding(.bottom, CheinSpace.side)
-                Button { pick(L01HomeCity.fallback) } label: {
+                Button { pick(loginHost.isPreview ? L01HomeCity.fallback : cityKey) } label: {
                     HStack(spacing: CheinRadius.s) {
-                        Image(systemName: "location.fill")
+                        Image(systemName: loginHost.isPreview ? "location.fill" : "mappin")
                             .font(.chein(.body, weight: .semibold))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(L01HomeCity.full(L01HomeCity.fallback, lang))
+                            Text(L01HomeCity.full(loginHost.isPreview ? L01HomeCity.fallback : cityKey, lang))
                                 .font(.chein(.subhead, weight: .semibold))
-                            L01Text(CheinCopy(zh: "当前定位", en: "Current location"))
+                            L01Text(loginHost.isPreview ? CheinCopy(zh: "当前定位", en: "Current location") : CheinCopy(zh: "当前城市", en: "Selected city"))
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
                         Spacer(minLength: 0)
-                        if cityKey == L01HomeCity.fallback {
+                        if !loginHost.isPreview || cityKey == L01HomeCity.fallback {
                             Image(systemName: "checkmark")
                                 .font(.chein(.body, weight: .semibold))
                         }
@@ -426,10 +458,16 @@ struct L01HomeCitySheet: View {
 
     private func pick(_ key: String) {
         picks += 1
-        var list = recentRaw.split(separator: ",").map(String.init).filter { $0 != key }
+        var list = (loginHost.isPreview ? recentRaw : manualRecent).split(separator: ",").map(String.init).filter { $0 != key }
         list.insert(key, at: 0)
-        recentRaw = list.prefix(4).joined(separator: ",")
-        cityKey = key
+        let saved = list.prefix(4).joined(separator: ",")
+        if loginHost.isPreview {
+            recentRaw = saved
+            previewCity = key
+        } else {
+            manualRecent = saved
+            manualCity = L01HomeCity.short(key, .zh)
+        }
         isPresented = false
         session.toast(CheinCopy(zh: "已切换到" + L01HomeCity.short(key, .zh), en: "Switched to " + L01HomeCity.short(key, .en)))
     }

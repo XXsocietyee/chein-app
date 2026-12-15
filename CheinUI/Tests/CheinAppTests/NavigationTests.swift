@@ -147,3 +147,37 @@ import CheinRoute
         #expect(CheinSessionPage.path(for: id) == nil)
     }
 }
+
+@Test func hostedDestinationsUseOnlyKnownPages() {
+    let destinations = [
+        "home-feed": "pages/index/index",
+        "topic-list": "pages/index/index",
+        "roam": "pages/roam/index",
+        "roam-map": "pages/roam/index",
+        "roam-start": "roam-start",
+        "roam-passport": "roam-passport",
+        "clubs": "pages/talent/list/index",
+        "post-feed": "pages/square/list/index",
+        "template": "pages/template/index",
+        "template-shelf": "pages/template/index",
+        "impact-month": "subpackageTools/monthly-recap/index",
+        "impact-memory": "subpackageRoam/history/index",
+        "onb-stamp": "subpackageP3/pages/stamp-camera/index/index",
+        "notifications": "notifications",
+        "notify-settings": "notify-settings",
+        "scan-entry": "scan-entry",
+        "follow-list": "follow-list",
+        "follow-list-followers": "follow-list-followers",
+        "user-profile-self": "user-profile-self",
+        "journey-xmas": "subpackageJourney/pages/xmas/index",
+        "play-circle": "pages/play/circle/index",
+        "poi-challenge": "pages/play/poi-challenge/index",
+    ]
+    for (id, destination) in destinations {
+        #expect(CheinSessionPage.path(for: id) == destination)
+        #expect(CheinSessionPage.path(for: id + "?id=1") == nil)
+    }
+    for id in ["home", "city-picker", "onb-hero", "widgets-gallery", "user-profile"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}

@@ -449,6 +449,7 @@ private struct L01GalleryTitle: PreferenceKey {
 }
 
 struct WidgetsGalleryPage: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -475,7 +476,7 @@ struct WidgetsGalleryPage: View {
     private var notes: Bool { session.widgetNotes }
 
     var body: some View {
-        let title = CheinCopy(zh: "小组件", en: "Widgets")
+        let title = loginHost.isPreview ? CheinCopy(zh: "小组件", en: "Widgets") : CheinCopy(zh: "小组件预览", en: "Widget preview")
         VStack(spacing: 0) {
             HStack {
                 CheinBackButton { session.back() }

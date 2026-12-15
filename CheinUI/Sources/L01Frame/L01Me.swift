@@ -50,18 +50,28 @@ struct MeRoot: View {
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) { session.open("login") }
                 } else if let account = source.account {
-                    HStack(spacing: CheinRadius.s + 2) {
-                        L01CurrentAvatar(size: L01MeSize.avatar)
-                            .overlay(Circle().stroke(CheinColor.accent, lineWidth: 2))
-                            .padding(CheinRadius.xs * 0.75)
-                        L01Text(account.displayName)
-                            .font(.chein(.title3, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                    Button { session.open("user-profile-self") } label: {
+                        HStack(spacing: CheinRadius.s + 2) {
+                            L01CurrentAvatar(size: L01MeSize.avatar)
+                                .overlay(Circle().stroke(CheinColor.accent, lineWidth: 2))
+                                .padding(CheinRadius.xs * 0.75)
+                            L01Text(account.displayName)
+                                .font(.chein(.title3, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                        }
                     }
+                    .buttonStyle(.plain)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs * 0.75)
                     .padding(.bottom, CheinRadius.m)
                     L01MeGroup {
+                        L01MeCell(title: CheinCopy(zh: "关注", en: "Following")) { session.open("follow-list") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list", params: ["tab": "1"]) }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "扫一扫", en: "Scan code")) { session.open("scan-entry") }
+                        L01MeDivider()
                         L01MeCell(title: CheinCopy(zh: "我的订单", en: "My orders")) { session.open("order-list") }
                         L01MeDivider()
                         L01MeCell(title: CheinCopy(zh: "我的票夹", en: "My tickets")) { session.open("ticket-wallet") }
@@ -422,7 +432,7 @@ struct MeRoot: View {
             HStack(alignment: .top, spacing: CheinRadius.s + 2) {
                 ForEach(items.indices, id: \.self) { i in
                     L01MeDeck(title: items[i].0, count: items[i].1, spoken: items[i].2, seed: items[i].3) {
-                        session.open("collection-book")
+                        session.open("collection-book", params: ["deck": ["seal", "badge", "post", "char"][i]])
                     }
                 }
             }

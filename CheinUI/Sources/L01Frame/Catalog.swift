@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 public enum L01Frame {
@@ -83,11 +84,20 @@ public struct L01FrameShell: View {
 }
 
 struct L01Screen: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLoginHost) private var loginHost
     let id: String
     let state: String
 
     var body: some View {
+        if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.path(for: id) {
+            sessionPage(path).id(path)
+        } else {
+            localPage
+        }
+    }
+
+    @ViewBuilder private var localPage: some View {
         switch id {
         case "home": HomePage(state: state)
         case "roam": RoamPage(state: state)

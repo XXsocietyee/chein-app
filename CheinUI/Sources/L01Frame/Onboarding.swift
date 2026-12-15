@@ -498,6 +498,7 @@ fileprivate struct L01OnbInk: View {
 // MARK: - 1 · onb-hero
 
 struct OnbHeroPage: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -532,7 +533,9 @@ struct OnbHeroPage: View {
                     session.open(CheinLink.to("onb-location"))
                 }
                 .l01OnbRise(4)
-                L01Text(CheinCopy(zh: "不用注册，30 秒盖下第一枚印", en: "No sign-up. Your first stamp in 30 seconds."))
+                L01Text(loginHost.isPreview
+                    ? CheinCopy(zh: "不用注册，30 秒盖下第一枚印", en: "No sign-up. Your first stamp in 30 seconds.")
+                    : CheinCopy(zh: "探索城市，盖下第一枚印", en: "Explore the city and collect your first stamp."))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
                     .multilineTextAlignment(.center)
