@@ -143,6 +143,7 @@ struct PostDetailView: View {
                 }
                 L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .padding(.trailing, CheinSpace.side)
         }
     }
@@ -171,7 +172,10 @@ struct PostDetailView: View {
                 .allowsHitTesting(false)
                 .ignoresSafeArea(edges: .bottom)
             // v36 hides the floating compose button on detail. The reply bar opens the full editor.
-            replyBar
+            if !typeSize.isAccessibilitySize { replyBar }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if typeSize.isAccessibilitySize { replyBar }
         }
     }
 
@@ -434,20 +438,28 @@ struct PostDetailView: View {
                 .padding(.leading, CheinSpace.side)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            HStack(spacing: CheinRadius.xs) {
-                L06Avatar(id: "me")
-                    .scaleEffect(0.64)
-                    .frame(width: CheinRadius.l, height: CheinRadius.l)
-                TextField(placeholder, text: $draft)
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .submitLabel(.send)
-                    .focused($writing)
-                    .onSubmit(sendReply)
-                    .accessibilityLabel(Text(CheinCopy(zh: "添加回复", en: "Add a reply").text(lang)))
-                barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
-                barIcon("GIF", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
-                barIcon("arrow.down.left.and.arrow.up.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
+            layout {
+                HStack(spacing: CheinRadius.xs) {
+                    L06Avatar(id: "me")
+                        .scaleEffect(0.64)
+                        .frame(width: CheinRadius.l, height: CheinRadius.l)
+                    TextField(placeholder, text: $draft)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .submitLabel(.send)
+                        .focused($writing)
+                        .onSubmit(sendReply)
+                        .accessibilityLabel(Text(CheinCopy(zh: "添加回复", en: "Add a reply").text(lang)))
+                }
+                HStack(spacing: CheinRadius.xs) {
+                    barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
+                    barIcon("GIF", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
+                    barIcon("arrow.down.left.and.arrow.up.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .padding(.leading, CheinRadius.xs)
             .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)

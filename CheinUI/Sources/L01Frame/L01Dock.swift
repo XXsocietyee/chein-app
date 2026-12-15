@@ -39,9 +39,11 @@ struct L01Dock: View {
                                     .font(.chein(.title3))
                             }
                         }
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .frame(height: CheinRadius.card + CheinRadius.xs / 4)
                         Text(tab.title.text(lang))
                             .font(.chein(.caption, weight: .semibold))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
@@ -58,6 +60,9 @@ struct L01Dock: View {
                     .contentShape(.interaction, Rectangle())
                 }
                 .buttonStyle(L01PressStyle(scale: 0.94))
+                #if os(iOS)
+                .accessibilityShowsLargeContentViewer()
+                #endif
                 .accessibilityLabel(Text(tab.title.text(lang)))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
