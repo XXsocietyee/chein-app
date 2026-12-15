@@ -41,7 +41,6 @@ struct L06IMListRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var axis: Axis?
     @State private var pressing = false
-    @State private var consumed = false
     @GestureState private var legacyDown = false
 
     private var reveal: CGFloat { CGFloat(actions.count) * L06IMListMetric.action }
@@ -52,10 +51,12 @@ struct L06IMListRow: View {
             .offset(x: offset)
             .frame(maxWidth: .infinity)
             .background(alignment: .trailing) {
-                strip
-                    .frame(width: max(0, -offset), alignment: .trailing)
-                    .clipped()
-                    .allowsHitTesting(isOpen && axis == nil && offset == -reveal)
+                if offset < 0 {
+                    strip
+                        .frame(width: -offset, alignment: .trailing)
+                        .clipped()
+                        .allowsHitTesting(isOpen && axis == nil && offset == -reveal)
+                }
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
             .overlay {
@@ -131,19 +132,7 @@ struct L06IMListRow: View {
     private var interactiveCard: some View {
         #if os(iOS)
         if #available(iOS 18.0, *) {
-            card
-                .onTapGesture { if !consumed { tap() } }
-                .gesture(L06RowHold(
-                    pressing: { down in
-                        // Closing the strip moves the row before this finger lifts.
-                        if down { consumed = false }
-                        pressing = down
-                    },
-                    activate: {
-                        consumed = true
-                        hold()
-                    }
-                ))
+            card.gesture(L06RowHold(pressing: { pressing = $0 }, tap: tap, hold: hold))
         } else {
             legacyCard
         }
@@ -408,32 +397,96 @@ struct L06IMListRow: View {
 @available(iOS 18.0, *)
 private struct L06RowHold: UIGestureRecognizerRepresentable {
     let pressing: (Bool) -> Void
-    let activate: () -> Void
+    let tap: () -> Void
+    let hold: () -> Void
 
-    final class Recognizer: UILongPressGestureRecognizer {
+    final class Recognizer: UIGestureRecognizer {
+        private static let delay = 0.48
+        private var origin = CGPoint.zero
+        private var began: TimeInterval = 0
+        private var timer: Task<Void, Never>?
         var pressing: (Bool) -> Void = { _ in }
+        enum Action { case tap, hold }
+        private var action: Action?
+
+        func takeAction() -> Action? {
+            defer { action = nil }
+            return action
+        }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            super.touchesBegan(touches, with: event)
-            if state == .possible { pressing(true) }
+            guard numberOfTouches == 1, let touch = touches.first else {
+                cancelPress()
+                return
+            }
+            origin = touch.location(in: nil)
+            began = touch.timestamp
+            action = nil
+            pressing(true)
+            timer = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(Recognizer.delay))
+                guard !Task.isCancelled, let self, self.state == .possible else { return }
+                self.action = .hold
+                self.state = .began
+            }
+        }
+
+        private func distance(_ touch: UITouch) -> CGFloat {
+            let point = touch.location(in: nil)
+            return hypot(point.x - origin.x, point.y - origin.y)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard state == .possible, let touch = touches.first else { return }
+            if distance(touch) > CheinRadius.xs { cancelPress() }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            timer?.cancel()
+            if state == .possible {
+                guard let touch = touches.first, distance(touch) <= CheinRadius.xs else {
+                    state = .failed
+                    return
+                }
+                // A busy main thread can deliver touch-up before the hold timer runs.
+                action = touch.timestamp - began < Self.delay ? .tap : .hold
+                state = .ended
+            } else if state == .began || state == .changed {
+                state = .ended
+            }
+        }
+
+        private func cancelPress() {
+            timer?.cancel()
+            state = state == .possible ? .failed : .cancelled
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            cancelPress()
         }
 
         override func reset() {
+            timer?.cancel()
+            timer = nil
+            action = nil
             super.reset()
             pressing(false)
         }
     }
 
     func makeUIGestureRecognizer(context: Context) -> Recognizer {
-        let gesture = Recognizer()
-        gesture.minimumPressDuration = 0.48
-        gesture.allowableMovement = CheinRadius.xs
-        gesture.pressing = pressing
-        return gesture
+        let recognizer = Recognizer(target: nil, action: nil)
+        recognizer.pressing = pressing
+        return recognizer
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
-        if recognizer.state == .began { activate() }
+        guard recognizer.state == .began || recognizer.state == .ended else { return }
+        switch recognizer.takeAction() {
+        case .tap: tap()
+        case .hold: hold()
+        case nil: break
+        }
     }
 }
 #endif
