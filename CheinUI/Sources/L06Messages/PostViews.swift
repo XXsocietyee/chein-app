@@ -1185,7 +1185,7 @@ struct PostDetailView: View {
 
     private static let longText = CheinCopy(
         zh: "周六跟着「苏州河胶片计划」走了一整天，记录一下。\n\n第一站四行仓库：西墙的弹孔在下午三点的斜光里特别清楚，建议 400 度的胶卷，光圈 f/8，站在河对岸往回拍。\n\n第二站沿河往西走到 M50，老厂房和涂鸦很多，路线里标的那家咖啡馆二楼窗边能看到河。\n\n第三站长寿路桥，日落时分桥下的倒影绝了。\n\n终点天已经黑了，河边的灯一盏盏亮起来。最后打卡拿到了限定印章，下次想试试夜间版本！",
-        en: "Spent Saturday on the Suzhou Creek Film Project.\n\nStop one, Four Banks Warehouse: the bullet marks on the west wall show up in the 3pm light. Try 400 film at f/8 from across the river.\n\nStop two, west along the creek to M50: old factories, graffiti, and a café whose upstairs window looks over the water.\n\nStop three, Changshou Road Bridge: the reflection under the bridge at sunset.\n\nBy the finish it was dark and the lamps along the creek came on. The check-in stamp is a limited one. Next time, the night version."
+        en: "I spent all Saturday walking the Suzhou Creek Film Project route. Here are my notes.\n\nAt Sihang Warehouse, the slanting light at 3 pm brought out the bullet marks on the west wall. Try ISO 400 film at f/8 from across the river.\n\nNext I headed west along the creek to M50, full of old factories and graffiti. You can see the creek from the second-floor window of the café marked on the route.\n\nMy third stop was Changshou Road Bridge. The reflections beneath it at sunset were stunning.\n\nIt was dark by the end. The lights along the creek came on one by one. I checked in and got the limited-edition stamp. Next time I’d love to try the night walk!"
     )
 }
 
