@@ -1488,6 +1488,7 @@ struct FECodeSheet: View {
 }
 
 struct FreeExplorePage: View {
+    @State private var storeTaps = 0
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
 
@@ -1609,13 +1610,30 @@ struct FreeExplorePage: View {
     private var reserveCard: some View {
         PlayCard {
             Txt("预约 第一章 · 红砖街角", style: .title3, weight: .bold)
-            Flow {
+            Flow(spacing: CheinRadius.xs) {
                 ForEach(Array(BenefitUnits.stores.enumerated()), id: \.offset) { index, name in
-                    FidCBusyPill(zh: name, kind: session.reserveStore == index ? .primary : .secondary, compact: true, busy: false, haptic: .selection) {
+                    let selected = session.reserveStore == index
+                    Button {
+                        storeTaps += 1
                         withAnimation(CheinMotion.pop) { session.reserveStore = index }
+                    } label: {
+                        Text(L20Copy.s(name).text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(selected ? CheinColor.primaryText : CheinColor.textPrimary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: 36)
+                            .background(selected ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(FidCPressStyle())
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    // The 44pt target uses half the flow gap on each side vertically.
+                    .padding(.vertical, -CheinRadius.xs / 2)
                 }
             }
+            .cheinHaptic(.selection, trigger: storeTaps)
             VStack(spacing: 0) {
                 CheinRow(L20Copy.both("日期：\(session.reserveDate)", "Date: \(L20Copy.s(session.reserveDate).en)").text(lang)) {
                     session.sheet = .exploreDate

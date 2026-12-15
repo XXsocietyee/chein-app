@@ -332,7 +332,7 @@ struct TopicStoryView: View {
                                 style: .subhead,
                                 weight: .medium
                             )
-                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(L10Press())

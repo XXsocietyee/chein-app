@@ -6,8 +6,9 @@ struct PlayHubPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @Environment(\.dynamicTypeSize) private var typeSize
-    // The prototype limits the rules paragraph to 30ch at 13pt.
+    // Match the prototype’s 30ch line breaks with the native font in each language.
     @ScaledMetric(relativeTo: .footnote) private var ruleWidth: CGFloat = 225
+    @ScaledMetric(relativeTo: .footnote) private var englishRuleWidth: CGFloat = 204
     @State private var cardTaps = 0
     @State private var shown = false
 
@@ -175,7 +176,7 @@ struct PlayHubPage: View {
                     Txt(game.rule, style: .footnote)
                         .lineSpacing(3)
                         .opacity(0.82)
-                        .frame(maxWidth: largeText ? .infinity : ruleWidth, alignment: .leading)
+                        .frame(maxWidth: largeText ? .infinity : (lang == .en ? englishRuleWidth : ruleWidth), alignment: .leading)
                         .shadow(color: CheinColor.ground.opacity(0.6), radius: CheinRadius.xs, y: 1)
                         .padding(.bottom, CheinRadius.s)
                     footer {
