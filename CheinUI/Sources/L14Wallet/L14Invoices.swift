@@ -197,6 +197,8 @@ struct L14InvoiceList: View {
 
 struct L14InvoiceApply: View {
     @ObservedObject var session: L14Session
+    // v36 .state-box p: 28ch, about 9 pt per zero at the default 15 pt size.
+    @ScaledMetric(relativeTo: .subheadline) private var emptyDetailWidth: CGFloat = 28 * 9
 
     var body: some View {
         let state = session.route.state
@@ -294,7 +296,8 @@ struct L14InvoiceApply: View {
             }
 
             if state == "empty" {
-                L14StateBox(system: "tray", title: session.t(L14Copy.noEligible), detail: session.t(L14Copy.noEligibleDetail), framed: true)
+                L14StateBox(system: "tray", title: session.t(L14Copy.noEligible), detail: session.t(L14Copy.noEligibleDetail), framed: true, detailMaxWidth: emptyDetailWidth)
+                    .lineSpacing(3)
                     .padding(.horizontal, -CheinRadius.xs)
                     .padding(.top, -6)
             } else {

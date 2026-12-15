@@ -194,6 +194,7 @@ struct L14StateBox: View {
     var framed = false
     /// Error retry keeps its label and shows the prototype busy spinner.
     var busy = false
+    var detailMaxWidth: CGFloat?
 
     var body: some View {
         let stack = VStack(spacing: framed ? CheinRadius.s - 2 : CheinSpace.side) {
@@ -219,6 +220,7 @@ struct L14StateBox: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: detailMaxWidth)
             }
             if let primaryTitle, let primaryAction {
                 if busy {
