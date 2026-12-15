@@ -1230,6 +1230,7 @@ struct L13TicketDetailView: View {
                     Image(systemName: "ellipsis")
                         .font(.chein(.body, weight: .semibold))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
                 .foregroundStyle(CheinColor.textPrimary)

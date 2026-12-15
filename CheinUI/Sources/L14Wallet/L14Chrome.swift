@@ -294,6 +294,7 @@ struct L14Banner: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L14Press())
                 .disabled(busy)
