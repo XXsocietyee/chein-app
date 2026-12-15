@@ -168,10 +168,15 @@ struct L05RankBoard: View {
 }
 
 private extension DynamicTypeSize {
-    func reportColumns(alignment: VerticalAlignment = .center, spacing: CGFloat? = 0) -> AnyLayout {
-        isAccessibilitySize
+    func reportColumns<Content: View>(
+        alignment: VerticalAlignment = .center,
+        spacing: CGFloat? = 0,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        let layout = isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: CheinSpace.cardGap))
             : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        return layout { content() }
     }
 }
 
