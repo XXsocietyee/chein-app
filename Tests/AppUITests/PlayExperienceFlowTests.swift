@@ -70,7 +70,13 @@ final class PlayExperienceFlowTests: XCTestCase {
         let store = app.buttons["playFree.store.701"]; reveal(store, app: app); store.tap()
         XCTAssertTrue(app.navigationBars["到店体验"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        let refresh = app.buttons["playFree.refresh"]; reveal(refresh, app: app); refresh.tap()
+        // The content reveal helper deliberately excludes navigation bars.
+        let refresh = app.navigationBars.buttons["playFree.refresh"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true AND enabled == true"), object: refresh)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else {
+            return XCTFail("Refresh button did not become available. " + app.debugDescription)
+        }
+        refresh.tap()
         XCTAssertTrue(store.waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["playx.run.resume"].exists)
         attachFixtureScreenshot(self, app: app, name: "Chinese free exploration after refresh")
     }

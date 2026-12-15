@@ -104,7 +104,13 @@ final class ModuleFlowTests: XCTestCase {
         launch(["--uitesting-module","profile"])
         XCTAssertTrue(app.staticTexts["module.fixture.notice"].waitForExistence(timeout:10))
         tap(app.buttons["profile.open.orders"])
-        tap(app.buttons["profile.order.901"])
+        let order = app.buttons["profile.order.901"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: order)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else {
+            return XCTFail("Order card did not become hittable. " + app.debugDescription)
+        }
+        // The middle of this fixture card opens Maps. Tap the title above the address.
+        order.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.23)).tap()
         XCTAssertTrue(app.navigationBars["Order details"].waitForExistence(timeout:5))
         let reference=app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "FIXTURE-901")).firstMatch
         XCTAssertTrue(reference.waitForExistence(timeout:5),app.debugDescription)
