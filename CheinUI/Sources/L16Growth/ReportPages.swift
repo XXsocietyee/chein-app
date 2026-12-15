@@ -1177,6 +1177,31 @@ fileprivate struct L16RepShotUndo: Equatable {
 
 // MARK: - report (report-sheet flow)
 
+struct L16MissingReportTarget: View {
+    let canViewHistory: Bool
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+
+    var body: some View {
+        L16Page(title: CheinCopy(zh: "举报", en: "Report")) {
+            L16RepResult(
+                kind: .bad,
+                title: CheinCopy(zh: "无法确认举报对象", en: "Report target unavailable"),
+                detail: CheinCopy(zh: "举报未提交。请从要举报的内容或用户主页重新进入。",
+                                  en: "No report was submitted. Open the content or profile you want to report and try again.")
+            ) {
+                L16RepPill(CheinCopy(zh: "返回", en: "Back").text(lang), haptic: .selection) { bus.pop() }
+                if canViewHistory {
+                    L16RepPill(CheinCopy(zh: "查看我的举报", en: "View my reports").text(lang), kind: .secondary, haptic: .selection) {
+                        bus.push(CheinLink.to("report-list"), lang: lang)
+                    }
+                }
+            }
+        }
+        .l16EdgeBack()
+    }
+}
+
 struct ReportPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

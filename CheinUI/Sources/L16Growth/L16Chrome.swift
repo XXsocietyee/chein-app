@@ -68,6 +68,17 @@ struct L16Dest: Identifiable {
     var param: String?
 }
 
+enum L16ReportRoute: Equatable {
+    case preview, missingTarget, history
+
+    init(_ dest: L16Dest, hosted: Bool) {
+        // A prototype label or case number cannot identify a real report target.
+        if !hosted { self = .preview }
+        else if dest.pageID == "report-list" || dest.pageID == "report-detail" { self = .history }
+        else { self = .missingTarget }
+    }
+}
+
 struct L16DialogSpec: Identifiable {
     let id = UUID()
     let title: CheinCopy
@@ -1348,6 +1359,7 @@ struct L16Toast: View {
 }
 
 public struct L16Screen: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
@@ -1481,12 +1493,8 @@ public struct L16Screen: View {
             VideoBountyPage(state: dest.state)
         case "collection-book":
             CollectionBookPage(state: dest.state, deck: dest.param)
-        case "report":
-            ReportPage(state: dest.state, target: dest.param)
-        case "report-list":
-            ReportListPage(state: dest.state)
-        case "report-detail":
-            ReportDetailPage(state: dest.state, reportID: dest.param)
+        case "report", "report-list", "report-detail":
+            reportPage(dest)
         case "complaint":
             ComplaintPage(state: dest.state)
         case "appeal":
@@ -1500,6 +1508,30 @@ public struct L16Screen: View {
                     title: CheinCopy(zh: "页面未完成", en: "This page is not ready"),
                     detail: CheinCopy(zh: dest.pageID, en: dest.pageID)
                 )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func reportPage(_ dest: L16Dest) -> some View {
+        let history = CheinSessionPage.path(for: "report-list")
+        switch L16ReportRoute(dest, hosted: sessionPage != nil) {
+        case .missingTarget:
+            L16MissingReportTarget(canViewHistory: history != nil)
+        case .history:
+            if let sessionPage, let history {
+                sessionPage(history)
+                    .environment(\.cheinLocalBack, { bus.pop() })
+            } else {
+                L16Page(title: CheinCopy(zh: "我的举报", en: "My reports")) {
+                    L16Status(title: CheinCopy(zh: "举报记录暂不可用", en: "Report history is unavailable"))
+                }
+            }
+        case .preview:
+            switch dest.pageID {
+            case "report-list": ReportListPage(state: dest.state)
+            case "report-detail": ReportDetailPage(state: dest.state, reportID: dest.param)
+            default: ReportPage(state: dest.state, target: dest.param)
             }
         }
     }

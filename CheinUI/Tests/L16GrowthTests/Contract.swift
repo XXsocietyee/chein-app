@@ -31,3 +31,21 @@ enum L16GrowthContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func reportLabelsAndPreviewStatesNeverAuthorizeSubmission() {
+    for state in ["form", "submitting", "success", "unknown"] {
+        for param in [nil, "帖文", "123", "r9"] as [String?] {
+            let dest = L16Dest(pageID: "report", state: state, param: param)
+            #expect(L16ReportRoute(dest, hosted: true) == .missingTarget)
+            #expect(L16ReportRoute(dest, hosted: false) == .preview)
+        }
+    }
+}
+
+@Test func reportHistoryReselectsTheViewersOwnRecord() {
+    for page in ["report-list", "report-detail"] {
+        let dest = L16Dest(pageID: page, state: "appealing", param: "r9")
+        #expect(L16ReportRoute(dest, hosted: true) == .history)
+        #expect(L16ReportRoute(dest, hosted: false) == .preview)
+    }
+}
