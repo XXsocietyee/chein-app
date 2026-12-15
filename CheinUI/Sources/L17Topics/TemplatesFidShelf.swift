@@ -12,6 +12,7 @@ struct L17TemplateShelf: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var reading = L17Reading.shared
     @State private var feat: Int? = 0
     @State private var tick = 0
@@ -134,7 +135,7 @@ struct L17TemplateShelf: View {
         .cheinHaptic(.selection, trigger: tick)
         .cheinHaptic(.success, trigger: refreshTick)
         .l17Chrome($session)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 
     private func publishOption(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -295,6 +296,7 @@ struct L17TemplateShelf: View {
             .scrollPosition(id: $feat)
             .padding(.top, L17Metric.stack + 1)
             dots
+                .padding(.bottom, -8)
             tagRow(L17ShelfCatalog.topicRow, selected: session.topicFilter) { pickTopic($0) }
             Group {
                 if session.topicFilter == "all" {
@@ -346,7 +348,7 @@ struct L17TemplateShelf: View {
                 .padding(.horizontal, L17Metric.inset - 1)
                 .padding(.bottom, L17Metric.stack + 1)
             }
-            .frame(width: L17Metric.hero + L17Metric.cover, height: L17Metric.hero - CheinSpace.cta)
+            .frame(width: 333, height: 197)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(L17PressStyle())
@@ -372,7 +374,7 @@ struct L17TemplateShelf: View {
             }
             .contentMargins(.horizontal, L17Metric.inset, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
-            .padding(.top, L17Metric.stack + 1)
+            .padding(.top, 3)
             shelfBlock(L17Copy("两小时内玩完", "Finish within two hours"), key: "t2h", items: L17Data.themes.filter { $0.minutes <= 120 }, proxy: proxy)
             shelfBlock(L17Copy("科幻异常", "Strange science"), key: "scifi", items: themes(for: "scifi"), proxy: proxy)
             shelfBlock(L17Copy("城市记忆", "City memory"), key: "nostalgia", items: themes(for: "nostalgia"), proxy: proxy)
@@ -381,22 +383,29 @@ struct L17TemplateShelf: View {
     }
 
     private func themeRow(_ theme: L17Theme, last: Bool) -> some View {
-        Button(action: { openTheme(theme) }) {
+        let large = max(typeSize, reading.size).isAccessibilitySize
+        let metadata = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 6))
+        return Button(action: { openTheme(theme) }) {
             HStack(spacing: L17Metric.stack + 1) {
                 L17Mark(symbol: theme.symbol, picture: theme.cover)
-                    .frame(width: L17Metric.cover + CheinSpace.titleToContent, height: CheinSpace.rowHeight + L17Metric.tight)
+                    .frame(width: 111, height: 69)
+                    .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: 2) {
                     L17Text(theme.title, style: .subhead, weight: .semibold)
-                        .lineLimit(1)
-                    L17Text(theme.subtitle, style: .footnote, color: CheinColor.textTertiary)
-                        .lineLimit(1)
-                    HStack(spacing: L17Metric.tight - 2) {
+                        .lineLimit(large ? nil : 1)
+                    L17Text(theme.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                        .lineLimit(large ? nil : 1)
+                    metadata {
                         L17Text(theme.kind, style: .caption, color: kindTint(theme))
+                            .lineLimit(large ? nil : 1)
+                            .layoutPriority(1)
                             .padding(.horizontal, L17Metric.tight - 2)
                             .padding(.vertical, 1)
                             .background(kindTint(theme).opacity(0.18), in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
-                        L17Text(topicMeta(theme), style: .caption, color: CheinColor.textTertiary)
-                            .lineLimit(1)
+                        L17Text(topicMeta(theme), style: .caption, color: CheinColor.textSecondary)
+                            .lineLimit(large ? nil : 1)
                     }
                     .padding(.top, 2)
                 }
@@ -692,7 +701,7 @@ struct L17TemplateShelf: View {
         .buttonStyle(L17PressStyle())
         .accessibilityAddTraits(.isHeader)
         .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.block - 4)
+        .padding(.top, 14)
     }
 
     private func filterHeader(_ tag: L17ShelfTag, count: CheinCopy, game: Bool) -> some View {
@@ -719,7 +728,7 @@ struct L17TemplateShelf: View {
                     shelfChip(L17Copy("全部", "All"), symbol: nil, on: selected == "all") { pick("all") }
                         .id("all")
                     ForEach(tags) { tag in
-                        shelfChip(tag.title, symbol: tag.symbol, on: selected == tag.key) { pick(tag.key) }
+                        shelfChip(tag.title, symbol: tag.symbol, picture: L17Pic.tag(tag.key, game: session.shelfTab != 0), on: selected == tag.key) { pick(tag.key) }
                             .id(tag.key)
                     }
                     shelfChip(L17Copy("全部分类", "All categories"), symbol: "square.grid.2x2", on: false, muted: true) {
@@ -733,15 +742,20 @@ struct L17TemplateShelf: View {
                 withAnimation(reduceMotion ? nil : CheinMotion.push) { chips.scrollTo(key, anchor: .center) }
             }
         }
-        .padding(.top, L17Metric.stack + 2)
-        .padding(.bottom, L17Metric.tight / 2)
+        .padding(.top, 8)
         .id("l17tpl-chips")
     }
 
-    private func shelfChip(_ title: CheinCopy, symbol: String?, on: Bool, muted: Bool = false, action: @escaping () -> Void) -> some View {
+    private func shelfChip(_ title: CheinCopy, symbol: String?, picture: String? = nil, on: Bool, muted: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: L17Metric.tight - 2) {
-                if let symbol {
+                if let picture, let symbol {
+                    L17PicIcon(symbol: symbol, picture: picture, style: .caption)
+                        .frame(width: 28, height: 28)
+                        .padding(.leading, -8)
+                        .padding(.trailing, 4)
+                        .accessibilityHidden(true)
+                } else if let symbol {
                     L17Icon(name: symbol, style: .caption, color: on ? CheinColor.primaryText : (muted ? CheinColor.textSecondary : CheinColor.textPrimary))
                 }
                 L17Text(title, style: .footnote, weight: on ? .semibold : .medium, color: on ? CheinColor.primaryText : (muted ? CheinColor.textSecondary : CheinColor.textPrimary))
@@ -792,7 +806,7 @@ struct L17TemplateShelf: View {
     }
 
     private func kindTint(_ theme: L17Theme) -> Color {
-        theme.productType == 1 ? CheinColor.accent : CheinColor.success
+        theme.productType == 1 ? shelfColor(0xCBB8FF) : shelfColor(0x8BE6C4)
     }
 
     private func themes(for key: String) -> [L17Theme] {

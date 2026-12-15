@@ -1035,7 +1035,7 @@ struct L17TopicTemplateDetail: View {
     }
 
     private var content: some View {
-        L17TplHeroScroll(symbol: theme.symbol, picture: theme.cover, title: theme.title, trailing: {
+        L17TplHeroScroll(symbol: theme.symbol, picture: theme.cover, title: theme.title, gameplay: true, trailing: {
             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                 session.present(.menu(L17Menu(id: "td-more", title: nil, items: [
                     L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template")),
@@ -1047,7 +1047,7 @@ struct L17TopicTemplateDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 head
                     .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, L17Metric.inset)
+                    .padding(.top, 10)
                     .padding(.bottom, L17Metric.block - 4)
                 HStack(spacing: L17Metric.stack) {
                     L17TplBusyButton(title: L17Copy("用这个模板", "Use this template")) {
@@ -1061,7 +1061,7 @@ struct L17TopicTemplateDetail: View {
                 }
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.bottom, L17Metric.block)
-                L17Tabs(titles: [L17Copy("详情", "Details"), L17Copy("能力", "Capabilities")], selection: $tab)
+                tabs
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.bottom, L17Metric.stack)
                 Group {
@@ -1075,6 +1075,28 @@ struct L17TopicTemplateDetail: View {
         }
     }
 
+    private var tabs: some View {
+        let titles = [L17Copy("详情", "Details"), L17Copy("能力", "Skills")]
+        return HStack(spacing: 22) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button { tab = index } label: {
+                    L17Text(titles[index], style: .subhead, weight: .semibold,
+                            color: tab == index ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .frame(minHeight: CheinHit.minimum)
+                        .overlay(alignment: .bottom) {
+                            if tab == index { Capsule().fill(CheinColor.textPrimary).frame(height: 2) }
+                        }
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .accessibilityAddTraits(tab == index ? .isSelected : [])
+            }
+        }
+        .cheinHaptic(.selection, trigger: tab)
+    }
+
     private var head: some View {
         HStack(alignment: .center, spacing: L17Metric.inset) {
             Button(action: {
@@ -1082,7 +1104,7 @@ struct L17TopicTemplateDetail: View {
                 session.present(.viewer(L17TplCaption.pack(theme.title)))
             }) {
                 L17Mark(symbol: theme.symbol, picture: theme.cover)
-                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                    .frame(width: 123, height: 123)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinSpace.sectionTop / 2, y: L17Metric.stack - 2)
             }
@@ -1090,6 +1112,7 @@ struct L17TopicTemplateDetail: View {
             .accessibilityLabel(Text(L17Copy("查看封面 \(theme.title.zh) 的封面", "View cover. Cover of \(theme.title.en)").text(lang)))
             VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
                 L17Text(theme.title, style: .title3, weight: .bold)
+                    .lineSpacing(2)
                     .lineLimit(2)
                 Button(action: { session.go("template-shelf") }) {
                     L17Text(theme.author, style: .subhead, color: CheinColor.textSecondary)
@@ -1119,7 +1142,8 @@ struct L17TopicTemplateDetail: View {
         VStack(alignment: .leading, spacing: L17Metric.block) {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
                 section("book.closed", L17Copy("剧情", "Story"))
-                L17Text(opening, style: .subhead, color: CheinColor.textSecondary)
+                L17Text(opening, style: .subhead, color: CheinColor.textPrimary.opacity(0.8))
+                    .lineSpacing(6)
                     .lineLimit(open ? nil : 4)
                 Button(action: {
                     withAnimation(reduceMotion ? nil : CheinMotion.push) { open.toggle() }
@@ -1139,7 +1163,7 @@ struct L17TopicTemplateDetail: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 L17Text(chapter.title, style: .subhead, weight: .bold)
                                     .lineLimit(1)
-                                L17Text(chapter.story, style: .caption, color: CheinColor.textTertiary)
+                                L17Text(chapter.story, style: .caption, color: CheinColor.textSecondary)
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 0)

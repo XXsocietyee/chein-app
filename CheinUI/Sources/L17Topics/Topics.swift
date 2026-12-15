@@ -154,6 +154,7 @@ struct L17TopicDetail: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var welcomeSize: CGFloat = 40
     @ObservedObject private var reading = L17Reading.shared
     @ObservedObject private var prep = L17PrepStore.shared
     @State private var tab = 0
@@ -281,9 +282,11 @@ struct L17TopicDetail: View {
         let titled = state == "route" || solid
         return HStack(spacing: 0) {
             L17BackButton()
+                .background(.ultraThinMaterial, in: Circle())
             Spacer(minLength: L17Metric.tight)
             if menu {
                 L17IconButton(name: "ellipsis", label: L17Copy("更多", "More"), action: openMore)
+                    .background(.ultraThinMaterial, in: Circle())
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -516,9 +519,16 @@ struct L17TopicDetail: View {
             .allowsHitTesting(false)
             VStack(spacing: 0) {
                 if state == "offline" {
-                    L17Banner(symbol: "wifi.slash", text: L17Copy("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), tone: CheinColor.destructive)
-                        .padding(.horizontal, L17Metric.inset)
-                        .padding(.top, inset + CheinHit.minimum + L17Metric.tight)
+                    HStack(spacing: L17Metric.tight) {
+                        L17Icon(name: "wifi.slash", style: .footnote, color: CheinColor.destructive)
+                        L17Text(L17Copy("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), style: .footnote)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, L17Metric.stack)
+                    .padding(.vertical, L17Metric.tight)
+                    .background(CheinColor.ground.opacity(0.72), in: CheinRadius.continuous(CheinRadius.s))
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.top, inset + CheinHit.minimum + 4)
                 }
                 VStack(spacing: 4) {
                     Text(L17Copy("\(topic.city.zh) · \(topic.type.zh) · \(L17Data.chapters.count) 章", "\(topic.city.en) · \(topic.type.en) · \(L17Data.chapters.count) chapters").text(lang))
@@ -547,8 +557,12 @@ struct L17TopicDetail: View {
                     .frame(minHeight: CheinSpace.titleToContent)
                     .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
                     .overlay(Capsule().stroke(CheinColor.textPrimary.opacity(0.35), lineWidth: 1))
-                L17Text(topic.title, style: .largeTitle, weight: .bold)
-                L17Text(topic.subtitle, style: .subhead, color: CheinColor.textSecondary)
+                Text(topic.title.text(lang))
+                    .font(.system(size: welcomeSize, weight: .bold))
+                    .tracking(-1)
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                L17Text(topic.subtitle, style: .subhead, color: CheinColor.textPrimary.opacity(0.78))
                 Button(action: {
                     withAnimation(reduceMotion ? nil : CheinMotion.push) { proxy.scrollTo("s2", anchor: .top) }
                 }) {

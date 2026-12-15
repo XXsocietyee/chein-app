@@ -99,7 +99,7 @@ struct TopicEditorScreen: View {
                 CheinColor.ground.ignoresSafeArea()
             }
             VStack(spacing: 0) {
-                nav.padding(.top, mode == .publish ? -6 : 0)
+                nav.padding(.top, -6)
                 Group {
                     if live == "loading" {
                         ScrollView { L18TopicEdSkeleton() }
@@ -811,7 +811,6 @@ struct TopicEditorScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     statusBanner
-                        .padding(.bottom, mode == .publish ? 0 : CheinRadius.s)
                     L18Label(copy: c("票务设置", "Ticketing settings"), style: .largeTitle, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                     sectionHead(c("档期", "Schedule"), missing: dateGaps, target: "fabu-dates")
@@ -1090,8 +1089,7 @@ struct TopicEditorScreen: View {
                 L18TopicEdPill(title: c("修改后重新提交", "Resubmit after editing"), kind: .primary, grow: true) { attemptPublish() }
             } else if live == "step3" || live == "failed" {
                 barTab("chevron.left", label: c("回到创作", "Back to creating"), on: false) { go("normal") }
-                if mode == .edit { Spacer(minLength: CheinRadius.xs) }
-                L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary, grow: mode == .publish) { openSheet(.preview) }
+                L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary, grow: true) { openSheet(.preview) }
                     .accessibilityLabel(c("预览主题，填完后可发布", "Preview theme. You can publish once it's filled in").text(lang))
             } else {
                 HStack(spacing: 2) {
@@ -1116,7 +1114,6 @@ struct TopicEditorScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .padding(.bottom, mode == .publish ? 0 : CheinRadius.xs)
         .background(
             LinearGradient(
                 stops: [
@@ -4226,8 +4223,7 @@ struct TopicEditorScreen: View {
         }
         .frame(minHeight: CheinHit.minimum)
         // The missing-fields action already contributes a 44 pt hit area.
-        .padding(.top, mode == .publish ? 6 : CheinSpace.side)
-        .padding(.bottom, mode == .publish ? 0 : 2)
+        .padding(.top, 6)
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.pop, value: missing)
     }
