@@ -272,7 +272,8 @@ struct L06ChatView: View {
                         .onDisappear { atBottom = false }
                 }
                 .padding(.top, CheinRadius.xs)
-                .padding(.bottom, kind == .room ? CheinSpace.titleToContent : CheinRadius.s)
+                // v36 .channel-msgs uses 14 + 12 pt. The scroll anchor already occupies 1 pt.
+                .padding(.bottom, kind == .room ? CheinSpace.titleToContent : 25)
             }
             .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
@@ -460,7 +461,7 @@ struct L06ChatView: View {
         if let time = bubble.time {
             L06Label(time, style: .caption, color: L06ChatInk.muted, alignment: .center)
                 .frame(maxWidth: .infinity)
-                .padding(.top, CheinRadius.s)
+                .padding(.top, CheinSpace.side)
         }
     }
 
