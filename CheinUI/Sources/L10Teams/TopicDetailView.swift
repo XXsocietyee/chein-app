@@ -7,6 +7,7 @@ struct TopicDetailView: View {
     @Environment(\.l10Router) private var router
     @EnvironmentObject private var session: L10Session
 
+    @ScaledMetric(relativeTo: .title2) private var headingSize: CGFloat = 24
     @State private var phase: String
     @State private var coopOpen = true
     @State private var pinned = false
@@ -145,7 +146,7 @@ struct TopicDetailView: View {
 
     /// Sticky bottom bar (prototype `.cta`: position sticky, fades from clear into the ground).
     private var ctaBar: some View {
-        VStack(spacing: CheinRadius.xs) {
+        VStack(spacing: 0) {
             Button { present(.rules) } label: {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "info.circle")
@@ -155,6 +156,7 @@ struct TopicDetailView: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
             }
             .buttonStyle(L10Press())
             .accessibilityLabel(Text(CheinCopy(zh: "查看退出与暂停规则", en: "View leave and pause rules").text(lang)))
@@ -163,7 +165,6 @@ struct TopicDetailView: View {
                 .animation(CheinMotion.glass, value: phase)
         }
         .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinRadius.xs)
         .frame(maxWidth: .infinity)
         .background {
             LinearGradient(
@@ -217,13 +218,17 @@ struct TopicDetailView: View {
                         L10Text(copy: spec.label, style: .caption, weight: .semibold)
                     }
                     .padding(.horizontal, CheinRadius.s)
-                    .padding(.vertical, CheinRadius.xs)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(CheinSpace.side)
+                    .padding(.vertical, 5)
+                    .background(Color.black.opacity(0.6), in: Capsule())
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, 14)
                     .accessibilityLabel(Text(eventStatus(spec.label).text(lang)))
                 }
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L10Text(copy: L10Word.topicName, style: .title2, weight: .bold)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10Word.topicName.text(lang))
+                    .font(.system(size: headingSize, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                 FlowRow(spacing: CheinRadius.s) {
                     Label { L10Text(copy: CheinCopy(zh: "8月2日 — 8月16日", en: "Aug 2 — Aug 16"), style: .footnote, color: CheinColor.textSecondary) } icon: {
                         Image(systemName: "calendar")
@@ -238,9 +243,10 @@ struct TopicDetailView: View {
                     metaChip(CheinCopy(zh: "经典定向", en: "Classic orienteering"))
                     metaChip(CheinCopy(zh: "本场 24 人", en: "This session: 24 people"))
                 }
+                .padding(.top, 4)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.l)
+            .padding(.top, CheinSpace.sectionTop)
         }
     }
 
@@ -324,13 +330,13 @@ struct TopicDetailView: View {
     }
 
     private var themeCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             L10SectionTitle(title: CheinCopy(zh: "主题", en: "Themes"))
             Button { router.to(CheinLink.to("club-topic-story")) } label: {
-                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                VStack(alignment: .leading, spacing: 0) {
                     CheinPicture("fe-night.jpg")
                         .frame(maxWidth: .infinity)
-                        .frame(height: L10Layout.poster)
+                        .frame(height: 120)
                     VStack(alignment: .leading, spacing: CheinRadius.s) {
                         L10Text(copy: L10Word.topicName, style: .body, weight: .semibold)
                         L10Text(
@@ -350,7 +356,8 @@ struct TopicDetailView: View {
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
                     }
-                    .padding(CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, 14)
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
@@ -544,6 +551,7 @@ struct TopicDetailView: View {
             SpinButton(title: spec.primary.text(lang), spinning: true) {}
         } else if spec.disabled {
             CheinButton(spec.primary.text(lang), enabled: false) {}
+                .opacity(0.38)
         } else {
             CheinButton(spec.primary.text(lang)) { primaryTap() }
         }
@@ -1261,7 +1269,7 @@ struct TopicDetailView: View {
             VStack(spacing: CheinRadius.xs) {
                 Image(systemName: system)
                     .font(.chein(.body, weight: .semibold))
-                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                    .frame(width: 56, height: 56)
                     .background(.ultraThinMaterial, in: Circle())
                 L10Text(copy: title, style: .footnote, alignment: .center)
             }
@@ -1274,7 +1282,7 @@ struct TopicDetailView: View {
     private func metaChip(_ copy: CheinCopy) -> some View {
         L10Text(copy: copy, style: .caption)
             .padding(.horizontal, CheinRadius.s)
-            .padding(.vertical, CheinRadius.xs)
+            .frame(minHeight: 28)
             .overlay(Capsule().strokeBorder(CheinColor.textTertiary))
     }
 

@@ -186,14 +186,14 @@ extension L06ChatView {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: 64, height: 64)
                 .background(CheinColor.surface, in: Circle())
-                .padding(.bottom, CheinRadius.xs)
+                .padding(.bottom, 6)
             L06Label(CheinCopy(zh: "欢迎来到 #\(channel.zh)！", en: "Welcome to #\(channel.en)!"), style: .title3, weight: .bold)
             L06Label(CheinCopy(zh: "这是「\(model.roomName.zh)」#\(channel.zh) 频道的开始。\(suffix.zh)", en: "This is the start of #\(channel.en) in “\(model.roomName.en)”.\(suffix.en)"), style: .footnote, color: CheinColor.textTertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + 2)
-        .padding(.bottom, CheinRadius.s)
+        .padding(.bottom, 10)
     }
 
     // MARK: - Rows
@@ -214,6 +214,8 @@ extension L06ChatView {
                 dcMessage(bubble, index: index)
             }
         }
+        // Adjacent .channel-row margins collapse. A divider supplies its own margins.
+        .padding(.top, bubble.time == nil ? CheinRadius.s : 0)
     }
 
     func dcDivider(_ time: CheinCopy) -> some View {
@@ -225,7 +227,7 @@ extension L06ChatView {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs / 2)
+        .padding(.bottom, CheinRadius.s)
     }
 
     func dcSys(icon: String, text: CheinCopy, editable: L06Bubble?) -> some View {

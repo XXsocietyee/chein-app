@@ -266,15 +266,17 @@ struct L06ChatView: View {
                             .transition(insertion(bubble))
                     }
                     streamFoot
-                    // Include the direct chat's trailing space in scrollTo rather than outside its anchor.
+                    // Keep trailing space inside scrollTo: channel row margin + message list inset.
+                    if kind == .room {
+                        Color.clear.frame(height: CheinSpace.titleToContent - 1)
+                    }
                     Color.clear
                         .frame(height: kind == .room ? 1 : 14)
                         .id(L06ChatView.bottomID)
                         .onAppear { atBottom = true }
                         .onDisappear { atBottom = false }
                 }
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, kind == .room ? CheinSpace.titleToContent : 0)
+                .padding(.top, kind == .room ? 0 : CheinRadius.xs)
             }
             .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
