@@ -737,15 +737,18 @@ struct L01ShellBody: View {
         .allowsHitTesting(draggable)
     }
 
+    private func sheetOffset(_ raw: CGFloat) -> CGFloat {
+        raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+    }
+
     private func sheetDrag(limit: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinSpace.side)
+        DragGesture(minimumDistance: CheinSpace.side, coordinateSpace: .global)
             .onChanged { value in
-                let raw = value.translation.height
-                dragY = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+                dragY = sheetOffset(value.translation.height)
             }
             .onEnded { value in
                 guard !session.sheetDismissing else { return }
-                let action = L01SheetRelease.action(dragY, velocity: value.velocity.height, height: limit)
+                let action = L01SheetRelease.action(sheetOffset(value.translation.height), velocity: value.velocity.height, height: limit)
                 if action == .dismiss {
                     session.dismissSheet()
                 } else {
