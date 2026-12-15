@@ -78,3 +78,18 @@ enum L01FrameContract {
         #expect(session.params["post-compose"] == params)
     }
 }
+
+@MainActor @Test func loginOnlyResumesAfterVerifiedSuccessWhilePresented() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.stack = ["ticket-wallet", "login"]
+    session.finishLogin(authenticated: false)
+    #expect(session.stack == ["ticket-wallet", "login"])
+    session.finishLogin(authenticated: true)
+    #expect(session.stack == ["ticket-wallet"])
+    session.finishLogin(authenticated: true)
+    #expect(session.stack == ["ticket-wallet"])
+    session.stack = ["login"]
+    session.finishLogin(authenticated: true)
+    #expect(session.stack.isEmpty && session.rootID == "me")
+}

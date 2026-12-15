@@ -134,26 +134,40 @@ public enum CheinApp {
     }
 }
 
+public typealias CheinLoginForm = L01SignInForm
+
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {
     private let page: String
     private let state: String
     private let lang: CheinLang
+    private let login: L01LoginPresentation
 
-    public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh) {
+    public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh, login: @escaping @MainActor () -> AnyView) {
+        self.login = .host(login)
         self.page = page
         self.state = state
         self.lang = lang
         CheinApp.install(lang: lang)
     }
 
+    /// Only for the offline review host and previews.
+    public init(previewPage: String, state: String = "normal", lang: CheinLang = .zh) {
+        self.page = previewPage
+        self.state = state
+        self.lang = lang
+        self.login = .preview
+        CheinApp.install(lang: lang)
+    }
+
     public var body: some View {
         L01FrameShell(page: page, state: state)
+            .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
             .preferredColorScheme(.dark)
     }
 }
 
 #Preview("App") {
-    CheinAppRoot()
+    CheinAppRoot(previewPage: "home")
 }

@@ -234,19 +234,6 @@ final class L01Session: ObservableObject {
         return false
     }
 
-    var loginDigits: String { loginPhone.filter(\.isNumber) }
-    var codeDigits: String { loginCode.filter(\.isNumber) }
-
-    var loginReady: Bool {
-        state(for: "login") != "submitting" && loginDigits.count >= 11 && codeDigits.count == 6
-    }
-
-    var loginMissing: CheinCopy {
-        if state(for: "login") == "submitting" { return CheinCopy(zh: "正在登录", en: "Signing in") }
-        if loginDigits.count < 11 { return CheinCopy(zh: "还差手机号", en: "Need a phone number") }
-        return CheinCopy(zh: "还差验证码", en: "Need the verification code")
-    }
-
     var district: L01Fixtures.District { L01Fixtures.districts[districtIndex] }
 
     func boot(page: String, state: String) {
@@ -529,18 +516,21 @@ final class L01Session: ObservableObject {
         }
     }
 
-    func finishLogin() {
-        guard loginReady else { return }
-        toast(CheinCopy(zh: "已登录", en: "Signed in"))
-        open("me")
-    }
-
-    func sendCode() {
-        if loginDigits.count < 11 {
-            toast(CheinCopy(zh: "还差手机号", en: "Need a phone number"))
+    func finishLogin(authenticated: Bool) {
+        guard authenticated, currentID == "login" else { return }
+        setState("me", "normal")
+        if stack.count >= 2, stack.last == "login" {
+            let pending = stack[stack.count - 2]
+            back()
+            let title = L01Copy.title(pending)
+            if title.zh == pending {
+                toast(CheinCopy(zh: "已登录，继续刚才的操作", en: "Signed in, continuing your last action"))
+            } else {
+                toast(CheinCopy(zh: "已登录，继续「\(title.zh)」", en: "Signed in, continuing “\(title.en)”"))
+            }
             return
         }
-        toast(CheinCopy(zh: "验证码已发送", en: "Verification code sent"))
+        open("me")
     }
 
     func deleteChannel(_ id: String) {

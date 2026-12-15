@@ -26,6 +26,23 @@ public enum L01Frame {
     public static let rootIDs: Set<String> = ["home", "roam", "clubs", "post-feed", "template", "me", "channel"]
 }
 
+public enum L01LoginPresentation {
+    case unavailable
+    case preview
+    case host(@MainActor () -> AnyView)
+}
+
+private struct LoginHostKey: EnvironmentKey {
+    static let defaultValue = L01LoginPresentation.unavailable
+}
+
+public extension EnvironmentValues {
+    var cheinLoginHost: L01LoginPresentation {
+        get { self[LoginHostKey.self] }
+        set { self[LoginHostKey.self] = newValue }
+    }
+}
+
 public struct L01FrameShell: View {
     @StateObject private var session: L01Session
     private let bootPage: String
@@ -60,6 +77,7 @@ public struct L01FrameShell: View {
 }
 
 struct L01Screen: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     let id: String
     let state: String
 
@@ -72,7 +90,12 @@ struct L01Screen: View {
         case "template": TemplateRoot(state: state)
         case "me": MeRoot(state: state)
         case "channel": ChannelRoot(state: state)
-        case "login": LoginRoot(state: state)
+        case "login":
+            switch loginHost {
+            case .host(let host): host()
+            case .preview: L01SignInForm(previewState: state)
+            case .unavailable: L01UnavailableLogin()
+            }
         case "onb-hero": OnbHeroPage()
         case "onb-location": OnbLocationPage(state: state)
         case "onb-stamp": OnbStampPage(state: state)
