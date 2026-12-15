@@ -2,6 +2,38 @@ import CheinAssets
 import CheinDesign
 import SwiftUI
 
+// .op-wrap and .op-bar, including the 16 pt spacer already supplied by PlayScreen.
+extension PlayMeasure {
+    static let visitTop: CGFloat = 100 - CheinSpace.cardGap
+    static let visitSmallGap: CGFloat = 8
+    static let visitInset: CGFloat = 12
+    static let visitGap: CGFloat = 14
+    static let visitActionsTop: CGFloat = CheinSpace.side + visitInset // 14 gap + 16 margin + 12 padding = 42
+    static let visitActionGap: CGFloat = 10
+}
+
+struct VisitNotice: View {
+    let zh: String
+    var en: String?
+    let role: Ink
+    let system: String
+
+    var body: some View {
+        HStack(spacing: PlayMeasure.visitSmallGap) {
+            Image(systemName: system)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(role.color)
+                .accessibilityHidden(true)
+            Txt(zh, en: en, style: .footnote, role: role)
+        }
+        .padding(.horizontal, PlayMeasure.visitGap)
+        .padding(.vertical, PlayMeasure.visitInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(role.color.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Prototype `data-busy`: the button stays, a spinner joins its label for 0.9 s,
 /// then the follow-up runs with a `success` haptic (proto.js run loop).
 struct FidBBusyButton: View {
@@ -133,7 +165,7 @@ struct FidBArrivalMap: View {
                             .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: 34, height: 34)
-                            .background(CheinColor.sealInk, in: Circle())
+                            .background(CheinColor.collectionInk, in: Circle())
                             .overlay { Circle().stroke(CheinColor.textPrimary, lineWidth: 3) }
                         Txt(Arrivals.station, style: .caption, weight: .semibold)
                             .padding(.horizontal, CheinRadius.xs)
@@ -189,7 +221,7 @@ struct FidBArrivalMap: View {
             .frame(minHeight: 36)
             .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
             .overlay { CheinRadius.continuous(CheinRadius.m).stroke(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
-            .padding(.top, -34)
+            .padding(.top, PlayMeasure.visitGap - 34)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.updatesFrequently)
         }

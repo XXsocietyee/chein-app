@@ -2,6 +2,18 @@ import CheinAssets
 import CheinDesign
 import SwiftUI
 
+private struct VerificationCard<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0, content: content)
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.surface.opacity(0.7), in: CheinRadius.continuous(CheinRadius.m))
+            .overlay { CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5) }
+    }
+}
+
 struct PlayArrivePage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
@@ -12,9 +24,9 @@ struct PlayArrivePage: View {
                 offline
             } else if let fix = Arrivals.all[session.state] {
                 FidBArrivalMap(fix: fix)
-                    .padding(.bottom, CheinSpace.cardGap)
+                    .padding(.top, PlayMeasure.visitTop)
                 if let step = stepIndex {
-                    HStack(spacing: CheinSpace.cardGap) {
+                    HStack(spacing: 6) {
                         ForEach(0..<3, id: \.self) { index in
                             Capsule()
                                 .fill(index <= step ? CheinColor.success : CheinColor.secondaryFill)
@@ -49,7 +61,8 @@ struct PlayArrivePage: View {
                 } else {
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         Txt(fix.title, style: .title3, weight: .bold)
-                        Txt(fix.body, role: .secondary)
+                        Txt(fix.body, style: .subhead, role: .secondary)
+                            .lineSpacing(4)
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .id(session.state)
@@ -63,8 +76,11 @@ struct PlayArrivePage: View {
                 .padding(.horizontal, CheinSpace.side)
             }
         } bottom: {
-            bar
-                .animation(CheinMotion.push, value: session.state)
+            if session.state != "offline" {
+                bar
+                    .padding(.bottom, -CheinSpace.side)
+                    .animation(CheinMotion.push, value: session.state)
+            }
         }
         .animation(CheinMotion.push, value: session.state)
         .task(id: session.state) { await countdown() }
@@ -75,10 +91,11 @@ struct PlayArrivePage: View {
     }
 
     @ViewBuilder private var bar: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: PlayMeasure.visitActionGap) {
             switch session.state {
             case "approaching":
                 PButton("我已到达 · 走近后点亮", enabled: false) {}
+                    .opacity(0.45)
                 PButton("为什么还不能到达", kind: .secondary) { session.sheet = .whyArrive }
             case "in-range":
                 SealHold(title: "按住盖印 · 我已到达", glyph: "码", seal: "老码头", detail: "第 3 站 · 已到达") {
@@ -105,8 +122,6 @@ struct PlayArrivePage: View {
                 PButton("稍后再看", kind: .secondary) { session.back() }
             case "passed":
                 PButton("看故事") { session.open("play-session", state: "story", outcome: "已打开故事") }
-            case "offline":
-                FidBBusyButton("重试") { session.setState("in-range") }
             default:
                 EmptyView()
             }
@@ -114,14 +129,20 @@ struct PlayArrivePage: View {
     }
 
     private var offline: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Color.clear.frame(height: CheinSpace.rowHeight * 2)
-            Banner(zh: "网络未连接，显示的是上次缓存的内容", role: .destructive, system: "wifi.slash")
-            PlayCard {
+        VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
+            VisitNotice(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time", role: .destructive, system: "wifi.slash")
+                .padding(.horizontal, CheinSpace.side)
+            VerificationCard {
                 Txt("网络没连上", style: .title3, weight: .bold)
-                Txt("到达需要联网核验。你的位置已暂存，恢复网络后点重试会自动提交，不会丢。", role: .secondary)
+                Txt("到达需要联网核验。你的位置已暂存，恢复网络后点重试会自动提交，不会丢。", style: .subhead, role: .secondary)
+                    .lineSpacing(4)
+                    .padding(.top, PlayMeasure.visitSmallGap)
             }
+            .padding(.top, PlayMeasure.visitInset)
+            FidBBusyButton("重试") { session.setState("in-range") }
+                .padding(.top, PlayMeasure.visitActionsTop)
         }
+        .padding(.top, PlayMeasure.visitTop + 110)
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -438,36 +459,46 @@ struct PlayProofPage: View {
 
     private var proved: some View {
         PlayScreen(navTitle: "拍照证明") {
-            switch session.state {
-            case "consent":
-                consent
-            case "scoring":
-                scoring(title: "正在看照片…", body: "一般 3 秒内出结果", retry: false)
-            case "pending":
-                scoring(title: "结果待确认", body: "照片已上传，判定结果还没回来。不会算失败，回到故事里也会继续等。", retry: true)
-            default:
-                result
+            VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
+                switch session.state {
+                case "consent":
+                    consent
+                case "scoring":
+                    scoring(title: "正在看照片…", body: "一般 3 秒内出结果", retry: false)
+                case "pending":
+                    scoring(title: "结果待确认", body: "照片已上传，判定结果还没回来。不会算失败，回到故事里也会继续等。", retry: true)
+                default:
+                    result
+                }
+                bar
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, PlayMeasure.visitActionsTop)
             }
-        } bottom: {
-            bar
+            .padding(.top, -CheinSpace.cardGap)
         }
     }
 
     private var task: some View {
-        PlayCard {
+        VerificationCard {
             FidBTag(zh: "任务", tone: .primary)
             Txt("拍下门牌上的年份", weight: .bold)
-            Txt("门牌在老码头 3 号门左侧，铜色，数字要清楚。", role: .secondary)
+                .padding(.top, PlayMeasure.visitSmallGap)
+            Txt("门牌在老码头 3 号门左侧，铜色，数字要清楚。", style: .subhead, role: .secondary)
+                .lineSpacing(4)
+                .padding(.vertical, 2)
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
     private var consent: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
             task
-            PlayCard {
+            VerificationCard {
                 Txt("照片怎么用", weight: .bold)
-                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。", role: .secondary)
+                    .padding(.top, 4)
+                Txt("照片只用来判定这一站是否完成，会给你一个参考分。不公开，30 天后自动删除；你可以随时在设置里撤回。", style: .subhead, role: .secondary)
+                    .lineSpacing(4)
+                    .padding(.vertical, 2)
             }
             .padding(.horizontal, CheinSpace.side)
         }
@@ -545,7 +576,7 @@ struct PlayProofPage: View {
         let checks: [(Bool, String)] = pass
             ? [(true, "能看出是门牌"), (true, "年份数字清楚：1927"), (true, "拍摄位置在站点 50 米内")]
             : [(true, "能看出是门牌"), (false, "数字反光，看不清年份"), (false, "画面太暗")]
-        return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        return VStack(alignment: .leading, spacing: PlayMeasure.visitGap) {
             ZStack(alignment: .bottomTrailing) {
                 CheinPicture("fe-night.jpg")
                 if pass {
@@ -558,23 +589,25 @@ struct PlayProofPage: View {
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(L20Copy.s("你拍的照片").text(lang)))
-            PlayCard {
+            VerificationCard {
                 HStack(spacing: CheinSpace.cardGap) {
                     FidBScoreRing(score: score, pass: pass)
                         .id(score)
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Txt(pass ? "参考分 86 · 通过" : "参考分 42 · 再拍一张", weight: .bold)
-                        Txt(pass ? "70 分以上就算完成这一站" : "70 分以上算完成。换个角度避开反光试试。", role: .secondary)
+                        Txt(pass ? "70 分以上就算完成这一站" : "70 分以上算完成。换个角度避开反光试试。", style: .subhead, role: .secondary)
+                            .lineSpacing(4)
                     }
                 }
+                .padding(.bottom, 10)
                 ForEach(Array(checks.enumerated()), id: \.offset) { _, check in
-                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                    HStack(alignment: .top, spacing: 10) {
                         Image(systemName: check.0 ? "checkmark" : "exclamationmark")
                             .font(.chein(.footnote, weight: .bold))
                             .foregroundStyle(check.0 ? CheinColor.success : CheinColor.destructive)
                             .frame(width: 22, height: 22)
                             .background((check.0 ? CheinColor.success : CheinColor.destructive).opacity(0.2), in: Circle())
-                        Txt(check.1)
+                        Txt(check.1, style: .subhead)
                     }
                     .padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -589,7 +622,7 @@ struct PlayProofPage: View {
     @ViewBuilder private var bar: some View {
         switch session.state {
         case "consent":
-            VStack(spacing: CheinSpace.cardGap) {
+            VStack(spacing: PlayMeasure.visitActionGap) {
                 PButton("同意并拍照") { session.setState("capture") }
                 PButton("改用扫码", kind: .secondary) { session.open("play-scan") }
             }
@@ -598,7 +631,7 @@ struct PlayProofPage: View {
                 session.open("play-session", state: "story")
             }
         case "fail":
-            VStack(spacing: CheinSpace.cardGap) {
+            VStack(spacing: PlayMeasure.visitActionGap) {
                 PButton("重拍") { session.setState("capture") }
                 PButton("认为判错了？申诉", kind: .secondary) { session.sheet = .appealPhoto }
             }

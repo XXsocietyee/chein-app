@@ -27,7 +27,7 @@ struct PlayMerchantPage: View {
             default:
                 content
             }
-            PlayNav(title: session.shop.name, showTitle: scrolled && isContent)
+            PlayNav(title: session.shop.name, showTitle: scrolled && isContent, glass: !scrolled && isContent)
                 .background {
                     Rectangle()
                         .fill(.ultraThinMaterial)
@@ -61,19 +61,20 @@ struct PlayMerchantPage: View {
     private var content: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: 0) {
                     GeometryReader { proxy in
                         Color.clear.preference(key: PlayScrollKey.self, value: proxy.frame(in: .named("merchant-scroll")).minY)
                     }
                     .frame(height: 0)
                     hero
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        .padding(.top, -6)
+                    VStack(alignment: .leading, spacing: PlayMeasure.visitSmallGap) {
                         Text(L20Copy.s(tag).text(lang))
                             .font(.chein(.caption, weight: .bold))
                             .foregroundStyle(session.state == "done" ? CheinColor.success : CheinColor.textPrimary)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinSpace.side + CheinRadius.xs)
-                            .background(session.state == "done" ? CheinColor.success.opacity(0.18) : CheinColor.secondaryFill, in: Capsule())
+                            .padding(.horizontal, PlayMeasure.visitInset)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(session.state == "done" ? CheinColor.success.opacity(0.18) : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                         Text(L20Copy.s(session.shop.name).text(lang))
                             .font(.chein(.title1, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -88,15 +89,21 @@ struct PlayMerchantPage: View {
                         fact("现场", session.shop.crowd, en: L20Copy.s(session.shop.crowd).en)
                     }
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, PlayMeasure.visitInset)
+                    .padding(.bottom, 18)
                     banner
+                        .padding(.bottom, PlayMeasure.visitGap)
                     Txt("现场记录", style: .footnote, weight: .semibold, role: .secondary)
                         .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, PlayMeasure.visitSmallGap)
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, item in
                         stepRow(index: index, title: item.0, detail: item.1)
+                            .padding(.bottom, PlayMeasure.visitSmallGap)
                     }
-                    Txt("到店、拍照、核销三步都在现场完成；本店权益每人一次。", role: .secondary)
+                    Txt("到店、拍照、核销三步都在现场完成；本店权益每人一次。", style: .footnote, role: .secondary)
                         .padding(.horizontal, CheinSpace.side)
                     shopFacts
+                        .padding(.top, 18)
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
@@ -109,7 +116,7 @@ struct PlayMerchantPage: View {
             }
             bar
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
                 .background(
                     LinearGradient(
                         stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.35)],
@@ -224,19 +231,19 @@ struct PlayMerchantPage: View {
     @ViewBuilder private var banner: some View {
         switch session.state {
         case "arrived":
-            Banner(zh: "已记录到店", role: .success, system: "checkmark")
+            VisitNotice(zh: "已记录到店", role: .success, system: "checkmark")
                 .padding(.horizontal, CheinSpace.side)
         case "photo":
-            Banner(zh: "到店照片已记录，可以向店员出示核销码", role: .success, system: "checkmark")
+            VisitNotice(zh: "到店照片已记录，可以向店员出示核销码", role: .success, system: "checkmark")
                 .padding(.horizontal, CheinSpace.side)
         case "done":
-            Banner(zh: "商家已核销", role: .success, system: "checkmark")
+            VisitNotice(zh: "商家已核销", role: .success, system: "checkmark")
                 .padding(.horizontal, CheinSpace.side)
         case "receipt-unknown":
-            Banner(zh: "原到店命令结果待确认，请稍后查询", role: .warning, system: "exclamationmark.triangle")
+            VisitNotice(zh: "原到店命令结果待确认，请稍后查询", role: .warning, system: "exclamationmark.triangle")
                 .padding(.horizontal, CheinSpace.side)
         case "supply-exited":
-            Banner(zh: "门店调整中，暂不能出示核销码", role: .warning, system: "exclamationmark.triangle")
+            VisitNotice(zh: "门店调整中，暂不能出示核销码", role: .warning, system: "exclamationmark.triangle")
                 .padding(.horizontal, CheinSpace.side)
         default:
             EmptyView()
@@ -266,7 +273,7 @@ struct PlayMerchantPage: View {
     }
 
     private func row(index: Int, title: String, detail: String, finished: Bool, current: Bool) -> some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+        HStack(alignment: .center, spacing: PlayMeasure.visitInset) {
             Text(finished ? "✓" : "\(index + 1)")
                 .font(.chein(.footnote, weight: .bold))
                 .foregroundStyle(finished ? CheinColor.primaryText : CheinColor.textPrimary)
@@ -307,7 +314,7 @@ struct PlayMerchantPage: View {
     }
 
     private var bar: some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+        HStack(alignment: .top, spacing: PlayMeasure.visitActionGap) {
             Tap(action: { session.report("上海市徐汇区永嘉路 291 弄 · 已复制") }, haptic: .light) {
                 Image(systemName: "mappin")
                     .font(.chein(.body, weight: .semibold))
@@ -344,11 +351,11 @@ struct PlayMerchantPage: View {
                 session.setState("arrived")
             }
         case "supply-exited":
-            PButton("门店调整中", enabled: false, reason: "门店调整中，暂不能出示核销码") {}
+            PButton("门店调整中", kind: .secondary, enabled: false, reason: "门店调整中，暂不能出示核销码") {}
         case "normal":
             PButton("我已到店") { session.dialog = .merchantArrive }
         case "done":
-            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+            HStack(alignment: .top, spacing: PlayMeasure.visitActionGap) {
                 Tap(action: { session.sheet = .merchantRate }, haptic: .medium) {
                     HStack(spacing: CheinSpace.cardGap / 2) {
                         Image(systemName: "star")
@@ -362,7 +369,7 @@ struct PlayMerchantPage: View {
                     .contentShape(Capsule())
                 }
                 .accessibilityLabel(Text(L20Copy.s("评价").text(lang)))
-                PButton("已核销", enabled: false, reason: "商家已核销") {}
+                PButton("已核销", kind: .secondary, enabled: false, reason: "商家已核销") {}
             }
         case "arrived":
             PButton("去拍照") { session.sheet = .merchantTask }
