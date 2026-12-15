@@ -147,7 +147,7 @@ struct TemplateRoot: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .contentShape(CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(L01PressStyle(scale: 0.985))
+            .buttonStyle(.plain)
             .accessibilityLabel(Text("\(topic.title.text(lang)), \(topic.tag.text(lang)), \(topic.meta.text(lang))"))
         }
     }

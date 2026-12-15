@@ -237,7 +237,7 @@ private struct L01ClubsCard: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .contentShape(CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L01PressStyle(scale: 0.98))
+            .buttonStyle(.plain)
             .padding(.horizontal, CheinSpace.side)
         }
         .accessibilityElement(children: .combine)

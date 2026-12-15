@@ -927,7 +927,7 @@ struct L01Hold<Content: View>: View {
         L01ChanAnchor { frame in
             content()
                 .scaleEffect(down && !reduce ? 0.97 : 1)
-                .animation(reduce ? nil : CheinMotion.press, value: down)
+                .animation(reduce ? nil : (down && make != nil ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.45) : CheinMotion.press), value: down)
                 .simultaneousGesture(
                     LongPressGesture(minimumDuration: hold, maximumDistance: CheinRadius.xs)
                         .updating($down) { value, state, _ in state = value }
