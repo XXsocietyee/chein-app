@@ -1,3 +1,4 @@
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 import CheinDesign
 import CheinAssets
@@ -758,25 +759,53 @@ struct TeamDetailView: View {
         }
     }
 
+    // Include a four-module quiet zone in the exported image, independent of the sheet background.
+    private static let joinQR: Image? = {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(L10Word.teamCode.utf8)
+        guard let code = filter.outputImage else { return nil }
+        let padded = code.composited(over: CIImage(color: .white))
+            .cropped(to: code.extent.insetBy(dx: -4, dy: -4))
+            .transformed(by: CGAffineTransform(scaleX: 24, y: 24))
+        guard let image = CIContext().createCGImage(padded, from: padded.extent) else { return nil }
+        return Image(decorative: image, scale: 1)
+    }()
+
     private var qrSheet: some View {
         VStack(spacing: CheinSpace.side) {
             L10SheetTitle(title: CheinCopy(zh: "队伍二维码", en: "Team QR code"))
-            // Prototype qr sheet: 200 pt white tile, radius 22, 150 pt black code centred.
-            Image(systemName: "qrcode")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: L10Layout.mark - CheinSpace.side * 2, height: L10Layout.mark - CheinSpace.side * 2)
-                .frame(width: L10Layout.mark + CheinSpace.side, height: L10Layout.mark + CheinSpace.side)
-                .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+            if let code = Self.joinQR {
+                let title = CheinCopy(zh: "分享或保存加入码图片", en: "Share or save the join code image").text(lang)
+                let preview = SharePreview(title, image: code)
+                ShareLink(item: code, preview: preview) {
+                    code.resizable()
+                        .interpolation(.none)
+                        .frame(width: 200, height: 200)
+                        .clipShape(CheinRadius.continuous(CheinRadius.card))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(title))
+                .contextMenu {
+                    ShareLink(item: code, preview: preview) {
+                        Label(title, systemImage: "square.and.arrow.up")
+                    }
+                }
                 .l10Settle()
-                .accessibilityLabel(Text(CheinCopy(zh: "队伍小程序码", en: "Team mini program code").text(lang)))
-            L10Text(
-                copy: CheinCopy(zh: "长按保存，或让队友直接扫码", en: "Long-press to save, or let your teammates scan the code directly"),
-                style: .caption,
-                color: CheinColor.textTertiary,
-                alignment: .center
-            )
+                L10Text(
+                    copy: CheinCopy(zh: "扫码读取加入码，轻点或长按图片可分享或保存", en: "Scan to read the join code. Tap or hold the image to share or save it."),
+                    style: .caption,
+                    color: CheinColor.textTertiary,
+                    alignment: .center
+                )
+            } else {
+                L10Text(
+                    copy: CheinCopy(zh: "二维码暂不可用，请复制下方加入码", en: "QR code unavailable. Copy the join code below."),
+                    style: .caption,
+                    color: CheinColor.textTertiary,
+                    alignment: .center
+                )
+            }
             Button {
                 L10Pasteboard.copy(L10Word.teamCode)
                 qrCopied = true
