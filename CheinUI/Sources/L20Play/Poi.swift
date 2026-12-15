@@ -145,36 +145,50 @@ struct PoiChallengePage: View {
 
     private var medal: some View {
         let again = session.state == "repeat"
-        return VStack(spacing: CheinSpace.cardGap / 2) {
+        let amber = Color(red: 219 / 255, green: 140 / 255, blue: 26 / 255)
+        return VStack(spacing: 0) {
             ZStack {
                 Circle()
-                    .fill(RadialGradient(colors: [CheinColor.primaryFill, CheinColor.warning], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: PlayMeasure.medal))
-                    .shadow(color: CheinColor.warning.opacity(0.4), radius: CheinSpace.sectionTop, y: CheinSpace.side + CheinRadius.xs / 2)
-                Image(systemName: "medal.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2, height: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2)
-                    .foregroundStyle(CheinColor.primaryText)
+                    .fill(RadialGradient(
+                        colors: [Color(red: 1, green: 227 / 255, blue: 138 / 255), amber],
+                        center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 191
+                    ))
+                    .shadow(color: amber.opacity(0.4), radius: 30, y: 20)
+                Canvas { context, size in
+                    // proto.js medal glyph, 24 × 24 viewBox.
+                    context.scaleBy(x: size.width / 24, y: size.height / 24)
+                    context.fill(Path(ellipseIn: CGRect(x: 6.5, y: 9.5, width: 11, height: 11)), with: .color(CheinColor.textPrimary))
+                    context.opacity = 0.6
+                    var ribbon = Path()
+                    ribbon.addLines([CGPoint(x: 7, y: 2), CGPoint(x: 11, y: 2), CGPoint(x: 13, y: 8), CGPoint(x: 9, y: 8)])
+                    ribbon.closeSubpath()
+                    ribbon.addLines([CGPoint(x: 17, y: 2), CGPoint(x: 13, y: 2), CGPoint(x: 11, y: 8), CGPoint(x: 15, y: 8)])
+                    ribbon.closeSubpath()
+                    context.fill(ribbon, with: .color(CheinColor.textPrimary))
+                }
+                .frame(width: 90, height: 90)
             }
-            .frame(width: PlayMeasure.medal, height: PlayMeasure.medal)
+            .frame(width: 200, height: 200)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinSpace.side + CheinRadius.xs / 2)
+            .padding(.vertical, 20)
             .fidARise()
             .accessibilityHidden(true)
-            Txt("步高里 · 1930", style: .footnote, weight: .semibold, role: .tertiary, align: .center)
+            Txt("步高里 · 1930", style: .caption, weight: .semibold, role: .tertiary, align: .center)
                 .frame(maxWidth: .infinity)
             Txt(again ? "这枚勋章已经收藏过" : "地点挑战完成", style: .title1, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
+                .tracking(0.56)
+                .padding(.top, 6)
                 .accessibilityAddTraits(.isHeader)
-            Txt(again ? "再完成一次不会重复发放" : "勋章已放进徽章墙", role: .secondary, align: .center)
+            Txt(again ? "再完成一次不会重复发放" : "勋章已放进徽章墙", style: .footnote, role: .tertiary, align: .center)
                 .frame(maxWidth: .infinity)
-            Color.clear.frame(height: CheinSpace.sectionTop + CheinRadius.xs + CheinRadius.xs / 4)
+                .padding(.top, CheinRadius.xs)
+            Color.clear.frame(height: 58)
             PButton("写一张城市签") { session.open(CheinLink.to("city-stamp")) }
             PButton("查看徽章墙", kind: .secondary) { session.open(CheinLink.to("badges")) }
-                .padding(.top, CheinSpace.cardGap / 2)
+                .padding(.top, 10)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
     }
 }
 

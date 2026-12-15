@@ -7,6 +7,7 @@ struct JourneySeatsPage: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var mode = 0
+    @State private var lobbyHeight: CGFloat?
     @State private var covers: [L05Cover] = []
     @State private var ask: L05Ask?
     @State private var toast: CheinCopy?
@@ -24,14 +25,19 @@ struct JourneySeatsPage: View {
     var body: some View {
         L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby")) {
             if state == "normal" || state == "solo" {
-                ScrollView { live }
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        L05InvCTA {
-                            CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
-                                l05.open(CheinLink.to("play-session"))
-                            }
-                        }
+                VStack(spacing: 0) {
+                    ScrollView {
+                        live
+                            .padding(.top, 10)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { lobbyHeight = $0 }
                     }
+                    .frame(maxHeight: lobbyHeight)
+                    CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
+                        l05.open(CheinLink.to("play-session"))
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 18)
+                }
             } else {
                 ScrollView { blockedBody }
             }
@@ -74,6 +80,7 @@ struct JourneySeatsPage: View {
             L05HitButton { present("editme", full: true, title: CheinCopy(zh: "以谁的身份游玩", en: "Play as whom")) } label: {
                 L05Group {
                     L05Cell(title: CheinCopy(zh: "以 探索者 身份游玩", en: "Play as Explorer"), value: CheinCopy(zh: "编辑", en: "Edit"))
+                        .padding(.vertical, 6)
                 }
             }
             if !solo {

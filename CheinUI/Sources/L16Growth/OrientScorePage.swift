@@ -50,6 +50,7 @@ struct OrientScorePage: View {
     let state: String
     @State private var phase: String
     @State private var settledOnce = false
+    @ScaledMetric(relativeTo: .largeTitle) private var totalSize: CGFloat = 56
     @State private var showBoard = false
     @State private var appealed: [Int] = []
     @State private var dispute: String?
@@ -92,6 +93,7 @@ struct OrientScorePage: View {
                         .transition(.opacity)
                 default:
                     scoreBody
+                        .padding(.top, -10)
                         .transition(.opacity)
                 }
             }
@@ -158,7 +160,7 @@ struct OrientScorePage: View {
     // MARK: score body
 
     private var scoreBody: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             totalCard
             if phase == "pending" {
                 pendingCard
@@ -204,15 +206,16 @@ struct OrientScorePage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
                 Text("60")
-                    .font(.chein(.largeTitle, weight: .heavy))
+                    .font(.system(size: totalSize, weight: .heavy))
                     .monospacedDigit()
-                    .fontWidth(.condensed)
+                    .fontWidth(.compressed)
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinRadius.s)
+                    .padding(.bottom, 14)
                     .accessibilityLabel(Text(CheinCopy(zh: "总分 60", en: "Total 60").text(lang)))
                 ForEach(parts.indices, id: \.self) { i in
                     L16CharKV(name: parts[i].0.text(lang), value: parts[i].1 > 0 ? "+\(parts[i].1)" : "\(parts[i].1)", nameTone: CheinColor.textPrimary)
+                        .padding(.vertical, 2)
                 }
             }
         }

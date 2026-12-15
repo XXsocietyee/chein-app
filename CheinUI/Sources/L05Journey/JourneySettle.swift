@@ -9,6 +9,8 @@ struct JourneySettlePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var stars = 0
+    @State private var stepHeight: CGFloat?
+    @ScaledMetric(relativeTo: .title) private var starSize: CGFloat = 32
     @State private var dimensions = [4, 4, 4]
     @State private var tags: Set<Int> = []
     @State private var spoiler = false
@@ -54,9 +56,16 @@ struct JourneySettlePage: View {
             if blocked {
                 ScrollView { blockedBody }
             } else {
-                ScrollView { live }
+                VStack(spacing: 0) {
+                    ScrollView {
+                        live
+                            .padding(.top, 10)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepHeight = $0 }
+                    }
+                    .frame(maxHeight: stepHeight)
                     .scrollDismissesKeyboard(.interactively)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { cta }
+                    cta.padding(.bottom, -CheinRadius.s)
+                }
             }
         }
         .overlay {
@@ -112,7 +121,7 @@ struct JourneySettlePage: View {
             default: summaryBody
             }
         }
-        .padding(.bottom, CheinSpace.side)
+        .padding(.bottom, state == "rate" || state == "share" ? 0 : CheinSpace.side)
     }
 
     /// `§dots`: four 22 × 4 bars, lit up to the current step (background .3 s).
@@ -145,6 +154,7 @@ struct JourneySettlePage: View {
                 Text(CheinCopy(zh: "第 3 名", en: "3rd place").text(lang))
                     .font(.chein(.title1, weight: .black))
                     .italic()
+                    .tracking(1)
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -298,8 +308,9 @@ struct JourneySettlePage: View {
                     starTaps += 1
                 } label: {
                     Image(systemName: "star.fill")
-                        .font(.chein(.largeTitle))
-                        .imageScale(.large)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: min(starSize, CheinHit.minimum), height: min(starSize, CheinHit.minimum))
                         .foregroundStyle(mark <= stars ? CheinColor.warning : CheinColor.textPrimary.opacity(0.25))
                         .scaleEffect(mark <= stars ? 1.1 : 1)
                         .animation(reduce ? nil : CheinMotion.pop, value: stars)
@@ -413,8 +424,8 @@ struct JourneySettlePage: View {
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .focused($reviewFocused)
-            .lineLimit(3...8)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinSpace.titleToContent * 2 - (CheinSpace.side + 2) * 2, alignment: .topLeading)
+            .lineLimit(2...8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
             .padding(CheinSpace.side + 2)
             .background {
                 CheinRadius.continuous(CheinRadius.card)
@@ -620,7 +631,8 @@ struct JourneySettlePage: View {
 struct L05RptTrophy: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    private var size: CGFloat { CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + CheinRadius.xs / 4 }
+    private var size: CGFloat { 150 }
+    private let gold = Color(red: 1, green: 214 / 255, blue: 10 / 255)
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduce)) { timeline in
@@ -630,16 +642,25 @@ struct L05RptTrophy: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [CheinColor.warning.opacity(0.35), CheinColor.warning.opacity(0)],
+                            colors: [gold.opacity(0.35), gold.opacity(0)],
                             center: .center,
                             startRadius: 0,
-                            endRadius: size * 0.35
+                            endRadius: size * 0.495
                         )
                     )
-                Image(systemName: "medal.fill")
-                    .font(.chein(.largeTitle))
-                    .scaleEffect(CheinSpace.rowHeight / CheinSpace.titleToContent)
-                    .foregroundStyle(CheinColor.warning)
+                Canvas { context, size in
+                    // proto.js medal glyph, 24 × 24 viewBox.
+                    context.scaleBy(x: size.width / 24, y: size.height / 24)
+                    context.fill(Path(ellipseIn: CGRect(x: 6.5, y: 9.5, width: 11, height: 11)), with: .color(gold))
+                    context.opacity = 0.6
+                    var ribbon = Path()
+                    ribbon.addLines([CGPoint(x: 7, y: 2), CGPoint(x: 11, y: 2), CGPoint(x: 13, y: 8), CGPoint(x: 9, y: 8)])
+                    ribbon.closeSubpath()
+                    ribbon.addLines([CGPoint(x: 17, y: 2), CGPoint(x: 13, y: 2), CGPoint(x: 11, y: 8), CGPoint(x: 15, y: 8)])
+                    ribbon.closeSubpath()
+                    context.fill(ribbon, with: .color(gold))
+                }
+                .frame(width: 90, height: 90)
             }
             .frame(width: size, height: size)
             .scaleEffect(1 + 0.06 * wave)

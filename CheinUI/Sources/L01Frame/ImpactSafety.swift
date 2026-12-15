@@ -431,6 +431,8 @@ struct ImpactMonthPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @StateObject private var deck = L01Deck()
     @State private var shownWhole = 0
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceWhole: CGFloat = 104
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceFraction: CGFloat = 56
     @State private var grown = false
 
     private var month: L01Fixtures.Month { state == "first-month" ? L01Fixtures.monthFirst : L01Fixtures.monthNormal }
@@ -441,11 +443,21 @@ struct ImpactMonthPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                L01PushedHeader(title: CheinCopy(zh: "本月足迹", en: "This month")) {
+                HStack {
+                    CheinBackButton { session.back() }
+                    Spacer(minLength: CheinSpace.side)
                     L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
                         openCard()
                     }
+                    .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                 }
+                .padding(.horizontal, CheinSpace.side)
+                L01Text(CheinCopy(zh: "本月足迹", en: "This month"))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
                 L01Text(CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -503,8 +515,8 @@ struct ImpactMonthPage: View {
     private var filledBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             hero.padding(.top, CheinSpace.titleToContent)
-            spark.padding(.top, CheinSpace.titleToContent)
-            metrics.padding(.top, CheinSpace.titleToContent)
+            spark.padding(.top, 20)
+            metrics.padding(.top, 22)
             if state == "first-month" {
                 firstMonthCard.padding(.top, CheinSpace.side)
             }
@@ -545,22 +557,26 @@ struct ImpactMonthPage: View {
                 .font(.chein(.title3))
                 .fontDesign(.serif)
                 .foregroundStyle(CheinColor.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(shownWhole)")
-                    .font(.chein(.largeTitle, weight: .heavy))
+                    .font(.system(size: distanceWhole, weight: .heavy))
+                    .tracking(-5)
                     .monospacedDigit()
                     .contentTransition(.numericText(value: Double(shownWhole)))
-                    .dynamicTypeSize(DynamicTypeSize.accessibility3 ... DynamicTypeSize.accessibility5)
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(".\(decimal)")
-                    .font(.chein(.largeTitle, weight: .heavy))
+                    .font(.system(size: distanceFraction, weight: .heavy))
+                    .tracking(-2)
                     .monospacedDigit()
-                    .dynamicTypeSize(DynamicTypeSize.xxxLarge ... DynamicTypeSize.accessibility3)
                     .foregroundStyle(CheinColor.textSecondary)
                 Text("km")
-                    .font(.chein(.title1, weight: .bold))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .tracking(-1)
                     .foregroundStyle(CheinColor.textSecondary)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.vertical, -min(11, distanceWhole * 0.1))
             heroShops
                 .font(.chein(.title2))
                 .fontDesign(.serif)
@@ -576,7 +592,7 @@ struct ImpactMonthPage: View {
     }
 
     private var heroShops: Text {
-        let count = Text(" \(month.shops) ").font(.chein(.title1, weight: .heavy)).fontDesign(.default).foregroundStyle(CheinColor.textPrimary)
+        let count = Text(" \(month.shops) ").font(.chein(.largeTitle, weight: .heavy)).fontDesign(.default).foregroundStyle(CheinColor.textPrimary)
         if lang == .en {
             return Text("and supported") + count + Text("independent \(month.shops == 1 ? "shop" : "shops")")
         }
@@ -650,7 +666,8 @@ struct ImpactMonthPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, CheinRadius.s)
-        .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.top, 18)
+        .padding(.bottom, CheinSpace.side)
         .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
         .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
     }

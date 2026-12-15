@@ -28,6 +28,7 @@ struct StampAlbumPage: View {
             .overlay(alignment: .bottomTrailing) {
                 if collageStates { fab }
             }
+            .ignoresSafeArea(.container, edges: collageStates ? .bottom : [])
         }
         .accessibilityHidden(openStamp != nil)
         .overlay { veil }
@@ -158,6 +159,7 @@ private struct L05AlbCollage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var landed = false
+    @ScaledMetric(relativeTo: .largeTitle) private var countSize: CGFloat = 44
 
     /// Prototype phone width the collage coordinates were laid out for.
     private let canvas: CGFloat = 402
@@ -166,15 +168,13 @@ private struct L05AlbCollage: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                 Text("\(stamps.count)")
-                    .font(.chein(.largeTitle, weight: .light))
-                    .scaleEffect(44.0 / 34.0, anchor: .bottomLeading)
+                    .font(.system(size: countSize, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
-                    .padding(.trailing, CheinRadius.xs)
                 L05Text(copy: CheinCopy(zh: "枚", en: "pcs"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-            .padding(.bottom, CheinRadius.xs * 0.75)
+            .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
             GeometryReader { geo in
                 let scale = geo.size.width / canvas
