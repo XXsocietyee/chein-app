@@ -130,8 +130,10 @@ struct L17TplBusyButton: View {
     let title: CheinCopy
     var kind: CheinButton.Kind = .primary
     var height: CGFloat = CheinSpace.cta
+    var preview = false
     let action: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var busy = false
     @State private var done = 0
     @Environment(\.cheinLang) private var lang
@@ -141,7 +143,8 @@ struct L17TplBusyButton: View {
             ZStack {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .lineLimit(1)
+                    .lineLimit(preview && typeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
                     .opacity(busy ? 0 : 1)
                 if busy {
@@ -150,7 +153,7 @@ struct L17TplBusyButton: View {
                 }
             }
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .padding(.horizontal, L17Metric.block)
+            .padding(.horizontal, preview ? L17Metric.tight : L17Metric.block)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             .contentShape(Capsule())
