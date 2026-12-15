@@ -1287,7 +1287,7 @@ private struct L01PostLauncher: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea(.container)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(expanded ? .isModal : [])
         .onChange(of: expanded) { _, open in focused = open ? 0 : -1 }
