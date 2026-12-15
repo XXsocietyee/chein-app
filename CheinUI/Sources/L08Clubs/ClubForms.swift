@@ -370,7 +370,9 @@ struct L08DragSheet<Content: View>: View {
 
     @ViewBuilder private func sheet(in geo: GeometryProxy) -> some View {
         if let dismissTitle {
-            dismissibleSheet(dismissTitle, in: geo)
+            if visible || presented {
+                dismissibleSheet(dismissTitle, in: geo)
+            }
         } else {
             standardSheet(in: geo)
         }
@@ -420,8 +422,8 @@ struct L08DragSheet<Content: View>: View {
         .background(.ultraThinMaterial, in: shape)
         .clipShape(shape)
         .overlay(shape.strokeBorder(CheinColor.textPrimary.opacity(0.12)).allowsHitTesting(false))
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
+        .accessibilityElement(children: visible && !buried ? .contain : .ignore)
+        .accessibilityAddTraits(visible && !buried ? .isModal : [])
         .accessibilityAction(.escape) { requestClose(height) }
         .accessibilityHidden(!visible || buried)
     }
@@ -3185,7 +3187,7 @@ struct ClubEditPage: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, CheinSpace.side + 10)
-                .padding(.bottom, CheinRadius.s)
+                .padding(.bottom, CheinRadius.s + 1)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     row {
