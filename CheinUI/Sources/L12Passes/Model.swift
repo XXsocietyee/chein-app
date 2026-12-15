@@ -1,6 +1,7 @@
 import CheinDesign
 
-struct L12Destination: Hashable {
+struct L12Destination: Hashable, Identifiable {
+    var id: Self { self }
     var pageID: String
     var state: String
     var params: [String: String]
