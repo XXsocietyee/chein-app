@@ -366,6 +366,7 @@ struct L05FillTabs: View {
 struct L05BusyButton: View {
     let title: CheinCopy
     var kind: CheinButton.Kind = .primary
+    var compact = false
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var spinning = false
@@ -396,8 +397,8 @@ struct L05BusyButton: View {
                 }
             }
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? CheinSpace.hit : CheinSpace.cta)
+            .padding(.horizontal, compact ? CheinSpace.cta / 2 : CheinSpace.side)
             .background(
                 kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill,
                 in: Capsule()
