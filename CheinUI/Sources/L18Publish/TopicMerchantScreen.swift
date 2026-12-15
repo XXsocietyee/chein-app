@@ -34,12 +34,14 @@ struct TopicMerchantInfoScreen: View {
     @State private var pickGame: String?
     @State private var pickTaps = 0
     @State private var salesPaused = false
-    @State private var headY: CGFloat = 1000
+    @State private var pastHero = false
     @State private var acceptedTick = 0
     @State private var pushed: L18Route?
 
+    // v36 --ink3 on the elevated card surface.
+    private static let cardDetail = CheinColor.textPrimary.opacity(0.63)
+
     private static let space = "tp-merchant-info-scroll"
-    /// `.topic-template-mi-hero{height:300px;margin-top:-106px}` — 300 pt from the top of the screen.
     private static let heroHeight: CGFloat = CheinSpace.sectionTop * 10
     private static let topicTitle = CheinCopy(zh: "老建筑年份线索", en: "Old Building Date Hunt")
     private static let chapterTitle = CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower")
@@ -50,7 +52,6 @@ struct TopicMerchantInfoScreen: View {
     }
 
     private var showsChrome: Bool { ["normal", "done", "closed", "rejected", "loading"].contains(live) }
-    private var pastHero: Bool { headY < CheinSpace.rowHeight + CheinHit.minimum }
     private var hasBar: Bool { ["normal", "done", "closed", "rejected"].contains(live) }
 
     private var moreAction: (() -> Void)? {
@@ -191,8 +192,12 @@ struct TopicMerchantInfoScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 hero
+                    // v36 places the 300 pt cover 106 pt above the end of its 100 pt nav.
+                    .padding(.top, -6)
                 head
-                    .l18TpmTrackOffset(in: Self.space)
+                    .onGeometryChange(for: Bool.self) { geometry in
+                        geometry.frame(in: .named(Self.space)).minY < CheinSpace.rowHeight + CheinHit.minimum
+                    } action: { pastHero = $0 }
                 if live == "rejected" {
                     rejectBox
                         .transition(.l18TpmInsert)
@@ -224,9 +229,8 @@ struct TopicMerchantInfoScreen: View {
             .padding(.bottom, CheinSpace.titleToContent)
             .animation(CheinMotion.pop, value: live)
         }
-        .ignoresSafeArea(edges: .top)
         .coordinateSpace(name: Self.space)
-        .onPreferenceChange(L18TpmOffsetKey.self) { headY = $0 }
+        .ignoresSafeArea(edges: .top)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             L18TpmBar { primaryButton }
         }
@@ -289,7 +293,8 @@ struct TopicMerchantInfoScreen: View {
     }
 
     private func chip(_ copy: CheinCopy, key: Bool = false) -> some View {
-        L18Label(copy: copy, style: .caption, color: key ? CheinColor.warning : CheinColor.textSecondary)
+        L18Label(copy: copy, style: .footnote, color: key ? CheinColor.warning : CheinColor.textSecondary)
+            .lineSpacing(2)
             .padding(.horizontal, CheinRadius.xs + 1)
             .padding(.vertical, CheinRadius.xs / 2 - 1)
             .background(key ? CheinColor.warning.opacity(0.14) : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.xs))
@@ -312,10 +317,10 @@ struct TopicMerchantInfoScreen: View {
 
     private var quick: [L18TpmQuick] {
         [
-            L18TpmQuick(id: "host", icon: "bubble.left", title: CheinCopy(zh: "联系主办", en: "Contact organizer")),
-            L18TpmQuick(id: "rules", icon: "doc.text", title: CheinCopy(zh: "玩法规则", en: "Gameplay rules")),
+            L18TpmQuick(id: "host", icon: "bubble.left.fill", title: CheinCopy(zh: "联系主办", en: "Contact organizer")),
+            L18TpmQuick(id: "rules", icon: "doc.text.fill", title: CheinCopy(zh: "玩法规则", en: "Gameplay rules")),
             live == "done"
-                ? L18TpmQuick(id: "scan", icon: "camera", title: CheinCopy(zh: "扫码核销", en: "Scan to redeem"))
+                ? L18TpmQuick(id: "scan", icon: "camera.fill", title: CheinCopy(zh: "扫码核销", en: "Scan to redeem"))
                 : L18TpmQuick(id: "qr", icon: "qrcode", title: CheinCopy(zh: "打卡码", en: "Check-in code")),
             L18TpmQuick(id: "more", icon: "ellipsis", title: L18Copy.more)
         ]
@@ -333,7 +338,8 @@ struct TopicMerchantInfoScreen: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                        L18Label(copy: item.title, style: .caption, color: CheinColor.textSecondary, align: .center)
+                        L18Label(copy: item.title, style: .caption, color: CheinColor.textPrimary.opacity(0.85), align: .center)
+                            .lineSpacing(2)
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
@@ -394,12 +400,14 @@ struct TopicMerchantInfoScreen: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             L18Label(copy: CheinCopy(zh: "\(Self.chapterTitle.zh) · \(statusTitle.zh)", en: "\(Self.chapterTitle.en) · \(statusTitle.en)"), style: .subhead, weight: .semibold)
                 .contentTransition(.opacity)
-            L18Label(copy: CheinCopy(zh: "章节供给 · ¥8/核销人次", en: "Chapter supply · ¥8/redeemed visit"), style: .caption, color: CheinColor.textTertiary)
+            L18Label(copy: CheinCopy(zh: "章节供给 · ¥8/核销人次", en: "Chapter supply · ¥8/redeemed visit"), style: .caption, color: Self.cardDetail)
             if live == "normal" {
-                L18Label(copy: CheinCopy(zh: "票款由主办方收取；店铺如需结算，请联系主办方线下处理", en: "Ticket payments are collected by the organizer; if a shop needs settlement, contact the organizer to handle it offline"), style: .caption, color: CheinColor.textTertiary)
+                L18Label(copy: CheinCopy(zh: "票款由主办方收取；店铺如需结算，请联系主办方线下处理", en: "Ticket payments are collected by the organizer; if a shop needs settlement, contact the organizer to handle it offline"), style: .caption, color: Self.cardDetail)
+                    .lineSpacing(4)
             }
             if live == "done" {
-                L18Label(copy: CheinCopy(zh: "实际供给已生效 · 本期剩余 32 人次 · 最近确认 12月10日", en: "Actual supply is in effect · 32 spots left this period · Last confirmed Dec 10"), style: .caption, color: CheinColor.textTertiary)
+                L18Label(copy: CheinCopy(zh: "实际供给已生效 · 本期剩余 32 人次 · 最近确认 12月10日", en: "Actual supply is in effect · 32 spots left this period · Last confirmed Dec 10"), style: .caption, color: Self.cardDetail)
+                    .lineSpacing(4)
             }
             L18TpmWrap(spacing: CheinRadius.xs) {
                 supplyActions
