@@ -52,3 +52,11 @@ enum L19GamesContract {
     #expect(!look.save(for: "a", in: defaults))
     #expect(L19Look.saved(for: "a", in: defaults)?.size == 18)
 }
+
+@Test func hostedEditorUsesTheTranslatedChapterForEveryTheme() {
+    for theme in L19Content.themes {
+        let text = L19EditorSample.englishExcerpt(theme)
+        #expect(!text.isEmpty)
+        #expect(text.range(of: #"\p{Han}"#, options: .regularExpression) == nil)
+    }
+}

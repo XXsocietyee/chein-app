@@ -578,7 +578,9 @@ struct OnbHeroPage: View {
     private var cityChip: some View {
         HStack(spacing: 6) {
             L01APin(style: .footnote)
-            L01Text(CheinCopy(zh: "上海 · 316 格迷雾，一格都还没拨开", en: "Shanghai · 316 squares of fog, none cleared yet"))
+            L01Text(loginHost.isPreview
+                ? CheinCopy(zh: "上海 · 316 格迷雾，一格都还没拨开", en: "Shanghai · 316 squares of fog, none cleared yet")
+                : CheinCopy(zh: "城市漫游", en: "City walks"))
                 .font(.chein(.footnote, weight: .semibold))
         }
         .foregroundStyle(CheinColor.textPrimary)

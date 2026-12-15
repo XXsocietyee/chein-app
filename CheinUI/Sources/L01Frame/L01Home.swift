@@ -233,8 +233,12 @@ struct HomePage: View {
                 HStack(spacing: CheinRadius.s) {
                     Button { session.open("home-feed") } label: {
                         HStack {
-                            L01Text(CheinCopy(zh: "推荐主题", en: "Featured themes"))
-                                .font(.chein(.title2, weight: .bold))
+                            VStack(alignment: .leading, spacing: 4) {
+                                L01Text(CheinCopy(zh: "推荐主题", en: "Featured themes"))
+                                    .font(.chein(.title2, weight: .heavy))
+                                menuEyebrow("EDITOR'S PICKS")
+                            }
+                            .accessibilityAddTraits(.isHeader)
                             Image(systemName: "chevron.right").accessibilityHidden(true)
                         }
                         .frame(minHeight: CheinHit.minimum)
@@ -245,7 +249,9 @@ struct HomePage: View {
                     L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
                 }
                 .foregroundStyle(CheinColor.textPrimary)
-                .padding(CheinSpace.side)
+                .padding(.horizontal, L01HomeMetric.heroSide)
+                .padding(.top, L01HomeMetric.feedOverlap)
+                .padding(.bottom, CheinSpace.side)
             } else if showsFeed {
                 L01HomeFeed { target in
                     taps += 1

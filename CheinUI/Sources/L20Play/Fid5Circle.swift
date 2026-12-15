@@ -10,7 +10,7 @@ struct PlayCirclePage: View {
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        PlayScreen(navTitle: "自由探索") {
+        PlayScreen(largeTitle: "自由探索") {
             switch session.state {
             case "missing-param":
                 L20Fid5CircleBox {

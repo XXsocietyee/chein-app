@@ -250,6 +250,9 @@ struct L19ThemeEditor: View {
 
     /// Prototype preview: the Chinese chapter sliced at 70 characters, then `…`. English is that same fragment after the prototype rewrite.
     private var sampleText: String {
+        if sessionPage != nil, lang == .en {
+            return L19EditorSample.englishExcerpt(theme)
+        }
         if let sample = L19EditorSample.copy[theme.id] {
             var text = sample.text(lang)
             if text.hasSuffix("\n") { text.removeLast() }
@@ -594,6 +597,15 @@ enum L19Proto {
 
 /// English the theme-editor preview shows for each theme: the prototype rewrite of the Chinese 70-character slice.
 enum L19EditorSample {
+    static func englishExcerpt(_ theme: L19Theme) -> String {
+        for block in theme.chapters.first?.blocks ?? [] {
+            guard case .text(let copy) = block else { continue }
+            let words = copy.en.split(whereSeparator: { $0.isWhitespace })
+            return words.prefix(35).joined(separator: " ") + (words.count > 35 ? "…" : "")
+        }
+        return ""
+    }
+
     static let copy: [String: CheinCopy] = [
         "9914601": CheinCopy(
             zh: """

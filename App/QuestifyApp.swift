@@ -1508,6 +1508,7 @@ extension MPParityRoute {
             }
         }
         .navigationTitle(lang == .zh ? "通知设置" : "Notification settings")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -1525,7 +1526,9 @@ extension MPParityRoute {
                 ContentUnavailableView {
                     Label(lang == .zh ? "暂时无法查看圣诞路线" : "Christmas routes unavailable", systemImage: "map")
                 } actions: {
-                    Button(lang == .zh ? "重试" : "Retry") { live = nil }
+                    CYStateActions {
+                        Button(lang == .zh ? "重试" : "Retry") { live = nil }
+                    }
                 }
             } else {
                 ProgressView().task {
