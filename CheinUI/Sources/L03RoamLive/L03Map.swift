@@ -133,6 +133,7 @@ struct L03Map: View {
     var pins: [L03POI] = []
     var showPins = true
     var pinLabels = false
+    var livePinTargets = false
     var done: Set<String> = []
     var dot: (Double, Double)?
     var dimDot = false
@@ -180,9 +181,14 @@ struct L03Map: View {
                 if clusters.isEmpty, showPins {
                     ForEach(pins) { poi in
                         Button { onPin(poi) } label: {
-                            pinFace(poi, scale: fit.scale)
+                            let pin = pinFace(poi, scale: fit.scale)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                                 .background { if arriving == poi.id { L03ArrivePulse() } }
+                            if livePinTargets {
+                                pin.contentShape(Circle())
+                            } else {
+                                pin
+                            }
                         }
                         .buttonStyle(L03L03MapPressStyle())
                         .position(fit.unit(poi.x, poi.y))
@@ -206,9 +212,10 @@ struct L03Map: View {
                 ForEach(runners) { runner in
                     Button { onRunner(runner) } label: {
                         L03RunnerPin(runner: runner)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(L03L03MapPressStyle())
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .position(point(runner.x, runner.y, size))
                     .accessibilityLabel(runner.name.text(lang))
                 }

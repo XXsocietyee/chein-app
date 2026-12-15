@@ -102,6 +102,7 @@ struct RoamSessionPage: View {
                 showRoute: live.layers.route,
                 routeProgress: live.progress,
                 pins: live.layers.pins ? L03Data.livePOIs.map(L03Data.poi) : [],
+                livePinTargets: true,
                 done: live.done,
                 dot: shown == "no-permission" ? nil : dotPoint,
                 dimDot: dimDot,
@@ -405,13 +406,16 @@ struct RoamSessionPage: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: L03Measure.tight)
                         if !live.eventDone[index] {
-                            Button(L03Text.goFinish.text(lang)) {
+                            Button {
                                 live.eventDone[index] = true
                                 chrome.say(L03Text.taskDone, lang)
+                            } label: {
+                                Text(L03Text.goFinish.text(lang))
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(CheinColor.accent)
+                                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
+                                    .contentShape(Rectangle())
                             }
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.accent)
-                            .frame(minHeight: CheinHit.minimum)
                             .buttonStyle(L03PressStyle())
                         }
                     }

@@ -256,6 +256,7 @@ struct MarketMembershipScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
             }
             .buttonStyle(L12PressStyle())
             .modifier(L12Shake(token: consentTick))
