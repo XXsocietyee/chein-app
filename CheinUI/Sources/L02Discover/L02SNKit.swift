@@ -482,7 +482,9 @@ struct L02SNDialog: View {
             .opacity(shown ? 1 : 0)
         }
         .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { finish(onCancel) }
     }
 
     private func finish(_ then: @escaping () -> Void) {
