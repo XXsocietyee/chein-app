@@ -160,7 +160,7 @@ struct L17TopicDetail: View {
     @State private var revealed: Set<String> = []
     @State private var reviewPhase = 0
     @State private var deck = 0
-    @State private var galleryPage: Int? = 0
+    @State private var galleryPage: Int?
     @State private var fan = 0
     @State private var character: L17Character?
     @State private var flip: L17TdFlipRequest?
