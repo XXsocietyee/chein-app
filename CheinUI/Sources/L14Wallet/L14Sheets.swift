@@ -620,7 +620,8 @@ struct L14SheetFace: View {
 
 extension L14Route {
     var hasCompactInvoiceLayout: Bool {
-        pageID == "invoice-list" || pageID == "invoice-detail" || pageID == "invoice-title-edit"
+        pageID == "invoice-list" || pageID == "invoice-detail" || pageID == "invoice-title-edit" ||
+            pageID == "invoice-apply" || pageID == "invoice-titles"
     }
 
     private var hasCompactNavigation: Bool { hasCompactInvoiceLayout || pageID == "points-history" }

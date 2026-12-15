@@ -347,6 +347,8 @@ struct L13RefundView: View {
             VStack(spacing: CheinSpace.side) {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.refundTitle)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
                 result(symbol: "checkmark", tint: CheinColor.success, title: L13Copy.submitted, detail: L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points))
                 L13Timeline(steps: [
                     L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: L13Copy.justReason(reason >= 0 ? L13Fixtures.reasons[reason].text(lang) : L13Fixtures.reasons[0].text(lang)), phase: .done),
@@ -354,14 +356,15 @@ struct L13RefundView: View {
                     L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: nil, phase: .todo)
                 ])
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.xs)
                 CheinButton(L13Copy.viewRefund.text(lang)) {
                     session.orderID = order.id
                     session.go("order-detail", state: "refunding")
                 }
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary) { session.go("ticket-wallet") }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
         }
         .coordinateSpace(name: "l13scroll")
     }
@@ -371,6 +374,8 @@ struct L13RefundView: View {
             VStack(spacing: CheinSpace.side) {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.refundTitle)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
                 result(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.notSubmitted, detail: L13Copy.notSubmittedDetail)
             CheinButton(L13Copy.refreshRetry.text(lang), enabled: !refreshing) {
                 guard refreshing == false else { return }
@@ -384,7 +389,8 @@ struct L13RefundView: View {
             }
             CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
         }
         .coordinateSpace(name: "l13scroll")
     }
@@ -471,9 +477,10 @@ struct L13RefundView: View {
             // `.ticketing-b-result .ring` pops in (`ticketing-b-pop`: scale .4 → 1 on the spring).
             L13ResultRing(symbol: symbol, tint: tint, fill: tint.opacity(0.18))
             L13Text(copy: title, style: .title2, weight: .bold, alignment: .center)
+                .frame(maxWidth: live == "failed" ? 270 : .infinity)
             L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                .frame(maxWidth: 270)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, CheinSpace.sectionTop)
     }
 }

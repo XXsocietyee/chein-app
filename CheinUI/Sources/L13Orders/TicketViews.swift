@@ -244,6 +244,7 @@ struct L13PresentTools: View {
     let onBright: () -> Void
     let onLand: () -> Void
     let onWallet: () -> Void
+    var intrinsicTools = false
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -280,7 +281,7 @@ struct L13PresentTools: View {
             .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
             .padding(.vertical, CheinRadius.xs)
             .padding(.horizontal, CheinRadius.s / 2)
-            .frame(maxWidth: .infinity, minHeight: L13PresentMetrics.toolHeight)
+            .frame(minWidth: intrinsicTools ? CheinHit.minimum : nil, maxWidth: intrinsicTools ? nil : .infinity, minHeight: L13PresentMetrics.toolHeight)
             .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L13PressStyle())
@@ -1189,6 +1190,7 @@ struct L13TicketDetailView: View {
     @State private var left = 30
     @State private var retrying = false
     @State private var brightTold: Date?
+    @State private var brightnessHint: CheinCopy?
     @State private var covers: [L13Cover] = []
 
     let ticket: L13Ticket
@@ -1263,8 +1265,27 @@ struct L13TicketDetailView: View {
                     .scaleEffect(rotateCard ? 0.8 : 1)
                     .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
                     .animation(CheinMotion.push, value: land)
-                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
-                    .frame(maxWidth: typeSize > .large ? .infinity : L13PresentMetrics.codeBox)
+                L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet, intrinsicTools: !typeSize.isAccessibilitySize)
+                    .frame(maxWidth: .infinity)
+                    .overlay {
+                        if let brightnessHint {
+                            Text(brightnessHint.text(lang))
+                                .font(.chein(.footnote, weight: .medium))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, CheinSpace.side)
+                                .padding(.vertical, CheinRadius.s)
+                                .background(CheinColor.ground, in: Capsule())
+                                .padding(.top, CheinSpace.side)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .task(id: brightnessHint) {
+                        guard brightnessHint != nil else { return }
+                        try? await Task.sleep(for: .seconds(1.6))
+                        if !Task.isCancelled { brightnessHint = nil }
+                    }
                     .padding(.top, 4)
                 // `.ticketing-b-note`: margin-top 14, max-width 30ch.
                 L13Text(copy: L13Copy.dynamicNote, style: .caption, color: CheinColor.textTertiary, alignment: .center)
@@ -1564,7 +1585,8 @@ struct L13TicketDetailView: View {
 
     private func toggleBright() {
         bright.toggle()
-        session.toast(bright ? L13Copy.maxBright : L13Copy.brightRestored, haptic: .light)
+        brightnessHint = bright ? L13Copy.maxBright : L13Copy.brightRestored
+        session.pulse(.light)
     }
 
     private func toggleLand() {
@@ -1600,7 +1622,8 @@ struct L13TicketDetailView: View {
         guard live == "normal", bright else { return }
         if let brightTold, Date().timeIntervalSince(brightTold) < 8 { return }
         brightTold = Date()
-        session.toast(L13Copy.maxBright, haptic: .light)
+        brightnessHint = L13Copy.maxBright
+        session.pulse(.light)
     }
 
     private func tick() async {

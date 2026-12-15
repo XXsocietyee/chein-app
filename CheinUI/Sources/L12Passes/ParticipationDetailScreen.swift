@@ -222,24 +222,24 @@ struct ParticipationDetailScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
                 progressCard
-                    .padding(.bottom, CheinSpace.side)
                 L12Group {
                     L12Cell(title: L12Copy.clues.text(lang), subtitle: (done ? L12Copy.cluesAll : L12Copy.cluesSome).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", chevron: true) {
                         session.open(CheinLink.to("roam-session"))
                     }
-                    Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
+                    .frame(minHeight: 72)
                     L12Cell(title: L12Copy.receipt.text(lang), subtitle: L12Copy.standardTicket.text(lang), symbol: "ticket", chevron: true) {
                         session.open(CheinLink.to("ticket-detail"), params: ["id": "k1"])
                     }
-                    Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
+                    .frame(minHeight: 72)
                     L12Cell(title: L12Copy.orderDetail.text(lang), symbol: "bag", chevron: true) {
                         session.open(CheinLink.to("order-detail"), params: ["id": "o1"])
                     }
+                    .frame(minHeight: 72)
                     if done {
-                        Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
                         L12Cell(title: L12Copy.badges.text(lang), subtitle: L12Copy.nightWalker.text(lang), symbol: "medal", chevron: true) {
                             session.open(CheinLink.to("badges"))
                         }
+                        .frame(minHeight: 72)
                     }
                 }
                 if done { score.padding(.top, CheinSpace.side) }
@@ -413,7 +413,6 @@ struct ParticipationDetailScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, L12PassMetric.gap)
-        .padding(.bottom, CheinSpace.side)
         .background {
             LinearGradient(
                 colors: [CheinColor.ground.opacity(0), CheinColor.ground],

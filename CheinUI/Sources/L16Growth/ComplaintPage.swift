@@ -112,6 +112,7 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
+        .padding(.top, -CheinSpace.side)
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
         .l16EdgeBack(enabled: sheet == nil && historyItem == nil)
@@ -226,6 +227,7 @@ struct ComplaintPage: View {
                 L16Arrive(index: 0) {
                     L16Group {
                         L16LinkRow(title: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang)) { sheet = .topic }
+                            .padding(.vertical, 6)
                     }
                 }
             }
@@ -234,30 +236,54 @@ struct ComplaintPage: View {
                 L16Arrive(index: 1) {
                     L16Group {
                         L16LinkRow(title: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "请选择投诉类型（可选）", en: "Choose a complaint type (optional)").text(lang)) { sheet = .type }
+                            .padding(.vertical, 6)
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                fieldLabel(CheinCopy(zh: "投诉内容", en: "Complaint details"), required: true)
-                L16TextArea(placeholder: CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang), text: $reason, limit: 500)
+            VStack(alignment: .trailing, spacing: CheinRadius.s) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    fieldLabel(CheinCopy(zh: "投诉内容", en: "Complaint details"), required: true)
+                    TextField(CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang), text: $reason, axis: .vertical)
+                        .lineLimit(2...8)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .textFieldStyle(.plain)
+                        .accessibilityLabel(Text(CheinCopy(zh: "投诉内容", en: "Complaint details").text(lang)))
+                        .onChange(of: reason) { _, newValue in
+                            if newValue.count > 500 { reason = String(newValue.prefix(500)) }
+                        }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                Text("\(min(reason.count, 500))/500")
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.trailing, CheinRadius.xs)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs - 2)
             .disabled(phase == "submitting")
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 fieldLabel(CheinCopy(zh: "联系方式", en: "Contact info"), required: false)
-                CheinField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact)
+                TextField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact)
+                    .textFieldStyle(.plain)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityLabel(Text(CheinCopy(zh: "联系方式，手机号或微信（可选）", en: "Contact info, Phone or WeChat (optional)").text(lang)))
                     .onChange(of: contact) { _, newValue in
                         if newValue.count > 50 { contact = String(newValue.prefix(50)) }
                     }
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             .disabled(phase == "submitting")
             if phase == "submitting" {
                 ProgressView()
                     .tint(CheinColor.primaryText)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
+                    .background(CheinColor.primaryFill.opacity(0.38), in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(Text(CheinCopy(zh: "正在提交投诉", en: "Submitting complaint").text(lang)))
             } else {
