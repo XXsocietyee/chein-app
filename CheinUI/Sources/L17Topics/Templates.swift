@@ -962,9 +962,9 @@ struct L17TopicTemplateDetail: View {
             case "loading":
                 VStack(spacing: 0) {
                     L17TplBareNav()
-                    L17TplSkeleton()
-                    Spacer(minLength: 0)
+                    loadingSkeleton
                 }
+                .background(CheinAmbientGround().ignoresSafeArea())
             case "error":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -1032,6 +1032,33 @@ struct L17TopicTemplateDetail: View {
     private var shareLine: String {
         let brand = lang == .en ? "Chein" : "城瘾"
         return "\(brand) · \(theme.title.text(lang))"
+    }
+
+    // template.js skel(): line widths are percentages of the padded viewport.
+    private var loadingSkeleton: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: L17Metric.stack) {
+                    RoundedRectangle(cornerRadius: 4)
+                        .frame(height: 268)
+                        .padding(.bottom, 6)
+                    let widths: [CGFloat] = [0.70, 0.40, 1, 1, 0.85]
+                    ForEach(widths.indices, id: \.self) { index in
+                        Capsule()
+                            .frame(width: geo.size.width * widths[index], height: 14)
+                            .padding(.top, index == 2 ? L17Metric.block : 0)
+                    }
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .phaseAnimator(reduceMotion ? [false] : [false, true]) { view, bright in
+                    view.opacity(bright ? 0.10 : 0.05)
+                } animation: { _ in .easeInOut(duration: 0.6) }
+            }
+        }
+        .padding(.horizontal, L17Metric.inset)
+        .padding(.top, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
 
     private var content: some View {

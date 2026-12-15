@@ -69,6 +69,7 @@ struct L02TopicList: View {
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                 .l02Wrap()
                 .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: 22)
                 .padding(.bottom, L02TALayout.subtitleGap)
             if state == "offline" {
                 L02TAOfflineBanner()
@@ -205,11 +206,13 @@ struct L02TopicList: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.leading)
                 .l02Wrap()
+                .frame(minHeight: 22)
             Text(topic.sub.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(L02TATone.ink2)
                 .multilineTextAlignment(.leading)
                 .l02Wrap()
+                .frame(minHeight: 19)
                 .padding(.top, L02TALayout.subTop)
             HStack(alignment: .center, spacing: CheinSpace.cardGap / 2) {
                 HStack(spacing: L02TALayout.tagGap) {
@@ -237,6 +240,7 @@ struct L02TopicList: View {
             .font(.chein(.caption))
             .foregroundStyle(L02TATone.ink2)
             .lineLimit(1)
+            .frame(minHeight: 17)
             .padding(.horizontal, CheinRadius.xs)
             .padding(.vertical, L02TALayout.subTop)
             .background(CheinColor.textPrimary.opacity(0.1), in: CheinRadius.continuous(CheinRadius.xs))
@@ -309,6 +313,8 @@ struct L02ActivityList: View {
                 }
             }
         )
+        .padding(.top, -CheinRadius.s)
+        .background(CheinAmbientGround().ignoresSafeArea())
         .l02Screen()
         .onAppear { if state == "signed-out" { tab = 3 } }
         .onChange(of: state) { _, next in
@@ -353,7 +359,7 @@ struct L02ActivityList: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, L02TALayout.chipPad)
+            .padding(.vertical, L02TALayout.chipPad - 4)
         }
     }
 
@@ -403,7 +409,7 @@ struct L02ActivityList: View {
                 .font(.chein(.footnote))
                 .foregroundStyle(L02TATone.ink3)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 19, alignment: .leading)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs / 2)
                 .padding(.bottom, CheinRadius.s)
@@ -821,6 +827,7 @@ fileprivate struct L02TAOfflineBanner: View {
         .foregroundStyle(CheinColor.destructive)
         .padding(.vertical, CheinRadius.s)
         .padding(.horizontal, L02TALayout.bodyX)
+        .frame(minHeight: 43)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .combine)

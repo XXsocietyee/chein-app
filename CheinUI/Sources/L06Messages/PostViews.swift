@@ -444,15 +444,15 @@ struct PostDetailView: View {
                     .scaleEffect(0.64)
                     .frame(width: CheinRadius.l, height: CheinRadius.l)
                 TextField(placeholder, text: $draft)
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .submitLabel(.send)
                     .focused($writing)
                     .onSubmit(sendReply)
                     .accessibilityLabel(Text(CheinCopy(zh: "添加回复", en: "Add a reply").text(lang)))
                 barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
-                barIcon("square.grid.2x2", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
-                barIcon("arrow.up.left.and.arrow.down.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
+                barIcon("GIF", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
+                barIcon("arrow.down.left.and.arrow.up.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
             }
             .padding(.leading, CheinRadius.xs)
             .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
@@ -474,10 +474,21 @@ struct PostDetailView: View {
 
     private func barIcon(_ name: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: name)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .frame(width: CheinHit.minimum - CheinRadius.xs / 2, height: CheinHit.minimum)
+            Group {
+                if name == "GIF" {
+                    Text(verbatim: "GIF")
+                        .font(.chein(.caption, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(2)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1))
+                } else {
+                    Image(systemName: name).font(.chein(.title3))
+                }
+            }
+            .foregroundStyle(CheinColor.textSecondary)
+            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(label.text(lang)))
@@ -512,7 +523,7 @@ struct PostDetailView: View {
     // MARK: - Media (threads.js .th2-media: single photo 4:3 full width, several photos 202×270 strip; double tap = heart burst)
 
     @ViewBuilder
-    private func mediaRow(paths: [String], likes: Bool) -> some View {
+    private func mediaRow(paths: [String], likes: Bool, bleed: Bool = false) -> some View {
         let count = paths.count
         if count == 1 {
             tile(0, path: paths[0], likes: likes)
@@ -527,10 +538,10 @@ struct PostDetailView: View {
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.trailing, CheinSpace.side)
+                .padding(.trailing, bleed ? CheinSpace.side : 0)
             }
             .scrollTargetBehavior(.viewAligned)
-            .padding(.trailing, -CheinSpace.side)
+            .padding(.trailing, bleed ? -CheinSpace.side : 0)
         }
     }
 
@@ -645,7 +656,7 @@ struct PostDetailView: View {
                                 .frame(height: 161)
                                 .padding(.leading, legacyIndent)
                         } else {
-                            mediaRow(paths: paths, likes: false)
+                            mediaRow(paths: paths, likes: false, bleed: true)
                                 .padding(.leading, legacyIndent)
                         }
                     }
