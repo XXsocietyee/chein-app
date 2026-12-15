@@ -385,12 +385,15 @@ struct L17TopicDetail: View {
                             .id("s2")
                         banner
                         stats
-                        if showsJourney { journey }
-                        Color.clear
-                            .frame(height: lead)
-                            .id("route-start")
-                            .padding(.top, -lead)
-                            .allowsHitTesting(false)
+                        ZStack(alignment: .bottom) {
+                            if showsJourney { journey }
+                            if state == "route" {
+                                Color.clear
+                                    .frame(height: lead)
+                                    .id("route-start")
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                             Section {
                                 pane
