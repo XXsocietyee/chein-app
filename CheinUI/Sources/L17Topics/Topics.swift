@@ -534,7 +534,7 @@ struct L17TopicDetail: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, state == "offline" ? L17Metric.stack : max(CheinTopic.welcomeTop, inset + CheinHit.minimum))
                 L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
-                    .padding(.top, CheinSpace.sectionTop * 2)
+                    .padding(.top, state == "offline" ? L17Metric.tight : CheinSpace.sectionTop * 2)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1558,7 +1558,13 @@ struct L17TopicDetail: View {
                 L17Text(done > 0 ? L17Copy("已点亮 \(done) 站，继续前往\(nodes[done].name.zh)", "\(done) stops lit. Next: \(nodes[done].name.en)") : L17Copy("走完 \(total) 站，打开终点宝箱", "Finish \(total) stops to open the chest at the end"), style: .caption, color: CheinColor.textTertiary)
                     .padding(.top, 3)
                     .padding(.bottom, CheinRadius.s + 2)
-                rail(done: done, total: total)
+                if typeSize.isAccessibilitySize {
+                    ProgressView(value: Double(done), total: Double(max(1, total)))
+                        .tint(CheinColor.warning)
+                        .accessibilityLabel(Text(L17Copy("已点亮 \(done) / \(total) 站", "\(done) of \(total) stops lit").text(lang)))
+                } else {
+                    rail(done: done, total: total)
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.s + 2)
