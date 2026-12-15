@@ -71,7 +71,7 @@ struct POIDetailPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(L03Ambient())
         .navigationTitle(shown == "catalog" ? poi.name.text(lang) : L03Text.spot.text(lang))
-        .l03PoiNav(large: shown == "catalog" || !interactive)
+        .l03LargeNav()
         .l03Back(isRoot: isRoot)
         .toolbar {
             ToolbarItem(placement: .l03Trail) {
@@ -141,7 +141,9 @@ struct POIDetailPage: View {
     private var main: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 2) {
-                if shown != "merchant-error" { hero }
+                if shown != "merchant-error" {
+                    hero.padding(.bottom, -L03Measure.tight / 2)
+                }
                 section(L03Text.album.text(lang)) { gallery }
                 section(L03Text.featured.text(lang)) { featuredRow }
                 challengeCard
@@ -171,10 +173,10 @@ struct POIDetailPage: View {
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: L03Measure.tight) {
+        VStack(alignment: .leading, spacing: 0) {
             CheinPicture(L03Data.covers[0])
                 .frame(maxWidth: .infinity)
-                .frame(height: L03Measure.hero)
+                .frame(height: L03Measure.hero - L03Measure.tight / 4)
                 .clipped()
             HStack(alignment: .bottom, spacing: CheinSpace.cardGap) {
                 // Prototype: memoji-1 avatar, 64 pt, white fill, 3 pt black ring.
@@ -195,9 +197,10 @@ struct POIDetailPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .offset(y: -CheinSpace.sectionTop)
+            .padding(.top, -CheinSpace.sectionTop)
             tagRow([CheinCopy(zh: "咖啡", en: "Coffee"), L03Text.pet, L03Text.quiet])
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.top, L03Measure.tight * 1.25)
         }
     }
 
@@ -736,12 +739,5 @@ struct POIDetailPage: View {
         }, commit: {
             removed = nil
         }))
-    }
-}
-
-fileprivate extension View {
-    /// Prototype: the catalog variant (and the state boxes) open with a large title; the shop page starts with its hero photo under an inline bar.
-    @ViewBuilder func l03PoiNav(large: Bool) -> some View {
-        if large { self.l03LargeNav() } else { self.l03InlineNav() }
     }
 }
