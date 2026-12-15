@@ -64,10 +64,6 @@ private struct L02SQPic: Identifiable {
 }
 
 private enum L02SQData {
-    static let hub = CheinCopy(
-        zh: L02SquareCopy.hub.zh,
-        en: "Found the mini-program's “smart route planning” gets Shanghai so well! Enter the Bund and Yu Garden, and it builds a one-day “Old City eats + Bund night view” route, even marking the must-try Nanxiang soup dumpling window in Yu Garden. Lazy folks, just copy it~"
-    )
     static let night = L02SQPic(id: "fe-night", symbol: "moon.stars", tint: CheinColor.accent)
     static let flavor = L02SQPic(id: "flavor-tour", symbol: "fork.knife", tint: CheinColor.warning)
     static let slice = L02SQPic(id: "shanghai-slice", symbol: "building.2", tint: CheinColor.sealInk)
@@ -235,7 +231,7 @@ struct L02Square: View {
     private var postText: CheinCopy {
         if let edited { return edited }
         if live == "long-value" { return L02SquareCopy.long }
-        return basePost?.text ?? L02SQData.hub
+        return basePost?.text ?? L02SquareCopy.hub
     }
 
     private var author: CheinCopy { own ? L02SQData.me : (basePost?.who ?? L02SQData.hubName) }
@@ -384,6 +380,7 @@ struct L02Square: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .background(CheinAmbientGround().ignoresSafeArea())
     }
 
     private var header: some View {

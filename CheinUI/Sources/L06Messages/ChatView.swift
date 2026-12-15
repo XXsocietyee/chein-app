@@ -70,7 +70,7 @@ struct L06ChatView: View {
         VStack(spacing: 0) {
             header
             if showsHero { hero }
-            if model.phase == "offline" {
+            if model.phase == "offline" && !showsHero {
                 L06Banner(text: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
                     .padding(.bottom, CheinRadius.xs)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -199,9 +199,9 @@ struct L06ChatView: View {
     }
 
     var statusLine: CheinCopy {
+        if model.phase == "offline" { return CheinCopy(zh: "未连接 · 显示上次缓存的消息", en: "Not connected · Showing cached messages") }
         if model.typing { return CheinCopy(zh: "对方正在输入…", en: "Typing…") }
         if model.phase == "blocked" { return CheinCopy(zh: "已拉黑", en: "Blocked") }
-        if model.phase == "offline" { return CheinCopy(zh: "未连接", en: "Not connected") }
         return CheinCopy(zh: "在线", en: "Online")
     }
 
@@ -266,15 +266,15 @@ struct L06ChatView: View {
                             .transition(insertion(bubble))
                     }
                     streamFoot
+                    // Include the direct chat's trailing space in scrollTo rather than outside its anchor.
                     Color.clear
-                        .frame(height: 1)
+                        .frame(height: kind == .room ? 1 : 14)
                         .id(L06ChatView.bottomID)
                         .onAppear { atBottom = true }
                         .onDisappear { atBottom = false }
                 }
                 .padding(.top, CheinRadius.xs)
-                // v36 .channel-msgs uses 14 + 12 pt. The scroll anchor already occupies 1 pt.
-                .padding(.bottom, kind == .room ? CheinSpace.titleToContent : 25)
+                .padding(.bottom, kind == .room ? CheinSpace.titleToContent : 0)
             }
             .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
@@ -696,13 +696,17 @@ struct L06ChatView: View {
         let ink = mine ? CheinColor.primaryText : CheinColor.textPrimary
         switch bubble.kind {
         case .text:
-            Text(L06ChatText.mentions(bubble.text.text(lang), ink: ink, mention: CheinColor.accent, fill: CheinColor.accent.opacity(mine ? 0.12 : 0.24)))
+            let text = Text(L06ChatText.mentions(bubble.text.text(lang), ink: ink, mention: CheinColor.accent, fill: CheinColor.accent.opacity(mine ? 0.12 : 0.24)))
                 .font(.chein(.subhead))
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 13)
-                .padding(.vertical, CheinRadius.s)
-                .background(fill, in: bubbleShape(mine: mine))
+            ViewThatFits(in: .horizontal) {
+                text.fixedSize()
+                text.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .background(fill, in: bubbleShape(mine: mine))
         case .image:
             L06ChatPhoto(bubble: bubble)
                 .thumbnail(width: 180, maxHeight: 240)

@@ -327,17 +327,25 @@ struct DiscordChannelSettingsPage: View {
             }
         }
         .overlay { DiscordInviteSheet(presented: $showInvite) }
+        .accessibilityHidden(confirmDelete)
         .overlay {
-            DiscordPopConfirm(
-                isPresented: $confirmDelete,
-                title: CheinCopy(zh: "删除 #\(channelNameZH)？", en: "Delete #\(channelNameEN)?"),
-                message: CheinCopy(zh: "删除后频道里的所有消息都会消失，无法恢复。", en: "All messages in the channel will disappear and can't be recovered."),
-                confirm: CheinCopy(zh: "删除频道", en: "Delete channel")
-            ) {
-                session.show(CheinCopy(zh: "已删除 #\(channelNameZH)", en: "Deleted #\(channelNameEN)"))
-                session.pop()
+            if confirmDelete {
+                ZStack {
+                    CheinColor.settingsGround.opacity(0.72)
+                        .ignoresSafeArea()
+                        .onTapGesture { confirmDelete = false }
+                    ViewThatFits(in: .vertical) {
+                        deleteCard
+                        ScrollView { deleteCard }
+                    }
+                    .padding(.horizontal, 18)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { confirmDelete = false }
+                    .transition(.scale(scale: 1.08).combined(with: .opacity))
+                }
             }
         }
+        .animation(CheinMotion.pop, value: confirmDelete)
         .onAppear {
             switch state {
             case "delete-confirm":
@@ -398,6 +406,36 @@ struct DiscordChannelSettingsPage: View {
         let typed = session.settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
         if typed.isEmpty || typed == DiscordData.channelTitle.zh { return DiscordData.channelTitle.en }
         return typed
+    }
+
+    private var deleteCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.chein(.largeTitle, weight: .semibold))
+                .foregroundStyle(CheinColor.warning)
+                .frame(minHeight: 40)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
+            DiscordText(copy: CheinCopy(zh: "删除 #\(channelNameZH)？", en: "Delete #\(channelNameEN)?"), style: .title3, weight: .bold, alignment: .center)
+            DiscordText(
+                copy: CheinCopy(zh: "删除后频道里的所有消息都会消失，无法恢复。", en: "All messages in the channel will disappear and can't be recovered."),
+                style: .subhead, color: CheinColor.textSecondary, alignment: .center
+            )
+            .lineSpacing(3)
+            .padding(.bottom, CheinRadius.s)
+            DiscordWideButton(title: CheinCopy(zh: "删除频道", en: "Delete channel"), ink: CheinColor.destructive, haptic: .warning) {
+                confirmDelete = false
+                session.show(CheinCopy(zh: "已删除 #\(channelNameZH)", en: "Deleted #\(channelNameEN)"))
+                session.pop()
+            }
+            DiscordWideButton(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary) {
+                confirmDelete = false
+            }
+        }
+        .padding(CheinRadius.card)
+        .padding(.top, CheinRadius.s)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+        .overlay(CheinRadius.continuous(CheinRadius.sheet).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
     }
 
     private func askDelete() {

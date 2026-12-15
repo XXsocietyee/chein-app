@@ -2611,7 +2611,7 @@ struct ClubEditPage: View {
         pageTitle
         if showDraft {
             draftBanner
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinSpace.side)
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }
         L08FmGroupTitle(copy: CheinCopy(zh: "俱乐部形象", en: "Club image"))
@@ -2738,19 +2738,25 @@ struct ClubEditPage: View {
             .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .combine)
-            L08WrapLayout(spacing: CheinRadius.xs) {
-                draftButton(CheinCopy(zh: "恢复草稿", en: "Restore draft")) {
-                    withAnimation(CheinMotion.pop) { showDraft = false }
-                    name = lang == .en ? "Bund Night Walk Club · Winter" : "外滩夜行俱乐部 · 冬季"
-                    say(CheinCopy(zh: "已恢复草稿", en: "Draft restored"))
-                }
-                draftButton(CheinCopy(zh: "放弃本机草稿，读取当前资料", en: "Discard this device's draft and load current data")) {
-                    withAnimation(CheinMotion.pop) { showDraft = false }
-                    say(CheinCopy(zh: "已读取当前资料", en: "Current profile loaded"))
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CheinRadius.xs) { draftActions }
+                VStack(alignment: .leading, spacing: CheinRadius.xs) { draftActions }
             }
             .padding(.horizontal, CheinSpace.side)
         }
+    }
+
+    @ViewBuilder private var draftActions: some View {
+        draftButton(CheinCopy(zh: "恢复草稿", en: "Restore draft")) {
+            withAnimation(CheinMotion.pop) { showDraft = false }
+            name = lang == .en ? "Bund Night Walk Club · Winter" : "外滩夜行俱乐部 · 冬季"
+            say(CheinCopy(zh: "已恢复草稿", en: "Draft restored"))
+        }
+        draftButton(CheinCopy(zh: "放弃本机草稿，读取当前资料", en: "Discard draft and reload profile")) {
+            withAnimation(CheinMotion.pop) { showDraft = false }
+            say(CheinCopy(zh: "已读取当前资料", en: "Current profile loaded"))
+        }
+        .accessibilityHint(Text(CheinCopy(zh: "放弃本机草稿，读取当前资料", en: "Discard this device's draft and load current data").text(lang)))
     }
 
     /// `.btn.secondary.small`: 36 pt grey pill (44 pt hit), hairline edge.
@@ -2760,7 +2766,8 @@ struct ClubEditPage: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, 4)
                 .frame(minHeight: 36)
                 .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
                 .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
