@@ -535,25 +535,29 @@ struct ChannelRoot: View {
         if room.kind == "voice" {
             voiceRow(room, closed: closed)
         } else {
-            L01ChanAnchor { frame in
-                L01ChanRoomButton(
-                    onTap: { openRoom(room) },
-                    onHold: {
-                        present(L01ChanLift(
-                            frame: frame(),
-                            preview: AnyView(roomLabel(room).padding(.horizontal, CheinRadius.xs)),
-                            title: nil,
-                            items: roomMenu(room)
-                        ))
-                    }
-                ) {
-                    roomLabel(room)
-                }
+            roomButton(room, onTap: { openRoom(room) }) {
+                roomLabel(room)
             }
             .padding(.horizontal, CheinRadius.xs)
-            .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) {
-                present(L01ChanLift(frame: .zero, preview: nil, title: room.name, items: roomMenu(room)))
-            }
+        }
+    }
+
+    // Both text and voice channel headers are .dc-ch. The participant list is separate.
+    private func roomButton<Label: View>(
+        _ room: L01Fixtures.Room, onTap: @escaping () -> Void, @ViewBuilder label: @escaping () -> Label
+    ) -> some View {
+        L01ChanAnchor { frame in
+            L01ChanRoomButton(onTap: onTap, onHold: {
+                present(L01ChanLift(
+                    frame: frame(),
+                    preview: AnyView(label().padding(.horizontal, CheinRadius.xs)),
+                    title: nil,
+                    items: roomMenu(room)
+                ))
+            }) { label() }
+        }
+        .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) {
+            present(L01ChanLift(frame: .zero, preview: nil, title: room.name, items: roomMenu(room)))
         }
     }
 
@@ -601,7 +605,7 @@ struct ChannelRoot: View {
     private func voiceRow(_ room: L01Fixtures.Room, closed: Bool) -> some View {
         let live = !room.speaking.isEmpty
         return VStack(alignment: .leading, spacing: 6) {
-            Button { askVoice(room) } label: {
+            roomButton(room, onTap: { askVoice(room) }) {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "speaker.wave.2.fill")
                         .font(.chein(.body, weight: .medium))
@@ -622,7 +626,6 @@ struct ChannelRoot: View {
                 .frame(minHeight: CheinSpace.side * 2 + 3)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L01ChanRowStyle())
             .accessibilityHint(Text(CheinCopy(zh: "加入语音", en: "Join voice").text(lang)))
             if live && !closed {
                 VStack(alignment: .leading, spacing: 6) {
@@ -955,7 +958,7 @@ struct ChannelRoot: View {
 
     private func swipeActs(_ item: L01ChanItem) -> [L01ChanAct] {
         let readAct = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.accent) { markRead(item) }
-        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive, deletes: true) { delete(item) }
+        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { delete(item) }
         switch item.kind {
         case .conv:
             let muted = isMuted(item)
@@ -1412,15 +1415,6 @@ fileprivate struct L01ChanRailPress: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .offset(y: configuration.isPressed ? 1 : 0)
-            .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
-/// `.dc-ch:active{background:rgba(255,255,255,.08)}`.
-fileprivate struct L01ChanRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.xs))
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
@@ -2037,27 +2031,17 @@ fileprivate struct L01ChanMenuPress: ButtonStyle {
     }
 }
 
-// MARK: - Swipe row (zz-messages.js .msgx-item + zz-ix.js full swipe)
+// MARK: - Swipe row (zz-messages.js .msgx-item opts out of zz-ix.js via data-sw)
 
 fileprivate struct L01ChanAct: Identifiable {
     let id = UUID()
     let title: CheinCopy
     let symbol: String
     let fill: Color
-    var deletes = false
     let run: () -> Void
-
-    init(title: CheinCopy, symbol: String, fill: Color, deletes: Bool = false, run: @escaping () -> Void) {
-        self.title = title
-        self.symbol = symbol
-        self.fill = fill
-        self.deletes = deletes
-        self.run = run
-    }
 }
 
-/// Drag left reveals 72 pt actions (rubber-band past the end, settle open past 40 %); a long drag past the actions
-/// stretches 删除 across the row and deletes on release. Hold 0.48 s for the action sheet. Tapping an open row closes it.
+/// A left drag only reveals actions. The user must choose one, even after a long pull.
 fileprivate struct L01ChanSwipeRow<Content: View>: View {
     let id: String
     let acts: [L01ChanAct]
@@ -2072,15 +2056,10 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     @GestureState private var tracking = false
     @State private var axis: Axis?
     @State private var pressed = false
-    @State private var full = false
-    @State private var rowWidth: CGFloat = 320
     @State private var holds = 0
-    @State private var fullTicks = 0
     @State private var settles = 0
 
     private var revealWidth: CGFloat { CGFloat(acts.count) * L01ChanMetric.swipeWidth }
-    private var deleteAct: L01ChanAct? { acts.last(where: \.deletes) }
-    private var fullAt: CGFloat { max(revealWidth + CheinSpace.cta, rowWidth * 0.62) }
 
     var body: some View {
         content()
@@ -2107,11 +2086,11 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
             }
             .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
                 pressed = false
-                guard offset == 0 else { return }
+                openRow = nil
                 holds += 1
                 onHold()
             } onPressingChanged: { down in
-                withAnimation(reduce ? nil : CheinMotion.press) { pressed = down && offset == 0 }
+                withAnimation(reduce ? nil : CheinMotion.press) { pressed = down }
             }
             .simultaneousGesture(drag)
             .offset(x: offset)
@@ -2124,31 +2103,21 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                 }
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { rowWidth = geo.size.width }
-                    .onChange(of: geo.size.width) { _, next in rowWidth = next }
-            }
-        )
         .onChange(of: tracking) { _, active in
-            // On cancellation, restore the prior reveal without committing a full swipe.
+            // Scroll arbitration can interrupt the drag without calling onEnded.
             guard !active, let locked = axis else { return }
             axis = nil
             guard locked == .horizontal else { return }
-            full = false
             settle(openRow == id ? base : 0)
         }
         .onChange(of: openRow) { _, next in
             guard next != id else { return }
             if axis == .horizontal {
                 axis = .vertical
-                full = false
             }
             if offset != 0 { settle(0) }
         }
         .cheinHaptic(.light, trigger: holds)
-        .cheinHaptic(.medium, trigger: fullTicks)
         .cheinHaptic(.selection, trigger: settles)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -2162,18 +2131,13 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
 
     private var actionStrip: some View {
         HStack(spacing: 0) {
-            if full, let deleteAct {
-                actionButton(deleteAct, stretch: true)
-            } else {
-                ForEach(acts) { act in
-                    actionButton(act, stretch: false)
-                }
+            ForEach(acts) { act in
+                actionButton(act)
             }
         }
-        .animation(reduce ? nil : CheinMotion.pop, value: full)
     }
 
-    private func actionButton(_ act: L01ChanAct, stretch: Bool) -> some View {
+    private func actionButton(_ act: L01ChanAct) -> some View {
         Button {
             settle(0)
             act.run()
@@ -2189,13 +2153,11 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
             }
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: stretch ? .trailing : .center)
-            .padding(.trailing, stretch ? CheinSpace.side + 6 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(act.fill)
             .contentShape(Rectangle())
         }
         .buttonStyle(L01PressStyle(scale: 0.96))
-        .frame(maxWidth: stretch ? .infinity : nil)
         .frame(minWidth: 0)
     }
 
@@ -2218,30 +2180,14 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                 guard axis == .horizontal else { return }
                 var x = base + dx
                 if x > 0 { x *= 0.25 }
-                if deleteAct == nil, x < -revealWidth {
+                if x < -revealWidth {
                     x = -revealWidth + (x + revealWidth) * 0.3
-                }
-                x = max(x, -rowWidth)
-                let isFull = deleteAct != nil && x < -fullAt
-                if isFull != full {
-                    full = isFull
-                    fullTicks += 1
                 }
                 offset = x
             }
             .onEnded { _ in
                 defer { axis = nil }
                 guard axis == .horizontal else { return }
-                if full, let deleteAct {
-                    full = false
-                    withAnimation(reduce ? nil : CheinMotion.swipeBackFinish) { offset = -rowWidth }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + (reduce ? 0 : 0.18)) {
-                        deleteAct.run()
-                        offset = 0
-                        if openRow == id { openRow = nil }
-                    }
-                    return
-                }
                 settle(offset < -revealWidth * 0.4 ? -revealWidth : 0)
             }
     }
