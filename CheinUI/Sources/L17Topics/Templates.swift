@@ -28,8 +28,10 @@ struct L17TemplateDetail: View {
                 VStack(spacing: 0) {
                     L17TplBareNav()
                     L17TplSkeleton()
+                        .opacity(0.5)
                     Spacer(minLength: 0)
                 }
+                .background(CheinColor.ground)
             case "error":
                 VStack(spacing: 0) {
                     L17TplBareNav()

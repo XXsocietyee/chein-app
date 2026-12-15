@@ -826,21 +826,23 @@ struct L17ProjectDetail: View {
     }
 
     private var loadingView: some View {
-        ZStack(alignment: .top) {
+        VStack(spacing: 0) {
+            navBar
             VStack(alignment: .leading, spacing: L17Metric.stack) {
-                L17ProjBone(height: L17Metric.hero, radius: 0)
+                L17ProjBone(height: 260, radius: 0)
                 VStack(alignment: .leading, spacing: L17Metric.stack) {
                     L17ProjBone(height: L17Metric.block + L17Metric.tight / 2, fraction: 0.7)
                     L17ProjBone(height: CheinRadius.m, fraction: 0.5)
-                    L17ProjBone(height: CheinSpace.rowHeight * 2)
-                    L17ProjBone(height: CheinSpace.rowHeight * 2)
+                    L17ProjBone(height: 120)
+                    L17ProjBone(height: 120)
                 }
                 .padding(.horizontal, L17Metric.inset)
-                .padding(.top, L17Metric.tight)
+                .padding(.top, 4)
                 Spacer(minLength: 0)
             }
-            navBar
+            .opacity(0.5)
         }
+        .background(CheinColor.ground)
         .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
 
