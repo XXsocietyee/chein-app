@@ -2,6 +2,16 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+// proto.css dark chat surfaces and discord.js role colours.
+enum L06ChatInk {
+    static let raised = Color(red: 42 / 255, green: 42 / 255, blue: 44 / 255)
+    static let secondary = Color(white: 199 / 255)
+    static let muted = Color(white: 168 / 255)
+    static let admin = Color(red: 100 / 255, green: 168 / 255, blue: 1)
+    static let mention = Color(red: 156 / 255, green: 200 / 255, blue: 1)
+    static let highlight = Color(red: 1, green: 214 / 255, blue: 10 / 255)
+}
+
 /// Shared pieces of the chat engine (proto/pages/channel/_shared.js from l.501 + discord.js chat CSS):
 /// typing dots, voice bars, the hold-to-talk recorder card, skeletons, centred state boxes, photo tiles,
 /// the full-screen image viewer, the long-press wrapper and mention styling.
@@ -239,6 +249,17 @@ struct L06ChatPhoto: View {
         CheinPicture(path, mode: mode)
     }
 
+    func thumbnail(width: CGFloat, maxHeight: CGFloat) -> some View {
+        var aspect: CGFloat = 8 / 5
+        #if canImport(UIKit)
+        if let size = CheinAssets.uiImage(path)?.size, size.width > 0, size.height > 0 {
+            aspect = size.width / size.height
+        }
+        #endif
+        let height = min(width / aspect, maxHeight)
+        return frame(width: height * aspect, height: height)
+    }
+
     static func path(for bubble: L06Bubble) -> String {
         if let src = bubble.src { return src }
         if bubble.kind == .route, let topic = bubble.topicID, let cover = topicCovers[topic] { return cover }
@@ -259,14 +280,22 @@ struct L06ChatFace: View {
     let id: String
     var size: CGFloat = 40
 
+    private var tint: Color {
+        switch id {
+        case "host": Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
+        case "lin": Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
+        default: L06People.color(id)
+        }
+    }
+
     var body: some View {
         ZStack {
-            Circle().fill(L06People.color(id))
+            Circle().fill(tint)
             if let path = L06People.picture(id) {
                 CheinPicture(path).clipShape(Circle())
             } else {
                 Text(L06People.letter(id))
-                    .font(.chein(size >= 30 ? .body : .caption, weight: .bold))
+                    .font(.chein(size >= 40 ? .subhead : .footnote, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
         }

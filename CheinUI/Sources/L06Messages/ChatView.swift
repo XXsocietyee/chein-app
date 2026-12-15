@@ -78,7 +78,7 @@ struct L06ChatView: View {
             if showsComposer { composer }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .cheinGround(.content)
+        .background(CheinAmbientGround().ignoresSafeArea())
         .overlay { recorderOverlay }
         .overlay { liftOverlay }
         .overlay { viewerOverlay }
@@ -122,10 +122,16 @@ struct L06ChatView: View {
     var showsComposer: Bool { model.phase != "signed-out" }
 
     var peerName: CheinCopy {
-        model.peer == "hub" ? CheinCopy(zh: "城瘾官方", en: "Chein Official") : L06People.name(model.peer)
+        model.peer == "hub" ? CheinCopy(zh: "城瘾官方", en: "Chein Official") : name(model.peer)
     }
 
-    func name(_ id: String) -> CheinCopy { id == "me" ? CheinCopy(zh: "我", en: "Me") : L06People.name(id) }
+    func name(_ id: String) -> CheinCopy {
+        switch id {
+        case "me": CheinCopy(zh: "我", en: "Me")
+        case "you": CheinCopy(zh: "阿柚", en: "A-You")
+        default: L06People.name(id)
+        }
+    }
 
     var header: some View {
         HStack(spacing: CheinRadius.xs) {
@@ -134,7 +140,7 @@ struct L06ChatView: View {
             Spacer(minLength: CheinRadius.xs)
             trailingButtons
         }
-        .padding(.trailing, CheinRadius.xs)
+        .padding(.trailing, CheinSpace.side)
         .frame(minHeight: CheinHit.minimum)
         .overlay {
             if isSystem {
@@ -155,10 +161,10 @@ struct L06ChatView: View {
                 }
                 Button { more() } label: {
                     L06Label(CheinCopy(zh: "更多", en: "More"), style: .subhead, weight: .semibold)
-                        .padding(.horizontal, CheinRadius.s)
-                        .padding(.vertical, CheinRadius.xs)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .padding(.horizontal, 10)
                         .frame(minHeight: CheinHit.minimum)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L06PressStyle())
@@ -178,7 +184,7 @@ struct L06ChatView: View {
                             .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs / 2))
                     }
                 }
-                L06Label(statusLine, style: .caption, color: model.typing ? CheinColor.success : CheinColor.textTertiary)
+                L06Label(statusLine, style: .caption, color: model.typing ? CheinColor.success : L06ChatInk.muted)
                     .id(statusLine.zh)
                     .transition(.opacity)
             }
@@ -251,7 +257,7 @@ struct L06ChatView: View {
     var messageScroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: kind == .room ? 0 : CheinRadius.xs) {
+                LazyVStack(alignment: .leading, spacing: kind == .room ? 0 : CheinRadius.s) {
                     streamHead
                     ForEach(model.messages) { bubble in
                         messageRow(bubble)
@@ -266,9 +272,9 @@ struct L06ChatView: View {
                         .onDisappear { atBottom = false }
                 }
                 .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.s)
+                .padding(.bottom, kind == .room ? CheinSpace.titleToContent : CheinRadius.s)
             }
-            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .bottom) {
                 if kind == .room, !atBottom {
@@ -445,14 +451,14 @@ struct L06ChatView: View {
                 timeStamp(bubble)
                 chatRow(bubble)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, 14)
         }
     }
 
     @ViewBuilder
     func timeStamp(_ bubble: L06Bubble) -> some View {
         if let time = bubble.time {
-            L06Label(time, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+            L06Label(time, style: .caption, color: L06ChatInk.muted, alignment: .center)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinRadius.s)
         }
@@ -467,7 +473,7 @@ struct L06ChatView: View {
 
     func sysLine(_ bubble: L06Bubble) -> some View {
         HStack(spacing: CheinRadius.xs / 2) {
-            L06Label(recallText(bubble), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+            L06Label(recallText(bubble), style: .caption, color: L06ChatInk.muted, alignment: .center)
             if bubble.kind == .recalled, bubble.author == "me", !bubble.text.zh.isEmpty {
                 Button { reeditBubble(bubble) } label: {
                     L06Label(CheinCopy(zh: "重新编辑", en: "Edit again"), style: .caption, weight: .semibold)
@@ -499,10 +505,10 @@ struct L06ChatView: View {
                         L06Label(CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), style: .subhead, weight: .semibold)
                         Spacer(minLength: CheinRadius.xs)
                         if let time = bubble.time {
-                            L06Label(time, style: .caption, color: CheinColor.textTertiary)
+                            L06Label(time, style: .caption, color: L06ChatInk.muted)
                         }
                     }
-                    L06Label(bubble.text, style: .footnote, color: CheinColor.textSecondary, lines: bubble.expanded ? nil : 3)
+                    L06Label(bubble.text, style: .footnote, color: L06ChatInk.secondary, lines: bubble.expanded ? nil : 3)
                 }
             }
             .padding(CheinSpace.side)
@@ -530,12 +536,12 @@ struct L06ChatView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         L06Label(bubble.text, weight: .semibold)
                         if let sub = parts.first {
-                            L06Label(sub, style: .footnote, color: CheinColor.textTertiary)
+                            L06Label(sub, style: .footnote, color: L06ChatInk.muted)
                         }
                     }
                 }
                 if parts.count > 1 {
-                    L06Label(parts[1], style: .footnote, color: CheinColor.textSecondary)
+                    L06Label(parts[1], style: .footnote, color: L06ChatInk.secondary)
                 }
                 CheinButton(CheinCopy(zh: "查看详情", en: "View details").text(lang), kind: .secondary, haptic: .selection) {
                     openCard(bubble)
@@ -562,7 +568,7 @@ struct L06ChatView: View {
 
     func chatRow(_ bubble: L06Bubble) -> some View {
         let mine = bubble.author == "me"
-        return HStack(alignment: mine ? .center : .top, spacing: CheinRadius.xs) {
+        return HStack(alignment: mine ? .center : .top, spacing: 9) {
             if mine {
                 Spacer(minLength: CheinSpace.sectionTop)
                 sendState(bubble)
@@ -583,7 +589,7 @@ struct L06ChatView: View {
                 pressable(bubble) { bubbleBody(bubble) }
                 reactRow(bubble, room: false)
                 if mine, bubble.id == lastMineID, !bubble.sending, !bubble.failed {
-                    L06Label(bubble.read ? CheinCopy(zh: "已读", en: "Read") : CheinCopy(zh: "已送达", en: "Delivered"), style: .caption, color: CheinColor.textTertiary)
+                    L06Label(bubble.read ? CheinCopy(zh: "已读", en: "Read") : CheinCopy(zh: "已送达", en: "Delivered"), style: .caption, color: L06ChatInk.muted)
                         .transition(.opacity)
                 }
             }
@@ -604,7 +610,7 @@ struct L06ChatView: View {
 
     func whoLine(_ bubble: L06Bubble) -> some View {
         HStack(spacing: CheinRadius.xs / 2) {
-            L06Label(name(bubble.author), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+            L06Label(name(bubble.author), style: .caption, weight: .semibold, color: L06ChatInk.secondary)
             if kind == .room, bubble.author == "host" {
                 L06Label(CheinCopy(zh: "群主", en: "Owner"), style: .caption, weight: .semibold, color: CheinColor.warning)
             }
@@ -636,13 +642,13 @@ struct L06ChatView: View {
 
     func quoteChip(_ id: String) -> some View {
         Button { jumpTo(id) } label: {
-            L06Label(quoteLabel(id), style: .caption, color: CheinColor.textTertiary, lines: 2)
+            L06Label(quoteLabel(id), style: .caption, color: L06ChatInk.muted, lines: 2)
                 .padding(.leading, CheinRadius.xs + 2)
                 .padding(.trailing, CheinRadius.xs)
                 .padding(.vertical, 5)
                 .background(CheinColor.secondaryFill.opacity(0.5), in: CheinRadius.continuous(CheinRadius.xs))
                 .overlay(alignment: .leading) {
-                    Capsule().fill(CheinColor.textTertiary).frame(width: 2).padding(.vertical, 3)
+                    Capsule().fill(L06ChatInk.muted).frame(width: 2).padding(.vertical, 3)
                 }
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
@@ -673,19 +679,20 @@ struct L06ChatView: View {
     @ViewBuilder
     func bubbleBody(_ bubble: L06Bubble) -> some View {
         let mine = bubble.author == "me"
-        let fill = mine ? CheinColor.primaryFill : CheinColor.surface
+        let fill = mine ? CheinColor.primaryFill : L06ChatInk.raised
         let ink = mine ? CheinColor.primaryText : CheinColor.textPrimary
         switch bubble.kind {
         case .text:
             Text(L06ChatText.mentions(bubble.text.text(lang), ink: ink, mention: CheinColor.accent, fill: CheinColor.accent.opacity(mine ? 0.12 : 0.24)))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinRadius.s)
-                .padding(.vertical, CheinRadius.xs + 2)
+                .padding(.horizontal, 13)
+                .padding(.vertical, CheinRadius.s)
                 .background(fill, in: bubbleShape(mine: mine))
         case .image:
             L06ChatPhoto(bubble: bubble)
-                .frame(width: 180, height: 220)
+                .thumbnail(width: 180, maxHeight: 240)
                 .overlay {
                     if let progress = bubble.progress, progress < 100 {
                         ZStack {
@@ -724,15 +731,15 @@ struct L06ChatView: View {
     func locationCard(_ bubble: L06Bubble) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinRadius.s) {
-                Image(systemName: "mappin.and.ellipse")
+                Image(systemName: "mappin.circle.fill")
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.accent)
+                    .foregroundStyle(L06ChatInk.muted)
                     .frame(width: 36, height: 36)
                     .background(CheinColor.accent.opacity(0.18), in: CheinRadius.continuous(CheinRadius.xs))
                 VStack(alignment: .leading, spacing: 2) {
                     L06Label(bubble.text, style: .subhead, weight: .semibold)
                     if let detail = bubble.detail {
-                        L06Label(detail, style: .caption, color: CheinColor.textTertiary)
+                        L06Label(detail, style: .caption, color: L06ChatInk.muted)
                     }
                 }
                 Spacer(minLength: 0)
@@ -740,7 +747,7 @@ struct L06ChatView: View {
             .padding(.horizontal, CheinRadius.s)
             .padding(.vertical, CheinRadius.s)
             Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5)
-            L06Label(CheinCopy(zh: "导航过去", en: "Get directions"), style: .footnote, color: CheinColor.textSecondary)
+            L06Label(CheinCopy(zh: "导航过去", en: "Get directions"), style: .footnote, color: L06ChatInk.secondary)
                 .padding(.horizontal, CheinRadius.s)
                 .padding(.vertical, CheinRadius.xs + 1)
         }
@@ -756,7 +763,7 @@ struct L06ChatView: View {
             VStack(alignment: .leading, spacing: 2) {
                 L06Label(bubble.text, style: .subhead, weight: .semibold)
                 if let detail = bubble.detail {
-                    L06Label(detail, style: .caption, color: CheinColor.textTertiary)
+                    L06Label(detail, style: .caption, color: L06ChatInk.muted)
                 }
             }
             .padding(.horizontal, CheinRadius.s)
@@ -1275,12 +1282,10 @@ struct L06ChatView: View {
 
     var composer: some View {
         VStack(spacing: 0) {
-            if kind == .room {
-                Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5)
-            }
+            Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5)
             composerBody
         }
-        .background(kind == .room ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(CheinColor.ground))
+        .background(CheinColor.ground)
     }
 
     @ViewBuilder
@@ -1312,20 +1317,20 @@ struct L06ChatView: View {
     }
 
     func tipBar(_ text: CheinCopy, icon: String? = nil, actionTitle: CheinCopy? = nil, action: (() -> Void)? = nil) -> some View {
-        HStack(spacing: CheinRadius.xs) {
+        let arrangement = kind == .direct
+            ? AnyLayout(VStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
+        return arrangement {
             if let icon {
                 Image(systemName: icon)
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(L06ChatInk.muted)
             }
-            L06Label(text, style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+            L06Label(text, style: .footnote, color: L06ChatInk.muted, alignment: .center)
             if let actionTitle, let action {
                 Button(action: action) {
-                    L06Label(actionTitle, style: .footnote, weight: .semibold, color: CheinColor.primaryText)
-                        .padding(.horizontal, CheinRadius.s)
-                        .padding(.vertical, CheinRadius.xs / 2 + 2)
-                        .background(CheinColor.primaryFill, in: Capsule())
-                        .frame(minHeight: CheinHit.minimum)
+                    L06Label(actionTitle, style: .footnote, color: CheinColor.accent)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L06PressStyle())
@@ -1376,7 +1381,7 @@ struct L06ChatView: View {
             if let reply = model.messages.first(where: { $0.id == model.replyID }) {
                 replyBar(reply)
             }
-            HStack(alignment: .bottom, spacing: CheinRadius.xs / 2) {
+            HStack(alignment: .bottom, spacing: 6) {
                 plusButton
                 voiceToggle
                 if model.voice {
@@ -1391,7 +1396,7 @@ struct L06ChatView: View {
             if model.phase == "keyboard" { keyboard }
         }
         .padding(.horizontal, CheinRadius.s)
-        .padding(.vertical, CheinRadius.xs)
+        .padding(.top, CheinRadius.xs)
         .animation(CheinMotion.pop, value: model.replyID)
     }
 
@@ -1426,7 +1431,7 @@ struct L06ChatView: View {
                 .rotationEffect(.degrees(plusTurn ? 45 : 0))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.surface, in: Circle())
+                .background(L06ChatInk.raised, in: Circle())
         }
         .buttonStyle(L06PressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "添加图片、位置或路线", en: "Add images, locations, or routes").text(lang)))
@@ -1438,11 +1443,11 @@ struct L06ChatView: View {
             session.bump(.selection)
             if !model.voice { later(60) { fieldFocused = true } } else { fieldFocused = false }
         } label: {
-            Image(systemName: model.voice ? "keyboard" : "mic")
+            Image(systemName: model.voice ? "keyboard" : "mic.fill")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.surface, in: Circle())
+                .background(L06ChatInk.raised, in: Circle())
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(L06PressStyle())
@@ -1451,7 +1456,7 @@ struct L06ChatView: View {
 
     var field: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            TextField(placeholder.text(lang), text: $model.draft, axis: .vertical)
+            TextField(placeholder.text(lang), text: $model.draft, prompt: Text(placeholder.text(lang)).foregroundColor(L06ChatInk.muted), axis: .vertical)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...5)
@@ -1516,7 +1521,7 @@ struct L06ChatView: View {
     }
 
     var voiceHold: some View {
-        L06Label(holdTitle, weight: .semibold, alignment: .center)
+        L06Label(holdTitle, style: .subhead, weight: .semibold, alignment: .center)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .background(model.holding ? CheinColor.secondaryFill : CheinColor.surface, in: Capsule())
             .scaleEffect(model.holding ? 0.97 : 1)
@@ -1607,9 +1612,10 @@ struct L06ChatView: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "发送", en: "Send").text(lang)))
             }
         }
-        .padding(.vertical, CheinRadius.xs)
+        .padding(.top, CheinRadius.xs)
         .padding(.horizontal, CheinRadius.xs / 2)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+        .background(L06ChatInk.raised.ignoresSafeArea(edges: .bottom))
+        .padding(.horizontal, -CheinRadius.s)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -1620,7 +1626,7 @@ struct L06ChatView: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .frame(minWidth: wide ? CheinSpace.fieldHeight * 0.8 : 0, maxWidth: wide ? nil : .infinity, minHeight: CheinHit.minimum - 2)
+                .frame(minWidth: wide ? CheinSpace.cta : 0, maxWidth: flexible ? 190 : (wide ? nil : 34), minHeight: CheinHit.minimum - 2)
                 .background(wide ? CheinColor.secondaryFill : CheinColor.textTertiary, in: CheinRadius.continuous(CheinRadius.xs))
         }
         .buttonStyle(L06PressStyle())
@@ -2057,7 +2063,10 @@ final class L06ChatBox: ObservableObject {
     var roomReadonly: Bool { phase == "readonly" || Self.room(roomID).readonly }
     var serverID: String { Self.server(roomID) }
     var isSub: Bool { roomID.contains("~") }
-    var channelName: CheinCopy { Self.room(roomID).channel }
+    var channelName: CheinCopy {
+        let channel = Self.room(roomID).channel
+        return channel.zh == "闲聊" ? CheinCopy(zh: channel.zh, en: "Chat") : channel
+    }
     var channelType: String { Self.room(roomID).type }
     var club: String? { createdName == nil ? Self.room(roomID).club : nil }
 
@@ -2383,7 +2392,7 @@ final class L06ChatBox: ObservableObject {
                 L06Bubble(id: "c1-2", author: "lin", kind: .text, text: CheinCopy(zh: "收到，我带两位朋友", en: "Got it, I'm bringing two friends"), reacts: ["👍": ["host", "you"]]),
                 L06Bubble(id: "c1-3", author: "host", kind: .location, text: CheinCopy(zh: "老码头", en: "Old Dock"), detail: CheinCopy(zh: "上海市黄浦区中山南路 505 号", en: "505 Zhongshan South Road, Huangpu District, Shanghai")),
                 L06Bubble(id: "c1-4", author: "you", kind: .image, text: CheinCopy(zh: "图片", en: "Image"), src: "fe-night.jpg"),
-                L06Bubble(id: "c1-5", author: "host", kind: .text, text: CheinCopy(zh: "群主：今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Group owner: meet at the Old Dock at 19:30 tonight @Explorer remember to bring last time’s clear card"), time: CheinCopy(zh: "21:04", en: "21:04"))
+                L06Bubble(id: "c1-5", author: "host", kind: .text, text: CheinCopy(zh: "群主：今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Group owner: meet at the Old Dock at 19:30 tonight @Explorer bring your completion card from last time."), time: CheinCopy(zh: "21:04", en: "21:04"))
             ]
         }
     }
