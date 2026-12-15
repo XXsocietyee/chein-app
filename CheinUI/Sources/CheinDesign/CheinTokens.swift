@@ -151,6 +151,25 @@ public enum CheinStation {
     public static let queueSide: CGFloat = 12
 }
 
+/// v36 roam-journey/_base.js .paperwrap, .cam, .shutter and roam.js scratch canvas.
+public enum CheinCityStamp {
+    public static let windowHeight: CGFloat = 470
+    public static let finderTop: CGFloat = 120
+    public static let shutterBottom: CGFloat = 110
+    public static let paperInset: CGFloat = 40
+    public static let photoHeight: CGFloat = 150
+    public static let inset: CGFloat = 14
+    public static let perforation: CGFloat = 10
+    public static let paper = Color.white
+    public static let ink = Color(white: 26 / 255)
+    public static let scratch = Color(white: 185 / 255)
+    public static let printerTop = Color(red: 232 / 255, green: 232 / 255, blue: 234 / 255)
+    public static let printerBottom = Color(red: 169 / 255, green: 171 / 255, blue: 176 / 255)
+    public static let sky = Color(red: 27 / 255, green: 36 / 255, blue: 51 / 255)
+    public static let ground = Color(red: 5 / 255, green: 7 / 255, blue: 10 / 255)
+    public static let feed = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 1.6)
+}
+
 public enum CheinRadius {
     public static let xs: CGFloat = 8
     public static let s: CGFloat = 12
