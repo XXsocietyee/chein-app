@@ -93,9 +93,13 @@ struct TopicEditorScreen: View {
 
     var body: some View {
         ZStack {
-            CheinColor.ground.ignoresSafeArea()
+            if mode == .publish {
+                CheinAmbientGround().ignoresSafeArea()
+            } else {
+                CheinColor.ground.ignoresSafeArea()
+            }
             VStack(spacing: 0) {
-                nav
+                nav.padding(.top, mode == .publish ? -6 : 0)
                 Group {
                     if live == "loading" {
                         ScrollView { L18TopicEdSkeleton() }
@@ -135,7 +139,17 @@ struct TopicEditorScreen: View {
                             )
                         }
                     } else if live == "step2" {
-                        storySheetLike
+                        VStack(alignment: .leading, spacing: 0) {
+                            if mode == .publish {
+                                L18Label(copy: c("故事流", "Story flow"), style: .largeTitle, weight: .bold)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, CheinSpace.side)
+                                    .padding(.top, CheinRadius.xs)
+                                    .padding(.bottom, CheinSpace.titleToContent)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            storySheetLike
+                        }
                     } else if live == "step3" || live == "failed" {
                         ticketsPage
                     } else {
@@ -333,7 +347,7 @@ struct TopicEditorScreen: View {
         HStack {
             CheinBackButton { leave() }
             Spacer(minLength: CheinSpace.side)
-            if live == "step2" {
+            if live == "step2" && mode == .edit {
                 L18Label(copy: c("故事流", "Story flow"), style: .body, weight: .semibold, align: .center)
             }
             Spacer(minLength: CheinSpace.side)
@@ -797,7 +811,7 @@ struct TopicEditorScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     statusBanner
-                        .padding(.bottom, CheinRadius.s)
+                        .padding(.bottom, mode == .publish ? 0 : CheinRadius.s)
                     L18Label(copy: c("票务设置", "Ticketing settings"), style: .largeTitle, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                     sectionHead(c("档期", "Schedule"), missing: dateGaps, target: "fabu-dates")
@@ -1076,8 +1090,8 @@ struct TopicEditorScreen: View {
                 L18TopicEdPill(title: c("修改后重新提交", "Resubmit after editing"), kind: .primary, grow: true) { attemptPublish() }
             } else if live == "step3" || live == "failed" {
                 barTab("chevron.left", label: c("回到创作", "Back to creating"), on: false) { go("normal") }
-                Spacer(minLength: CheinRadius.xs)
-                L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary) { openSheet(.preview) }
+                if mode == .edit { Spacer(minLength: CheinRadius.xs) }
+                L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary, grow: mode == .publish) { openSheet(.preview) }
                     .accessibilityLabel(c("预览主题，填完后可发布", "Preview theme. You can publish once it's filled in").text(lang))
             } else {
                 HStack(spacing: 2) {
@@ -1102,7 +1116,7 @@ struct TopicEditorScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinRadius.xs)
+        .padding(.bottom, mode == .publish ? 0 : CheinRadius.xs)
         .background(
             LinearGradient(
                 stops: [
@@ -4211,8 +4225,9 @@ struct TopicEditorScreen: View {
             }
         }
         .frame(minHeight: CheinHit.minimum)
-        .padding(.top, CheinSpace.side)
-        .padding(.bottom, 2)
+        // The missing-fields action already contributes a 44 pt hit area.
+        .padding(.top, mode == .publish ? 6 : CheinSpace.side)
+        .padding(.bottom, mode == .publish ? 0 : 2)
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.pop, value: missing)
     }

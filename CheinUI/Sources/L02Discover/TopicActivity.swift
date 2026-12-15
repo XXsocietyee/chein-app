@@ -50,6 +50,8 @@ struct L02TopicList: View {
                 }
             }
         )
+        .padding(.top, -12)
+        .background(CheinAmbientGround().ignoresSafeArea())
         .overlay {
             // zz-citysheet.js: every push to city-picker opens the compact 切换城市 sheet instead.
             if citySheet {
@@ -91,7 +93,8 @@ struct L02TopicList: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, L02TALayout.chipPad)
+            // The 36 pt capsule already carries 4 pt of transparent padding per side.
+            .padding(.vertical, L02TALayout.chipPad - 4)
         }
     }
 
@@ -204,11 +207,11 @@ struct L02TopicList: View {
                 .l02Wrap()
             Text(topic.sub.text(lang))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
+                .foregroundStyle(L02TATone.ink2)
                 .multilineTextAlignment(.leading)
                 .l02Wrap()
                 .padding(.top, L02TALayout.subTop)
-            HStack(alignment: .bottom, spacing: CheinSpace.cardGap / 2) {
+            HStack(alignment: .center, spacing: CheinSpace.cardGap / 2) {
                 HStack(spacing: L02TALayout.tagGap) {
                     topicMark(topic.meta.text(lang))
                     topicMark(topic.place.text(lang))
@@ -232,7 +235,7 @@ struct L02TopicList: View {
     private func topicMark(_ title: String) -> some View {
         Text(title)
             .font(.chein(.caption))
-            .foregroundStyle(CheinColor.textSecondary)
+            .foregroundStyle(L02TATone.ink2)
             .lineLimit(1)
             .padding(.horizontal, CheinRadius.xs)
             .padding(.vertical, L02TALayout.subTop)

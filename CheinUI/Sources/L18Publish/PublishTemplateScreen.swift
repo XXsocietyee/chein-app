@@ -8,6 +8,8 @@ struct PublishTemplateScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title2) private var introSize: CGFloat = 24
     @State private var live: String
     @State private var toast: CheinCopy?
     @State private var info = false
@@ -29,7 +31,7 @@ struct PublishTemplateScreen: View {
 
     var body: some View {
         ZStack {
-            CheinColor.ground.ignoresSafeArea()
+            CheinAmbientGround().ignoresSafeArea()
             Group {
                 if showsOrbit {
                     // Prototype: the field blooms in (opacity 0 → 1, 0.6 s).
@@ -39,23 +41,42 @@ struct PublishTemplateScreen: View {
                         .animation(reduceMotion ? nil : CheinMotion.push, value: shown)
                     rim
                 }
-                // Copy rises 10 pt after 0.2 s; the CTA after 0.4 s.
-                copy
-                    .padding(.leading, CheinSpace.side)
-                    .padding(.trailing, CheinSpace.rowHeight * 2)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .allowsHitTesting(false)
-                    .opacity(shown || reduceMotion ? 1 : 0)
-                    .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
-                    .animation(reduceMotion ? nil : CheinMotion.push.delay(0.2), value: shown)
-                VStack(spacing: 0) {
-                    nav
-                    stage
-                    Spacer(minLength: 0)
-                    cta
+                if typeSize.isAccessibilitySize {
+                    VStack(spacing: 0) {
+                        nav
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                                stage
+                                copy.padding(.horizontal, CheinSpace.side)
+                                cta
+                            }
+                            .padding(.vertical, CheinSpace.side)
+                        }
+                        .background(CheinColor.ground.opacity(0.85))
+                    }
+                } else {
+                    // Copy rises 10 pt after 0.2 s; the CTA after 0.4 s.
+                    copy
+                        .padding(.leading, CheinSpace.side)
+                        .padding(.trailing, 120)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
                         .opacity(shown || reduceMotion ? 1 : 0)
                         .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
-                        .animation(reduceMotion ? nil : CheinMotion.push.delay(0.4), value: shown)
+                        .animation(reduceMotion ? nil : CheinMotion.push.delay(0.2), value: shown)
+                    GeometryReader { geo in
+                        VStack(spacing: 0) {
+                            nav.padding(.top, -6)
+                            stage
+                            Spacer(minLength: 0)
+                            cta
+                                .padding(.bottom, max(0, 34 - geo.safeAreaInsets.bottom))
+                                .opacity(shown || reduceMotion ? 1 : 0)
+                                .offset(y: shown || reduceMotion ? 0 : CheinRadius.xs + 2)
+                                .animation(reduceMotion ? nil : CheinMotion.push.delay(0.4), value: shown)
+                        }
+                    }
                 }
             }
             .scaleEffect(morph ? 1.08 : 1)
@@ -151,7 +172,7 @@ struct PublishTemplateScreen: View {
                 .padding(.top, 2)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                L18Label(copy: title, style: .body, weight: .semibold)
+                L18Label(copy: title, style: .subhead, weight: .bold)
                 L18Label(copy: message, style: .footnote, color: CheinColor.destructive)
             }
             Spacer(minLength: CheinRadius.xs)
@@ -196,21 +217,19 @@ struct PublishTemplateScreen: View {
 
     private var copy: some View {
         VStack(alignment: .leading, spacing: 4) {
-            L18Label(
-                copy: CheinCopy(zh: "把你玩过的一段路", en: "Turn a stretch you've played"),
-                style: .title2,
-                weight: .bold
-            )
-            L18Label(
-                copy: CheinCopy(zh: "做成别人也能走的玩法", en: "Turn it into a game others can play too"),
-                style: .title2,
-                color: CheinColor.textSecondary
-            )
+            Text(CheinCopy(zh: "把你玩过的一段路", en: "Turn a stretch you've played").text(lang))
+                .font(.system(size: introSize, weight: .heavy))
+                .foregroundStyle(CheinColor.textPrimary)
+            Text(CheinCopy(zh: "做成别人也能走的玩法", en: "Turn it into a game others can play too").text(lang))
+                .font(.system(size: introSize))
+                .foregroundStyle(CheinColor.textSecondary)
         }
+        .lineSpacing(2)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var cta: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: 10) {
             if live == "failed" {
                 errorBox(
                     title: CheinCopy(zh: "创建页面没有打开", en: "Create page didn't open"),
@@ -222,7 +241,6 @@ struct PublishTemplateScreen: View {
             CheinButton(CheinCopy(zh: "开始创建", en: "Start creating").text(lang), action: startCreating)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.sectionTop + 4)
     }
 
     private var orbit: some View {
@@ -331,70 +349,64 @@ struct PublishTemplateScreen: View {
     }
 }
 
-/// The intro orbit from the prototype: covers sit on a circle whose center is off the right edge,
+/// The intro orbit from the prototype: covers sit on a circle whose center is off the left edge,
 /// drift upward, and pulse in size. Each bubble is a featured cover (INTRO_COVERS); a bubble that wraps
 /// round to the bottom takes the next cover in the list, like the prototype's `img[i] = next`.
 private struct CoverOrbit: View {
     var reduceMotion: Bool
     var onNudge: () -> Void
     @State private var sim = OrbitSim()
-    @State private var size: CGSize = .zero
     @State private var dragging = false
     @State private var moved = false
     @State private var dragY: CGFloat = 0
     @State private var dragT = Date()
 
-
     var body: some View {
-        TimelineView(.animation(minimumInterval: reduceMotion ? nil : 1.0 / 30.0, paused: reduceMotion)) { timeline in
-            canvas
-                .onChange(of: timeline.date) { _, date in
-                    guard !reduceMotion else { return }
-                    sim.advance(to: date, drag: dragging, size: size)
-                }
-        }
-        .contentShape(Rectangle())
-        .background {
-            GeometryReader { geo in
-                Color.clear.preference(key: OrbitSizeKey.self, value: geo.size)
+        GeometryReader { geo in
+            TimelineView(.animation(minimumInterval: reduceMotion ? nil : 1.0 / 30.0, paused: reduceMotion)) { timeline in
+                canvas(size: geo.size)
+                    .onChange(of: timeline.date) { _, date in
+                        guard !reduceMotion else { return }
+                        sim.advance(to: date, drag: dragging, size: geo.size)
+                    }
             }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let now = Date()
+                        if !moved {
+                            if abs(value.translation.height) > CheinRadius.xs { moved = true }
+                            dragY = value.location.y
+                            dragT = now
+                        } else {
+                            let scale = max(geo.size.width / 390, 0.01)
+                            let dy = Double(value.location.y - dragY) / Double(scale)
+                            let dts = max(0.008, now.timeIntervalSince(dragT))
+                            sim.vel = sim.vel * 0.4 + 0.6 * (-dy / OrbitSim.slot) / dts
+                            dragY = value.location.y
+                            dragT = now
+                            if reduceMotion { sim.advance(to: now, drag: true, size: geo.size) }
+                        }
+                        dragging = true
+                    }
+                    .onEnded { _ in
+                        if moved {
+                            let extra = sim.vel - OrbitSim.drift
+                            if extra > 1.5 { sim.spin(extra) }
+                            sim.since = 0
+                        } else {
+                            onNudge()
+                        }
+                        moved = false
+                        dragging = false
+                    }
+            )
         }
-        .onPreferenceChange(OrbitSizeKey.self) { size = $0 }
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    let now = Date()
-                    if !moved {
-                        if abs(value.translation.height) > CheinRadius.xs { moved = true }
-                        dragY = value.location.y
-                        dragT = now
-                    } else {
-                        let scale = max(size.width / 390, 0.01)
-                        let dy = Double(value.location.y - dragY) / Double(scale)
-                        let dts = max(0.008, now.timeIntervalSince(dragT))
-                        sim.vel = sim.vel * 0.4 + 0.6 * (-dy / OrbitSim.slot) / dts
-                        dragY = value.location.y
-                        dragT = now
-                        if reduceMotion { sim.advance(to: now, drag: true, size: size) }
-                    }
-                    dragging = true
-                }
-                .onEnded { _ in
-                    if moved {
-                        let extra = sim.vel - OrbitSim.drift
-                        if extra > 1.5 { sim.spin(extra) }
-                        sim.since = 0
-                    } else {
-                        onNudge()
-                    }
-                    moved = false
-                    dragging = false
-                }
-        )
         .ignoresSafeArea()
     }
 
-    private var canvas: some View {
+    private func canvas(size: CGSize) -> some View {
         let layout = OrbitSim.layout(size)
         let placed = sim.places(layout)
         return ZStack {
@@ -410,11 +422,6 @@ private struct CoverOrbit: View {
             }
         }
     }
-}
-
-private struct OrbitSizeKey: PreferenceKey {
-    static var defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
 }
 
 private struct OrbitSpot {
