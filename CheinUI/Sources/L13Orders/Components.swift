@@ -770,9 +770,11 @@ struct L13FilterChip: View {
                 .overlay {
                     Capsule().stroke(CheinColor.textPrimary.opacity(isOn ? 0 : 0.14), lineWidth: 0.5)
                 }
-                .contentShape(Capsule())
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(L13PressButtonStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
         .animation(CheinMotion.press, value: isOn)
     }
 }

@@ -67,7 +67,7 @@ struct L13OrderListView: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, 6)
+            .padding(.vertical, 2)
         }
     }
 

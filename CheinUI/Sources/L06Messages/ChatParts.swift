@@ -443,20 +443,20 @@ struct L06ChatPress<Content: View>: View {
     let onHold: (CGRect) -> Void
     @ViewBuilder var content: () -> Content
     @GestureState private var pressing = false
-    @GestureState private var startedOnHeading: Bool? = nil
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         content()
-            .scaleEffect((pressing && startedOnHeading != true) || flash ? 0.96 : 1)
+            .scaleEffect(pressing || flash ? 0.96 : 1)
             .brightness(flash ? 0.1 : 0)
             .animation(CheinMotion.press, value: pressing)
             .animation(CheinMotion.pop, value: flash)
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
             .overlayPreferenceValue(L06ChatTextBounds.self) { anchors in
                 GeometryReader { proxy in
-                    let heading = anchors[.heading].map { proxy[$0] }
-                    let hitArea = Color.clear
+                    // Allow for touch expansion near the timestamp without moving the text.
+                    let heading = anchors[.heading].map { proxy[$0].insetBy(dx: 0, dy: -12) }
+                    Color.clear
                         .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
                         .gesture(
                             LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
@@ -465,7 +465,6 @@ struct L06ChatPress<Content: View>: View {
                                 .onEnded { gesture in
                                     switch gesture {
                                     case .first:
-                                        guard startedOnHeading != true else { return }
                                         let frame = proxy.frame(in: .named(L06ChatSpace.name))
                                         let body = anchors[.body].map { proxy[$0] }
                                         onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
@@ -474,17 +473,6 @@ struct L06ChatPress<Content: View>: View {
                                     }
                                 }
                         )
-                    if let heading {
-                        // SwiftUI can expand a touch beyond the hit shape into the timestamp.
-                        hitArea.simultaneousGesture(
-                            DragGesture(minimumDistance: 0)
-                                .updating($startedOnHeading) { value, state, _ in
-                                    if state == nil { state = heading.contains(value.startLocation) }
-                                }
-                        )
-                    } else {
-                        hitArea
-                    }
                 }
             }
             .accessibilityElement(children: .combine)
