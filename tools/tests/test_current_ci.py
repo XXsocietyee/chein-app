@@ -562,3 +562,41 @@ class SecretScanAllowlistControls(unittest.TestCase):
                 self.assertNotRegex(body, r'(?<!\\)[.*+?\[\](){}|]', 'exception must be a literal line')
                 for line in ('A' * 64, 'let token = "' + 'Zx9' * 12 + '"', 'clientSecret = "sk_live_' + 'a1' * 12 + '"'):
                     self.assertIsNone(re.fullmatch(pattern, line))
+
+    def test_w46_uses_only_the_two_reviewed_literal_path_and_line_pairs(self):
+        import hashlib, re, tomllib
+        rules = tomllib.loads((ci.ROOT / '.gitleaks.toml').read_text())['rules']
+        rule = next(r for r in rules if r['id'] == 'generic-api-key')
+        entries = [r for r in rule['allowlists'] if r['description'].startswith('W46: ')]
+        self.assertEqual(len(entries), 2)
+        # Pin both historical forms even if the current file has moved on.
+        expected = {
+            '6653f110d2052158120aa429edb0df7e86d9bd22d9fb0043b6803eef554f224e',
+            '52142261ab24802cadb7df5b534f0d6ddbcf679ff36e0d97233f787869276a13',
+        }
+
+        def literal(pattern, prefix='^'):
+            self.assertTrue(pattern.startswith(prefix))
+            value = re.sub(r'\\(.)', r'\1', pattern[len(prefix):-1])
+            escaped = ''.join('\\' + c if c in r'\.+*?()|[]{}^$' else c for c in value)
+            self.assertTrue(pattern == prefix + escaped + '$')
+            return value
+
+        actual = set()
+        for entry in entries:
+            self.assertEqual(set(entry), {'description', 'condition', 'regexTarget', 'paths', 'regexes'})
+            self.assertEqual((entry['condition'], entry['regexTarget']), ('AND', 'line'))
+            self.assertEqual((len(entry['paths']), len(entry['regexes'])), (1, 1))
+            path, pattern = entry['paths'][0], entry['regexes'][0]
+            # Gitleaks 8.24.3 includes the preceding LF except at file start.
+            file, line = literal(path), literal(pattern, r'^\n?')
+            self.assertTrue(re.fullmatch(pattern, '\n' + line))
+            actual.add(hashlib.sha256((file + '\n' + line).encode()).hexdigest())
+            self.assertTrue(re.search(path, file) and re.search(pattern, line))
+            for changed in ('Other/' + file, file + '.backup'):
+                self.assertFalse(re.search(path, changed))
+            changed_value = re.sub(r'"[^"]+"', '"changed"', line) if '"' in line else line.replace('.id', '.alternateID')
+            self.assertTrue(changed_value != line)
+            for changed in (changed_value, 'changed(); ' + line, line + '; changed()', line + ' ', ' ' + line, '\n\n' + line, 'A' * 64):
+                self.assertFalse(re.search(pattern, changed))
+        self.assertEqual(actual, expected)
