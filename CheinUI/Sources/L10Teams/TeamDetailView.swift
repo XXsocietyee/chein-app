@@ -261,6 +261,7 @@ struct TeamDetailView: View {
                     Button { withAnimation(CheinMotion.pop) { team.codeOpen = false } } label: {
                         L10Text(copy: CheinCopy(zh: "你的队伍邀请码", en: "Your team invite code"), style: .footnote, color: CheinColor.textSecondary)
                             .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(L10Press())
                     .accessibilityLabel(Text(CheinCopy(zh: "收起邀请码", en: "Collapse invite code").text(lang)))
