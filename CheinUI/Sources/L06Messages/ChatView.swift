@@ -684,6 +684,7 @@ struct L06ChatView: View {
             flash: model.flashID == bubble.id,
             label: accessLabel(bubble),
             textOnly: bubble.kind == .text,
+            roomText: kind == .room && bubble.kind == .text,
             alignment: kind == .direct && bubble.author == "me" ? .trailing : .leading,
             onTap: { tap(bubble) },
             onHold: { rect in openLift(bubble.id, rect: rect) },
@@ -1139,6 +1140,7 @@ struct L06ChatView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L06PressStyle())
+                .accessibilityLabel(Text(item.title.text(lang)))
             }
         }
         .frame(width: L06ChatView.menuWidth)

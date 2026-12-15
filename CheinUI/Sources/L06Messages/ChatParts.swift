@@ -465,7 +465,8 @@ private struct L06ChatTouch: UIViewRepresentable {
         }
     }
 }
-#else
+#endif
+
 private struct L06ChatHitArea: Shape {
     let heading: CGRect?
 
@@ -477,7 +478,6 @@ private struct L06ChatHitArea: Shape {
         return path
     }
 }
-#endif
 
 /// Bubble press wrapper: shrinks while pressed, taps through, and after 0.48 s reports a long press with the
 /// bubble's frame in the chat coordinate space so the lift menu can grow from the bubble itself.
@@ -485,6 +485,7 @@ struct L06ChatPress<Content: View>: View {
     var flash = false
     let label: CheinCopy
     let textOnly: Bool
+    let roomText: Bool
     let alignment: Alignment
     let onTap: () -> Void
     let onHold: (CGRect) -> Void
@@ -512,7 +513,17 @@ struct L06ChatPress<Content: View>: View {
                         onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
                     }
                     #if canImport(UIKit)
-                    L06ChatTouch(heading: heading, pressing: $pressing, onTap: onTap, onHold: lift)
+                    if roomText {
+                        // Keep the name tappable and let scrolling cancel the message press.
+                        Color.clear
+                            .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
+                            .onLongPressGesture(
+                                minimumDuration: 0.48, maximumDistance: CheinRadius.xs,
+                                perform: lift, onPressingChanged: { pressing = $0 }
+                            )
+                    } else {
+                        L06ChatTouch(heading: heading, pressing: $pressing, onTap: onTap, onHold: lift)
+                    }
                     #else
                     Color.clear
                         .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
