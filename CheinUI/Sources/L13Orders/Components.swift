@@ -443,6 +443,7 @@ struct L13ScrollProbe: View {
 struct L13QRCode: View {
     let seed: String
     var dimmed = false
+    var couponMark = false
 
     var body: some View {
         Canvas { context, size in
@@ -450,12 +451,31 @@ struct L13QRCode: View {
             let cell = min(size.width, size.height) / CGFloat(n + 2)
             let origin = (min(size.width, size.height) - cell * CGFloat(n)) / 2
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.primaryFill))
-            let grid = L13QRCode.modules(seed: seed, count: n)
+            let grid = L13QRCode.modules(seed: seed, count: n, couponMark: couponMark)
             for y in 0..<n {
                 for x in 0..<n where grid[y][x] {
                     let rect = CGRect(x: origin + cell * CGFloat(x), y: origin + cell * CGFloat(y), width: cell, height: cell)
                     context.fill(Path(rect), with: .color(CheinColor.primaryText))
                 }
+            }
+            if couponMark {
+                // The handoff's B.qr places a six-cell badge inside a seven-cell clear area.
+                context.translateBy(x: origin + 11.5 * cell, y: origin + 11.5 * cell)
+                context.scaleBy(x: cell, y: cell)
+                context.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: 6, height: 6), cornerRadius: 1.6), with: .color(CheinColor.primaryText))
+                context.translateBy(x: 0.4, y: 0.4)
+                context.scaleBy(x: 0.22, y: 0.22)
+                var mark = Path()
+                mark.addLines([CGPoint(x: 12, y: 1.5), CGPoint(x: 21, y: 6.8), CGPoint(x: 21, y: 17.2),
+                               CGPoint(x: 12, y: 22.5), CGPoint(x: 3, y: 17.2), CGPoint(x: 3, y: 6.8)])
+                mark.closeSubpath()
+                let center = CGPoint(x: 12, y: 12)
+                mark.move(to: CGPoint(x: 12, y: 6.4))
+                mark.addArc(center: center, radius: 5.6, startAngle: .degrees(-90), endAngle: .degrees(18.8), clockwise: true)
+                mark.addLine(to: CGPoint(x: 14.1, y: 13.8))
+                mark.addArc(center: center, radius: 2.7, startAngle: .degrees(40.6), endAngle: .degrees(270), clockwise: false)
+                mark.closeSubpath()
+                context.fill(mark, with: .color(CheinColor.primaryFill), style: FillStyle(eoFill: true))
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -464,7 +484,7 @@ struct L13QRCode: View {
         .accessibilityLabel(Text(L13Copy.qrCode.zh))
     }
 
-    private static func modules(seed: String, count: Int) -> [[Bool]] {
+    private static func modules(seed: String, count: Int, couponMark: Bool) -> [[Bool]] {
         var state: UInt32 = 0
         for scalar in seed.unicodeScalars {
             state = state &* 31 &+ scalar.value
@@ -476,10 +496,12 @@ struct L13QRCode: View {
         func finder(_ x: Int, _ y: Int) -> Bool {
             (x < 7 && y < 7) || (x >= count - 7 && y < 7) || (x < 7 && y >= count - 7)
         }
+        let inset = couponMark ? 11 : 12
+        let center = inset..<(count - inset)
         var grid = Array(repeating: Array(repeating: false, count: count), count: count)
         for y in 0..<count {
             for x in 0..<count {
-                if x > 11 && x < 17 && y > 11 && y < 17 { continue }
+                if center.contains(x) && center.contains(y) { continue }
                 if finder(x, y) {
                     let lx = x < 7 ? x : (x >= count - 7 ? x - (count - 7) : x)
                     let ly = y < 7 ? y : (y >= count - 7 ? y - (count - 7) : y)

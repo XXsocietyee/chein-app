@@ -150,11 +150,11 @@ struct L13ErrBanner: View {
 
     var body: some View {
         let passive = action == nil
-        HStack(alignment: .center, spacing: passive ? CheinRadius.xs : CheinSpace.side) {
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
             Image(systemName: "wifi.slash")
                 .font(.chein(passive ? .footnote : .body, weight: .semibold))
             Text(copy.text(lang))
-                .font(.chein(passive ? .footnote : .subhead))
+                .font(.chein(.footnote))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
@@ -170,7 +170,7 @@ struct L13ErrBanner: View {
                 } label: {
                     HStack(spacing: CheinRadius.xs) {
                         Text(actionTitle.text(lang))
-                            .font(.chein(.subhead, weight: .semibold))
+                            .font(.chein(.footnote, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
                         if busy {
                             ProgressView()
@@ -180,14 +180,15 @@ struct L13ErrBanner: View {
                     .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L13PressStyle())
+                .foregroundStyle(CheinColor.accent)
                 .disabled(busy)
                 .cheinHaptic(.light, trigger: taps)
             }
         }
         .foregroundStyle(CheinColor.destructive)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, passive ? CheinRadius.xs : CheinSpace.side)
-        .frame(minHeight: passive ? CheinHit.minimum : CheinSpace.rowHeight)
+        .padding(.vertical, passive ? CheinRadius.xs : 0)
+        .frame(minHeight: CheinHit.minimum)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
     }
 }

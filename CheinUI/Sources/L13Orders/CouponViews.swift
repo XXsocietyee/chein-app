@@ -404,7 +404,7 @@ struct L13CouponDetailView: View {
                 present
             }
         }
-        .modifier(L13Chrome(title: L13Copy.showCoupon, trailing: nil))
+        .modifier(L13Chrome(title: L13Copy.showCoupon, showsHeading: !counting && live != "error", trailing: nil))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -430,15 +430,20 @@ struct L13CouponDetailView: View {
     private var present: some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
+                L13LargeTitle(copy: L13Copy.showCoupon)
+                    .tracking(lang == .en ? 1 : 0)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .padding(.bottom, -CheinRadius.s)
+                    .accessibilityAddTraits(.isHeader)
                 if live == "poll-error" {
                     L13ErrBanner(copy: L13Copy.pollError, actionTitle: L13Copy.retry) {
                         live = "normal"
                         session.pulse(.success)
                     }
+                    .padding(.bottom, CheinRadius.s - CheinSpace.side)
                 }
-                let rotateCard = land && !typeSize.isAccessibilitySize
-                // `.ticketing-b-qrcard.plain`: 310 (scaled from the 375 pt design), padding 22/20/18,
-                // h2 · sub +4 · qr +16 · cd +12; no punched holes.
+                // Large text stays upright so a rotated card cannot clip the controls.
+                let rotateCard = land && typeSize <= .large
                 VStack(spacing: 0) {
                     Text(coupon.name.text(lang))
                         .font(.chein(.title3, weight: .bold))
@@ -455,17 +460,16 @@ struct L13CouponDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 4)
                     qrBlock
-                        .padding(.top, CheinSpace.side)
+                        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
                     countdown
-                        .padding(.top, CheinRadius.s)
+                        .padding(.top, CheinSpace.side)
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 22)
-                .padding(.bottom, 18)
-                .containerRelativeFrame(.horizontal) { width, _ in
-                    min(width - CheinSpace.side * 2, width * L13PresentMetrics.cardWidth / L13PresentMetrics.designWidth)
-                }
+                .padding(.top, CheinSpace.titleToContent)
+                .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2)
+                .frame(maxWidth: L13PresentMetrics.cardWidth)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+                .compositingGroup()
                 .shadow(color: CheinColor.primaryText.opacity(0.55), radius: 26, y: 25)
                 .brightness(bright ? 0.08 : 0)
                 .shadow(color: CheinColor.textPrimary.opacity(bright ? 0.25 : 0), radius: bright ? 30 : 0)
@@ -475,22 +479,34 @@ struct L13CouponDetailView: View {
                 .animation(CheinMotion.push, value: land)
                 .animation(CheinMotion.push, value: bright)
                 L13PresentTools(bright: bright, land: land, onBright: toggleBright, onLand: toggleLand, onWallet: openWallet)
-                L13Text(copy: L13Copy.showStaff, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: typeSize > .large ? .infinity : (lang == .en ? 254 : 160))
+                    .padding(.top, 4)
+                L13Text(copy: L13Copy.showStaff, style: .caption, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.code)
+                    .padding(.top, -2)
                 Button {
                     live = "used"
                     session.pulse(.light)
                 } label: {
                     Text(CheinCopy(zh: "模拟：店员扫码核销", en: "Simulate: staff scans and redeems").text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+                        .fontDesign(.monospaced)
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.vertical, CheinRadius.s / 2)
+                        .overlay {
+                            CheinRadius.continuous(CheinRadius.xs)
+                                .stroke(CheinColor.textPrimary.opacity(0.25), style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
+                        }
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
             }
-            .padding(CheinSpace.side)
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, L13PresentMetrics.landMargin)
         }
         .background { glow }
     }
@@ -518,21 +534,24 @@ struct L13CouponDetailView: View {
     private var squareCode: some View {
         ZStack {
             if live == "error" {
-                L13QRCode(seed: "coupon-error", dimmed: true)
+                L13QRCode(seed: "e", dimmed: true, couponMark: true)
+                    .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                    .blur(radius: CheinRadius.s / 2)
+                    .accessibilityHidden(true)
                 retryPrompt
             } else {
                 Button(action: refresh) {
-                    L13QRCode(seed: coupon.id + "\(seed)")
-                        .padding(CheinRadius.s)
+                    L13QRCode(seed: coupon.id + "\(seed)", couponMark: true)
+                        .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
                         .overlay { L13ScanBand() }
-                        .rotationEffect(.degrees(land && typeSize.isAccessibilitySize ? 90 : 0))
+                        .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
             }
         }
-        .frame(maxWidth: L13PresentMetrics.codeBox, maxHeight: L13PresentMetrics.codeBox)
         .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: L13PresentMetrics.codeBox)
         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
@@ -562,7 +581,7 @@ struct L13CouponDetailView: View {
     private var countdown: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: CheinSpace.side))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         return layout {
             if live != "error" {
                 (
