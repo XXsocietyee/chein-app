@@ -133,6 +133,7 @@ struct L02SNLargeTitle: View {
 struct L02SNTabs: View {
     let titles: [String]
     @Binding var selection: Int
+    var inactiveInk: Color = CheinColor.textTertiary
     @Namespace private var bar
     @State private var taps = 0
 
@@ -147,7 +148,7 @@ struct L02SNTabs: View {
                 } label: {
                     Text(title)
                         .font(.chein(.subhead, weight: on ? .bold : .semibold))
-                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
+                        .foregroundStyle(on ? CheinColor.textPrimary : inactiveInk)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .padding(.horizontal, CheinRadius.xs / 4)

@@ -465,7 +465,7 @@ struct L02SRTabChip: View {
                 .overlay {
                     Capsule().strokeBorder(CheinColor.textPrimary.opacity(isOn ? 0 : 0.14), lineWidth: 0.5)
                 }
-                .padding(.vertical, CheinRadius.xs / 2)
+                .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
                 .animation(CheinMotion.press, value: isOn)
         }

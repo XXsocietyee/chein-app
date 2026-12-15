@@ -9,6 +9,7 @@ struct L02MerchantIntro: View {
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var draft: L02MerchantDraft
     @State private var mode: String
     @State private var sheet: Sheet?
@@ -48,6 +49,7 @@ struct L02MerchantIntro: View {
         let claim: Bool
     }
 
+    private static let hintInk = CheinColor.textPrimary.opacity(0.72)
     private static let wizardStates: Set<String> = ["step2", "step3", "step4", "failed", "submitting"]
     private static let statusStates: Set<String> = ["applied", "rejected", "approved", "has-clubs"]
 
@@ -65,6 +67,7 @@ struct L02MerchantIntro: View {
 
     var body: some View {
         ZStack {
+            if mode != "normal" { CheinAmbientGround() }
             page
                 .id(mode)
                 .transition(.opacity)
@@ -92,6 +95,11 @@ struct L02MerchantIntro: View {
         .cheinHaptic(.warning, trigger: dropTaps)
     }
 
+    // merchant.js places the CTA just below shorter steps. Keep it pinned for typing and large text.
+    private var inlineCTA: Bool {
+        (step == 2 || step == 3) && focus == nil && typeSize <= .large
+    }
+
     @ViewBuilder
     private var page: some View {
         if mode == "normal" {
@@ -100,12 +108,16 @@ struct L02MerchantIntro: View {
             ScrollView {
                 // Keep the wizard and status branches out of the surrounding scroll view’s generic type.
                 AnyView(content)
-                    .padding(.bottom, CheinSpace.side)
+                    .padding(.bottom, inlineCTA ? 0 : CheinSpace.side)
                     .background(alignment: .top) {
                         GeometryReader { proxy in
                             Color.clear.preference(key: L02MIScrollKey.self, value: proxy.frame(in: .named(L02MIScrollKey.space)).minY)
                         }
                     }
+                if inlineCTA {
+                    // merchant.js appends 28 pt below the description or 60 pt below the photo grid.
+                    cta.padding(.top, step == 2 ? 28 : 60)
+                }
             }
             .coordinateSpace(.named(L02MIScrollKey.space))
             .onPreferenceChange(L02MIScrollKey.self) { y in
@@ -115,8 +127,8 @@ struct L02MerchantIntro: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .top, spacing: 0) { bar }
-            .safeAreaInset(edge: .bottom, spacing: 0) { cta }
+            .safeAreaInset(edge: .top, spacing: 0) { bar.padding(.top, -CheinRadius.xs) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !inlineCTA { cta } }
         }
     }
 
@@ -324,14 +336,15 @@ struct L02MerchantIntro: View {
                 Text("\(step) / 4").monospacedDigit()
             }
             .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(CheinColor.textSecondary)
+            .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
             .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 4)
             L02MIProgress(step: step)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(CheinCopy(zh: "商家入驻，第 \(step) 步，共 4 步，\(label.zh)", en: "Merchant sign-up, step \(step) of 4, \(label.en)").text(lang)))
                 .accessibilityValue(Text("\(step) / 4"))
             Text(L02MerchantCopy.heads[max(step, 1) - 1].text(lang))
-                .font(.chein(.title1, weight: .heavy))
+                .font(.chein(.title1, weight: .bold))
+                .lineSpacing(2)
                 .foregroundStyle(CheinColor.textPrimary)
                 .l02Wrap()
                 .padding(.top, CheinSpace.titleToContent - CheinRadius.xs / 4)
@@ -350,7 +363,7 @@ struct L02MerchantIntro: View {
             : Text("标 ") + Text("*").foregroundColor(CheinColor.destructive) + Text(" 的是必填")
         return text
             .font(.chein(.footnote))
-            .foregroundColor(CheinColor.textTertiary)
+            .foregroundColor(Self.hintInk)
             .accessibilityLabel(Text(CheinCopy(zh: "标星号的是必填", en: "Fields marked * are required").text(lang)))
     }
 
@@ -391,21 +404,21 @@ struct L02MerchantIntro: View {
             TextField(
                 "",
                 text: field(\.desc, key: "desc", max: 200),
-                prompt: Text(CheinCopy(zh: "介绍你的品牌、特色产品或服务，让用户快速了解你。", en: "Introduce your brand, signature products or services so users get to know you quickly.").text(lang)).foregroundColor(CheinColor.textTertiary),
+                prompt: Text(CheinCopy(zh: "介绍你的品牌、特色产品或服务，让用户快速了解你。", en: "Introduce your brand, signature products or services so users get to know you quickly.").text(lang)).foregroundColor(Self.hintInk),
                 axis: .vertical
             )
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(4...)
             .focused($focus, equals: "desc")
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2 - CheinRadius.xs, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta * 2, alignment: .topLeading)
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { focus = "desc" })
             .accessibilityLabel(Text(CheinCopy(zh: "店铺介绍", en: "Shop description").text(lang)))
-            Text("\(draft.desc.count) / 200")
+            Text("\(draft.display(\.desc, lang).count) / 200")
                 .font(.chein(.caption))
                 .monospacedDigit()
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(Self.hintInk)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s + CheinRadius.xs / 4)
@@ -506,7 +519,7 @@ struct L02MerchantIntro: View {
     private var step4: some View {
         VStack(alignment: .leading, spacing: 0) {
             group {
-                kv(CheinCopy(zh: "店铺名称", en: "Shop name"), L02MIText.value(draft.name, lang))
+                kv(CheinCopy(zh: "店铺名称", en: "Shop name"), draft.display(\.name, lang))
                 L02MIRule()
                 kv(CheinCopy(zh: "行业类型", en: "Industry"), draft.industryText(lang))
                 L02MIRule()
@@ -516,7 +529,7 @@ struct L02MerchantIntro: View {
                 L02MIRule()
                 kv(CheinCopy(zh: "营业时间", en: "Business hours"), draft.hoursText(lang))
                 L02MIRule()
-                kv(CheinCopy(zh: "店铺介绍", en: "Shop description"), L02MIText.value(draft.desc, lang))
+                kv(CheinCopy(zh: "店铺介绍", en: "Shop description"), draft.display(\.desc, lang))
             }
             previewMedia
             groupTitle(CheinCopy(zh: "经营者实名", en: "Owner verification"))
@@ -627,7 +640,7 @@ struct L02MerchantIntro: View {
     private func group<C: View>(@ViewBuilder _ rows: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) { rows() }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .background(CheinColor.surface.opacity(0.72), in: CheinRadius.continuous(CheinRadius.m))
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.xs)
@@ -637,7 +650,7 @@ struct L02MerchantIntro: View {
     private func groupTitle(_ title: CheinCopy, top: CGFloat = CheinSpace.titleToContent - CheinRadius.xs) -> some View {
         Text(title.text(lang))
             .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textTertiary)
+            .foregroundStyle(Self.hintInk)
             .l02Wrap()
             .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, top)
@@ -648,7 +661,7 @@ struct L02MerchantIntro: View {
     private func foot(_ copy: CheinCopy) -> some View {
         Text(copy.text(lang))
             .font(.chein(.footnote))
-            .foregroundStyle(CheinColor.textTertiary)
+            .foregroundStyle(Self.hintInk)
             .l02Wrap()
             .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, CheinRadius.xs * 0.75 - CheinRadius.xs)
@@ -666,28 +679,35 @@ struct L02MerchantIntro: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "必填", en: "Required").text(lang)))
             }
         }
-        .lineLimit(1)
-        .fixedSize()
+        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         .frame(minWidth: L02MIMetric.label, alignment: .leading)
     }
 
     /// proto `inRow`: label + right-aligned input; editing clears that field's error (proto `delete M.errors[k]`).
     private func field(_ path: ReferenceWritableKeyPath<L02MerchantDraft, String>, key: String, max: Int) -> Binding<String> {
         Binding(
-            get: { draft[keyPath: path] },
+            get: { draft.display(path, lang) },
             set: { value in
+                draft.sampleFields.remove(path)
                 draft[keyPath: path] = String(value.prefix(max))
                 if draft.errors[key] != nil { draft.errors[key] = nil }
             }
         )
     }
 
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+    }
+
     private func inputRow(_ key: String, _ label: CheinCopy, _ placeholder: CheinCopy, _ path: ReferenceWritableKeyPath<L02MerchantDraft, String>, max: Int, phone: Bool = false, inset: CGFloat = CheinSpace.side) -> some View {
         let bad = draft.errors[key] != nil
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: CheinRadius.s) {
+            rowLayout {
                 labeled(label, bad: bad)
-                TextField("", text: field(path, key: key, max: max), prompt: Text(placeholder.text(lang)).foregroundColor(CheinColor.textTertiary))
+                TextField("", text: field(path, key: key, max: max), prompt: Text(placeholder.text(lang)).foregroundColor(CheinColor.textPrimary.opacity(0.68)))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.trailing)
@@ -714,19 +734,21 @@ struct L02MerchantIntro: View {
                 pickTaps += 1
                 sheet = target
             } label: {
-                HStack(spacing: CheinRadius.s) {
+                rowLayout {
                     labeled(label, bad: bad)
-                    Text(value.isEmpty ? placeholder.text(lang) : value)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(value.isEmpty ? CheinColor.textTertiary : CheinColor.textPrimary)
-                        .multilineTextAlignment(.trailing)
-                        .lineSpacing(CheinRadius.xs / 4)
-                        .l02Wrap()
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .accessibilityHidden(true)
+                    HStack(spacing: CheinRadius.s) {
+                        Text(value.isEmpty ? placeholder.text(lang) : value)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(value.isEmpty ? CheinColor.textPrimary.opacity(0.68) : CheinColor.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                            .lineSpacing(CheinRadius.xs / 4)
+                            .l02Wrap()
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.caption, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary.opacity(0.68))
+                            .accessibilityHidden(true)
+                    }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.s)
@@ -758,20 +780,23 @@ struct L02MerchantIntro: View {
 
     /// proto `kv`: key column, value right-aligned and wrapping.
     private func kv(_ key: CheinCopy, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinSpace.side))
+        return layout {
             Text(key.text(lang))
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minWidth: L02MIMetric.key, alignment: .leading)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+                .lineSpacing(3)
+                .l02Wrap()
+                .frame(width: typeSize.isAccessibilitySize ? nil : L02MIMetric.key, alignment: .leading)
             Text(value.isEmpty ? "—" : value)
                 .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.trailing)
-                .lineSpacing(CheinRadius.xs / 4)
+                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                .lineSpacing(4)
                 .l02Wrap()
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinRadius.s + 1)
@@ -889,7 +914,7 @@ struct L02MerchantIntro: View {
             .padding(.bottom, CheinSpace.titleToContent + CheinRadius.xs / 4)
             .accessibilityElement(children: .combine)
             group {
-                kv(CheinCopy(zh: "店铺名称", en: "Shop name"), L02MIText.value(draft.name, lang))
+                kv(CheinCopy(zh: "店铺名称", en: "Shop name"), draft.display(\.name, lang))
                 L02MIRule()
                 kv(CheinCopy(zh: "联系电话", en: "Phone"), draft.phone)
             }
@@ -915,7 +940,7 @@ struct L02MerchantIntro: View {
             groupTitle(CheinCopy(zh: "商家入驻申请", en: "Merchant application"), top: mode == "has-clubs" ? 0 : CheinRadius.xs)
             statusCard
             group {
-                kv(CheinCopy(zh: "店铺名称", en: "Shop name"), L02MIText.value(draft.name, lang))
+                kv(CheinCopy(zh: "店铺名称", en: "Shop name"), draft.display(\.name, lang))
                 L02MIRule()
                 kv(CheinCopy(zh: "联系电话", en: "Phone"), draft.phone)
                 L02MIRule()
@@ -1231,6 +1256,14 @@ final class L02MerchantDraft: ObservableObject {
     @Published var uploading = ""
     @Published var errors: [String: CheinCopy] = [:]
 
+    // Translate seeded examples only. A real edit can match the fixture verbatim.
+    var sampleFields: Set<ReferenceWritableKeyPath<L02MerchantDraft, String>> = []
+
+    func display(_ path: ReferenceWritableKeyPath<L02MerchantDraft, String>, _ lang: CheinLang) -> String {
+        let value = self[keyPath: path]
+        return sampleFields.contains(path) ? L02MIText.value(value, lang) : value
+    }
+
     private static let filledStates: Set<String> = ["step2", "step3", "step4", "submitting", "failed", "success", "applied", "rejected", "approved", "has-clubs"]
 
     init(state: String = "normal") {
@@ -1238,6 +1271,7 @@ final class L02MerchantDraft: ObservableObject {
     }
 
     func blank() {
+        sampleFields.removeAll()
         name = ""; industry = []; phone = ""; address = ""
         days = [true, true, true, true, true, false, false]
         start = "09:00"; end = "21:00"; hoursSet = false; desc = ""
@@ -1246,6 +1280,7 @@ final class L02MerchantDraft: ObservableObject {
     }
 
     func fill() {
+        sampleFields = [\.name, \.desc, \.realName]
         name = "河畔咖啡"
         industry = ["咖啡", "烘焙甜品"]
         phone = "138 0000 0000"

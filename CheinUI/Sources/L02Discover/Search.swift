@@ -435,6 +435,7 @@ struct L02SearchResults: View {
 
     var body: some View {
         ZStack {
+            CheinAmbientGround()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     header
@@ -450,6 +451,9 @@ struct L02SearchResults: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) {
                 L02SRNavBar { invalidateSearch(); session.pop() }
+                    // Align the bare back button with the v36 nav and keep its full 44 pt hit area.
+                    .padding(.top, -6)
+                    .padding(.bottom, -CheinRadius.xs)
             }
             if shareOpen {
                 L02SharePanel(onClose: { shareOpen = false }) { outcome in
@@ -531,8 +535,9 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, CheinRadius.s - 2)
+        .padding(.top, 6)
         .padding(.bottom, CheinRadius.s)
+        .background(CheinColor.ground.opacity(0.45))
         .background(.ultraThinMaterial)
         .accessibilityElement(children: .contain)
     }
