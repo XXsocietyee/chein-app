@@ -1383,10 +1383,12 @@ struct TemplateEditorScreen: View {
                                 if let sub = option.sub { L18Label(copy: sub, style: .footnote, color: CheinColor.textTertiary) }
                             }
                             Spacer(minLength: CheinSpace.side)
-                            Image(systemName: "checkmark")
-                                .font(.chein(.body, weight: .bold))
-                                .opacity(spec.value == option.key ? 1 : 0)
-                                .accessibilityHidden(true)
+                            if spec.value == option.key {
+                                Image(systemName: "checkmark")
+                                    .font(.chein(.body, weight: .bold))
+                                    .accessibilityLabel(Text(""))
+                                    .accessibilityHidden(true)
+                            }
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
