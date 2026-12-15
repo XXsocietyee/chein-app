@@ -1133,6 +1133,7 @@ struct L17TopicTemplateDetail: View {
                 L17Mark(symbol: theme.symbol, picture: theme.cover)
                     .frame(width: 123, height: 123)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .contentShape(CheinRadius.continuous(CheinRadius.m))
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinSpace.sectionTop / 2, y: L17Metric.stack - 2)
             }
             .buttonStyle(L17PressStyle())
@@ -1144,7 +1145,8 @@ struct L17TopicTemplateDetail: View {
                 Button(action: { session.go("template-shelf") }) {
                     L17Text(theme.author, style: .subhead, color: CheinColor.textSecondary)
                         .lineLimit(1)
-                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
                 if theme.official {
