@@ -48,7 +48,7 @@ struct L14InvoiceList: View {
             filter(selected: session.invoiceTab, locked: false)
             if state == "unknown" {
                 L14Banner(title: session.t(L14Copy.unconfirmedLast), detail: session.t(L14Copy.dontSubmitAgain), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "list-query", compact: true, action: { session.confirmList() })
-                    .padding(.bottom, 12)
+                    .padding(.bottom, CheinSpace.side)
             }
             list
         }
@@ -114,7 +114,7 @@ struct L14InvoiceList: View {
                     }
                     .padding(.top, 5)
                     Text(title?.name(session.lang) ?? session.t(L14Copy.personalTitle))
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.body, weight: .semibold))
                         .frame(minHeight: 21, alignment: .leading)
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
