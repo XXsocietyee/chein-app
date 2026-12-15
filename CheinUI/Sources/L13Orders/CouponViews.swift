@@ -48,6 +48,7 @@ struct L13CouponWalletView: View {
                     Image(systemName: "ellipsis")
                         .font(.chein(.body, weight: .semibold))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
                 .foregroundStyle(CheinColor.textPrimary)
@@ -412,6 +413,7 @@ struct L13CouponDetailView: View {
                     Image(systemName: "info.circle")
                         .font(.chein(.body, weight: .semibold))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
                 .foregroundStyle(CheinColor.textPrimary)

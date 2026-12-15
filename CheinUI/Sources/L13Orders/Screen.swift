@@ -142,6 +142,7 @@ struct L13Chrome: ViewModifier {
                             Image(systemName: info ? "info.circle" : "ellipsis")
                                 .font(.chein(.body, weight: .semibold))
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(L13PressButtonStyle())
                         .foregroundStyle(CheinColor.textPrimary)
