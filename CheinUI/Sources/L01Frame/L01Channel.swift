@@ -18,6 +18,7 @@ struct ChannelRoot: View {
     @ObservedObject private var store = L01ChanStore.shared
     @State private var lift: L01ChanLift?
     @State private var serverQuery = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var dmQuery = ""
     @State private var openRow: String?
     @State private var switches = 0
@@ -73,7 +74,9 @@ struct ChannelRoot: View {
 
     @ViewBuilder
     private var ambient: some View {
-        if selection == "dm" || state == "signed-out" || state == "loading" {
+        if selection == "dm" && state != "signed-out" && state != "loading" {
+            CheinAmbientGround()
+        } else if state == "signed-out" || state == "loading" {
             LinearGradient(
                 colors: [CheinColor.accent.opacity(0.34), CheinColor.accent.opacity(0.08), CheinColor.ground.opacity(0)],
                 startPoint: .top,
@@ -744,7 +747,7 @@ struct ChannelRoot: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: CheinRadius.xs)
-                    L01ChanGlassButton(symbol: "square.and.pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
+                    L01ChanGlassButton(symbol: "pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
                         session.open("im-new")
                     }
                     L01ChanAnchor { frame in
@@ -852,7 +855,7 @@ struct ChannelRoot: View {
             ZStack(alignment: .bottomTrailing) {
                 if let symbol = item.symbol {
                     Image(systemName: symbol)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(item.tint, in: Circle())
@@ -878,9 +881,9 @@ struct ChannelRoot: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(item.title.text(lang))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                         .fixedSize(horizontal: false, vertical: true)
                     if let tag = item.tag {
                         L01ChanTag(title: tag, symbol: item.kind == .sent || item.kind == .outvite ? "paperplane.fill" : nil, tone: .neutral)
@@ -900,6 +903,7 @@ struct ChannelRoot: View {
                 HStack(alignment: .center, spacing: CheinRadius.xs) {
                     Text(item.body.text(lang))
                         .font(.chein(.footnote))
+                        .lineSpacing(1.5)
                         .foregroundStyle(count > 0 ? CheinColor.textSecondary : CheinColor.textTertiary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1266,10 +1270,10 @@ fileprivate enum L01ChanFeed {
     static let items: [L01ChanItem] = {
         let system = CheinCopy(zh: "系统", en: "System")
         let sent = CheinCopy(zh: "已发送", en: "Sent")
-        let you = (glyph: "柚", tint: CheinColor.sealInk)
-        let lin = (glyph: "野", tint: CheinColor.success)
-        let bei = (glyph: "北", tint: CheinColor.accent)
-        let host = (glyph: "陈", tint: CheinColor.warning)
+        let you = (glyph: "柚", tint: Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255))
+        let lin = (glyph: "野", tint: Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255))
+        let bei = (glyph: "北", tint: Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255))
+        let host = (glyph: "陈", tint: Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255))
         return [
             L01ChanItem(id: "n1", kind: .note, title: CheinCopy(zh: "阿柚 赞了你的帖文", en: "A-You liked your post"), body: CheinCopy(zh: "外滩夜行：第三个线索在老码头", en: "Bund Night Walk: the third clue is at Old Dock"), time: CheinCopy(zh: "2 分钟前", en: "2 min ago"), glyph: you.glyph, tint: you.tint, badge: "heart.fill", badgeTint: CheinColor.destructive, unread: 1, page: "square"),
             L01ChanItem(id: "n2", kind: .note, title: CheinCopy(zh: "林野 评论了你的帖文", en: "Lin Ye commented on your post"), body: CheinCopy(zh: "「第三个线索我也找到了！老码头那家咖啡店门口。」", en: "“I found the third clue too! In front of the coffee shop at Old Dock.”"), time: CheinCopy(zh: "18 分钟前", en: "18 min ago"), glyph: lin.glyph, tint: lin.tint, badge: "bubble.left.fill", badgeTint: CheinColor.accent, unread: 1, page: "square"),
@@ -2030,7 +2034,7 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     var body: some View {
         content()
             .background(pressed ? CheinColor.secondaryFill.opacity(0.6) : Color.clear)
-            .background(CheinColor.surface)
+            .background(Color(red: 24 / 255, green: 24 / 255, blue: 27 / 255))
             .clipShape(UnevenRoundedRectangle(
                 topLeadingRadius: CheinRadius.s,
                 bottomLeadingRadius: CheinRadius.s,

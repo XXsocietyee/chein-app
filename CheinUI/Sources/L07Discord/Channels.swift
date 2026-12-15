@@ -235,7 +235,10 @@ struct DiscordChannelSettingsPage: View {
     private var missing: CheinCopy { CheinCopy(zh: "频道名称不能为空", en: "Channel name can't be empty") }
 
     var body: some View {
-        ScrollView {
+        DiscordSetupForm(
+            title: CheinCopy(zh: "频道设置", en: "Channel settings").text(lang),
+            showsBack: showsBack
+        ) {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: CheinCopy(
                     zh: "#\(channelNameZH) · \(DiscordData.server.zh)",
@@ -259,26 +262,26 @@ struct DiscordChannelSettingsPage: View {
                     .padding(.bottom, CheinRadius.xs)
                     .discordPrefixInput(error: session.settingsNameError)
                 }
+                .padding(.bottom, session.settingsNameError ? 0 : -CheinRadius.s)
                 DiscordField(label: CheinCopy(zh: "频道主题", en: "Channel theme"), insetLabel: true) {
                     TextField(
                         CheinCopy(zh: "让大家知道这个频道聊什么", en: "Let everyone know what this channel is about").text(lang),
                         text: session.binding(\.settingsTopic),
                         axis: .vertical
                     )
-                    .lineLimit(4...8)
-                    // Prototype `.field textarea`: at least 110 pt tall, label inside the box.
-                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, alignment: .topLeading)
+                    .lineLimit(2...8)
+                    .frame(minHeight: 48, alignment: .topLeading)
                     .discordInsetInput()
                 }
+                .padding(.bottom, -CheinRadius.s)
                 DiscordGroup {
                     DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin.fill", chevron: true) {
                         session.show(CheinCopy(zh: "打开已标记消息", en: "Open marked message"))
                     }
-                    DiscordHairline()
+                    .padding(.top, 6)
                     DiscordRow(title: CheinCopy(zh: "邀请", en: "Invite"), symbol: "link", chevron: true) {
                         showInvite = true
                     }
-                    DiscordHairline()
                     DiscordRow(
                         title: CheinCopy(zh: "权限", en: "Permissions"),
                         subtitle: CheinCopy(zh: "谁可以查看、发言和管理", en: "Who can view, post, and manage"),
@@ -287,6 +290,7 @@ struct DiscordChannelSettingsPage: View {
                     ) {
                         session.open(CheinLink.to("dc-roles"))
                     }
+                    .padding(.vertical, 8)
                 }
                 DiscordSectionTitle(copy: CheinCopy(zh: "慢速模式冷却", en: "Slow mode cooldown"))
                 DiscordGroup {
@@ -315,17 +319,13 @@ struct DiscordChannelSettingsPage: View {
                         askDelete()
                     }
                 }
-                Color.clear.frame(height: CheinSpace.sectionTop)
+                Color.clear.frame(height: 120)
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.settingsNameError = true }) {
                 saveChannel()
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.settingsGround)
         }
-        .discordChrome(title: CheinCopy(zh: "频道设置", en: "Channel settings").text(lang), showsBack: showsBack, settings: true)
         .overlay { DiscordInviteSheet(presented: $showInvite) }
         .overlay {
             DiscordPopConfirm(

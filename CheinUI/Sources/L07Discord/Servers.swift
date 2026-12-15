@@ -2,6 +2,49 @@ import SwiftUI
 import CheinAssets
 import CheinDesign
 
+/// Server creation and channel settings share the v36 sticky footer.
+/// Short forms end at the button, long ones scroll above it.
+struct DiscordSetupForm<Content: View, Footer: View>: View {
+    let title: String
+    let showsBack: Bool
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let footer: () -> Footer
+    @State private var contentHeight: CGFloat?
+    @State private var compact = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title)
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.xs)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityHidden(compact)
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            proxy.frame(in: .named("discord-setup")).minY <= -52
+                        } action: { compact = $0 }
+                    content()
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .coordinateSpace(name: "discord-setup")
+            .frame(maxHeight: contentHeight)
+            .padding(.top, -CheinRadius.xs)
+            .scrollDismissesKeyboard(.interactively)
+            footer()
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 18)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .discordChrome(title: compact ? title : "", large: false, showsBack: showsBack)
+        .discordNavVisible(compact)
+    }
+}
+
 struct DiscordServerCreatePage: View {
     let state: String
     let showsBack: Bool
@@ -25,19 +68,16 @@ struct DiscordServerCreatePage: View {
     private var missing: CheinCopy { CheinCopy(zh: "请填写服务器名称", en: "Enter a server name") }
 
     var body: some View {
-        ScrollView {
-            Group {
-                switch phase {
-                case "step3":
-                    created
-                case "step2":
-                    form
-                default:
-                    templates
-                }
+        DiscordSetupForm(
+            title: CheinCopy(zh: "创建服务器", en: "Create server").text(lang),
+            showsBack: showsBack
+        ) {
+            switch phase {
+            case "step3": created
+            case "step2": form
+            default: templates
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             if phase == "step2" {
                 DiscordPrimaryBar(
                     title: CheinCopy(zh: "创建服务器", en: "Create server"),
@@ -48,14 +88,8 @@ struct DiscordServerCreatePage: View {
                 ) {
                     submitServer()
                 }
-                .padding(CheinSpace.side)
-                .background(CheinColor.ground)
             }
         }
-        .discordChrome(
-            title: CheinCopy(zh: "创建服务器", en: "Create server").text(lang),
-            showsBack: showsBack
-        )
         .overlay { DiscordSetupSheet(presented: $showSetup) }
         .onAppear {
             switch phase {
@@ -86,22 +120,23 @@ struct DiscordServerCreatePage: View {
                     HStack(spacing: CheinRadius.s) {
                         Text(templateMark(template.id))
                             .font(.chein(.title3))
-                            .frame(width: DiscordMeasure.tile, height: DiscordMeasure.tile)
+                            .frame(width: 42, height: 42)
                             .background(templateFill(template.id), in: CheinRadius.continuous(CheinRadius.s))
-                        DiscordText(copy: templateName(template.id), style: .body, weight: .semibold)
+                        DiscordText(copy: templateName(template.id), style: .subhead, weight: .bold)
                         Spacer(minLength: CheinRadius.s)
                         Image(systemName: "chevron.right")
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textTertiary)
                     }
-                    .padding(CheinSpace.side)
+                    .padding(.vertical, CheinRadius.s)
+                    .padding(.horizontal, 14)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(DiscordPress())
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
+                .padding(.top, template.id == 0 ? 18 : CheinRadius.xs)
             }
             DiscordText(
                 copy: CheinCopy(zh: "已经有邀请了？", en: "Already have an invite?"),
@@ -134,10 +169,10 @@ struct DiscordServerCreatePage: View {
                 session.show(CheinCopy(zh: "打开相册", en: "Open Photos"))
             } label: {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "camera")
+                    Image(systemName: "camera.fill")
                         .font(.chein(.title2, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: DiscordMeasure.upload, height: DiscordMeasure.upload)
+                        .frame(width: 96, height: 96)
                         .overlay(
                             Circle().strokeBorder(
                                 CheinColor.textTertiary,
@@ -171,7 +206,7 @@ struct DiscordServerCreatePage: View {
             }
             agreement
         }
-        .padding(.bottom, CheinSpace.sectionTop)
+        .padding(.bottom, 120)
     }
 
     private var agreement: some View {
@@ -181,18 +216,18 @@ struct DiscordServerCreatePage: View {
             (Text(CheinCopy(zh: "创建即表示你同意城瘾的 ", en: "By creating, you agree to Chein's ").text(lang))
                 .foregroundStyle(CheinColor.textSecondary)
             + Text(CheinCopy(zh: "社区准则", en: "Community guidelines").text(lang))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(CheinColor.accent)
                 .fontWeight(.semibold)
             + Text(lang == .en ? "." : "。")
                 .foregroundStyle(CheinColor.textSecondary))
             .font(.chein(.footnote))
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .topLeading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(DiscordPress())
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
+        .padding(.horizontal, CheinSpace.sectionTop)
     }
 
     private func templateMark(_ id: Int) -> String {
@@ -247,11 +282,11 @@ struct DiscordServerCreatePage: View {
     }
 
     private var created: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: 14) {
             Image(systemName: "checkmark")
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                .frame(width: 56, height: 56)
                 .background(CheinColor.success, in: Circle())
                 .scaleEffect(sealed ? 1 : 0.6)
                 .onAppear { withAnimation(CheinMotion.pop) { sealed = true } }
@@ -260,18 +295,28 @@ struct DiscordServerCreatePage: View {
                 .frame(maxWidth: .infinity)
             DiscordText(
                 copy: CheinCopy(zh: "完成几个小步骤，让朋友们更快加入。", en: "Finish a few small steps so friends can join faster."),
-                style: .body,
+                style: .subhead,
                 color: CheinColor.textSecondary,
                 alignment: .center
             )
             .frame(maxWidth: .infinity)
-            CheinButton(CheinCopy(zh: "继续设置", en: "Continue setup").text(lang)) {
+            Button {
                 session.sheet = nil
                 showSetup = true
+            } label: {
+                DiscordText(copy: CheinCopy(zh: "继续设置", en: "Continue setup"), style: .body, weight: .semibold, color: CheinColor.primaryText, alignment: .center)
+                    .padding(.horizontal, CheinRadius.card)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
             }
+            .buttonStyle(DiscordPress())
+            .padding(.top, 10)
         }
-        .padding(CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinRadius.card)
+        .padding(.vertical, 32)
+        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 18)
     }
 }
 

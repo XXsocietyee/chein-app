@@ -668,7 +668,7 @@ struct OnbLocationPage: View {
     private var explanation: some View {
         VStack(alignment: .leading, spacing: 0) {
             L01OnbTopBar(step: 2)
-                .padding(.bottom, 14)
+                .padding(.bottom, 10)
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, L01OnbM.pageInset)
         }
@@ -782,7 +782,7 @@ struct OnbLocationPage: View {
         VStack(alignment: .leading, spacing: 0) {
             L01Text(title)
                 .font(.chein(.largeTitle, weight: .heavy))
-                .tracking(lang == .en ? 0.5 : 0)
+                .tracking(lang == .en ? 1.1 : 0)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
@@ -1057,55 +1057,69 @@ fileprivate struct L01OnbSystemAlert: View {
                 .ignoresSafeArea()
                 .opacity(shown ? 1 : 0)
                 .accessibilityHidden(true)
-            VStack(spacing: 0) {
-                L01Text(precise
-                    ? CheinCopy(zh: "“城瘾”想使用你的精确位置", en: "“Chein” Would Like to Use Your Precise Location")
-                    : CheinCopy(zh: "允许“城瘾”使用你的位置吗？", en: "Allow “Chein” to use your location?"))
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 6)
-                L01Text(precise
-                    ? CheinCopy(zh: "到站打卡需要知道你已经走到了门口。仅在这次使用 App 期间有效。", en: "Checking in at a stop needs to know you've reached the door. This only applies while you're using the app this time.")
-                    : CheinCopy(zh: "打开城瘾时，用于点亮你走过的街道，并在你到站时盖印。", en: "While you're using Chein, your location lights up the streets you walk and stamps your passport when you reach a stop."))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 14)
-                if !precise {
-                    map.padding(.bottom, 12)
+            GeometryReader { proxy in
+                ViewThatFits(in: .vertical) {
+                    alertCard.fixedSize(horizontal: false, vertical: true)
+                        .offset(y: (proxy.safeAreaInsets.bottom - proxy.safeAreaInsets.top) / 2)
+                    ScrollView { alertCard.frame(maxWidth: .infinity) }
                 }
-                VStack(spacing: CheinRadius.xs) {
-                    if precise {
-                        sysButton(CheinCopy(zh: "允许一次", en: "Allow Once"), bold: false, key: "precise-once")
-                        sysButton(CheinCopy(zh: "不允许", en: "Don't Allow"), bold: false, key: "precise-no")
-                    } else {
-                        sysButton(CheinCopy(zh: "允许一次", en: "Allow Once"), bold: false, key: "once")
-                        sysButton(CheinCopy(zh: "使用 App 时允许", en: "Allow While Using App"), bold: true, key: "app")
-                        sysButton(CheinCopy(zh: "不允许", en: "Don't Allow"), bold: false, key: "deny")
-                    }
-                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(EdgeInsets(top: 22, leading: CheinSpace.side, bottom: CheinSpace.side, trailing: CheinSpace.side))
-            .frame(maxWidth: L01OnbM.alertW)
-            .background(.regularMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-            .overlay(CheinRadius.continuous(CheinRadius.sheet).strokeBorder(CheinColor.textPrimary.opacity(0.18), lineWidth: 0.5))
-            .shadow(color: CheinColor.ground.opacity(0.5), radius: 30, y: 20)
-            .environment(\.colorScheme, .dark)
-            .scaleEffect(shown || reduce ? 1 : 1.12)
-            .opacity(shown ? 1 : 0)
-            .padding(CheinSpace.side)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
         }
         .onAppear {
             withAnimation(reduce ? CheinMotion.glass : CheinMotion.pop) { shown = true }
         }
         .cheinHaptic(.light, trigger: toggles)
         .cheinHaptic(.light, trigger: picks)
+    }
+
+    private var alertCard: some View {
+        VStack(spacing: 0) {
+            L01Text(precise
+                ? CheinCopy(zh: "“城瘾”想使用你的精确位置", en: "“Chein” Would Like to Use Your Precise Location")
+                : CheinCopy(zh: "允许“城瘾”使用你的位置吗？", en: "Allow “Chein” to use your location?"))
+                .font(.chein(.body, weight: .semibold))
+                .lineSpacing(2)
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 6)
+            L01Text(precise
+                ? CheinCopy(zh: "到站打卡需要知道你已经走到了门口。仅在这次使用 App 期间有效。", en: "Checking in at a stop needs to know you've reached the door. This only applies while you're using the app this time.")
+                : CheinCopy(zh: "打开城瘾时，用于点亮你走过的街道，并在你到站时盖印。", en: "While you're using Chein, your location lights up the streets you walk and stamps your passport when you reach a stop."))
+                .font(.chein(.footnote))
+                .lineSpacing(2)
+                .tracking(lang == .en ? 0.25 : 0)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 14)
+            if !precise {
+                map.padding(.bottom, 12)
+            }
+            VStack(spacing: CheinRadius.xs) {
+                if precise {
+                    sysButton(CheinCopy(zh: "允许一次", en: "Allow Once"), bold: false, key: "precise-once")
+                    sysButton(CheinCopy(zh: "不允许", en: "Don't Allow"), bold: false, key: "precise-no")
+                } else {
+                    sysButton(CheinCopy(zh: "允许一次", en: "Allow Once"), bold: false, key: "once")
+                    sysButton(CheinCopy(zh: "使用 App 时允许", en: "Allow While Using App"), bold: true, key: "app")
+                    sysButton(CheinCopy(zh: "不允许", en: "Don't Allow"), bold: false, key: "deny")
+                }
+            }
+        }
+        .padding(EdgeInsets(top: 22, leading: CheinSpace.side, bottom: CheinSpace.side, trailing: CheinSpace.side))
+        .frame(maxWidth: L01OnbM.alertW)
+        .background(.regularMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+        .overlay(CheinRadius.continuous(CheinRadius.sheet).strokeBorder(CheinColor.textPrimary.opacity(0.18), lineWidth: 0.5))
+        .shadow(color: CheinColor.ground.opacity(0.5), radius: 30, y: 20)
+        .environment(\.colorScheme, .dark)
+        .scaleEffect(shown || reduce ? 1 : 1.12)
+        .opacity(shown ? 1 : 0)
+        .padding(CheinSpace.side)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 
     private var map: some View {
