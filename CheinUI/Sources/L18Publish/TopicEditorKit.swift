@@ -1,5 +1,8 @@
 import SwiftUI
 import CheinDesign
+#if os(iOS)
+import UIKit
+#endif
 
 /// Building blocks for the theme editor (publish-topic / project-edit), ported from
 /// proto/pages/topic-template/publish-topic.js, dnd.js, native.js and proto.js.
@@ -676,6 +679,26 @@ struct L18TopicEdDrag: Equatable {
     var over = false
 }
 
+#if os(iOS)
+@available(iOS 18.0, *)
+private struct L18NodeHold: UIGestureRecognizerRepresentable {
+    let handle: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let hold = UILongPressGestureRecognizer()
+        hold.minimumPressDuration = L18TopicEdDnD.hold
+        hold.allowableMovement = CheinRadius.xs
+        hold.delaysTouchesBegan = false
+        hold.cancelsTouchesInView = true
+        return hold
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        handle(recognizer.state, context.converter.location(in: .global))
+    }
+}
+#endif
+
 /// One position in a reorderable list. Text slots (`grab: false`) do not lift but still make room.
 struct L18TopicEdSlot: ViewModifier {
     var group: String
@@ -688,6 +711,8 @@ struct L18TopicEdSlot: ViewModifier {
     @Binding var drag: L18TopicEdDrag?
     var frames: L18TopicEdFrames
     var onDrop: (_ from: Int, _ to: Int, _ delete: Bool) -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var pressPoint: CGPoint = .zero
     @GestureState private var holding = false
     @State private var pending = false
     // The gesture may reset before onEnded. Keep the winning slot's geometry independent of the preview.
@@ -722,21 +747,53 @@ struct L18TopicEdSlot: ViewModifier {
             .animation(lifted ? nil : CheinMotion.pop, value: shift)
             .animation(CheinMotion.pop, value: lifted)
 
+        let standard = slot.simultaneousGesture(gesture, including: grab ? .all : .subviews)
         Group {
-            // A stop contains edit buttons. Once the hold wins they must not also receive the release.
-            if grab, group.hasPrefix("node:") {
-                slot.highPriorityGesture(gesture)
+            #if os(iOS)
+            if #available(iOS 18.0, *), grab, group.hasPrefix("node:") {
+                slot.gesture(L18NodeHold(handle: handleNodeHold))
             } else {
-                slot.simultaneousGesture(gesture, including: grab ? .all : .subviews)
+                standard
+            }
+            #else
+            standard
+            #endif
+        }
+        .onChange(of: holding) { _, now in
+            if !now, lifted { withAnimation(CheinMotion.pop) { drag = nil } }
+        }
+        .accessibilityActions {
+            if grab {
+                if index > 0 {
+                    Button(CheinCopy(zh: "上移", en: "Move up").text(lang)) { onDrop(index, index - 1, false) }
+                }
+                if index < count - 1 {
+                    Button(CheinCopy(zh: "下移", en: "Move down").text(lang)) { onDrop(index, index + 1, false) }
+                }
+                Button(CheinCopy(zh: "删除", en: "Delete").text(lang)) { onDrop(index, index, true) }
             }
         }
-            .onChange(of: holding) { _, now in
-                if !now, lifted { withAnimation(CheinMotion.pop) { drag = nil } }
-            }
-            .accessibilityAction(named: Text("Move up")) { if grab, index > 0 { onDrop(index, index - 1, false) } }
-            .accessibilityAction(named: Text("Move down")) { if grab, index < count - 1 { onDrop(index, index + 1, false) } }
-            .accessibilityAction(named: Text("Delete")) { if grab { onDrop(index, index, true) } }
     }
+
+    #if os(iOS)
+    private func handleNodeHold(_ state: UIGestureRecognizer.State, point: CGPoint) {
+        switch state {
+        case .began:
+            guard grab, drag == nil else { return }
+            pressPoint = point
+            lift()
+        case .changed, .ended:
+            guard lifted else { return }
+            let offset = CGSize(width: point.x - pressPoint.x, height: point.y - pressPoint.y)
+            update(offset, y: point.y, ending: state == .ended)
+        case .failed, .cancelled:
+            origin = nil
+            if lifted { withAnimation(CheinMotion.pop) { drag = nil } }
+        default:
+            break
+        }
+    }
+    #endif
 
     private var gesture: some Gesture {
         LongPressGesture(minimumDuration: L18TopicEdDnD.hold, maximumDistance: CheinRadius.xs)
@@ -761,19 +818,11 @@ struct L18TopicEdSlot: ViewModifier {
                     }
                     lift()
                 }
-                if let move, let start = origin { drag = landed(start, at: move) }
+                if let move { update(move.translation, y: move.location.y, ending: false) }
             }
             .onEnded { value in
-                guard case .second(true, let move?) = value, let start = origin else { return }
-                origin = nil
-                guard start.group == group, start.id == id, start.from == index, drag == nil || lifted else { return }
-                let current = landed(start, at: move)
-                withAnimation(CheinMotion.pop) {
-                    drag = nil
-                    if current.over || current.from != current.to {
-                        onDrop(current.from, current.to, current.over)
-                    }
-                }
+                guard case .second(true, let move?) = value else { return }
+                update(move.translation, y: move.location.y, ending: true)
             }
     }
 
@@ -793,12 +842,19 @@ struct L18TopicEdSlot: ViewModifier {
         drag = start
     }
 
-    private func landed(_ start: L18TopicEdDrag, at move: DragGesture.Value) -> L18TopicEdDrag {
-        var current = start
-        current.dx = move.translation.width
-        current.dy = move.translation.height
+    private func update(_ translation: CGSize, y: CGFloat, ending: Bool) {
+        guard var current = origin, current.group == group, current.id == id,
+              current.from == index, drag == nil || lifted else {
+            if ending {
+                origin = nil
+                if lifted { drag = nil }
+            }
+            return
+        }
+        current.dx = translation.width
+        current.dy = translation.height
         let trayTop = frames.root.maxY - L18TopicEdDnD.trayInset - L18TopicEdDnD.trayHeight
-        current.over = frames.root.height > 0 && move.location.y > trayTop - 10
+        current.over = frames.root.height > 0 && current.dy > CheinRadius.xs && y > trayTop - 10
         let mid = (current.mids.indices.contains(current.from) ? current.mids[current.from] : 0) + current.dy
         var target = current.from
         for (slot, centre) in current.mids.enumerated() {
@@ -806,7 +862,17 @@ struct L18TopicEdSlot: ViewModifier {
             if slot > current.from && mid > centre { target = max(target, slot) }
         }
         current.to = current.over ? current.from : target
-        return current
+        guard ending else {
+            drag = current
+            return
+        }
+        origin = nil
+        withAnimation(CheinMotion.pop) {
+            drag = nil
+            if current.over || current.from != current.to {
+                onDrop(current.from, current.to, current.over)
+            }
+        }
     }
 }
 
