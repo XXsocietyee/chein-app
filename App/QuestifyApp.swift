@@ -1382,6 +1382,24 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
     }
 }
 
+extension MPParityRoute {
+    /// Only fixed paths from CheinSessionPage. A prototype order, gift or payment is never a receipt.
+    static func nativeEntry(_ path: String) -> Self {
+        switch path {
+        case "subpackageMember/market/passes/index": .passes(tab: .shop)
+        case "subpackageMember/market/pass-order/index": .passes(tab: .orders)
+        case "subpackageMember/market/membership/index": .membership
+        case "subpackageMember/market/library/index": .library(kind: .all)
+        case "subpackageMember/market/gift/index": .gift(token: "")
+        case "subpackagePass/reveal/index": .reveal(paid: nil)
+        case "subpackageJourney/pages/promo/index": .journeyPromo
+        case "pages/club/settlement/index": .clubSettlement(clubID: nil, mine: true, personal: false)
+        case "post-compose": .screen(page: "pages/square/list/index", query: [:])
+        default: .screen(page: path, query: [:])
+        }
+    }
+}
+
 @MainActor private struct NativeSessionDestination: View {
     @ObservedObject var session: AppSession
     let path: String
@@ -1392,9 +1410,10 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             if path == "post-compose", let workspace = session.squareWorkspace() {
                 SquareWorkspaceView(coordinator: workspace).id(workspace.session)
             } else {
-                MPReviewedPageScreen(page: path == "post-compose" ? "pages/square/list/index" : path, query: [:])
+                MPParityDestination(route: .nativeEntry(path))
             }
         }
+        .modifier(MPParityPassEnvironment(session: session))
         .environmentObject(session)
         .environment(\.rootSignIn, RootSignIn { resume in
             guard session.account == nil else { resume?(); return }

@@ -137,3 +137,11 @@ import CheinRoute
         #expect(CheinSessionPage.path(for: id) == nil)
     }
 }
+
+@Test func passPagesRejectPrototypePurchasesAndGiftTokens() {
+    #expect(CheinSessionPage.path(for: "market-pass") == "subpackageMember/market/passes/index")
+    #expect(CheinSessionPage.path(for: "market-pass-order") == "subpackageMember/market/pass-order/index")
+    for id in ["market-gift?token=x", "market-pass-order?orderNo=1", "pass-reveal?paid=1"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}

@@ -44,6 +44,13 @@ public enum CheinSessionPage {
 
     public static func path(for id: String) -> String? {
         switch id {
+        case "market", "market-pass": "subpackageMember/market/passes/index"
+        case "market-pass-order": "subpackageMember/market/pass-order/index"
+        case "market-membership": "subpackageMember/market/membership/index"
+        case "market-library": "subpackageMember/market/library/index"
+        case "market-gift": "subpackageMember/market/gift/index"
+        case "pass-reveal": "subpackagePass/reveal/index"
+        case "journey-promo": "subpackageJourney/pages/promo/index"
         case "post-compose": "post-compose"
         case "activity-list": "pages/activity/list/index"
         case "square", "post-detail": "pages/square/list/index"
