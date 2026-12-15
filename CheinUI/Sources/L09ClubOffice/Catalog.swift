@@ -48,12 +48,20 @@ public enum L09ClubOffice {
         )
     ]
 
-    /// Every screen is mounted inside `OfficeHost`, which supplies the
-    /// `office` environment (toasts + haptics, linked-page push with
-    /// swipe-back, share sheet). Without it those actions are no-ops.
     public static func screen(id: String, state: String = "normal") -> some View {
-        return OfficeHost {
-            page(id: id, state: state)
+        OfficeEntry(id: id, state: state)
+    }
+
+    /// Re-select real records in the host. Only the host may decide whether settlement is available.
+    static func hostedDestination(for id: String) -> String? {
+        switch id {
+        case "club-workbench", "club-checkin", "club-customers", "club-customer-detail",
+             "club-event-ops", "club-governance":
+            "club-workbench"
+        case "club-settlement":
+            "club-settlement"
+        default:
+            nil
         }
     }
 
@@ -78,6 +86,40 @@ public enum L09ClubOffice {
             GovernanceScreen(state: state)
         default:
             CheinRoutedPage(id: id, state: state)
+        }
+    }
+}
+
+private struct OfficeEntry: View {
+    let id: String
+    let state: String
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if let sessionPage {
+            if let destination = L09ClubOffice.hostedDestination(for: id),
+               let path = CheinSessionPage.path(for: destination) {
+                sessionPage(path)
+            } else {
+                OfficePage(
+                    title: id == "club-payout"
+                        ? CheinCopy(zh: "个人收款", en: "Personal payments")
+                        : CheinCopy(zh: "俱乐部管理", en: "Club management"),
+                    onBack: {
+                        if let localBack { localBack() }
+                        else if !CheinRoute.exitRoute() { dismiss() }
+                    }
+                ) {
+                    OfficeStatus(symbol: "exclamationmark.triangle",
+                                 title: CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"))
+                }
+            }
+        } else {
+            OfficeHost {
+                L09ClubOffice.page(id: id, state: state)
+            }
         }
     }
 }
