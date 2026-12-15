@@ -95,7 +95,7 @@ struct CheckoutView: View {
             }
         }
         .animation(CheinMotion.pop, value: notice)
-        .l11Nav(title: t("结算", "Checkout"), back: { store.pop() }, trailing: { EmptyView() })
+        .l11Nav(title: t("结算", "Checkout"), showsBack: notice != .price, back: { store.pop() }, trailing: { EmptyView() })
         .task(id: state) { await follow(state) }
         .onChange(of: store.promo) { _, next in
             if next.isEmpty == false { store.pulse(.heavy) }

@@ -421,6 +421,7 @@ struct L08DragSheet<Content: View>: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(CheinColor.textPrimary.opacity(0.12)).allowsHitTesting(false))
         .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { requestClose(height) }
         .accessibilityHidden(!visible || buried)
     }
@@ -2596,6 +2597,9 @@ struct ClubEditPage: View {
                 }
             } else {
                 form
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(sheet?.id == "dissolve")
+                    .allowsHitTesting(sheet?.id != "dissolve")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -2626,7 +2630,6 @@ struct ClubEditPage: View {
         .cheinHaptic(.warning, trigger: limitTicks)
         .cheinHaptic(.success, trigger: handledTicks)
         .cheinHaptic(.selection, trigger: quotaTicks)
-        .accessibilityHidden(sheet != nil && heldSheet.id == "dissolve")
         .overlay {
             L08DragSheet(
                 presented: sheet != nil,
@@ -3178,10 +3181,10 @@ struct ClubEditPage: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: CheinSpace.side))
         return VStack(alignment: .leading, spacing: 0) {
             L08Text(copy: CheinCopy(zh: "这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。", en: "These fund records are kept even if the original partnership or theme is hidden. You can only disband after each item is handled and the system confirms the final status."), style: .footnote, color: CheinColor.textPrimary.opacity(0.82))
-                .lineSpacing(2)
+                .lineSpacing(3)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinSpace.side + 4)
+                .padding(.horizontal, CheinSpace.side + 10)
                 .padding(.bottom, CheinRadius.s)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
@@ -3212,7 +3215,7 @@ struct ClubEditPage: View {
                                 .transition(.opacity)
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 19)
                     .padding(.vertical, CheinRadius.s)
                     .frame(minHeight: CheinSpace.rowHeight)
                     .animation(CheinMotion.pop, value: handled)
@@ -3280,7 +3283,7 @@ struct ClubEditPage: View {
                     ProgressView().controlSize(.small).tint(CheinColor.primaryText)
                 }
             }
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 11.5)
             .frame(minWidth: CheinHit.minimum, minHeight: 30)
             .opacity(handling.contains(index) ? 0.6 : 1)
             .background(CheinColor.primaryFill, in: Capsule())
