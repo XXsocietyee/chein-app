@@ -663,6 +663,7 @@ struct L02Menu: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .l02Wrap()
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L02PressStyle())
             }

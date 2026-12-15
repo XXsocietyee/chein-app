@@ -465,7 +465,7 @@ struct L08DragSheet<Content: View>: View {
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: 6)
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
                 guard !buried else { return }
                 let raw = value.translation.height
@@ -476,7 +476,7 @@ struct L08DragSheet<Content: View>: View {
                 guard dragging else { return }
                 dragging = false
                 let travel = max(sheetHeight, 1)
-                let projected = offset + value.velocity.height * 0.2
+                let projected = value.translation.height + value.velocity.height * 0.2
                 if projected > travel * 0.5 {
                     requestClose(travel)
                 } else {
