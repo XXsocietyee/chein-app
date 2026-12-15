@@ -943,8 +943,10 @@ struct L01CardTap: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .onTapGesture { configuration.trigger() }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { configuration.trigger() }
+            .accessibilityRepresentation {
+                Button { configuration.trigger() } label: { configuration.label }
+                    .buttonStyle(.plain)
+            }
     }
 }
 
