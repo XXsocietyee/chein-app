@@ -58,3 +58,11 @@ enum L20PlayContract {
     #expect(L20Play.sensorState("done", hosted: false, completed: false) == "done")
     #expect(L20Play.sensorState("shake", hosted: true, completed: false) == "shake")
 }
+
+@Test func noteUsesSelectedPhraseOnlyForBlankInput() {
+    #expect(L20Note.choices.first == "到此一游")
+    #expect(L20Note.text(" \n\t", fallback: "Been here") == "Been here")
+    #expect(L20Note.text("  自己写的\n第二行  ", fallback: "这里很安静") == "自己写的\n第二行")
+    let limit = String(repeating: "🐈‍⬛", count: 60)
+    #expect(L20Note.text(limit + "!", fallback: "Been here") == limit)
+}

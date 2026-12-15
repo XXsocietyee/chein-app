@@ -902,24 +902,37 @@ private struct FidANote: Identifiable {
     let text: String
 }
 
+enum L20Note {
+    static let choices = ["到此一游", "这里很安静", "猫猫好胖"]
+    static let limit = 60
+
+    static func text(_ draft: String, fallback: String) -> String {
+        let typed = draft.prefix(limit).trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? fallback : typed
+    }
+}
+
 struct NoteKit: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
-    @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
     @State private var notes = [FidANote(text: "猫在三号门口晒太阳。"), FidANote(text: "慎成里的阿婆人很好。")]
     @State private var draft = ""
-    @State private var chip: String?
+    @State private var chip = L20Note.choices[0]
+    @ScaledMetric(relativeTo: .subheadline) private var inputHeight: CGFloat = 96
+    @FocusState private var focused: Bool
     @State private var posted = false
-    private let chips = ["到此一游", "这里很安静", "猫猫好胖"]
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            if sessionPage != nil {
-                Txt("留言仅在本次练习中可见", en: "Your note is visible only in this practice session", role: .secondary)
-            } else {
-                KitHead(kicker: "留言", title: "给下一个路过的人留一句", system: "pencil")
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if sessionPage != nil {
+                    Txt("留言仅在本次练习中可见", en: "Your note is visible only in this practice session", role: .secondary)
+                } else {
+                    KitHead(kicker: "留言", title: "给下一个路过的人留一句", system: "pencil")
+                }
             }
+            .padding(.bottom, 13)
             ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
                 let fresh = posted && index == 0
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -929,36 +942,31 @@ struct NoteKit: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, CheinSpace.cardGap)
+                .padding(.horizontal, 12)
                 .padding(.vertical, CheinSpace.cardGap * 0.625)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 .overlay {
                     if fresh {
                         CheinRadius.continuous(CheinRadius.s).stroke(CheinColor.success, lineWidth: 1)
                     }
                 }
+                .padding(.bottom, 6)
                 .transition(.asymmetric(insertion: .offset(y: CheinSpace.titleToContent).combined(with: .opacity), removal: .opacity))
             }
-            Flow {
-                ForEach(chips, id: \.self) { item in
-                    CheinChip(L20Copy.s(item).text(lang), isOn: chip == item) { chip = chip == item ? nil : item }
-                }
-            }
-            NoteField(prompt: "写一句只属于你的话", text: $draft)
-                .onChange(of: draft) { _, next in
-                    if next.count > 60 { draft = String(next.prefix(60)) }
-                }
+            phrases
+            input
             PButton("留下") {
-                let typed = draft.trimmingCharacters(in: .whitespaces)
-                let line = typed.isEmpty ? (chip ?? "") : typed
-                guard !line.isEmpty else { session.report("先写一句"); return }
+                focused = false
+                let line = L20Note.text(draft, fallback: L20Copy.s(chip).text(lang))
                 withAnimation(CheinMotion.push) {
                     notes.insert(FidANote(text: line), at: 0)
                     draft = ""
                     posted = true
                 }
             }
+            .padding(.top, CheinSpace.cardGap)
+            .padding(.bottom, posted ? CheinSpace.cardGap / 2 : 0)
             if posted {
                 if sessionPage != nil {
                     PButton("下一种 ›", en: "Next ›", action: onContinue)
@@ -968,6 +976,62 @@ struct NoteKit: View {
                 }
             }
         }
+    }
+
+    private var phrases: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(L20Note.choices, id: \.self) { item in
+                    let selected = chip == item
+                    Button { chip = item } label: {
+                        Txt(item, style: .subhead, weight: selected ? .semibold : .medium, role: selected ? .inverse : .primary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: 36)
+                            .background(selected ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                            .overlay {
+                                if !selected { Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
+                            }
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    private var input: some View {
+        let prompt = L20Copy.s("写一句只属于你的话").text(lang)
+        let shape = CheinRadius.continuous(CheinRadius.s)
+        return TextField(prompt, text: $draft, axis: .vertical)
+            .focused($focused)
+            .lineLimit(3)
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: max(96, inputHeight), alignment: .topLeading)
+            .background(CheinColor.textPrimary.opacity(0.06), in: shape)
+            .overlay {
+                shape.strokeBorder(CheinColor.textPrimary.opacity(focused ? 1 : 0.14), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
+            .accessibilityLabel(prompt)
+            .onChange(of: draft) { _, next in
+                if next.count > L20Note.limit { draft = String(next.prefix(L20Note.limit)) }
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(L20Copy.s("完成").text(lang)) { focused = false }
+                }
+            }
     }
 }
 
