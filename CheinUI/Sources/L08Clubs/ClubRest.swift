@@ -171,8 +171,9 @@ struct ClubMembersPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
-        .listSectionSpacing(CheinRadius.s)
+        .listSectionSpacing(0)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground)
@@ -388,7 +389,7 @@ struct ClubMinePage: View {
 
     @ViewBuilder private var list: some View {
         shortcuts
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, -CheinSpace.side)
             .l08RsRise()
         header(CheinCopy(zh: "我的", en: "Mine"), city: nil)
         if phase == "mine-empty" {
@@ -423,23 +424,16 @@ struct ClubMinePage: View {
         Color.clear.frame(height: CheinSpace.titleToContent)
     }
 
-    /// `.row` of three `btn secondary small` pills: auto width when they fit (zh), equal wrapping columns otherwise (en).
     private var shortcuts: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CheinRadius.s - CheinRadius.xs / 4) {
-                shortcutPills(fill: false)
-                Spacer(minLength: 0)
+        ScrollView(.horizontal) {
+            HStack(spacing: CheinRadius.s - 2) {
+                pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create")
+                pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply")
+                pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market")
             }
-            HStack(spacing: CheinRadius.xs) {
-                shortcutPills(fill: true)
-            }
+            .padding(.horizontal, CheinSpace.side)
         }
-    }
-
-    @ViewBuilder private func shortcutPills(fill: Bool) -> some View {
-        pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create", fill: fill)
-        pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply", fill: fill)
-        pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market", fill: fill)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
     private func group<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
@@ -483,20 +477,18 @@ struct ClubMinePage: View {
         }
         .frame(minHeight: CheinHit.minimum)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop - CheinSpace.side - CheinRadius.xs / 2)
+        .padding(.bottom, -CheinRadius.s)
     }
 
-    private func pill(_ title: CheinCopy, _ page: String, fill: Bool) -> some View {
+    private func pill(_ title: CheinCopy, _ page: String) -> some View {
         Button { session.open(page) } label: {
             Text(title.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .lineLimit(fill ? nil : 1)
-                .fixedSize(horizontal: !fill, vertical: true)
-                .padding(.horizontal, fill ? CheinRadius.xs : CheinSpace.side)
+                .fixedSize()
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.xs / 2)
-                .frame(maxWidth: fill ? .infinity : nil, minHeight: CheinHit.minimum - CheinRadius.xs)
+                .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
                 .background(CheinColor.secondaryFill.opacity(0.6), in: Capsule())
                 .overlay(Capsule().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
                 .frame(minHeight: CheinHit.minimum)

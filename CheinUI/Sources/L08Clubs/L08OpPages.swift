@@ -57,11 +57,17 @@ struct ClubRolesPage: View {
     private var complete: Bool { member != nil && !role.isEmpty }
 
     var body: some View {
-        L08Scaffold(title: CheinCopy(zh: "角色与权限", en: "Roles and permissions"), forceBack: true) {
+        let title = CheinCopy(zh: "角色与权限", en: "Roles and permissions")
+        L08Scaffold(title: title, showsTitle: false, forceBack: true) {
+            L08Text(copy: title, style: .largeTitle, weight: .bold)
+                // Keep the English title wrapping at the word boundary on phone widths.
+                .padding(.leading, CheinSpace.side)
+                .padding(.trailing, lang == .en ? CheinSpace.side + CheinSpace.titleToContent : CheinSpace.side)
+                .padding(.top, -CheinSpace.side)
             if eventScope {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, -CheinRadius.s)
+                    .padding(.top, CheinRadius.xs / 2)
             }
             content
         }
@@ -121,18 +127,20 @@ struct ClubRolesPage: View {
     }
 
     @ViewBuilder private var form: some View {
-        L08SectionTitle(copy: CheinCopy(zh: "当前委派", en: "Current assignment"))
+        L08Text(copy: CheinCopy(zh: "当前委派", en: "Current assignment"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side + 2)
         L08Group {
             HStack(spacing: CheinRadius.s) {
                 L08OpAvatar(name: CheinCopy(zh: "阿柚", en: "Ayou"))
                 VStack(alignment: .leading, spacing: 0) {
                     L08Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .medium)
-                    L08Text(copy: L08Strings.host, style: .footnote, color: CheinColor.textSecondary)
+                    L08Text(copy: L08Strings.host, style: .subhead, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
             }
             .padding(.horizontal, CheinSpace.side)
-            .frame(minHeight: CheinSpace.rowHeight)
+            .frame(minHeight: CheinSpace.rowHeight + CheinRadius.xs)
             ForEach(assigned) { item in
                 assignedRow(item)
                     .transition(.l08OpRow)
@@ -140,7 +148,9 @@ struct ClubRolesPage: View {
         }
         .animation(CheinMotion.push, value: assigned)
         .l08OpRise(0)
-        L08SectionTitle(copy: CheinCopy(zh: "分配固定角色", en: "Assign fixed roles"))
+        L08Text(copy: CheinCopy(zh: "分配固定角色", en: "Assign fixed roles"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
         L08Group {
             CheinRow(
                 CheinCopy(zh: "选择成员", en: "Choose members").text(lang),
@@ -180,14 +190,14 @@ struct ClubRolesPage: View {
             L08OpAvatar(name: item.name)
             VStack(alignment: .leading, spacing: 0) {
                 L08Text(copy: item.name, style: .body, weight: .medium)
-                L08Text(copy: item.role, style: .footnote, color: CheinColor.textSecondary)
+                L08Text(copy: item.role, style: .subhead, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             L08OpMini(title: CheinCopy(zh: "撤销", en: "Revoke"), tone: .red, haptic: .warning) { askRevoke(item) }
                 .accessibilityLabel(Text(CheinCopy(zh: "撤销 \(item.name.zh) 的 \(item.role.zh)", en: "Revoke \(item.name.en)'s \(item.role.en) role").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .frame(minHeight: CheinSpace.rowHeight + CheinRadius.xs)
     }
 
     private func askRevoke(_ item: L08OpAssigned) {
@@ -398,7 +408,7 @@ struct ClubGroupCodePage: View {
         CheinCopy(zh: "08-10 外滩夜行 · 20:00 场", en: "08-10 Bund Night Walk · 20:00")
     ]
 
-    private var qrSide: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.side * 2 }
+    private var qrSide: CGFloat { 220 }
 
     var body: some View {
         Group {
@@ -483,6 +493,8 @@ struct ClubGroupCodePage: View {
                 .padding(.horizontal, CheinSpace.side)
                 L08Text(copy: CheinCopy(zh: "活动核验团码", en: "Event group code verification"), style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
+                    .padding(.bottom, CheinRadius.xs / 2)
                 card
                     .l08OpRise(0)
                 if phase == "ready" {
@@ -523,7 +535,7 @@ struct ClubGroupCodePage: View {
                 .multilineTextAlignment(.center)
             if phase == "loading" {
                 L08OpSkeletonSquare(side: qrSide)
-                    .padding(.vertical, CheinRadius.s + 2)
+                    .padding(.vertical, CheinRadius.xs - 2)
             } else if phase == "error" {
                 VStack(spacing: CheinRadius.xs) {
                     Image(systemName: "exclamationmark.triangle")
@@ -548,7 +560,7 @@ struct ClubGroupCodePage: View {
                     .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
                     .opacity(fading ? 0.15 : 1)
                     .animation(CheinMotion.glass, value: fading)
-                    .padding(.vertical, CheinRadius.s + 2)
+                    .padding(.vertical, CheinRadius.xs - 2)
                     .accessibilityLabel(Text(CheinCopy(zh: "团核销码", en: "Group redemption code").text(lang)))
                 Text(code)
                     .font(.chein(.title2, weight: .bold).monospaced())
@@ -560,7 +572,6 @@ struct ClubGroupCodePage: View {
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .contentTransition(.numericText(countsDown: true))
-                    .padding(.top, CheinRadius.xs)
             }
         }
         .padding(CheinSpace.side + 4)
@@ -658,7 +669,11 @@ struct ClubNotifyPage: View {
     private var showsForm: Bool { ["normal", "previewed", "sending", "delivered", "partial-failed"].contains(phase) }
 
     var body: some View {
-        L08Scaffold(title: CheinCopy(zh: "群发通知", en: "Broadcast notification"), forceBack: true) {
+        let title = CheinCopy(zh: "群发通知", en: "Broadcast notification")
+        L08Scaffold(title: title, showsTitle: false, forceBack: true) {
+            L08Text(copy: title, style: .largeTitle, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, -CheinSpace.side)
             if eventMode {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
@@ -667,7 +682,7 @@ struct ClubNotifyPage: View {
             content
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsForm { bottomBar }
+            if showsForm && previewed { bottomBar }
         }
         .onAppear {
             L08OpLaunch.activity = false
@@ -718,7 +733,9 @@ struct ClubNotifyPage: View {
     }
 
     @ViewBuilder private var form: some View {
-        L08SectionTitle(copy: CheinCopy(zh: "选择受众", en: "Choose an audience"))
+        L08Text(copy: CheinCopy(zh: "选择受众", en: "Choose an audience"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
         L08WrapLayout(spacing: CheinRadius.xs) {
             ForEach(Array(audiences.enumerated()), id: \.offset) { index, item in
                 L08OpChip(title: item.0, on: audience == index, disabled: item.1 && !eventMode) {
@@ -737,37 +754,44 @@ struct ClubNotifyPage: View {
         if !eventMode {
             L08Foot(copy: CheinCopy(zh: "「本场」三类受众只在场次工具里发通知时可选", en: "The three \"this session\" audiences are only available when sending from session tools"))
         }
-        L08SectionTitle(copy: CheinCopy(zh: "内容", en: "Content"))
+        L08Text(copy: CheinCopy(zh: "内容", en: "Content"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: 0) {
                 L08Text(copy: CheinCopy(zh: "标题", en: "Title"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
-                counter(bad: titleBad, error: CheinCopy(zh: "标题需为 1–80 字", en: "Title must be 1–80 characters"), count: titleText.count, max: 80)
+                    .padding(.horizontal, 18)
+                    .padding(.top, CheinRadius.s - 2)
+                L08Field(title: CheinCopy(zh: "例如：周六集合提醒", en: "e.g. Saturday meetup reminder").text(lang), text: $titleText, limit: 90, embedded: true)
+                    .onChange(of: titleText) { old, newValue in
+                        if old == ClubNotifyPage.sampleTitle && newValue.hasPrefix("Friday meeting point") { return }
+                        titleBad = false
+                        invalidatePreview()
+                    }
             }
-            L08Field(title: CheinCopy(zh: "例如：周六集合提醒", en: "e.g. Saturday meetup reminder").text(lang), text: $titleText, limit: 90)
-                .overlay(
-                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                        .strokeBorder(CheinColor.destructive, lineWidth: titleBad ? 1 : 0)
-                )
-                .onChange(of: titleText) { old, newValue in
-                    if old == ClubNotifyPage.sampleTitle && newValue.hasPrefix("Friday meeting point") { return }
-                    titleBad = false
-                    invalidatePreview()
-                }
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay(
+                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                    .strokeBorder(CheinColor.destructive, lineWidth: titleBad ? 1 : 0)
+            )
+            counter(bad: titleBad, error: CheinCopy(zh: "标题需为 1–80 字", en: "Title must be 1–80 characters"), count: titleText.count, max: 80)
+            VStack(alignment: .leading, spacing: 0) {
                 L08Text(copy: CheinCopy(zh: "内容", en: "Content"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
-                counter(bad: bodyBad, error: CheinCopy(zh: "内容需为 1–1000 字", en: "Content must be 1–1000 characters"), count: bodyText.count, max: 1000)
+                    .padding(.horizontal, 18)
+                    .padding(.top, CheinRadius.s - 2)
+                L08Area(title: CheinCopy(zh: "写清集合时间、地点与需要准备的物品", en: "Specify the meeting time, place, and what to bring").text(lang), text: $bodyText, limit: 1100, embedded: true)
+                    .onChange(of: bodyText) { old, newValue in
+                        if old == ClubNotifyPage.sampleBody && newValue.hasPrefix("This Friday") { return }
+                        bodyBad = false
+                        invalidatePreview()
+                    }
             }
-            .padding(.top, CheinRadius.xs)
-            L08Area(title: CheinCopy(zh: "写清集合时间、地点与需要准备的物品", en: "Specify the meeting time, place, and what to bring").text(lang), text: $bodyText, limit: 1100)
-                .overlay(
-                    RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                        .strokeBorder(CheinColor.destructive, lineWidth: bodyBad ? 1 : 0)
-                )
-                .onChange(of: bodyText) { old, newValue in
-                    if old == ClubNotifyPage.sampleBody && newValue.hasPrefix("This Friday") { return }
-                    bodyBad = false
-                    invalidatePreview()
-                }
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .overlay(
+                RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
+                    .strokeBorder(CheinColor.destructive, lineWidth: bodyBad ? 1 : 0)
+            )
+            counter(bad: bodyBad, error: CheinCopy(zh: "内容需为 1–1000 字", en: "Content must be 1–1000 characters"), count: bodyText.count, max: 1000)
         }
         .padding(.horizontal, CheinSpace.side)
         .l08OpRise(1)
@@ -788,6 +812,7 @@ struct ClubNotifyPage: View {
             previewCard
                 .transition(.l08OpRow)
         }
+        if !previewed { bottomBar }
         if deliveryStatus != nil {
             delivery
                 .transition(.l08OpRow)
@@ -801,7 +826,7 @@ struct ClubNotifyPage: View {
                     .transition(.opacity)
             }
             Spacer(minLength: CheinSpace.side)
-            Text("\(count)/\(max)")
+            Text(verbatim: "\(count)/\(max)")
                 .font(.chein(.caption).monospacedDigit())
                 .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textTertiary)
         }
