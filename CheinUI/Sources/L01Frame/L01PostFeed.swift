@@ -903,22 +903,20 @@ private struct L01FeedViewerCover: ViewModifier {
 /// Media viewer (channel `CH.viewer`): paged photos, 1 / n counter, glass ✕, drag down to dismiss.
 private struct L01FeedViewer: View {
     let pictures: [String]
-    let start: Int
     let close: () -> Void
     let report: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var scanPath: String?
     @State private var scanResult: String?
-    @State private var page: Int?
+    @State private var page: Int
     @Environment(\.accessibilityReduceMotion) private var reduce
     @GestureState private var drag: CGFloat = 0
 
     init(pictures: [String], start: Int, close: @escaping () -> Void, report: @escaping () -> Void) {
         self.pictures = pictures
-        self.start = start
         self.close = close
         self.report = report
-        _page = State(initialValue: start)
+        _page = State(initialValue: pictures.indices.contains(start) ? start : 0)
     }
 
     var body: some View {
@@ -929,11 +927,12 @@ private struct L01FeedViewer: View {
             HStack {
                 CheinGlassClose(action: close)
                 Spacer()
-                Text("\((page ?? start) + 1) / \(count)")
+                Text("\(page + 1) / \(count)")
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .monospacedDigit()
                     .contentTransition(.numericText())
+                    .animation(reduce ? nil : CheinMotion.pop, value: page)
                 Spacer()
                 Menu {
                     export(selected, title: save, icon: "square.and.arrow.down", pill: false)
@@ -952,23 +951,20 @@ private struct L01FeedViewer: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .opacity(fade)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    ForEach(pictures.indices, id: \.self) { i in
-                        CheinPicture(pictures[i], mode: .fit)
-                            .padding(.horizontal, CheinSpace.side)
-                            .containerRelativeFrame(.horizontal)
-                            .frame(maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                            .onTapGesture(perform: close)
-                            .id(i)
-                            .accessibilityLabel(Text("\(i + 1) / \(count)"))
-                    }
+            TabView(selection: $page) {
+                ForEach(pictures.indices, id: \.self) { i in
+                    CheinPicture(pictures[i], mode: .fit)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: close)
+                        .accessibilityLabel(Text("\(i + 1) / \(count)"))
+                        .tag(i)
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $page)
+            #if os(iOS)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            #endif
             .offset(y: drag)
             .scaleEffect(reduce ? 1 : 1 - min(0.15, drag / 1600))
             .animation(drag == 0 && !reduce ? CheinMotion.swipeBackCancel : nil, value: drag)
@@ -1007,15 +1003,13 @@ private struct L01FeedViewer: View {
                     }
                 }
         )
-        .animation(reduce ? nil : CheinMotion.pop, value: page)
     }
 
     private var save: String { CheinCopy(zh: "保存图片", en: "Save image").text(lang) }
     private var scanTitle: String { CheinCopy(zh: "识别图中二维码", en: "Scan QR code in image").text(lang) }
 
     private var path: String? {
-        let index = page ?? start
-        return pictures.indices.contains(index) ? pictures[index] : nil
+        pictures.indices.contains(page) ? pictures[page] : nil
     }
 
     private var photo: Image? {
