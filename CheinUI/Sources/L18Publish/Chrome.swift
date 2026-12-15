@@ -432,9 +432,12 @@ extension View {
         kind: @escaping (Item) -> L18SheetKind = { _ in .sheet },
         @ViewBuilder content: @escaping (Item) -> Sheet
     ) -> some View {
-        overlay {
-            L18SheetHost(item: item, kind: kind, content: content)
-        }
+        accessibilityElement(children: .contain)
+            .accessibilityHidden(item.wrappedValue != nil)
+            .allowsHitTesting(item.wrappedValue == nil)
+            .overlay {
+                L18SheetHost(item: item, kind: kind, content: content)
+            }
     }
 
     func l18SwipeBack(enabled: Bool = true, perform: @escaping () -> Void) -> some View {
@@ -479,6 +482,9 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                     layerView(layer, top: top)
                         .scaleEffect(top ? 1 : 0.92)
                         .allowsHitTesting(top)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityAction(.escape) { dismissAnimated() }
                         .accessibilityHidden(!top)
                         .zIndex(Double(index))
                 }

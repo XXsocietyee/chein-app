@@ -112,7 +112,6 @@ struct TemplateEditorScreen: View {
             // A drag the system cancelled (scroll, interruption) settles the card back without a drop.
             if !now, lift != nil { withAnimation(CheinMotion.pop) { lift = nil } }
         }
-        .accessibilityHidden(overlay != nil)
         .l18Stage(item: $overlay, kind: { self.sheetKind($0) }) { sheet($0) }
         .l18SwipeBack(enabled: overlay == nil && ask == nil && lift == nil, perform: back)
         .animation(CheinMotion.pop, value: ask)
