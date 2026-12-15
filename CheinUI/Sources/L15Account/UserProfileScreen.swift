@@ -68,7 +68,7 @@ struct UserProfileScreen: View {
                 .padding(.top, CheinHit.minimum - AccountMetrics.hair)
                 // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
                 AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" ? nil : AnyView(navButtons))
-                    .padding(.top, -AccountMetrics.tight)
+                    .padding(.top, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             }
         }
     }
@@ -83,7 +83,7 @@ struct UserProfileScreen: View {
     private func header(dimmed: Bool) -> some View {
         VStack(spacing: AccountMetrics.stackGap) {
             // proto .member-ptop img: 96 pt round photo on #F5D9A8 with a 2 pt --purple ring; grayscale when blocked.
-            AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: 96, gray: dimmed)
+            AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: CheinProfile.avatarSize, gray: dimmed)
                 .background(AccountTint.photoGround, in: Circle())
                 .overlay(Circle().stroke(AccountTint.ring, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
             Text(hub.text(isSelf ? selfName : person.name))
@@ -114,7 +114,7 @@ struct UserProfileScreen: View {
 
     private var followed: Bool { hub.following[person.id] == true }
 
-    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = CheinProfile.statSize
 
     private var stats: some View {
         HStack(spacing: 0) {
@@ -124,7 +124,7 @@ struct UserProfileScreen: View {
             hairline
             VStack(spacing: AccountMetrics.stackGap) {
                 Text("1,024")
-                    .font(.system(size: statSize, weight: .bold))
+                    .font(CheinProfile.statFont(size: statSize))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(hub.text(C("获赞", "Likes received")))
@@ -158,7 +158,7 @@ struct UserProfileScreen: View {
         Button(action: action) {
             VStack(spacing: AccountMetrics.stackGap) {
                 Text(value)
-                    .font(.system(size: statSize, weight: .bold))
+                    .font(CheinProfile.statFont(size: statSize))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
                     .contentTransition(.numericText())
@@ -394,7 +394,7 @@ private struct PostCard: View {
             // shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.
             CheinPicture(post.picture)
                 .frame(maxWidth: .infinity)
-                .frame(height: CheinSpace.sectionTop * 5)
+                .frame(height: CheinProfile.mediaHeight)
                 .overlay {
                     CheinPicture(post.picture)
                         .blur(radius: CheinRadius.s, opaque: true)
