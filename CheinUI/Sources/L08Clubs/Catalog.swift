@@ -1,6 +1,19 @@
+import CheinRoute
 import CheinDesign
 
 public enum L08Clubs {
+    /// Prototype IDs and role states are fixtures. Let the host resolve membership and ownership.
+    static func sessionPath(for pageID: String) -> String {
+        if let direct = CheinSessionPage.path(for: pageID) { return direct }
+        switch pageID {
+        case "club-edit", "club-join-requests", "club-roles", "club-group-code",
+             "club-notify", "club-transfer", "club-ai-plan":
+            return "pages/club/workbench/index"
+        default:
+            return "pages/talent/list/index"
+        }
+    }
+
     /// Page order matches the lane contract. Titles and states are the winning prototype registration.
     /// `club-join-requests` is registered twice; `proto/pages/clubs-a/zz-club3.js` overwrites the earlier one.
     /// `dissolved` is pushed onto `club-detail` when the prototype boots.

@@ -31,3 +31,12 @@ enum L08ClubsContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func clubFixturesNeverSupplyARecordToTheHost() {
+    for id in ["club-detail", "club-members", "club-badges", "club-mine"] {
+        #expect(L08Clubs.sessionPath(for: id) == "pages/talent/list/index")
+    }
+    for id in ["club-edit", "club-join-requests", "club-roles", "club-group-code", "club-notify", "club-transfer", "club-ai-plan"] {
+        #expect(L08Clubs.sessionPath(for: id) == "pages/club/workbench/index")
+    }
+}

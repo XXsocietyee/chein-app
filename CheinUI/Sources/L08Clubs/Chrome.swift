@@ -480,6 +480,7 @@ public struct L08Screen: View {
     private let pageID: String
     private let state: String
     private let clubID: String?
+    @Environment(\.cheinSessionPage) private var sessionPage
     @StateObject private var session = L08Session()
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
@@ -489,6 +490,14 @@ public struct L08Screen: View {
     }
 
     public var body: some View {
+        if let sessionPage {
+            sessionPage(L08Clubs.sessionPath(for: pageID))
+        } else {
+            preview
+        }
+    }
+
+    private var preview: some View {
         NavigationStack(path: $session.path) {
             L08SwipeBack {
                 L08PageBody(pageID: pageID, state: state, clubID: clubID)
