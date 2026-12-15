@@ -618,8 +618,21 @@ struct L14SheetFace: View {
     }
 }
 
-private extension L14Route {
-    var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }
+extension L14Route {
+    var hasCompactInvoiceLayout: Bool {
+        pageID == "invoice-list" || pageID == "invoice-detail" || pageID == "invoice-title-edit"
+    }
+
+    fileprivate var navigationHeight: CGFloat {
+        hasCompactInvoiceLayout ? CheinHit.minimum : CheinSpace.rowHeight
+    }
+
+    @MainActor @ViewBuilder
+    fileprivate var pageGround: some View {
+        if hasCompactInvoiceLayout { CheinAmbientGround() } else { CheinColor.ground }
+    }
+
+    fileprivate var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }
 }
 
 struct L14Host: View {
@@ -703,7 +716,7 @@ struct L14Host: View {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .background(CheinColor.ground)
+        .background { session.route.pageGround }
         .shadow(color: CheinColor.settingsGround.opacity(backDrag > 0 ? 0.5 : 0), radius: CheinSpace.titleToContent, x: -CheinRadius.s)
         .id(session.route.token)
         .zIndex(Double(session.routes.count))
@@ -790,8 +803,8 @@ struct L14Host: View {
                 trailing
             }
         }
-        .padding(.horizontal, CheinRadius.xs)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.horizontal, session.route.hasCompactInvoiceLayout ? CheinSpace.side : CheinRadius.xs)
+        .frame(minHeight: session.route.navigationHeight)
         .animation(CheinMotion.glass, value: collapsed)
     }
 
@@ -861,13 +874,13 @@ struct L14PeekScreen: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, CheinRadius.xs)
-                .frame(minHeight: CheinSpace.rowHeight)
+                .padding(.horizontal, session.route.hasCompactInvoiceLayout ? CheinSpace.side : CheinRadius.xs)
+                .frame(minHeight: session.route.navigationHeight)
             }
             L14PageSwitch(session: session)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .background(CheinColor.ground)
+        .background { session.route.pageGround }
     }
 }
 
