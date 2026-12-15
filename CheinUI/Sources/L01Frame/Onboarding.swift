@@ -349,7 +349,7 @@ fileprivate struct L01OnbPill: View {
         switch kind {
         case .primary: CheinColor.primaryText
         case .secondary, .sheetSecondary: CheinColor.textPrimary
-        case .ghost: CheinColor.textSecondary
+        case .ghost: CheinColor.textPrimary.opacity(0.8)
         }
     }
 
@@ -1987,14 +1987,14 @@ struct OnbAccountPage: View {
                     CheinBackButton { session.back() }
                     Spacer()
                 }
-                .padding(.horizontal, CheinRadius.xs)
+                .padding(.horizontal, 10)
                 VStack(alignment: .leading, spacing: 0) {
                     L01Text(CheinCopy(zh: "保存你的印章", en: "Save your stamps"))
                         .font(.chein(.largeTitle, weight: .heavy))
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                        .padding(.top, 12)
-                        .padding(.bottom, 10)
+                        .padding(.top, 6)
+                        .padding(.bottom, 12)
                     L01Text(CheinCopy(zh: "印章先存在这台手机上。登录后会存进账号，换手机也不会丢。", en: "Your stamps are on this phone for now. Sign in to save them to your account so a new phone won't lose them."))
                         .font(.chein(.subhead))
                         .lineSpacing(4) // `.onb-sub`: 15 px / 1.5
@@ -2003,18 +2003,20 @@ struct OnbAccountPage: View {
                         L01OnbPill(title: CheinCopy(zh: "登录并保存", en: "Sign in and save")) { open("save") }
                         L01OnbPill(title: CheinCopy(zh: "以后再说", en: "Not now"), kind: .secondary, haptic: .light) { session.back() }
                     }
-                    .padding(.top, 18)
+                    .padding(.top, 20)
                     review
                 }
                 .padding(.horizontal, L01OnbM.pageInset)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .background { CheinAmbientGround() }
+        .accessibilityHidden(session.sheet != nil)
         .task {
-            // the normal state is the player moment itself: it opens straight on the account card
+            // A deep link may have already presented the card during boot. Respect an early dismissal.
+            guard session.sheet == nil else { return }
             guard await l01OnbSleep(L01Time.statusHold) else { return }
-            guard session.currentID == "onb-account" else { return }
+            guard session.currentID == "onb-account", session.sheet == nil else { return }
             open(key)
         }
     }
@@ -2073,6 +2075,14 @@ struct AccountSheet: View {
     @State private var opened = 0
     @State private var signedTick = 0
 
+    // zz-seal.js seeds the review player with 12 stamps. The first-stamp flow starts at one.
+    private var badge: CheinCopy {
+        if session.stack.contains("onb-stamp") || session.firstPassport {
+            return CheinCopy(zh: "这台手机上有 1 枚印章\n还没有备份", en: "1 stamp on this phone\nNot backed up yet")
+        }
+        return CheinCopy(zh: "这台手机上有 12 枚印章\n还没有备份", en: "12 stamps on this phone\nNot backed up yet")
+    }
+
     private var actionName: CheinCopy {
         switch trigger {
         case "post": CheinCopy(zh: "发布帖文", en: "publish your post")
@@ -2084,30 +2094,42 @@ struct AccountSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                L01OnbInk(glyph: session.district.glyph, size: L01OnbM.badgeInk, paperEdge: false)
+                l01OnbInkShape(10)
+                    .fill(CheinColor.collectionInk)
+                    .padding(3)
+                    .frame(width: L01OnbM.badgeInk, height: L01OnbM.badgeInk)
+                    .overlay {
+                        Text(session.district.glyph)
+                            .font(.system(size: 24, weight: .black, design: .serif))
+                            .foregroundStyle(Color(red: 239 / 255, green: 230 / 255, blue: 210 / 255))
+                    }
                     .rotationEffect(.degrees(-6))
-                L01Text(CheinCopy(zh: "这台手机上有 1 枚印章\n还没有备份", en: "1 stamp on this phone\nNot backed up yet"))
+                    .accessibilityHidden(true)
+                L01Text(badge)
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .lineSpacing(2)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .multilineTextAlignment(.leading)
             }
             .accessibilityElement(children: .combine)
-            .padding(.top, 6)
             .padding(.bottom, 12)
             L01Text(CheinCopy(zh: "保存你的印章", en: "Save your stamps"))
-                .font(.chein(.title2, weight: .bold))
+                .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 4)
-                .padding(.top, 6)
+                .frame(minHeight: 25)
                 .padding(.bottom, CheinRadius.xs)
             L01Text(CheinCopy(
                 zh: "登录后，会接着帮你\(actionName.zh)。你的印章和点亮的街道会一起存进账号，换手机也不丢。",
                 en: "Sign in and we'll \(actionName.en) right after. Your stamps and lit streets move to your account, so a new phone won't lose them."
             ))
-            .font(.chein(.body))
-            .foregroundStyle(CheinColor.textSecondary)
+            .font(.chein(.subhead))
+            .tracking(0.45)
+            .lineSpacing(3.5)
+            .padding(.vertical, 2)
+            .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
             .multilineTextAlignment(.center)
             .padding(.horizontal, 6)
             .padding(.bottom, CheinRadius.xs)
@@ -2132,7 +2154,9 @@ struct AccountSheet: View {
             .padding(.top, CheinRadius.xs)
             L01Text(CheinCopy(zh: "继续即表示同意城瘾的用户协议和隐私政策", en: "By continuing you agree to Chein's Terms of Service and Privacy Policy"))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
+                .lineSpacing(3)
+                .padding(.vertical, 1)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.65))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 4)
                 .padding(.top, 12)

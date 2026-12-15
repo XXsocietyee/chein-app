@@ -20,6 +20,8 @@ struct L01ShellBody: View {
     @State private var dragY: CGFloat = 0
     @State private var sheetShown = false
     @State private var sheetHeight: CGFloat = 1
+    // rv-grab: 10 pt above, 5 pt high and 14 pt to the badge.
+    private let accountHeaderHeight: CGFloat = 29
     @State private var accountContentHeight: CGFloat = 440
     @State private var backX: CGFloat = 0
     @State private var innerNavigation = false
@@ -628,17 +630,20 @@ struct L01ShellBody: View {
         Group {
             if session.sheet != nil {
                 GeometryReader { geo in
-                    let height = max(geo.size.height, 1)
+                    let isAccount = session.currentID == "onb-account"
+                    let bottom = isAccount ? 10 - geo.safeAreaInsets.bottom : 0
+                    let height = max(geo.size.height - bottom, 1)
                     let activeHeight = session.sheet.map { sheetLimit($0, available: height) } ?? height
                     let progress = sheetShown ? max(0, 1 - max(0, dragY) / activeHeight) : 0
                     let layers = session.coveredSheets + (session.sheet.map { [$0] } ?? [])
                     ZStack(alignment: .bottom) {
-                        CheinColor.ground.opacity(0.72 * progress)
+                        (isAccount ? Color.black : CheinColor.ground).opacity(0.72 * progress)
                             .ignoresSafeArea()
                             .onTapGesture { session.dismissSheet() }
                         ForEach(Array(layers.enumerated()), id: \.element.id) { index, item in
                             let top = index == layers.count - 1
-                            sheetCard(item, height: height, draggable: top)
+                            sheetCard(item, height: height, draggable: top, safeBottom: geo.safeAreaInsets.bottom)
+                                .padding(.bottom, bottom)
                                 .scaleEffect(top ? 1 : 0.92)
                                 .opacity(top ? 1 : 0.85)
                                 .offset(y: top ? (sheetShown ? dragY : height) : CheinRadius.xs)
@@ -663,28 +668,20 @@ struct L01ShellBody: View {
 
     private func sheetLimit(_ sheet: L01Sheet, available: CGFloat) -> CGFloat {
         if case .account = sheet, !session.sheetFull {
-            return min(available, accountContentHeight + CheinHit.minimum)
+            return min(available, accountContentHeight + accountHeaderHeight)
         }
         return sheetIsTall(sheet) ? available : available * 0.72
     }
 
     @ViewBuilder
-    private func sheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool) -> some View {
+    private func sheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool, safeBottom: CGFloat) -> some View {
         if case .account(let key) = sheet {
             VStack(spacing: 0) {
-                Capsule()
-                    .fill(CheinColor.textPrimary.opacity(0.22))
-                    .frame(width: 40, height: 5)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
-                    .gesture(sheetDrag(limit: sheetHeight))
-                    .overlay(alignment: .trailing) {
-                        CheinGlassClose { session.dismissSheet() }
-                    }
+                Color.clear.frame(height: accountHeaderHeight)
                 ScrollView {
                     AccountSheet(trigger: key)
                         .padding(.horizontal, 18)
-                        .padding(.bottom, 18)
+                        .padding(.bottom, max(18, safeBottom - 10))
                         .background {
                             GeometryReader { proxy in
                                 Color.clear
@@ -698,6 +695,26 @@ struct L01ShellBody: View {
             .frame(height: sheetLimit(sheet, available: height))
             .background(Color(red: 44 / 255, green: 44 / 255, blue: 47 / 255))
             .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+            .overlay(alignment: .top) {
+                // Extend the 44 pt target into the dismissible scrim, clear of the scrollable badge.
+                let extra = CheinHit.minimum - accountHeaderHeight
+                Capsule()
+                    .fill(CheinColor.textPrimary.opacity(0.22))
+                    .frame(width: 40, height: 5)
+                    .padding(.top, 10 + extra)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .top)
+                    .contentShape(Rectangle())
+                    .gesture(sheetDrag(limit: sheetHeight))
+                    .onTapGesture { session.dismissSheet() }
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { session.dismissSheet() }
+                    .offset(y: -extra)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { session.dismissSheet() }
             .padding(.horizontal, 10)
             .allowsHitTesting(draggable)
         } else {
