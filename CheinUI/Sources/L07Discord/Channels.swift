@@ -334,11 +334,16 @@ struct DiscordChannelSettingsPage: View {
                     CheinColor.settingsGround.opacity(0.72)
                         .ignoresSafeArea()
                         .onTapGesture { confirmDelete = false }
+                        .accessibilityHidden(true)
                     ViewThatFits(in: .vertical) {
+                        // Center the fitted dialog on the screen. Keep the scroll fallback inside the safe area.
                         deleteCard
+                            .frame(maxHeight: .infinity)
+                            .ignoresSafeArea(.container, edges: .vertical)
                         ScrollView { deleteCard }
                     }
                     .padding(.horizontal, 18)
+                    .accessibilityElement(children: .contain)
                     .accessibilityAddTraits(.isModal)
                     .accessibilityAction(.escape) { confirmDelete = false }
                     .transition(.scale(scale: 1.08).combined(with: .opacity))
@@ -417,6 +422,7 @@ struct DiscordChannelSettingsPage: View {
                 .padding(.bottom, 4)
                 .accessibilityHidden(true)
             DiscordText(copy: CheinCopy(zh: "删除 #\(channelNameZH)？", en: "Delete #\(channelNameEN)?"), style: .title3, weight: .bold, alignment: .center)
+                .accessibilityAddTraits(.isHeader)
             DiscordText(
                 copy: CheinCopy(zh: "删除后频道里的所有消息都会消失，无法恢复。", en: "All messages in the channel will disappear and can't be recovered."),
                 style: .subhead, color: CheinColor.textSecondary, alignment: .center
