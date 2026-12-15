@@ -690,6 +690,8 @@ struct L18TopicEdSlot: ViewModifier {
     var onDrop: (_ from: Int, _ to: Int, _ delete: Bool) -> Void
     @GestureState private var holding = false
     @State private var pending = false
+    // The gesture may reset before onEnded. Keep the winning slot's geometry independent of the preview.
+    @State private var origin: L18TopicEdDrag?
 
     private var lifted: Bool {
         drag?.group == group && drag?.id == id
@@ -721,7 +723,7 @@ struct L18TopicEdSlot: ViewModifier {
             .animation(CheinMotion.pop, value: lifted)
             .simultaneousGesture(gesture, including: grab ? .all : .subviews)
             .onChange(of: holding) { _, now in
-                if !now, lifted { finish() }
+                if !now, lifted { withAnimation(CheinMotion.pop) { drag = nil } }
             }
             .accessibilityAction(named: Text("Move up")) { if grab, index > 0 { onDrop(index, index - 1, false) } }
             .accessibilityAction(named: Text("Move down")) { if grab, index < count - 1 { onDrop(index, index + 1, false) } }
@@ -735,6 +737,7 @@ struct L18TopicEdSlot: ViewModifier {
                 if case .second(true, _) = value { state = true }
             }
             .onChanged { value in
+                if !lifted { origin = nil }
                 guard case .second(true, let move) = value else { return }
                 if !lifted {
                     guard drag == nil else { return }
@@ -750,16 +753,27 @@ struct L18TopicEdSlot: ViewModifier {
                     }
                     lift()
                 }
-                if let move { track(move) }
+                if let move, let start = origin { drag = landed(start, at: move) }
             }
-            .onEnded { _ in finish() }
+            .onEnded { value in
+                guard case .second(true, let move?) = value, let start = origin else { return }
+                origin = nil
+                guard start.group == group, start.id == id, start.from == index, drag == nil || lifted else { return }
+                let current = landed(start, at: move)
+                withAnimation(CheinMotion.pop) {
+                    drag = nil
+                    if current.over || current.from != current.to {
+                        onDrop(current.from, current.to, current.over)
+                    }
+                }
+            }
     }
 
     private func lift() {
         guard count > 0, index < count else { return }
         let rects = (0..<count).map { frames.slots[frames.key(group, $0)] ?? .zero }
         let gap: CGFloat = count > 1 ? max(0, rects[1].minY - rects[0].maxY) : CheinRadius.xs
-        drag = L18TopicEdDrag(
+        let start = L18TopicEdDrag(
             group: group,
             id: id,
             from: index,
@@ -767,10 +781,12 @@ struct L18TopicEdSlot: ViewModifier {
             mids: rects.map(\.midY),
             step: rects[index].height + gap
         )
+        origin = start
+        drag = start
     }
 
-    private func track(_ move: DragGesture.Value) {
-        guard var current = drag, current.group == group, current.id == id else { return }
+    private func landed(_ start: L18TopicEdDrag, at move: DragGesture.Value) -> L18TopicEdDrag {
+        var current = start
         current.dx = move.translation.width
         current.dy = move.translation.height
         let trayTop = frames.root.maxY - L18TopicEdDnD.trayInset - L18TopicEdDnD.trayHeight
@@ -782,17 +798,7 @@ struct L18TopicEdSlot: ViewModifier {
             if slot > current.from && mid > centre { target = max(target, slot) }
         }
         current.to = current.over ? current.from : target
-        drag = current
-    }
-
-    private func finish() {
-        guard let current = drag, current.group == group, current.id == id else { return }
-        withAnimation(CheinMotion.pop) {
-            drag = nil
-            if current.over || current.from != current.to {
-                onDrop(current.from, current.to, current.over)
-            }
-        }
+        return current
     }
 }
 
