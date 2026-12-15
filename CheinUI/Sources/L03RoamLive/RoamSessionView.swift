@@ -108,7 +108,7 @@ struct RoamSessionPage: View {
                 dimDot: dimDot,
                 runners: (live.visible && shown != "no-permission") ? L03Data.runners : [],
                 mist: shown != "no-permission",
-                arriving: live.waiting,
+                arriving: shown == "approx" ? nil : live.waiting,
                 onPin: { openSheet(.poi($0.id)) },
                 onRunner: { openSheet(.runner($0.id)) }
             )
@@ -858,14 +858,23 @@ struct RoamSessionPage: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(detail)
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(shown == "approx" ? CheinColor.textPrimary.opacity(0.7) : CheinColor.textSecondary)
+                    .lineSpacing(shown == "approx" ? 2 : 0)
+                    .padding(.vertical, shown == "approx" ? 2 : 0)
             }
             .fixedSize(horizontal: false, vertical: true)
             content()
         }
-        .padding(CheinSpace.side)
+        .padding(CheinSpace.side + (shown == "approx" ? 1 : 0))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .overlay {
+            if shown == "approx" {
+                CheinRadius.continuous(CheinRadius.card)
+                    .strokeBorder(CheinColor.primaryFill.opacity(0.14), lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+        }
         .padding(.horizontal, CheinRadius.s)
         .modifier(L03Rise())
     }
@@ -931,7 +940,7 @@ struct RoamSessionPage: View {
             if shown == "recap" {
                 L03SpotSheet(poi: L03Data.poi(id), onClose: { closeSheet() }, onLeave: { closeAllSheets() })
             } else {
-                L03SpotSheet(poi: L03Data.poi(id), session: true, arrived: live.arrived.contains(id), checked: live.done.contains(id), meters: L03Data.meters(progress: live.progress, along: L03Data.poi(id).along), onCheckIn: { beginSeal(id) }, onClose: { closeSheet() }, onLeave: { closeAllSheets() })
+                L03SpotSheet(poi: L03Data.poi(id), session: true, arrived: live.arrived.contains(id), checked: live.done.contains(id), approximate: shown == "approx", meters: L03Data.meters(progress: live.progress, along: L03Data.poi(id).along), onCheckIn: { beginSeal(id) }, onClose: { closeSheet() }, onLeave: { closeAllSheets() })
             }
         case .runner(let id):
             runnerSheet(L03Data.runners.first { $0.id == id } ?? L03Data.runners[0])
@@ -1090,7 +1099,9 @@ struct RoamSessionPage: View {
                 L03SheetHeader(title: L03Text.mapContent.text(lang)) { closeSheet() }
                 L03MapList(pois: L03Data.livePOIs.map(L03Data.poi), status: { poi in
                     if live.done.contains(poi.id) { return L03Text.checked.text(lang) }
-                    if live.arrived.contains(poi.id) { return L03Text.canCheck.text(lang) }
+                    if live.arrived.contains(poi.id) {
+                        return (shown == "approx" ? L03Text.arrivedHere : L03Text.canCheck).text(lang)
+                    }
                     return L03Text.notArrived.text(lang)
                 }, done: live.done, runners: L03Data.runners, lit: live.lit) { poi in
                     openSheet(.poi(poi.id))

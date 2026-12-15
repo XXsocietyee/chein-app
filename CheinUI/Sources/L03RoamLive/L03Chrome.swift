@@ -1081,6 +1081,7 @@ struct L03SpotSheet: View {
     var session = false
     var arrived = false
     var checked = false
+    var approximate = false
     var meters = 0
     var onCheckIn: (() -> Void)?
     var onClose: (() -> Void)?
@@ -1143,6 +1144,8 @@ struct L03SpotSheet: View {
     @ViewBuilder private var sessionActions: some View {
         if checked {
             CheinButton(L03Text.checked.text(lang), enabled: false, disabledReason: L03Text.stampIn.text(lang)) {}
+        } else if arrived && approximate {
+            CheinButton(L03Text.checkIn.text(lang), enabled: false, disabledReason: L03Text.approxMsg.text(lang)) {}
         } else if arrived {
             L03SealHoldButton(title: L03Text.checkIn.text(lang)) {
                 close()
