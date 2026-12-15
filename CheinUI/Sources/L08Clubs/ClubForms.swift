@@ -1362,7 +1362,7 @@ struct ClubApplyPage: View {
             header(showsStep: mode == "form")
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    VStack(alignment: .leading, spacing: mode == "done" ? 0 : CheinSpace.side) {
                         Color.clear.frame(height: 0).id("l08fm-apply-top")
                         if mode == "done" {
                             done
@@ -1385,10 +1385,10 @@ struct ClubApplyPage: View {
                             }
                         }
                     }
-                    .padding(.bottom, mode == "form" ? 0 : CheinSpace.cta + CheinSpace.sectionTop)
+                    .padding(.bottom, mode == "done" ? 320 + CheinRadius.s : 0)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { formHeight = $0 }
                 }
-                .frame(maxHeight: mode == "form" ? formHeight : nil)
+                .frame(maxHeight: formHeight)
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: step) { _, _ in
                     withAnimation(CheinMotion.push) { proxy.scrollTo("l08fm-apply-top", anchor: .top) }
@@ -1405,10 +1405,7 @@ struct ClubApplyPage: View {
                         busy: submitting
                     ) { advance() }
                 }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if mode == "done" {
+            } else if mode == "done" {
                 L08FmBottomBar {
                     L08ReadyButton(title: CheinCopy(zh: "创建我的俱乐部", en: "Create my club")) {
                         session.leaveForm(to: CheinLink.to("club-create"), state: "step1")
@@ -1419,7 +1416,7 @@ struct ClubApplyPage: View {
     }
 
     private var done: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "成为主理人", en: "Become a club host"), style: .largeTitle, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
             VStack(alignment: .leading, spacing: 0) {
@@ -1430,10 +1427,9 @@ struct ClubApplyPage: View {
                 }
                 .foregroundStyle(CheinColor.success)
                 .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: CheinSpace.hit - CheinRadius.s)
+                .frame(minHeight: CheinSpace.titleToContent)
                 .background(CheinColor.success.opacity(0.16), in: Capsule())
-                .padding(.bottom, CheinRadius.xs)
-                kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "Ayou" : leaderName))
+                kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
                 kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 2 个", en: "Up to 2"))
             }
             .padding(CheinSpace.side)
@@ -1636,7 +1632,7 @@ struct ClubApplyPage: View {
     private func localize() {
         guard lang == .en, !localized else { return }
         localized = true
-        if leaderName == "阿柚" { leaderName = "Ayou" }
+        if leaderName == "阿柚" { leaderName = "A-You" }
         if identity == "户外领队" { identity = "Outdoor guide" }
     }
 
