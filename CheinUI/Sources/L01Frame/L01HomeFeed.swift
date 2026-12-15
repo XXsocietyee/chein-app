@@ -6,6 +6,7 @@ import SwiftUI
 /// 主题 / 活动 feed with its infinite list. Each page's bobbing chevron snaps to the next page.
 struct L01HomeFeed: View {
     let scrollTo: (String) -> Void
+    @Environment(\.cheinLoginHost) private var loginHost
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -31,16 +32,18 @@ struct L01HomeFeed: View {
                 button: CheinCopy(zh: "创建俱乐部", en: "Create club"),
                 page: "clubs"
             )
-            storyPage(
-                id: Self.order[3],
-                picture: L01Pictures.aShopPage,
-                title: CheinCopy(zh: "成为商家", en: "Partner with Chein"),
-                eyebrow: "MERCHANTS",
-                lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your store a city hub."),
-                detail: CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),
-                button: CheinCopy(zh: "申请入驻", en: "Apply to join"),
-                page: "merchant-intro"
-            )
+            if loginHost.isPreview {
+                storyPage(
+                    id: Self.order[3],
+                    picture: L01Pictures.aShopPage,
+                    title: CheinCopy(zh: "成为商家", en: "Partner with Chein"),
+                    eyebrow: "MERCHANTS",
+                    lead: CheinCopy(zh: "让你的店成为城市据点。", en: "Make your store a city hub."),
+                    detail: CheinCopy(zh: "玩家沿着路线走到你店门口，打卡、停留、消费。入驻后你的店会出现在附近玩家的地图和主题里。", en: "Players follow the route to your door to check in, stay, and spend. Once you join, your shop appears on nearby players’ maps and in themes."),
+                    button: CheinCopy(zh: "申请入驻", en: "Apply to join"),
+                    page: "merchant-intro"
+                )
+            }
             publishPage
             xmasPage
             feed
@@ -48,9 +51,14 @@ struct L01HomeFeed: View {
         .cheinHaptic(.light, trigger: taps)
     }
 
+    static func pageOrder(preview: Bool) -> [String] {
+        preview ? order : order.filter { $0 != "l01home.shop" }
+    }
+
     private func next(after id: String) -> String? {
-        guard let i = Self.order.firstIndex(of: id), i + 1 < Self.order.count else { return nil }
-        return Self.order[i + 1]
+        let pages = Self.pageOrder(preview: loginHost.isPreview)
+        guard let i = pages.firstIndex(of: id), i + 1 < pages.count else { return nil }
+        return pages[i + 1]
     }
 
     private func go(_ page: String, params: [String: String] = [:], card: Bool = true) {

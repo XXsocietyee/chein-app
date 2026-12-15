@@ -9,6 +9,7 @@ import SwiftUI
 struct HomePage: View {
     @Environment(\.l01Account) private var source
     let state: String
+    @Environment(\.cheinLoginHost) private var loginHost
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -149,21 +150,22 @@ struct HomePage: View {
                     .padding(.vertical, CheinSpace.side + 4)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                ForEach(Array(L01Fixtures.homeMenu.enumerated()), id: \.offset) { index, item in
+                let menu = L01Fixtures.homeMenu.filter { loginHost.isPreview || $0.page != "merchant-intro" }
+                ForEach(Array(menu.enumerated()), id: \.offset) { index, item in
                     menuItem(item.title, item.eyebrow, big: false, index: index) { session.open(item.page) }
                 }
                 if state != "error" {
                     // `<div style="height:6px">` between the last row's 12 pt margin and `.hm.big`'s 22 pt margin.
                     Color.clear.frame(height: 6 + L01HomeMetric.rowInset).accessibilityHidden(true)
-                    menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: 5) {
+                    menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: menu.count) {
                         session.open("roam")
                     }
                     if source.profileState(state) == "signed-out" {
-                        menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: 6) {
+                        menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: menu.count + 1) {
                             session.open("login")
                         }
                     } else {
-                        menuItem(CheinCopy(zh: "我的票夹", en: "My tickets"), "MY TICKETS", big: true, index: 6) {
+                        menuItem(CheinCopy(zh: "我的票夹", en: "My tickets"), "MY TICKETS", big: true, index: menu.count + 1) {
                             session.open("ticket-wallet")
                         }
                     }

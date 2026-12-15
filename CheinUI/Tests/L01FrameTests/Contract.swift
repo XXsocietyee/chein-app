@@ -119,3 +119,11 @@ enum L01FrameContract {
     preview.open("onb-account")
     #expect(preview.sheet != nil)
 }
+
+@MainActor @Test func merchantHomePageIsPreviewOnly() {
+    let hosted = L01HomeFeed.pageOrder(preview: false)
+    let preview = L01HomeFeed.pageOrder(preview: true)
+    #expect(preview.contains("l01home.shop"))
+    #expect(hosted == preview.filter { $0 != "l01home.shop" })
+    #expect(hosted.drop(while: { $0 != "l01home.club" }).dropFirst().first == "l01home.pub")
+}
