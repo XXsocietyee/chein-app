@@ -202,7 +202,8 @@ struct UserProfileScreen: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.side)
+        .padding(.top, CheinSpace.side + AccountMetrics.stackGap)
+        .padding(.bottom, CheinSpace.side - AccountMetrics.stackGap)
     }
 
     @ViewBuilder private var pane: some View {
