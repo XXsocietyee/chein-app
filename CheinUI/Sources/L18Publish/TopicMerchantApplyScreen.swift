@@ -42,6 +42,7 @@ struct TopicMerchantApplyScreen: View {
     @State private var deleteTick = 0
     @State private var pickTick = 0
     @State private var doneTick = 0
+    @State private var pastTitle = false
     @State private var checkShown = false
     @State private var pushed: L18Route?
 
@@ -117,9 +118,10 @@ struct TopicMerchantApplyScreen: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            CheinColor.ground.ignoresSafeArea()
+            CheinAmbientGround().ignoresSafeArea()
             VStack(spacing: 0) {
-                L18TpmNav(title: navTitle, onBack: goBack)
+                L18TpmNav(title: pastTitle ? navTitle : nil, solid: pastTitle, onBack: goBack)
+                    .padding(.top, -6)
                 content
             }
         }
@@ -153,21 +155,47 @@ struct TopicMerchantApplyScreen: View {
         .l18Push($pushed)
     }
 
+    private var pageTitle: some View {
+        L18Label(copy: navTitle, style: .largeTitle, weight: .bold)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.titleToContent)
+            .accessibilityAddTraits(.isHeader)
+            .onGeometryChange(for: Bool.self) { proxy in
+                proxy.frame(in: .scrollView).maxY < 0
+            } action: { pastTitle = $0 }
+    }
+
     // MARK: states
 
     @ViewBuilder
     private var content: some View {
         switch live {
-        case "loading":
+        case "success", "review":
+            success
+                .transition(.l18TpmInsert)
+        case "loading", "error", "signed-out", "missing-param", "not-merchant":
             ScrollView {
-                VStack(spacing: CheinRadius.s) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 1.5, radius: CheinRadius.m)
-                    }
-                }
-                .padding(CheinSpace.side)
+                pageTitle
+                stateContent
+                    .padding(.top, live == "loading" ? 0 : -(CheinSpace.sectionTop + CheinRadius.s))
             }
-            .scrollDisabled(true)
+            .scrollDisabled(live == "loading")
+        default:
+            form
+        }
+    }
+
+    @ViewBuilder
+    private var stateContent: some View {
+        switch live {
+        case "loading":
+            VStack(spacing: CheinRadius.s) {
+                ForEach(0..<4, id: \.self) { _ in
+                    L18TpmSkeletonBlock(height: CheinSpace.rowHeight * 1.5, radius: CheinRadius.m)
+                }
+            }
+            .padding(CheinSpace.side)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(CheinCopy(zh: "报名信息加载中", en: "Loading sign-up info").text(lang))
         case "error":
@@ -176,24 +204,25 @@ struct TopicMerchantApplyScreen: View {
                 title: CheinCopy(zh: "报名信息加载失败", en: "Couldn't load sign-up info"),
                 detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
                 action: L18Copy.retry,
-                busyRetry: true
-            ) { withAnimation(CheinMotion.pop) { live = "normal" } }
+                busyRetry: true,
+                onAction: { withAnimation(CheinMotion.pop) { live = "normal" } }
+            )
         case "signed-out":
             L18TpmStateBox(
                 icon: "person",
                 title: CheinCopy(zh: "登录后填写报名", en: "Log in to fill out sign-up"),
                 detail: CheinCopy(zh: "登录商家账号后即可报名承接章节", en: "Log in with a merchant account to sign up to host chapters"),
-                action: L18TpmCopy.login
-            ) {
-                open("login")
-            }
+                action: L18TpmCopy.login,
+                onAction: { open("login") }
+            )
         case "missing-param":
             L18TpmStateBox(
                 icon: "info.circle",
                 title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                 detail: CheinCopy(zh: "缺少承接章节参数", en: "Host chapter parameter is missing"),
-                action: L18TpmCopy.back
-            ) { goBack() }
+                action: L18TpmCopy.back,
+                onAction: { goBack() }
+            )
         case "not-merchant":
             L18TpmStateBox(
                 icon: "storefront",
@@ -206,17 +235,15 @@ struct TopicMerchantApplyScreen: View {
                 },
                 onSecondary: { goBack() }
             )
-        case "success", "review":
-            success
-                .transition(.l18TpmInsert)
         default:
-            form
+            EmptyView()
         }
     }
 
     private var success: some View {
         let edit = live == "review"
         return ScrollView {
+            pageTitle
             VStack(spacing: CheinRadius.s - 2) {
                 ZStack {
                     Circle().fill(CheinColor.success.opacity(0.16))
@@ -267,6 +294,7 @@ struct TopicMerchantApplyScreen: View {
 
     private var form: some View {
         ScrollView {
+            pageTitle
             VStack(alignment: .leading, spacing: 0) {
                 target
                     .padding(.top, CheinRadius.xs / 2)
@@ -334,23 +362,22 @@ struct TopicMerchantApplyScreen: View {
                 if busy {
                     L18TpmBusyPill(label: submitTitle)
                 } else {
-                    L18GateButton(
-                        title: submitTitle,
-                        ready: firstProblem == nil,
-                        missing: firstProblem ?? CheinCopy(zh: "请选择承接地点", en: "Choose a hosting location"),
-                        action: { withAnimation(CheinMotion.glass) { live = "submitting" } },
-                        onMissing: { reason in
+                    CheinButton(submitTitle.text(lang), haptic: firstProblem == nil ? .success : .warning) {
+                        if let reason = firstProblem {
                             withAnimation(CheinMotion.glass) { touched = true }
                             report(reason)
+                        } else {
+                            withAnimation(CheinMotion.glass) { live = "submitting" }
                         }
-                    )
+                    }
+                    .accessibilityHint(Text(firstProblem?.text(lang) ?? ""))
                 }
             }
         }
     }
 
     private var target: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             L18Label(copy: CheinCopy(zh: "承接标的", en: "Taker subject"), style: .caption, color: CheinColor.warning)
                 .tracking(1)
             L18Label(copy: Self.node, style: .title3, weight: .bold)

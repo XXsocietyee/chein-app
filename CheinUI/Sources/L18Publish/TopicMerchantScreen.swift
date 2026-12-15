@@ -131,34 +131,36 @@ struct TopicMerchantInfoScreen: View {
                 title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                 detail: CheinCopy(zh: "主题信息暂时没取到，请稍后重试", en: "Couldn't load theme info. Try again in a moment."),
                 action: L18Copy.retry,
-                busyRetry: true
-            ) { withAnimation(CheinMotion.pop) { live = "normal" } }
+                busyRetry: true,
+                onAction: { withAnimation(CheinMotion.pop) { live = "normal" } }
+            )
             .padding(.top, CheinHit.minimum)
         case "missing-param":
             L18TpmStateBox(
                 icon: "info.circle",
                 title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                 detail: CheinCopy(zh: "缺少主题参数", en: "Theme parameter is missing"),
-                action: L18TpmCopy.backPrevious
-            ) { goBack() }
+                action: L18TpmCopy.backPrevious,
+                onAction: { goBack() }
+            )
             .padding(.top, CheinHit.minimum)
         case "signed-out":
             L18TpmStateBox(
                 icon: "person",
                 title: CheinCopy(zh: "登录后查看主题", en: "Log in to view themes"),
                 detail: CheinCopy(zh: "登录后查看主办方发给你的承接邀请", en: "Log in to view hosting invitations from organizers"),
-                action: L18TpmCopy.login
-            ) {
-                open("login")
-            }
+                action: L18TpmCopy.login,
+                onAction: { open("login") }
+            )
             .padding(.top, CheinHit.minimum)
         case "no-permission":
             L18TpmStateBox(
                 icon: "lock",
                 title: CheinCopy(zh: "当前身份不能查看", en: "Your current role can't view this"),
                 detail: CheinCopy(zh: "这条承接邀请只对受邀商家开放", en: "This hosting invite is only open to invited merchants"),
-                action: L18TpmCopy.backPrevious
-            ) { goBack() }
+                action: L18TpmCopy.backPrevious,
+                onAction: { goBack() }
+            )
             .padding(.top, CheinHit.minimum)
         default:
             loaded

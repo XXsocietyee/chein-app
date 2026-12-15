@@ -96,8 +96,12 @@ struct L02MerchantIntro: View {
     }
 
     // merchant.js places the CTA just below shorter steps. Keep it pinned for typing and large text.
+    private var inlineStatus: Bool {
+        ["applied", "approved", "rejected"].contains(mode) && typeSize <= .large
+    }
+
     private var inlineCTA: Bool {
-        (step == 2 || step == 3) && focus == nil && typeSize <= .large
+        inlineStatus || ((step == 2 || step == 3) && focus == nil && typeSize <= .large)
     }
 
     @ViewBuilder
@@ -116,7 +120,7 @@ struct L02MerchantIntro: View {
                     }
                 if inlineCTA {
                     // merchant.js appends 28 pt below the description or 60 pt below the photo grid.
-                    cta.padding(.top, step == 2 ? 28 : 60)
+                    cta.padding(.top, inlineStatus || step == 2 ? 28 : 60)
                 }
             }
             .coordinateSpace(.named(L02MIScrollKey.space))
@@ -799,7 +803,7 @@ struct L02MerchantIntro: View {
                 .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinRadius.s + 1)
+        .padding(.vertical, inlineStatus ? 15 : CheinRadius.s + 1)
         .accessibilityElement(children: .combine)
     }
 
@@ -946,7 +950,7 @@ struct L02MerchantIntro: View {
                 L02MIRule()
                 kv(CheinCopy(zh: "店铺地址", en: "Shop address"), L02MIText.value(draft.address, lang))
             }
-            .padding(.bottom, CheinRadius.xs / 2)
+            .padding(.bottom, CheinRadius.s)
             L02MITimeline(rows: statusRows)
         }
         .l02miRise()
@@ -972,7 +976,7 @@ struct L02MerchantIntro: View {
             Text(text.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
-                .lineSpacing(CheinRadius.xs / 4)
+                .lineSpacing(4)
                 .l02Wrap()
                 .padding(.bottom, CheinRadius.s)
         }

@@ -127,11 +127,13 @@ struct VideoBountyPage: View {
             case "loading", "error", "empty", "missing-param", "submitting", "normal":
                 if phase != "missing-param" {
                     form.l16GrowRise(0)
+                        .padding(.top, -4)
                 }
                 L16BountyTabs(titles: [
                     CheinCopy(zh: "我的投稿", en: "My submissions"),
                     CheinCopy(zh: "播放与应计", en: "Plays and accruals"),
                 ], index: $tab)
+                .padding(.horizontal, CheinSpace.side)
                 .l16GrowRise(1)
                 ZStack(alignment: .top) {
                     if tab == 0 {
@@ -143,11 +145,12 @@ struct VideoBountyPage: View {
                     }
                 }
                 .animation(CheinMotion.glass, value: tab)
-                .padding(.top, CheinRadius.xs - 2)
+                .padding(.top, -2)
             default:
                 EmptyView()
             }
         }
+        .padding(.top, -6)
         .l16Sheet(isPresented: $rules) {
             L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules"), onConfirm: { rules = false }) {
                 Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
@@ -194,9 +197,10 @@ struct VideoBountyPage: View {
                 L16Tag(text: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: .success)
             }
             Text(CheinCopy(zh: "每 1,000 有效播放 ¥8 · 单条上限 ¥400", en: "¥8 per 1,000 valid plays · ¥400 cap per video").text(lang))
-                .font(.chein(.footnote))
+                .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, -10)
             L16Wrap(spacing: CheinRadius.xs) {
                 ForEach(platforms) { item in
                     L16GrowChip(title: item.name, isOn: platform == item.id, outlined: true) {
@@ -204,6 +208,7 @@ struct VideoBountyPage: View {
                     }
                 }
             }
+            .padding(.vertical, -4)
             VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
                 entryField(CheinCopy(zh: "视频页链接", en: "Video page link"), text: $url, field: .url, limit: 512, errored: check.isError)
                 Text(check.message.text(lang))
@@ -215,8 +220,9 @@ struct VideoBountyPage: View {
                     .animation(CheinMotion.glass, value: check.message.zh)
             }
             entryField(CheinCopy(zh: "原视频分组（选填）", en: "Original video group (optional)"), text: $group, field: .group, limit: 64, errored: false)
+                .padding(.top, -6)
             submit
-                .padding(.top, CheinRadius.xs / 2)
+                .padding(.top, -4)
         }
     }
 
@@ -228,18 +234,19 @@ struct VideoBountyPage: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .background(CheinColor.primaryFill, in: Capsule())
+            .opacity(0.38)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在提交", en: "Submitting").text(lang)))
         } else {
             CheinButton(
                 CheinCopy(zh: "提交投稿", en: "Submit entry").text(lang),
-                enabled: check.ok,
-                disabledReason: disabledReason
+                enabled: check.ok
             ) {
                 focus = nil
                 didFinish = false
                 phase = "submitting"
             }
+            .accessibilityValue(Text(disabledReason ?? ""))
             .opacity(check.ok ? 1 : 0.38)
             .animation(CheinMotion.glass, value: check.ok)
         }
