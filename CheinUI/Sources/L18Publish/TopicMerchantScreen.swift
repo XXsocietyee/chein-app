@@ -396,7 +396,7 @@ struct TopicMerchantInfoScreen: View {
             .accessibilityLabel(CheinCopy(zh: "打开核销台账", en: "Open redemption ledger").text(lang))
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.titleToContent - CheinRadius.s - 2)
+        .padding(.top, live == "closed" ? 0 : CheinSpace.titleToContent - CheinRadius.s - 2)
     }
 
     private var supplyBox: some View {
@@ -416,11 +416,12 @@ struct TopicMerchantInfoScreen: View {
             L18TpmWrap(spacing: CheinRadius.xs) {
                 supplyActions
             }
-            .padding(.top, CheinRadius.xs)
+            .padding(.top, live == "closed" ? 0 : CheinRadius.xs)
             .id(live)
             .transition(.l18TpmInsert)
         }
-        .padding(.vertical, CheinRadius.s + 2)
+        .padding(.top, CheinRadius.s + 2)
+        .padding(.bottom, live == "closed" ? CheinRadius.xs : CheinRadius.s + 2)
         .padding(.horizontal, CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
