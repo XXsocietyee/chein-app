@@ -491,7 +491,7 @@ struct NativeLoginHost: View {
                                cooldown: 0, phoneEnabled: false, send: {}, submit: {}, apple: nil, legal: openLegal)
             }
         }
-        .sheet(item: $document) { type in
+        .cySheet(item: $document) { type in
             NavigationStack {
                 SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: session?.operationalMarket),
                     reader: session?.legalReader ?? SettingsBundledLegalReader(
@@ -502,6 +502,7 @@ struct NativeLoginHost: View {
                         }
                     }
             }
+            .cySheet(detents: [.large])
         }
     }
 
@@ -532,7 +533,7 @@ private struct NativeSessionLogin: View {
             CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
                            sent: false, authenticated: session.account != nil, error: nil, cooldown: 0, phoneEnabled: false,
                            send: {}, submit: {}, apple: AnyView(otherSignIn), legal: legal)
-                .sheet(isPresented: $otherChannels) { LoginView(intent: .player).environmentObject(session) }
+                .cySheet(isPresented: $otherChannels) { LoginView(intent: .player).environmentObject(session) }
         } else {
             LoginAuthChannelHost(coordinator: session.authChannels) { model in
                 form(model)
