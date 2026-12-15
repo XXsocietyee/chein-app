@@ -208,6 +208,7 @@ final class L01Session: ObservableObject {
     @Published var widgetEditKey = "city"
     @Published var lockRect = 0
     @Published var standbyNight = true
+    private var preview = false
     @Published var booted = false
     private var undoToken = UUID()
     private var carouselToken = 0
@@ -236,9 +237,10 @@ final class L01Session: ObservableObject {
 
     var district: L01Fixtures.District { L01Fixtures.districts[districtIndex] }
 
-    func boot(page: String, state: String) {
+    func boot(page: String, state: String, preview: Bool = false) {
         guard !booted else { return }
         booted = true
+        self.preview = preview
         states[page] = state
         if L01Frame.rootIDs.contains(page) {
             rootID = page
@@ -248,12 +250,12 @@ final class L01Session: ObservableObject {
             rootID = "home"
             stack = [page]
         }
-        if page == "safety-share", state == "sharing" {
+        if preview, page == "safety-share", state == "sharing" {
             safetyDur = 1
             sharing = true
             shareEnds = Date().addingTimeInterval(58 * 60)
         }
-        if page == "privacy-nearby", state == "visible" { nearbyWho = 1 }
+        if preview, page == "privacy-nearby", state == "visible" { nearbyWho = 1 }
         applyPageState(page, state)
     }
 
@@ -281,7 +283,7 @@ final class L01Session: ObservableObject {
                 widgetNotes = false
             default: break
             }
-        case "onb-account":
+        case "onb-account" where preview:
             let key = state == "normal" ? "save" : String(state.dropFirst(5))
             sheet = .account(key)
         case "impact-memory":

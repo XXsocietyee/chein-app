@@ -30,6 +30,11 @@ public enum L01LoginPresentation {
     case unavailable
     case preview
     case host(@MainActor () -> AnyView)
+
+    var isPreview: Bool {
+        if case .preview = self { return true }
+        return false
+    }
 }
 
 private struct LoginHostKey: EnvironmentKey {
@@ -44,6 +49,7 @@ public extension EnvironmentValues {
 }
 
 public struct L01FrameShell: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     @StateObject private var session: L01Session
     private let bootPage: String
     private let bootState: String
@@ -72,7 +78,7 @@ public struct L01FrameShell: View {
     public var body: some View {
         L01ShellBody()
             .environmentObject(session)
-            .onAppear { session.boot(page: bootPage, state: bootState) }
+            .onAppear { session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview) }
     }
 }
 
@@ -92,26 +98,42 @@ struct L01Screen: View {
         case "channel":
             if case .host = loginHost { L01LinkedPage(id: "im-list") }
             else { ChannelRoot(state: state) }
-        case "login":
-            switch loginHost {
-            case .host(let host): host()
-            case .preview: L01SignInForm(previewState: state)
-            case .unavailable: L01UnavailableLogin()
-            }
+        case "login": loginPage
         case "onb-hero": OnbHeroPage()
-        case "onb-location": OnbLocationPage(state: state)
+        case "onb-location": OnbLocationPage(state: loginHost.isPreview ? state : "loc-denied")
         case "onb-stamp": OnbStampPage(state: state)
-        case "onb-account": OnbAccountPage(state: state)
+        case "onb-account":
+            if loginHost.isPreview { OnbAccountPage(state: state) }
+            else { loginPage }
         case "impact-month": ImpactMonthPage(state: state)
         case "impact-memory": ImpactMemoryPage(state: state)
+        case "safety-share" where !loginHost.isPreview,
+             "privacy-nearby" where !loginHost.isPreview:
+            ScrollView {
+                L01PushedHeader(title: L01Copy.title(id))
+                L01Empty(
+                    title: CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"),
+                    detail: id == "safety-share"
+                        ? CheinCopy(zh: "此页面无法共享实时路线或发起求助。", en: "This page can’t share your live route or call for help.")
+                        : CheinCopy(zh: "此页面无法读取或更改你的附近可见范围。", en: "This page can’t check or change who can see you nearby.")
+                )
+            }
         case "safety-share": SafetySharePage(state: state)
         case "privacy-nearby": PrivacyNearbyPage(state: state)
         case "widgets-gallery": WidgetsGalleryPage(state: state)
         default: L01LinkedPage(id: id)
         }
     }
+
+    @MainActor @ViewBuilder private var loginPage: some View {
+        switch loginHost {
+        case .host(let host): host()
+        case .preview: L01SignInForm(previewState: state)
+        case .unavailable: L01UnavailableLogin()
+        }
+    }
 }
 
 #Preview("Frame") {
-    L01FrameShell()
+    L01FrameShell().environment(\.cheinLoginHost, .preview)
 }

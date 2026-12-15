@@ -607,6 +607,7 @@ struct OnbHeroPage: View {
 // MARK: - 2 · onb-location
 
 struct OnbLocationPage: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -748,8 +749,10 @@ struct OnbLocationPage: View {
                     session.setState("onb-stamp", "stamp-manual")
                     session.open(CheinLink.to("onb-stamp"))
                 }
-                L01OnbPill(title: CheinCopy(zh: "去设置开启", en: "Turn On in Settings"), kind: .secondary, haptic: .light) {
-                    session.toast(CheinCopy(zh: "演示：将打开「设置 › 城瘾 › 位置」", en: "Demo: this would open Settings › Chein › Location"))
+                if loginHost.isPreview {
+                    L01OnbPill(title: CheinCopy(zh: "去设置开启", en: "Turn On in Settings"), kind: .secondary, haptic: .light) {
+                        session.toast(CheinCopy(zh: "演示：将打开「设置 › 城瘾 › 位置」", en: "Demo: this would open Settings › Chein › Location"))
+                    }
                 }
             default:
                 L01OnbPill(title: CheinCopy(zh: "继续", en: "Continue")) {

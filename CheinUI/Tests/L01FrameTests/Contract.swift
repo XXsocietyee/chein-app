@@ -93,3 +93,29 @@ enum L01FrameContract {
     session.finishLogin(authenticated: true)
     #expect(session.stack.isEmpty && session.rootID == "me")
 }
+
+@MainActor @Test func locationFixturesRequireExplicitPreview() {
+    let session = L01Session()
+    session.boot(page: "safety-share", state: "sharing")
+    #expect(!session.sharing)
+    #expect(session.shareEnds == nil)
+    let nearby = L01Session()
+    nearby.boot(page: "privacy-nearby", state: "visible")
+    #expect(nearby.nearbyWho == 0)
+    let preview = L01Session()
+    preview.boot(page: "safety-share", state: "sharing", preview: L01LoginPresentation.preview.isPreview)
+    #expect(preview.sharing)
+    #expect(preview.shareEnds != nil)
+    #expect(!L01LoginPresentation.unavailable.isPreview)
+}
+
+@MainActor @Test func accountSheetAndNearbyVisibilityStayInPreview() {
+    let hosted = L01Session()
+    hosted.boot(page: "onb-account", state: "acct-post")
+    #expect(hosted.sheet == nil)
+    let preview = L01Session()
+    preview.boot(page: "privacy-nearby", state: "visible", preview: true)
+    #expect(preview.nearbyWho == 1)
+    preview.open("onb-account")
+    #expect(preview.sheet != nil)
+}

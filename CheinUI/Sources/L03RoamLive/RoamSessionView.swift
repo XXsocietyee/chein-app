@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 enum SessionSheet: Identifiable {
@@ -26,6 +27,7 @@ enum SessionSheet: Identifiable {
 }
 
 struct RoamSessionPage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinRootTab) private var rootTab
     var state: String
     var isRoot: Bool
@@ -45,7 +47,8 @@ struct RoamSessionPage: View {
     @State private var duration = 0
     @State private var seeBattery = true
     @State private var seeETA = true
-    @State private var sharing = false
+    @State private var previewSharing = false
+    private var sharing: Bool { sessionPage == nil && previewSharing }
     @State private var shareLeft = 60
     @State private var sharingBusy = false
     @State private var savingCard = false
@@ -1198,12 +1201,15 @@ struct RoamSessionPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L03SheetHeader(title: (sharing ? L03Text.sharingNow : L03Text.nightTitle).text(lang)) { closeSheet() }
-                if sharing {
-                    sharingManage
+                if sessionPage == nil {
+                    if sharing { sharingManage } else { sharingForm }
+                    sosBlock
                 } else {
-                    sharingForm
+                    Text(lang == .en ? "This page can’t share your live route or call for help." : "此页面无法共享实时路线或发起求助。")
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .accessibilityIdentifier("roam.safety.unavailable")
                 }
-                sosBlock
             }
             .padding(CheinSpace.side)
         }
@@ -1364,7 +1370,8 @@ struct RoamSessionPage: View {
                 Task {
                     try? await Task.sleep(for: .milliseconds(700))
                     sharingBusy = false
-                    sharing = true
+                    guard !Task.isCancelled, sessionPage == nil else { return }
+                    previewSharing = true
                     shareLeft = 60
                     let title = lang == .en ? "Sharing your live route with \(name)" : "正在与\(name)共享实时路线"
                     chrome.say(title + " " + L03Text.islandBody.text(lang))
@@ -1425,7 +1432,7 @@ struct RoamSessionPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.success.opacity(0.16), in: CheinRadius.continuous(CheinRadius.card))
             L03IconButton(title: L03Text.gotThere.text(lang), symbol: "checkmark", haptic: .success) {
-                sharing = false
+                previewSharing = false
                 closeAllSheets()
                 chrome.say(lang == .en ? "Told \(who) you got there safely" : "已告诉\(who)：你安全到达了")
             }
@@ -1437,7 +1444,7 @@ struct RoamSessionPage: View {
             }
             L03DangerButton(L03Text.stopShare.text(lang)) {
                 chrome.ask(L03Dialog(title: L03Text.stopShareTitle, message: L03Text.stopShareMsg, confirm: L03Text.stopShare, destructive: true) {
-                    sharing = false
+                    previewSharing = false
                     closeAllSheets()
                     chrome.say(lang == .en ? "Stopped sharing with \(who)" : "已停止与\(who)共享")
                 })
@@ -1537,7 +1544,7 @@ struct RoamSessionPage: View {
                     shareLeft -= 1
                 }
                 if shareLeft <= 0 {
-                    sharing = false
+                    previewSharing = false
                     chrome.say(L03Text.shareHourEnd, lang)
                 }
             }
