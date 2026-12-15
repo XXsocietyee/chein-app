@@ -74,7 +74,7 @@ enum L13Consent {
 final class L13Session: ObservableObject {
     @Published var path: [L13Hop] = []
     @Published var projectDestination: L13Hop?
-    var rootBack: (@MainActor @Sendable () -> Void)?
+    var rootBack: (@MainActor () -> Void)?
     @Published var orders: [L13Order] = L13Fixtures.orders
     @Published var sheetStack: [L13Presented] = []
     @Published var sheetDrag: CGFloat = 0
