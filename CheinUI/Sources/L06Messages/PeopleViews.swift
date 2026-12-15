@@ -938,7 +938,14 @@ struct SocialPrivacyView: View {
     ]
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy"), settings: true) {
+        VStack(alignment: .leading, spacing: 0) {
+            if session.canGoBack {
+                CheinBackButton { session.back() }
+                    .padding(.leading, CheinRadius.xs)
+            }
+            L06Label(CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy"), style: .largeTitle, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L06PeopleGroupTitle(copy: CheinCopy(zh: "谁可以私信我", en: "Who can message me"))
@@ -952,6 +959,7 @@ struct SocialPrivacyView: View {
                         }
                     }
                     L06PeopleGroupTitle(copy: CheinCopy(zh: "帖文", en: "Posts"))
+                        .padding(.top, -CheinSpace.cardGap)
                     L06PeopleGroup {
                         L06PeopleCell(title: CheinCopy(zh: "谁能评论我的帖文", en: "Who can comment on my posts"), value: commentOptions[comments]) {
                             commentSheet()
@@ -964,6 +972,7 @@ struct SocialPrivacyView: View {
                         }
                     }
                     L06PeopleGroupTitle(copy: CheinCopy(zh: "漫游", en: "Roam"))
+                        .padding(.top, -CheinSpace.cardGap)
                     L06PeopleGroup {
                         L06PeopleToggleCell(title: CheinCopy(zh: "在地图上显示我的状态", en: "Show my status on the map"), subtitle: CheinCopy(zh: "关闭后不显示实时位置，打卡匿名", en: "When off, your live location isn't shown and check-ins are anonymous"), isOn: $mapStatus) { _ in
                             session.bump(.selection)
@@ -981,6 +990,7 @@ struct SocialPrivacyView: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
+        .background { CheinAmbientGround() }
         .l06EdgeBack()
         .overlay { L06PeoplePopups(sheet: $actions, alert: $alert) }
     }

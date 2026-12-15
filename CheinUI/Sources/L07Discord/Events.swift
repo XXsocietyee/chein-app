@@ -94,11 +94,20 @@ struct DiscordEventPage: View {
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
     @State private var heroPast = false
+    @ScaledMetric(relativeTo: .title2) private var heroTitleSize: CGFloat = 24
 
     private var event: DiscordEvent? { session.event(session.selectedEvent) }
     private var past: Bool { state == "past" }
 
     var body: some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            page.scrollEdgeEffectHidden(!heroPast, for: .top)
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             if let event, state == "normal" || state == "interested" || state == "past" {
                 detail(event)
@@ -158,7 +167,6 @@ struct DiscordEventPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.s)
         .background {
             LinearGradient(
                 colors: [CheinColor.ground.opacity(0), CheinColor.ground],
@@ -194,9 +202,14 @@ struct DiscordEventPage: View {
             .frame(height: DiscordMeasure.heroBleed)
             .clipped()
 
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: 0) {
                 statusChip(past: past, live: event.live)
-                DiscordText(copy: event.title, style: .title2, weight: .bold)
+                Text(event.title.text(lang))
+                    .font(.system(size: heroTitleSize, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
                 DiscordText(
                     copy: DiscordData.hostedBy,
                     style: .footnote,
@@ -204,7 +217,6 @@ struct DiscordEventPage: View {
                 )
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinRadius.m)
             .offset(y: -CheinSpace.sectionTop * 3)
             .padding(.bottom, -CheinSpace.sectionTop * 3)
 
@@ -214,6 +226,7 @@ struct DiscordEventPage: View {
                     subtitle: CheinCopy(zh: event.time, en: event.timeEnglish),
                     symbol: "calendar"
                 )
+                .padding(.vertical, 6)
                 DiscordRow(
                     title: event.place,
                     subtitle: event.voice
@@ -226,12 +239,14 @@ struct DiscordEventPage: View {
                         ? CheinCopy(zh: "已加入语音频道", en: "Joined voice channel")
                         : CheinCopy(zh: "打开地图导航", en: "Open map navigation"))
                 }
+                .padding(.vertical, 6)
                 if event.series.count > 1 {
                     DiscordRow(
                         title: CheinCopy(zh: "每周重复", en: "Repeats weekly"),
                         subtitle: DiscordCalendar.seriesLine(event.series),
                         symbol: "repeat"
                     )
+                    .padding(.vertical, 6)
                 }
             }
 
@@ -287,7 +302,7 @@ struct DiscordEventPage: View {
         let wash = past ? CheinColor.textPrimary.opacity(0.12) : CheinColor.accent.opacity(0.18)
         return DiscordText(copy: title, style: .caption, weight: .medium, color: tint)
             .padding(.horizontal, CheinRadius.s)
-            .padding(.vertical, CheinRadius.xs)
+            .padding(.vertical, 4)
             .background(wash, in: Capsule())
     }
 
@@ -797,6 +812,7 @@ struct DiscordCalendarPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: DiscordData.server)
+                    .padding(.top, -CheinRadius.xs)
                 calendar(month)
                 DiscordText(
                     copy: DiscordCalendar.decemberLabel(day: session.selectedDay),
@@ -806,7 +822,7 @@ struct DiscordCalendarPage: View {
                 )
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
-                .padding(.bottom, CheinRadius.s)
+                .padding(.bottom, 10)
                 Group {
                 if listed.isEmpty {
                     VStack(spacing: CheinRadius.s) {
@@ -853,7 +869,7 @@ struct DiscordCalendarPage: View {
     }
 
     private func calendar(_ month: DiscordCalendar.Page) -> some View {
-        VStack(spacing: CheinRadius.s) {
+        VStack(spacing: 10) {
             HStack {
                 calendarStep(systemName: "chevron.left", label: CheinCopy(zh: "上个月", en: "Last month")) {
                     session.shiftMonth(-1)
@@ -865,29 +881,30 @@ struct DiscordCalendarPage: View {
                     session.shiftMonth(1)
                 }
             }
+            .padding(.vertical, -6) // 32 pt month controls retain 44 pt hit regions.
             let symbols = lang == .en
                 ? ["S", "M", "T", "W", "T", "F", "S"]
                 : ["日", "一", "二", "三", "四", "五", "六"]
-            let columns: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 7)
+            let columns: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
             // Weekday letters live in their own grid: sharing one grid with the day cells made their ids (0–6)
             // collide with the first week's cells, which then rendered blank.
-            VStack(spacing: CheinRadius.xs) {
-                LazyVGrid(columns: columns, spacing: CheinRadius.xs) {
+            VStack(spacing: 0) {
+                LazyVGrid(columns: columns, spacing: 0) {
                     ForEach(symbols.indices, id: \.self) { index in
                         Text(symbols[index])
                             .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity, minHeight: 18)
                     }
                 }
-                LazyVGrid(columns: columns, spacing: CheinRadius.xs) {
+                LazyVGrid(columns: columns, spacing: 0) {
                     ForEach(month.cells) { cell in
                         dayButton(cell)
                     }
                 }
             }
         }
-        .padding(CheinSpace.side)
+        .padding(14)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .overlay {
             CheinRadius.continuous(CheinRadius.card)

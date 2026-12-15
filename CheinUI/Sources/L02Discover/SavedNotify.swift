@@ -866,12 +866,12 @@ struct L02NotifySettings: View {
 
     var body: some View {
         ZStack(alignment: .top) {
+            CheinAmbientGround()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L02SNScrollProbe(space: space, scrolled: $scrolled)
                     L02SNOffsetProbe(space: space, offset: $offset)
                     L02SNLargeTitle(title: L02SNCopy.settings.text(lang), space: space, offset: offset)
-                        .padding(.top, CheinRadius.xs)
                         .padding(.bottom, CheinSpace.titleToContent)
                     if denied {
                         deniedBanner
@@ -889,7 +889,7 @@ struct L02NotifySettings: View {
                         .l02Wrap()
                         .padding(.horizontal, CheinSpace.side * 2)
                 }
-                .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
+                .padding(.top, CheinHit.minimum)
                 .padding(.bottom, CheinSpace.sectionTop * 2)
                 .animation(CheinMotion.push, value: denied)
             }
@@ -897,6 +897,7 @@ struct L02NotifySettings: View {
             L02SNNav(title: L02SNCopy.settings.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
+            .padding(.top, -CheinRadius.xs)
             overlays
         }
         .l02Screen(.settings)
@@ -925,6 +926,7 @@ struct L02NotifySettings: View {
                 locked: denied,
                 onLocked: lockedReason
             )
+            .padding(.vertical, 3)
             L02SNValueCell(
                 title: CheinCopy(zh: "勿扰时段", en: "Do Not Disturb hours").text(lang),
                 symbol: "clock",
@@ -944,6 +946,7 @@ struct L02NotifySettings: View {
                     locked: denied,
                     onLocked: lockedReason
                 )
+                .padding(.vertical, row.1.zh.isEmpty ? 0 : 5)
             }
         }
     }

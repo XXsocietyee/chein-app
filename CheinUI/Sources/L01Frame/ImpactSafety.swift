@@ -1644,6 +1644,7 @@ struct SafetySharePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 40
     @State private var starting = false
     @State private var startTicks = 0
     @State private var pickTicks = 0
@@ -1656,7 +1657,13 @@ struct SafetySharePage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                L01PushedHeader(title: CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
+                CheinBackButton { session.back() }
+                    .padding(.leading, CheinRadius.xs)
+                L01Text(CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
                 ZStack(alignment: .top) {
                     if session.sharing {
                         manage
@@ -1670,6 +1677,7 @@ struct SafetySharePage: View {
                 footLinks.padding(.top, CheinRadius.xs)
             }
         }
+        .background { CheinAmbientGround() }
         .overlay(alignment: .topLeading) {
             // `.sfy-live`: blue capsule by the clock while sharing; tap scrolls back to the manage card
             L01DLiveCapsule(on: session.sharing) { islandShown = false }
@@ -1708,7 +1716,7 @@ struct SafetySharePage: View {
             .padding(.horizontal, CheinSpace.side * 2) // prototype shot: track inset 32 pt from the screen edge
             L01Text(durationNote)
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textSecondary)
                 .id(session.safetyDur)
                 .transition(.opacity)
                 .animation(reduce ? nil : CheinMotion.glass, value: session.safetyDur)
@@ -1789,7 +1797,8 @@ struct SafetySharePage: View {
                 .multilineTextAlignment(.center)
             L01Text(CheinCopy(zh: "夜里走路时，让一个信任的人知道你在哪。只有对方能看到，结束后立刻停止。", en: "When you walk at night, let someone you trust know where you are. Only they can see it, and it stops the moment you end it."))
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
+                .lineSpacing(3)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .padding(.top, CheinRadius.xs - 2)
         }
@@ -1802,7 +1811,7 @@ struct SafetySharePage: View {
     private func label(_ title: CheinCopy) -> some View {
         L01Text(title)
             .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(CheinColor.textTertiary)
+            .foregroundStyle(CheinColor.textSecondary)
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.bottom, CheinRadius.xs)
@@ -1877,7 +1886,7 @@ struct SafetySharePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                 L01Text(item.role)
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2) // `.sfy-p small` max-width 72
@@ -1965,6 +1974,7 @@ struct SafetySharePage: View {
     private var manage: some View {
         VStack(alignment: .leading, spacing: 0) {
             liveCard
+                .padding(.top, 18)
             VStack(spacing: CheinRadius.xs + 2) {
                 L01ImpactPill(title: CheinCopy(zh: "我已安全到达", en: "I got there safely"), symbol: "checkmark", haptic: nil) {
                     let name = contact.name
@@ -1991,8 +2001,8 @@ struct SafetySharePage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side + 2)
-            .padding(.bottom, CheinRadius.xs)
-            sos.padding(.top, CheinRadius.xs)
+            .padding(.bottom, 26)
+            sos.padding(.top, CheinSpace.side)
         }
     }
 
@@ -2069,7 +2079,7 @@ struct SafetySharePage: View {
                 let left = minutesLeft(at: context.date)
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 2) {
                     Text(verbatim: "\(left)")
-                        .font(.chein(.largeTitle, weight: .heavy))
+                        .font(.system(size: countdownSize, weight: .heavy))
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -2077,6 +2087,7 @@ struct SafetySharePage: View {
                         .font(.chein(.footnote, weight: .medium))
                         .foregroundStyle(CheinColor.textSecondary)
                 }
+                .frame(minHeight: 56)
                 .animation(CheinMotion.push, value: left)
             }
         }

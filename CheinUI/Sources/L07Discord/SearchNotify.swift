@@ -395,6 +395,7 @@ struct DiscordNotifyPage: View {
 
     @EnvironmentObject private var session: DiscordSession
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var readIDs: Set<String> = []
     @State private var pinnedIDs: Set<String> = []
     @State private var readTaps = 0
@@ -428,7 +429,7 @@ struct DiscordNotifyPage: View {
                             titles: [CheinCopy(zh: "全部", en: "All"), CheinCopy(zh: "提及", en: "Mentions")],
                             selection: session.binding(\.notifyTab)
                         )
-                        .padding(.vertical, CheinRadius.s)
+                        .padding(.vertical, 2)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -532,30 +533,34 @@ struct DiscordNotifyPage: View {
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 if let icon = serverIcon(notice.id) {
                     CheinPicture(icon)
-                        .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                        .frame(width: 40, height: 40)
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
                 } else {
                     Text(notice.letter)
                         .font(.chein(.footnote, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: DiscordMeasure.avatar, height: DiscordMeasure.avatar)
+                        .frame(width: 40, height: 40)
                         .background(serverFill(notice.id), in: CheinRadius.continuous(CheinRadius.s))
                 }
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    DiscordText(copy: titleCopy(notice), style: .body, weight: .semibold)
-                    DiscordText(copy: bodyCopy(notice), style: .subhead, color: CheinColor.textSecondary)
-                    DiscordText(copy: whenCopy(notice), style: .footnote, color: CheinColor.textTertiary)
+                VStack(alignment: .leading, spacing: 4) {
+                    DiscordText(copy: titleCopy(notice), style: typeSize.isAccessibilitySize ? .body : .subhead, weight: .bold)
+                    DiscordText(copy: bodyCopy(notice), style: typeSize.isAccessibilitySize ? .subhead : .footnote, color: CheinColor.textPrimary.opacity(0.8))
+                        .lineSpacing(2)
+                    DiscordText(copy: whenCopy(notice), style: typeSize.isAccessibilitySize ? .footnote : .caption, color: CheinColor.textSecondary)
                 }
-                Spacer(minLength: CheinRadius.s)
-                if notice.unread && !readIDs.contains(notice.id) {
-                    Circle()
-                        .fill(CheinColor.accent)
-                        .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                        .padding(.top, CheinRadius.s)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, CheinSpace.side)
+                .overlay(alignment: .topTrailing) {
+                    if notice.unread && !readIDs.contains(notice.id) {
+                        Circle()
+                            .fill(CheinColor.accent)
+                            .frame(width: CheinRadius.xs, height: CheinRadius.xs)
+                            .padding(.top, CheinRadius.xs)
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
