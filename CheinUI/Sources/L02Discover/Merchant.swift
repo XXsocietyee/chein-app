@@ -411,11 +411,12 @@ struct L02MerchantIntro: View {
                 prompt: Text(CheinCopy(zh: "介绍你的品牌、特色产品或服务，让用户快速了解你。", en: "Introduce your brand, signature products or services so users get to know you quickly.").text(lang)).foregroundColor(Self.hintInk),
                 axis: .vertical
             )
-            .font(.chein(.body))
+            .font(.chein(.subhead))
+            .lineSpacing(4)
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(4...)
             .focused($focus, equals: "desc")
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta * 2, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 102, alignment: .topLeading)
             .contentShape(Rectangle())
             .simultaneousGesture(TapGesture().onEnded { focus = "desc" })
             .accessibilityLabel(Text(CheinCopy(zh: "店铺介绍", en: "Shop description").text(lang)))
@@ -744,10 +745,10 @@ struct L02MerchantIntro: View {
                         Text(value.isEmpty ? placeholder.text(lang) : value)
                             .font(.chein(.subhead))
                             .foregroundStyle(value.isEmpty ? CheinColor.textPrimary.opacity(0.68) : CheinColor.textPrimary)
-                            .multilineTextAlignment(.trailing)
-                            .lineSpacing(CheinRadius.xs / 4)
+                            .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                            .lineSpacing(2)
                             .l02Wrap()
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
                         Image(systemName: "chevron.right")
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary.opacity(0.68))
@@ -784,6 +785,8 @@ struct L02MerchantIntro: View {
 
     /// proto `kv`: key column, value right-aligned and wrapping.
     private func kv(_ key: CheinCopy, _ value: String) -> some View {
+        // Keep "description" intact in the English review without taking space from Chinese addresses.
+        let keyWidth = step == 4 && lang == .en ? L02MIMetric.label : L02MIMetric.key
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinSpace.side))
@@ -793,7 +796,7 @@ struct L02MerchantIntro: View {
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
                 .lineSpacing(3)
                 .l02Wrap()
-                .frame(width: typeSize.isAccessibilitySize ? nil : L02MIMetric.key, alignment: .leading)
+                .frame(width: typeSize.isAccessibilitySize ? nil : keyWidth, alignment: .leading)
             Text(value.isEmpty ? "—" : value)
                 .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -803,7 +806,7 @@ struct L02MerchantIntro: View {
                 .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, inlineStatus ? 15 : CheinRadius.s + 1)
+        .padding(.vertical, inlineStatus || step == 4 ? 15 : CheinRadius.s + 1)
         .accessibilityElement(children: .combine)
     }
 

@@ -37,8 +37,10 @@ struct DeregisterScreen: View {
     var body: some View {
         AccountScreen(ground: .settings) {
             AccountNav()
+                .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
                 AccountLargeTitle(title: C("账号注销", "Account deletion"))
+                    .padding(.bottom, -CheinRadius.xs)
                 content
             }
             if showsConfirm {
@@ -179,11 +181,12 @@ struct DeregisterScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
-            .padding(CheinSpace.side)
-            .padding(.top, CheinSpace.sectionTop)
+            .padding(.vertical, CheinSpace.side * 2)
+            .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+            .padding(.horizontal, CheinSpace.side)
         case "error":
             VStack(spacing: CheinSpace.side) {
-                AccountStatus(
+                requirementStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("注销条件核验失败", "Deletion condition check failed"),
                     detail: C("网络超时，请重试", "Network timed out. Please try again"),
@@ -197,14 +200,14 @@ struct DeregisterScreen: View {
                 }
             }
         case "signed-out":
-            AccountStatus(
+            requirementStatus(
                 systemImage: "person",
                 title: C("登录后查看账号注销条件", "Sign in to view account deletion requirements"),
                 actionTitle: C("登录", "Sign in")
             ) { hub.go(CheinLink.to("login")) }
         case "no-permission":
             VStack(spacing: CheinSpace.side) {
-                AccountStatus(
+                requirementStatus(
                     systemImage: "lock",
                     title: C("当前身份不能查看注销条件", "Your current role can't view account deletion conditions"),
                     detail: C("请切换到本人账号", "Switch to your own account"),
@@ -313,6 +316,52 @@ struct DeregisterScreen: View {
         .accountRise(0)
     }
 
+    private func requirementStatus(
+        systemImage: String, title: CheinCopy, detail: CheinCopy? = nil,
+        actionTitle: CheinCopy?, action: @escaping () -> Void
+    ) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.chein(.title2, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: 56, height: 56)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+            Text(hub.text(title))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail {
+                Text(hub.text(detail))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let actionTitle {
+                Button {
+                    hub.pulse(.medium)
+                    action()
+                } label: {
+                    Text(hub.text(actionTitle))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                .buttonStyle(LanePressStyle())
+                .padding(.top, 10)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 22)
+        .padding(.vertical, CheinSpace.side * 2)
+        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+        .padding(.horizontal, CheinSpace.side)
+    }
+
     private var blocked: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
             Text(hub.text(C("暂时无法注销", "Can't delete account right now")))
@@ -323,11 +372,12 @@ struct DeregisterScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
-                AccountRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
-                AccountRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go(CheinLink.to("ticket-wallet")) })
-                AccountRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
+                blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
+                blockedRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go(CheinLink.to("ticket-wallet")) })
+                blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
             }
-            .padding(.horizontal, -CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side * 2)
+            .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinRadius.s + 2)
             Button {
                 guard !rechecking else { return }
@@ -355,19 +405,48 @@ struct DeregisterScreen: View {
         .accountRise(0)
     }
 
+    private func blockedRow(title: CheinCopy, subtitle: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: AccountMetrics.tight) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                    Text(hub.text(title))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                    Text(hub.text(subtitle))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                }
+                .lineSpacing(2)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 14)
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(AccountPressStyle())
+    }
+
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             VStack(alignment: .leading, spacing: AccountMetrics.tight) {
                 Text(hub.text(C("注销后账号无法恢复；公开内容将匿名化，依法需要留存的交易记录将停止用于其他目的。", "After deletion, the account can't be recovered. Public content will be anonymized, and transaction records that must be kept by law will no longer be used for other purposes.")))
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
+                    .lineSpacing(5)
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button { hub.go(CheinLink.to("legal"), params: ["type": "deregister"]) } label: {
                     Text(hub.text(C("查看《账号注销须知》", "View “Account Deletion Notice”")))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                        .font(.chein(.subhead, weight: .medium))
+                        .foregroundStyle(CheinColor.accent)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(LanePressStyle())
             }
@@ -394,6 +473,8 @@ struct DeregisterScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
             .accessibilityAddTraits(agreed ? .isSelected : [])
