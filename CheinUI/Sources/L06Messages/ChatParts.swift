@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import CheinDesign
 import CheinAssets
 
@@ -420,6 +423,48 @@ struct L06ChatTextBounds: PreferenceKey {
     }
 }
 
+#if canImport(UIKit)
+/// Native press recognizers fail when the enclosing scroll view starts panning.
+private struct L06ChatTouch: UIViewRepresentable {
+    let heading: CGRect?
+    @Binding var pressing: Bool
+    let onTap: () -> Void
+    let onHold: () -> Void
+
+    func makeUIView(context: Context) -> Surface {
+        let view = Surface()
+        let hold = UILongPressGestureRecognizer(target: view, action: #selector(Surface.hold(_:)))
+        hold.minimumPressDuration = 0.48
+        hold.allowableMovement = CheinRadius.xs
+        let tap = UITapGestureRecognizer(target: view, action: #selector(Surface.tap))
+        tap.require(toFail: hold)
+        view.addGestureRecognizer(hold)
+        view.addGestureRecognizer(tap)
+        return view
+    }
+
+    func updateUIView(_ view: Surface, context: Context) {
+        view.input = self
+    }
+
+    final class Surface: UIView {
+        var input: L06ChatTouch?
+
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            bounds.contains(point) && input?.heading?.contains(point) != true
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { input?.pressing = true }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { input?.pressing = false }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { input?.pressing = false }
+
+        @objc func tap() { input?.onTap() }
+        @objc func hold(_ gesture: UILongPressGestureRecognizer) {
+            if gesture.state == .began { input?.onHold() }
+        }
+    }
+}
+#else
 private struct L06ChatHitArea: Shape {
     let heading: CGRect?
 
@@ -431,6 +476,7 @@ private struct L06ChatHitArea: Shape {
         return path
     }
 }
+#endif
 
 /// Bubble press wrapper: shrinks while pressed, taps through, and after 0.48 s reports a long press with the
 /// bubble's frame in the chat coordinate space so the lift menu can grow from the bubble itself.
@@ -442,7 +488,11 @@ struct L06ChatPress<Content: View>: View {
     let onTap: () -> Void
     let onHold: (CGRect) -> Void
     @ViewBuilder var content: () -> Content
+    #if canImport(UIKit)
+    @State private var pressing = false
+    #else
     @GestureState private var pressing = false
+    #endif
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -454,23 +504,29 @@ struct L06ChatPress<Content: View>: View {
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
             .overlayPreferenceValue(L06ChatTextBounds.self) { anchors in
                 GeometryReader { proxy in
-                    // Allow for touch expansion near the timestamp without moving the text.
-                    let heading = anchors[.heading].map { proxy[$0].insetBy(dx: 0, dy: -12) }
-                    let hitArea = Color.clear
-                        .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
-                    let hold = LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
-                        .updating($pressing) { down, state, _ in state = down }
-                        .onEnded { _ in
-                            let frame = proxy.frame(in: .named(L06ChatSpace.name))
-                            let body = anchors[.body].map { proxy[$0] }
-                            onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
-                        }
-                    if textOnly {
-                        // Plain text has no tap action. Let the scroll view handle drags immediately.
-                        hitArea.simultaneousGesture(hold)
-                    } else {
-                        hitArea.gesture(hold.exclusively(before: TapGesture().onEnded { onTap() }))
+                    let heading = anchors[.heading].map { proxy[$0] }
+                    let lift = {
+                        let frame = proxy.frame(in: .named(L06ChatSpace.name))
+                        let body = anchors[.body].map { proxy[$0] }
+                        onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
                     }
+                    #if canImport(UIKit)
+                    L06ChatTouch(heading: heading, pressing: $pressing, onTap: onTap, onHold: lift)
+                    #else
+                    Color.clear
+                        .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
+                        .gesture(
+                            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
+                                .updating($pressing) { down, state, _ in state = down }
+                                .exclusively(before: TapGesture())
+                                .onEnded { gesture in
+                                    switch gesture {
+                                    case .first: lift()
+                                    case .second: onTap()
+                                    }
+                                }
+                        )
+                    #endif
                 }
             }
             .accessibilityElement(children: .combine)
