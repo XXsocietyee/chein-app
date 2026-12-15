@@ -15,6 +15,7 @@ struct POIDetailPage: View {
     var poiID: String = "p1"
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String?
     @State private var photo = 0
     @State private var saved = false
@@ -112,16 +113,19 @@ struct POIDetailPage: View {
 
     private var catalog: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Text(L03Text.catalogAddress.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-                Button { maps(L03Text.navigate, tencent: false) } label: {
-                    pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
+            VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 4) {
+                VStack(alignment: .leading, spacing: L03Measure.tight) {
+                    Text(L03Text.catalogAddress.text(lang))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                    Button { maps(L03Text.navigate, tencent: false) } label: {
+                        pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
+                    }
+                    .buttonStyle(L03L03MapPressStyle())
+                    tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
                 }
-                .buttonStyle(L03L03MapPressStyle())
-                tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
+                .padding(.horizontal, CheinSpace.side)
                 section(L03Text.placeAlbum.text(lang)) {
                     L03Photo(path: plates[1])
                 }
@@ -133,7 +137,6 @@ struct POIDetailPage: View {
                     creditButton(L03Text.catalogSource.text(lang))
                 }
             }
-            .padding(CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
         }
     }
@@ -437,24 +440,35 @@ struct POIDetailPage: View {
     }
 
     private var cta: some View {
-        GeometryReader { geo in
-            let gap = CheinSpace.cardGap
-            let unit = (geo.size.width - gap) / 2.4
-            HStack(alignment: .top, spacing: gap) {
-                CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
-                    maps(L03Text.navigate, tencent: false)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: L03Measure.tight) {
+                    ctaActions(unit: nil)
                 }
-                .frame(width: unit, alignment: .top)
-                CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
-                    sheet = .challenge
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                GeometryReader { geo in
+                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                        ctaActions(unit: (geo.size.width - CheinSpace.cardGap) / 2.4)
+                    }
                 }
-                .frame(width: unit * 1.4, alignment: .top)
+                .frame(height: primaryReason == nil ? CheinSpace.cta : CheinSpace.cta + CheinSpace.rowHeight)
             }
         }
-        .frame(height: primaryReason == nil ? CheinSpace.cta : CheinSpace.cta + CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, L03Measure.tight)
         .background(CheinColor.ground)
+    }
+
+    @ViewBuilder private func ctaActions(unit: CGFloat?) -> some View {
+        CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
+            maps(L03Text.navigate, tencent: false)
+        }
+        .frame(width: unit, alignment: .top)
+        CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
+            sheet = .challenge
+        }
+        .frame(width: unit.map { $0 * 1.4 }, alignment: .top)
     }
 
     private var primaryReason: String? {
