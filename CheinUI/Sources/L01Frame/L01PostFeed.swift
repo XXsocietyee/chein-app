@@ -2,6 +2,10 @@ import CheinAssets
 import CheinDesign
 import Combine
 import SwiftUI
+#if canImport(UIKit)
+import CoreImage
+import UIKit
+#endif
 
 /// Sizes of the Threads renderer (`proto/pages/channel/threads.js`, `.th2-*`) that CheinSpace does not tokenise.
 enum L01FeedSize {
@@ -866,22 +870,33 @@ private struct L01FeedSelection: Identifiable {
 
 private struct L01FeedViewerCover: ViewModifier {
     @Binding var selection: L01FeedSelection?
+    @EnvironmentObject private var session: L01Session
+    @State private var reportAfterClose = false
     let pictures: [String]
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.fullScreenCover(item: $selection) { item in
+        content.fullScreenCover(item: $selection, onDismiss: dismissed) { item in
             viewer(item).presentationBackground(.clear)
         }
         #else
-        content.sheet(item: $selection) { item in
+        content.sheet(item: $selection, onDismiss: dismissed) { item in
             viewer(item)
         }
         #endif
     }
 
+    private func dismissed() {
+        guard reportAfterClose else { return }
+        reportAfterClose = false
+        session.open("report")
+    }
+
     private func viewer(_ item: L01FeedSelection) -> some View {
-        L01FeedViewer(pictures: pictures, start: item.id) { selection = nil }
+        L01FeedViewer(pictures: pictures, start: item.id, close: { selection = nil }) {
+            reportAfterClose = true
+            selection = nil
+        }
     }
 }
 
@@ -890,22 +905,53 @@ private struct L01FeedViewer: View {
     let pictures: [String]
     let start: Int
     let close: () -> Void
+    let report: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var scanPath: String?
+    @State private var scanResult: String?
     @State private var page: Int?
     @Environment(\.accessibilityReduceMotion) private var reduce
     @GestureState private var drag: CGFloat = 0
 
-    init(pictures: [String], start: Int, close: @escaping () -> Void) {
+    init(pictures: [String], start: Int, close: @escaping () -> Void, report: @escaping () -> Void) {
         self.pictures = pictures
         self.start = start
         self.close = close
+        self.report = report
         _page = State(initialValue: start)
     }
 
     var body: some View {
         let count = max(pictures.count, 1)
+        let selected = photo
         let fade = 1 - min(0.7, Double(drag) / 400)
-        ZStack(alignment: .top) {
-            CheinColor.ground.opacity(fade).ignoresSafeArea()
+        VStack(spacing: 0) {
+            HStack {
+                CheinGlassClose(action: close)
+                Spacer()
+                Text("\((page ?? start) + 1) / \(count)")
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Spacer()
+                Menu {
+                    export(selected, title: save, icon: "square.and.arrow.down", pill: false)
+                    Button(scanTitle, systemImage: "qrcode.viewfinder") { scanPath = path }
+                        .disabled(selected == nil || scanPath != nil)
+                    Button(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.triangle", role: .destructive, action: report)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .opacity(fade)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
                     ForEach(pictures.indices, id: \.self) { i in
@@ -913,6 +959,8 @@ private struct L01FeedViewer: View {
                             .padding(.horizontal, CheinSpace.side)
                             .containerRelativeFrame(.horizontal)
                             .frame(maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: close)
                             .id(i)
                             .accessibilityLabel(Text("\(i + 1) / \(count)"))
                     }
@@ -924,17 +972,28 @@ private struct L01FeedViewer: View {
             .offset(y: drag)
             .scaleEffect(reduce ? 1 : 1 - min(0.15, drag / 1600))
             .animation(drag == 0 && !reduce ? CheinMotion.swipeBackCancel : nil, value: drag)
-            HStack {
-                Text("\((page ?? start) + 1) / \(count)")
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Spacer(minLength: CheinSpace.side)
-                CheinGlassClose(action: close)
+            HStack(spacing: CheinRadius.s) {
+                export(selected, title: save, icon: "square.and.arrow.down")
+                export(selected, title: CheinCopy(zh: "转发", en: "Repost").text(lang), icon: "arrowshape.turn.up.right")
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.side)
             .opacity(fade)
+        }
+        .background(CheinColor.settingsGround.opacity(fade).ignoresSafeArea())
+        .accessibilityAction(.escape, close)
+        .task(id: scanPath) {
+            guard let request = scanPath else { return }
+            let text = await Self.readCode(request)
+            guard !Task.isCancelled else { return }
+            scanPath = nil
+            if path == request {
+                scanResult = text ?? CheinCopy(zh: "未识别到二维码", en: "No QR code detected").text(lang)
+            }
+        }
+        .alert(scanTitle, isPresented: Binding(get: { scanResult != nil }, set: { if !$0 { scanResult = nil } })) {
+            Button(CheinCopy(zh: "知道了", en: "OK").text(lang), role: .cancel) {}
+        } message: {
+            Text(verbatim: scanResult ?? "")
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: CheinSpace.side)
@@ -949,5 +1008,53 @@ private struct L01FeedViewer: View {
                 }
         )
         .animation(reduce ? nil : CheinMotion.pop, value: page)
+    }
+
+    private var save: String { CheinCopy(zh: "保存图片", en: "Save image").text(lang) }
+    private var scanTitle: String { CheinCopy(zh: "识别图中二维码", en: "Scan QR code in image").text(lang) }
+
+    private var path: String? {
+        let index = page ?? start
+        return pictures.indices.contains(index) ? pictures[index] : nil
+    }
+
+    private var photo: Image? {
+        #if canImport(UIKit)
+        if let path, let image = CheinAssets.uiImage(path) { return Image(uiImage: image) }
+        #endif
+        return nil
+    }
+
+    // The user chooses Save Image or a recipient in the system sheet.
+    @ViewBuilder
+    private func export(_ photo: Image?, title: String, icon: String, pill: Bool = true) -> some View {
+        if let photo {
+            ShareLink(item: photo, preview: SharePreview(title, image: photo)) {
+                Label(title, systemImage: icon)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, pill ? CheinSpace.side : 0)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(pill ? CheinColor.secondaryFill : Color.clear, in: Capsule())
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(title))
+            .accessibilityHint(Text(CheinCopy(zh: "在系统分享面板中选择操作", en: "Choose an action in the system share sheet").text(lang)))
+        } else {
+            Button(title, systemImage: icon) {}
+                .disabled(true)
+        }
+    }
+
+    nonisolated private static func readCode(_ path: String) async -> String? {
+        #if canImport(UIKit)
+        guard let image = CheinAssets.uiImage(path)?.cgImage,
+              let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: nil) else { return nil }
+        return detector.features(in: CIImage(cgImage: image))
+            .compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
+        #else
+        return nil
+        #endif
     }
 }
