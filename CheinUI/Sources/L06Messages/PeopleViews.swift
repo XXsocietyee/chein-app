@@ -185,7 +185,7 @@ struct FriendProfileView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: L06PeopleProfileMetrics.hero + pull)
                 .blur(radius: CheinRadius.xs + 2)
-                .brightness(-0.45)
+                .overlay(CheinColor.settingsGround.opacity(0.45))
                 .scaleEffect(1.1)
                 .clipped()
             LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
@@ -211,7 +211,7 @@ struct FriendProfileView: View {
             }
             .frame(height: 0)
             identity
-                .padding(.top, L06PeopleProfileMetrics.bar + CheinRadius.xs / 2)
+                .padding(.top, CheinHit.minimum)
                 .modifier(L06PeopleRise(shown: shown, step: 0))
             stats
                 .modifier(L06PeopleRise(shown: shown, step: 1))
@@ -290,7 +290,7 @@ struct FriendProfileView: View {
             stat(CheinCopy(zh: "粉丝", en: "Followers"), value: fans, tab: "1")
         }
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.top, CheinRadius.card)
+        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
         .padding(.bottom, CheinRadius.m + 2)
     }
 
@@ -319,21 +319,17 @@ struct FriendProfileView: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.destructive)
                 .accessibilityHidden(true)
-            L06Label(CheinCopy(zh: "你已拉黑对方", en: "You've blocked them"), style: .footnote, weight: .semibold, color: CheinColor.destructive)
+            L06Label(CheinCopy(zh: "你已拉黑对方", en: "You've blocked them"), style: .footnote, color: CheinColor.destructive)
             Spacer(minLength: CheinRadius.xs)
             Button(action: confirmUnblock) {
-                L06Label(CheinCopy(zh: "解除", en: "Unblock"), style: .footnote, weight: .semibold, alignment: .center)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.sectionTop + 2)
-                    .background(CheinColor.destructive.opacity(0.24), in: Capsule())
-                    .frame(minHeight: CheinHit.minimum)
+                L06Label(CheinCopy(zh: "解除", en: "Unblock"), style: .footnote, color: CheinColor.accent, alignment: .trailing)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "解除拉黑", en: "Unblock").text(lang)))
         }
-        .padding(.leading, CheinRadius.s + 2)
-        .padding(.trailing, CheinRadius.xs - 2)
+        .padding(.horizontal, CheinRadius.s + 2)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinRadius.s)
@@ -355,7 +351,6 @@ struct FriendProfileView: View {
                 .foregroundStyle(following ? CheinColor.textPrimary : CheinColor.primaryText)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + 2)
                 .background(following ? CheinColor.secondaryFill : CheinColor.primaryFill, in: Capsule())
-                .opacity(blocked ? 0.45 : 1)
                 .contentShape(Capsule())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
@@ -459,11 +454,24 @@ struct FriendProfileView: View {
                     .padding(.bottom, CheinRadius.xs - 2)
                 L06Label(post.text)
                     .padding(.bottom, CheinRadius.xs + 2)
-                CheinPicture(L06PostPhoto.pictures(post: post.id, phase: "normal").first ?? "fe-night.jpg")
-                .frame(maxWidth: .infinity)
-                .frame(height: CheinSpace.sectionTop * 5)
-                .clipShape(CheinRadius.continuous(CheinRadius.m))
-                .accessibilityHidden(true)
+                let photo = CheinPicture(L06PostPhoto.pictures(post: post.id, phase: "normal").first ?? "fe-night.jpg")
+                photo
+                    .frame(maxWidth: .infinity)
+                    .frame(height: CheinSpace.sectionTop * 5)
+                    .overlay {
+                        photo.blur(radius: CheinRadius.s, opaque: true)
+                            .mask(LinearGradient(stops: [
+                                .init(color: .clear, location: 0.42),
+                                .init(color: CheinColor.settingsGround, location: 0.65)
+                            ], startPoint: .top, endPoint: .bottom))
+                            .overlay(LinearGradient(stops: [
+                                .init(color: .clear, location: 0.45),
+                                .init(color: CheinColor.settingsGround.opacity(0.42), location: 1)
+                            ], startPoint: .top, endPoint: .bottom))
+                            .allowsHitTesting(false)
+                    }
+                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .accessibilityHidden(true)
                 HStack(spacing: CheinRadius.l - CheinRadius.xs) {
                     Label("\(post.likes)", systemImage: "heart")
                     Label("\(post.comments)", systemImage: "bubble.right")
