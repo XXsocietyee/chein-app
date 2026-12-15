@@ -1195,6 +1195,11 @@ struct CheckoutView: View {
         }
     }
 
+    // The preview has no verified order ID. Its sample o2 belongs to another activity.
+    func reviewPendingOrder() {
+        store.go(CheinLink.to("order-list"))
+    }
+
     private func noticeCard(_ notice: CheckoutNotice) -> some View {
         let pending = notice == .pending
         return ZStack {
@@ -1229,9 +1234,9 @@ struct CheckoutView: View {
                         store.pulse(.selection)
                     }
                 } else {
-                    CheinButton(t("去支付", "Pay")) {
+                    CheinButton(t("查看我的订单", "View my orders")) {
                         self.notice = nil
-                        store.go(CheinLink.to("order-detail"), params: ["id": "o2"])
+                        reviewPendingOrder()
                     }
                     CheinButton(t("取消旧订单", "Cancel old order"), kind: .secondary) {
                         self.notice = nil

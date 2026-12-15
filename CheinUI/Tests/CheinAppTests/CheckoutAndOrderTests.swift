@@ -158,3 +158,13 @@ import CheinDesign
     #expect(session.codeBlockReason(for: id) != nil)
     #expect(session.codeBlockReason(for: "no-such-ticket") != nil)
 }
+
+@MainActor @Test func pendingCheckoutLetsTheUserChooseAnOrderWithoutStartingPayment() {
+    let store = L11Store()
+    store.applyCheckout("pending-order")
+    CheckoutView(store: store).reviewPendingOrder()
+    #expect(store.path == [L11Dest("order-list")])
+    #expect(store.checkoutState == "pending-order")
+    #expect(!store.payBusy)
+    #expect(store.sheet == nil)
+}
