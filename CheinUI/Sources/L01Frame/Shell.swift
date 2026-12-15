@@ -57,6 +57,8 @@ struct L01ShellBody: View {
             if !session.hidesDock { dock }
             else if session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
         }
+        .disabled(postActions)
+        .allowsHitTesting(!postActions)
         .accessibilityHidden(postActions)
         .overlay {
             if session.plusVisible && session.stack.isEmpty && session.rootID == "post-feed" {
@@ -1287,6 +1289,7 @@ private struct L01PostLauncher: View {
         .foregroundStyle(CheinColor.textPrimary)
         .ignoresSafeArea(edges: .bottom)
         .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(expanded ? .isModal : [])
         .onChange(of: expanded) { _, open in focused = open ? 0 : -1 }
         .cheinHaptic(.medium, trigger: activations)
     }
