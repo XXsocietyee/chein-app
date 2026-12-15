@@ -168,7 +168,7 @@ struct RoamPage: View {
                             } label: {
                                 L01RoamTicket(index: index, title: topic.title, sub: topic.sub)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(L01CardTap())
                             .accessibilityLabel(Text(topic.title.text(lang) + "，" + topic.sub.text(lang)))
                             .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
                         }
@@ -299,7 +299,7 @@ struct RoamPage: View {
                             .clipShape(CheinRadius.continuous(CheinRadius.m))
                             .contentShape(CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L01CardTap())
                         .accessibilityLabel(Text(activity.title.text(lang) + "，" + L01RoamCopy.caption(activity).text(lang)))
                         .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
                     }

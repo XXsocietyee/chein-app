@@ -938,6 +938,16 @@ private struct L01CardPress: UIGestureRecognizerRepresentable {
 }
 #endif
 
+// A plain button consumes the press before its enclosing card can lift.
+struct L01CardTap: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onTapGesture { configuration.trigger() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { configuration.trigger() }
+    }
+}
+
 struct L01Hold<Content: View>: View {
     var hold: TimeInterval
     private var make: (() -> L01Menu)?

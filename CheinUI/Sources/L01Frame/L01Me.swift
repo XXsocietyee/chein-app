@@ -275,7 +275,7 @@ struct MeRoot: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .contentShape(CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01CardTap())
         }
     }
 

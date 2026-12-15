@@ -147,7 +147,7 @@ struct TemplateRoot: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .contentShape(CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(L01CardTap())
             .accessibilityLabel(Text("\(topic.title.text(lang)), \(topic.tag.text(lang)), \(topic.meta.text(lang))"))
         }
     }
@@ -271,7 +271,7 @@ struct TemplateRoot: View {
                 .padding(.vertical, CheinRadius.s + 2)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L01TplRowPress())
+            .buttonStyle(L01CardTap())
         }
         .l01TplRise(rank)
         .transition(.opacity)
