@@ -2554,15 +2554,17 @@ struct L17TopicTickets: View {
     @State private var pulse = false
     @State private var shown = false
     @State private var compactTitle = false
+    @State private var narrow = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let looks = [L17Copy("城市", "City"), L17Copy("纸本", "On paper"), L17Copy("末世", "Apocalypse"), L17Copy("星尘", "Stardust"), L17Copy("城市", "City"), L17Copy("纸本", "On paper")]
 
-    private var largeText: Bool { typeSize.isAccessibilitySize }
+    private var largeText: Bool { typeSize > .large || narrow }
     private var topics: [L17Topic] { L17Data.topics }
-    private var closedHeight: CGFloat { topics.count > 5 ? CheinHit.minimum : CheinHit.minimum + 6 }
+    private var closedHeight: CGFloat { CheinHit.minimum + gap }
+    private var closedTail: CGFloat { closedHeight + L17Metric.section }
     private var openHeight: CGFloat { CheinSpace.rowHeight * 7 + CheinSpace.titleToContent + 10 }
     private var headerOpen: CGFloat { CheinSpace.rowHeight * 3 + CheinRadius.s - 2 }
     private var gap: CGFloat { 6 }
@@ -2672,17 +2674,21 @@ struct L17TopicTickets: View {
     }
 
     private var deck: some View {
-        // At AX sizes use intrinsic heights so the expanded ticket can scroll in full.
-        VStack(spacing: gap) {
+        // topic.js tkLayout advances 50 pt for a dense closed ticket, including its gap.
+        VStack(spacing: 0) {
             ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
                 ticket(topic, index: index)
                     .offset(y: shown || reduceMotion ? 0 : CheinSpace.titleToContent * CGFloat(index + 1))
                     .opacity(shown || reduceMotion ? 1 : 0)
                     .zIndex(Double(index + 1))
                     .animation(reduceMotion ? nil : CheinMotion.push.delay(shown ? 0 : Double(index) * 0.04), value: shown)
+                if index < topics.count - 1 {
+                    Color.clear.frame(height: index == open || topics.count <= 5 || largeText ? gap : 0)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)
+        .onGeometryChange(for: Bool.self) { $0.size.width < L17Metric.row * 5 + L17Metric.block } action: { narrow = $0 }
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: CheinRadius.card, topTrailingRadius: CheinRadius.card, style: .continuous))
         .animation(reduceMotion ? nil : CheinMotion.push, value: open)
         .onAppear {
@@ -2694,6 +2700,7 @@ struct L17TopicTickets: View {
 
     private func ticket(_ topic: L17Topic, index: Int) -> some View {
         let on = open == index
+        let folded = index == topics.count - 1 && !largeText ? closedTail : closedHeight
         let look = looks[index % looks.count]
         return VStack(alignment: .leading, spacing: 0) {
             Button(action: { open = index }) {
@@ -2740,9 +2747,12 @@ struct L17TopicTickets: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: on ? openHeight : closedHeight, alignment: .top)
+        .frame(minHeight: on ? openHeight : folded, alignment: .top)
         .background(CheinColor.surface)
-        .clipShape(CheinRadius.continuous(CheinRadius.card))
+        .clipShape(UnevenRoundedRectangle(
+            topLeadingRadius: CheinRadius.card, bottomLeadingRadius: on ? CheinRadius.card : 0,
+            bottomTrailingRadius: on ? CheinRadius.card : 0, topTrailingRadius: CheinRadius.card, style: .continuous
+        ))
         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.side + 4, y: -6)
     }
 
