@@ -234,7 +234,7 @@ struct L19XmasIntro: View {
         return layout {
             VStack(alignment: .leading, spacing: 2) {
                 L19Text(text: L19Proto.text(L19Copy.lastReached, lang), style: .caption, weight: .semibold, color: L19XmasInk.gold)
-                L19Text(text: L19Proto.text(L19Copy.lastStop, lang), style: .subhead, weight: .bold, color: L19XmasInk.ink)
+                L19Text(text: L19Proto.text(L19Copy.lastStop, lang), style: .body, weight: .bold, color: L19XmasInk.ink)
                     .lineSpacing(2)
             }
             L19XmasSmallButton(title: L19Copy.startOver.text(lang), primary: false) {
