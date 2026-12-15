@@ -177,7 +177,9 @@ struct PostDetailView: View {
                 .allowsHitTesting(false)
                 .ignoresSafeArea(edges: .bottom)
             VStack(alignment: .trailing, spacing: CheinRadius.s) {
-                L06PostFab(shown: scrolled > 160 && !writing) { open("post-compose") }
+                let showFab = scrolled > 160 && !writing
+                L06PostFab(shown: showFab) { open("post-compose") }
+                    .accessibilityHidden(!showFab)
                     .padding(.trailing, CheinSpace.side)
                 replyBar
             }
@@ -311,7 +313,8 @@ struct PostDetailView: View {
                     Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
                 }
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(minHeight: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             Spacer()
@@ -321,7 +324,8 @@ struct PostDetailView: View {
                     L06Label(CheinCopy(zh: "查看动态", en: "View updates"), style: .footnote, color: CheinColor.textTertiary)
                     Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
                 }
-                .frame(minHeight: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
             }
             .buttonStyle(L06ChannelViewsPressStyle())
         }
@@ -386,6 +390,7 @@ struct PostDetailView: View {
                         .foregroundStyle(reply.liked ? CheinColor.destructive : CheinColor.textSecondary)
                         .padding(.horizontal, CheinRadius.xs)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(L06ChannelViewsPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
@@ -399,6 +404,7 @@ struct PostDetailView: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .padding(.horizontal, CheinRadius.xs)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(L06ChannelViewsPressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
