@@ -1894,6 +1894,7 @@ struct L01ChanLiftLayer: View {
                         .scaleEffect(shown && !reduce ? 1.03 : 1)
                         .offset(x: source.minX, y: shown ? liftTop : source.minY)
                         .allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore)
                         .accessibilityHidden(true)
                 }
                 ViewThatFits(in: .vertical) {

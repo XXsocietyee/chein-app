@@ -443,27 +443,27 @@ struct L01ThreadCard: View {
                 .position(burstPoints[i] ?? .zero)
         }
         .contentShape(CheinRadius.continuous(CheinRadius.xs))
-        .gesture(
-            SpatialTapGesture(count: 2)
-                .onEnded { value in
-                    let wasLiked = liked
-                    burstPoints[i] = value.location
-                    tileBursts[i, default: 0] += 1
-                    lightTicks += 1
-                    session.forceLike(card.id)
-                    if !wasLiked { likeTicks += 1 }
-                }
-                .exclusively(before: TapGesture().onEnded {
-                    session.consumeTap {
-                        viewerStart = i
-                        viewerShown = true
-                    }
-                })
-        )
+        .onTapGesture(count: 2, coordinateSpace: .local) { point in
+            let wasLiked = liked
+            burstPoints[i] = point
+            tileBursts[i, default: 0] += 1
+            lightTicks += 1
+            session.forceLike(card.id)
+            if !wasLiked { likeTicks += 1 }
+        }
+        .onTapGesture { openPhoto(i) }
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "图片 \(i + 1)", en: "Image \(i + 1)").text(lang)))
         .accessibilityAddTraits([.isImage, .isButton])
+        .accessibilityAction { openPhoto(i) }
         .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { session.forceLike(card.id) }
+    }
+
+    private func openPhoto(_ index: Int) {
+        session.consumeTap {
+            viewerStart = index
+            viewerShown = true
+        }
     }
 
     // MARK: link card / play card
