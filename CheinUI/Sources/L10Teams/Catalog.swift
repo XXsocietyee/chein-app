@@ -37,7 +37,29 @@ public enum L10Teams {
     ]
 }
 
+/// The lane receives prototype parameters, never verified team or registration IDs.
+/// A hosted page must select a real record again, even for numeric-looking demo IDs.
+enum L10Entry: Equatable {
+    case preview, routed(String), missingTeam, missingTopic, missingStory
+
+    static func resolve(_ id: String, hosted: Bool, registered: (String) -> Bool) -> Self {
+        guard hosted else { return .preview }
+        let destination: String
+        switch id {
+        case "team-create": destination = "order-list"
+        case "team-detail", "my-teams": destination = "my-teams"
+        case "team-join": destination = "team-join"
+        case "club-topic-detail": return .missingTopic
+        case "club-topic-story": return .missingStory
+        default: return .missingTeam
+        }
+        // Without a registered host path CheinRoutedPage could re-enter this same lane.
+        return registered(destination) ? .routed(destination) : .missingTeam
+    }
+}
+
 public struct L10TeamsRoot: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
     @State private var path: [L10StackEntry] = []
@@ -155,6 +177,41 @@ public struct L10TeamsRoot: View {
 
     @ViewBuilder
     private func page(_ id: String, state: String, params: [String: String]) -> some View {
+        switch L10Entry.resolve(id, hosted: sessionPage != nil, registered: { CheinSessionPage.path(for: $0) != nil }) {
+        case .routed(let destination):
+            CheinRoutedPage(id: destination)
+        case .missingTeam:
+            TeamDetailView(state: "missing-param")
+        case .missingTopic, .missingStory:
+            // Preserve the missing-link state without offering to share a sample event.
+            let story = id == "club-topic-story"
+            let title = CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")
+            L10Scaffold(title: story ? title : nil, collapsesTitle: story) {
+                if story {
+                    L10Text(copy: title, style: .largeTitle, weight: .bold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                L10Status(
+                    title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
+                    detail: story
+                        ? CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page")
+                        : CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
+                    systemImage: "exclamationmark.triangle",
+                    primary: CheinCopy(zh: "返回", en: "Back"),
+                    primaryKind: .secondary,
+                    onPrimary: { pop() }
+                )
+            }
+            .topicSwipeBack(enabled: true) { pop() }
+        case .preview:
+            previewPage(id, state: state, params: params)
+        }
+    }
+
+    @ViewBuilder
+    private func previewPage(_ id: String, state: String, params: [String: String]) -> some View {
         switch id {
         case "team-create":
             TeamCreateView(state: state)
