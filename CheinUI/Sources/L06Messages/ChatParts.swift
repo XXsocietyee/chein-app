@@ -454,7 +454,8 @@ struct L06ChatPress<Content: View>: View {
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
             .overlayPreferenceValue(L06ChatTextBounds.self) { anchors in
                 GeometryReader { proxy in
-                    let heading = anchors[.heading].map { proxy[$0] }
+                    // Allow for touch expansion near the timestamp without moving the text.
+                    let heading = anchors[.heading].map { proxy[$0].insetBy(dx: 0, dy: -6) }
                     Color.clear
                         .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
                         .gesture(

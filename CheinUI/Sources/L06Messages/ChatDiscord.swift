@@ -372,15 +372,13 @@ extension L06ChatView {
 
     func dcHeader(_ bubble: L06Bubble, index: Int, role: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Button { openProfile(bubble.author) } label: {
-                Text(dcName(bubble.author).text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(roleColor(role))
-            }
-            .buttonStyle(.plain)
-            .disabled(bubble.author == "me")
-            // The adjacent 44 pt avatar is the accessible control for this same action.
-            .accessibilityHidden(true)
+            Text(dcName(bubble.author).text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(roleColor(role))
+                .onTapGesture { openProfile(bubble.author) }
+                .allowsHitTesting(bubble.author != "me")
+                // The adjacent 44 pt avatar is the accessible control for this same action.
+                .accessibilityHidden(true)
             if let tag = roleTag(role) {
                 roleChip(tag, role: role)
             }
