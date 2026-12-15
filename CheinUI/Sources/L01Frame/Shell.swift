@@ -23,6 +23,7 @@ struct L01ShellBody: View {
     // rv-grab: 10 pt above, 5 pt high and 14 pt to the badge.
     private let accountHeaderHeight: CGFloat = 29
     @State private var accountContentHeight: CGFloat = 440
+    @State private var lift: L01ChanLift?
     @State private var backX: CGFloat = 0
     @State private var innerNavigation = false
 
@@ -67,6 +68,23 @@ struct L01ShellBody: View {
             }
         }
         .overlay { if let undo = session.undo { undoBar(undo) } }
+        .environment(\.l01Lift, $lift)
+        .accessibilityHidden(lift != nil)
+        .overlay {
+            if let lift {
+                L01ChanLiftLayer(lift: lift) {
+                    self.lift = nil
+                    session.suppressTap = false
+                }
+            }
+        }
+        .coordinateSpace(name: L01ChanSpace.name)
+        .onChange(of: session.statusOpen) { _, open in
+            if !open { session.suppressTap = false }
+        }
+        .onChange(of: session.menu?.id) { _, active in
+            if active == nil { session.suppressTap = false }
+        }
         .animation(CheinMotion.pop, value: session.dockCollapsed)
         .animation(CheinMotion.glass, value: session.menuExpanded)
         .animation(CheinMotion.sheet, value: session.outcome?.zh)

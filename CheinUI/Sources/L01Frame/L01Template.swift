@@ -112,7 +112,7 @@ struct TemplateRoot: View {
     }
 
     private func carouselCard(_ topic: L01Fixtures.Topic, index: Int) -> some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
+        L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
             Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     L01TplCover(tint: L01TplTint.of(index), picture: topic.picture)
@@ -237,7 +237,7 @@ struct TemplateRoot: View {
     }
 
     private func row(_ topic: L01Fixtures.Topic, rank: Int) -> some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
+        L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
             Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture)
@@ -551,31 +551,6 @@ struct L01TplRowPress: ButtonStyle {
         configuration.label
             .background(configuration.isPressed ? CheinColor.textPrimary.opacity(0.06) : Color.clear)
             .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
-/// Long-press lift (zz-ix): the item scales up with a spring while its glass menu is open.
-struct L01TplLift<Content: View>: View {
-    let make: () -> L01Menu
-    @ViewBuilder var content: () -> Content
-    @EnvironmentObject private var session: L01Session
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var lifted = false
-
-    var body: some View {
-        L01Hold(action: {
-            withAnimation(reduce ? nil : CheinMotion.pop) { lifted = true }
-            session.menu = make()
-        }) {
-            content()
-        }
-        .scaleEffect(lifted ? 1.035 : 1)
-        .shadow(color: CheinColor.ground.opacity(lifted ? 0.6 : 0), radius: lifted ? CheinRadius.card : 0, y: lifted ? CheinRadius.xs : 0)
-        .zIndex(lifted ? 1 : 0)
-        .onChange(of: session.menu == nil) { _, closed in
-            guard closed, lifted else { return }
-            withAnimation(reduce ? nil : CheinMotion.pop) { lifted = false }
-        }
     }
 }
 

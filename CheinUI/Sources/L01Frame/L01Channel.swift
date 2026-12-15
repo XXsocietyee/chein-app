@@ -1144,7 +1144,7 @@ fileprivate final class L01ChanStore: ObservableObject {
     @Published var statuses: [String: L01ChanStatus] = [:]
 }
 
-fileprivate enum L01ChanSpace {
+enum L01ChanSpace {
     static let name = "l01chan"
 }
 
@@ -1775,7 +1775,7 @@ fileprivate struct L01ChanEntrance<Content: View>: View {
 // MARK: - Frames for the lift / pop menus
 
 /// Reports its own frame in the page's coordinate space, read only when a menu opens.
-fileprivate struct L01ChanAnchor<Content: View>: View {
+struct L01ChanAnchor<Content: View>: View {
     @ViewBuilder var content: (_ frame: @escaping () -> CGRect) -> Content
     @StateObject private var box = L01ChanFrameBox()
 
@@ -1824,7 +1824,7 @@ fileprivate struct L01ChanRoomButton<Content: View>: View {
 
 // MARK: - Lift / pop menu layer (zz-ix.js .ctx)
 
-fileprivate struct L01ChanLiftItem: Identifiable {
+struct L01ChanLiftItem: Identifiable {
     let id = UUID()
     let title: CheinCopy
     var symbol: String? = nil
@@ -1839,7 +1839,7 @@ fileprivate struct L01ChanLiftItem: Identifiable {
     }
 }
 
-fileprivate struct L01ChanLift: Identifiable {
+struct L01ChanLift: Identifiable {
     let id = UUID()
     /// Source frame in the page's coordinate space.
     let frame: CGRect
@@ -1849,12 +1849,14 @@ fileprivate struct L01ChanLift: Identifiable {
     let items: [L01ChanLiftItem]
 }
 
-fileprivate struct L01ChanLiftLayer: View {
+struct L01ChanLiftLayer: View {
     let lift: L01ChanLift
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let menuWidth: CGFloat = 250
     private let rowHeight: CGFloat = 48
@@ -1867,11 +1869,11 @@ fileprivate struct L01ChanLiftLayer: View {
                 ? CGRect(x: size.width - CheinSpace.side - CheinHit.minimum, y: size.height * 0.3, width: CheinHit.minimum, height: CheinHit.minimum)
                 : lift.frame
             let menuHeight = CGFloat(lift.items.count) * rowHeight + (lift.title == nil ? 0 : rowHeight)
-            let previewHeight = min(source.height, size.height * 0.45)
+            let previewHeight = min(source.height, size.height * (typeSize.isAccessibilitySize ? 0.25 : 0.45))
             let liftTop: CGFloat = {
-                var top = source.minY
+                var top = max(0, source.minY)
                 if top + previewHeight + menuHeight + 20 > size.height - 30 {
-                    top = max(CheinSpace.rowHeight, size.height - 30 - menuHeight - previewHeight - CheinRadius.s)
+                    top = max(0, size.height - 30 - menuHeight - previewHeight - CheinRadius.s)
                 }
                 return top
             }()
@@ -1885,7 +1887,7 @@ fileprivate struct L01ChanLiftLayer: View {
                 backdrop(lifted: lifted)
                 if let preview = lift.preview {
                     preview
-                        .frame(width: source.width, height: previewHeight)
+                        .frame(width: source.width, height: previewHeight, alignment: .top)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         .clipShape(CheinRadius.continuous(CheinRadius.m))
                         .shadow(color: CheinColor.ground.opacity(0.55), radius: 25, y: 20)
@@ -1894,8 +1896,12 @@ fileprivate struct L01ChanLiftLayer: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                menu
-                    .frame(width: menuWidth)
+                ViewThatFits(in: .vertical) {
+                    menu.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { menu }
+                }
+                    .frame(width: min(menuWidth, size.width - 2 * CheinSpace.side))
+                    .frame(maxHeight: max(CheinHit.minimum, size.height - menuTop - CheinRadius.s), alignment: .top)
                     .scaleEffect(shown || reduce ? 1 : (lifted ? 0.6 : 0.3), anchor: lifted ? UnitPoint(x: 0.2, y: 0) : .topTrailing)
                     .opacity(shown ? 1 : 0)
                     .offset(x: menuLeft, y: menuTop)
@@ -1912,7 +1918,7 @@ fileprivate struct L01ChanLiftLayer: View {
     private func backdrop(lifted: Bool) -> some View {
         ZStack {
             if lifted {
-                Rectangle().fill(.ultraThinMaterial)
+                Rectangle().fill(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial))
                 CheinColor.ground.opacity(0.35)
             } else {
                 CheinColor.ground.opacity(0.08)
@@ -1964,12 +1970,13 @@ fileprivate struct L01ChanLiftLayer: View {
                 .animation(reduce ? nil : CheinMotion.push.delay(0.14 + Double(index) * 0.028), value: shown)
             }
         }
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+        .background(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial), in: CheinRadius.continuous(CheinRadius.card))
         .clipShape(CheinRadius.continuous(CheinRadius.card))
         .shadow(color: CheinColor.ground.opacity(0.4), radius: 20, y: 18)
     }
 
     private func dismiss(then run: (() -> Void)?) {
+        guard shown else { return }
         withAnimation(reduce ? nil : CheinMotion.glass) { shown = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + (reduce ? 0 : 0.18)) {
             close()

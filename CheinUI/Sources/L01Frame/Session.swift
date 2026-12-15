@@ -71,6 +71,7 @@ enum L01Sheet: Identifiable, Equatable {
 }
 
 struct L01MenuItem: Identifiable {
+    var symbol: String? = nil
     let id = UUID()
     let title: CheinCopy
     var destructive = false
@@ -671,32 +672,32 @@ final class L01Session: ObservableObject {
 
     func postHoldMenu() -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
-            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
-            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
-            L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) },
-            L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.open("report") }
+            L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
+            L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
+            L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
+            L01MenuItem(symbol: "xmark", title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) },
+            L01MenuItem(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.open("report") }
         ])
     }
 
     /// zz-ix.js: 预览 replays the card's own push, params included.
     func cardHoldMenu(page: String, params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
-            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
-            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
-            L01MenuItem(title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) },
-            L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
+            L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
+            L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
+            L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
+            L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) },
+            L01MenuItem(symbol: "xmark", title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
         ])
     }
 
     /// zz-ix.js: 出示核销码 replays the ticket's own push (`play-hub` with the topic id).
     func ticketHoldMenu(params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params, fromCard: true) },
-            L01MenuItem(title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
-            L01MenuItem(title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
-            L01MenuItem(title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in
+            L01MenuItem(symbol: "qrcode", title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params, fromCard: true) },
+            L01MenuItem(symbol: "gift", title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
+            L01MenuItem(symbol: "calendar", title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
+            L01MenuItem(symbol: "arrow.uturn.backward", title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in
                 self?.askConfirm(L01Ask(
                     title: CheinCopy(zh: "申请退款？", en: "Request a refund?"),
                     message: CheinCopy(zh: "退款会原路返回，通常 1–3 个工作日到账。", en: "The refund goes back the same way and usually arrives in 1–3 business days."),
@@ -892,15 +893,20 @@ struct L01FolderTabs: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var l01Lift: Binding<L01ChanLift?>? = nil
+}
+
 struct L01Hold<Content: View>: View {
     var hold: TimeInterval
     private var make: (() -> L01Menu)?
     private var action: (() -> Void)?
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var session: L01Session
-    @State private var down = false
-    @State private var cancelled = false
-    @State private var token = 0
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.l01Lift) private var lift
+    @GestureState private var down = false
     @State private var lifts = 0
 
     init(hold: TimeInterval = L01Time.pressHold, make: @escaping () -> L01Menu, @ViewBuilder content: @escaping () -> Content) {
@@ -918,47 +924,42 @@ struct L01Hold<Content: View>: View {
     }
 
     var body: some View {
-        content()
-            .scaleEffect(down ? 0.98 : 1)
-            .animation(CheinMotion.press, value: down)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let moved = abs(value.translation.width) > 8 || abs(value.translation.height) > 8
-                        if moved {
-                            if !cancelled {
-                                cancelled = true
-                                down = false
-                                token += 1
-                            }
-                            return
-                        }
-                        if cancelled || down { return }
-                        down = true
-                        token += 1
-                        let mine = token
-                        let delay = hold
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-                            guard mine == token, down else { return }
-                            down = false
-                            token += 1
-                            lifts += 1
+        L01ChanAnchor { frame in
+            content()
+                .scaleEffect(down && !reduce ? 0.97 : 1)
+                .animation(reduce ? nil : CheinMotion.press, value: down)
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: hold, maximumDistance: CheinRadius.xs)
+                        .updating($down) { value, state, _ in state = value }
+                        .onEnded { _ in
                             session.suppressTap = true
-                            if let make {
-                                session.menu = make()
-                            } else {
-                                action?()
-                            }
+                            present(at: frame())
                         }
-                    }
-                    .onEnded { _ in
-                        down = false
-                        cancelled = false
-                        token += 1
-                    }
-            )
-            .cheinHaptic(.medium, trigger: lifts)
+                )
+                .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) {
+                    present(at: frame())
+                }
+        }
+        .cheinHaptic(.medium, trigger: lifts)
+    }
+
+    private func present(at frame: CGRect) {
+        lifts += 1
+        guard let make else {
+            action?()
+            return
+        }
+        let menu = make()
+        guard let lift, !frame.isEmpty else {
+            session.menu = menu
+            return
+        }
+        lift.wrappedValue = L01ChanLift(
+            frame: frame,
+            preview: AnyView(content().frame(width: frame.width).fixedSize(horizontal: false, vertical: true)),
+            title: menu.title,
+            items: menu.items.map { L01ChanLiftItem(title: $0.title, symbol: $0.symbol, destructive: $0.destructive, run: $0.action) }
+        )
     }
 }
 
