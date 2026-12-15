@@ -177,10 +177,11 @@ struct PostDetailView: View {
                 .allowsHitTesting(false)
                 .ignoresSafeArea(edges: .bottom)
             VStack(alignment: .trailing, spacing: CheinRadius.s) {
-                let showFab = scrolled > 160 && !writing
-                L06PostFab(shown: showFab) { open("post-compose") }
-                    .accessibilityHidden(!showFab)
-                    .padding(.trailing, CheinSpace.side)
+                if scrolled > 160 && !writing {
+                    L06PostFab { open("post-compose") }
+                        .padding(.trailing, CheinSpace.side)
+                        .transition(.scale(scale: 0.4).combined(with: .offset(y: CheinSpace.sectionTop)).combined(with: .opacity).animation(CheinMotion.pop))
+                }
                 replyBar
             }
         }

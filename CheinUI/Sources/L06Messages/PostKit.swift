@@ -216,7 +216,6 @@ struct L06PostOffsetProbe: View {
 /// Floating glass ＋ (threads.js .th2-fab): springs in from scale .4 once the page scrolls.
 @MainActor
 struct L06PostFab: View {
-    let shown: Bool
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -231,11 +230,6 @@ struct L06PostFab: View {
                 .shadow(color: CheinColor.ground.opacity(0.4), radius: CheinRadius.m, y: CheinRadius.s)
         }
         .buttonStyle(L06ChannelViewsPressStyle())
-        .scaleEffect(shown ? 1 : 0.4)
-        .offset(y: shown ? 0 : CheinSpace.sectionTop)
-        .opacity(shown ? 1 : 0)
-        .animation(CheinMotion.pop, value: shown)
-        .allowsHitTesting(shown)
         .accessibilityLabel(Text(CheinCopy(zh: "发帖", en: "Post").text(lang)))
     }
 }
