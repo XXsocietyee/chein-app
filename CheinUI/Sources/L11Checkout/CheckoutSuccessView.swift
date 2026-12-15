@@ -296,24 +296,31 @@ private struct SuccessConfetti: View {
     var body: some View {
         GeometryReader { geo in
             ForEach(0..<28, id: \.self) { index in
-                let left = CGFloat(8 + (index * 31) % 84) / 100
-                let drift = (CGFloat((index * 47) % 120) / 120 - 0.5) * CheinSpace.rowHeight * 2
                 CheinRadius.continuous(CheinRadius.xs / 2)
                     .fill(tones[index % tones.count])
                     .frame(width: CheinRadius.xs, height: CheinRadius.s)
                     .rotationEffect(.degrees(burst ? 540 : 0))
                     .opacity(burst ? 0 : 1)
-                    .position(
-                        x: geo.size.width * left + (burst ? drift : 0),
-                        y: burst
-                            ? CheinSpace.rowHeight * 2 + CheinSpace.sectionTop * 11
-                            : CheinSpace.rowHeight * 2
-                    )
-                    // taFall: 1.6 s fall, each piece starts (i % 7) × 60 ms late.
-                    .animation(.easeOut(duration: 1.6).delay(Double(index % 7) * 0.06), value: burst)
+                    .position(position(for: index, width: geo.size.width))
+                    .animation(fallAnimation(for: index), value: burst)
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private func fallAnimation(for index: Int) -> Animation {
+        // taFall: 1.6 s fall, each piece starts (i % 7) × 60 ms late.
+        .easeOut(duration: 1.6).delay(Double(index % 7) * 0.06)
+    }
+
+    private func position(for index: Int, width: CGFloat) -> CGPoint {
+        let left = CGFloat(8 + (index * 31) % 84) / 100
+        let drift = (CGFloat((index * 47) % 120) / 120 - 0.5) * CheinSpace.rowHeight * 2
+        let startY = CheinSpace.rowHeight * 2
+        return CGPoint(
+            x: width * left + (burst ? drift : 0),
+            y: burst ? startY + CheinSpace.sectionTop * 11 : startY
+        )
     }
 }
 
