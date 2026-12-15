@@ -375,7 +375,7 @@ struct L17TopicDetail: View {
             let inset = outer.safeAreaInsets.top
             let viewport = max(outer.size.height + inset + outer.safeAreaInsets.bottom, CheinSpace.rowHeight * 8)
             // topic.js places the tabs 300 pt from the screen top, including the navigation bar.
-            let lead = max(0, min(viewport / 2, 300 - inset - CheinHit.minimum))
+            let lead = max(0, min(viewport / 2, CheinTopic.routeTop - inset - CheinHit.minimum))
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -532,7 +532,7 @@ struct L17TopicDetail: View {
                         .animation(reduceMotion ? nil : CheinMotion.glass, value: deck)
                 }
                 .multilineTextAlignment(.center)
-                .padding(.top, state == "offline" ? L17Metric.stack : max(108, inset + CheinHit.minimum))
+                .padding(.top, state == "offline" ? L17Metric.stack : max(CheinTopic.welcomeTop, inset + CheinHit.minimum))
                 L17TdWelcomeDeck(chapters: L17Data.chapters, index: $deck)
                     .padding(.top, CheinSpace.sectionTop * 2)
                 Spacer(minLength: 0)
@@ -844,7 +844,7 @@ struct L17TopicDetail: View {
             ) { session.go(CheinLink.to("topic-tickets")) }
             hairline.padding(.leading, CheinSpace.rowHeight)
             journeyRow(
-                "point.topleft.down.curvedto.point.bottomright.outward",
+                "point.topleft.down.to.point.bottomright.curvepath",
                 CheinColor.accent,
                 L17Copy("游玩记录 · 2 次", "Run history · 2 runs"),
                 L17Copy("最近 12月6日 19:40 · 通关 · 第 12 名", "Latest Dec 6, 19:40 · cleared · 12th"),
