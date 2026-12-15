@@ -3,6 +3,7 @@ import CheinDesign
 import SwiftUI
 
 struct PlayMerchantPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
     @State private var scrolled = false
@@ -58,6 +59,25 @@ struct PlayMerchantPage: View {
         }
     }
 
+    private var largeText: Bool { typeSize.isAccessibilitySize }
+
+    private var actionLayout: AnyLayout {
+        largeText
+            ? AnyLayout(VStackLayout(spacing: PlayMeasure.visitActionGap))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: PlayMeasure.visitActionGap))
+    }
+
+    private func detailLayout<Content: View>(
+        alignment: VerticalAlignment = .top,
+        spacing: CGFloat? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        let layout = largeText
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing ?? CheinSpace.cardGap))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        return layout { content() }
+    }
+
     private var content: some View {
         VStack(spacing: 0) {
             ScrollView {
@@ -84,7 +104,10 @@ struct PlayMerchantPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, -CheinSpace.sectionTop)
                     .animation(CheinMotion.pop, value: session.state)
-                    HStack(alignment: .top, spacing: CheinSpace.sectionTop) {
+                    if largeText {
+                        bar
+                    }
+                    detailLayout(spacing: CheinSpace.sectionTop) {
                         fact("营业", "10:00–21:00", en: "10:00–21:00")
                         fact("现场", session.shop.crowd, en: L20Copy.s(session.shop.crowd).en)
                     }
@@ -114,17 +137,17 @@ struct PlayMerchantPage: View {
                 let next = y < -(352 - CheinSpace.rowHeight - CheinSpace.side)
                 if next != scrolled { scrolled = next }
             }
-            bar
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
-                .background(
-                    LinearGradient(
-                        stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.35)],
-                        startPoint: .top, endPoint: .bottom
+            if !largeText {
+                bar
+                    .background(
+                        LinearGradient(
+                            stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.35)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .padding(.top, -CheinSpace.side)
+                        .ignoresSafeArea(edges: .bottom)
                     )
-                    .padding(.top, -CheinSpace.side)
-                    .ignoresSafeArea(edges: .bottom)
-                )
+            }
         }
     }
 
@@ -158,7 +181,7 @@ struct PlayMerchantPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             Txt("现场参考", style: .footnote, weight: .semibold, role: .secondary)
                 .padding(.horizontal, CheinSpace.side)
-            HStack(alignment: .top) {
+            detailLayout() {
                 stat(session.shop.waiting, "已到店待核销")
                 stat("18", "每小时接待")
                 stat(session.shop.minutes, "预计等待（分）")
@@ -202,13 +225,13 @@ struct PlayMerchantPage: View {
             Txt("商家信息", style: .footnote, weight: .semibold, role: .secondary)
                 .padding(.horizontal, CheinSpace.side)
             PlayCard {
-                HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+                detailLayout(alignment: .center, spacing: CheinSpace.cardGap) {
                     Image(systemName: "mappin").foregroundStyle(CheinColor.textPrimary)
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                         Txt("上海市徐汇区永嘉路 291 弄")
                         Txt("今日 10:00–21:00", role: .secondary)
                     }
-                    Spacer(minLength: 0)
+                    if !largeText { Spacer(minLength: 0) }
                     compact("导航", width: CheinSpace.rowHeight + CheinSpace.side) {
                         session.report("已在地图打开步行导航")
                     }
@@ -314,19 +337,32 @@ struct PlayMerchantPage: View {
     }
 
     private var bar: some View {
-        HStack(alignment: .top, spacing: PlayMeasure.visitActionGap) {
-            Tap(action: { session.report("上海市徐汇区永嘉路 291 弄 · 已复制") }, haptic: .light) {
-                Image(systemName: "mappin")
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinSpace.cta)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+        actionLayout {
+            if largeText {
+                HStack(spacing: PlayMeasure.visitActionGap) { tools }
+                main
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                tools
+                main
             }
-            .accessibilityLabel(Text(L20Copy.s("复制地址").text(lang)))
-            if session.state != "done" && session.state != "supply-exited" {
-                compact("更多", width: CheinSpace.rowHeight + CheinSpace.side) { session.sheet = .merchantMore }
-            }
-            main
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+
+    @ViewBuilder private var tools: some View {
+        Tap(action: { session.report("上海市徐汇区永嘉路 291 弄 · 已复制") }, haptic: .light) {
+            Image(systemName: "mappin")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .accessibilityLabel(Text(L20Copy.s("复制地址").text(lang)))
+        if session.state != "done" && session.state != "supply-exited" {
+            compact("更多", width: CheinSpace.rowHeight + CheinSpace.side) { session.sheet = .merchantMore }
         }
     }
 
@@ -355,7 +391,7 @@ struct PlayMerchantPage: View {
         case "normal":
             PButton("我已到店") { session.dialog = .merchantArrive }
         case "done":
-            HStack(alignment: .top, spacing: PlayMeasure.visitActionGap) {
+            actionLayout {
                 Tap(action: { session.sheet = .merchantRate }, haptic: .medium) {
                     HStack(spacing: CheinSpace.cardGap / 2) {
                         Image(systemName: "star")
