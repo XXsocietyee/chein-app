@@ -88,6 +88,7 @@ struct L13Page: View {
 }
 
 struct L13Chrome: ViewModifier {
+    @Environment(\.cheinLocalBack) private var localBack
     var title: CheinCopy
     var showsHeading = true
     var clear = false
@@ -105,7 +106,13 @@ struct L13Chrome: ViewModifier {
             .navigationBarTitleDisplayMode(showsHeading ? .large : .inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    CheinBackButton { session.back() }
+                    CheinBackButton {
+                        if session.path.isEmpty, let localBack {
+                            localBack()
+                        } else {
+                            session.back()
+                        }
+                    }
                         .background {
                             Circle()
                                 .fill(.ultraThinMaterial)

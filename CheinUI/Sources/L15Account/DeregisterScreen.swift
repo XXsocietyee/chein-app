@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -17,6 +18,7 @@ struct DeregisterScreen: View {
     @State private var retrying = false
     @State private var refreshing = false
     @State private var rechecking = false
+    @State private var showingTickets = false
     @State private var cancelling = false
     @State private var meter: CGFloat = 0
 
@@ -97,6 +99,11 @@ struct DeregisterScreen: View {
             }
         }
         .modifier(LaneChrome())
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showingTickets) { ticketWallet }
+        #else
+        .sheet(isPresented: $showingTickets) { ticketWallet }
+        #endif
         .onDisappear {
             if phase == "submitting" { phase = formPhase }
             sending = false
@@ -362,6 +369,19 @@ struct DeregisterScreen: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    // The ticket wallet owns a NavigationStack, so present it outside the account stack.
+    private var ticketWallet: some View {
+        CheinRoutedPage(id: CheinLink.to("ticket-wallet"))
+            .environment(\.cheinLocalBack, { @MainActor @Sendable in showingTickets = false })
+    }
+
+    private func openTickets() {
+        let id = CheinLink.to("ticket-wallet")
+        guard CheinRoute.canOpen(id) else { hub.go(id); return }
+        hub.pulse(.selection)
+        showingTickets = true
+    }
+
     private var blocked: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
             Text(hub.text(C("暂时无法注销", "Can't delete account right now")))
@@ -373,7 +393,7 @@ struct DeregisterScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
                 blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
-                blockedRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: { hub.go(CheinLink.to("ticket-wallet")) })
+                blockedRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: openTickets)
                 blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
             }
             .padding(.horizontal, CheinSpace.side * 2)
