@@ -14,7 +14,6 @@ enum L20EN {
     static let extra: [String: String] = [
         "下一种": "Next",
         "找到一个": "Found one",
-        "留下": "Leave this note",
         "已打开登录": "Login is open",
         "已打开这一局": "This round is open",
         "已打开故事": "The story is open",

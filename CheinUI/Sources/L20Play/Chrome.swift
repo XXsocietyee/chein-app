@@ -550,17 +550,17 @@ struct Banner: View {
     var system: String = "exclamationmark.triangle"
 
     @ViewBuilder var body: some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+        HStack(spacing: CheinRadius.xs) {
             Image(systemName: system)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead))
                 .foregroundStyle(role.color)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            Txt(zh, en: en, style: .subhead, role: role)
-            Spacer(minLength: 0)
+                .accessibilityHidden(true)
+            Txt(zh, en: en, style: .footnote, role: role)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.bannerInset)
+        .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+        .background(role.color.opacity(CheinColor.bannerOpacity), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .combine)
     }
 }
@@ -896,7 +896,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                 .background(CheinColor.ground)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .background { CheinAmbientGround() }
     }
 }
 

@@ -60,6 +60,7 @@ extension EnvironmentValues {
 }
 
 public enum CheinColor {
+    public static let bannerOpacity = 0.14
     public static let ground = Color(red: 10 / 255, green: 10 / 255, blue: 11 / 255)
     public static let settingsGround = Color.black
     public static let surface = Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255)
@@ -126,6 +127,7 @@ extension Font {
 }
 
 public enum CheinSpace {
+    public static let bannerInset: CGFloat = 14
     // proto.css .dock-plus and .fan button
     public static let postLauncher: CGFloat = 60
     public static let postLauncherSide: CGFloat = 20

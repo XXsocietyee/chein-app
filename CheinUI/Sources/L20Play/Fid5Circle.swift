@@ -33,12 +33,12 @@ struct PlayCirclePage: View {
                 .transition(.opacity)
                 .accessibilityElement(children: .combine)
             case "normal":
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
                     Banner(zh: "旧版商圈探索已合并到「自由探索」，正在跳转…", role: .warning, system: "info.circle")
+                        .padding(.horizontal, CheinSpace.side)
                     PButton("打开自由探索") { session.open(CheinLink.to("play-session"), state: "free") }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.cardGap)
                 .transition(.opacity)
             default:
                 EmptyView()

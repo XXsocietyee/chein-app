@@ -66,3 +66,11 @@ enum L20PlayContract {
     let limit = String(repeating: "🐈‍⬛", count: 60)
     #expect(L20Note.text(limit + "!", fallback: "Been here") == limit)
 }
+
+@Test func personalNotesPreserveTypedTextInBothLanguages() {
+    let personal = FidANote(verbatim: "留下")
+    #expect(personal.copy.zh == "留下")
+    #expect(personal.copy.en == "留下")
+    #expect(L20Copy.s("留下").en == "Stay")
+    #expect(L20Copy.s("猫在三号门口晒太阳。").en == "The cat is sunbathing at Gate 3.")
+}

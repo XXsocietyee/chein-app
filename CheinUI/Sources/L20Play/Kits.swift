@@ -897,9 +897,12 @@ private struct FidABingoPress: ButtonStyle {
     }
 }
 
-private struct FidANote: Identifiable {
+struct FidANote: Identifiable {
     let id = UUID()
-    let text: String
+    let copy: CheinCopy
+
+    init(sample: String) { copy = L20Copy.s(sample) }
+    init(verbatim text: String) { copy = L20Copy.both(text, text) }
 }
 
 enum L20Note {
@@ -916,7 +919,7 @@ struct NoteKit: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
-    @State private var notes = [FidANote(text: "猫在三号门口晒太阳。"), FidANote(text: "慎成里的阿婆人很好。")]
+    @State private var notes = [FidANote(sample: "猫在三号门口晒太阳。"), FidANote(sample: "慎成里的阿婆人很好。")]
     @State private var draft = ""
     @State private var chip = L20Note.choices[0]
     @ScaledMetric(relativeTo: .subheadline) private var inputHeight: CGFloat = 96
@@ -936,7 +939,7 @@ struct NoteKit: View {
             ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
                 let fresh = posted && index == 0
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Txt(note.text, style: .footnote)
+                    Txt(copy: note.copy, style: .footnote)
                     if fresh {
                         Txt(" · 刚刚", en: " · Just now", style: .footnote, role: .secondary)
                     }
@@ -960,11 +963,12 @@ struct NoteKit: View {
                 focused = false
                 let line = L20Note.text(draft, fallback: L20Copy.s(chip).text(lang))
                 withAnimation(CheinMotion.push) {
-                    notes.insert(FidANote(text: line), at: 0)
+                    notes.insert(FidANote(verbatim: line), at: 0)
                     draft = ""
                     posted = true
                 }
             }
+            .accessibilityHint(Text(lang == .en ? "Leave this note" : "留下这条留言"))
             .padding(.top, CheinSpace.cardGap)
             .padding(.bottom, posted ? CheinSpace.cardGap / 2 : 0)
             if posted {
