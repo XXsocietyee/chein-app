@@ -8,6 +8,7 @@ struct PostDetailView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     let context: [String: String]
     @State private var phase = "normal"
@@ -49,26 +50,21 @@ struct PostDetailView: View {
     }
 
     var body: some View {
-        L06Page(title: showsThreads ? CheinCopy(zh: "帖文", en: "Post") : CheinCopy(zh: "", en: ""), large: false, trailing: {
+        Group {
             if showsThreads {
-                HStack(spacing: CheinRadius.xs) {
-                    L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {
-                        session.toast("已开启这条帖文的通知", "Notifications on for this post")
-                    }
-                    L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }
+                VStack(spacing: 0) {
+                    threadHeader
+                    threads.transition(.opacity)
                 }
+                .cheinGround(.content)
             } else {
-                EmptyView()
-            }
-        }) {
-            if showsStatus {
-                statusView
-                    .transition(.opacity)
-            } else if phase == "signed-out" {
-                legacyThread
-            } else {
-                threads
-                    .transition(.opacity)
+                L06Page(title: CheinCopy(zh: "", en: ""), large: false) {
+                    if showsStatus {
+                        statusView.transition(.opacity)
+                    } else {
+                        legacyThread
+                    }
+                }
             }
         }
         .animation(CheinMotion.push, value: phase)
@@ -131,13 +127,33 @@ struct PostDetailView: View {
 
     // MARK: - Threads detail (threads.js det override)
 
+    // threads.js .th2-views stays with the centered title when the post scrolls.
+    private var threadHeader: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                L06Label(CheinCopy(zh: "帖文", en: "Post"), weight: .bold)
+                L06Label(CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views"), style: .caption, color: CheinColor.textSecondary, alignment: .center)
+            }
+            .padding(.horizontal, CheinSpace.side + CheinHit.minimum * 2 + CheinRadius.xs)
+            HStack(spacing: CheinRadius.xs) {
+                if session.canGoBack {
+                    CheinBackButton { session.back() }
+                }
+                Spacer()
+                L06IconButton(systemName: "bell", label: CheinCopy(zh: "通知", en: "Notifications"), glass: true) {
+                    session.toast("已开启这条帖文的通知", "Notifications on for this post")
+                }
+                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }
+            }
+            .padding(.trailing, CheinSpace.side)
+        }
+    }
+
     private var threads: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L06PostOffsetProbe(space: Self.space)
-                    L06Label(CheinCopy(zh: "\(viewCount) 次浏览", en: "\(viewCount) views"), style: .caption, color: CheinColor.textTertiary)
-                        .frame(maxWidth: .infinity)
                     mainPost
                     topicRow
                     sortRow
@@ -163,11 +179,18 @@ struct PostDetailView: View {
 
     private var mainPost: some View {
         let item = post
+        let expanded = typeSize.isAccessibilitySize
+        let metadata = expanded ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                                : AnyLayout(HStackLayout(spacing: CheinRadius.xs / 2))
         return VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
+            HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
                 ZStack(alignment: .bottomTrailing) {
-                    Button { openProfile(item) } label: { L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : L06PostPhoto.face(post: item.id)) }
-                        .buttonStyle(L06ChannelViewsPressStyle())
+                    Button { openProfile(item) } label: {
+                        L06PostFace(id: item.authorID, path: item.mine ? "avatar.jpg" : L06PostPhoto.face(post: item.id))
+                            .scaleEffect((CheinHit.minimum - CheinRadius.xs) / CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L06ChannelViewsPressStyle())
                     if !item.mine {
                         Button { toggleFollow() } label: {
                             Image(systemName: following ? "checkmark" : "plus")
@@ -186,38 +209,53 @@ struct PostDetailView: View {
                     }
                 }
                 Button { openProfile(item) } label: {
-                    HStack(spacing: CheinRadius.xs / 2) {
-                        L06Label(item.name, weight: .semibold)
-                        if item.verified {
-                            Image(systemName: "checkmark.seal.fill").font(.chein(.footnote)).foregroundStyle(CheinColor.accent)
+                    metadata {
+                        HStack(spacing: CheinRadius.xs / 2) {
+                            L06Label(item.name, style: .subhead, weight: .semibold, lines: expanded ? nil : 1)
+                            if item.verified {
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.chein(.footnote))
+                                    .foregroundStyle(CheinColor.accent)
+                                    .accessibilityLabel(Text(CheinCopy(zh: "已认证", en: "Verified").text(lang)))
+                            }
                         }
+                        .layoutPriority(1)
                         if !item.topic.zh.isEmpty {
-                            Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
-                            L06Label(item.topic, weight: .semibold)
+                            if !expanded {
+                                Image(systemName: "chevron.right").font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+                            }
+                            L06Label(item.topic, style: .subhead, weight: .semibold, lines: expanded ? nil : 1)
                         }
                         L06Label(item.when, style: .footnote, color: CheinColor.textTertiary)
-                            .padding(.leading, CheinRadius.xs / 2)
+                            .padding(.leading, expanded ? 0 : CheinRadius.xs / 2)
+                            .layoutPriority(1)
                     }
+                    .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L06ChannelViewsPressStyle())
-                Spacer(minLength: CheinRadius.xs)
+                Spacer(minLength: 0)
                 L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { postMore() }
             }
+            .padding(.leading, -CheinRadius.xs / 2)
+            .padding(.trailing, -CheinRadius.s)
             Text(L06PostRich.text(item.text.text(lang)))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(CheinRadius.xs / 2)
+                .padding(.top, CheinRadius.xs)
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             if item.images > 0 {
                 mediaRow(paths: pictures(item), likes: true)
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinRadius.s)
                 L06Label(item.topic.zh.isEmpty ? CheinCopy(zh: "城市漫游", en: "City Roam") : item.topic, style: .caption, color: CheinColor.textTertiary)
-                    .padding(.top, CheinRadius.xs / 2)
+                    .padding(.top, CheinRadius.s)
             }
             actionRow
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
+        .padding(.top, CheinRadius.xs / 2)
         .l06Hold { holdMenu(item) }
     }
 
