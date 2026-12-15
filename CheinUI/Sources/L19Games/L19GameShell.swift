@@ -79,6 +79,8 @@ struct L19GameShell: View {
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID) {
                 L19WebBox(url: url, launch: launch) { haptic in model.pulse(haptic) }
+                    // Both maps draw their first counter under the native back button.
+                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
             } else {
                 missing
