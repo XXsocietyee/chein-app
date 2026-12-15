@@ -26,6 +26,7 @@ struct L01ShellBody: View {
     @State private var lift: L01ChanLift?
     @State private var backX: CGFloat = 0
     @State private var innerNavigation = false
+    @State private var postActions = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -54,8 +55,16 @@ struct L01ShellBody: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !session.hidesDock { dock }
-            else if session.plusVisible && session.stack.isEmpty { plusButton }
+            else if session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
         }
+        .accessibilityHidden(postActions)
+        .overlay {
+            if session.plusVisible && session.stack.isEmpty && session.rootID == "post-feed" {
+                L01PostLauncher(expanded: $postActions)
+                    .onDisappear { postActions = false }
+            }
+        }
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: session.rootID == "post-feed" && session.plusVisible)
         .overlay { sheetLayer }
         .overlay {
             if let ask = session.ask {
@@ -518,11 +527,7 @@ struct L01ShellBody: View {
         HStack {
             Spacer()
             Button {
-                if session.rootID == "template" {
-                    session.menu = session.publishMenu()
-                } else {
-                    session.open("post-compose")
-                }
+                session.menu = session.publishMenu()
             } label: {
                 Image(systemName: "plus")
                     .font(.chein(.title3, weight: .bold))
@@ -531,9 +536,7 @@ struct L01ShellBody: View {
                     .background(CheinColor.primaryFill, in: Circle())
             }
             .buttonStyle(L01PressStyle())
-            .accessibilityLabel(Text(session.rootID == "template"
-                ? CheinCopy(zh: "发布模板", en: "Publish").text(lang)
-                : CheinCopy(zh: "发帖", en: "Post").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "发布模板", en: "Publish").text(lang)))
             .padding(CheinSpace.side)
         }
     }
@@ -1228,5 +1231,121 @@ struct InviteSheet: View {
                 .buttonStyle(L01PressStyle())
             }
         }
+    }
+}
+
+// proto.js uses the dock button in place of the earlier in-feed FAB.
+private struct L01PostLauncher: View {
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.dynamicTypeSize) private var size
+    @Binding var expanded: Bool
+    @GestureState private var down = false
+    @State private var activations = 0
+    @AccessibilityFocusState private var focused: Int?
+
+    private var diameter: CGFloat { CheinSpace.postLauncher }
+    private var step: CGFloat { size.isAccessibilitySize ? CheinSpace.postShortcutAX : CheinSpace.postShortcut }
+    private var label: String { CheinCopy(zh: "发帖", en: "Post").text(lang) }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Color.clear.allowsHitTesting(false)
+            if expanded {
+                Rectangle()
+                    .fill(opaque ? AnyShapeStyle(CheinColor.ground) : AnyShapeStyle(.ultraThinMaterial))
+                    .overlay(CheinColor.ground.opacity(0.35))
+                    .onTapGesture { toggle(false) }
+                    .accessibilityHidden(true)
+            }
+            ZStack(alignment: .trailing) {
+                if expanded {
+                    let actions = session.fabMenu().items
+                    ForEach(actions.indices, id: \.self) { index in
+                        shortcut(actions[index], index: index)
+                    }
+                    Button { toggle(false) } label: {
+                        Image(systemName: "xmark")
+                            .font(.chein(.body, weight: .semibold))
+                            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                            .background(CheinColor.textPrimary.opacity(0.2), in: Circle())
+                    }
+                    .buttonStyle(L01PressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    .padding(.trailing, (diameter - CheinSpace.cta) / 2)
+                } else {
+                    trigger
+                }
+            }
+            .frame(height: diameter)
+            .padding(.trailing, CheinSpace.postLauncherSide)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .foregroundStyle(CheinColor.textPrimary)
+        .ignoresSafeArea(edges: .bottom)
+        .accessibilityAction(.escape) { toggle(false) }
+        .onChange(of: expanded) { _, open in focused = open ? 0 : -1 }
+        .cheinHaptic(.medium, trigger: activations)
+    }
+
+    private var trigger: some View {
+        Image(systemName: "plus")
+            .font(.chein(.title3, weight: .bold))
+            .frame(width: diameter, height: diameter)
+            .background(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial), in: CheinRadius.continuous(CheinRadius.l))
+            .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textPrimary.opacity(0.2), lineWidth: 0.5))
+            .contentShape(Rectangle())
+            .scaleEffect(down && !reduce ? 0.96 : 1)
+            .animation(CheinMotion.press, value: down)
+            .gesture(
+                LongPressGesture(minimumDuration: L01Time.fanHold, maximumDistance: CheinRadius.xs)
+                    .updating($down) { value, state, _ in state = value }
+                    .onEnded { _ in toggle(true) }
+                    .exclusively(before: TapGesture().onEnded { session.open("post-compose") })
+            )
+            .accessibilityElement()
+            .accessibilityLabel(Text(label))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { session.open("post-compose") }
+            .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { toggle(true) }
+            .accessibilityFocused($focused, equals: -1)
+    }
+
+    private func shortcut(_ item: L01MenuItem, index: Int) -> some View {
+        let distance = step * CGFloat(index + 1)
+        return Button {
+            expanded = false
+            item.action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                Text(item.title.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: item.symbol ?? "pencil")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle())
+        .accessibilityFocused($focused, equals: index)
+        .padding(.trailing, (diameter - CheinSpace.cta) / 2)
+        .padding(.leading, CheinSpace.side)
+        .offset(y: -distance)
+        .transition(reduce ? .opacity : .offset(y: distance)
+            .combined(with: .scale(scale: 0.4, anchor: .trailing))
+            .combined(with: .opacity)
+            .animation(CheinMotion.postShortcut(index)))
+    }
+
+    private func toggle(_ open: Bool) {
+        if open { activations += 1 }
+        withAnimation(reduce ? nil : CheinMotion.glass) { expanded = open }
     }
 }

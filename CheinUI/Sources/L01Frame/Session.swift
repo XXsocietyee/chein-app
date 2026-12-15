@@ -104,7 +104,15 @@ struct L01Undo: Identifiable {
 }
 
 final class L01Session: ObservableObject {
-    @Published var rootID = "home"
+    @Published var rootID = "home" {
+        didSet {
+            if oldValue != rootID {
+                feedOffset = 0
+                plusVisible = false
+            }
+        }
+    }
+    private var feedOffset: CGFloat = 0
     @Published var posts = CheinPostSession()
     @Published var stack: [String] = [] {
         didSet { CheinRoute.exit = stack.isEmpty ? nil : { [weak self] in self?.back() } }
@@ -439,7 +447,17 @@ final class L01Session: ObservableObject {
         guard stack.isEmpty else { return }
         let scrolled = y < -CheinSpace.hit
         contentScrolled = scrolled
-        if rootID == "post-feed" || rootID == "template" {
+        if rootID == "post-feed" {
+            // proto.js restores the dock when scrolling back, even far from the top.
+            let distance = -y
+            let delta = distance - feedOffset
+            feedOffset = distance
+            if delta > CheinSpace.postScrollDelta && distance > CheinSpace.postLauncher {
+                if !plusVisible { plusVisible = true }
+            } else if delta < -CheinSpace.postScrollDelta || distance < CheinSpace.postLauncherSide {
+                if plusVisible { plusVisible = false }
+            }
+        } else if rootID == "template" {
             plusVisible = scrolled
             dockCollapsed = false
         } else {
@@ -667,9 +685,9 @@ final class L01Session: ObservableObject {
 
     func fabMenu() -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "写帖文", en: "Write a post")) { [weak self] in self?.open("post-compose") },
-            L01MenuItem(title: CheinCopy(zh: "发照片", en: "Post photos")) { [weak self] in self?.open("post-compose") },
-            L01MenuItem(title: CheinCopy(zh: "发起投票", en: "Start a poll")) { [weak self] in self?.open("post-compose") }
+            L01MenuItem(symbol: "pencil", title: CheinCopy(zh: "写帖文", en: "Write a post")) { [weak self] in self?.open("post-compose") },
+            L01MenuItem(symbol: "camera", title: CheinCopy(zh: "发照片", en: "Post photos")) { [weak self] in self?.open("post-compose", params: ["photo": "1"]) },
+            L01MenuItem(symbol: "sparkles", title: CheinCopy(zh: "发起投票", en: "Start a poll")) { [weak self] in self?.open("post-compose", params: ["poll": "1"]) }
         ])
     }
 

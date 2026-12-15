@@ -123,6 +123,12 @@ extension Font {
 }
 
 public enum CheinSpace {
+    // proto.css .dock-plus and .fan button
+    public static let postLauncher: CGFloat = 60
+    public static let postLauncherSide: CGFloat = 20
+    public static let postShortcut: CGFloat = 66
+    public static let postShortcutAX: CGFloat = 94
+    public static let postScrollDelta: CGFloat = 6
     public static let side: CGFloat = 16
     public static let cardGap: CGFloat = 16
     public static let sectionTop: CGFloat = 30
@@ -202,6 +208,10 @@ public enum CheinRadius {
 }
 
 public enum CheinMotion {
+    public static func postShortcut(_ index: Int) -> Animation {
+        .timingCurve(0.3, 1.3, 0.5, 1, duration: 0.42).delay(Double(index) * 0.04)
+    }
+
     public static let press = Animation.easeOut(duration: 0.08)
     public static let glass = Animation.spring(response: 0.24, dampingFraction: 1)
     public static let sheet = Animation.spring(response: 0.33, dampingFraction: 1)

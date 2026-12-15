@@ -50,9 +50,14 @@ struct L01ClubsPullScroll<Content: View>: View {
         }
         .coordinateSpace(name: "l01clubspull")
         .onPreferenceChange(L01ClubsPullKey.self) { y in
-            session.updateScroll(y)
+            if #available(iOS 18, macOS 15, *) {
+                if session.rootID != "post-feed" { session.updateScroll(y) }
+            } else {
+                session.updateScroll(y)
+            }
             track(y)
         }
+        .modifier(L01FeedOffset(session: session))
         .overlay(alignment: .top) { indicator }
         .cheinHaptic(.light, trigger: armTicks)
         .cheinHaptic(.success, trigger: doneTicks)
@@ -308,5 +313,21 @@ struct L01ClubsHairline: View {
             .fill(CheinColor.secondaryFill.opacity(0.45))
             .frame(height: 1 / max(displayScale, 1))
             .accessibilityHidden(true)
+    }
+}
+
+private struct L01FeedOffset: ViewModifier {
+    let session: L01Session
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 18, macOS 15, *), session.rootID == "post-feed" {
+            content.onScrollGeometryChange(for: CGFloat.self) { geo in
+                -(geo.contentOffset.y + geo.contentInsets.top)
+            } action: { _, offset in
+                session.updateScroll(offset)
+            }
+        } else {
+            content
+        }
     }
 }
