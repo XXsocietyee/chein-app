@@ -108,3 +108,18 @@ import CheinRoute
     old.remove(id: post.id)
     #expect(old.post(id: post.id) == nil)
 }
+
+@Test func sessionPagesNeverForwardFixtureIdentifiersOrMoneyActions() {
+    for id in ["order-list", "order-detail", "refund"] {
+        #expect(CheinSessionPage.path(for: id) == "subpackageMember/order/order")
+    }
+    #expect(CheinSessionPage.path(for: "im-list") == "subpackageB/pages/im/list/index")
+    #expect(CheinSessionPage.path(for: "ticket-detail") == "subpackageMember/signup/index")
+    #expect(CheinSessionPage.path(for: "coupon-detail") == "subpackageMember/coupon-wallet/index")
+    #expect(CheinSessionPage.path(for: "publish-topic") == "pages/publish/topicadd/topicadd")
+    #expect(CheinSessionPage.path(for: "post-compose") == "post-compose")
+    #expect(CheinSessionPage.path(for: "post-detail") == "pages/square/list/index")
+    for id in ["withdraw-apply", "checkout", "checkout-success", "im-chat", "order-detail?id=1", "pages/deregister/index"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}

@@ -89,7 +89,9 @@ struct L01Screen: View {
         case "post-feed": PostFeedPage(state: state)
         case "template": TemplateRoot(state: state)
         case "me": MeRoot(state: state)
-        case "channel": ChannelRoot(state: state)
+        case "channel":
+            if case .host = loginHost { L01LinkedPage(id: "im-list") }
+            else { ChannelRoot(state: state) }
         case "login":
             switch loginHost {
             case .host(let host): host()

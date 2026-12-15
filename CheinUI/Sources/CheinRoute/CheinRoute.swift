@@ -37,6 +37,53 @@ public enum CheinRoute {
     }
 }
 
+/// Only fixed player destinations cross into the session host. Demo IDs and query
+/// strings must never select a real order, conversation, participant or project.
+public enum CheinSessionPage {
+    public static let orders = "subpackageMember/order/order"
+
+    public static func path(for id: String) -> String? {
+        switch id {
+        case "post-compose": "post-compose"
+        case "post-detail": "pages/square/list/index"
+        case "im-list": "subpackageB/pages/im/list/index"
+        case "order-list", "order-detail", "refund": orders
+        case "ticket-wallet", "ticket-detail": "subpackageMember/signup/index"
+        case "coupon-wallet", "coupon-detail": "subpackageMember/coupon-wallet/index"
+        case "invoice-list", "invoice-detail", "invoice-apply": "subpackageMember/invoice/index"
+        case "invoice-titles", "invoice-title-edit": "subpackageMember/invoice-titles/index"
+        case "points-history": "subpackageMember/points-history/index"
+        case "withdraw-history": "subpackageMember/tixianjilu/tixianjilu"
+        case "address-list", "address-edit": "pages/address/address"
+        case "settings": "pages/shezhi/shezhi"
+        case "profile-edit", "crop": "pages/gerenziliao/gerenziliao"
+        case "marketing": "pages/shezhi/marketing/index"
+        case "about": "pages/shezhi/about/index"
+        case "privacy": "pages/privacy/index"
+        case "legal": "pages/agreement/index"
+        case "deregister": "pages/deregister/index"
+        case "publish-activity": "pages/publish/activity/index"
+        case "publish-topic": "pages/publish/topicadd/topicadd"
+        case "publish-template": "pages/publish/template-intro/index"
+        case "my-projects", "project-edit", "template-editor", "topic-pricing", "publish-map",
+             "topic-pricing-partner", "topic-merchant-info", "topic-merchant-apply":
+            "subpackageA/pages/myproject/index"
+        default: nil
+        }
+    }
+}
+
+private enum SessionPageKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (String) -> AnyView)? = nil
+}
+
+public extension EnvironmentValues {
+    var cheinSessionPage: (@MainActor (String) -> AnyView)? {
+        get { self[SessionPageKey.self] }
+        set { self[SessionPageKey.self] = newValue }
+    }
+}
+
 /// Drop-in for a lane's "unknown page" branch: renders the owning lane's screen, or `fallback`
 /// when no lane owns `id` (previews and unit tests run without the app resolver).
 public struct CheinRoutedPage<Fallback: View>: View {
@@ -44,6 +91,7 @@ public struct CheinRoutedPage<Fallback: View>: View {
     private let state: String
     private let params: [String: String]
     private let fallback: Fallback
+    @Environment(\.cheinSessionPage) private var sessionPage
 
     public init(id: String, state: String = "normal", params: [String: String] = [:], @ViewBuilder fallback: () -> Fallback) {
         self.id = id
@@ -53,7 +101,9 @@ public struct CheinRoutedPage<Fallback: View>: View {
     }
 
     public var body: some View {
-        if let routed = CheinRoute.view(id, state: state, params: params) {
+        if let sessionPage, let path = CheinSessionPage.path(for: id) {
+            sessionPage(path)
+        } else if let routed = CheinRoute.view(id, state: state, params: params) {
             routed
         } else {
             fallback

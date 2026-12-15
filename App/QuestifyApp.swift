@@ -25,11 +25,16 @@ struct QuestifyApp: App {
     var body: some Scene {
         WindowGroup {
             if CheinNativeUI.enabled {
-                CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), login: {
-                    AnyView(NativeLoginHost(session: sessionContainer.session))
-                })
+                Group {
+                    if let session = sessionContainer.session {
+                        NativeSessionRoot(session: session, language: storedLanguage)
+                    } else {
+                        CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
+                                     destination: { _ in AnyView(NativeLoginHost(session: nil)) },
+                                     login: { AnyView(NativeLoginHost(session: nil)) })
+                    }
+                }
                 .modifier(AppLanguageEnvironment(stored: storedLanguage))
-                .task { await sessionContainer.session?.bootstrap() }
             } else {
             Group {
                 #if DEBUG
@@ -1285,6 +1290,46 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
     return lightPrefixes.contains(where: { id.hasPrefix($0) || id.contains("-" + $0) }) ? nil : .dark
 }
 #endif
+
+@MainActor private struct NativeSessionRoot: View {
+    @ObservedObject var session: AppSession
+    let language: String
+
+    var body: some View {
+        CheinAppRoot(lang: CheinNativeUI.lang(language),
+                     account: session.account.map { CheinCurrentAccount(id: $0.id, nickname: $0.nickname) },
+                     destination: { path in
+                         AnyView(NativeSessionDestination(session: session, path: path).id(session.sessionRevision))
+                     },
+                     login: { AnyView(NativeLoginHost(session: session)) })
+            .task { await session.bootstrap() }
+    }
+}
+
+@MainActor private struct NativeSessionDestination: View {
+    @ObservedObject var session: AppSession
+    let path: String
+    @State private var showsLogin = false
+
+    var body: some View {
+        NavigationStack {
+            if path == "post-compose", let workspace = session.squareWorkspace() {
+                SquareWorkspaceView(coordinator: workspace).id(workspace.session)
+            } else {
+                MPReviewedPageScreen(page: path == "post-compose" ? "pages/square/list/index" : path, query: [:])
+            }
+        }
+        .environmentObject(session)
+        .environment(\.rootSignIn, RootSignIn { resume in
+            guard session.account == nil else { resume?(); return }
+            // A new session reloads this destination. Never replay an action from the old session.
+            showsLogin = true
+        })
+        .cySheet(isPresented: $showsLogin) {
+            LoginView(intent: .player).environmentObject(session)
+        }
+    }
+}
 
 /// The native player UI built from the approved prototype (`CheinUI`). Off by default until the owner
 /// signs off; turn on with the `--chein-ui` launch argument or the `chein.nativeUI` default.

@@ -134,6 +134,7 @@ public enum CheinApp {
     }
 }
 
+public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
@@ -143,7 +144,14 @@ public struct CheinAppRoot: View {
     private let lang: CheinLang
     private let login: L01LoginPresentation
 
-    public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh, login: @escaping @MainActor () -> AnyView) {
+    private let account: CheinCurrentAccount?
+    private let destination: (@MainActor (String) -> AnyView)?
+
+    public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh,
+                account: CheinCurrentAccount?, destination: @escaping @MainActor (String) -> AnyView,
+                login: @escaping @MainActor () -> AnyView) {
+        self.account = account
+        self.destination = destination
         self.login = .host(login)
         self.page = page
         self.state = state
@@ -156,15 +164,60 @@ public struct CheinAppRoot: View {
         self.page = previewPage
         self.state = state
         self.lang = lang
+        self.account = nil
+        self.destination = nil
         self.login = .preview
         CheinApp.install(lang: lang)
     }
 
     public var body: some View {
+        if let destination {
+            shell
+                .cheinCurrentAccount(account)
+                .environment(\.cheinSessionPage, { path in
+                    AnyView(CheinSessionDestination(content: destination(path)))
+                })
+                .l11CheckoutOrders {
+                    AnyView(CheinOrdersSheet(destination: destination))
+                }
+        } else {
+            shell.cheinMessagesPreview(true).l11CheckoutPreview(true)
+        }
+    }
+
+    private var shell: some View {
         L01FrameShell(page: page, state: state)
             .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
             .preferredColorScheme(.dark)
+    }
+}
+
+private struct CheinSessionDestination: View {
+    let content: AnyView
+    @Environment(\.cheinLocalBack) private var localBack
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let localBack {
+                CheinBackButton { localBack() }
+            } else if CheinRoute.hasExit {
+                CheinBackButton { CheinRoute.exitRoute() }
+            }
+            content
+        }
+    }
+}
+
+private struct CheinOrdersSheet: View {
+    let destination: @MainActor (String) -> AnyView
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinBackButton { dismiss() }
+            destination(CheinSessionPage.orders)
+        }
     }
 }
 

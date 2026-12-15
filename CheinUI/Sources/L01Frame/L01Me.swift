@@ -62,9 +62,13 @@ struct MeRoot: View {
                     .padding(.top, CheinRadius.xs * 0.75)
                     .padding(.bottom, CheinRadius.m)
                     L01MeGroup {
-                        L01MeCell(title: CheinCopy(zh: "我的订单", en: "My orders")) {
-                            session.open("order-list")
-                        }
+                        L01MeCell(title: CheinCopy(zh: "我的订单", en: "My orders")) { session.open("order-list") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "我的票夹", en: "My tickets")) { session.open("ticket-wallet") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "优惠券", en: "Coupons")) { session.open("coupon-wallet") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "我的项目", en: "My projects")) { session.open("my-projects") }
                     }
                     .padding(.bottom, CheinSpace.rowHeight * 2)
                 } else if state == "loading" {
