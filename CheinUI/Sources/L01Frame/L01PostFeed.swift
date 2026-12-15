@@ -264,8 +264,7 @@ struct L01ThreadCard: View {
     @State private var lightTicks = 0
     @State private var tileBursts: [Int: Int] = [:]
     @State private var burstPoints: [Int: CGPoint] = [:]
-    @State private var viewerShown = false
-    @State private var viewerStart = 0
+    @State private var selection: L01FeedSelection?
 
     private var liked: Bool { session.liked.contains(card.id) }
     private var reposted: Bool { session.reposted.contains(card.id) }
@@ -299,9 +298,7 @@ struct L01ThreadCard: View {
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
-        .modifier(L01FeedViewerCover(shown: $viewerShown) {
-            L01FeedViewer(pictures: pictures, start: viewerStart) { viewerShown = false }
-        })
+        .modifier(L01FeedViewerCover(selection: $selection, pictures: pictures))
     }
 
     // MARK: avatar + follow badge
@@ -460,10 +457,7 @@ struct L01ThreadCard: View {
     }
 
     private func openPhoto(_ index: Int) {
-        session.consumeTap {
-            viewerStart = index
-            viewerShown = true
-        }
+        session.consumeTap { selection = L01FeedSelection(id: index) }
     }
 
     // MARK: link card / play card
@@ -866,19 +860,28 @@ private struct L01FeedRecs: View {
 
 // MARK: - photo viewer
 
-/// Full-screen cover on iOS (sheet elsewhere) so the module still builds for macOS.
-private struct L01FeedViewerCover<Viewer: View>: ViewModifier {
-    @Binding var shown: Bool
-    @ViewBuilder var viewer: () -> Viewer
+private struct L01FeedSelection: Identifiable {
+    let id: Int
+}
+
+private struct L01FeedViewerCover: ViewModifier {
+    @Binding var selection: L01FeedSelection?
+    let pictures: [String]
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.fullScreenCover(isPresented: $shown) {
-            viewer().presentationBackground(.clear)
+        content.fullScreenCover(item: $selection) { item in
+            viewer(item).presentationBackground(.clear)
         }
         #else
-        content.sheet(isPresented: $shown) { viewer() }
+        content.sheet(item: $selection) { item in
+            viewer(item)
+        }
         #endif
+    }
+
+    private func viewer(_ item: L01FeedSelection) -> some View {
+        L01FeedViewer(pictures: pictures, start: item.id) { selection = nil }
     }
 }
 
@@ -888,7 +891,15 @@ private struct L01FeedViewer: View {
     let start: Int
     let close: () -> Void
     @State private var page: Int?
-    @State private var drag: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @GestureState private var drag: CGFloat = 0
+
+    init(pictures: [String], start: Int, close: @escaping () -> Void) {
+        self.pictures = pictures
+        self.start = start
+        self.close = close
+        _page = State(initialValue: start)
+    }
 
     var body: some View {
         let count = max(pictures.count, 1)
@@ -911,7 +922,8 @@ private struct L01FeedViewer: View {
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $page)
             .offset(y: drag)
-            .scaleEffect(1 - min(0.15, drag / 1600))
+            .scaleEffect(reduce ? 1 : 1 - min(0.15, drag / 1600))
+            .animation(drag == 0 && !reduce ? CheinMotion.swipeBackCancel : nil, value: drag)
             HStack {
                 Text("\((page ?? start) + 1) / \(count)")
                     .font(.chein(.subhead, weight: .semibold))
@@ -926,19 +938,16 @@ private struct L01FeedViewer: View {
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: CheinSpace.side)
-                .onChanged { value in
-                    guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                    drag = max(0, value.translation.height)
+                .updating($drag) { value, offset, _ in
+                    offset = value.translation.height > abs(value.translation.width) ? value.translation.height : 0
                 }
                 .onEnded { value in
-                    if drag > CheinSpace.rowHeight * 2 || value.predictedEndTranslation.height > CheinSpace.rowHeight * 4 {
+                    guard value.translation.height > abs(value.translation.width) else { return }
+                    if value.translation.height > CheinSpace.rowHeight * 2 || value.predictedEndTranslation.height > CheinSpace.rowHeight * 4 {
                         close()
-                    } else {
-                        withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
                     }
                 }
         )
-        .onAppear { page = start }
-        .animation(CheinMotion.pop, value: page)
+        .animation(reduce ? nil : CheinMotion.pop, value: page)
     }
 }
