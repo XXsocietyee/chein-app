@@ -298,7 +298,7 @@ struct CharacterPage: View {
     // MARK: sheets
 
     private var helpSheet: some View {
-        L16Sheet(title: CheinCopy(zh: "角色卡是什么", en: "What is a role card")) {
+        L16Sheet(title: CheinCopy(zh: "角色卡是什么", en: "What is a role card"), onConfirm: { sheet = nil }) {
             Text(CheinCopy(zh: "部分主题会给你一张角色卡。属性会随你在城市里的选择变化，影响能解锁的支线与结局。", en: "Some themes give you a role card. Stats change with your choices in the city and affect which side quests and endings you can unlock.").text(lang))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -310,7 +310,7 @@ struct CharacterPage: View {
     }
 
     private func attrSheet(_ attr: L16CharAttr) -> some View {
-        L16Sheet(title: attr.label) {
+        L16Sheet(title: attr.label, onConfirm: { sheet = nil }) {
             VStack(spacing: 0) {
                 L16CharKV(name: CheinCopy(zh: "当前", en: "Current").text(lang), value: "\(attr.value) / \(attr.max)")
                 L16CharKV(name: CheinCopy(zh: "保留范围", en: "Scope kept").text(lang), value: attr.scope.text(lang))

@@ -37,8 +37,14 @@ public struct L12PassesRoot: View {
                     L12Page(pageID: destination.pageID, state: destination.state, params: destination.params, showsBack: true)
                 }
         }
+        #if os(iOS)
+        .fullScreenCover(item: $session.topic, content: topicPage)
+        #else
+        .sheet(item: $session.topic, content: topicPage)
+        #endif
         .environmentObject(session)
         .environment(\.cheinLang, lang)
+        .preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty)
         .animation(CheinMotion.push, value: session.path.count)
         .preferredColorScheme(.dark)
         .tint(CheinColor.textPrimary)
@@ -53,6 +59,10 @@ public struct L12PassesRoot: View {
         .task(id: session.toastTick) {
             await session.dismissToast()
         }
+    }
+
+    private func topicPage(_ destination: L12Destination) -> some View {
+        CheinRoutedPage(id: destination.pageID, state: destination.state, params: destination.params)
     }
 }
 

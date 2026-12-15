@@ -1,35 +1,60 @@
 import CheinDesign
 import SwiftUI
+import CheinRoute
 
 struct L19ThemePicker: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title2) private var heroTitle: CGFloat = 24
+    @State private var selections = 0
+    @Environment(\.cheinSessionPage) private var sessionPage
+
+    private var stateBox: Bool { model.state == "empty" || model.state == "error" }
+    private var row: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+    }
 
     private var themes: [L19Theme] { L19Content.themes }
     private var selected: L19Theme { L19Content.theme(model.selectedTheme) }
 
     var body: some View {
         VStack(spacing: 0) {
-            L19TopBar(
-                title: screenTitle("theme-picker"),
-                trailing: L19Copy.library.text(lang),
-                trailingAction: {
-                    model.go(CheinLink.to("play-kit"))
-                },
-                back: { model.back(quietly: true) }
-            )
+            HStack {
+                CheinBackButton { model.back(quietly: true) }
+                Spacer()
+                Button { model.go(CheinLink.to("play-kit")) } label: {
+                    Text(L19Copy.library.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, 10)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .background(CheinColor.surface.opacity(0.55), in: Capsule())
+                        .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+                }
+                .buttonStyle(L19Press())
+            }
+            .padding(.leading, CheinRadius.xs)
+            .padding(.trailing, CheinSpace.side)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("theme-top")
+                        L19Text(text: screenTitle("theme-picker"), style: .largeTitle, weight: .bold)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.bottom, stateBox ? 0 : CheinSpace.titleToContent)
                         if model.state == "offline" {
                             L19Banner(text: L19Proto.text(L19Copy.offline, lang), tone: CheinColor.destructive, icon: "wifi.slash")
+                                .padding(.horizontal, CheinSpace.side)
                                 .padding(.bottom, L19PickerMetric.heroGap)
                         }
                         content
+                            .padding(.horizontal, stateBox ? 0 : CheinSpace.side)
                     }
-                    .padding(CheinSpace.side)
                     .padding(.bottom, CheinSpace.sectionTop)
                 }
                 .onChange(of: model.selectedTheme) { _, _ in
@@ -45,7 +70,7 @@ struct L19ThemePicker: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .cheinGround(.content)
+        .background { CheinAmbientGround() }
         .modifier(L19SwipeBack { model.back(quietly: true) })
     }
 
@@ -179,11 +204,13 @@ struct L19ThemePicker: View {
                 Text(heroNumber(index))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
-                    .tracking(1)
+                    .fontDesign(.monospaced)
+                    .tracking(1.2)
                 Spacer(minLength: CheinSpace.side)
-                HStack(alignment: .bottom, spacing: CheinSpace.side) {
+                let heading = typeSize.isAccessibilitySize ? row : AnyLayout(HStackLayout(alignment: .bottom, spacing: 4))
+                heading {
                     Text(theme.name.text(lang))
-                        .font(.chein(.title2, weight: .bold))
+                        .font(.system(size: heroTitle, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -193,10 +220,13 @@ struct L19ThemePicker: View {
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: CheinSpace.rowHeight * 2, alignment: .trailing)
+                        .padding(.bottom, 4)
+                        .layoutPriority(1)
                 }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
             .frame(maxWidth: .infinity, minHeight: L19PickerMetric.hero, alignment: .bottom)
             .background { scene(cover(of: theme), fade: .hero) }
             .clipped()
@@ -207,63 +237,86 @@ struct L19ThemePicker: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(Text(theme.name.text(lang)))
 
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: theme.subtitle.text(lang), style: .footnote, color: CheinColor.textSecondary)
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    centeredStat("\(theme.minutes)", L19Proto.text(L19Copy.minutes, lang))
-                    centeredStat(theme.kilometers, L19Copy.kilometers.text(lang))
-                    centeredStat("\(theme.playable.count)", L19Proto.text(L19Copy.chapters, lang))
+            VStack(alignment: .leading, spacing: L19PickerMetric.heroGap) {
+                L19Text(text: theme.subtitle.text(lang), style: .footnote, color: CheinColor.textPrimary.opacity(0.8))
+                    .lineSpacing(5)
+                    .padding(.vertical, 2)
+                let numberFont = Font.system(size: heroTitle, weight: .bold).width(.condensed).monospacedDigit()
+                row {
+                    centeredStat("\(theme.minutes)", L19Proto.text(L19Copy.minutes, lang), font: numberFont)
+                    Spacer(minLength: 0)
+                    centeredStat(theme.kilometers, L19Copy.kilometers.text(lang), font: numberFont)
+                    Spacer(minLength: 0)
+                    centeredStat("\(theme.playable.count)", L19Proto.text(L19Copy.chapters, lang), font: numberFont)
+                    Spacer(minLength: 0)
                     Button {
                         editLook(index)
                     } label: {
                         centeredStat(
                             L19LookTable.familyName(theme.family).text(lang),
-                            "\(L19Copy.appearance.text(lang)) ›"
+                            "\(L19Copy.appearance.text(lang)) ›",
+                            font: .chein(.title3, weight: .bold)
                         )
                     }
                     .buttonStyle(L19PressStyle())
                 }
             }
-            .padding(CheinSpace.side)
+            .padding(.top, 14)
+            .padding([.horizontal, .bottom], CheinSpace.side)
 
             dash
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            row {
                 VStack(alignment: .leading, spacing: CheinSpace.side / 4) {
                     L19Text(
-                        text: liveLine(theme.live),
-                        style: .footnote,
+                        text: sessionPage == nil ? liveLine(theme.live) : CheinCopy(zh: "本地试玩", en: "Local game").text(lang),
+                        style: .caption,
                         weight: .semibold,
                         color: CheinColor.success
                     )
                     L19Text(
                         text: "\(L19Copy.walkingRoute.text(lang)) · \(theme.city.text(lang))",
-                        style: .caption,
+                        style: .footnote,
                         color: CheinColor.textSecondary
                     )
                 }
-                CheinButton(L19Copy.choose.text(lang), haptic: .success) {
+                Button {
+                    selections += 1
                     pick(index)
+                } label: {
+                    Text(L19Copy.choose.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.primaryFill, in: Capsule())
                 }
-                .frame(maxWidth: CheinSpace.rowHeight * 2)
+                .buttonStyle(L19PressStyle())
+                .layoutPriority(1)
+                .cheinHaptic(.success, trigger: selections)
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, L19PickerMetric.heroGap)
         }
-        .background(CheinColor.surface)
+        .background(L19LookColor.rgb(24, 24, 26))
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .modifier(L19Rise())
     }
 
-    private func centeredStat(_ value: String, _ label: String) -> some View {
-        VStack(spacing: CheinSpace.side / 4) {
-            L19Text(text: value, style: .title3, weight: .bold, align: .center)
-            L19Text(text: label, style: .caption, color: CheinColor.textSecondary, align: .center)
+    private func centeredStat(_ value: String, _ label: String, font: Font) -> some View {
+        VStack(spacing: 4) {
+            Text(value).font(font)
+            Text(label)
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
         }
-        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        .multilineTextAlignment(.center)
+        .foregroundStyle(CheinColor.textPrimary)
+        .frame(minHeight: CheinHit.minimum)
     }
 
     private func strip(title: String, detail: String, photo: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            row {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -275,11 +328,12 @@ struct L19ThemePicker: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: CheinSpace.rowHeight * 2, alignment: .trailing)
+                    .layoutPriority(1)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinSpace.side / 2)
             .frame(maxWidth: .infinity, minHeight: L19PickerMetric.strip, alignment: .leading)
+            .contentShape(Rectangle())
             .background { scene(photo, fade: .strip) }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
@@ -367,8 +421,9 @@ struct L19ThemePicker: View {
         model.selectedTheme = index
         model.authorLook = L19Look.author(for: theme)
         model.look = model.authorLook
+        if sessionPage != nil, let saved = L19Look.saved(for: theme.id) { model.look = saved }
         model.resetPlay()
-        model.go(CheinLink.to("play-session"), state: "intro")
+        model.go(CheinLink.to("play-session"), state: "intro", params: ["theme": theme.id])
     }
 
     /// `● 11 人正在玩这条线` rewrites to `● 11 people are playing this route`.
@@ -395,7 +450,7 @@ struct L19ThemePicker: View {
 
     private func skeleton(height: CGFloat, radius: CGFloat) -> some View {
         CheinRadius.continuous(radius)
-            .fill(CheinColor.surface)
+            .fill(CheinColor.textPrimary.opacity(0.05))
             .frame(maxWidth: .infinity, minHeight: height)
     }
 

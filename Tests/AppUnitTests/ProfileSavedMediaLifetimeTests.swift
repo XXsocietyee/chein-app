@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import UIKit
 @testable import Questify
 @MainActor private final class SavedMediaHostVault: AppTokenStorage {
     var token: String? = "synthetic-saved-host"
@@ -8,15 +9,25 @@ import XCTest
     func clear() throws { token = nil }
 }
 @MainActor private final class SavedMediaHostLogin: HTTPTransport {
+    var profile = false
+    var accountID = 7
     var requests: [URLRequest] = [], role = "player"
     func send(_ r: URLRequest) async throws -> (Data, Int) {
-        requests.append(r); return (Data("{\"code\":200,\"appUser\":{\"userId\":7,\"role\":\"\(role)\"}}".utf8), 200)
+        if profile {
+            requests.append(r)
+            return (Data(#"{"code":200,"data":{"id":7,"nickname":"A","avatar":"https://saved-images.example.test/current.jpg","introduction":"","wechat":"","casePics":""}}"#.utf8), 200)
+        }
+        requests.append(r); return (Data("{\"code\":200,\"appUser\":{\"userId\":\(accountID),\"role\":\"\(role)\"}}".utf8), 200)
     }
 }
 @MainActor private final class SavedMediaHostWire: ProfileSavedMediaDispatching {
+    var bytes = Data([1, 2, 3])
+    var afterForward: (() -> Void)?
     var requests: [URLRequest] = []
     func send(_ r: URLRequest, authorization: ProfileSavedMediaReadAuthorization) async throws -> Data {
-        try authorization.forward(r, cancel: {}) { requests.append(r) }; return Data([1, 2, 3])
+        try authorization.forward(r, cancel: {}) { requests.append(r) }
+        afterForward?()
+        return bytes
     }
 }
 @MainActor private final class SavedMediaHostFixture {
@@ -97,6 +108,55 @@ import XCTest
         _ = try await reader.image(snapshot: snapshot, key: key, currentSnapshot: { snapshot })
         XCTAssertEqual(f.read.requests.count, 1); XCTAssertNil(f.read.requests[0].value(forHTTPHeaderField: "Authorization")); XCTAssertTrue(f.wire.requests.isEmpty)
     }
+    func testNativeRootAvatarNeedsCurrentLeaseAndVisibleOwner() async throws {
+        let f = try host(), s = await f.boot(), visibility = ProfileSavedMediaVisibility()
+        visibility.appear(active: true)
+        XCTAssertNil(NativeSessionAvatar.scope(s, visibility))
+        _ = try f.grant(s)
+        XCTAssertNil(NativeSessionAvatar.scope(s, visibility))
+        XCTAssertTrue(f.wire.requests.isEmpty)
+        _ = try f.grant(s, kind: .avatar)
+        let scope = try XCTUnwrap(NativeSessionAvatar.scope(s, visibility))
+        let reader = try XCTUnwrap(ProfileCurrentAvatarReader(reader: XCTUnwrap(s.makeProfileSavedMediaReader(.avatar, transport: f.read))))
+        f.wire.profile = true
+        f.read.bytes = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).pngData { _ in }
+        let result = await NativeSessionAvatar.load(scope, session: s, visibility: visibility, reader: reader)
+        let avatar = try XCTUnwrap(result)
+        let jpeg = try XCTUnwrap(avatar.data(for: scope, session: s))
+        XCTAssertNotNil(UIImage(data: jpeg))
+        XCTAssertNotEqual(jpeg, f.read.bytes)
+        XCTAssertEqual(f.read.requests.count, 1)
+        XCTAssertNil(f.read.requests.first?.value(forHTTPHeaderField: "Authorization"))
+        let second = try host()
+        second.wire.accountID = 8
+        let switched = await second.boot()
+        _ = try second.grant(switched, kind: .avatar)
+        XCTAssertEqual(switched.account?.id, 8)
+        XCTAssertNil(avatar.data(for: NativeSessionAvatar.scope(switched, visibility), session: switched))
+        XCTAssertNil(avatar.data(for: scope, session: switched))
+        visibility.scene(active: false)
+        XCTAssertNil(avatar.data(for: NativeSessionAvatar.scope(s, visibility), session: s))
+        visibility.scene(active: true)
+        XCTAssertNil(avatar.data(for: NativeSessionAvatar.scope(s, visibility), session: s))
+        f.root.profileSavedMediaSelection.revoke(.avatar)
+        XCTAssertNil(avatar.data(for: scope, session: s))
+        XCTAssertNil(NativeSessionAvatar.scope(s, visibility))
+    }
+
+    func testNativeRootDropsLateAvatarAfterOwnerDisappears() async throws {
+        let f = try host(), s = await f.boot(), visibility = ProfileSavedMediaVisibility()
+        visibility.appear(active: true)
+        _ = try f.grant(s, kind: .avatar)
+        let scope = try XCTUnwrap(NativeSessionAvatar.scope(s, visibility))
+        let reader = try XCTUnwrap(ProfileCurrentAvatarReader(reader: XCTUnwrap(s.makeProfileSavedMediaReader(.avatar, transport: f.read))))
+        f.wire.profile = true
+        f.read.bytes = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12)).pngData { _ in }
+        f.read.afterForward = { visibility.disappear() }
+        let result = await NativeSessionAvatar.load(scope, session: s, visibility: visibility, reader: reader)
+        XCTAssertEqual(f.read.requests.count, 1)
+        XCTAssertNil(result)
+    }
+
     func testVisibilityRequiresActualMountAndNeverRevivesDismissedOwner() {
         let visibility = ProfileSavedMediaVisibility(); visibility.scene(active: true)
         XCTAssertFalse(visibility.active); visibility.appear(active: true); let old = visibility.lifetime

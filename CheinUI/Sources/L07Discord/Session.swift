@@ -116,7 +116,7 @@ struct DiscordPerson: Identifiable, Equatable {
     let id: String
     let name: CheinCopy
     let letter: String
-    let role: CheinCopy
+    var role: CheinCopy
     let tint: Int
     let online: Bool
     let isMe: Bool
@@ -335,7 +335,7 @@ enum DiscordData {
         DiscordNotice(id: "n1", letter: "夜", tint: 1, mention: true, title: CheinCopy(zh: "林野 在 #集合点 提到了你", en: "Lin Ye mentioned you in #meetup"), body: CheinCopy(zh: "@探索者 你从哪个口进来？我在 2 号门等", en: "@Explorer, which entrance are you using? I'll wait at gate 2."), when: CheinCopy(zh: "2 分钟前", en: "2 min ago"), unread: true, order: 0),
         DiscordNotice(id: "n2", letter: "夜", tint: 1, mention: true, title: CheinCopy(zh: "群主·老陈 在 #闲聊 提到了你", en: "Lao Chen mentioned you in #chat"), body: CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight. @Explorer, bring last time's clear card."), when: CheinCopy(zh: "21:04", en: "21:04"), unread: true, order: 1),
         DiscordNotice(id: "n3", letter: "夜", tint: 1, mention: false, title: CheinCopy(zh: "外滩夜行俱乐部 有新活动", en: "Bund Night Walk Club has a new event"), body: CheinCopy(zh: "圣诞夜 · 城市寻树 · 12月24日 18:00", en: "Christmas Eve · City Tree Hunt · Dec 24, 18:00"), when: CheinCopy(zh: "1 小时前", en: "1 hr ago"), unread: false, order: 2),
-        DiscordNotice(id: "n4", letter: "摄", tint: 0, mention: false, title: CheinCopy(zh: "苏州河摄影社 · #器材交流", en: "Suzhou Creek Photo Club · #gear-talk"), body: CheinCopy(zh: "阿柚：别买过期卷就行", en: "Ayou: Just don't buy expired film."), when: CheinCopy(zh: "昨天", en: "Yesterday"), unread: false, order: 3),
+        DiscordNotice(id: "n4", letter: "摄", tint: 0, mention: false, title: CheinCopy(zh: "苏州河摄影社 · #器材交流", en: "Suzhou Creek Photo Club · #gear-talk"), body: CheinCopy(zh: "阿柚：别买过期卷就行 😂", en: "A-You: Just don't buy expired coupons 😂"), when: CheinCopy(zh: "昨天", en: "Yesterday"), unread: false, order: 3),
         DiscordNotice(id: "n5", letter: "圣", tint: 3, mention: false, title: CheinCopy(zh: "圣诞颂歌 · 城市夜游", en: "Christmas Carol · City night walk"), body: CheinCopy(zh: "第 3 条线索已解锁", en: "Clue 3 unlocked"), when: CheinCopy(zh: "周一", en: "Monday"), unread: false, order: 4)
     ]
 
@@ -794,6 +794,8 @@ final class DiscordSession: ObservableObject {
     @Published var notifyTab = 0
     @Published var notices: [DiscordNotice]
 
+    @Published private(set) var roleRows = DiscordData.roleRows
+    @Published private(set) var people = DiscordData.people
     @Published var editingRole = ""
     @Published var editingCategory: CheinCopy?
     @Published var roleNameText = ""
@@ -1122,6 +1124,20 @@ final class DiscordSession: ObservableObject {
         }
     }
 
+    func deleteRole() {
+        guard editingCategory == nil, editingRole != "群主", editingRole != "成员",
+              let index = roleRows.firstIndex(where: { $0.name == editingRole }),
+              let base = roleRows.firstIndex(where: { $0.name == "成员" }) else { return }
+        let count = roleRows[index].count
+        roleRows[base].count += count
+        roleRows.remove(at: index)
+        for i in people.indices where people[i].role.zh == editingRole {
+            people[i].role = DiscordData.roleName("成员")
+        }
+        show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
+        pop()
+    }
+
     /// Prototype: `data-busy` then back — no toast of its own.
     func saveRole(needsName: Bool) {
         if needsName {
@@ -1156,8 +1172,7 @@ final class DiscordSession: ObservableObject {
             removedMembers.insert(id)
             show(CheinCopy(zh: "已移除", en: "Removed"))
         case .deleteRole:
-            show(CheinCopy(zh: "已删除身份组", en: "Role deleted"))
-            pop()
+            deleteRole()
         case .deleteNotice(let id):
             deleteNotice(id)
         }

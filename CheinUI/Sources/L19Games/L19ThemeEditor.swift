@@ -1,11 +1,16 @@
 import CheinDesign
 import SwiftUI
+import CheinRoute
 
 struct L19ThemeEditor: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title2) private var previewTitle: CGFloat = 24
     @State private var resetting = false
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @State private var loaded = false
 
     private var theme: L19Theme { model.theme }
     private var tokens: L19LookTokens { L19LookPalette.tokens(family: model.look.family, palette: model.look.palette) }
@@ -14,47 +19,82 @@ struct L19ThemeEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            L19TopBar(
-                title: L19Proto.text(L19Copy.lookTitle, lang),
-                trailing: L19Copy.reset.text(lang),
-                trailingAction: { resetting = true },
-                back: { model.back(quietly: true) }
-            )
+            HStack {
+                CheinBackButton { model.back(quietly: true) }
+                Spacer()
+                Button { resetting = true } label: {
+                    Text(L19Copy.reset.text(lang))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, 10)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .background(CheinColor.surface.opacity(0.55), in: Capsule())
+                        .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
+                }
+                .buttonStyle(L19Press())
+            }
+            .padding(.leading, CheinRadius.xs)
+            .padding(.trailing, CheinSpace.side)
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    if model.state == "success" {
-                        L19Banner(text: L19Proto.text(L19Copy.lookSaved, lang), tone: CheinColor.success, icon: "checkmark")
+                VStack(alignment: .leading, spacing: 0) {
+                    L19Text(text: L19Proto.text(L19Copy.lookTitle, lang), style: .largeTitle, weight: .bold)
+                        .padding(.trailing, CheinRadius.s)
+                        .padding(.bottom, CheinSpace.titleToContent)
+                        .accessibilityAddTraits(.isHeader)
+                    if model.state == "success" && (sessionPage == nil || loaded) {
+                        L19Banner(text: sessionPage == nil ? L19Proto.text(L19Copy.lookSaved, lang) : CheinCopy(zh: "外观已保存到本机", en: "Look saved on this device").text(lang), tone: CheinColor.success, icon: "checkmark")
+                            .padding(.bottom, CheinRadius.s)
                     } else if model.state == "error" {
                         L19Banner(text: L19Proto.text(L19Copy.lookFailed, lang), tone: CheinColor.destructive, icon: "exclamationmark.triangle", actionTitle: L19Copy.retry.text(lang)) {
                             model.beginSave()
                         }
+                        .padding(.bottom, CheinRadius.s)
                     }
                     preview
-                    L19SectionTitle(text: L19Copy.appearance.text(lang))
+                    sectionTitle(L19Copy.appearance.text(lang))
                     familyControl
-                    L19SectionTitle(text: L19Proto.text(L19LookTable.head(model.look.family), lang))
+                    sectionTitle(L19Proto.text(L19LookTable.head(model.look.family), lang))
                     swatches
                     L19Text(text: L19Proto.text(L19Copy.xmasOnly, lang), style: .footnote, color: CheinColor.textSecondary)
-                    L19SectionTitle(text: L19Proto.text(L19Copy.font, lang))
+                        .padding(.top, 7)
+                        .padding(.horizontal, CheinSpace.side)
+                    sectionTitle(L19Proto.text(L19Copy.font, lang))
                     chipScroll(L19LookTable.fonts.map { ($0.0, L19Proto.text($0.1, lang)) }, selected: model.look.font, fonts: true) { model.setFont($0) }
-                    L19SectionTitle(text: L19Copy.background.text(lang))
+                    sectionTitle(L19Copy.background.text(lang))
                     chipScroll(L19LookTable.backgrounds.map { ($0.0, L19Proto.text($0.1, lang)) }, selected: model.look.background) { model.setBackground($0) }
-                    L19SectionTitle(text: L19Proto.text(L19Copy.bodySize, lang))
+                    sectionTitle(L19Proto.text(L19Copy.bodySize, lang))
                     VStack(spacing: 0) {
                         sizeRow
                         Rectangle().fill(CheinColor.textTertiary).frame(height: 1)
                         motionRow
                     }
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                    cta
                 }
-                .padding(CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { cta }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .cheinGround(.settings)
-        .modifier(L19SwipeBack { model.back(quietly: true) })
+        .background { CheinAmbientGround() }
+        .accessibilityHidden(resetting)
+        .allowsHitTesting(!resetting)
+        .modifier(L19SwipeBack(enabled: !resetting) { model.back(quietly: true) })
+        .task(id: model.state) {
+            if sessionPage != nil {
+                if !loaded {
+                    loaded = true
+                    model.look = L19Look.saved(for: theme.id) ?? model.authorLook
+                    if model.state == "success" || model.state == "submitting" { model.show("normal") }
+                } else if model.state == "submitting" {
+                    let saved = model.look.save(for: theme.id)
+                    model.show(saved ? "success" : "error")
+                    model.pulse(saved ? .success : .error)
+                }
+            } else if model.state == "submitting" {
+                await model.finishSave()
+            }
+        }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: resetting)
         .overlay {
             if resetting {
@@ -70,23 +110,33 @@ struct L19ThemeEditor: View {
                         resetting = false
                     }
                 )
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { resetting = false }
                 .transition(.opacity)
             }
         }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        L19SectionTitle(text: title)
+            .padding(.leading, 4)
+            .padding(.bottom, CheinRadius.s)
     }
 
     /// `.gameplay-preview`: 360 pt, 28 pt corners, 1 pt white-8 % ring; inside `.gameplay-look` at 22/18 padding in the
     /// look's own tokens — kicker ink2, 24 pt title, body at the chosen size (line-height 1.7), a `.gameplay-card` in the
     /// family's card shape, and the look's primary button. Background/ink cross-fade (`transition: background .35s`).
     private var preview: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let design: Font.Design = lang == .en ? .default : L19EditorFont.design(model.look.font)
+        return VStack(alignment: .leading, spacing: 0) {
             Text(chapterKicker)
                 .font(.chein(.caption, weight: .semibold))
                 .tracking(0.7)
                 .foregroundStyle(tokens.ink2)
             Text(theme.name.text(lang))
-                .font(.chein(.title2, weight: .bold))
-                .fontDesign(L19EditorFont.design(model.look.font))
+                .font(.system(size: previewTitle, weight: .bold))
+                .fontDesign(design)
                 .tracking(0.5)
                 .foregroundStyle(ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -94,9 +144,11 @@ struct L19ThemeEditor: View {
                 .padding(.bottom, CheinSpace.side / 2)
             Text(sampleText)
                 .font(.system(size: CGFloat(model.look.size)))
-                .fontDesign(L19EditorFont.design(model.look.font))
+                .fontDesign(design)
                 .foregroundStyle(ink)
-                .lineSpacing(CGFloat(model.look.size) * 0.7)
+                // Native line boxes already take about 1.2 em of the prototype's 1.7 em.
+                .lineSpacing(CGFloat(model.look.size) * 0.5)
+                .padding(.vertical, CGFloat(model.look.size) * 0.25)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, CheinRadius.s + 2)
@@ -123,7 +175,7 @@ struct L19ThemeEditor: View {
         }
         .padding(.horizontal, CheinSpace.side + 2)
         .padding(.vertical, CheinSpace.side + 6)
-        .frame(maxWidth: .infinity, minHeight: L19EditorMetric.preview, maxHeight: L19EditorMetric.preview, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: L19EditorMetric.preview, maxHeight: dynamicTypeSize.isAccessibilitySize ? nil : L19EditorMetric.preview, alignment: .topLeading)
         .background { previewGround }
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 1))
@@ -175,6 +227,9 @@ struct L19ThemeEditor: View {
             case "plain":
                 Color.clear
             default:
+                if model.look.family == "stardust" {
+                    RadialGradient(colors: [tokens.accent.opacity(0.1), .clear], center: .top, startRadius: 0, endRadius: L19EditorMetric.preview * 0.48)
+                }
                 L19LookTexture(family: model.look.family, accent: tokens.accent)
             }
             if model.look.palette == "xmas" {
@@ -195,6 +250,9 @@ struct L19ThemeEditor: View {
 
     /// Prototype preview: the Chinese chapter sliced at 70 characters, then `…`. English is that same fragment after the prototype rewrite.
     private var sampleText: String {
+        if sessionPage != nil, lang == .en {
+            return L19EditorSample.englishExcerpt(theme)
+        }
         if let sample = L19EditorSample.copy[theme.id] {
             var text = sample.text(lang)
             if text.hasSuffix("\n") { text.removeLast() }
@@ -209,49 +267,63 @@ struct L19ThemeEditor: View {
     }
 
     private var familyControl: some View {
-        HStack(spacing: 0) {
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             ForEach(L19LookTable.families, id: \.0) { id, name in
                 let on = model.look.family == id
                 Button {
                     model.setFamily(id)
                 } label: {
                     Text(name.text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, CheinSpace.side / 4)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .lineLimit(large ? nil : 2)
+                        .minimumScaleFactor(large ? 1 : 0.75)
+                        .padding(.horizontal, 2)
+                        .frame(maxWidth: .infinity, minHeight: L19EditorMetric.chip)
                         .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L19PressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(CheinSpace.side / 4)
-        .background(CheinColor.surface, in: Capsule())
-        .animation(CheinMotion.push, value: model.look.family)
+        .padding(.horizontal, 3)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, large ? 0 : CheinSpace.side)
+        .animation(reduceMotion ? nil : CheinMotion.push, value: model.look.family)
     }
 
     private var swatches: some View {
-        let pals = L19LookTable.palettes(for: model.look.family)
-        return LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: CheinHit.minimum + CheinSpace.side), spacing: CheinRadius.s + 2)],
-            alignment: .leading,
-            spacing: CheinRadius.s + 2
-        ) {
-            ForEach(pals, id: \.0) { id, name in
-                Button {
-                    model.setPalette(id)
-                } label: {
-                    VStack(spacing: CheinSpace.side / 4) {
-                        swatchCircle(id, selected: model.look.palette == id)
-                        L19Text(text: name.text(lang), style: .caption, color: CheinColor.textSecondary, align: .center)
-                    }
-                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        let gap: CGFloat = 14
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: gap) { paletteButtons }
+                .fixedSize(horizontal: true, vertical: false)
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: CheinHit.minimum + CheinSpace.side), spacing: gap)],
+                alignment: .leading,
+                spacing: gap
+            ) { paletteButtons }
+        }
+    }
+
+    private var paletteButtons: some View {
+        ForEach(L19LookTable.palettes(for: model.look.family), id: \.0) { id, name in
+            Button {
+                model.setPalette(id)
+            } label: {
+                VStack(spacing: CheinSpace.side / 4) {
+                    swatchCircle(id, selected: model.look.palette == id)
+                    L19Text(text: name.text(lang), style: .caption, color: CheinColor.textSecondary, align: .center)
                 }
-                .buttonStyle(L19PressStyle())
-                .accessibilityLabel(Text(name.text(lang)))
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             }
+            .buttonStyle(L19PressStyle())
+            .accessibilityLabel(Text(name.text(lang)))
+            .accessibilityAddTraits(model.look.palette == id ? .isSelected : [])
         }
     }
 
@@ -377,23 +449,43 @@ struct L19ThemeEditor: View {
     }
 
     private var cta: some View {
-        HStack(alignment: .center, spacing: CheinSpace.side) {
-            CheinButton(L19Proto.text(L19Copy.tryIt, lang), kind: .secondary) {
-                model.go(CheinLink.to("play-session"), state: "normal")
-            }
-            if model.state == "submitting" {
-                ProgressView()
-                    .tint(CheinColor.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
-                    .accessibilityLabel(Text(L19Proto.text(L19Copy.saveLook, lang)))
-            } else {
-                CheinButton(L19Proto.text(L19Copy.saveLook, lang), haptic: .medium) {
-                    model.beginSave()
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { ctaActions }
+            VStack(spacing: 10) { ctaActions }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 18)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: dynamicTypeSize.isAccessibilitySize ? CheinColor.settingsGround : .clear, location: 0),
+                    .init(color: CheinColor.settingsGround, location: 0.4)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    @ViewBuilder
+    private var ctaActions: some View {
+        CheinButton(L19Proto.text(L19Copy.tryIt, lang), kind: .secondary) {
+            model.go(CheinLink.to("play-session"), state: "normal", params: ["theme": theme.id])
+        }
+        if model.state == "submitting" {
+            ProgressView()
+                .tint(CheinColor.primaryText)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.primaryFill, in: Capsule())
+                .accessibilityLabel(Text(L19Proto.text(L19Copy.saveLook, lang)))
+        } else {
+            CheinButton(L19Proto.text(L19Copy.saveLook, lang), haptic: .medium) {
+                model.beginSave()
             }
         }
-        .padding(.top, CheinSpace.titleToContent)
     }
 }
 
@@ -410,18 +502,18 @@ struct L19Confirm: View {
     var body: some View {
         ZStack {
             CheinColor.ground.opacity(0.55).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L19Text(text: title.text(lang), style: .title3, weight: .bold)
-                L19Text(text: message.text(lang), style: .body, color: CheinColor.textSecondary)
-                HStack(spacing: CheinSpace.side) {
-                    CheinButton(cancel.text(lang), kind: .secondary) { onCancel() }
-                    CheinButton(confirm.text(lang), haptic: .warning) { onConfirm() }
-                }
+            VStack(spacing: CheinSpace.side - 6) {
+                L19Text(text: title.text(lang), style: .title3, weight: .bold, align: .center)
+                L19Text(text: message.text(lang), style: .subhead, color: CheinColor.textSecondary, align: .center)
+                    .padding(.horizontal, CheinSpace.side / 4)
+                    .padding(.bottom, CheinSpace.side - 4)
+                CheinButton(confirm.text(lang), haptic: .warning) { onConfirm() }
+                CheinButton(cancel.text(lang), kind: .secondary) { onCancel() }
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
-            .padding(CheinSpace.side)
+            .padding(.top, CheinSpace.sectionTop)
+            .padding([.horizontal, .bottom], CheinSpace.side + 6)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+            .padding(.horizontal, CheinSpace.side + 2)
         }
     }
 }
@@ -505,6 +597,15 @@ enum L19Proto {
 
 /// English the theme-editor preview shows for each theme: the prototype rewrite of the Chinese 70-character slice.
 enum L19EditorSample {
+    static func englishExcerpt(_ theme: L19Theme) -> String {
+        for block in theme.chapters.first?.blocks ?? [] {
+            guard case .text(let copy) = block else { continue }
+            let words = copy.en.split(whereSeparator: { $0.isWhitespace })
+            return words.prefix(35).joined(separator: " ") + (words.count > 35 ? "…" : "")
+        }
+        return ""
+    }
+
     static let copy: [String: CheinCopy] = [
         "9914601": CheinCopy(
             zh: """

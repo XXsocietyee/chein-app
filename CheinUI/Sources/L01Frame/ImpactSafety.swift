@@ -55,13 +55,14 @@ struct L01ImpactSegmented: View {
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                             }
                         }
-                        .contentShape(Capsule())
+                        .padding(.vertical, CheinRadius.xs / 4)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L01ImpactFadePress())
                 .accessibilityAddTraits(index == i ? .isSelected : [])
             }
         }
-        .padding(CheinRadius.xs / 4)
+        .padding(.horizontal, CheinRadius.xs / 4)
         .background(CheinColor.surface, in: Capsule())
         .cheinHaptic(haptic, trigger: taps)
     }
@@ -431,6 +432,8 @@ struct ImpactMonthPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @StateObject private var deck = L01Deck()
     @State private var shownWhole = 0
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceWhole: CGFloat = 104
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceFraction: CGFloat = 56
     @State private var grown = false
 
     private var month: L01Fixtures.Month { state == "first-month" ? L01Fixtures.monthFirst : L01Fixtures.monthNormal }
@@ -441,16 +444,26 @@ struct ImpactMonthPage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                L01PushedHeader(title: CheinCopy(zh: "本月足迹", en: "This month")) {
+                HStack {
+                    CheinBackButton { session.back() }
+                    Spacer(minLength: CheinSpace.side)
                     L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
                         openCard()
                     }
+                    .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                 }
+                .padding(.horizontal, CheinSpace.side)
+                L01Text(CheinCopy(zh: "本月足迹", en: "This month"))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
                 L01Text(CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinSpace.titleToContent - 6) // prototype: date line sits well under the large title
                 if state == "empty" {
                     emptyBody
                 } else {
@@ -459,6 +472,7 @@ struct ImpactMonthPage: View {
             }
         }
         .background(alignment: .top) { L01DAmbient(path: L01Pictures.dMonthBackdrop) }
+        .accessibilityHidden(!deck.cards.isEmpty)
         .overlay { L01DeckHost(deck: deck) }
         .task(id: state) { await countUp() }
         .onAppear {
@@ -502,8 +516,8 @@ struct ImpactMonthPage: View {
     private var filledBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             hero.padding(.top, CheinSpace.titleToContent)
-            spark.padding(.top, CheinSpace.titleToContent)
-            metrics.padding(.top, CheinSpace.titleToContent)
+            spark.padding(.top, 20)
+            metrics.padding(.top, 22)
             if state == "first-month" {
                 firstMonthCard.padding(.top, CheinSpace.side)
             }
@@ -544,22 +558,26 @@ struct ImpactMonthPage: View {
                 .font(.chein(.title3))
                 .fontDesign(.serif)
                 .foregroundStyle(CheinColor.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(shownWhole)")
-                    .font(.chein(.largeTitle, weight: .heavy))
+                    .font(.system(size: distanceWhole, weight: .heavy))
+                    .tracking(-5)
                     .monospacedDigit()
                     .contentTransition(.numericText(value: Double(shownWhole)))
-                    .dynamicTypeSize(DynamicTypeSize.accessibility3 ... DynamicTypeSize.accessibility5)
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(".\(decimal)")
-                    .font(.chein(.largeTitle, weight: .heavy))
+                    .font(.system(size: distanceFraction, weight: .heavy))
+                    .tracking(-2)
                     .monospacedDigit()
-                    .dynamicTypeSize(DynamicTypeSize.xxxLarge ... DynamicTypeSize.accessibility3)
                     .foregroundStyle(CheinColor.textSecondary)
                 Text("km")
-                    .font(.chein(.title1, weight: .bold))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .tracking(-1)
                     .foregroundStyle(CheinColor.textSecondary)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.vertical, -min(11, distanceWhole * 0.1))
             heroShops
                 .font(.chein(.title2))
                 .fontDesign(.serif)
@@ -575,7 +593,7 @@ struct ImpactMonthPage: View {
     }
 
     private var heroShops: Text {
-        let count = Text(" \(month.shops) ").font(.chein(.title1, weight: .heavy)).fontDesign(.default).foregroundStyle(CheinColor.textPrimary)
+        let count = Text(" \(month.shops) ").font(.chein(.largeTitle, weight: .heavy)).fontDesign(.default).foregroundStyle(CheinColor.textPrimary)
         if lang == .en {
             return Text("and supported") + count + Text("independent \(month.shops == 1 ? "shop" : "shops")")
         }
@@ -649,7 +667,8 @@ struct ImpactMonthPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, CheinRadius.s)
-        .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.top, 18)
+        .padding(.bottom, CheinSpace.side)
         .background(CheinColor.textPrimary.opacity(0.06), in: CheinRadius.continuous(CheinRadius.m))
         .overlay(CheinRadius.continuous(CheinRadius.m).strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
     }
@@ -955,12 +974,28 @@ struct ImpactMonthPage: View {
     }
 }
 
+/// The enclosing vertical ScrollView supplies width only. Keep the 4:5 artwork
+/// at that width, growing vertically when Dynamic Type needs more room.
+private struct L01ImpactCardLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? content.sizeThatFits(.unspecified).width
+        let natural = content.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: width, height: max(width * 5 / 4, natural.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 /// `impact-card` sheet: the 4:5 share card, four share targets and the privacy line.
 struct ImpactCardSheet: View {
     var monthState: String? = nil
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @ScaledMetric(relativeTo: .largeTitle) private var distanceSize: CGFloat = 78
     @State private var shown = false
     @State private var taps = 0
 
@@ -973,7 +1008,9 @@ struct ImpactCardSheet: View {
             L01Text(CheinCopy(zh: "本月足迹卡", en: "This month's card"))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, CheinHit.minimum)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             card
                 .scaleEffect(shown || reduce ? 1 : 0.94)
                 .opacity(shown || reduce ? 1 : 0)
@@ -990,7 +1027,7 @@ struct ImpactCardSheet: View {
         .cheinHaptic(.light, trigger: taps)
     }
 
-    private var card: some View {
+    private var cardContent: some View {
         ZStack(alignment: .topLeading) {
             L01ImpactMapArt().opacity(0.55)
             LinearGradient(
@@ -1011,15 +1048,19 @@ struct ImpactCardSheet: View {
                 }
                 .font(.chein(.caption, weight: .semibold))
                 .tracking(1)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                 Spacer(minLength: CheinSpace.side)
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                     Text(String(format: "%.1f", month.km))
-                        .font(.chein(.largeTitle, weight: .heavy))
+                        .font(.system(size: distanceSize, weight: .heavy))
+                        .tracking(-4)
                         .monospacedDigit()
-                        .dynamicTypeSize(DynamicTypeSize.accessibility2 ... DynamicTypeSize.accessibility5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
                     Text(verbatim: "km")
                         .font(.chein(.title2, weight: .bold))
+                        .fixedSize()
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.75))
                 }
                 .foregroundStyle(CheinColor.textPrimary)
@@ -1033,7 +1074,7 @@ struct ImpactCardSheet: View {
                     .fill(CheinColor.textPrimary.opacity(0.2))
                     .frame(height: 0.5)
                     .padding(.top, CheinRadius.s + 2)
-                HStack(alignment: .top, spacing: CheinSpace.side + 2) {
+                L01ImpactFlow(spacing: CheinSpace.side + 2) {
                     cardStat("\(month.years)", CheinCopy(zh: "建筑年份", en: "building years"))
                     cardStat("\(month.club)", CheinCopy(zh: "俱乐部同行", en: "club walks"))
                     cardStat("\(month.lit)", CheinCopy(zh: "新街区", en: "new blocks"))
@@ -1042,7 +1083,10 @@ struct ImpactCardSheet: View {
             }
             .padding(CheinRadius.card)
         }
-        .aspectRatio(4.0 / 5.0, contentMode: .fit)
+    }
+
+    private var card: some View {
+        L01ImpactCardLayout { cardContent }
         .background(CheinColor.ground)
         .clipShape(CheinRadius.continuous(CheinRadius.l))
         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinRadius.card, y: CheinSpace.side + CheinRadius.xs / 2)
@@ -1148,8 +1192,8 @@ struct ImpactMemoryPage: View {
                     .fontDesign(.serif)
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-                    .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+                    .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro a section gap under the large title
+                    .padding(.bottom, CheinRadius.s + 4)
                 map
                 legend.padding(.top, CheinRadius.s)
                 L01ImpactSegmented(
@@ -1163,7 +1207,7 @@ struct ImpactMemoryPage: View {
                 ) { _ in
                     withAnimation(reduce ? nil : CheinMotion.pop) { session.memoryID = nil }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side * 2) // prototype shot: era track inset 32 pt
                 .padding(.top, CheinSpace.side)
                 stats.padding(.top, CheinSpace.side + 2)
                 histogram
@@ -1596,7 +1640,18 @@ private struct L01SafetyAvatar: View {
                 .font(.chein(size > CheinSpace.hit ? .title3 : .footnote, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: size, height: size)
-                .background(fill, in: Circle())
+                .background {
+                    if contact.id == "mom" {
+                        // #B5577B: rose = seal ink laid over accent blue
+                        ZStack {
+                            CheinColor.accent
+                            CheinColor.sealInk.opacity(0.65)
+                        }
+                        .clipShape(Circle())
+                    } else {
+                        Circle().fill(fill)
+                    }
+                }
                 .accessibilityHidden(true)
         }
     }
@@ -1607,11 +1662,10 @@ struct SafetySharePage: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var shareEnds: Date?
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 40
     @State private var starting = false
     @State private var startTicks = 0
     @State private var pickTicks = 0
-    @State private var stopTicks = 0
     @State private var islandShown = false
     @StateObject private var deck = L01Deck()
 
@@ -1621,7 +1675,13 @@ struct SafetySharePage: View {
     var body: some View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
-                L01PushedHeader(title: CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
+                CheinBackButton { session.back() }
+                    .padding(.leading, CheinRadius.xs)
+                L01Text(CheinCopy(zh: "夜行安全", en: "Night Walk Safety"))
+                    .font(.chein(.largeTitle, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .accessibilityAddTraits(.isHeader)
                 ZStack(alignment: .top) {
                     if session.sharing {
                         manage
@@ -1635,17 +1695,7 @@ struct SafetySharePage: View {
                 footLinks.padding(.top, CheinRadius.xs)
             }
         }
-        .onAppear {
-            if state == "sharing" {
-                session.safetyDur = 1
-                session.sharing = true
-                if shareEnds == nil {
-                    shareEnds = Date().addingTimeInterval(58 * 60)
-                    session.shareMinutes = 58
-                }
-            }
-        }
-        .task(id: shareEnds) { await watchShareEnd() }
+        .background { CheinAmbientGround() }
         .overlay(alignment: .topLeading) {
             // `.sfy-live`: blue capsule by the clock while sharing; tap scrolls back to the manage card
             L01DLiveCapsule(on: session.sharing) { islandShown = false }
@@ -1663,7 +1713,6 @@ struct SafetySharePage: View {
         .overlay { L01DeckHost(deck: deck) }
         .cheinHaptic(.success, trigger: startTicks)
         .cheinHaptic(.light, trigger: pickTicks)
-        .cheinHaptic(.rigid, trigger: stopTicks)
     }
 
     // MARK: form
@@ -1682,10 +1731,10 @@ struct SafetySharePage: View {
                 ],
                 index: $session.safetyDur
             )
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side * 2) // prototype shot: track inset 32 pt from the screen edge
             L01Text(durationNote)
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textSecondary)
                 .id(session.safetyDur)
                 .transition(.opacity)
                 .animation(reduce ? nil : CheinMotion.glass, value: session.safetyDur)
@@ -1695,7 +1744,7 @@ struct SafetySharePage: View {
             label(CheinCopy(zh: "对方能看到", en: "They can see"))
             L01ImpactGroup {
                 L01SafetyToggleRow(
-                    symbol: "point.topleft.down.curvedto.point.bottomright.up",
+                    symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
                     title: CheinCopy(zh: "实时路线", en: "Live route"),
                     subtitle: CheinCopy(zh: "你走过的路和现在的位置", en: "Where you've walked and where you are now"),
                     locked: true,
@@ -1766,20 +1815,21 @@ struct SafetySharePage: View {
                 .multilineTextAlignment(.center)
             L01Text(CheinCopy(zh: "夜里走路时，让一个信任的人知道你在哪。只有对方能看到，结束后立刻停止。", en: "When you walk at night, let someone you trust know where you are. Only they can see it, and it stops the moment you end it."))
                 .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
+                .lineSpacing(3)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .padding(.top, CheinRadius.xs - 2)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, CheinSpace.titleToContent)
-        .padding(.top, CheinRadius.xs - 2)
+        .padding(.top, CheinSpace.sectionTop) // prototype: badge sits ~30 pt under the large title
         .padding(.bottom, CheinRadius.xs)
     }
 
     private func label(_ title: CheinCopy) -> some View {
         L01Text(title)
             .font(.chein(.footnote, weight: .semibold))
-            .foregroundStyle(CheinColor.textTertiary)
+            .foregroundStyle(CheinColor.textSecondary)
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.bottom, CheinRadius.xs)
@@ -1811,6 +1861,7 @@ struct SafetySharePage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .frame(width: CheinSpace.fieldHeight + 2, height: CheinSpace.fieldHeight + 2)
                                 .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
+                                .frame(height: CheinSpace.fieldHeight + 2)
                             L01Text(CheinCopy(zh: "更多", en: "More"))
                                 .font(.chein(.footnote, weight: .medium))
                                 .foregroundStyle(CheinColor.textPrimary)
@@ -1818,7 +1869,7 @@ struct SafetySharePage: View {
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
-                        .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2)
+                        .frame(width: CheinSpace.fieldHeight + 6)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L01ImpactSpringPress(scale: 0.92))
@@ -1853,11 +1904,12 @@ struct SafetySharePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                 L01Text(item.role)
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2) // `.sfy-p small` max-width 72
             }
-            .frame(width: CheinSpace.rowHeight + CheinRadius.xs + 2)
+            .frame(width: CheinSpace.fieldHeight + 6) // `.sfy-p` width 64
             .contentShape(Rectangle())
         }
         .buttonStyle(L01ImpactSpringPress(scale: 0.92))
@@ -1923,12 +1975,7 @@ struct SafetySharePage: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(L01ImpactTime.startShare * 1_000_000_000))
             starting = false
-            if session.safetyDur == 1 {
-                shareEnds = Date().addingTimeInterval(60 * 60)
-                session.shareMinutes = 60
-            } else {
-                shareEnds = nil
-            }
+            session.shareEnds = session.safetyDur == 1 ? Date().addingTimeInterval(60 * 60) : nil
             withAnimation(reduce ? nil : CheinMotion.push) { session.sharing = true }
             startTicks += 1
             // prototype: P.island.notify(...) when the island exists, the toast only as a fallback
@@ -1937,10 +1984,7 @@ struct SafetySharePage: View {
     }
 
     private func stop(_ message: CheinCopy) {
-        withAnimation(reduce ? nil : CheinMotion.push) { session.sharing = false }
-        shareEnds = nil
-        stopTicks += 1
-        session.toast(message)
+        withAnimation(reduce ? nil : CheinMotion.push) { session.stopSharing(message) }
     }
 
     // MARK: manage (sharing)
@@ -1948,6 +1992,7 @@ struct SafetySharePage: View {
     private var manage: some View {
         VStack(alignment: .leading, spacing: 0) {
             liveCard
+                .padding(.top, 18)
             VStack(spacing: CheinRadius.xs + 2) {
                 L01ImpactPill(title: CheinCopy(zh: "我已安全到达", en: "I got there safely"), symbol: "checkmark", haptic: nil) {
                     let name = contact.name
@@ -1955,10 +2000,8 @@ struct SafetySharePage: View {
                 }
                 if session.safetyDur == 1 {
                     L01ImpactPill(title: CheinCopy(zh: "延长 30 分钟", en: "Add 30 minutes"), kind: .secondary, haptic: .light) {
-                        let base = shareEnds ?? Date().addingTimeInterval(TimeInterval(session.shareMinutes * 60))
-                        let next = base.addingTimeInterval(30 * 60)
-                        shareEnds = next
-                        session.shareMinutes = max(1, Int(ceil(next.timeIntervalSinceNow / 60)))
+                        guard let ends = session.shareEnds else { return }
+                        session.shareEnds = ends.addingTimeInterval(30 * 60)
                         session.toast(CheinCopy(zh: "已延长 30 分钟", en: "Extended by 30 minutes"))
                     }
                 }
@@ -1976,8 +2019,8 @@ struct SafetySharePage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side + 2)
-            .padding(.bottom, CheinRadius.xs)
-            sos.padding(.top, CheinRadius.xs)
+            .padding(.bottom, 26)
+            sos.padding(.top, CheinSpace.side)
         }
     }
 
@@ -2054,7 +2097,7 @@ struct SafetySharePage: View {
                 let left = minutesLeft(at: context.date)
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 2) {
                     Text(verbatim: "\(left)")
-                        .font(.chein(.largeTitle, weight: .heavy))
+                        .font(.system(size: countdownSize, weight: .heavy))
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -2062,24 +2105,15 @@ struct SafetySharePage: View {
                         .font(.chein(.footnote, weight: .medium))
                         .foregroundStyle(CheinColor.textSecondary)
                 }
+                .frame(minHeight: 56)
                 .animation(CheinMotion.push, value: left)
             }
         }
     }
 
     private func minutesLeft(at date: Date) -> Int {
-        guard let shareEnds else { return session.shareMinutes }
+        guard let shareEnds = session.shareEnds else { return 0 }
         return max(0, Int(ceil(shareEnds.timeIntervalSince(date) / 60)))
-    }
-
-    private func watchShareEnd() async {
-        guard session.sharing, session.safetyDur == 1, let ends = shareEnds else { return }
-        let wait = ends.timeIntervalSinceNow
-        if wait > 0 {
-            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-        }
-        guard !Task.isCancelled, session.sharing, session.safetyDur == 1, shareEnds == ends else { return }
-        stop(CheinCopy(zh: "已共享满 1 小时，自动结束", en: "Sharing ended after 1 hour"))
     }
 
     private var sos: some View {
@@ -2161,10 +2195,6 @@ struct PrivacyNearbyPage: View {
                 }
             }
         }
-        .onAppear {
-            if state == "visible", session.nearbyWho == 0 { session.nearbyWho = 1 }
-            if state == "normal" { session.nearbyWho = 0 }
-        }
         .cheinHaptic(.light, trigger: pickTicks)
     }
 
@@ -2175,8 +2205,8 @@ struct PrivacyNearbyPage: View {
                 .fontDesign(.serif)
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.s + 2)
+                .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro sits a section gap under the large title
+                .padding(.bottom, CheinRadius.s + 4)
             HStack(spacing: CheinRadius.xs) {
                 fuzzTile(real: true)
                 fuzzTile(real: false)
@@ -2185,13 +2215,13 @@ struct PrivacyNearbyPage: View {
             .animation(reduce ? nil : CheinMotion.pop, value: session.nearbyWho == 0)
             L01Text(CheinCopy(zh: "别人只能看到一个约 200 米的范围，圆心还会随机偏移，看不出你在哪栋楼；位置每 15 分钟才更新一次，看不出你往哪走。", en: "Others only see an area about 200 m across, with its centre randomly shifted, so no one can tell which building you're in. It updates only every 15 minutes, so no one can tell which way you're going."))
                 .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .padding(.top, CheinRadius.xs + 2)
             L01ImpactGroupTitle(title: CheinCopy(zh: "谁可以在附近看到我", en: "Who can see me nearby"))
             L01ImpactGroup {
+                // `.sfy-who` radio cells run without hairlines in the prototype
                 ForEach(who.indices, id: \.self) { i in
-                    if i > 0 { L01ImpactDivider(inset: CheinSpace.side + CheinRadius.xs / 4) }
                     whoRow(i)
                 }
             }
@@ -2363,7 +2393,7 @@ struct PrivacyNearbyPage: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(CheinRadius.s)
                 }
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L01Text(real ? CheinCopy(zh: "你的真实位置", en: "Your exact location") : CheinCopy(zh: "别人看到的", en: "What others see"))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -2385,8 +2415,8 @@ struct PrivacyNearbyPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.horizontal, CheinRadius.s)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CheinColor.ground.opacity(0.62)) // `.hide`: rgba(10,10,11,.62) over a 6 px blur
                     .background(.ultraThinMaterial)
-                    .background(CheinColor.ground.opacity(0.4))
                     .transition(.opacity)
                 }
             }

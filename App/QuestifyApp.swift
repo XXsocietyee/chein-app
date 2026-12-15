@@ -25,7 +25,16 @@ struct QuestifyApp: App {
     var body: some Scene {
         WindowGroup {
             if CheinNativeUI.enabled {
-                CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage))
+                Group {
+                    if let session = sessionContainer.session {
+                        NativeSessionRoot(session: session, language: storedLanguage)
+                    } else {
+                        CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
+                                     destination: { _ in AnyView(NativeLoginHost(session: nil)) },
+                                     login: { AnyView(NativeLoginHost(session: nil)) })
+                    }
+                }
+                .modifier(AppLanguageEnvironment(stored: storedLanguage))
             } else {
             Group {
                 #if DEBUG
@@ -370,7 +379,7 @@ struct SessionRootView: View {
                         .environment(\.cyTabBarVisibility, roamTabBarVisibility)
                         .modifier(activeSessionBar)
         } else {
-                    SessionCityRoamRoot(liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
+                    SessionCityRoamRoot(liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await session.roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) },
                                         passportDestination: { AnyView(roamBrowser) }, onChooseArea: { showsAreaPicker = true })
                         .environment(\.cyTabBarVisibility, roamTabBarVisibility)
                         .modifier(activeSessionBar)
@@ -378,16 +387,7 @@ struct SessionRootView: View {
         }
     }
 
-    /// Flags for the live roam map. The `return` stays in this method so a view builder does not treat it as a view.
-    private func roamFeatureFlags() async -> LaunchFeatureFlags {
-        guard let reader = session.g6FeatureFlagsReader() else { return .allOff }
-        if case .loaded(let flags) = await reader.load(token: session.g6Token()) { return flags }
-        return .allOff
-    }
-
-    private var roamLiveDestination: AnyView {
-        AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session)))
-    }
+    private var roamLiveDestination: AnyView { session.playerLiveRoam() }
 
     private func roamEventDestination(_ target: RoamEventDestination) -> AnyView {
         switch target {
@@ -446,7 +446,7 @@ struct SessionRootView: View {
 
     /// The shipped roam page (走起, 漫游护照, tools). Owner Q9: the 漫游 root is the map; this page opens from it.
     @ViewBuilder private var roamBrowser: some View {
-                    RoamBrowserView(reader:session.roamReader,nearbyEventsReader:session.roamNearbyEventsReader,nearbyPlayersReader:session.roamNearbyPlayersReader,onChooseArea:{ showsAreaPicker=true },onOpenAccount:{ openAccountOrSignIn() },experienceReader:session.roamExperienceReader, albumMetadataReader:session.roamAlbumMetadataReader, tileMemoryReader:session.roamTileMemoryReader, sessionFactReader:session.roamSessionFactReader, cityDestination: { AnyView(SessionCityPlayerView()) }, territoryDestination: { AnyView(SessionRoamTerritoryView()) }, nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView().environment(\.nearbyTeamsSignIn, { requestSignIn() })) }, stampDestination: { AnyView(SessionRoamStampCameraView()) }, liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) }, posterDestination: { AnyView(SessionRoamPosterView(node: $0)) }, eventDestination: { target in
+                    RoamBrowserView(reader:session.roamReader,nearbyEventsReader:session.roamNearbyEventsReader,nearbyPlayersReader:session.roamNearbyPlayersReader,onChooseArea:{ showsAreaPicker=true },onOpenAccount:{ openAccountOrSignIn() },experienceReader:session.roamExperienceReader, albumMetadataReader:session.roamAlbumMetadataReader, tileMemoryReader:session.roamTileMemoryReader, sessionFactReader:session.roamSessionFactReader, cityDestination: { AnyView(SessionCityPlayerView()) }, territoryDestination: { AnyView(SessionRoamTerritoryView()) }, nearbyTeamsDestination: { AnyView(SessionRoamNearbyTeamsView().environment(\.nearbyTeamsSignIn, { requestSignIn() })) }, stampDestination: { AnyView(SessionRoamStampCameraView()) }, liveDestination: { AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await session.roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session))) }, posterDestination: { AnyView(SessionRoamPosterView(node: $0)) }, eventDestination: { target in
                         switch target {
                         case .activity(let id): return AnyView(ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))
                         case .topic(let id): return AnyView(SessionTopicDetailView(id: id, session: session))
@@ -461,7 +461,7 @@ struct SessionRootView: View {
                             return AnyView(TopicIssueView(issue: .unavailable))
                         }
                         return AnyView(SessionTopicDetailView(id: id, session: session))
-                    }, locationSettings: RoamSystemLocationSettingsProvider(), featureFlags: { await roamFeatureFlags() }, presentedAsSheet: true)
+                    }, locationSettings: RoamSystemLocationSettingsProvider(), featureFlags: { await session.roamFeatureFlags() }, presentedAsSheet: true)
                         .environment(\.roamPOIActions, session.makeRoamPOIActions())
                         .environment(\.roamReceivedStampReader, session.roamReceivedStampReader)
                         .environment(\.roamPassportHistoryReader, session.roamPassportHistoryReader)
@@ -1281,6 +1281,334 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
     return lightPrefixes.contains(where: { id.hasPrefix($0) || id.contains("-" + $0) }) ? nil : .dark
 }
 #endif
+
+/// Only a currently approved, saved portrait may reach the native shell. The shell never sees its URL.
+@MainActor struct NativeSessionAvatar {
+    struct Scope: Equatable {
+        let accountID: Int
+        let epoch, viewerRevision: UInt64
+        let approval, lifetime: UUID
+        let avatarDigest: String
+    }
+
+    private let owner: Scope
+    private let key: ProfileCurrentAvatarReadKey
+    private let reader: ProfileCurrentAvatarReader
+    private let jpeg: Data
+
+    static func scope(_ session: AppSession, _ visibility: ProfileSavedMediaVisibility) -> Scope? {
+        guard visibility.active, let account = session.account, account.id > 0 else { return nil }
+        let media = session.profileSavedMediaIdentity(.avatar)
+        guard let approval = media.approvalRevision else { return nil }
+        return Scope(accountID: account.id, epoch: session.sessionRevision, viewerRevision: media.viewerRevision,
+                     approval: approval, lifetime: visibility.lifetime,
+                     avatarDigest: ProfileAvatarExact.hash(Data(account.avatar.utf8)))
+    }
+
+    func data(for current: Scope?, session: AppSession) -> Data? {
+        guard owner == current, session.account?.id == owner.accountID, session.sessionRevision == owner.epoch else { return nil }
+        let edit = session.profileEditCoordinator
+        guard let snapshot = edit.currentAvatarReadSnapshot,
+              reader.key(snapshot: snapshot, identity: edit.identity, viewerRevision: edit.viewerRevision) == key else { return nil }
+        return jpeg
+    }
+
+    static func load(_ owner: Scope, session: AppSession, visibility: ProfileSavedMediaVisibility,
+                     reader: ProfileCurrentAvatarReader) async -> Self? {
+        let edit = session.profileEditCoordinator
+        func current() -> Bool {
+            !Task.isCancelled && visibility.matches(owner.lifetime) && scope(session, visibility) == owner && reader.isConfigured
+        }
+        guard current() else { return nil }
+        // Reuse the saved snapshot even during edits. Never refresh a draft or supersede a confirmation.
+        if let saved = edit.currentAvatarReadSnapshot {
+            if let avatar = session.account?.avatar, !avatar.isEmpty,
+               !avatar.utf8.elementsEqual(saved.avatar.utf8) { return nil }
+        } else {
+            guard !edit.isBusy, !edit.isLocked, edit.confirmation == nil, await edit.load() else { return nil }
+        }
+        guard current(), let snapshot = edit.currentAvatarReadSnapshot,
+              let key = reader.key(snapshot: snapshot, identity: edit.identity, viewerRevision: edit.viewerRevision),
+              key.identity.accountID == owner.accountID, key.approvalRevision == owner.approval,
+              key.viewerRevision == owner.viewerRevision else { return nil }
+        let latest = { current() ? edit.currentAvatarReadSnapshot : nil }
+        guard let bytes = try? await reader.image(snapshot: snapshot, key: key, currentSnapshot: latest),
+              current(), let clean = try? RetainedImageSanitizer.sanitize(bytes), current() else { return nil }
+        return Self(owner: owner, key: key, reader: reader, jpeg: clean.jpeg)
+    }
+}
+
+@MainActor private struct NativeSessionRoot: View {
+    @ObservedObject var session: AppSession
+    let language: String
+    @Environment(\.scenePhase) private var phase
+    @State private var visibility = ProfileSavedMediaVisibility()
+    @State private var avatar: NativeSessionAvatar?
+
+    var body: some View {
+        let scope = phase == .active ? NativeSessionAvatar.scope(session, visibility) : nil
+        CheinAppRoot(lang: CheinNativeUI.lang(language),
+                     account: session.account.map {
+                         CheinCurrentAccount(id: $0.id, nickname: $0.nickname, avatarData: avatar?.data(for: scope, session: session))
+                     },
+                     destination: { path in
+                         AnyView(NativeSessionDestination(session: session, path: path).id(path == "scan-entry" ? nil : session.sessionRevision))
+                     },
+                     login: { AnyView(NativeLoginHost(session: session)) })
+            .task { await session.bootstrap() }
+            .onAppear { visibility.appear(active: phase == .active) }
+            .onChange(of: phase) { _, next in
+                visibility.scene(active: next == .active)
+                avatar = nil
+            }
+            .onDisappear { visibility.disappear(); avatar = nil }
+            .task(id: scope) {
+                guard !Task.isCancelled else { return }
+                avatar = nil
+                guard let scope, let reader = session.profileSavedMediaReaders?.avatar,
+                      let result = await NativeSessionAvatar.load(scope, session: session, visibility: visibility, reader: reader),
+                      !Task.isCancelled, scope == NativeSessionAvatar.scope(session, visibility) else { return }
+                avatar = result
+            }
+    }
+}
+
+extension MPParityRoute {
+    /// Only fixed paths from CheinSessionPage. A prototype order, gift or payment is never a receipt.
+    static func nativeEntry(_ path: String) -> Self {
+        switch path {
+        case "subpackageMember/market/passes/index": .passes(tab: .shop)
+        case "subpackageMember/market/pass-order/index": .passes(tab: .orders)
+        case "subpackageMember/market/membership/index": .membership
+        case "subpackageMember/market/library/index": .library(kind: .all)
+        case "subpackageMember/market/gift/index": .gift(token: "")
+        case "subpackagePass/reveal/index": .reveal(paid: nil)
+        case "subpackageA/pages/video-bounty/index": .videoBounty(campaignKey: nil, topicID: nil)
+        case "subpackageJourney/pages/promo/index": .journeyPromo
+        case "pages/club/settlement/index": .clubSettlement(clubID: nil, mine: true, personal: false)
+        case "post-compose": .screen(page: "pages/square/list/index", query: [:])
+        default: .screen(page: path, query: [:])
+        }
+    }
+}
+
+@MainActor private extension AppSession {
+    /// Flags for the live roam map. The `return` stays in this method so a view builder does not treat it as a view.
+    func roamFeatureFlags() async -> LaunchFeatureFlags {
+        guard let reader = g6FeatureFlagsReader() else { return .allOff }
+        if case .loaded(let flags) = await reader.load(token: g6Token()) { return flags }
+        return .allOff
+    }
+
+    func playerLiveRoam() -> AnyView {
+        let session = self
+        return AnyView(RoamLiveSessionView(controller: session.makeRoamLiveSessionController(), localHistoryReader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader, tileMemoryReader: session.roamTileMemoryReader, featureFlags: { await session.roamFeatureFlags() }).environment(\.inGameChannelHost, session.inGameChannelHost).environment(\.roamOfficialArrival, RoamOfficialArrivalDeps(reader: session.officialEventReader, actions: session.officialActionCoordinator)).environment(\.roamRunnerActions, session.roamRunnerActions).environment(\.roamPresenceVisibility, { [weak presenceOwner = session] in await presenceOwner?.setRoamPresenceVisibility(sessionID: $0, visible: $1) }).environment(\.roamClearLocal, { [weak clearOwner = session] in clearOwner?.clearRoamLocalHistory() ?? false }).environment(\.roamDiscoverDestinations, session.roamDiscoverDestinations).environment(\.roamFinishedRecordsArchive, RoamFinishedRecordsUpload.install(on: session)))
+    }
+}
+
+@MainActor private struct NativeSessionDestination: View {
+    @ObservedObject var session: AppSession
+    let path: String
+    @State private var showsLogin = false
+
+    @Environment(\.cheinRootTab) private var rootTab
+    @Environment(\.cheinLang) private var lang
+
+    @ViewBuilder private var destination: some View {
+        switch path {
+        case "post-compose":
+            if let workspace = session.squareWorkspace() {
+                SquareWorkspaceView(coordinator: workspace).id(workspace.session)
+            } else {
+                MPParityDestination(route: .nativeEntry(path))
+            }
+        case "follow-list", "follow-list-followers":
+            if session.account == nil {
+                NativeLoginHost(session: session)
+            } else {
+                ProfileFollowListView(flow: session.makeProfileFollowListFlow(
+                    initialKind: path == "follow-list-followers" ? .followers : .following),
+                    squareReader: session.squareReader, actions: session.socialActionCoordinator)
+                    .id(session.contentDetailRevision)
+            }
+        case "user-profile-self":
+            if let id = session.account?.id, id > 0 {
+                MPReviewedPageScreen(page: "pages/userinfo/userinfo", query: ["userId": String(id)])
+            } else {
+                NativeLoginHost(session: session)
+            }
+        case "notifications":
+            SessionMessagingHome(session: session)
+                .toolbar {
+                    NavigationLink {
+                        PlayerNotificationSettings(session: session)
+                    } label: {
+                        Label(lang == .zh ? "通知设置" : "Notification settings", systemImage: "gearshape")
+                    }
+                }
+        case "notify-settings":
+            PlayerNotificationSettings(session: session)
+        case "scan-entry":
+            PlayerCodeEntry(session: session)
+        case "roam-start":
+            session.playerLiveRoam()
+        case "roam-passport":
+            RoamExperienceHubView(reader: session.roamExperienceReader, albumMetadataReader: session.roamAlbumMetadataReader,
+                tileMemoryReader: session.roamTileMemoryReader, sessionFactReader: session.roamSessionFactReader,
+                stampDestination: { AnyView(SessionRoamStampCameraView().environmentObject(session)) },
+                liveDestination: { session.playerLiveRoam() }, toolsReader: session.roamPassportToolsReader,
+                privateToolsReader: session.roamPrivateToolsReader,
+                anniversaryRouteDestination: { raw in
+                    guard let id = Int(raw), id > 0, String(id) == raw else { return AnyView(TopicIssueView(issue: .unavailable)) }
+                    return AnyView(SessionTopicDetailView(id: id, session: session))
+                })
+                .environment(\.roamPassportHistoryReader, session.roamPassportHistoryReader)
+        case "subpackageJourney/pages/xmas/index":
+            PlayerChristmasRoutes(session: session)
+        case "pages/play/circle/index":
+            PlayCircleRetiredLinkView { rootTab?("home", nil, nil) }
+        default:
+            MPParityDestination(route: .nativeEntry(path))
+        }
+    }
+
+    var body: some View {
+        Group {
+            if path == "pages/index/index" {
+                SessionHomeFeedView(onSignIn: { showsLogin = true })
+            } else {
+                NavigationStack { destination }
+            }
+        }
+        .modifier(MPParityPassEnvironment(session: session))
+        .environmentObject(session)
+        .environment(\.rootSignIn, RootSignIn { resume in
+            guard session.account == nil else { resume?(); return }
+            // A new session reloads this destination. Never replay an action from the old session.
+            showsLogin = true
+        })
+        .cySheet(isPresented: $showsLogin) {
+            LoginView(intent: .player).environmentObject(session)
+        }
+    }
+}
+
+@MainActor private struct PlayerNotificationSettings: View {
+    let session: AppSession
+    @Environment(\.cheinLang) private var lang
+    @State private var permission = NativeNotificationPermissionState(provider: NativeNotificationPermissionAdapter())
+
+    var body: some View {
+        List {
+            NativeNotificationPermissionEntry()
+            if session.account != nil {
+                NativeChannelNotificationEntry(permission: permission) { scope in
+                    session.makeNativeChannelNotificationFlow(scope: scope)
+                }
+            }
+        }
+        .navigationTitle(lang == .zh ? "通知设置" : "Notification settings")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+@MainActor private struct PlayerChristmasRoutes: View {
+    let session: AppSession
+    @Environment(\.cheinLang) private var lang
+    @State private var live: Bool?
+
+    var body: some View {
+        Group {
+            if live == true {
+                XmasHuntHomeView(account: session.account.map { String($0.id) } ?? "",
+                    topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) })
+            } else if live == false {
+                ContentUnavailableView {
+                    Label(lang == .zh ? "暂时无法查看圣诞路线" : "Christmas routes unavailable", systemImage: "map")
+                } actions: {
+                    CYStateActions {
+                        Button(lang == .zh ? "重试" : "Retry") { live = nil }
+                    }
+                }
+            } else {
+                ProgressView().task {
+                    guard let first = XmasHuntCatalogSource.topicIDs.min() else { live = false; return }
+                    let available = (try? await session.topicReader.topicDetail(id: first)) != nil
+                    if !Task.isCancelled { live = available }
+                }
+            }
+        }
+    }
+}
+
+@MainActor private struct PlayerCodeEntry: View {
+    @ObservedObject var session: AppSession
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
+    @State private var scanning = false
+    @State private var invalid = false
+    @State private var pending: NativeEntryIntent?
+    @State private var entry: NativeEntryPresentation?
+
+    var body: some View {
+        VStack(spacing: CheinSpace.titleToContent) {
+            Image(systemName: "qrcode.viewfinder").font(.largeTitle).accessibilityHidden(true)
+            if invalid {
+                Text(lang == .zh ? "未识别到可打开的城瘾链接" : "No supported Chein link found")
+                    .multilineTextAlignment(.center)
+            }
+            Button(lang == .zh ? "扫一扫" : "Scan code") {
+                invalid = false
+                scanning = true
+            }.buttonStyle(CYPrimaryButtonStyle())
+        }
+        .padding(CheinSpace.side)
+        .onChange(of: session.account?.id) { old, _ in
+            pending = nil
+            scanning = false
+            guard let owned = entry else { return }
+            if old == nil, case .teamInvitation = owned.intent, session.nativeEntry?.id == owned.id { return }
+            if session.nativeEntry?.id == owned.id { session.dismissNativeEntry() }
+            entry = nil
+        }
+        .cySheet(isPresented: $scanning, onDismiss: openScannedPage) {
+            NativeQRScanner { raw in
+                let router = ScanRouter(links: NativeEntryLinkPolicy(verifiedHTTPSOrigins: AppSession.verifiedLinkOrigins()))
+                switch router.route(raw) {
+                case .entry(let intent):
+                    switch intent {
+                    case .content, .teamInvitation, .publicMerchant, .badge: pending = intent
+                    default: invalid = true
+                    }
+                case .unrecognized: invalid = true
+                }
+            }
+            .cySheet(detents: [.large])
+        }
+        .cySheet(item: Binding<NativeEntryPresentation?>(
+            get: { entry },
+            set: { next in
+                if next == nil, let owned = entry, session.nativeEntry?.id == owned.id {
+                    session.dismissNativeEntry()
+                }
+                entry = next
+            }
+        )) { target in
+            NativeEntryLandingView(entry: target, session: session, goHome: { rootTab?("home", nil, nil) })
+                .onChange(of: session.nativeEntry?.id) { _, id in
+                    if id != target.id { entry = nil }
+                }
+                .cySheet(detents: [.large])
+        }
+    }
+
+    private func openScannedPage() {
+        guard let intent = pending else { return }
+        pending = nil
+        session.receiveNativeIntent(intent)
+        entry = session.nativeEntry
+    }
+}
 
 /// The native player UI built from the approved prototype (`CheinUI`). Off by default until the owner
 /// signs off; turn on with the `--chein-ui` launch argument or the `chein.nativeUI` default.

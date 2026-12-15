@@ -37,12 +37,33 @@ public enum L10Teams {
     ]
 }
 
+/// The lane receives prototype parameters, never verified team or registration IDs.
+/// A hosted page must select a real record again, even for numeric-looking demo IDs.
+enum L10Entry: Equatable {
+    case preview, routed(String), missingTeam, missingTopic, missingStory
+
+    static func resolve(_ id: String, hosted: Bool, registered: (String) -> Bool) -> Self {
+        guard hosted else { return .preview }
+        let destination: String
+        switch id {
+        case "team-create": destination = "order-list"
+        case "team-detail", "my-teams": destination = "my-teams"
+        case "team-join": destination = "team-join"
+        case "club-topic-detail": return .missingTopic
+        case "club-topic-story": return .missingStory
+        default: return .missingTeam
+        }
+        // Without a registered host path CheinRoutedPage could re-enter this same lane.
+        return registered(destination) ? .routed(destination) : .missingTeam
+    }
+}
+
 public struct L10TeamsRoot: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
-    @State private var path: [String] = []
-    @State private var landing: [String: String] = [:]
-    @State private var routeParams: [String: [String: String]] = [:]
+    @State private var path: [L10StackEntry] = []
+    @State private var rootID = UUID()
     @State private var drag: CGFloat = 0
     @State private var pageWidth: CGFloat = 1
     @State private var edgeArmed = false
@@ -58,14 +79,17 @@ public struct L10TeamsRoot: View {
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
             ZStack {
-                if path.isEmpty == false {
-                    page(underID, state: underState)
-                        .offset(x: -width * 0.3 * (1 - min(max(drag, 0), width) / width))
-                        .allowsHitTesting(false)
+                // Keep each stack item's SwiftUI identity and local state until it is popped.
+                ForEach(entries) { entry in
+                    let isTop = entry.id == entries.last?.id
+                    let isUnder = entry.id == entries.dropLast().last?.id
+                    page(entry.pageID, state: entry.state, params: entry.params)
+                        .offset(x: isTop ? drag : -width * 0.3 * (1 - min(max(drag, 0), width) / width))
+                        .opacity(isTop || isUnder ? 1 : 0)
+                        .allowsHitTesting(isTop)
+                        .accessibilityHidden(!isTop)
+                        .simultaneousGesture(edgeSwipe(width: width))
                 }
-                page(topID, state: topState)
-                    .offset(x: drag)
-                    .simultaneousGesture(edgeSwipe(width: width))
             }
             .onAppear { pageWidth = width }
             .onChange(of: width) { _, next in pageWidth = next }
@@ -80,6 +104,7 @@ public struct L10TeamsRoot: View {
             }
         ))
         .environmentObject(session)
+        .preference(key: CheinInnerNavigation.self, value: !path.isEmpty || pageID == "club-topic-detail" || pageID == "club-topic-story")
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .overlay(alignment: .bottom) {
             if let toast = session.toast {
@@ -92,28 +117,16 @@ public struct L10TeamsRoot: View {
         }
     }
 
-    private var topID: String { path.last ?? pageID }
-
-    private var topState: String {
-        path.isEmpty ? state : (landing[topID] ?? "normal")
-    }
-
-    private var underID: String {
-        let ids = [pageID] + path
-        return ids.count > 1 ? ids[ids.count - 2] : pageID
-    }
-
-    private var underState: String {
-        underID == pageID ? state : (landing[underID] ?? "normal")
+    private var entries: [L10StackEntry] {
+        [L10StackEntry(id: rootID, pageID: pageID, state: state, params: [:])] + path
     }
 
     private func push(_ id: String, state next: String, params: [String: String]) {
-        landing[id] = next
-        routeParams[id] = params
+        let entry = L10StackEntry(id: UUID(), pageID: id, state: next, params: params)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            path.append(id)
+            path.append(entry)
             drag = pageWidth
         }
         Task { @MainActor in
@@ -163,7 +176,42 @@ public struct L10TeamsRoot: View {
     }
 
     @ViewBuilder
-    private func page(_ id: String, state: String) -> some View {
+    private func page(_ id: String, state: String, params: [String: String]) -> some View {
+        switch L10Entry.resolve(id, hosted: sessionPage != nil, registered: { CheinSessionPage.path(for: $0) != nil }) {
+        case .routed(let destination):
+            CheinRoutedPage(id: destination)
+        case .missingTeam:
+            TeamDetailView(state: "missing-param")
+        case .missingTopic, .missingStory:
+            // Preserve the missing-link state without offering to share a sample event.
+            let story = id == "club-topic-story"
+            let title = CheinCopy(zh: "剧情与玩法", en: "Story and gameplay")
+            L10Scaffold(title: story ? title : nil, collapsesTitle: story) {
+                if story {
+                    L10Text(copy: title, style: .largeTitle, weight: .bold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                L10Status(
+                    title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
+                    detail: story
+                        ? CheinCopy(zh: "缺少主题信息，请从俱乐部页面重新进入", en: "Theme info is missing. Re-enter from the club page")
+                        : CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
+                    systemImage: "exclamationmark.triangle",
+                    primary: CheinCopy(zh: "返回", en: "Back"),
+                    primaryKind: .secondary,
+                    onPrimary: { pop() }
+                )
+            }
+            .topicSwipeBack(enabled: true) { pop() }
+        case .preview:
+            previewPage(id, state: state, params: params)
+        }
+    }
+
+    @ViewBuilder
+    private func previewPage(_ id: String, state: String, params: [String: String]) -> some View {
         switch id {
         case "team-create":
             TeamCreateView(state: state)
@@ -178,9 +226,16 @@ public struct L10TeamsRoot: View {
         case "club-topic-story":
             TopicStoryView(state: state)
         default:
-            L10ExternalPage(pageID: id, state: state, params: routeParams[id] ?? [:])
+            L10ExternalPage(pageID: id, state: state, params: params)
         }
     }
+}
+
+private struct L10StackEntry: Identifiable {
+    let id: UUID
+    let pageID: String
+    let state: String
+    let params: [String: String]
 }
 
 struct L10ExternalPage: View {

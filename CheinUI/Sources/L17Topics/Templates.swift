@@ -6,6 +6,7 @@ struct L17TemplateDetail: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var reading = L17Reading.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var tab = 0
     @State private var descOpen = false
     @State private var rulesOpen = false
@@ -13,6 +14,7 @@ struct L17TemplateDetail: View {
     @State private var heartTick = 0
     @State private var gameID = L17TplHandoff.gameID ?? "g1"
 
+    private var effectiveSize: DynamicTypeSize { max(typeSize, reading.size) }
     private var game: L17Game { L17Data.game(gameID) }
     private var detail: L17GameDetail { L17Data.detail(of: game) }
     private var mine: Bool { ["mine", "off-shelf", "rejected"].contains(session.pageState) }
@@ -26,8 +28,10 @@ struct L17TemplateDetail: View {
                 VStack(spacing: 0) {
                     L17TplBareNav()
                     L17TplSkeleton()
+                        .opacity(0.5)
                     Spacer(minLength: 0)
                 }
+                .background(CheinColor.ground)
             case "error":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -55,26 +59,39 @@ struct L17TemplateDetail: View {
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         .cheinHaptic(.light, trigger: heartTick)
         .l17Chrome($session)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, effectiveSize)
     }
 
     private var content: some View {
-        L17TplHeroScroll(symbol: game.symbol, picture: game.cover, title: game.title, trailing: { navRight }) {
+        L17TplHeroScroll(symbol: game.symbol, picture: game.cover, title: game.title, gameplay: true, trailing: { navRight }) {
             VStack(alignment: .leading, spacing: 0) {
                 head
                     .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, L17Metric.inset)
+                    .padding(.top, 10)
                     .padding(.bottom, L17Metric.block - 4)
                 if signedOut {
-                    L17Banner(symbol: "person", text: L17Copy("登录后可以应用和收藏玩法", "Log in to apply and save gameplay"), actionTitle: L17Copy("登录", "Log in")) { session.go("login") }
-                        .padding(.horizontal, L17Metric.inset)
-                        .padding(.bottom, L17Metric.inset)
+                    Button { session.go("login") } label: {
+                        HStack(spacing: L17Metric.tight) {
+                            L17Icon(name: "person.fill", style: .footnote, color: CheinColor.accent)
+                            L17Text(L17Copy("登录后可以应用和收藏玩法", "Sign in to apply and save gameplay"), style: .footnote, color: CheinColor.accent)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            L17Text(L17Copy("登录", "Sign in"), style: .footnote, weight: .medium, color: CheinColor.accent)
+                                .layoutPriority(1)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(L17PressStyle())
+                    .padding(.horizontal, L17Metric.inset)
+                    .padding(.bottom, 10)
                 }
                 cta
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.bottom, L17Metric.block)
                 ownBanner
-                L17Tabs(titles: [L17Copy("详情", "Details"), L17Copy("能力", "Capabilities")], selection: $tab)
+                tabs
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.bottom, L17Metric.stack)
                 Group {
@@ -101,6 +118,28 @@ struct L17TemplateDetail: View {
         }
     }
 
+    private var tabs: some View {
+        let titles = [L17Copy("详情", "Details"), L17Copy("能力", "Skills")]
+        return HStack(spacing: 22) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button { tab = index } label: {
+                    L17Text(titles[index], style: .subhead, weight: .semibold,
+                            color: tab == index ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .frame(minHeight: CheinHit.minimum)
+                        .overlay(alignment: .bottom) {
+                            if tab == index { Capsule().fill(CheinColor.textPrimary).frame(height: 2) }
+                        }
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .accessibilityAddTraits(tab == index ? .isSelected : [])
+            }
+        }
+        .cheinHaptic(.selection, trigger: tab)
+    }
+
     private var publisher: CheinCopy {
         mine ? L17Copy("我的作品", "My work") : L17Copy("城瘾", "Chein")
     }
@@ -108,13 +147,16 @@ struct L17TemplateDetail: View {
     // MARK: head + CTA
 
     private var head: some View {
-        HStack(alignment: .center, spacing: L17Metric.inset) {
+        let layout = effectiveSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: L17Metric.stack))
+            : AnyLayout(HStackLayout(spacing: L17Metric.inset))
+        return layout {
             Button(action: {
                     L17TplHandoff.viewerPicture = game.cover
                     session.present(.viewer(L17TplCaption.pack(game.title)))
                 }) {
                 L17Mark(symbol: game.symbol, picture: game.cover)
-                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                    .frame(width: 123, height: 123)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinSpace.sectionTop / 2, y: L17Metric.stack - 2)
             }
@@ -122,13 +164,15 @@ struct L17TemplateDetail: View {
             .accessibilityLabel(Text(L17Copy("查看封面 \(game.title.zh) 的封面", "View cover. Cover of \(game.title.en)").text(lang)))
             VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
                 L17Text(game.title, style: .title3, weight: .bold)
-                    .lineLimit(2)
+                    .lineLimit(effectiveSize.isAccessibilitySize ? nil : 2)
                 Button(action: { session.go(mine ? "me" : "template-shelf") }) {
-                    L17Text(publisher, style: .subhead, color: CheinColor.textSecondary)
-                        .lineLimit(1)
-                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    L17Text(publisher, style: .subhead, color: CheinColor.textPrimary.opacity(0.82))
+                        .lineLimit(effectiveSize.isAccessibilitySize ? nil : 1)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
+                .padding(.vertical, effectiveSize.isAccessibilitySize ? 0 : -8)
                 if !mine {
                     L17Text(L17Copy("官方", "Official"), style: .caption, weight: .bold, color: CheinColor.primaryText)
                         .padding(.horizontal, L17Metric.tight - 2)
@@ -136,7 +180,7 @@ struct L17TemplateDetail: View {
                         .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs / 2))
                 }
             }
-            Spacer(minLength: 0)
+            if !effectiveSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
     }
 
@@ -154,7 +198,7 @@ struct L17TemplateDetail: View {
             L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享玩法", "Share game"), haptic: .medium) {
                 session.present(.share(shareLine(game.title)))
             }
-            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+            .frame(width: 50, height: 50)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
         }
     }
@@ -237,7 +281,7 @@ struct L17TemplateDetail: View {
             trailing()
         }
         .padding(.horizontal, L17Metric.stack + 2)
-        .padding(.vertical, L17Metric.tight / 2)
+        .padding(.vertical, L17Metric.tight)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, L17Metric.inset)
         .padding(.top, -L17Metric.tight)
@@ -263,7 +307,8 @@ struct L17TemplateDetail: View {
         VStack(alignment: .leading, spacing: L17Metric.block) {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
                 section("book.closed", L17Copy("简介", "Intro"))
-                L17Text(detail.description, style: .subhead, color: CheinColor.textSecondary)
+                L17Text(detail.description, style: .subhead, color: CheinColor.textPrimary.opacity(0.8))
+                    .lineSpacing(7)
                     .lineLimit(descOpen ? nil : 4)
                 if descLong {
                     moreButton(open: descOpen, closed: L17Copy("更多", "More")) { descOpen.toggle() }
@@ -273,11 +318,15 @@ struct L17TemplateDetail: View {
             if session.pageState == "rejected" {
                 L17Banner(symbol: "exclamationmark.triangle", text: L17Copy("审核反馈：封面图包含第三方商标，请替换后重新提交", "Review note: the cover includes a third-party logo. Replace it and submit again"), tone: CheinColor.destructive)
             }
-            HStack(spacing: L17Metric.tight) {
+            let statsLayout = effectiveSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: L17Metric.tight))
+                : AnyLayout(HStackLayout(spacing: L17Metric.tight))
+            statsLayout {
                 stat(L17Copy("\(game.uses)", "\(game.uses)"), L17Copy("采用次数", "Times adopted"))
                 stat(L17Copy(detail.rating, detail.rating), L17Copy("评分", "Rating"))
                 stat(L17Copy("\(game.minutes) 分钟", "\(game.minutes) min"), L17Copy("预计时长", "Estimated duration"))
             }
+            .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: L17Metric.stack) {
                 section("list.number", L17Copy("规则", "Rules"))
                 VStack(alignment: .leading, spacing: L17Metric.stack - 2) {
@@ -553,9 +602,10 @@ struct L17TemplateDetail: View {
             L17Text(value, style: .body, weight: .bold)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            L17Text(label, style: .caption, color: CheinColor.textTertiary)
+            L17Text(label, style: .caption, color: CheinColor.textSecondary)
+                .lineSpacing(6)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, L17Metric.stack)
         .padding(.vertical, L17Metric.stack - 1)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
@@ -912,9 +962,9 @@ struct L17TopicTemplateDetail: View {
             case "loading":
                 VStack(spacing: 0) {
                     L17TplBareNav()
-                    L17TplSkeleton()
-                    Spacer(minLength: 0)
+                    loadingSkeleton
                 }
+                .background(CheinAmbientGround().ignoresSafeArea())
             case "error":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -984,8 +1034,35 @@ struct L17TopicTemplateDetail: View {
         return "\(brand) · \(theme.title.text(lang))"
     }
 
+    // template.js skel(): line widths are percentages of the padded viewport.
+    private var loadingSkeleton: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(alignment: .leading, spacing: L17Metric.stack) {
+                    RoundedRectangle(cornerRadius: 4)
+                        .frame(height: 268)
+                        .padding(.bottom, 6)
+                    let widths: [CGFloat] = [0.70, 0.40, 1, 1, 0.85]
+                    ForEach(widths.indices, id: \.self) { index in
+                        Capsule()
+                            .frame(width: geo.size.width * widths[index], height: 14)
+                            .padding(.top, index == 2 ? L17Metric.block : 0)
+                    }
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .phaseAnimator(reduceMotion ? [false] : [false, true]) { view, bright in
+                    view.opacity(bright ? 0.10 : 0.05)
+                } animation: { _ in .easeInOut(duration: 0.6) }
+            }
+        }
+        .padding(.horizontal, L17Metric.inset)
+        .padding(.top, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
+    }
+
     private var content: some View {
-        L17TplHeroScroll(symbol: theme.symbol, picture: theme.cover, title: theme.title, trailing: {
+        L17TplHeroScroll(symbol: theme.symbol, picture: theme.cover, title: theme.title, gameplay: true, trailing: {
             L17IconButton(name: "ellipsis", label: L17Copy("更多", "More")) {
                 session.present(.menu(L17Menu(id: "td-more", title: nil, items: [
                     L17MenuItem(id: "td-share", title: L17Copy("分享主题模板", "Share theme template")),
@@ -997,7 +1074,7 @@ struct L17TopicTemplateDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 head
                     .padding(.horizontal, L17Metric.inset)
-                    .padding(.top, L17Metric.inset)
+                    .padding(.top, 10)
                     .padding(.bottom, L17Metric.block - 4)
                 HStack(spacing: L17Metric.stack) {
                     L17TplBusyButton(title: L17Copy("用这个模板", "Use this template")) {
@@ -1011,7 +1088,7 @@ struct L17TopicTemplateDetail: View {
                 }
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.bottom, L17Metric.block)
-                L17Tabs(titles: [L17Copy("详情", "Details"), L17Copy("能力", "Capabilities")], selection: $tab)
+                tabs
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.bottom, L17Metric.stack)
                 Group {
@@ -1025,6 +1102,28 @@ struct L17TopicTemplateDetail: View {
         }
     }
 
+    private var tabs: some View {
+        let titles = [L17Copy("详情", "Details"), L17Copy("能力", "Skills")]
+        return HStack(spacing: 22) {
+            ForEach(titles.indices, id: \.self) { index in
+                Button { tab = index } label: {
+                    L17Text(titles[index], style: .subhead, weight: .semibold,
+                            color: tab == index ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .frame(minHeight: CheinHit.minimum)
+                        .overlay(alignment: .bottom) {
+                            if tab == index { Capsule().fill(CheinColor.textPrimary).frame(height: 2) }
+                        }
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L17PressStyle())
+                .accessibilityAddTraits(tab == index ? .isSelected : [])
+            }
+        }
+        .cheinHaptic(.selection, trigger: tab)
+    }
+
     private var head: some View {
         HStack(alignment: .center, spacing: L17Metric.inset) {
             Button(action: {
@@ -1032,19 +1131,22 @@ struct L17TopicTemplateDetail: View {
                 session.present(.viewer(L17TplCaption.pack(theme.title)))
             }) {
                 L17Mark(symbol: theme.symbol, picture: theme.cover)
-                    .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 2)
+                    .frame(width: 123, height: 123)
                     .clipShape(CheinRadius.continuous(CheinRadius.m))
+                    .contentShape(CheinRadius.continuous(CheinRadius.m))
                     .shadow(color: CheinColor.ground.opacity(0.35), radius: CheinSpace.sectionTop / 2, y: L17Metric.stack - 2)
             }
             .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("查看封面 \(theme.title.zh) 的封面", "View cover. Cover of \(theme.title.en)").text(lang)))
             VStack(alignment: .leading, spacing: L17Metric.tight / 2) {
                 L17Text(theme.title, style: .title3, weight: .bold)
+                    .lineSpacing(2)
                     .lineLimit(2)
                 Button(action: { session.go("template-shelf") }) {
                     L17Text(theme.author, style: .subhead, color: CheinColor.textSecondary)
                         .lineLimit(1)
-                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
                 if theme.official {
@@ -1069,7 +1171,8 @@ struct L17TopicTemplateDetail: View {
         VStack(alignment: .leading, spacing: L17Metric.block) {
             VStack(alignment: .leading, spacing: L17Metric.stack) {
                 section("book.closed", L17Copy("剧情", "Story"))
-                L17Text(opening, style: .subhead, color: CheinColor.textSecondary)
+                L17Text(opening, style: .subhead, color: CheinColor.textPrimary.opacity(0.8))
+                    .lineSpacing(6)
                     .lineLimit(open ? nil : 4)
                 Button(action: {
                     withAnimation(reduceMotion ? nil : CheinMotion.push) { open.toggle() }
@@ -1089,7 +1192,7 @@ struct L17TopicTemplateDetail: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 L17Text(chapter.title, style: .subhead, weight: .bold)
                                     .lineLimit(1)
-                                L17Text(chapter.story, style: .caption, color: CheinColor.textTertiary)
+                                L17Text(chapter.story, style: .caption, color: CheinColor.textSecondary)
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 0)

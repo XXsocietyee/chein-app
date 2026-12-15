@@ -12,6 +12,7 @@ struct IMListView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     @State private var phase: String
     @State private var items: [L06IMListItem]
@@ -32,15 +33,16 @@ struct IMListView: View {
     }
 
     var body: some View {
-        L06Page(title: CheinCopy(zh: "消息", en: "Messages"), settings: false, trailing: {
+        L06Page(title: CheinCopy(zh: "消息", en: "Messages"), settings: false, root: true, trailing: {
             HStack(spacing: CheinRadius.xs) {
-                L06IconButton(systemName: "square.and.pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
+                L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New messages"), glass: true) {
                     session.go(CheinLink.to("im-new"))
                 }
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) {
                     more()
                 }
             }
+            .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
         }) {
             content
         }

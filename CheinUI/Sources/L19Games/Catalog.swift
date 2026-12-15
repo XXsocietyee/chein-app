@@ -46,6 +46,16 @@ public enum L19Games {
         ),
     ]
 
+    /// The preview map is browsable, but only the host owns registrations and earned cards.
+    static func entry(for pageID: String, state: String, hosted: Bool) -> String? {
+        guard hosted else { return nil }
+        if pageID == "journey-xmas" { return pageID }
+        if pageID == "xmas-hunt", ["book", "flip", "hunting", "xmas-finale"].contains(state) {
+            return "journey-xmas"
+        }
+        return nil
+    }
+
     public static func title(for id: String) -> String {
         pages.first { $0.id == id }?.title ?? id
     }

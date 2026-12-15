@@ -12,6 +12,7 @@ struct L13RefundView: View {
     @State private var note = ""
     @State private var missing: String?
     @State private var primed = false
+    @State private var hasScrolled = false
     @State private var showTitle = false
     @State private var refreshing = false
     @State private var settle: CGFloat = 1
@@ -47,8 +48,11 @@ struct L13RefundView: View {
                 form
             }
         }
-        .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: showTitle, trailing: nil))
+        .padding(.top, -12)
+        .background { CheinAmbientGround() }
+        .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: showTitle, clear: !hasScrolled, trailing: nil))
         .onPreferenceChange(L13ScrollMinY.self) { y in
+            hasScrolled = y < -1
             let next = y < -56
             if next != showTitle { showTitle = next }
         }
@@ -87,9 +91,10 @@ struct L13RefundView: View {
                 L13HoldAction(title: L13Copy.notInterested, symbol: "xmark") { session.toast(L13Copy.lessLikeThis, haptic: .selection) }
             ])
         }) {
-            // `.lrow`: 112 × 70 thumb (12 pt), 17 pt title, 13 pt ticket line, 12 pt paid line, hairline under the text.
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                L13Thumb(path: L13Pictures.order(order.id), width: 112, height: 70, radius: CheinRadius.s)
+            // `.lrow` (+ late override `padding:14px 16px; gap:16px; img radius 16`): 112 × 70 thumb,
+            // 17 pt title, 13 pt ticket line, 12 pt paid line, hairline under the text.
+            HStack(alignment: .center, spacing: CheinSpace.side) {
+                L13Thumb(path: L13Pictures.order(order.id), width: 112, height: 70, radius: CheinRadius.m)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(order.title.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -102,7 +107,7 @@ struct L13RefundView: View {
                         .lineLimit(1)
                     Text(L13Copy.paidLine(L13Money.exact(order.wechat), order.points).text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, CheinRadius.xs - 2)
                 }
@@ -116,7 +121,7 @@ struct L13RefundView: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, CheinRadius.s - 2)
+            .padding(.vertical, CheinSpace.side - 2)
             .contentShape(Rectangle())
         }
         .scaleEffect(settle)
@@ -137,15 +142,26 @@ struct L13RefundView: View {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.refundTitle)
                 summary
+                    .padding(.top, CheinSpace.side)
                 if order.qty > 1 {
                     L13SectionTitle(copy: L13Copy.howMany)
                     L13Group {
                         HStack {
                             L13Text(copy: L13Copy.refundCount(qty, order.qty))
                             Spacer()
-                            HStack(spacing: CheinSpace.side) {
+                            HStack(spacing: 0) {
                                 step(false)
                                 step(true)
+                            }
+                            .background {
+                                CheinRadius.continuous(8)
+                                    .fill(CheinColor.secondaryFill)
+                                    .frame(height: 32)
+                                    .overlay {
+                                        Rectangle()
+                                            .fill(CheinColor.textTertiary)
+                                            .frame(width: 0.5, height: 32)
+                                    }
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
@@ -272,7 +288,8 @@ struct L13RefundView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
         .background(CheinColor.ground)
     }
 
@@ -292,7 +309,7 @@ struct L13RefundView: View {
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text((up ? L13Copy.moreTickets : L13Copy.fewer).text(lang)))
@@ -330,6 +347,8 @@ struct L13RefundView: View {
             VStack(spacing: CheinSpace.side) {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.refundTitle)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
                 result(symbol: "checkmark", tint: CheinColor.success, title: L13Copy.submitted, detail: L13Copy.refundEstimate(cash: L13Money.exact(calc.cash), points: calc.points))
                 L13Timeline(steps: [
                     L13TimelineStep(id: "ask", title: L13Copy.submitRefund, time: L13Copy.justReason(reason >= 0 ? L13Fixtures.reasons[reason].text(lang) : L13Fixtures.reasons[0].text(lang)), phase: .done),
@@ -337,14 +356,15 @@ struct L13RefundView: View {
                     L13TimelineStep(id: "back", title: L13Copy.backWeChat, time: nil, phase: .todo)
                 ])
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.xs)
                 CheinButton(L13Copy.viewRefund.text(lang)) {
                     session.orderID = order.id
                     session.go("order-detail", state: "refunding")
                 }
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary) { session.go("ticket-wallet") }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
         }
         .coordinateSpace(name: "l13scroll")
     }
@@ -354,6 +374,8 @@ struct L13RefundView: View {
             VStack(spacing: CheinSpace.side) {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.refundTitle)
+                    .padding(.horizontal, -CheinSpace.side)
+                    .padding(.top, -CheinSpace.side)
                 result(symbol: "xmark", tint: CheinColor.destructive, title: L13Copy.notSubmitted, detail: L13Copy.notSubmittedDetail)
             CheinButton(L13Copy.refreshRetry.text(lang), enabled: !refreshing) {
                 guard refreshing == false else { return }
@@ -367,7 +389,8 @@ struct L13RefundView: View {
             }
             CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }
             }
-            .padding(CheinSpace.side)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
         }
         .coordinateSpace(name: "l13scroll")
     }
@@ -454,9 +477,10 @@ struct L13RefundView: View {
             // `.ticketing-b-result .ring` pops in (`ticketing-b-pop`: scale .4 → 1 on the spring).
             L13ResultRing(symbol: symbol, tint: tint, fill: tint.opacity(0.18))
             L13Text(copy: title, style: .title2, weight: .bold, alignment: .center)
+                .frame(maxWidth: live == "failed" ? 270 : .infinity)
             L13Text(copy: detail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                .frame(maxWidth: 270)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, CheinSpace.sectionTop)
     }
 }

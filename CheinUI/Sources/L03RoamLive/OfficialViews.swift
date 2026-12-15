@@ -219,33 +219,35 @@ struct OfficialRoutePage: View {
         }
         .l03EdgeBack(enabled: !isRoot)
         .safeAreaInset(edge: .bottom) {
-            if shown == "normal" || shown == "no-nodes" {
-                CheinButton(L03Text.along.text(lang)) {
-                    chrome.routeID = route.id
-                    chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
-                }
-                // Prototype `.cta`: 18 / 16 / 30 padding over a fade from clear to the page ground at 40 %.
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side + 2)
-                .padding(.bottom, L03Measure.tight)
-                .background {
-                    LinearGradient(
-                        stops: [
-                            .init(color: CheinColor.ground.opacity(0), location: 0),
-                            .init(color: CheinColor.ground, location: 0.4)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-                }
-            }
+            if shown == "normal", !nodes.isEmpty { alongButton }
         }
         .onAppear {
             if let id = routeParam ?? chrome.routeID {
                 route = L03Data.official(id)
             }
+        }
+    }
+
+    private var alongButton: some View {
+        CheinButton(L03Text.along.text(lang)) {
+            chrome.routeID = route.id
+            chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
+        }
+        // Prototype `.cta`: 18 / 16 / 30 padding over a fade from clear to the page ground at 40 %.
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side + 2)
+        .padding(.bottom, L03Measure.tight)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: CheinColor.ground.opacity(0), location: 0),
+                    .init(color: CheinColor.ground, location: 0.4)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
         }
     }
 
@@ -291,6 +293,7 @@ struct OfficialRoutePage: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .l03Fit()
                         .padding(CheinSpace.side)
+                    alongButton.padding(.top, CheinSpace.sectionTop)
                 }
                 VStack(spacing: L03Measure.tight * 1.25) {
                     ForEach(nodes) { stop in

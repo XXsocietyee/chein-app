@@ -141,6 +141,7 @@ final class L03Chrome: ObservableObject {
     @Published var path: [String] = []
     /// State + params of each pushed page, parallel to `path` (prototype `data-pstate` / `data-params`).
     @Published var hops: [L03Hop] = []
+    var canExit: Bool { CheinRoute.hasExit }
     @Published var popping = false
     @Published var notice: String?
     @Published var dialog: L03Dialog?
@@ -390,7 +391,25 @@ struct L03GlassIn: ViewModifier {
     }
 }
 
+// Prototype parameters (including decimal IDs) do not prove a server selection.
+enum L03Entry: Equatable {
+    case local, session(String), missingPOI, missingRoute
+
+    static func resolve(_ id: String, hosted: Bool) -> Self {
+        guard hosted else { return .local }
+        switch id {
+        case "roam-map", "roam-start", "official-routes": return .session(id)
+        case "roam-session": return .session("roam-start")
+        case "poi-detail": return .missingPOI
+        case "official-route": return .missingRoute
+        default: return .local
+        }
+    }
+}
+
 struct L03Root: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
     let pageID: String
     let state: String
     var params: [String: String] = [:]
@@ -407,35 +426,78 @@ struct L03Root: View {
             ZStack(alignment: .topLeading) {
                 if chrome.path.count < 2 {
                     lane(pageID, state: state, params: params, root: true)
+                        .allowsHitTesting(chrome.path.isEmpty)
+                        .accessibilityHidden(!chrome.path.isEmpty)
                         .offset(x: chrome.path.isEmpty ? 0 : -width * 0.3 * (1 - progress))
                 }
-                if chrome.path.count >= 2 {
-                    let below = chrome.hop(chrome.path.count - 2)
-                    lane(chrome.path[chrome.path.count - 2], state: below.state, params: below.params, root: false)
-                        .offset(x: -width * 0.3 * (1 - progress))
-                }
-                if let top = chrome.path.last {
-                    let hop = chrome.hop(chrome.path.count - 1)
-                    lane(top, state: hop.state, params: hop.params, root: false)
-                        .offset(x: dragX)
-                        .gesture(edgeSwipe(width: width))
+                // Keep the session and its recap alive while the record covers it.
+                ForEach(Array(chrome.path.enumerated()).suffix(2), id: \.offset) { index, id in
+                    let hop = chrome.hop(index)
+                    let top = index == chrome.path.count - 1
+                    lane(id, state: hop.state, params: hop.params, root: false)
+                        .offset(x: top ? dragX : -width * 0.3 * (1 - progress))
+                        .gesture(edgeSwipe(width: width), including: top ? .all : .none)
+                        .allowsHitTesting(top)
+                        .accessibilityHidden(!top)
                 }
             }
             .animation(trackingEdge || reduceMotion ? nil : (chrome.popping ? CheinMotion.swipeBackFinish : CheinMotion.push), value: chrome.path.count)
         }
         .background(CheinColor.ground.ignoresSafeArea())
-        .overlay(alignment: .bottom) { notice }
+        .overlay(alignment: .bottom) { notice.allowsHitTesting(false) }
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.notice)
         .overlay { dialogLayer }
         .overlay { menuLayer }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.dialog?.id)
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.menu?.id)
         // Last, so the notice, dialog and menu layers above are inside it too.
         .environmentObject(chrome)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !chrome.path.isEmpty) }
     }
 
+    @ViewBuilder
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
+        switch L03Entry.resolve(id, hosted: sessionPage != nil) {
+        case .local:
+            NavigationStack {
+                L03Page(pageID: id, state: state, params: params, isRoot: root)
+            }
+        case .session(let key):
+            if let sessionPage, let path = CheinSessionPage.path(for: key) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, { close(root) })
+            } else {
+                CheinBackButton { close(root) }
+            }
+        case .missingPOI:
+            missing(root, isRoute: false)
+        case .missingRoute:
+            missing(root, isRoute: true)
+        }
+    }
+
+    private func close(_ root: Bool) {
+        if root, let localBack { localBack() } else { chrome.pop() }
+    }
+
+    // No preview share menu or route actions while the real object is unknown.
+    private func missing(_ root: Bool, isRoute: Bool) -> some View {
         NavigationStack {
-            L03Page(pageID: id, state: state, params: params, isRoot: root)
+            ScrollView {
+                L03StateBox(symbol: isRoute ? "tray" : "mappin",
+                            title: (isRoute ? L03Text.gone : L03Text.missingNode).text(lang),
+                            actionTitle: (isRoute ? L03Text.routes : L03Text.backMap).text(lang)) {
+                    chrome.go(isRoute ? CheinLink.to("official-routes") : CheinLink.to("roam-map"))
+                }
+            }
+            .background(L03Ambient())
+            .navigationTitle((isRoute ? L03Text.routeDetail : L03Text.spot).text(lang))
+            .l03LargeNav()
+            .toolbar {
+                ToolbarItem(placement: .l03Lead) {
+                    CheinBackButton { close(root) }
+                }
+            }
         }
     }
 
@@ -470,17 +532,19 @@ struct L03Root: View {
 
     @ViewBuilder private var notice: some View {
         if let notice = chrome.notice {
+            // Prototype `.toast`: black capsule, min 124 × 40, 20 pt sides, rising to 168 pt above the bottom edge.
             Text(notice)
-                .font(.chein(.subhead, weight: .semibold))
+                .font(.chein(.subhead, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, 20)
                 .padding(.vertical, L03Measure.tight)
-                .frame(maxWidth: .infinity)
-                .background(CheinColor.surface, in: Capsule())
+                .frame(minWidth: 124, minHeight: 40)
+                .background(CheinColor.primaryText, in: Capsule())
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, 134)
+                .transition(.offset(y: 240).combined(with: .opacity))
                 .accessibilityAddTraits(.isStaticText)
         }
     }
@@ -819,12 +883,26 @@ struct L03SectionTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.chein(prominent ? .title3 : .subhead, weight: .bold))
+            .font(.chein(prominent ? .title3 : .subhead, weight: prominent ? .bold : .semibold))
             .foregroundStyle(prominent ? CheinColor.textPrimary : CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, prominent ? CheinSpace.side : 20)
             .padding(.top, CheinSpace.sectionTop)
+    }
+}
+
+/// Grouped-cell icon: 40 pt grey circle with a 20 pt glyph (prototype `.cell .ic` override).
+struct L03CellIcon: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.chein(.title3))
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(width: 40, height: 40)
+            .background(CheinColor.primaryFill.opacity(0.08), in: Circle())
+            .accessibilityHidden(true)
     }
 }
 
@@ -911,20 +989,43 @@ struct L03UndoBar: View {
 
 struct L03SheetHeader: View {
     let title: String
+    // Only pickers whose primary action is data-close share the close handler.
+    var showsDone = false
     let close: () -> Void
+    @Environment(\.cheinLang) private var lang
     @Environment(\.l03SheetDrag) private var drag
 
     var body: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Text(title)
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .contentShape(Rectangle())
-                .gesture(finger)
+        HStack(spacing: L03Measure.tight) {
             CheinGlassClose(action: close)
                 .modifier(L03GlassIn())
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+                .accessibilityAddTraits(.isHeader)
+                .gesture(finger)
+            if showsDone {
+                Button(action: close) {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(CheinColor.accent, in: Circle())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L03PressStyle())
+                .accessibilityLabel(Text(L03Text.done.text(lang)))
+                .modifier(L03GlassIn())
+            } else {
+                Color.clear
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -937,13 +1038,14 @@ struct L03SheetHeader: View {
 
 struct L03BackToolbar: ViewModifier {
     var isRoot: Bool
+    var enabled: Bool
     @EnvironmentObject private var chrome: L03Chrome
 
     func body(content: Content) -> some View {
         content
             .l03HideSystemBack()
             .toolbar {
-                if !isRoot {
+                if enabled && (!isRoot || chrome.canExit) {
                     ToolbarItem(placement: .l03Lead) {
                         CheinBackButton { chrome.pop() }
                     }
@@ -953,8 +1055,8 @@ struct L03BackToolbar: ViewModifier {
 }
 
 extension View {
-    func l03Back(isRoot: Bool) -> some View {
-        modifier(L03BackToolbar(isRoot: isRoot))
+    func l03Back(isRoot: Bool, enabled: Bool = true) -> some View {
+        modifier(L03BackToolbar(isRoot: isRoot, enabled: enabled))
     }
 
     @ViewBuilder
@@ -1039,6 +1141,7 @@ struct L03SpotSheet: View {
     var session = false
     var arrived = false
     var checked = false
+    var approximate = false
     var meters = 0
     var onCheckIn: (() -> Void)?
     var onClose: (() -> Void)?
@@ -1101,6 +1204,8 @@ struct L03SpotSheet: View {
     @ViewBuilder private var sessionActions: some View {
         if checked {
             CheinButton(L03Text.checked.text(lang), enabled: false, disabledReason: L03Text.stampIn.text(lang)) {}
+        } else if arrived && approximate {
+            CheinButton(L03Text.checkIn.text(lang), enabled: false, disabledReason: L03Text.approxMsg.text(lang)) {}
         } else if arrived {
             L03SealHoldButton(title: L03Text.checkIn.text(lang)) {
                 close()
@@ -1126,5 +1231,47 @@ struct L03SpotSheet: View {
         if checked { return L03Text.stampIn.text(lang) }
         if arrived { return L03Text.arrivedHere.text(lang) }
         return L03Text.about.text(lang) + "\(meters)" + L03Text.metersUnit.text(lang)
+    }
+}
+
+/// Left-aligned wrapping row (prototype `display:flex;flex-wrap:wrap;gap:8px`).
+struct L03FlowRow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var line: CGFloat = 0
+        var widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                y += line + spacing
+                x = 0
+                line = 0
+            }
+            x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x: CGFloat = bounds.minX
+        var y: CGFloat = bounds.minY
+        var line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                y += line + spacing
+                x = bounds.minX
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
     }
 }

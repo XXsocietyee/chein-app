@@ -12,9 +12,6 @@ struct InvitePage: View {
     @State private var failedOnce = false
     @State private var shareCard = false
     @State private var shareOpen = false
-    @State private var shareClose = 0
-    @State private var cardClose = 0
-    @State private var closeCardAfterShare = false
     @State private var retried = false
     @State private var moreTaps = 0
 
@@ -68,56 +65,42 @@ struct InvitePage: View {
         .animation(CheinMotion.push, value: more)
         .animation(CheinMotion.push, value: phase)
         .l16EdgeBack(enabled: !shareCard && !shareOpen)
-        .overlay {
-            ZStack {
-                if shareCard {
-                    L16MotionSheet(recessed: shareOpen, dismissSignal: cardClose, onDismiss: { shareCard = false }) {
-                        L16HeadedSheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
-                            VStack(spacing: CheinSpace.side) {
-                                Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textTertiary)
-                                Text("CY8816")
-                                    .font(Font.chein(.largeTitle, weight: .heavy).monospacedDigit())
-                                    .tracking(CheinRadius.xs / 2)
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .textSelection(.enabled)
-                                Text(CheinCopy(zh: "好友首次购买后，你获得 120 积分", en: "You earn 120 points after a friend's first purchase").text(lang))
-                                    .font(.chein(.footnote))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(CheinSpace.side)
-                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                            HStack(spacing: CheinSpace.side) {
-                                CheinButton(CheinCopy(zh: "复制邀请码", en: "Copy invite code").text(lang), kind: .secondary) {
-                                    bus.say(CheinCopy(zh: "已复制邀请码 CY8816", en: "Copied invite code CY8816"), lang: lang)
-                                    cardClose += 1
-                                }
-                                CheinButton(CheinCopy(zh: "分享给好友", en: "Share with friends").text(lang)) {
-                                    shareOpen = true
-                                }
-                            }
-                        }
+        .l16Sheet(isPresented: $shareCard) {
+            L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), onConfirm: { shareOpen = true }) {
+                VStack(spacing: CheinSpace.side) {
+                    Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                    Text("CY8816")
+                        .font(Font.chein(.largeTitle, weight: .heavy).monospacedDigit())
+                        .tracking(CheinRadius.xs / 2)
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .textSelection(.enabled)
+                    Text(CheinCopy(zh: "好友首次购买后，你获得 120 积分", en: "You earn 120 points after a friend's first purchase").text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(CheinSpace.side)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                HStack(spacing: CheinSpace.side) {
+                    CheinButton(CheinCopy(zh: "复制邀请码", en: "Copy invite code").text(lang), kind: .secondary) {
+                        bus.say(CheinCopy(zh: "已复制邀请码 CY8816", en: "Copied invite code CY8816"), lang: lang)
+                        shareCard = false
+                    }
+                    CheinButton(CheinCopy(zh: "分享给好友", en: "Share with friends").text(lang)) {
+                        shareOpen = true
                     }
                 }
-                if shareOpen {
-                    L16MotionSheet(dismissSignal: shareClose, onDismiss: {
-                        shareOpen = false
-                        if closeCardAfterShare {
-                            closeCardAfterShare = false
-                            shareCard = false
-                        }
-                    }) {
-                        L16HeadedSheet(title: CheinCopy(zh: "分享", en: "Share")) {
-                            L16ShareCover {
-                                closeCardAfterShare = true
-                                shareClose += 1
-                            }
-                        }
-                    }
+            }
+        }
+        .l16Sheet(isPresented: $shareOpen) {
+            L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
+                L16ShareCover {
+                    shareOpen = false
+                    shareCard = false
                 }
             }
         }

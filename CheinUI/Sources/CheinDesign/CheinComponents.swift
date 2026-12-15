@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
 public struct CheinButton: View {
     public enum Kind {
@@ -69,6 +72,7 @@ private struct CheinPressStyle: ButtonStyle {
 }
 
 public struct CheinBackButton: View {
+    @Environment(\.cheinLang) private var lang
     private let action: () -> Void
     @State private var taps = 0
 
@@ -88,12 +92,13 @@ public struct CheinBackButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
-        .accessibilityLabel(Text("Back"))
+        .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
         .cheinHaptic(.selection, trigger: taps)
     }
 }
 
 public struct CheinGlassClose: View {
+    @Environment(\.cheinLang) private var lang
     private let action: () -> Void
     @State private var taps = 0
 
@@ -109,11 +114,12 @@ public struct CheinGlassClose: View {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .bold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(CheinColor.textPrimary)
         .background(.ultraThinMaterial, in: Circle())
-        .accessibilityLabel(Text("Close"))
+        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
         .cheinHaptic(.light, trigger: taps)
     }
 }
@@ -185,15 +191,18 @@ public struct CheinField: View {
 }
 
 public struct CheinFormConfirm: View {
+    @Environment(\.cheinLang) private var lang
     private let isComplete: Bool
     private let missing: String
+    private let actionLabel: String?
     private let action: () -> Void
     @State private var note: String?
     @State private var taps = 0
 
-    public init(isComplete: Bool, missing: String, action: @escaping () -> Void) {
+    public init(isComplete: Bool, missing: String, actionLabel: String? = nil, action: @escaping () -> Void) {
         self.isComplete = isComplete
         self.missing = missing
+        self.actionLabel = actionLabel
         self.action = action
     }
 
@@ -211,12 +220,14 @@ public struct CheinFormConfirm: View {
                 Image(systemName: "checkmark")
                     .font(.system(size: 17, weight: .bold))
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(CheinColor.primaryText)
-            .background(CheinColor.primaryFill, in: Circle())
+            .foregroundStyle(Color.white)
+            .background(CheinColor.accent, in: Circle())
             .opacity(isComplete ? 1 : 0.35)
             .cheinHaptic(isComplete ? .success : .warning, trigger: taps)
+            .accessibilityLabel(Text(actionLabel ?? CheinCopy(zh: "确认", en: "Confirm").text(lang)))
 
             if let note {
                 Text(note)
@@ -371,4 +382,141 @@ public struct CheinDock: View {
     }
     .padding()
     .cheinGround(.content)
+}
+
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
+public extension View {
+    func cheinWithdrawalContact(isPresented: Binding<Bool>) -> some View {
+        modifier(CheinWithdrawalContact(isPresented: isPresented))
+    }
+}
+
+private struct CheinWithdrawalContact: ViewModifier {
+    @Environment(\.cheinLang) private var lang
+    @Binding var isPresented: Bool
+    func body(content: Content) -> some View {
+        var raw = Bundle.main.infoDictionary?["CheinSupportWeChat"] as? String
+        #if DEBUG
+        raw = raw ?? ProcessInfo.processInfo.environment["CHEIN_SUPPORT_WECHAT"]
+        #endif
+        let id = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let valid = id.wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil &&
+            id.lowercased().wholeMatch(of: #/x+|[-_]+|.*placeholder.*|todo|tbd|null|none|change_?me|replace_?.*|your_.*|chein_?support_?wechat/#) == nil
+        return content.alert(CheinCopy(zh: "平台客服微信号", en: "Platform Support WeChat ID").text(lang), isPresented: $isPresented) {
+            Button(CheinCopy(zh: "返回", en: "Back").text(lang), role: .cancel) {}
+            Button(CheinCopy(zh: "复制", en: "Copy").text(lang)) {
+                guard valid else { return }
+                #if os(iOS)
+                UIPasteboard.general.string = id
+                #elseif os(macOS)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(id, forType: .string)
+                #endif
+            }.disabled(!valid)
+        } message: {
+            Text(verbatim: valid ? id : CheinCopy(zh: "客服微信号暂不可用", en: "Support WeChat ID is temporarily unavailable.").text(lang))
+        }
+    }
+}
+
+public extension View {
+    /// Yield vertical movement before the row competes with its enclosing scroll view.
+    func cheinRowSwipe(changed: @escaping (CGSize) -> Void, ended: @escaping (Bool) -> Void) -> some View {
+        modifier(CheinRowSwipe(changed: changed, ended: ended))
+    }
+}
+
+private struct CheinRowSwipe: ViewModifier {
+    let changed: (CGSize) -> Void
+    let ended: (Bool) -> Void
+    @GestureState private var tracking = false
+
+    func body(content: Content) -> some View {
+#if os(iOS)
+        if #available(iOS 18.0, *) {
+            content.gesture(Pan(changed: changed, ended: ended))
+        } else {
+            legacy(content)
+        }
+#else
+        legacy(content)
+#endif
+    }
+
+    private func legacy(_ content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                .updating($tracking) { _, active, _ in active = true }
+                .onChanged { changed($0.translation) }
+                .onEnded { _ in ended(false) }
+        )
+        .onChange(of: tracking) { _, active in
+            if !active { ended(true) }
+        }
+    }
+
+#if os(iOS)
+    @available(iOS 18.0, *)
+    private struct Pan: UIGestureRecognizerRepresentable {
+        let changed: (CGSize) -> Void
+        let ended: (Bool) -> Void
+
+        final class Recognizer: UIGestureRecognizer {
+            private var origin = CGPoint.zero
+            private(set) var delta = CGSize.zero
+
+            override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+                guard numberOfTouches == 1, let touch = touches.first else {
+                    state = state == .possible ? .failed : .cancelled
+                    return
+                }
+                origin = touch.location(in: nil)
+                delta = .zero
+            }
+
+            override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+                guard let point = touches.first?.location(in: nil) else { return }
+                let dx = point.x - origin.x
+                let dy = point.y - origin.y
+                delta = CGSize(width: dx, height: dy)
+                if state == .possible {
+                    guard max(abs(dx), abs(dy)) > 10 else { return }
+                    guard abs(dx) > abs(dy) * 1.3 else {
+                        state = .failed
+                        return
+                    }
+                    state = .began
+                } else {
+                    state = .changed
+                }
+            }
+
+            override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+                state = state == .possible ? .failed : .ended
+            }
+
+            override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+                state = state == .possible ? .failed : .cancelled
+            }
+        }
+
+        func makeUIGestureRecognizer(context: Context) -> Recognizer {
+            Recognizer(target: nil, action: nil)
+        }
+
+        func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+            switch recognizer.state {
+            case .began, .changed: changed(recognizer.delta)
+            case .ended: ended(false)
+            case .cancelled: ended(true)
+            default: break
+            }
+        }
+    }
+#endif
 }

@@ -343399,6 +343399,22 @@
         }
       }
     },
+    "roamSub.w208.voucher.renderFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The QR code could not be generated. Please retry."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销码二维码没能生成，请重试"
+          }
+        }
+      }
+    },
     "roamSub.w208.voucher.retry": {
       "extractionState": "manual",
       "localizations": {

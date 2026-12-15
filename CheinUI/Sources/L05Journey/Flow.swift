@@ -23,7 +23,29 @@ struct L05Frame: Identifiable {
     }
 }
 
+// Verified invite tokens, owned badge images and run scopes belong to the native
+// session. Neither a prototype state nor a card index authorizes a real action.
+enum L05Entry: Equatable {
+    case local, session(String), missing(String)
+
+    static func resolve(_ id: String, hosted: Bool) -> Self {
+        guard hosted else { return .local }
+        switch id {
+        case "journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d":
+            return .missing("missing-param")
+        case "journey-xmas-city":
+            return .missing("notfound")
+        case "journey-xmas", "order-list", "p3-badge-wall":
+            return .session(id)
+        default:
+            return .local
+        }
+    }
+}
+
 public struct L05JourneyFlow: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
     @State private var stack: [L05Frame]
     @State private var cityID: String
     @State private var badgeIndex: Int
@@ -43,15 +65,17 @@ public struct L05JourneyFlow: View {
             let width = max(geo.size.width, 1)
             ZStack {
                 ForEach(Array(stack.enumerated()), id: \.element.id) { index, frame in
-                    page(frame.pageID, params: frame.params, state: binding(index))
+                    page(frame.pageID, params: frame.params, state: binding(index, frame), root: index == 0)
                         .environment(\.l05, bridge(isRoot: index == 0))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .offset(x: travel(index: index, width: width))
                         .zIndex(Double(index))
                         .allowsHitTesting(index == stack.count - 1)
+                        .accessibilityHidden(index != stack.count - 1)
                         .transition(.move(edge: .trailing))
                 }
             }
+            .preference(key: CheinInnerNavigation.self, value: stack.count > 1)
             .simultaneousGesture(backSwipe(width: width))
         }
         .l05Toast($toast)
@@ -66,7 +90,13 @@ public struct L05JourneyFlow: View {
                 }
             },
             back: {
-                guard stack.count > 1, !finishing else { return }
+                guard !swiping, !finishing else { return }
+                guard stack.count > 1 else {
+                    if isRoot {
+                        if let localBack { localBack() } else { CheinRoute.exitRoute() }
+                    }
+                    return
+                }
                 withAnimation(CheinMotion.swipeBackFinish) { stack.removeLast() }
             },
             swap: { raw in
@@ -129,15 +159,39 @@ public struct L05JourneyFlow: View {
             }
     }
 
-    private func binding(_ index: Int) -> Binding<String> {
+    private func binding(_ index: Int, _ frame: L05Frame) -> Binding<String> {
         Binding(
-            get: { stack[index].state },
-            set: { stack[index].state = $0 }
+            get: {
+                guard stack.indices.contains(index), stack[index].id == frame.id else { return frame.state }
+                return stack[index].state
+            },
+            set: { value in
+                guard stack.indices.contains(index), stack[index].id == frame.id,
+                      stack[index].pageID == frame.pageID else { return }
+                stack[index].state = value
+            }
         )
     }
 
     @ViewBuilder
-    private func page(_ id: String, params: [String: String], state: Binding<String>) -> some View {
+    private func page(_ id: String, params: [String: String], state: Binding<String>, root: Bool) -> some View {
+        switch L05Entry.resolve(id, hosted: sessionPage != nil) {
+        case .session(let key):
+            if let sessionPage, let path = CheinSessionPage.path(for: key) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, { bridge(isRoot: root).back() })
+            } else {
+                CheinBackButton { bridge(isRoot: root).back() }
+            }
+        case .missing(let reason):
+            localPage(id, params: [:], state: .constant(reason))
+        case .local:
+            localPage(id, params: params, state: state)
+        }
+    }
+
+    @ViewBuilder
+    private func localPage(_ id: String, params: [String: String], state: Binding<String>) -> some View {
         switch id {
         case "journey-report": JourneyReportPage(state: state)
         case "journey-landing": JourneyLandingPage(state: state)

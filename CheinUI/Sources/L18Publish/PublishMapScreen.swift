@@ -2,13 +2,30 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+struct L18MapDraft {
+    @Binding var chapters: [TopicEditorScreen.Chapter]
+    @Binding var selection: Int
+    let title: @MainActor (TopicEditorScreen.Chapter, Int) -> CheinCopy
+    let copy: @MainActor (String) -> CheinCopy
+}
+
+private enum L18MapDraftKey: EnvironmentKey {
+    static var defaultValue: L18MapDraft? { nil }
+}
+
+extension EnvironmentValues {
+    var l18MapDraft: L18MapDraft? {
+        get { self[L18MapDraftKey.self] }
+        set { self[L18MapDraftKey.self] = newValue }
+    }
+}
+
 /// 地图模式 (proto publish-topic.js `publish-map`, styles in dnd.js `tt5-map`).
 /// Full-bleed dark map, numbered pins joined by a dotted orange route, a glass card for the selected
 /// stop, a white ＋ FAB and a hint under the nav. Pins follow the finger from the first point of
 /// contact (lift 1.3×), the route redraws live, and a drop saves with "已移动节点位置"; a tap without
 /// movement selects the pin (1.15×, orange) and the card springs in again.
-/// A fresh publish draft has no nodes, so `normal` shows the route the editor holds after a template
-/// is loaded; `empty` hides it. ＋ always lands in the last chapter and switches back to `normal`.
+/// The editor supplies the current chapters. A standalone map starts empty.
 struct PublishMapScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
@@ -17,9 +34,9 @@ struct PublishMapScreen: View {
     @State private var live: String
     @State private var toast: CheinCopy?
     @State private var toastSeq = 0
-    @State private var nodes: [MapStop]
-    @State private var chapters: [CheinCopy]
-    @State private var selected: Int = 0
+    @Environment(\.l18MapDraft) private var draft
+    @State private var nodes: [MapStop] = []
+    @State private var chapters: [CheinCopy] = []
     @State private var opened: String?
     @State private var dragging: String?
     @State private var dragMoved = false
@@ -42,14 +59,37 @@ struct PublishMapScreen: View {
     init(state: String) {
         self.state = state
         _live = State(initialValue: state)
-        _nodes = State(initialValue: PublishMapScreen.sample)
-        _chapters = State(initialValue: PublishMapScreen.sampleChapters)
+    }
+
+    private func loadRoute() {
+        guard let draft else {
+            nodes = []
+            chapters = []
+            return
+        }
+        var route = draft.chapters
+        let span = CGFloat(max(1, route.reduce(0) { $0 + $1.nodes.count } - 1))
+        chapters = route.indices.map { draft.title(route[$0], $0) }
+        nodes = []
+        for ci in route.indices {
+            for ni in route[ci].nodes.indices {
+                let stop = route[ci].nodes[ni]
+                let point = stop.mapPoint ?? Self.position(stop.name, nodes.count, span)
+                route[ci].nodes[ni].mapPoint = point
+                nodes.append(MapStop(id: stop.id,
+                    name: stop.name == "新节点" ? CheinCopy(zh: "新节点", en: "New stop") : draft.copy(stop.name),
+                    chapter: chapters[ci],
+                    place: stop.addr.isEmpty ? CheinCopy(zh: "还没选地点", en: "No place picked yet") : draft.copy(stop.addr),
+                    game: draft.copy(stop.game.isEmpty ? "细节观察" : stop.game), x: point.x, y: point.y))
+            }
+        }
+        if route != draft.chapters { draft.chapters = route }
     }
 
     /// `empty` renders no pins even though the draft still holds its chapters (proto: `state === 'empty' ? [] : mapNodes(S)`).
     private var shown: [MapStop] { live == "empty" ? [] : nodes }
 
-    private var current: Int { min(selected, max(0, shown.count - 1)) }
+    private var current: Int { min(draft?.selection ?? 0, max(0, shown.count - 1)) }
 
     var body: some View {
         GeometryReader { geo in
@@ -92,11 +132,10 @@ struct PublishMapScreen: View {
         .cheinHaptic(.selection, trigger: pickTick)
         .cheinHaptic(.medium, trigger: addTick)
         .cheinHaptic(.warning, trigger: warnTick)
+        .onAppear { loadRoute() }
         .onChange(of: state) { _, next in
             live = next
-            nodes = PublishMapScreen.sample
-            chapters = PublishMapScreen.sampleChapters
-            selected = 0
+            loadRoute()
             dragging = nil
         }
         .task(id: toastSeq) {
@@ -192,6 +231,14 @@ struct PublishMapScreen: View {
                 dragging = nil
                 dragMoved = false
                 if moved {
+                    if let draft, let pin = nodes.first(where: { $0.id == stopID }) {
+                        for ci in draft.chapters.indices {
+                            if let ni = draft.chapters[ci].nodes.firstIndex(where: { $0.id == stopID }) {
+                                draft.chapters[ci].nodes[ni].mapPoint = CGPoint(x: pin.x, y: pin.y)
+                                break
+                            }
+                        }
+                    }
                     dropTick += 1
                     report(CheinCopy(zh: "已移动节点位置", en: "Stop moved"))
                 } else {
@@ -201,10 +248,10 @@ struct PublishMapScreen: View {
     }
 
     private func select(_ index: Int) {
-        guard index != selected || live != "normal" else { return }
+        guard let draft, index != current || live != "normal" else { return }
         pickTick += 1
         withAnimation(CheinMotion.pop) {
-            selected = index
+            draft.selection = index
             live = "normal"
         }
     }
@@ -263,12 +310,14 @@ struct PublishMapScreen: View {
 
     private var addButton: some View {
         Button {
-            guard let chapter = chapters.last else {
+            guard let draft, let chapter = chapters.last, let last = draft.chapters.indices.last else {
                 warnTick += 1
                 report(CheinCopy(zh: "先创建一个章节", en: "Create a chapter first"))
                 return
             }
-            let id = "new-\(nodes.count + 1)-\(addTick)"
+            let id = UUID().uuidString
+            draft.chapters[last].nodes.append(TopicEditorScreen.Stop(id: id, name: "新节点", addr: "",
+                game: "细节观察", desc: "", visit: 0, radius: 300, photos: 0, mapPoint: CGPoint(x: 0.5, y: 0.42)))
             addTick += 1
             withAnimation(CheinMotion.pop) {
                 nodes.append(MapStop(
@@ -281,7 +330,7 @@ struct PublishMapScreen: View {
                     y: 0.42
                 ))
                 live = "normal"
-                selected = nodes.count - 1
+                draft.selection = nodes.count - 1
             }
             report(CheinCopy(zh: "已添加节点，拖动放到合适的位置", en: "Stop added. Drag it into place"))
         } label: {
@@ -329,34 +378,10 @@ struct PublishMapScreen: View {
         toastSeq += 1
     }
 
-    // MARK: sample draft (D.chapters → chapterFrom, positions from mapNodes())
-
-    static let sampleChapters: [CheinCopy] = [
-        CheinCopy(zh: "第一章 · 门牌上的年份", en: "Chapter 1 · The year on the house number"),
-        CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower"),
-        CheinCopy(zh: "第三章 · 年轮的终点", en: "Chapter 3 · End of the growth rings")
-    ]
-
-    static let sample: [MapStop] = {
-        let c = sampleChapters
-        let raw: [(String, CheinCopy, CheinCopy, CheinCopy, CheinCopy)] = [
-            ("n1", CheinCopy(zh: "思南公馆", en: "Sinan Mansions"), c[0], CheinCopy(zh: "复兴中路 505 号", en: "505 Middle Fuxing Road"), CheinCopy(zh: "细节观察", en: "Detail spotting")),
-            ("n2", CheinCopy(zh: "周公馆", en: "Zhou Residence"), c[0], CheinCopy(zh: "思南路 73 号", en: "73 Sinan Road"), CheinCopy(zh: "秘密问答", en: "Secret Q&A")),
-            ("n3", CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall"), c[1], CheinCopy(zh: "延安东路 523 号", en: "523 Yan'an East Road"), CheinCopy(zh: "细节观察", en: "Detail spotting")),
-            ("n4", CheinCopy(zh: "大世界", en: "The Great World"), c[1], CheinCopy(zh: "西藏南路 1 号", en: "1 Xizang South Road"), CheinCopy(zh: "街头拼图", en: "Street puzzle")),
-            ("n5", CheinCopy(zh: "和平饭店", en: "Peace Hotel"), c[2], CheinCopy(zh: "南京东路 20 号", en: "20 East Nanjing Road"), CheinCopy(zh: "暗号接头", en: "Secret code meetup")),
-            ("n6", CheinCopy(zh: "外滩信号塔", en: "Bund Signal Tower"), c[2], CheinCopy(zh: "中山东二路 1 号", en: "1 Zhongshan East 2nd Road"), CheinCopy(zh: "拍照时刻", en: "Photo moment"))
-        ]
-        let span = CGFloat(max(1, raw.count - 1))
-        return raw.enumerated().map { i, item in
-            // mapNodes(): h = (firstChar * 37 + i * 53) % 9; mx = (odd ? 68 : 30) + h - 4; my = 22 + i / N * 50
-            let code = Int(item.1.zh.unicodeScalars.first?.value ?? 0)
-            let h = (code * 37 + i * 53) % 9
-            let mx = CGFloat((i % 2 == 1 ? 68 : 30) + h - 4) / 100
-            let my = (22 + CGFloat(i) / span * 50) / 100
-            return MapStop(id: item.0, name: item.1, chapter: item.2, place: item.3, game: item.4, x: mx, y: my)
-        }
-    }()
+    private static func position(_ name: String, _ i: Int, _ span: CGFloat) -> CGPoint {
+        let h = (Int(name.utf16.first ?? 0) * 37 + i * 53) % 9
+        return CGPoint(x: CGFloat((i % 2 == 1 ? 68 : 30) + h - 4) / 100, y: (22 + CGFloat(i) / span * 50) / 100)
+    }
 }
 
 /// `.tt5-map .bg`: `assets/gameplay/map-9914601-dark.jpg`, cover-cropped and brightened

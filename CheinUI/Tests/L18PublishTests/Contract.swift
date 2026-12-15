@@ -27,3 +27,10 @@ enum L18PublishContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func stopTapUsesThePrototypeMovementThreshold() {
+    #expect(L18TopicEdDnD.hold == 0.35)
+    #expect(!L18TopicEdDnD.exceededTapSlop(dx: -8, dy: 8))
+    #expect(L18TopicEdDnD.exceededTapSlop(dx: 8.1, dy: 0))
+    #expect(L18TopicEdDnD.exceededTapSlop(dx: 0, dy: -8.1))
+}

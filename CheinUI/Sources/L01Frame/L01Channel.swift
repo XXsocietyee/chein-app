@@ -18,6 +18,7 @@ struct ChannelRoot: View {
     @ObservedObject private var store = L01ChanStore.shared
     @State private var lift: L01ChanLift?
     @State private var serverQuery = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var dmQuery = ""
     @State private var openRow: String?
     @State private var switches = 0
@@ -73,7 +74,9 @@ struct ChannelRoot: View {
 
     @ViewBuilder
     private var ambient: some View {
-        if selection == "dm" || state == "signed-out" || state == "loading" {
+        if selection == "dm" && state != "signed-out" && state != "loading" {
+            CheinAmbientGround()
+        } else if state == "signed-out" || state == "loading" {
             LinearGradient(
                 colors: [CheinColor.accent.opacity(0.34), CheinColor.accent.opacity(0.08), CheinColor.ground.opacity(0)],
                 startPoint: .top,
@@ -502,7 +505,8 @@ struct ChannelRoot: View {
                     }
                     .foregroundStyle(CheinColor.textSecondary)
                     .padding(.leading, CheinRadius.s)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    // `.dc-cath`: 4 pt padding around a 12 px label (the tap area stays full width).
+                    .frame(maxWidth: .infinity, minHeight: CheinRadius.l, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L01PressStyle(scale: 0.98))
@@ -514,6 +518,8 @@ struct ChannelRoot: View {
                     label: CheinCopy(zh: "在\(group.title.zh)中创建频道", en: "Create channel in \(group.title.en)")
                 ) { session.open("dc-channel-create") }
                 .foregroundStyle(CheinColor.textSecondary)
+                .scaleEffect(0.8)
+                .padding(.vertical, -CheinRadius.xs)
                 .padding(.trailing, CheinRadius.xs / 2)
             }
             ForEach(rooms) { room in
@@ -529,25 +535,29 @@ struct ChannelRoot: View {
         if room.kind == "voice" {
             voiceRow(room, closed: closed)
         } else {
-            L01ChanAnchor { frame in
-                L01ChanRoomButton(
-                    onTap: { openRoom(room) },
-                    onHold: {
-                        present(L01ChanLift(
-                            frame: frame(),
-                            preview: AnyView(roomLabel(room).padding(.horizontal, CheinRadius.xs)),
-                            title: nil,
-                            items: roomMenu(room)
-                        ))
-                    }
-                ) {
-                    roomLabel(room)
-                }
+            roomButton(room, onTap: { openRoom(room) }) {
+                roomLabel(room)
             }
             .padding(.horizontal, CheinRadius.xs)
-            .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) {
-                present(L01ChanLift(frame: .zero, preview: nil, title: room.name, items: roomMenu(room)))
-            }
+        }
+    }
+
+    // Both text and voice channel headers are .dc-ch. The participant list is separate.
+    private func roomButton<Label: View>(
+        _ room: L01Fixtures.Room, onTap: @escaping () -> Void, @ViewBuilder label: @escaping () -> Label
+    ) -> some View {
+        L01ChanAnchor { frame in
+            L01ChanRoomButton(onTap: onTap, onHold: {
+                present(L01ChanLift(
+                    frame: frame(),
+                    preview: AnyView(label().padding(.horizontal, CheinRadius.xs)),
+                    title: nil,
+                    items: roomMenu(room)
+                ))
+            }) { label() }
+        }
+        .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) {
+            present(L01ChanLift(frame: .zero, preview: nil, title: room.name, items: roomMenu(room)))
         }
     }
 
@@ -561,7 +571,7 @@ struct ChannelRoot: View {
                 .frame(width: 22)
                 .opacity(unread ? 1 : 0.75)
             L01Text(room.name)
-                .font(.chein(.body, weight: unread ? .semibold : .medium))
+                .font(.chein(.subhead, weight: unread ? .semibold : .medium))
                 .frame(maxWidth: .infinity, alignment: .leading)
             if room.kind == "announce" {
                 Image(systemName: "lock.fill")
@@ -581,7 +591,8 @@ struct ChannelRoot: View {
         }
         .foregroundStyle(unread || mention > 0 ? CheinColor.textPrimary : CheinColor.textSecondary)
         .padding(.horizontal, 10)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.vertical, CheinRadius.xs)
+        .frame(minHeight: CheinSpace.side * 2 + 3)
         .overlay(alignment: .leading) {
             Capsule()
                 .fill(CheinColor.textPrimary)
@@ -594,14 +605,14 @@ struct ChannelRoot: View {
     private func voiceRow(_ room: L01Fixtures.Room, closed: Bool) -> some View {
         let live = !room.speaking.isEmpty
         return VStack(alignment: .leading, spacing: 6) {
-            Button { askVoice(room) } label: {
+            roomButton(room, onTap: { askVoice(room) }) {
                 HStack(spacing: CheinRadius.xs) {
                     Image(systemName: "speaker.wave.2.fill")
                         .font(.chein(.body, weight: .medium))
                         .frame(width: 22)
                         .opacity(live ? 1 : 0.75)
                     L01Text(room.name)
-                        .font(.chein(.body, weight: live ? .semibold : .medium))
+                        .font(.chein(.subhead, weight: live ? .semibold : .medium))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if live {
                         L01Text(CheinCopy(zh: "\(room.speaking.count) 人", en: "\(room.speaking.count) in voice"))
@@ -611,10 +622,10 @@ struct ChannelRoot: View {
                 }
                 .foregroundStyle(live ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .padding(.horizontal, 10)
-                .frame(minHeight: CheinHit.minimum)
+                .padding(.vertical, CheinRadius.xs)
+                .frame(minHeight: CheinSpace.side * 2 + 3)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L01ChanRowStyle())
             .accessibilityHint(Text(CheinCopy(zh: "加入语音", en: "Join voice").text(lang)))
             if live && !closed {
                 VStack(alignment: .leading, spacing: 6) {
@@ -731,22 +742,28 @@ struct ChannelRoot: View {
             let haystack = [item.title.zh, item.title.en, item.body.zh, item.body.en].joined(separator: " ")
             return haystack.localizedCaseInsensitiveContains(query)
         }
+        let header = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs))
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: CheinRadius.xs) {
+                header {
                     L01Text(CheinCopy(zh: "消息", en: "Messages"))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: CheinRadius.xs)
-                    L01ChanGlassButton(symbol: "square.and.pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
-                        session.open("im-new")
-                    }
-                    L01ChanAnchor { frame in
-                        L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
-                            present(L01ChanLift(frame: frame(), preview: nil, title: nil, items: messagesMore))
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
+                    HStack(spacing: CheinRadius.xs) {
+                        L01ChanGlassButton(symbol: "pencil", label: CheinCopy(zh: "新消息", en: "New messages")) {
+                            session.open("im-new")
+                        }
+                        L01ChanAnchor { frame in
+                            L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                                present(L01ChanLift(frame: frame(), preview: nil, title: nil, items: messagesMore))
+                            }
                         }
                     }
+                    .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                 }
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, CheinRadius.s)
@@ -843,11 +860,14 @@ struct ChannelRoot: View {
         let count = unreadCount(item)
         let muted = isMuted(item)
         let current = status(item)
-        return HStack(alignment: .center, spacing: 11) {
+        let stacked = AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        let detail = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.xs))
+        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 11) {
             ZStack(alignment: .bottomTrailing) {
                 if let symbol = item.symbol {
                     Image(systemName: symbol)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(item.tint, in: Circle())
@@ -869,13 +889,14 @@ struct ChannelRoot: View {
                         .offset(x: 3, y: 3)
                 }
             }
+            .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                heading {
                     Text(item.title.text(lang))
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: false, vertical: true)
                     if let tag = item.tag {
                         L01ChanTag(title: tag, symbol: item.kind == .sent || item.kind == .outvite ? "paperplane.fill" : nil, tone: .neutral)
@@ -886,15 +907,16 @@ struct ChannelRoot: View {
                             .foregroundStyle(CheinColor.textTertiary)
                             .accessibilityLabel(Text(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)))
                     }
-                    Spacer(minLength: 4)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                     Text(item.time.text(lang))
                         .font(.chein(.caption).monospacedDigit())
                         .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize()
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
-                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                detail {
                     Text(item.body.text(lang))
                         .font(.chein(.footnote))
+                        .lineSpacing(1.5)
                         .foregroundStyle(count > 0 ? CheinColor.textSecondary : CheinColor.textTertiary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -936,7 +958,7 @@ struct ChannelRoot: View {
 
     private func swipeActs(_ item: L01ChanItem) -> [L01ChanAct] {
         let readAct = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.accent) { markRead(item) }
-        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive, deletes: true) { delete(item) }
+        let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { delete(item) }
         switch item.kind {
         case .conv:
             let muted = isMuted(item)
@@ -1135,7 +1157,7 @@ fileprivate final class L01ChanStore: ObservableObject {
     @Published var statuses: [String: L01ChanStatus] = [:]
 }
 
-fileprivate enum L01ChanSpace {
+enum L01ChanSpace {
     static let name = "l01chan"
 }
 
@@ -1261,10 +1283,10 @@ fileprivate enum L01ChanFeed {
     static let items: [L01ChanItem] = {
         let system = CheinCopy(zh: "系统", en: "System")
         let sent = CheinCopy(zh: "已发送", en: "Sent")
-        let you = (glyph: "柚", tint: CheinColor.sealInk)
-        let lin = (glyph: "野", tint: CheinColor.success)
-        let bei = (glyph: "北", tint: CheinColor.accent)
-        let host = (glyph: "陈", tint: CheinColor.warning)
+        let you = (glyph: "柚", tint: Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255))
+        let lin = (glyph: "野", tint: Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255))
+        let bei = (glyph: "北", tint: Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255))
+        let host = (glyph: "陈", tint: Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255))
         return [
             L01ChanItem(id: "n1", kind: .note, title: CheinCopy(zh: "阿柚 赞了你的帖文", en: "A-You liked your post"), body: CheinCopy(zh: "外滩夜行：第三个线索在老码头", en: "Bund Night Walk: the third clue is at Old Dock"), time: CheinCopy(zh: "2 分钟前", en: "2 min ago"), glyph: you.glyph, tint: you.tint, badge: "heart.fill", badgeTint: CheinColor.destructive, unread: 1, page: "square"),
             L01ChanItem(id: "n2", kind: .note, title: CheinCopy(zh: "林野 评论了你的帖文", en: "Lin Ye commented on your post"), body: CheinCopy(zh: "「第三个线索我也找到了！老码头那家咖啡店门口。」", en: "“I found the third clue too! In front of the coffee shop at Old Dock.”"), time: CheinCopy(zh: "18 分钟前", en: "18 min ago"), glyph: lin.glyph, tint: lin.tint, badge: "bubble.left.fill", badgeTint: CheinColor.accent, unread: 1, page: "square"),
@@ -1300,6 +1322,7 @@ fileprivate struct L01ChanRailButton: View {
         case picture(String)
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     let content: Face
     let tint: Color
     let selected: Bool
@@ -1332,6 +1355,7 @@ fileprivate struct L01ChanRailButton: View {
         Button(action: tap) {
             ZStack {
                 face
+                    .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                     .frame(width: L01ChanMetric.icon, height: L01ChanMetric.icon)
                     .background(fill, in: CheinRadius.continuous(selected ? CheinRadius.m : CheinRadius.card))
                     .clipShape(CheinRadius.continuous(selected ? CheinRadius.m : CheinRadius.card))
@@ -1339,6 +1363,7 @@ fileprivate struct L01ChanRailButton: View {
                     .overlay(alignment: .bottomTrailing) {
                         if badge > 0 {
                             L01ChanCount(value: badge, muted: false)
+                                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xxxLarge : typeSize)
                                 .overlay(Capsule().stroke(CheinColor.ground, lineWidth: 3))
                                 .offset(x: 4, y: 3)
                                 .transition(.scale.combined(with: .opacity))
@@ -1394,15 +1419,6 @@ fileprivate struct L01ChanRailPress: ButtonStyle {
     }
 }
 
-/// `.dc-ch:active{background:rgba(255,255,255,.08)}`.
-fileprivate struct L01ChanRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(configuration.isPressed ? CheinColor.secondaryFill : Color.clear, in: CheinRadius.continuous(CheinRadius.xs))
-            .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
 // MARK: - Small parts
 
 fileprivate struct L01ChanPanelShape: Shape {
@@ -1442,6 +1458,7 @@ fileprivate struct L01ChanAvatar: View {
 }
 
 fileprivate struct L01ChanTag: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var symbol: String? = nil
     let tone: L01ChanTone
@@ -1454,7 +1471,7 @@ fileprivate struct L01ChanTag: View {
             }
             Text(title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
-                .fixedSize()
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         }
         .foregroundStyle(tone.ink)
         .padding(.horizontal, 6)
@@ -1464,6 +1481,7 @@ fileprivate struct L01ChanTag: View {
 }
 
 fileprivate struct L01ChanStatusChip: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let status: L01ChanStatus
     @Environment(\.cheinLang) private var lang
 
@@ -1478,7 +1496,7 @@ fileprivate struct L01ChanStatusChip: View {
             }
             Text(status.title.text(lang))
                 .font(.chein(.caption, weight: .semibold))
-                .fixedSize()
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 .contentTransition(.opacity)
         }
         .foregroundStyle(status.tone.ink)
@@ -1552,6 +1570,7 @@ fileprivate struct L01ChanBanner: View {
 }
 
 fileprivate struct L01ChanSearch: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let placeholder: CheinCopy
     @Binding var text: String
     @Environment(\.cheinLang) private var lang
@@ -1560,6 +1579,7 @@ fileprivate struct L01ChanSearch: View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.footnote, weight: .semibold))
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                 .foregroundStyle(CheinColor.textTertiary)
             TextField(placeholder.text(lang), text: $text)
                 .font(.chein(.subhead))
@@ -1570,6 +1590,7 @@ fileprivate struct L01ChanSearch: View {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.chein(.footnote))
+                        .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                         .foregroundStyle(CheinColor.textTertiary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
@@ -1766,7 +1787,7 @@ fileprivate struct L01ChanEntrance<Content: View>: View {
 // MARK: - Frames for the lift / pop menus
 
 /// Reports its own frame in the page's coordinate space, read only when a menu opens.
-fileprivate struct L01ChanAnchor<Content: View>: View {
+struct L01ChanAnchor<Content: View>: View {
     @ViewBuilder var content: (_ frame: @escaping () -> CGRect) -> Content
     @StateObject private var box = L01ChanFrameBox()
 
@@ -1787,6 +1808,55 @@ fileprivate final class L01ChanFrameBox: ObservableObject {
     var frame: CGRect = .zero
 }
 
+/// Ignore the release of a recognized hold, including when the menu closes a swipe strip.
+fileprivate struct L01ChanPress: ViewModifier {
+    @Binding var pressed: Bool
+    let onTap: () -> Void
+    let onHold: () -> Void
+    @State private var consumed = false
+    @GestureState private var legacyDown = false
+
+    func body(content: Content) -> some View {
+#if os(iOS)
+        if #available(iOS 18.0, *) {
+            content
+                .onTapGesture { if !consumed { onTap() } }
+                .gesture(L01CardPress(
+                    hold: L01Time.pressHold,
+                    pressing: { down in
+                        if down { consumed = false }
+                        pressed = down
+                    },
+                    activate: {
+                        consumed = true
+                        onHold()
+                    }
+                ))
+        } else {
+            fallback(content)
+        }
+#else
+        fallback(content)
+#endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content.gesture(
+            LongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: CheinRadius.xs)
+                .updating($legacyDown) { value, state, _ in state = value }
+                .exclusively(before: TapGesture())
+                .onEnded { result in
+                    pressed = false
+                    switch result {
+                    case .first: onHold()
+                    case .second: onTap()
+                    }
+                }
+        )
+        .onChange(of: legacyDown) { _, down in pressed = down }
+    }
+}
+
 /// A channel row: tap opens, a 0.48 s hold lifts it (`.lp-press` scale .97 while holding).
 fileprivate struct L01ChanRoomButton<Content: View>: View {
     let onTap: () -> Void
@@ -1801,13 +1871,7 @@ fileprivate struct L01ChanRoomButton<Content: View>: View {
             .scaleEffect(pressing && !reduce ? 0.97 : 1)
             .animation(reduce ? nil : CheinMotion.sheet, value: pressing)
             .contentShape(Rectangle())
-            .onTapGesture { onTap() }
-            .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
-                pressing = false
-                onHold()
-            } onPressingChanged: { down in
-                pressing = down
-            }
+            .modifier(L01ChanPress(pressed: $pressing, onTap: onTap, onHold: onHold))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onTap() }
     }
@@ -1815,7 +1879,7 @@ fileprivate struct L01ChanRoomButton<Content: View>: View {
 
 // MARK: - Lift / pop menu layer (zz-ix.js .ctx)
 
-fileprivate struct L01ChanLiftItem: Identifiable {
+struct L01ChanLiftItem: Identifiable {
     let id = UUID()
     let title: CheinCopy
     var symbol: String? = nil
@@ -1830,7 +1894,7 @@ fileprivate struct L01ChanLiftItem: Identifiable {
     }
 }
 
-fileprivate struct L01ChanLift: Identifiable {
+struct L01ChanLift: Identifiable {
     let id = UUID()
     /// Source frame in the page's coordinate space.
     let frame: CGRect
@@ -1840,29 +1904,50 @@ fileprivate struct L01ChanLift: Identifiable {
     let items: [L01ChanLiftItem]
 }
 
-fileprivate struct L01ChanLiftLayer: View {
+/// zz-ix.js reaches the destination at the 60% keyframe, then settles in place.
+private struct L01ChanLiftMotion: ViewModifier, Animatable {
+    var animatableData: CGFloat
+    let source: CGPoint
+    let top: CGFloat
+    let reduce: Bool
+
+    func body(content: Content) -> some View {
+        let rise = min(1, animatableData / 0.6)
+        let settle = max(0, (animatableData - 0.6) / 0.4)
+        let scale = 1 + 0.035 * rise - 0.015 * settle
+        content
+            .scaleEffect(reduce ? 1 : scale)
+            .offset(x: source.x, y: reduce ? top : source.y + (top - source.y) * rise)
+    }
+}
+
+struct L01ChanLiftLayer: View {
     let lift: L01ChanLift
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
+    // The prototype keeps the lifted copy in place while the menu fades out.
+    @State private var raised = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let menuWidth: CGFloat = 250
     private let rowHeight: CGFloat = 48
 
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
+            let menuWidth = min(250, max(0, size.width - 2 * CheinSpace.side))
             let lifted = lift.preview != nil
             let source = lift.frame == .zero
                 ? CGRect(x: size.width - CheinSpace.side - CheinHit.minimum, y: size.height * 0.3, width: CheinHit.minimum, height: CheinHit.minimum)
                 : lift.frame
             let menuHeight = CGFloat(lift.items.count) * rowHeight + (lift.title == nil ? 0 : rowHeight)
-            let previewHeight = min(source.height, size.height * 0.45)
+            let previewHeight = min(source.height, size.height * (typeSize.isAccessibilitySize ? 0.25 : 0.45))
             let liftTop: CGFloat = {
-                var top = source.minY
+                var top = max(0, source.minY)
                 if top + previewHeight + menuHeight + 20 > size.height - 30 {
-                    top = max(CheinSpace.rowHeight, size.height - 30 - menuHeight - previewHeight - CheinRadius.s)
+                    top = max(0, size.height - 30 - menuHeight - previewHeight - CheinRadius.s)
                 }
                 return top
             }()
@@ -1873,20 +1958,30 @@ fileprivate struct L01ChanLiftLayer: View {
                 ? liftTop + previewHeight + 10
                 : min(source.maxY + CheinRadius.xs, size.height - menuHeight - CheinSpace.side)
             ZStack(alignment: .topLeading) {
-                backdrop(lifted: lifted)
-                if let preview = lift.preview {
-                    preview
-                        .frame(width: source.width, height: previewHeight)
-                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-                        .clipShape(CheinRadius.continuous(CheinRadius.m))
-                        .shadow(color: CheinColor.ground.opacity(0.55), radius: 25, y: 20)
-                        .scaleEffect(shown && !reduce ? 1.03 : 1)
-                        .offset(x: source.minX, y: shown ? liftTop : source.minY)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                ZStack(alignment: .topLeading) {
+                    backdrop(lifted: lifted)
+                    if let preview = lift.preview {
+                        preview
+                            .frame(width: source.width, height: previewHeight, alignment: .top)
+                            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                            .clipShape(CheinRadius.continuous(CheinRadius.m))
+                            .shadow(color: CheinColor.ground.opacity(0.55), radius: 25, y: 20)
+                            .modifier(L01ChanLiftMotion(animatableData: raised ? 1 : 0, source: source.origin, top: liftTop, reduce: reduce))
+                            .animation(reduce ? nil : .timingCurve(0.3, 1.3, 0.5, 1, duration: 0.38), value: raised)
+                            .allowsHitTesting(false)
+                    }
                 }
-                menu
+                .accessibilityRepresentation {
+                    Button { dismiss(then: nil) } label: {
+                        Text(CheinCopy(zh: "关闭", en: "Close").text(lang))
+                    }
+                }
+                ViewThatFits(in: .vertical) {
+                    menu.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { menu }
+                }
                     .frame(width: menuWidth)
+                    .frame(maxHeight: max(CheinHit.minimum, size.height - menuTop - CheinRadius.s), alignment: .top)
                     .scaleEffect(shown || reduce ? 1 : (lifted ? 0.6 : 0.3), anchor: lifted ? UnitPoint(x: 0.2, y: 0) : .topTrailing)
                     .opacity(shown ? 1 : 0)
                     .offset(x: menuLeft, y: menuTop)
@@ -1894,8 +1989,10 @@ fileprivate struct L01ChanLiftLayer: View {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
         .onAppear {
+            raised = true
             withAnimation(reduce ? nil : CheinMotion.pop) { shown = true }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { dismiss(then: nil) }
     }
@@ -1903,7 +2000,7 @@ fileprivate struct L01ChanLiftLayer: View {
     private func backdrop(lifted: Bool) -> some View {
         ZStack {
             if lifted {
-                Rectangle().fill(.ultraThinMaterial)
+                Rectangle().fill(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial))
                 CheinColor.ground.opacity(0.35)
             } else {
                 CheinColor.ground.opacity(0.08)
@@ -1913,8 +2010,6 @@ fileprivate struct L01ChanLiftLayer: View {
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture { dismiss(then: nil) }
-        .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
-        .accessibilityAddTraits(.isButton)
     }
 
     private var menu: some View {
@@ -1955,12 +2050,13 @@ fileprivate struct L01ChanLiftLayer: View {
                 .animation(reduce ? nil : CheinMotion.push.delay(0.14 + Double(index) * 0.028), value: shown)
             }
         }
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
+        .background(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial), in: CheinRadius.continuous(CheinRadius.card))
         .clipShape(CheinRadius.continuous(CheinRadius.card))
         .shadow(color: CheinColor.ground.opacity(0.4), radius: 20, y: 18)
     }
 
     private func dismiss(then run: (() -> Void)?) {
+        guard shown else { return }
         withAnimation(reduce ? nil : CheinMotion.glass) { shown = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + (reduce ? 0 : 0.18)) {
             close()
@@ -1978,27 +2074,17 @@ fileprivate struct L01ChanMenuPress: ButtonStyle {
     }
 }
 
-// MARK: - Swipe row (zz-messages.js .msgx-item + zz-ix.js full swipe)
+// MARK: - Swipe row (zz-messages.js .msgx-item opts out of zz-ix.js via data-sw)
 
 fileprivate struct L01ChanAct: Identifiable {
     let id = UUID()
     let title: CheinCopy
     let symbol: String
     let fill: Color
-    var deletes = false
     let run: () -> Void
-
-    init(title: CheinCopy, symbol: String, fill: Color, deletes: Bool = false, run: @escaping () -> Void) {
-        self.title = title
-        self.symbol = symbol
-        self.fill = fill
-        self.deletes = deletes
-        self.run = run
-    }
 }
 
-/// Drag left reveals 72 pt actions (rubber-band past the end, settle open past 40 %); a long drag past the actions
-/// stretches 删除 across the row and deletes on release. Hold 0.48 s for the action sheet. Tapping an open row closes it.
+/// A left drag only reveals actions. The user must choose one, even after a long pull.
 fileprivate struct L01ChanSwipeRow<Content: View>: View {
     let id: String
     let acts: [L01ChanAct]
@@ -2010,22 +2096,17 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
     @State private var base: CGFloat = 0
-    @State private var dragging = false
+    @State private var axis: Axis?
     @State private var pressed = false
-    @State private var full = false
-    @State private var rowWidth: CGFloat = 320
     @State private var holds = 0
-    @State private var fullTicks = 0
     @State private var settles = 0
 
     private var revealWidth: CGFloat { CGFloat(acts.count) * L01ChanMetric.swipeWidth }
-    private var deleteAct: L01ChanAct? { acts.last(where: \.deletes) }
-    private var fullAt: CGFloat { max(revealWidth + CheinSpace.cta, rowWidth * 0.62) }
 
     var body: some View {
         content()
             .background(pressed ? CheinColor.secondaryFill.opacity(0.6) : Color.clear)
-            .background(CheinColor.surface)
+            .background(Color(red: 24 / 255, green: 24 / 255, blue: 27 / 255))
             .clipShape(UnevenRoundedRectangle(
                 topLeadingRadius: CheinRadius.s,
                 bottomLeadingRadius: CheinRadius.s,
@@ -2034,7 +2115,8 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                 style: .continuous
             ))
             .contentShape(Rectangle())
-            .onTapGesture {
+            .animation(reduce ? nil : CheinMotion.press, value: pressed)
+            .modifier(L01ChanPress(pressed: $pressed, onTap: {
                 if offset != 0 {
                     settle(0)
                     return
@@ -2044,37 +2126,30 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                     return
                 }
                 onTap()
-            }
-            .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
-                pressed = false
-                guard offset == 0 else { return }
+            }, onHold: {
+                openRow = nil
                 holds += 1
                 onHold()
-            } onPressingChanged: { down in
-                withAnimation(CheinMotion.press) { pressed = down && offset == 0 }
-            }
-            .simultaneousGesture(drag)
+            }))
+            .cheinRowSwipe(changed: moveRow, ended: finishRow)
             .offset(x: offset)
             .background(alignment: .trailing) {
                 if offset < 0 {
                     actionStrip
                         .frame(width: max(-offset, 0))
                         .frame(maxHeight: .infinity)
+                        .allowsHitTesting(openRow == id && axis == nil && offset == -revealWidth)
                 }
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { rowWidth = geo.size.width }
-                    .onChange(of: geo.size.width) { _, next in rowWidth = next }
-            }
-        )
         .onChange(of: openRow) { _, next in
-            if next != id && offset != 0 && !dragging { settle(0) }
+            guard next != id else { return }
+            if axis == .horizontal {
+                axis = .vertical
+            }
+            if offset != 0 { settle(0) }
         }
         .cheinHaptic(.light, trigger: holds)
-        .cheinHaptic(.medium, trigger: fullTicks)
         .cheinHaptic(.selection, trigger: settles)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -2088,18 +2163,13 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
 
     private var actionStrip: some View {
         HStack(spacing: 0) {
-            if full, let deleteAct {
-                actionButton(deleteAct, stretch: true)
-            } else {
-                ForEach(acts) { act in
-                    actionButton(act, stretch: false)
-                }
+            ForEach(acts) { act in
+                actionButton(act)
             }
         }
-        .animation(reduce ? nil : CheinMotion.pop, value: full)
     }
 
-    private func actionButton(_ act: L01ChanAct, stretch: Bool) -> some View {
+    private func actionButton(_ act: L01ChanAct) -> some View {
         Button {
             settle(0)
             act.run()
@@ -2115,56 +2185,44 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
             }
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: stretch ? .trailing : .center)
-            .padding(.trailing, stretch ? CheinSpace.side + 6 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(act.fill)
             .contentShape(Rectangle())
         }
         .buttonStyle(L01PressStyle(scale: 0.96))
-        .frame(maxWidth: stretch ? .infinity : nil)
         .frame(minWidth: 0)
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .onChanged { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
-                if !dragging {
-                    guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else { return }
-                    dragging = true
-                    pressed = false
-                    base = offset
-                    openRow = id
-                }
-                var x = base + dx
-                if x > 0 { x *= 0.25 }
-                if deleteAct == nil, x < -revealWidth {
-                    x = -revealWidth + (x + revealWidth) * 0.3
-                }
-                x = max(x, -rowWidth)
-                let isFull = deleteAct != nil && x < -fullAt
-                if isFull != full {
-                    full = isFull
-                    fullTicks += 1
-                }
-                offset = x
+    private func moveRow(_ translation: CGSize) {
+        let dx = translation.width
+        let dy = translation.height
+        if axis == nil {
+            guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
+                if abs(dy) > 10 { axis = .vertical }
+                return
             }
-            .onEnded { _ in
-                guard dragging else { return }
-                dragging = false
-                if full, let deleteAct {
-                    full = false
-                    withAnimation(reduce ? nil : CheinMotion.swipeBackFinish) { offset = -rowWidth }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + (reduce ? 0 : 0.18)) {
-                        deleteAct.run()
-                        offset = 0
-                        if openRow == id { openRow = nil }
-                    }
-                    return
-                }
-                settle(offset < -revealWidth * 0.4 ? -revealWidth : 0)
-            }
+            axis = .horizontal
+            pressed = false
+            base = offset
+            openRow = id
+        }
+        guard axis == .horizontal else { return }
+        var x = base + dx
+        if x > 0 { x *= 0.25 }
+        if x < -revealWidth {
+            x = -revealWidth + (x + revealWidth) * 0.3
+        }
+        offset = x
+    }
+
+    private func finishRow(cancelled: Bool) {
+        defer { axis = nil }
+        guard axis == .horizontal else { return }
+        if cancelled {
+            settle(openRow == id ? base : 0)
+            return
+        }
+        settle(offset < -revealWidth * 0.4 ? -revealWidth : 0)
     }
 
     private func settle(_ to: CGFloat) {

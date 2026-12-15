@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 @testable import L01Frame
 
@@ -33,4 +34,110 @@ enum L01FrameContract {
         #expect(page.states.isEmpty == false)
         #expect(page.title.isEmpty == false)
     }
+}
+
+@MainActor @Test func postDockFollowsScrollDirectionAndResetsOnTabSwitch() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.updateScroll(-60)
+    #expect(!session.plusVisible)
+    session.updateScroll(-80)
+    #expect(session.plusVisible && session.hidesDock)
+    session.updateScroll(-77)
+    #expect(session.plusVisible)
+    session.updateScroll(-68)
+    #expect(!session.plusVisible)
+    session.updateScroll(-100)
+    session.open("home")
+    #expect(!session.plusVisible)
+    session.open("post-feed")
+    #expect(!session.hidesDock)
+}
+
+@MainActor @Test func slowPostScrollAccumulatesWithoutFlickering() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    for offset in 1...120 { session.updateScroll(-CGFloat(offset)) }
+    #expect(session.plusVisible && session.hidesDock)
+    session.updateScroll(-115)
+    #expect(session.plusVisible)
+    session.updateScroll(-112)
+    #expect(!session.plusVisible)
+}
+
+@MainActor @Test func postShortcutsCarryThePrototypeParameters() {
+    let parameters = [[:], ["photo": "1"], ["poll": "1"]]
+    for (index, params) in parameters.enumerated() {
+        let session = L01Session()
+        session.boot(page: "post-feed", state: "normal")
+        let actions = session.fabMenu().items
+        #expect(actions.count == 3)
+        guard actions.indices.contains(index) else { return }
+        actions[index].action()
+        #expect(session.stack == ["post-compose"])
+        #expect(session.params["post-compose"] == params)
+    }
+}
+
+@MainActor @Test func loginOnlyResumesAfterVerifiedSuccessWhilePresented() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.stack = ["ticket-wallet", "login"]
+    session.finishLogin(authenticated: false)
+    #expect(session.stack == ["ticket-wallet", "login"])
+    session.finishLogin(authenticated: true)
+    #expect(session.stack == ["ticket-wallet"])
+    session.finishLogin(authenticated: true)
+    #expect(session.stack == ["ticket-wallet"])
+    session.stack = ["login"]
+    session.finishLogin(authenticated: true)
+    #expect(session.stack.isEmpty && session.rootID == "me")
+}
+
+@MainActor @Test func locationFixturesRequireExplicitPreview() {
+    let session = L01Session()
+    session.boot(page: "safety-share", state: "sharing")
+    #expect(!session.sharing)
+    #expect(session.shareEnds == nil)
+    let nearby = L01Session()
+    nearby.boot(page: "privacy-nearby", state: "visible")
+    #expect(nearby.nearbyWho == 0)
+    let preview = L01Session()
+    preview.boot(page: "safety-share", state: "sharing", preview: L01LoginPresentation.preview.isPreview)
+    #expect(preview.sharing)
+    #expect(preview.shareEnds != nil)
+    #expect(!L01LoginPresentation.unavailable.isPreview)
+}
+
+@MainActor @Test func accountSheetAndNearbyVisibilityStayInPreview() {
+    let hosted = L01Session()
+    hosted.boot(page: "onb-account", state: "acct-post")
+    #expect(hosted.sheet == nil)
+    let preview = L01Session()
+    preview.boot(page: "privacy-nearby", state: "visible", preview: true)
+    #expect(preview.nearbyWho == 1)
+    preview.open("onb-account")
+    #expect(preview.sheet != nil)
+}
+
+@MainActor @Test func merchantHomePageIsPreviewOnly() {
+    let hosted = L01HomeFeed.pageOrder(preview: false)
+    let preview = L01HomeFeed.pageOrder(preview: true)
+    #expect(preview.contains("l01home.shop"))
+    #expect(hosted == preview.filter { $0 != "l01home.shop" })
+    #expect(hosted.drop(while: { $0 != "l01home.club" }).dropFirst().first == "l01home.pub")
+}
+
+@Test func backSwipeRequiresRightwardDominance() {
+    #expect(L01BackSwipe.accepts(CGSize(width: 48, height: -8)))
+    #expect(!L01BackSwipe.accepts(CGSize(width: 20, height: 85)))
+    #expect(!L01BackSwipe.accepts(CGSize(width: 32, height: -32)))
+    #expect(!L01BackSwipe.accepts(CGSize(width: -80, height: 5)))
+}
+
+@Test func cityLabelUsesTheHostSelectionWithOrWithoutSuffix() {
+    #expect(L01HomeCity.selected(" 宁波 ") == "宁波市")
+    #expect(L01HomeCity.selected("合肥") == "合肥市")
+    #expect(L01HomeCity.short(L01HomeCity.selected("西安市"), .en) == "Xi’an")
+    #expect(L01HomeCity.selected("") == L01HomeCity.fallback)
 }

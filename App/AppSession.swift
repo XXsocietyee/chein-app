@@ -4138,10 +4138,10 @@ final class AppSession: ObservableObject {
             })
     }
 
-    func makeProfileFollowListFlow() -> ProfileFollowListFlow {
+    func makeProfileFollowListFlow(initialKind: ProfileFollowListKind = .following) -> ProfileFollowListFlow {
         let viewerRevision = compositionViewerRevision
         guard let context = currentRuntimeDependencyContext,
-              let approval = composition.profileFollowListApproval(context) else { return .init(reader: nil) }
+              let approval = composition.profileFollowListApproval(context) else { return .init(reader: nil, initialKind: initialKind) }
         let current: () -> RuntimeDependencyContext? = { [weak self] in
             guard let self, self.compositionViewerRevision == viewerRevision else { return nil }
             return self.currentRuntimeDependencyContext
@@ -4160,7 +4160,7 @@ final class AppSession: ObservableObject {
                 guard let self, current() == captured else { return }
                 self.expireIfMatching(error: APIError.unauthorized, stamp: captured.session.epoch, credential: captured.session.token)
             })
-        return .init(reader: service)
+        return .init(reader: service, initialKind: initialKind)
     }
 
     /// Original owner-private author read only; general project writes keep their existing wrapper.

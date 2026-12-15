@@ -66,6 +66,35 @@ struct L16Dest: Identifiable {
     var pageID: String
     var state: String
     var param: String?
+
+    /// Only the host can supply the campaign, participation or appeal record.
+    var growthSessionID: String? {
+        switch pageID {
+        case "video-bounty", "appeal": pageID
+        case "orient-score", "character": "participation-list"
+        case "badge-3d": "badges"
+        case "collection-book":
+            // Only select the section. The host resolves earned items and eligible roles.
+            switch param {
+            case "badge": "badges"
+            case "post": "p3-object-cards"
+            case "char": "participation-list"
+            default: "p3-stamp-album"
+            }
+        default: nil
+        }
+    }
+}
+
+enum L16ReportRoute: Equatable {
+    case preview, missingTarget, history
+
+    init(_ dest: L16Dest, hosted: Bool) {
+        // A prototype label or case number cannot identify a real report target.
+        if !hosted { self = .preview }
+        else if dest.pageID == "report-list" || dest.pageID == "report-detail" { self = .history }
+        else { self = .missingTarget }
+    }
 }
 
 struct L16DialogSpec: Identifiable {
@@ -122,6 +151,15 @@ struct L16Press: ButtonStyle {
         configuration.label
             .opacity(configuration.isPressed ? 0.72 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// `.glass-btn:active{transform:scale(.9)}` on the spring curve.
+struct L16GlassPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
@@ -203,7 +241,7 @@ struct L16Page<Content: View>: View {
             }
             footer()
         }
-        .background(CheinColor.ground.ignoresSafeArea())
+        .background { CheinAmbientGround() }
     }
 
     private var nav: some View {
@@ -216,7 +254,8 @@ struct L16Page<Content: View>: View {
                 .padding(.horizontal, CheinSpace.rowHeight)
                 .opacity(large ? (collapses ? scroll : 0) : 1)
         }
-        .frame(minHeight: CheinSpace.hit)
+        // Full width, so the back chevron and trailing actions sit at the screen edges, not around the title.
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
         .background {
             if collapses && scroll > 0 {
                 Rectangle().fill(.ultraThinMaterial)
@@ -248,9 +287,11 @@ struct L16IconButton: View {
             Image(systemName: systemName)
                 .font(.chein(.body, weight: .semibold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L16GlassPress())
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)
@@ -756,8 +797,9 @@ struct L16LinkRow: View {
         }) {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    // `.cell .tx b { font: 500 17px }`
                     Text(title)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let subtitle, !subtitle.isEmpty {
@@ -932,6 +974,14 @@ struct L16GlassIn<Content: View>: View {
     }
 }
 
+private struct L16SheetHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value += nextValue()
+    }
+}
+
 struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     var base: Base
     @Binding var item: Item?
@@ -940,6 +990,8 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     @EnvironmentObject private var covers: L16Covers
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mounted: Item?
+    @State private var mountedFull = false
+    @State private var measuredHeight: CGFloat = 0
     @State private var open = false
     @State private var drag: CGFloat = 0
     @State private var level = 0
@@ -948,27 +1000,36 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
 
     var body: some View {
         base
+            .allowsHitTesting(mounted == nil)
+            .accessibilityHidden(mounted != nil)
             .overlay {
                 GeometryReader { geo in
                     if let mounted {
-                        let panel = full ? max(geo.size.height - CheinSpace.rowHeight, 1) : max(geo.size.height * 0.62, 1)
+                        let medium = max(geo.size.height * 0.62, 1)
+                        let expanded = mountedFull || measuredHeight > medium
+                        let panel = expanded
+                            ? max(geo.size.height - CheinSpace.sectionTop - CheinSpace.titleToContent, 1)
+                            : (measuredHeight > 0 ? measuredHeight : medium)
+                        let inset = expanded ? 0 : CheinRadius.xs
                         let covered = counted && covers.depth > level + 1
-                        let y = open ? (covered ? CheinRadius.xs : drag) : panel
+                        let y = open ? (covered ? CheinRadius.xs : drag) : panel + inset
                         let scrim = open ? max(0, 1 - max(0, drag) / panel) : 0
                         ZStack(alignment: .bottom) {
-                            CheinColor.secondaryFill
-                                .opacity(scrim)
+                            CheinColor.settingsGround
+                                .opacity(0.5 * scrim)
                                 .ignoresSafeArea()
+                                .contentShape(Rectangle())
                                 .onTapGesture { dismissSheet() }
+                                .accessibilityHidden(true)
                             sheet(mounted)
                                 .environment(\.l16SheetControl, L16SheetControl(
                                     move: { translation in
                                         guard !covered else { return }
                                         drag = max(0, translation)
                                     },
-                                    end: { translation in
+                                    end: { projected in
                                         guard !covered else { return }
-                                        if translation > panel * 0.5 {
+                                        if projected > panel * 0.45 {
                                             dismisses += 1
                                             dismissSheet()
                                         } else {
@@ -977,8 +1038,20 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                                     },
                                     close: { dismissSheet() }
                                 ))
-                                .frame(maxWidth: .infinity, maxHeight: panel, alignment: .top)
-                                .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.sheet))
+                                .onPreferenceChange(L16SheetHeight.self) { height in
+                                    if height > 0 { measuredHeight = height }
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(height: panel, alignment: .top)
+                                // Keep the measured width stable when larger type promotes a short sheet.
+                                .padding(.horizontal, mountedFull ? 0 : CheinRadius.xs - inset)
+                                .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
+                                .padding(.horizontal, inset)
+                                .padding(.bottom, inset)
+                                .accessibilityElement(children: .contain)
+                                .accessibilityAddTraits(.isModal)
+                                .accessibilityAction(.escape) { dismissSheet() }
+                                .accessibilityHidden(!open || covered)
                                 .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
                                 .offset(y: y)
                         }
@@ -987,7 +1060,7 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
                     }
                 }
                 .allowsHitTesting(open)
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container)
             }
             .cheinHaptic(.light, trigger: dismisses)
             .onChange(of: item.map { String(describing: $0.id) } ?? "", initial: true) { _, newValue in
@@ -1001,6 +1074,8 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
 
     private func present(_ next: Item) {
         mounted = next
+        mountedFull = full
+        measuredHeight = 0
         drag = 0
         if !counted {
             level = covers.depth
@@ -1012,14 +1087,17 @@ struct L16SheetHost<Item: Identifiable, Sheet: View, Base: View>: View {
     }
 
     private func dismissSheet() {
-        guard open || counted else { return }
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+        guard open else { return }
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
             drag = 0
             open = false
-        }
-        if counted {
-            covers.depth = max(0, covers.depth - 1)
-            counted = false
+        } completion: {
+            guard !open else { return }
+            mounted = nil
+            if counted {
+                covers.depth = max(0, covers.depth - 1)
+                counted = false
+            }
         }
         if item != nil { item = nil }
     }
@@ -1054,46 +1132,72 @@ struct L16Sheet<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            VStack(spacing: CheinRadius.xs) {
+        VStack(spacing: title.zh.isEmpty ? -CheinRadius.s : 0) {
+            VStack(spacing: 0) {
                 if control != nil {
                     Capsule()
                         .fill(CheinColor.textTertiary)
                         .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinRadius.xs / 2)
-                        .frame(maxWidth: .infinity)
                         .padding(.top, CheinRadius.xs)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: CheinRadius.sheet, alignment: .top)
                         .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
                 }
-                HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L16GlassIn {
-                        CheinGlassClose {
-                            if let control { control.close() } else { dismiss() }
+                if !title.zh.isEmpty {
+                    HStack(spacing: CheinRadius.xs) {
+                        closeButton
+                        Text(title.text(lang))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityAddTraits(.isHeader)
+                        if let onConfirm {
+                            CheinFormConfirm(isComplete: ready ?? true, missing: missing ?? "", action: onConfirm)
+                        } else {
+                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
                     }
-                    Text(title.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                    if let ready, let missing, let onConfirm {
-                        CheinFormConfirm(isComplete: ready, missing: missing, action: onConfirm)
-                    } else {
-                        Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    }
+                    .padding(.bottom, CheinSpace.side)
                 }
             }
+            .frame(minHeight: CheinHit.minimum + CheinRadius.s, alignment: .top)
+            .overlay(alignment: .topLeading) {
+                if title.zh.isEmpty { closeButton.padding(.top, CheinRadius.s) }
+            }
             .contentShape(Rectangle())
-            .gesture(headerDrag)
+            .simultaneousGesture(headerDrag)
+            .background {
+                GeometryReader { geo in
+                    Color.clear.preference(key: L16SheetHeight.self, value: geo.size.height)
+                }
+            }
+            .zIndex(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, CheinSpace.sectionTop + CheinSpace.side)
+                .background {
+                    GeometryReader { geo in
+                        Color.clear.preference(key: L16SheetHeight.self, value: geo.size.height)
+                    }
+                }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+    }
+
+    private var closeButton: some View {
+        L16GlassIn {
+            CheinGlassClose {
+                if let control { control.close() } else { dismiss() }
+            }
+        }
     }
 
     private var headerDrag: some Gesture {
@@ -1102,7 +1206,7 @@ struct L16Sheet<Content: View>: View {
                 control?.move(value.translation.height)
             }
             .onEnded { value in
-                control?.end(value.translation.height)
+                control?.end(value.translation.height + value.velocity.height * 0.2)
             }
     }
 }
@@ -1110,7 +1214,6 @@ struct L16Sheet<Content: View>: View {
 struct L16ShareSheet: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
-    @Environment(\.dismiss) private var dismiss
 
     private let items: [(CheinCopy, String, CheinCopy)] = [
         (CheinCopy(zh: "微信好友", en: "WeChat friends"), "bubble.left", CheinCopy(zh: "已发送给微信好友", en: "Sent to a WeChat friend")),
@@ -1134,7 +1237,7 @@ struct L16ShareSheet: View {
 
     private func shareButton(_ item: (CheinCopy, String, CheinCopy)) -> some View {
         Button {
-            dismiss()
+            bus.showShare = false
             bus.say(item.2, lang: lang)
         } label: {
             VStack(spacing: CheinRadius.xs) {
@@ -1274,6 +1377,9 @@ struct L16Toast: View {
 }
 
 public struct L16Screen: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.cheinRootTab) private var rootTab
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var bus = L16Bus()
@@ -1291,19 +1397,23 @@ public struct L16Screen: View {
     }
 
     public var body: some View {
-        let top = stack.last ?? L16Dest(pageID: "character", state: "normal", param: nil)
+        let topID = stack.last?.id
+        let underID = stack.dropLast().last?.id
         ZStack {
             GeometryReader { geo in
                 let pageWidth = max(geo.size.width, 1)
                 ZStack {
-                    if stack.count > 1, let under = stack.dropLast().last {
-                        page(under)
-                            .offset(x: -pageWidth * 0.3 * (1 - min(1, max(0, dragX / pageWidth))))
+                    // Keep each destination's local state until that UUID leaves the stack.
+                    ForEach(stack) { dest in
+                        let isTop = dest.id == topID
+                        let progress = min(1, max(0, dragX / pageWidth))
+                        page(dest)
+                            .opacity(isTop || dest.id == underID ? 1 : 0)
+                            .offset(x: isTop ? dragX : -pageWidth * 0.3 * (1 - progress))
+                            .allowsHitTesting(isTop && !leaving)
+                            .accessibilityHidden(!isTop)
+                            .gesture(backSwipe(pageWidth), including: isTop ? (covers.depth > 0 ? .subviews : .all) : .none)
                     }
-                    page(top)
-                        .id(top.id)
-                        .offset(x: dragX)
-                        .gesture(backSwipe(pageWidth))
                 }
                 .onAppear { width = pageWidth }
                 .onChange(of: pageWidth) { _, newValue in width = newValue }
@@ -1321,9 +1431,15 @@ public struct L16Screen: View {
         .environmentObject(bus)
         .environmentObject(covers)
         .cheinHaptic(.light, trigger: swipeFinish)
+        .preference(key: CheinInnerNavigation.self, value: stack.count > 1 || covers.depth > 0)
         .cheinHaptic(.selection, trigger: swipeCancel)
         .onChange(of: bus.pushToken) { _, _ in
             guard let dest = bus.pending else { return }
+            if dest.pageID == "roam", let rootTab {
+                bus.pending = nil
+                rootTab("roam", nil, nil)
+                return
+            }
             stack.append(dest)
             bus.pending = nil
             dragX = width
@@ -1331,6 +1447,7 @@ public struct L16Screen: View {
         }
         .onChange(of: bus.popToken) { _, _ in
             guard stack.count > 1 else {
+                if let localBack { localBack(); return }
                 if !CheinRoute.exitRoute() {
                     bus.say(CheinCopy(zh: "已返回", en: "Went back"), lang: lang)
                 }
@@ -1364,7 +1481,8 @@ public struct L16Screen: View {
             .onEnded { value in
                 guard swiping else { return }
                 swiping = false
-                if value.translation.width > pageWidth * 0.5 {
+                let projected = value.translation.width + value.velocity.width * 0.2
+                if projected > pageWidth * 0.5 {
                     swipeFinish += 1
                     finishPop(animation: CheinMotion.swipeBackFinish)
                 } else {
@@ -1376,6 +1494,25 @@ public struct L16Screen: View {
 
     @ViewBuilder
     private func page(_ dest: L16Dest) -> some View {
+        if let sessionPage, let entry = dest.growthSessionID {
+            if let path = CheinSessionPage.path(for: entry) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, { bus.pop() })
+            } else {
+                L16Page(title: CheinCopy(zh: "暂不可用", en: "Unavailable"), large: false) {
+                    L16Status(
+                        title: CheinCopy(zh: "暂时无法查看记录", en: "Records are unavailable"),
+                        detail: CheinCopy(zh: "未提交任何内容。", en: "Nothing was submitted.")
+                    )
+                }
+            }
+        } else {
+            localPage(dest)
+        }
+    }
+
+    @ViewBuilder
+    private func localPage(_ dest: L16Dest) -> some View {
         switch dest.pageID {
         case "character":
             CharacterPage(state: dest.state)
@@ -1393,12 +1530,8 @@ public struct L16Screen: View {
             VideoBountyPage(state: dest.state)
         case "collection-book":
             CollectionBookPage(state: dest.state, deck: dest.param)
-        case "report":
-            ReportPage(state: dest.state, target: dest.param)
-        case "report-list":
-            ReportListPage(state: dest.state)
-        case "report-detail":
-            ReportDetailPage(state: dest.state, reportID: dest.param)
+        case "report", "report-list", "report-detail":
+            reportPage(dest)
         case "complaint":
             ComplaintPage(state: dest.state)
         case "appeal":
@@ -1412,6 +1545,30 @@ public struct L16Screen: View {
                     title: CheinCopy(zh: "页面未完成", en: "This page is not ready"),
                     detail: CheinCopy(zh: dest.pageID, en: dest.pageID)
                 )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func reportPage(_ dest: L16Dest) -> some View {
+        let history = CheinSessionPage.path(for: "report-list")
+        switch L16ReportRoute(dest, hosted: sessionPage != nil) {
+        case .missingTarget:
+            L16MissingReportTarget(canViewHistory: history != nil)
+        case .history:
+            if let sessionPage, let history {
+                sessionPage(history)
+                    .environment(\.cheinLocalBack, { bus.pop() })
+            } else {
+                L16Page(title: CheinCopy(zh: "我的举报", en: "My reports")) {
+                    L16Status(title: CheinCopy(zh: "举报记录暂不可用", en: "Report history is unavailable"))
+                }
+            }
+        case .preview:
+            switch dest.pageID {
+            case "report-list": ReportListPage(state: dest.state)
+            case "report-detail": ReportDetailPage(state: dest.state, reportID: dest.param)
+            default: ReportPage(state: dest.state, target: dest.param)
             }
         }
     }

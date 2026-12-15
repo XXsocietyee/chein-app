@@ -67,6 +67,8 @@ struct L18IconButton: View {
     var system: String
     var label: CheinCopy
     var haptic: CheinHaptic = .selection
+    /// Prototype `.glass-btn` (not `.plain`): a 44 pt glass circle with a hairline edge.
+    var glass: Bool = false
     var action: () -> Void
     @State private var taps = 0
 
@@ -78,6 +80,13 @@ struct L18IconButton: View {
             Image(systemName: system)
                 .font(.chein(.body, weight: .semibold))
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background {
+                    if glass {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                            .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(L18PressStyle(scale: 0.88))
@@ -423,9 +432,12 @@ extension View {
         kind: @escaping (Item) -> L18SheetKind = { _ in .sheet },
         @ViewBuilder content: @escaping (Item) -> Sheet
     ) -> some View {
-        overlay {
-            L18SheetHost(item: item, kind: kind, content: content)
-        }
+        accessibilityElement(children: .contain)
+            .accessibilityHidden(item.wrappedValue != nil)
+            .allowsHitTesting(item.wrappedValue == nil)
+            .overlay {
+                L18SheetHost(item: item, kind: kind, content: content)
+            }
     }
 
     func l18SwipeBack(enabled: Bool = true, perform: @escaping () -> Void) -> some View {
@@ -440,6 +452,8 @@ private struct L18SheetFullKey: PreferenceKey {
 
 enum L18SheetKind {
     case sheet
+    case fitted
+    case fittedHeader // The sheet keeps its header fixed and scrolls only its rows.
     case menu
 }
 
@@ -468,6 +482,10 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                     layerView(layer, top: top)
                         .scaleEffect(top ? 1 : 0.92)
                         .allowsHitTesting(top)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityAction(.escape) { dismissAnimated() }
+                        .accessibilityHidden(!top)
                         .zIndex(Double(index))
                 }
             }
@@ -490,11 +508,13 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
 
     @ViewBuilder
     private func layerView(_ layer: Item, top: Bool) -> some View {
-        let menu = kind(layer) == .menu
+        let style = kind(layer)
+        let menu = style == .menu
+        let fitted = style == .fitted || style == .fittedHeader
         GeometryReader { geo in
-            let limit = full && !menu ? geo.size.height - CheinSpace.sectionTop : geo.size.height * 0.62
+            let limit = (full || fitted) && !menu ? geo.size.height - CheinSpace.sectionTop : geo.size.height * 0.62
             VStack(spacing: 0) {
-                Spacer(minLength: 0).allowsHitTesting(false)
+                Spacer(minLength: fitted ? CheinSpace.sectionTop : 0).allowsHitTesting(false)
                 VStack(spacing: 0) {
                     if !menu {
                         Capsule()
@@ -506,18 +526,26 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                             .gesture(dragGesture)
                     }
                     ZStack(alignment: .top) {
-                        content(layer)
+                        if style == .fitted {
+                            ViewThatFits(in: .vertical) {
+                                content(layer).fixedSize(horizontal: false, vertical: true)
+                                ScrollView { content(layer) }
+                            }
+                        } else {
+                            content(layer)
+                        }
                         if !menu {
                             HStack(spacing: 0) {
                                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
-                                Color.clear.frame(maxWidth: .infinity, minHeight: CheinHit.minimum).contentShape(Rectangle()).gesture(dragGesture)
+                                Color.clear.frame(maxWidth: .infinity).frame(height: CheinHit.minimum).contentShape(Rectangle()).gesture(dragGesture)
                                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum).allowsHitTesting(false)
                             }
+                            .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinSpace.side)
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: menu ? nil : limit, alignment: .top)
+                .frame(maxWidth: .infinity, maxHeight: menu || fitted ? nil : limit, alignment: .top)
                 .background(.ultraThinMaterial)
                 .clipShape(CheinRadius.continuous(CheinRadius.sheet))
                 .padding(.horizontal, CheinRadius.xs)
@@ -533,6 +561,7 @@ struct L18SheetHost<Item: Identifiable & Equatable, Sheet: View>: View {
                 .animation(menu ? CheinMotion.pop : CheinMotion.sheet, value: topShown)
             }
         }
+        .ignoresSafeArea(.container, edges: style == .fittedHeader ? .bottom : [])
         .onPreferenceChange(L18SheetHeightKey.self) { if $0 > 1 { height = $0 } }
     }
 
@@ -710,6 +739,8 @@ private struct L18ChromeSwipeBack: ViewModifier {
                     }
             )
             .cheinHaptic(.light, trigger: went)
+            // While a sheet or discard prompt blocks this gesture, the frame must not pop instead.
+            .preference(key: CheinInnerNavigation.self, value: true)
             .cheinHaptic(.selection, trigger: cancelled)
     }
 }
@@ -752,15 +783,18 @@ struct L18Stepper: View {
     var range: ClosedRange<Int>
     var label: CheinCopy
     var display: String? = nil
+    /// Prototype `.topic-template-pr-stp .stepper`: 32 pt tall, 30 pt number column.
+    var compact: Bool = false
     @State private var taps = 0
 
     var body: some View {
         HStack(spacing: 0) {
             stepButton(down: true)
             Text(display ?? "\(value)")
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(compact ? .subhead : .body, weight: .semibold))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(minWidth: CheinSpace.rowHeight)
+                .frame(minWidth: compact ? 30 : CheinSpace.rowHeight)
                 .multilineTextAlignment(.center)
             stepButton(down: false)
         }
@@ -779,7 +813,8 @@ struct L18Stepper: View {
         } label: {
             Text(down ? "−" : "+")
                 .font(.chein(.title3))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: compact ? 28 : CheinHit.minimum, height: compact ? 32 : CheinHit.minimum)
+                .contentShape(Rectangle().inset(by: compact ? -6 : 0))
         }
         .buttonStyle(L18PressStyle())
         .foregroundStyle(CheinColor.textPrimary)

@@ -30,3 +30,15 @@ enum L17TopicsContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func topicPagesReselectTrustedRecordsInTheirOwnCatalogs() {
+    #expect(L17Topics.sessionEntry(for: "info-detail") == "info-guide")
+    #expect(L17Topics.sessionEntry(for: "project-detail") == "my-projects")
+    for id in ["template-detail", "template-shelf", "topic-preview", "topic-template-detail"] {
+        #expect(L17Topics.sessionEntry(for: id) == "template-shelf")
+    }
+    for id in ["topic-detail", "topic-tickets"] {
+        #expect(L17Topics.sessionEntry(for: id) == "topic-list")
+    }
+    #expect(L17Topics.sessionEntry(for: "topic-detail?id=3") == nil)
+}

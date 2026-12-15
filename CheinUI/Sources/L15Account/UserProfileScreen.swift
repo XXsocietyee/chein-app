@@ -1,9 +1,12 @@
+import CheinRoute
 import CheinAssets
 import CheinDesign
 import SwiftUI
 
 struct UserProfileScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinSessionPage) private var sessionPage
     let state: String
     let params: [String: String]
     @State private var phase: String
@@ -14,6 +17,10 @@ struct UserProfileScreen: View {
         self.state = state
         self.params = params
         _phase = State(initialValue: state)
+    }
+
+    private var canSelectMember: Bool {
+        sessionPage != nil && CheinSessionPage.path(for: "follow-list") != nil
     }
 
     private var isSelf: Bool { phase == "self" || params["self"] == "1" }
@@ -27,17 +34,20 @@ struct UserProfileScreen: View {
 
     var body: some View {
         AccountScreen(ground: .content) {
-            // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
-            AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" ? nil : AnyView(navButtons))
-            ScrollView {
+            ZStack(alignment: .top) {
+                CheinAmbientGround()
+                ScrollView {
                     if phase == "missing-param" {
                         AccountLargeTitle(title: C("个人主页", "Profile"))
                         AccountStatus(
                             systemImage: "person",
                             title: C("链接已失效", "Link has expired"),
                             detail: C("这个主页链接缺少用户信息", "This profile link is missing user info"),
-                            actionTitle: C("返回", "Back")
-                        ) { hub.back() }
+                            actionTitle: canSelectMember ? C("查看关注与粉丝", "View following and followers") : C("返回", "Back")
+                        ) {
+                            if canSelectMember { hub.go("follow-list") }
+                            else { hub.back() }
+                        }
                     } else if phase == "loading" {
                         profileSkeleton
                     } else if phase == "error" {
@@ -56,18 +66,25 @@ struct UserProfileScreen: View {
                             actionTitle: C("解除拉黑", "Unblock")
                         ) { unblock() }
                     } else if phase == "normal" || phase == "self" || phase == "empty" {
-                        header(dimmed: false)
-                        stats
-                        actions
-                        AccountTabs(titles: [C("帖文", "Posts"), C("成就", "Achievements"), C("关于", "About")], selection: $tab)
-                        pane
+                        VStack(spacing: AccountMetrics.thumbGap) {
+                            header(dimmed: false)
+                            stats
+                            actions
+                            AccountTabs(titles: [C("帖文", "Posts"), C("成就", "Achievements"), C("关于", "About")], selection: $tab)
+                            pane
+                        }
                     }
                 }
+                .padding(.top, CheinHit.minimum - AccountMetrics.hair)
+                // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
+                AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" ? nil : AnyView(navButtons))
+                    .padding(.top, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
+            }
         }
     }
 
     private var navButtons: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: AccountMetrics.hair) {
             AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
             AccountIconButton(systemImage: "ellipsis", label: C("更多", "More")) { more() }
         }
@@ -75,10 +92,10 @@ struct UserProfileScreen: View {
 
     private func header(dimmed: Bool) -> some View {
         VStack(spacing: AccountMetrics.stackGap) {
-            // proto .member-ptop img: 96 pt round photo with a 2 pt accent ring; grayscale when blocked.
-            AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: AccountMetrics.personPhoto, gray: dimmed)
-                .background(CheinColor.surface, in: Circle())
-                .overlay(Circle().stroke(CheinColor.accent, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
+            // proto .member-ptop img: 96 pt round photo on #F5D9A8 with a 2 pt --purple ring; grayscale when blocked.
+            AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: CheinProfile.avatarSize, gray: dimmed)
+                .background(AccountTint.photoGround, in: Circle())
+                .overlay(Circle().stroke(AccountTint.ring, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
             Text(hub.text(isSelf ? selfName : person.name))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -86,16 +103,16 @@ struct UserProfileScreen: View {
                 .modifier(AccountHeroTitle(title: isSelf ? selfName : person.name))
             if !dimmed {
                 Text(hub.text(isSelf ? C("Lv.1 城市探索者", "Lv.1 City Explorer") : person.sub))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
-                Label(hub.text(C("上海", "Shanghai")), systemImage: "mappin")
+                Label(hub.text(C("上海", "Shanghai")), systemImage: "mappin.circle.fill")
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.top, AccountMetrics.ring)
         .padding(.bottom, CheinSpace.side)
     }
 
@@ -107,16 +124,28 @@ struct UserProfileScreen: View {
 
     private var followed: Bool { hub.following[person.id] == true }
 
+    @ScaledMetric(relativeTo: .title2) private var statSize: CGFloat = CheinProfile.statSize
+
+    private var statLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+    }
+
     private var stats: some View {
-        HStack(spacing: 0) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             stat(isSelf ? "12" : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
-            hairline
+            if !typeSize.isAccessibilitySize { hairline }
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
-            hairline
-            VStack(spacing: 0) {
+            if !typeSize.isAccessibilitySize { hairline }
+            statLayout {
                 Text("1,024")
-                    .font(.chein(.title2, weight: .bold))
+                    .font(CheinProfile.statFont(size: statSize))
                     .monospacedDigit()
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(hub.text(C("获赞", "Likes received")))
                     .font(.chein(.caption))
@@ -147,10 +176,11 @@ struct UserProfileScreen: View {
 
     private func stat(_ value: String, _ label: CheinCopy, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 0) {
+            statLayout {
                 Text(value)
-                    .font(.chein(.title2, weight: .bold))
+                    .font(CheinProfile.statFont(size: statSize))
                     .monospacedDigit()
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(CheinColor.textPrimary)
                     .contentTransition(.numericText())
                     .animation(CheinMotion.pop, value: value)
@@ -166,7 +196,10 @@ struct UserProfileScreen: View {
     }
 
     private var actions: some View {
-        HStack(spacing: AccountMetrics.tight) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
+        return layout {
             if isSelf {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
             } else {
@@ -187,13 +220,14 @@ struct UserProfileScreen: View {
                         hub.say(hub.following[person.id] == true ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
                     }
                 }
-                labeledButton(C("发消息", "Message"), systemImage: "bubble.left", primary: false, busy: false) {
+                labeledButton(C("发消息", "Send message"), systemImage: "bubble.left.fill", primary: false, busy: false) {
                     hub.go("im-chat", params: ["name": hub.text(person.name)])
                 }
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, CheinSpace.side)
+        .padding(.top, CheinSpace.side + AccountMetrics.stackGap)
+        .padding(.bottom, CheinSpace.side - AccountMetrics.stackGap)
     }
 
     @ViewBuilder private var pane: some View {
@@ -370,27 +404,34 @@ private struct PostCard: View {
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+        VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
             Text(hub.text(post.whereWhen))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 .fixedSize(horizontal: false, vertical: true)
             Text(hub.text(post.text))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(AccountMetrics.thumbGap)
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
-            // proto .pcard: the post's own cover, 150 pt, 16 pt corners, bottom scrim to 78 %.
+                .padding(.bottom, AccountMetrics.thumbGap)
+            // shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.
             CheinPicture(post.picture)
                 .frame(maxWidth: .infinity)
-                .frame(height: CheinSpace.sectionTop * 5)
-                .overlay(
-                    LinearGradient(
-                        stops: [.init(color: CheinColor.primaryText.opacity(0), location: 0.35), .init(color: CheinColor.primaryText.opacity(AccountMetrics.cardScrim), location: 1)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .frame(height: CheinProfile.mediaHeight)
+                .overlay {
+                    CheinPicture(post.picture)
+                        .blur(radius: CheinRadius.s, opaque: true)
+                        .mask(LinearGradient(stops: [
+                            .init(color: .clear, location: 0.42),
+                            .init(color: CheinColor.ground, location: 0.8)
+                        ], startPoint: .top, endPoint: .bottom))
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0.45),
+                        .init(color: CheinColor.primaryText.opacity(0.42), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
         .frame(maxWidth: .infinity, alignment: .leading)

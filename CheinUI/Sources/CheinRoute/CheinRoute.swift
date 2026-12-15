@@ -13,12 +13,20 @@ public enum CheinRoute {
     /// Set by the frame while it has pushed pages: pops the outer page. A lane whose own stack is
     /// already at its root calls `exitRoute()` from its back action, so the back button on a page
     /// opened from another lane returns to that lane instead of doing nothing.
-    nonisolated(unsafe) public static var exit: (() -> Void)?
+    nonisolated(unsafe) public static var exit: (() -> Void)? {
+        didSet { exitRevision &+= 1 }
+    }
+    /// A delayed action must not pop a replacement frame.
+    nonisolated(unsafe) public private(set) static var exitRevision: UInt64 = 0
     nonisolated public static var hasExit: Bool { exit != nil }
     @discardableResult
     nonisolated public static func exitRoute() -> Bool {
         guard let exit else { return false }
-        DispatchQueue.main.async { exit() }
+        let revision = exitRevision
+        DispatchQueue.main.async {
+            guard revision == exitRevision else { return }
+            exit()
+        }
         return true
     }
 
@@ -29,6 +37,110 @@ public enum CheinRoute {
     }
 }
 
+/// Only fixed player destinations cross into the session host. Demo IDs and query
+/// strings must never select a real order, conversation, participant or project.
+public enum CheinSessionPage {
+    public static let orders = "subpackageMember/order/order"
+
+    public static func path(for id: String) -> String? {
+        switch id {
+        case "home-feed", "topic-list": "pages/index/index"
+        case "roam", "roam-map": "pages/roam/index"
+        case "roam-start": "roam-start"
+        case "roam-passport": "roam-passport"
+        case "clubs": "pages/talent/list/index"
+        case "template", "template-shelf": "pages/template/index"
+        case "notifications": "notifications"
+        case "notify-settings": "notify-settings"
+        case "scan-entry": "scan-entry"
+        case "follow-list": "follow-list"
+        case "follow-list-followers": "follow-list-followers"
+        case "user-profile-self": "user-profile-self"
+        case "journey-xmas": "subpackageJourney/pages/xmas/index"
+        case "play-circle": "pages/play/circle/index"
+        case "poi-challenge": "pages/play/poi-challenge/index"
+        case "market", "market-pass": "subpackageMember/market/passes/index"
+        case "market-pass-order": "subpackageMember/market/pass-order/index"
+        case "market-membership": "subpackageMember/market/membership/index"
+        case "market-library": "subpackageMember/market/library/index"
+        case "market-gift": "subpackageMember/market/gift/index"
+        case "pass-reveal": "subpackagePass/reveal/index"
+        case "journey-promo": "subpackageJourney/pages/promo/index"
+        case "video-bounty": "subpackageA/pages/video-bounty/index"
+        case "post-compose": "post-compose"
+        case "activity-list": "pages/activity/list/index"
+        case "square", "post-detail", "post-feed": "pages/square/list/index"
+        case "my-likes": "pages/mylike/mylike"
+        case "search", "search-results": "pages/search2/index"
+        case "search-map": "pages/searchmap/index"
+        case "official-routes": "subpackageRoam/official-routes/index"
+        case "roam-nearby": "subpackageRoam/nearby/index"
+        case "roam-history", "impact-memory": "subpackageRoam/history/index"
+        case "tools-anniversary": "subpackageTools/anniversary/index"
+        case "tools-export": "subpackageTools/exploration-export/index"
+        case "tools-goals": "subpackageTools/exploration-goals/index"
+        case "tools-monthly-recap", "impact-month": "subpackageTools/monthly-recap/index"
+        case "p3-badge-wall", "badges": "subpackageP3/pages/badge-wall/index/index"
+        case "p3-object-cards": "subpackageP3/pages/object-cards/index/index"
+        case "p3-stamp-album": "subpackageP3/pages/stamp-album/index/index"
+        case "p3-stamp-camera", "onb-stamp": "subpackageP3/pages/stamp-camera/index/index"
+        case "club-apply": "pages/club/apply/index"
+        case "club-create": "pages/club/create/index"
+        case "club-workbench": "pages/club/workbench/index"
+        case "club-settlement": "pages/club/settlement/index"
+        case "team-join": "pages/team/join/index"
+        case "my-teams": "subpackageRoam/my-teams/index"
+        case "participation-list", "participation-detail": "subpackageMember/mycanyu/mycanyu"
+        case "complaint": "subpackageMember/complaint/index"
+        case "growth": "subpackageP3/pages/growthcenter/index/index"
+        case "leaderboard": "subpackageP3/pages/growthcenter/leaderboard/index"
+        case "report-list", "report-detail": "subpackageMember/report-mine/index"
+        case "invite": "subpackageMember/myinvite/myinvite"
+        case "info-guide": "subpackageA/pages/infomation/infomation"
+        case "earnings": "subpackageA/pages/assetcenter/earnings/index"
+        case "earnings-analysis": "subpackageA/pages/assetcenter/analysis/index"
+        case "income-detail": "subpackageA/pages/assetcenter/income-detail/income-detail"
+        case "appeal": "subpackageMember/appeal-mine/index"
+        case "club-enroll": "pages/club/enroll/index"
+        case "city-stamp": "subpackageRoam/citystamp/index"
+        case "im-list": "subpackageB/pages/im/list/index"
+        case "order-list", "order-detail", "refund": orders
+        case "ticket-wallet", "ticket-detail": "subpackageMember/signup/index"
+        case "coupon-wallet", "coupon-detail": "subpackageMember/coupon-wallet/index"
+        case "invoice-list", "invoice-detail", "invoice-apply": "subpackageMember/invoice/index"
+        case "invoice-titles", "invoice-title-edit": "subpackageMember/invoice-titles/index"
+        case "points-history": "subpackageMember/points-history/index"
+        case "withdraw-history": "subpackageMember/tixianjilu/tixianjilu"
+        case "address-list", "address-edit": "pages/address/address"
+        case "settings": "pages/shezhi/shezhi"
+        case "profile-edit", "crop": "pages/gerenziliao/gerenziliao"
+        case "marketing": "pages/shezhi/marketing/index"
+        case "about": "pages/shezhi/about/index"
+        case "privacy": "pages/privacy/index"
+        case "legal": "pages/agreement/index"
+        case "deregister": "pages/deregister/index"
+        case "publish-activity": "pages/publish/activity/index"
+        case "publish-topic": "pages/publish/topicadd/topicadd"
+        case "publish-template": "pages/publish/template-intro/index"
+        case "my-projects", "project-edit", "template-editor", "topic-pricing", "publish-map",
+             "topic-pricing-partner", "topic-merchant-info", "topic-merchant-apply":
+            "subpackageA/pages/myproject/index"
+        default: nil
+        }
+    }
+}
+
+private enum SessionPageKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (String) -> AnyView)? = nil
+}
+
+public extension EnvironmentValues {
+    var cheinSessionPage: (@MainActor (String) -> AnyView)? {
+        get { self[SessionPageKey.self] }
+        set { self[SessionPageKey.self] = newValue }
+    }
+}
+
 /// Drop-in for a lane's "unknown page" branch: renders the owning lane's screen, or `fallback`
 /// when no lane owns `id` (previews and unit tests run without the app resolver).
 public struct CheinRoutedPage<Fallback: View>: View {
@@ -36,6 +148,7 @@ public struct CheinRoutedPage<Fallback: View>: View {
     private let state: String
     private let params: [String: String]
     private let fallback: Fallback
+    @Environment(\.cheinSessionPage) private var sessionPage
 
     public init(id: String, state: String = "normal", params: [String: String] = [:], @ViewBuilder fallback: () -> Fallback) {
         self.id = id
@@ -45,7 +158,9 @@ public struct CheinRoutedPage<Fallback: View>: View {
     }
 
     public var body: some View {
-        if let routed = CheinRoute.view(id, state: state, params: params) {
+        if let sessionPage, let path = CheinSessionPage.path(for: id == "follow-list" && params["tab"] == "1" ? "follow-list-followers" : id) {
+            sessionPage(path).id(path)
+        } else if let routed = CheinRoute.view(id, state: state, params: params) {
             routed
         } else {
             fallback

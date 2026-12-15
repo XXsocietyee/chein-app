@@ -7,7 +7,7 @@ import UIKit
 import AppKit
 #endif
 
-struct L13Hop: Hashable {
+struct L13Hop: Hashable, Identifiable {
     var id: String
     var state: String
     var zoom = false
@@ -73,6 +73,8 @@ enum L13Consent {
 @MainActor
 final class L13Session: ObservableObject {
     @Published var path: [L13Hop] = []
+    @Published var projectDestination: L13Hop?
+    var rootBack: (@MainActor () -> Void)?
     @Published var orders: [L13Order] = L13Fixtures.orders
     @Published var sheetStack: [L13Presented] = []
     @Published var sheetDrag: CGFloat = 0
@@ -139,12 +141,16 @@ final class L13Session: ObservableObject {
         if carried["id"] == nil {
             switch id {
             case CheinLink.to("order-detail"), CheinLink.to("refund"): carried["id"] = orderID
-            case CheinLink.to("ticket-detail"): carried["id"] = ticketID
             case CheinLink.to("coupon-detail"): carried["id"] = couponID
             default: break
             }
         }
-        path.append(L13Hop(id: id, state: state, zoom: zoom, params: carried))
+        let hop = L13Hop(id: id, state: state, zoom: zoom, params: carried)
+        if id == "my-projects", CheinRoute.canOpen(id) {
+            projectDestination = hop
+        } else {
+            path.append(hop)
+        }
         pulse(.light)
     }
 
@@ -160,7 +166,10 @@ final class L13Session: ObservableObject {
     }
 
     func back() {
-        guard !path.isEmpty else { CheinRoute.exitRoute(); return }
+        guard !path.isEmpty else {
+            if let rootBack { rootBack() } else { CheinRoute.exitRoute() }
+            return
+        }
         let zoomed = path.last?.zoom == true
         path.removeLast()
         if zoomed { settleTick += 1 }
@@ -204,6 +213,30 @@ final class L13Session: ObservableObject {
         NSPasteboard.general.setString(value, forType: .string)
         #endif
         toast(outcome, haptic: .light)
+    }
+
+    var tickets: [L13Ticket] {
+        L13Fixtures.tickets.map { ticket in
+            let status = orders.first { $0.id == ticket.orderID }?.status
+            switch status {
+            case .completed:
+                var finished = ticket
+                finished.completed = true
+                return finished
+            case .refunding, .refunded, .pendingPayment, .cancelled, nil: break
+            default: return ticket
+            }
+            var blocked = ticket
+            blocked.locked = true
+            blocked.tag = status?.text ?? L13Copy.focusMissing
+            return blocked
+        }
+    }
+
+    func codeBlockReason(for id: String) -> CheinCopy? {
+        guard let ticket = tickets.first(where: { $0.id == id }) else { return L13Copy.focusMissing }
+        if ticket.locked { return ticket.tag ?? L13Copy.focusMissing }
+        return ticket.completed ? L13Copy.clearedNoCode : nil
     }
 
     func order(id: String? = nil) -> L13Order {

@@ -8,8 +8,6 @@ enum L17EarnPace {
     static let countUp: Double = 1.3
     /// `.sk` shimmer cycle in proto.css.
     static let shimmer: Double = 1.2
-    /// `.btn.busy` before the withdraw request resolves.
-    static let submit: Double = 0.9
     /// `.btn.busy` before 加载更多 inserts the next page.
     static let loadMore: Double = 0.8
     /// Stagger step of the shared `.rise` entrance (0.04 s × index, first 10 items).
@@ -24,6 +22,7 @@ enum L17EarnPace {
 /// The hero balance: counts up from 0 on the normal state, as the prototype's `countUp` does.
 struct L17EarnCountUp: View {
     let target: Double
+    @ScaledMetric(relativeTo: .largeTitle) private var amountSize: CGFloat = 51
     var animated: Bool = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -58,7 +57,8 @@ struct L17EarnCountUp: View {
 
     private func figure(_ value: Double) -> some View {
         Text(L17Data.money(value))
-            .font(.chein(.largeTitle, weight: .bold))
+            .font(.system(size: amountSize, weight: .bold))
+            .tracking(-1)
             .monospacedDigit()
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(1)

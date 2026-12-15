@@ -19,7 +19,10 @@ struct RoamMapPage: View {
     var isRoot: Bool
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mode: String?
+    @Namespace private var mapTabs
     @State private var segment = 0
     @State private var sheet: MapSheet?
     @State private var fog = true
@@ -32,6 +35,7 @@ struct RoamMapPage: View {
     @State private var cover: MapSheet?
     @State private var confirm: L03Confirm?
 
+    private var largeText: Bool { dynamicTypeSize.isAccessibilitySize }
     private var shown: String { mode ?? state }
     private var lit: Set<String> { shown == "empty" ? [] : L03Data.litCity }
     private var percent: Int { Int((Double(lit.count) / Double(L03Data.cityCount) * 100).rounded()) }
@@ -43,23 +47,24 @@ struct RoamMapPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             if shown == "loading" {
-                CheinColor.surface.ignoresSafeArea()
+                CheinColor.surface.overlay(CheinColor.textPrimary.opacity(0.1)).ignoresSafeArea()
                 VStack {
                     Spacer()
-                    VStack(spacing: CheinSpace.cardGap) {
+                    VStack(spacing: CheinRadius.s) {
                         ForEach(0..<3, id: \.self) { _ in
                             Capsule()
-                                .fill(CheinColor.surface)
-                                .frame(height: CheinSpace.titleToContent)
+                                .fill(CheinColor.textPrimary.opacity(0.06))
+                                .frame(height: 22)
                         }
                     }
-                    .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+                    .padding(14)
+                    .background(CheinColor.ground.opacity(0.66), in: CheinRadius.continuous(CheinRadius.l))
                     .padding(.horizontal, CheinRadius.s)
-                    .padding(.bottom, CheinSpace.titleToContent)
+                    .padding(.bottom, 26)
                 }
+                .ignoresSafeArea(.container, edges: .bottom)
                 zoomList
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
                 L03Map(
                     lit: lit,
@@ -72,30 +77,36 @@ struct RoamMapPage: View {
                     dot: shown == "no-permission" ? nil : L03Data.cityDot,
                     dimDot: dimDot,
                     clusters: shown == "zoomed-out" ? L03Data.clusters : [],
+                    mist: shown != "no-permission",
                     onPin: { present(.pin($0.id)) },
                     onCluster: { _ in mode = "normal" }
                 )
                 .ignoresSafeArea()
-                VStack(spacing: CheinSpace.cardGap) {
+                .dynamicTypeSize(...DynamicTypeSize.large)
+                VStack(spacing: largeText ? CheinSpace.cardGap : 0) {
                     topPills
-                    if shown == "no-permission" {
-                        L03Banner(text: L03Text.turnOnBlocks.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
-                            confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
-                                mode = "normal"
-                                chrome.say(L03Text.locationOn, lang)
-                            }
-                        }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    if largeText {
+                        sideButtons
+                    } else {
+                        banners
+                        Spacer()
                     }
-                    if shown == "offline" {
-                        offlineBanner
-                    }
-                    Spacer()
                     dock
                 }
-                .padding(.top, L03Measure.hudDrop)
-                sideButtons
+                .padding(.top, CheinHit.minimum)
+                .ignoresSafeArea(.container, edges: largeText ? [] : .bottom)
+                if !largeText {
+                    VStack {
+                        sideButtons
+                        Spacer()
+                    }
+                    // The side rail starts at 260 pt in the prototype, below the 62 pt navigation inset.
+                    .padding(.top, 198)
+                }
             }
             navBar
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
@@ -117,7 +128,7 @@ struct RoamMapPage: View {
 
     private var navBar: some View {
         HStack(spacing: CheinSpace.cardGap) {
-            if !isRoot {
+            if !isRoot || chrome.canExit {
                 CheinBackButton { chrome.pop() }
             }
             Spacer()
@@ -129,7 +140,6 @@ struct RoamMapPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
     }
 
     private var zoomList: some View {
@@ -139,7 +149,7 @@ struct RoamMapPage: View {
             listButton
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, L03Measure.hudDrop)
+        .padding(.top, CheinHit.minimum)
     }
 
     private var zoomButton: some View {
@@ -161,98 +171,130 @@ struct RoamMapPage: View {
     }
 
     private var topPills: some View {
-        HStack(alignment: .top, spacing: L03Measure.tight) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                // Leave the northern map pin a full touch target between the two groups.
+                cityPills
+                    .frame(maxWidth: dynamicTypeSize <= .large ? 146 : nil, alignment: .leading)
+                Spacer(minLength: CheinHit.minimum)
+                mapPills
+            }
+            VStack(spacing: L03Measure.tight) {
+                cityPills.frame(maxWidth: .infinity, alignment: .leading)
+                mapPills.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var cityPills: some View {
+        HStack(spacing: L03Measure.tight) {
             Button { chrome.go(CheinLink.to("city-picker")) } label: {
                 pill(L03Text.shanghai.text(lang), symbol: "mappin", trailing: "chevron.down")
             }
             Button { chrome.go(CheinLink.to("roam-passport")) } label: {
                 pill(L03Text.litPct.text(lang) + " \(percent)%")
             }
-            Spacer(minLength: L03Measure.tight)
+        }
+        .buttonStyle(L03L03MapPressStyle())
+    }
+
+    private var mapPills: some View {
+        HStack(spacing: L03Measure.tight) {
             zoomButton
             listButton
         }
-        .buttonStyle(L03L03MapPressStyle())
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil) -> some View {
-        HStack(spacing: L03Measure.tight) {
+        HStack(spacing: 3) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.chein(.caption, weight: .semibold))
             }
             Text(title)
                 .font(.chein(.footnote, weight: .semibold))
-                .l03Fit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             if let trailing {
                 Image(systemName: trailing)
                     .font(.chein(.caption, weight: .semibold))
             }
         }
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, 5)
+        .frame(minHeight: 32)
         .background(.ultraThinMaterial, in: Capsule())
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
     }
 
     private var sideButtons: some View {
-        VStack {
-            HStack {
-                Spacer()
-                VStack(spacing: CheinSpace.cardGap) {
-                    L03LiveGlass(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { present(.layers) }
-                    L03LiveGlass(symbol: "location.north.line", label: L03Text.locate.text(lang)) { locate() }
-                }
-            }
-            .padding(.horizontal, CheinSpace.side)
+        HStack {
             Spacer()
+            VStack(spacing: CheinSpace.cardGap) {
+                L03LiveGlass(symbol: "map", label: CheinCopy(zh: "图层", en: "Layers").text(lang)) { present(.layers) }
+                L03LiveGlass(symbol: "location.north.line", label: L03Text.locate.text(lang)) { locate() }
+            }
         }
-        .padding(.top, CheinSpace.rowHeight * 4 + CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    private var offlineBanner: some View {
-        HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Image(systemName: "wifi.slash")
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.destructive)
-            Text(L03Text.offlineCache.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l03Fit()
+    @ViewBuilder private var banners: some View {
+        if shown == "no-permission" {
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: "mappin")
+                Text(L03Text.turnOnBlocks.text(lang))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button {
+                    confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
+                        mode = "normal"
+                    }
+                } label: {
+                    Text(L03Text.turnOn.text(lang))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.accent)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L03PressStyle())
+            }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.warning)
+            .padding(.horizontal, 14)
+            .background(CheinColor.warning.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+            .padding(.horizontal, CheinSpace.side)
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .padding(.horizontal, CheinSpace.side)
+        if shown == "offline" {
+            HStack(spacing: CheinRadius.xs) {
+                Image(systemName: "wifi.slash")
+                Text(L03Text.offlineCache.text(lang))
+                    .l03Fit()
+            }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.destructive)
+            .padding(.horizontal, 14)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+            .padding(.horizontal, CheinSpace.side)
+        }
     }
 
     private var dock: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            if shown == "empty" {
-                Text(L03Text.fogCity.text(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-            } else {
-                segmentControl
-                if segment == 0 {
-                    ForEach(L03Data.officials) { route in
-                        Button {
-                            chrome.routeID = route.id
-                            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
-                        } label: { routeRow(route) }
-                        .buttonStyle(L03L03MapPressStyle())
-                    }
-                } else {
-                    ForEach(L03Data.recent) { past in
-                        Button {
-                            chrome.routeID = past.id
-                            chrome.go(CheinLink.to("roam-record"), params: ["ts": past.id])
-                        } label: { pastRow(past) }
-                        .buttonStyle(L03L03MapPressStyle())
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            if largeText {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        banners
+                        dockContent
                     }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                dockContent
             }
             Button {
                 startTaps += 1
@@ -269,20 +311,62 @@ struct RoamMapPage: View {
                 .background(CheinColor.primaryFill, in: Capsule())
             }
             .buttonStyle(L03L03MapPressStyle())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
-        .padding(CheinSpace.side)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.l))
+        .padding(14)
+        .background(.regularMaterial, in: CheinRadius.continuous(32))
         .padding(.horizontal, CheinRadius.s)
-        .padding(.bottom, CheinSpace.titleToContent)
+        .padding(.bottom, 24)
+    }
+
+    @ViewBuilder private var dockContent: some View {
+        if shown == "empty" {
+            Text(L03Text.fogCity.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
+        } else {
+            segmentControl
+            VStack(spacing: largeText ? CheinSpace.cardGap : 6) {
+                segmentRows
+            }
+        }
+    }
+
+    @ViewBuilder private var segmentRows: some View {
+        if segment == 0 {
+            ForEach(L03Data.officials) { route in
+                Button {
+                    chrome.routeID = route.id
+                    chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
+                } label: { routeRow(route) }
+                .buttonStyle(L03L03MapPressStyle())
+            }
+        } else {
+            ForEach(L03Data.recent) { past in
+                Button {
+                    chrome.routeID = past.id
+                    chrome.go(CheinLink.to("roam-record"), params: ["ts": past.id])
+                } label: { pastRow(past) }
+                .buttonStyle(L03L03MapPressStyle())
+            }
+        }
     }
 
     private var segmentControl: some View {
-        HStack(spacing: L03Measure.tight) {
+        let layout = largeText
+            ? AnyLayout(VStackLayout(spacing: L03Measure.tight))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             segmentButton(0, L03Text.recommended.text(lang))
             segmentButton(1, L03Text.recentTitle.text(lang))
         }
-        .padding(L03Measure.tight)
-        .background(CheinColor.secondaryFill, in: Capsule())
+        .background(alignment: .bottom) {
+            CheinColor.textPrimary.opacity(0.08).frame(height: 1)
+        }
+        .animation(reduceMotion ? nil : .timingCurve(0.3, 1.35, 0.5, 1, duration: 0.42), value: segment)
+        .padding(.horizontal, largeText || lang == .en ? 0 : CheinSpace.side)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     private func segmentButton(_ index: Int, _ title: String) -> some View {
@@ -291,23 +375,34 @@ struct RoamMapPage: View {
             segmentTaps += 1
         } label: {
             Text(title)
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(segment == index ? CheinColor.primaryText : CheinColor.textPrimary)
+                .font(.chein(.subhead, weight: segment == index ? .bold : .semibold))
+                .foregroundStyle(segment == index ? CheinColor.textPrimary : CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
+                .lineLimit(largeText ? nil : 2)
+                .minimumScaleFactor(largeText ? 1 : 0.9)
                 .l03Fit()
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .padding(.horizontal, L03Measure.tight)
-                .background(segment == index ? CheinColor.primaryFill : Color.clear, in: Capsule())
+                .contentShape(Rectangle())
+                .overlay(alignment: .bottom) {
+                    if segment == index {
+                        Capsule().fill(CheinColor.textPrimary)
+                            .frame(width: 36, height: 3)
+                            .matchedGeometryEffect(id: "mapseg", in: mapTabs)
+                    }
+                }
         }
         .buttonStyle(L03L03MapPressStyle())
+        .accessibilityAddTraits(segment == index ? .isSelected : [])
     }
 
     private func routeRow(_ route: L03Official) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            // Prototype: the route's own cover, 56 × 42, radius 8, aspect-fill.
-            CheinPicture(route.cover)
-                .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.side + CheinSpace.titleToContent + 2)
-                .clipShape(CheinRadius.continuous(CheinRadius.xs))
+            if !largeText {
+                // Prototype: the route's own cover, 56 × 42, radius 8, aspect-fill.
+                CheinPicture(route.cover)
+                    .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.side + CheinSpace.titleToContent + 2)
+                    .clipShape(CheinRadius.continuous(CheinRadius.xs))
+            }
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(route.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
@@ -318,8 +413,10 @@ struct RoamMapPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
             }
-            Spacer(minLength: L03Measure.tight)
-            Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
+            if !largeText {
+                Spacer(minLength: L03Measure.tight)
+                Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: CheinHit.minimum)
@@ -335,7 +432,9 @@ struct RoamMapPage: View {
 
     private func pastRow(_ past: L03Past) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            L03HexBadge(symbol: "point.topleft.down.to.point.bottomright.curvepath")
+            if !largeText {
+                L03HexBadge(symbol: "point.topleft.down.to.point.bottomright.curvepath")
+            }
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(pastTitle(past))
                     .font(.chein(.subhead, weight: .semibold))
@@ -346,8 +445,10 @@ struct RoamMapPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
             }
-            Spacer(minLength: L03Measure.tight)
-            Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
+            if !largeText {
+                Spacer(minLength: L03Measure.tight)
+                Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: CheinSpace.rowHeight)

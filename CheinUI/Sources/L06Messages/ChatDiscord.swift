@@ -16,7 +16,7 @@ extension L06ChatView {
         }
     }
 
-    func dcName(_ id: String) -> CheinCopy { L06People.name(id) }
+    func dcName(_ id: String) -> CheinCopy { id == "you" ? name(id) : L06People.name(id) }
 
     func openChannelSettings() {
         session.go("dc-channel-settings", context: ["channel": model.roomID], outcome: CheinCopy(zh: "已打开频道设置", en: "Channel settings opened"))
@@ -27,6 +27,7 @@ extension L06ChatView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: CheinRadius.xs / 2) {
                     Image(systemName: channelIcon(model.channelType))
+                        .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                     Text(model.createdName ?? model.channelName, lang: lang)
@@ -38,12 +39,13 @@ extension L06ChatView {
                 HStack(spacing: 2) {
                     Text(model.roomName, lang: lang)
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(L06ChatInk.muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Image(systemName: "chevron.right")
+                        .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(L06ChatInk.muted)
                 }
             }
             .frame(minHeight: CheinHit.minimum, alignment: .leading)
@@ -55,14 +57,14 @@ extension L06ChatView {
     }
 
     var roomTrailing: some View {
-        HStack(spacing: 0) {
-            L06IconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索消息", en: "Search messages")) {
+        HStack(spacing: 6) {
+            L06IconButton(systemName: "magnifyingglass", label: CheinCopy(zh: "搜索消息", en: "Search messages"), glass: true) {
                 session.go("dc-search", context: ["channel": model.serverID], outcome: CheinCopy(zh: "已打开搜索", en: "Search opened"))
             }
-            L06IconButton(systemName: "person.2", label: CheinCopy(zh: "成员", en: "Members")) {
+            L06IconButton(systemName: "person.2", label: CheinCopy(zh: "成员", en: "Members"), glass: true) {
                 sheet = .roster
             }
-            L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { roomMore() }
+            L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { roomMore() }
         }
     }
 
@@ -135,7 +137,7 @@ extension L06ChatView {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                    .foregroundStyle(L06ChatInk.muted)
             }
             .padding(.horizontal, CheinRadius.s)
             .padding(.vertical, CheinRadius.s)
@@ -186,14 +188,14 @@ extension L06ChatView {
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: 64, height: 64)
                 .background(CheinColor.surface, in: Circle())
-                .padding(.bottom, CheinRadius.xs)
+                .padding(.bottom, 6)
             L06Label(CheinCopy(zh: "欢迎来到 #\(channel.zh)！", en: "Welcome to #\(channel.en)!"), style: .title3, weight: .bold)
             L06Label(CheinCopy(zh: "这是「\(model.roomName.zh)」#\(channel.zh) 频道的开始。\(suffix.zh)", en: "This is the start of #\(channel.en) in “\(model.roomName.en)”.\(suffix.en)"), style: .footnote, color: CheinColor.textTertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + 2)
-        .padding(.bottom, CheinRadius.s)
+        .padding(.bottom, 10)
     }
 
     // MARK: - Rows
@@ -214,6 +216,8 @@ extension L06ChatView {
                 dcMessage(bubble, index: index)
             }
         }
+        // Adjacent .channel-row margins collapse. A divider supplies its own margins.
+        .padding(.top, bubble.time == nil ? CheinRadius.s : 0)
     }
 
     func dcDivider(_ time: CheinCopy) -> some View {
@@ -225,7 +229,7 @@ extension L06ChatView {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
-        .padding(.bottom, CheinRadius.xs / 2)
+        .padding(.bottom, CheinRadius.s)
     }
 
     func dcSys(icon: String, text: CheinCopy, editable: L06Bubble?) -> some View {
@@ -287,8 +291,8 @@ extension L06ChatView {
 
     func roleColor(_ role: String) -> Color {
         switch role {
-        case "owner": return CheinColor.warning
-        case "admin": return CheinColor.accent
+        case "owner": return CheinColor.exploreQueue
+        case "admin": return L06ChatInk.admin
         default: return CheinColor.textPrimary
         }
     }
@@ -299,10 +303,10 @@ extension L06ChatView {
         switch role {
         case "owner":
             fill = CheinColor.warning.opacity(0.18)
-            ink = CheinColor.warning
+            ink = CheinColor.exploreQueue
         case "admin":
             fill = CheinColor.accent.opacity(0.2)
-            ink = CheinColor.accent
+            ink = L06ChatInk.admin
         default:
             fill = CheinColor.primaryFill
             ink = CheinColor.primaryText
@@ -322,53 +326,67 @@ extension L06ChatView {
             if let reply = bubble.replyTo {
                 dcReply(reply)
             }
-            HStack(alignment: .top, spacing: CheinRadius.s) {
+            HStack(alignment: .top, spacing: 10) {
                 if grouped {
-                    Color.clear.frame(width: 40, height: 1)
+                    Color.clear.frame(width: CheinHit.minimum, height: 1)
                 } else {
-                    Button { openProfile(bubble.author) } label: {
-                        L06ChatFace(id: bubble.author, size: 40)
-                    }
-                    .buttonStyle(L06PressStyle())
-                    .disabled(mine)
-                    .accessibilityLabel(Text(dcName(bubble.author).text(lang)))
+                    profileFace(bubble, size: 40, label: dcName(bubble.author))
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    if !grouped {
-                        dcHeader(bubble, index: index, role: role)
+                    if !grouped && bubble.kind == .text && !typeSize.isAccessibilitySize {
+                        // Extend short lines into the empty space beside the heading.
+                        pressable(bubble) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                dcHeader(bubble, index: index, role: role)
+                                    .anchorPreference(key: L06ChatTextBounds.self, value: .bounds) { [.heading: $0] }
+                                    // Leave a full 44 × 44 square beside the excluded heading.
+                                    .padding(.trailing, CheinHit.minimum)
+                                dcBody(bubble)
+                                    .opacity(bubble.sending ? 0.55 : 1)
+                                    .anchorPreference(key: L06ChatTextBounds.self, value: .bounds) { [.body: $0] }
+                            }
+                        }
+                        .accessibilityValue(Text([roleTag(role)?.text(lang), dcTimeLabel(index).text(lang)]
+                            .compactMap { $0 }.joined(separator: ", ")))
+                    } else {
+                        if !grouped {
+                            dcHeader(bubble, index: index, role: role)
+                        }
+                        pressable(bubble) { dcBody(bubble) }
+                            .opacity(bubble.sending ? 0.55 : 1)
                     }
-                    pressable(bubble) { dcBody(bubble) }
-                        .opacity(bubble.sending ? 0.55 : 1)
                     reactRow(bubble, room: true)
                     dcStatus(bubble)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // Reserve two points of the outer gutter for the wider avatar button.
+            .padding(.leading, -2)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, grouped ? 1 : CheinRadius.xs)
         .padding(.bottom, 2)
-        .background(mentioned ? CheinColor.warning.opacity(0.07) : Color.clear)
+        .background(mentioned ? L06ChatInk.highlight.opacity(0.07) : Color.clear)
         .overlay(alignment: .leading) {
             if mentioned {
-                Rectangle().fill(CheinColor.warning).frame(width: 3)
+                Rectangle().fill(L06ChatInk.highlight).frame(width: 3)
             }
         }
     }
 
     func dcHeader(_ bubble: L06Bubble, index: Int, role: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Button { openProfile(bubble.author) } label: {
-                Text(dcName(bubble.author).text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(roleColor(role))
-            }
-            .buttonStyle(.plain)
-            .disabled(bubble.author == "me")
+            Text(dcName(bubble.author).text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(roleColor(role))
+                .onTapGesture { openProfile(bubble.author) }
+                .allowsHitTesting(bubble.author != "me")
+                // The adjacent 44 pt avatar is the accessible control for this same action.
+                .accessibilityHidden(true)
             if let tag = roleTag(role) {
                 roleChip(tag, role: role)
             }
-            L06Label(dcTimeLabel(index), style: .caption, color: CheinColor.textTertiary)
+            L06Label(dcTimeLabel(index), style: .caption, color: L06ChatInk.muted)
         }
     }
 
@@ -376,13 +394,15 @@ extension L06ChatView {
     func dcBody(_ bubble: L06Bubble) -> some View {
         switch bubble.kind {
         case .text:
-            Text(L06ChatText.mentions(bubble.text.text(lang), ink: CheinColor.textPrimary, mention: CheinColor.accent, fill: CheinColor.accent.opacity(0.24)))
+            Text(L06ChatText.mentions(bubble.text.text(lang), ink: CheinColor.textPrimary, mention: L06ChatInk.mention, fill: CheinColor.accent.opacity(0.24)))
                 .font(.chein(.subhead))
+                .lineSpacing(4)
+                .padding(.vertical, 2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .image:
             L06ChatPhoto(bubble: bubble)
-                .frame(width: 220, height: 165)
+                .thumbnail(width: 220, maxHeight: 260)
                 .overlay {
                     if let progress = bubble.progress, progress < 100 {
                         ZStack {
@@ -449,22 +469,23 @@ extension L06ChatView {
         }
         let lines = splitDetail(bubble.detail)
         return VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            L06Label(dcEmbedTitle(bubble), style: .caption, color: CheinColor.textTertiary)
+            L06Label(dcEmbedTitle(bubble), style: .caption, color: L06ChatInk.muted)
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 if bubble.kind == .location {
-                    Image(systemName: "mappin.and.ellipse")
+                    Image(systemName: "mappin.circle.fill")
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.accent)
+                        .foregroundStyle(L06ChatInk.muted)
                         .frame(width: 36, height: 36)
                         .background(CheinColor.accent.opacity(0.18), in: CheinRadius.continuous(CheinRadius.xs))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     L06Label(bubble.text, style: .subhead, weight: .semibold)
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        L06Label(line, style: .caption, color: CheinColor.textTertiary)
+                        L06Label(line, style: .caption, color: L06ChatInk.muted)
                     }
                 }
             }
+            .padding(.vertical, 6)
             if bubble.kind == .route {
                 L06ChatPhoto(bubble: bubble)
                     .frame(height: 112)
@@ -472,8 +493,11 @@ extension L06ChatView {
                     .padding(.top, CheinRadius.xs / 2)
             }
             if let footer = dcEmbedFooter(bubble) {
-                L06Label(footer, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
-                    .padding(.top, 2)
+                Rectangle().fill(CheinColor.secondaryFill)
+                    .frame(height: 0.5)
+                    .padding(.horizontal, -CheinRadius.s)
+                L06Label(footer, style: .footnote, color: L06ChatInk.secondary)
+                    .padding(.top, 5)
             }
         }
         .padding(.leading, CheinRadius.s + 4)
@@ -511,7 +535,7 @@ extension L06ChatView {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: CheinRadius.l)
+            .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

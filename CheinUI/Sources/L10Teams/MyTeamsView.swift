@@ -26,11 +26,14 @@ struct MyTeamsView: View {
     private var nearbyTab: Bool { phase.hasPrefix("nearby") }
 
     var body: some View {
-        L10Scaffold(title: nil, chrome: false) {
+        L10Scaffold(title: nil, chrome: false, teamPage: true) {
             VStack(alignment: .leading, spacing: 0) {
                 bar
                 L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .title1, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
+                    // Prototype .clubs-b-pt: margin 4px 16px 14px.
+                    .padding(.top, 4)
+                    .padding(.bottom, 14)
                 if showStats {
                     stats
                 }
@@ -42,9 +45,10 @@ struct MyTeamsView: View {
                     index: Binding(
                         get: { tab },
                         set: { index in switchTab(index) }
-                    )
+                    ),
+                    teamStyle: true
                 )
-                .padding(.top, CheinRadius.s)
+                .padding(.bottom, 6)
                 pane
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -81,7 +85,7 @@ struct MyTeamsView: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, 10)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .background(.ultraThinMaterial, in: Capsule())
             }
@@ -99,7 +103,7 @@ struct MyTeamsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .foregroundStyle(CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, 10)
                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 .background(.ultraThinMaterial, in: Capsule())
             }
@@ -217,7 +221,11 @@ struct MyTeamsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(groups) { group in
                 if !group.rows.isEmpty {
-                    L10SectionTitle(title: group.title)
+                    L10Text(copy: group.title, style: .title3, weight: .bold)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, 22)
+                        .padding(.bottom, 9)
+                        .accessibilityAddTraits(.isHeader)
                     VStack(spacing: CheinRadius.s) {
                         ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
                             teamCard(row, group: group.id).l10Settle(index: index)
@@ -289,41 +297,43 @@ struct MyTeamsView: View {
     }
 
     private func teamCard(_ row: MyTeam, group: String) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        VStack(alignment: .leading, spacing: 6) {
             Button {
                 open(row, group: group)
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     faceStack(count: row.faceCount)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L10Text(copy: row.name, style: .body, weight: .bold)
+                    VStack(alignment: .leading, spacing: 2) {
+                        L10Text(copy: row.name, style: .subhead, weight: .bold)
                         L10Text(copy: row.subtitle, style: .footnote, color: CheinColor.textSecondary)
                     }
-                    Spacer(minLength: CheinRadius.xs)
+                    Spacer(minLength: 0)
                     L10Badge(text: row.badge.text(lang), tone: row.tone)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(L10Press())
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                HStack(spacing: CheinRadius.xs) {
+                HStack(spacing: 4) {
                     L10Text(copy: row.members, style: .footnote, color: CheinColor.textSecondary)
                     if let pending = row.pending {
                         L10Text(copy: CheinCopy(zh: "·", en: "·"), style: .footnote, color: CheinColor.textSecondary)
                         L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
                     }
                 }
-                Spacer(minLength: CheinRadius.xs)
+                Spacer(minLength: 0)
                 if let action = row.action {
-                    L10MiniButton(title: action.text(lang), kind: row.actionPrimary ? .primary : .plain) {
+                    L10MiniButton(title: action.text(lang), kind: row.actionPrimary ? .primary : .plain, teamMini: true) {
                         act(row, group: group)
                     }
                 }
             }
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .contentShape(CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .contentShape(CheinRadius.continuous(CheinRadius.m))
         .onTapGesture { open(row, group: group) }
         .padding(.horizontal, CheinSpace.side)
         .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -342,17 +352,17 @@ struct MyTeamsView: View {
     }
 
     private func nearbyCard(_ team: NearbyTeam) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        VStack(alignment: .leading, spacing: 0) {
             Button {
                 applyTapped(team)
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     faceStack(count: 2)
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L10Text(copy: team.name, style: .body, weight: .bold)
+                    VStack(alignment: .leading, spacing: 2) {
+                        L10Text(copy: team.name, style: .subhead, weight: .bold)
                         L10Text(copy: team.subtitle, style: .footnote, color: CheinColor.textSecondary)
                     }
-                    Spacer(minLength: CheinRadius.xs)
+                    Spacer(minLength: 0)
                     L10Badge(
                         text: (team.applied
                             ? CheinCopy(zh: "已申请", en: "Requested")
@@ -364,19 +374,21 @@ struct MyTeamsView: View {
             .buttonStyle(L10Press())
             HStack {
                 L10Text(copy: team.members, style: .footnote, color: CheinColor.textSecondary)
-                Spacer(minLength: CheinRadius.xs)
+                Spacer(minLength: 0)
                 Button {
                     router.to(CheinLink.to("roam-map"))
                 } label: {
-                    L10Text(copy: CheinCopy(zh: "在地图上看", en: "View on map"), style: .subhead, color: CheinColor.textPrimary)
+                    L10Text(copy: CheinCopy(zh: "在地图上看", en: "View on map"), style: .footnote, color: CheinColor.accent)
                         .frame(minHeight: CheinHit.minimum)
                 }
                 .buttonStyle(L10Press())
             }
         }
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .contentShape(CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, 14)
+        .padding(.bottom, 2)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .contentShape(CheinRadius.continuous(CheinRadius.m))
         .onTapGesture { applyTapped(team) }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .contain)

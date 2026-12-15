@@ -35,8 +35,9 @@ enum L04QR {
 struct CityCodePage: View {
     let state: String
     /// `data-params='{"poiId":"…"}'` — the card is titled with that 据点's name (`RJ.poi(params.poiId || 'p1').name`).
-    var params: [String: String] = [:]
+    let params: [String: String]
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinLocalBack) private var localBack
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var seed = 7
@@ -46,15 +47,25 @@ struct CityCodePage: View {
     @State private var cycle = 0
     @State private var refreshing = false
 
-    init(state: String, params: [String: String] = [:]) {
-        self.state = state
-        self.params = params
-        _mode = State(initialValue: state)
+    init(state: String, params: [String: String], hosted: Bool) {
+        // Even a decimal route parameter can be a fixture. Only the host's verified
+        // city node and code factory may issue a real voucher.
+        let initial = hosted ? "missing-param" : state
+        self.state = initial
+        self.params = hosted ? [:] : params
+        _mode = State(initialValue: initial)
+    }
+
+    private func closeCode() {
+        if session.path.isEmpty, let localBack {
+            localBack()
+        } else {
+            session.pop()
+        }
     }
 
     private var placeName: CheinCopy {
-        let id = params["poiId"] ?? "p1"
-        return L04Data.places.first(where: { $0.id == id })?.name ?? L04Copy.riverside
+        L04Data.codeTitle(params["poiId"] ?? "p1")
     }
 
     private var failed: Bool { mode == "error" }
@@ -66,7 +77,7 @@ struct CityCodePage: View {
             CheinColor.ground.ignoresSafeArea()
             content
         }
-        .l04SwipeBack { session.pop() }
+        .l04SwipeBack { closeCode() }
         // Keyed on the mode too, so the 30 s countdown starts again after 出码失败 → 重试 or 正在出码 → 立即刷新.
         .task(id: "\(mode)-\(cycle)") {
             guard mode == "normal" else { return }
@@ -95,30 +106,33 @@ struct CityCodePage: View {
             }
         case "missing-param":
             gate(symbol: "qrcode", title: L04Copy.codeWontOpen, detail: nil, action: L04Copy.back) {
-                session.pop()
+                closeCode()
             }
         default:
-            VStack(spacing: CheinSpace.sectionTop) {
+            // `.§qrcard` sits under an empty 44pt nav plus its 24pt margin; the hint is 14pt below, the button 28pt below that.
+            VStack(spacing: 0) {
                 ticket
                 if failed == false {
                     Text(L04Copy.showMerchant.text(lang))
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                         .l04Wrap(.center)
                         .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.s + CheinRadius.xs / 4)
                     refresh
                         .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinSpace.titleToContent + CheinRadius.xs / 2)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.top, CheinSpace.sectionTop)
+            .padding(.top, CheinSpace.sectionTop + CheinSpace.side + CheinRadius.m)
         }
     }
 
     private func gate(symbol: String, title: CheinCopy, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
         VStack(spacing: CheinSpace.sectionTop) {
             HStack {
-                CheinBackButton { session.pop() }
+                CheinBackButton { closeCode() }
                 Spacer()
             }
             .padding(.horizontal, CheinSpace.side)
@@ -128,7 +142,7 @@ struct CityCodePage: View {
     }
 
     private var ticket: some View {
-        VStack(spacing: CheinSpace.side) {
+        VStack(spacing: CheinRadius.s) {
             if failed {
                 Image(systemName: "tray")
                     .font(L04Font(.largeTitle))
@@ -152,18 +166,21 @@ struct CityCodePage: View {
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(cardInk)
                     .l04Wrap(.center)
-                    .padding(.top, CheinHit.minimum)
+                    .padding(.horizontal, CheinSpace.titleToContent)
                 qr
-                Text(mode == "loading" ? L04Copy.issuing.text(lang) : countdown.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(cardInk.opacity(0.45))
-                    .l04Wrap(.center)
-                    .l04Counter(shown)
-                if mode != "loading" {
-                    Text(L04QR.digits(seed: codeSeed))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(cardInk.opacity(0.55))
+                VStack(spacing: CheinRadius.xs / 2) {
+                    Text(mode == "loading" ? L04Copy.issuing.text(lang) : countdown.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(cardInk.opacity(0.47))
                         .l04Wrap(.center)
+                        .l04Counter(shown)
+                    if mode != "loading" {
+                        // `font-family: var(--mono)`, #555 on the white card.
+                        Text(L04QR.digits(seed: codeSeed))
+                            .font(.chein(.caption).monospaced())
+                            .foregroundStyle(cardInk.opacity(0.67))
+                            .l04Wrap(.center)
+                    }
                 }
             }
         }
@@ -175,17 +192,20 @@ struct CityCodePage: View {
     }
 
     private var close: some View {
-        L04Hit(haptic: .light) { session.pop() } label: {
+        L04Hit(haptic: .light) { closeCode() } label: {
+            // `.§qrx`: a 30pt #eee disc 12pt in from the corner, inside a 44pt hit area.
             Image(systemName: "xmark")
-                .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(failed ? CheinColor.textPrimary : CheinColor.primaryText)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .font(.chein(.caption, weight: .bold))
+                .foregroundStyle(failed ? CheinColor.textPrimary : CheinColor.primaryText.opacity(0.8))
+                .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
                 .background(
-                    failed ? CheinColor.secondaryFill : CheinColor.primaryText.opacity(0.08),
+                    failed ? CheinColor.secondaryFill : CheinColor.primaryText.opacity(0.07),
                     in: Circle()
                 )
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Circle())
         }
-        .padding(CheinRadius.s)
+        .padding(CheinRadius.xs - CheinRadius.xs / 2 + 1)
         .accessibilityLabel(Text(L04Copy.close.text(lang)))
     }
 
@@ -223,9 +243,10 @@ struct CityCodePage: View {
     private var mark: some View {
         ZStack {
             CheinColor.primaryText
-            L04Hexagon()
-                .fill(CheinColor.primaryFill)
-                .padding(CheinRadius.s)
+            // `I('logo', 24)`: the Chein hexagon with its C cut out.
+            L04CodeLogo()
+                .fill(CheinColor.primaryFill, style: FillStyle(eoFill: true))
+                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
         }
         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -260,10 +281,11 @@ struct CityCodePage: View {
     private func refreshNow() {
         guard refreshing == false else { return }
         refreshing = true
-        withAnimation(CheinMotion.glass) { seed += 1 }
-        seconds = 31
-        if mode == "loading" { mode = "normal" }
-        cycle += 1
+        if mode == "normal" {
+            withAnimation(CheinMotion.glass) { seed += 1 }
+            seconds = 31
+            cycle += 1
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             session.succeed()
@@ -275,5 +297,33 @@ struct CityCodePage: View {
     private var countdown: CheinCopy {
         if shown == 30 { return L04Copy.c("30s 后自动刷新", "30s until refresh") }
         return L04Copy.refreshIn(shown)
+    }
+}
+
+/// The prototype's `logo` glyph (24-unit viewBox): hexagon `M12 1.5 21 6.8v10.4L12 22.5 3 17.2V6.8z`
+/// minus the C `M12 6.4a5.6 5.6 0 1 0 5.3 7.4h-3.2a2.7 2.7 0 1 1-2.1-4.4z`, filled even-odd.
+fileprivate struct L04CodeLogo: Shape {
+    func path(in rect: CGRect) -> Path {
+        let k = min(rect.width, rect.height) / 24
+        let ox = rect.midX - 12 * k
+        let oy = rect.midY - 12 * k
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * k, y: oy + y * k) }
+        var path = Path()
+        path.move(to: p(12, 1.5))
+        path.addLine(to: p(21, 6.8))
+        path.addLine(to: p(21, 17.2))
+        path.addLine(to: p(12, 22.5))
+        path.addLine(to: p(3, 17.2))
+        path.addLine(to: p(3, 6.8))
+        path.closeSubpath()
+        let center = p(12, 12)
+        path.move(to: p(12, 6.4))
+        // Outer bowl: from the top, round the left side, to the lower-right tip (on screen: counter-clockwise).
+        path.addArc(center: center, radius: 5.6 * k, startAngle: .degrees(-90), endAngle: .degrees(18.8), clockwise: true)
+        path.addLine(to: p(14.1, 13.8))
+        // Inner bowl back up to the top (on screen: clockwise).
+        path.addArc(center: center, radius: 2.7 * k, startAngle: .degrees(40.6), endAngle: .degrees(270), clockwise: false)
+        path.closeSubpath()
+        return path
     }
 }

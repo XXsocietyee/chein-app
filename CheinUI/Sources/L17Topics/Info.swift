@@ -69,7 +69,7 @@ struct L17InfoGuide: View {
                 title: L17Copy("还没有上架的现成玩法", "No ready-made game modes listed yet"),
                 actionTitle: L17Copy("去发布广场", "Post to the Plaza"),
                 primary: false
-            ) { session.go("publish") }
+            ) { session.go("template") }
             .padding(.vertical, -L17Metric.block)
         default:
             VStack(spacing: L17Metric.stack) {
@@ -84,7 +84,7 @@ struct L17InfoGuide: View {
                     }
                     .l17ProjRise(index + 3)
                 }
-                Button(action: { session.go("publish") }) {
+                Button(action: { session.go("template") }) {
                     HStack(spacing: CheinRadius.xs / 2) {
                         L17Text(L17Copy("更多玩法", "More games"), style: .footnote, color: CheinColor.textTertiary)
                         L17Icon(name: "arrow.right", style: .caption, color: CheinColor.textTertiary)

@@ -300,6 +300,7 @@ struct AccountAction: Identifiable {
 struct AccountSheetBox: Identifiable {
     let id = UUID()
     var full: Bool = true
+    var form: Bool = false
     let content: AnyView
 }
 
@@ -313,7 +314,6 @@ struct AccountPressStyle: ButtonStyle {
 }
 
 final class AccountHub: ObservableObject {
-    let objectWillChange = ObservableObjectPublisher()
     @Published var lang: CheinLang
     @Published var stack: [L15Route] = []
     @Published var toast: String?
@@ -421,7 +421,7 @@ final class AccountHub: ObservableObject {
         pulse(.light)
     }
 
-    func present<V: View>(_ view: V, full: Bool = true) {
+    func present<V: View>(_ view: V, full: Bool = true, form: Bool = false) {
         dialog = nil
         actions = []
         actionTitle = nil
@@ -429,7 +429,7 @@ final class AccountHub: ObservableObject {
         if let current = sheet {
             buried.append(current)
         }
-        sheet = AccountSheetBox(full: full, content: AnyView(AccountSheetWrap { view }))
+        sheet = AccountSheetBox(full: full, form: form, content: AnyView(AccountSheetWrap(full: full) { view }))
         pulse(.light)
     }
 
@@ -447,11 +447,12 @@ final class AccountHub: ObservableObject {
 }
 
 struct AccountSheetWrap<Content: View>: View {
+    let full: Bool
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: full ? .infinity : nil, alignment: .top)
     }
 }
 
@@ -462,6 +463,7 @@ struct AccountChromeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .accessibilityHidden(hub.sheet != nil)
             .overlay { sheetLayer }
             .overlay { dialogLayer }
             .overlay { actionLayer }
@@ -498,6 +500,7 @@ struct AccountChromeModifier: ViewModifier {
                         .opacity(AccountMetrics.scrim * max(0, 1 - drag / max(height, 1)))
                         .ignoresSafeArea()
                         .onTapGesture { dismissTop(height: height) }
+                        .accessibilityHidden(true)
                 }
                 ForEach(Array(stack.enumerated()), id: \.element.id) { index, box in
                     let top = index == stack.count - 1
@@ -506,16 +509,21 @@ struct AccountChromeModifier: ViewModifier {
                         .offset(y: top ? drag : CheinRadius.xs)
                         .brightness(top ? 0 : -0.2)
                         .allowsHitTesting(top)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityHidden(!top)
+                        .accessibilityAction(.escape) { hub.closeSheet() }
                         .zIndex(Double(index))
                 }
             }
             .animation(dragging ? nil : CheinMotion.sheet, value: drag)
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(hub.sheet?.form == true ? .container : .all)
     }
 
     private func sheetCard(_ box: AccountSheetBox, height: CGFloat) -> some View {
-        let limit = box.full ? height - CheinSpace.sectionTop : height * 0.62
+        let inset = CheinSpace.sectionTop + (box.form ? CheinSpace.titleToContent : 0)
+        let limit = box.full ? max(0, height - inset) : height * 0.62
         return VStack(spacing: 0) {
             Capsule()
                 .fill(CheinColor.textTertiary)
@@ -526,11 +534,11 @@ struct AccountChromeModifier: ViewModifier {
             box.content
         }
         .frame(maxWidth: .infinity)
-        .frame(maxHeight: limit)
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
         .padding(.horizontal, box.full ? 0 : CheinRadius.xs)
         .padding(.bottom, box.full ? 0 : CheinRadius.xs)
         .simultaneousGesture(headerDrag(height: limit))
+        .frame(maxHeight: limit, alignment: .bottom)
         .transition(.move(edge: .bottom))
     }
 
@@ -680,6 +688,14 @@ struct AccountChromeModifier: ViewModifier {
     }
 }
 
+/// Prototype colours with no CheinDesign token.
+enum AccountTint {
+    /// proto --purple #7B5BD6: the 2 pt ring around a user-profile photo.
+    static let ring = Color(red: 123 / 255, green: 91 / 255, blue: 214 / 255)
+    /// proto .member-ptop img background #F5D9A8 behind transparent avatars.
+    static let photoGround = Color(red: 245 / 255, green: 217 / 255, blue: 168 / 255)
+}
+
 struct AccountIconButton: View {
     @EnvironmentObject private var hub: AccountHub
     let systemImage: String
@@ -696,7 +712,10 @@ struct AccountIconButton: View {
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+                // proto .glass-btn: 44 pt glass circle with a 0.5 pt edge (bare only for the back chevron).
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                .contentShape(Circle())
         }
         .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
@@ -1204,13 +1223,17 @@ struct AccountPrimaryBar: View {
 
 /// cy-tabs `fill`: equal-width labels, a 36 × 3 pt bar that springs under the selection, a 1 pt rule below.
 struct AccountTabs: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     let titles: [CheinCopy]
     @Binding var selection: Int
     @Namespace private var mark
 
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             ForEach(titles.indices, id: \.self) { index in
                 Button {
                     guard selection != index else { return }
@@ -1249,6 +1272,7 @@ struct AccountTabs: View {
 
 /// M.tcell: the whole row flips a native switch (green when on) and toasts the outcome.
 struct AccountToggleRow: View {
+    @Environment(\.layoutDirection) private var layoutDirection
     @EnvironmentObject private var hub: AccountHub
     let title: CheinCopy
     var subtitle: CheinCopy?
@@ -1288,25 +1312,40 @@ struct AccountToggleRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityHidden(true)
-            Toggle(isOn: Binding(get: { isOn }, set: { next in
-                guard next != isOn else { return }
-                flip()
-            })) {
-                Text(hub.text(title))
+            ZStack {
+                Toggle(hub.text(title), isOn: .constant(isOn))
+                    .labelsHidden()
+                    .tint(CheinColor.success)
+                    .allowsHitTesting(false)
             }
-            .labelsHidden()
-            .tint(CheinColor.success)
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .accessibilityLabel(Text(hub.text(title)))
-            .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: CheinSpace.side, coordinateSpace: .global)
+                    .onEnded { gesture in
+                        let delta = gesture.translation
+                        guard abs(delta.width) >= CheinSpace.side, abs(delta.height) < CheinSpace.side else { return }
+                        setPreference(layoutDirection == .rightToLeft ? delta.width < 0 : delta.width > 0)
+                    }
+                    .exclusively(before: TapGesture().onEnded { flip() })
+            )
+            .accessibilityRepresentation {
+                Toggle(hub.text(title), isOn: Binding(get: { isOn }, set: setPreference))
+                    .accessibilityHint(subtitle.map { Text(hub.text($0)) } ?? Text(""))
+            }
         }
         .frame(minHeight: CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
     }
 
     private func flip() {
-        withAnimation(CheinMotion.pop) { isOn.toggle() }
-        hub.say(isOn ? onText : offText, haptic: .selection)
+        setPreference(!isOn)
+    }
+
+    private func setPreference(_ next: Bool) {
+        guard next != isOn else { return }
+        withAnimation(CheinMotion.pop) { isOn = next }
+        hub.say(next ? onText : offText, haptic: .selection)
     }
 }
 
@@ -1462,11 +1501,12 @@ enum AccountLinks {
 
 struct ExternalPage: View {
     let pageID: String
+    let state: String
     var params: [String: String] = [:]
     @Environment(\.accountZoom) private var zoom
 
     var body: some View {
-        CheinRoutedPage(id: pageID, params: params) { laneFallback }
+        CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {

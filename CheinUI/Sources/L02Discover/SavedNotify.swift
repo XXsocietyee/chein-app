@@ -8,6 +8,7 @@ struct L02MyLikes: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @State private var tab = 0
     @State private var phase = ""
     @State private var busy = false
@@ -29,10 +30,12 @@ struct L02MyLikes: View {
 
     var body: some View {
         ZStack(alignment: .top) {
+            CheinAmbientGround()
             scroll
             L02SNNav(title: L02SNCopy.saved.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 EmptyView()
             }
+            .padding(.top, -CheinRadius.xs)
             overlays
         }
         .l02Screen()
@@ -54,16 +57,15 @@ struct L02MyLikes: View {
                 L02SNScrollProbe(space: space, scrolled: $scrolled)
                 L02SNOffsetProbe(space: space, offset: $offset)
                 L02SNLargeTitle(title: L02SNCopy.saved.text(lang), space: space, offset: offset)
-                    .padding(.top, CheinRadius.xs)
-                L02SNTabs(titles: tabs, selection: $tab)
+                L02SNTabs(titles: tabs, selection: $tab, inactiveInk: CheinColor.textPrimary.opacity(0.72))
                     .padding(.top, CheinSpace.titleToContent)
-                    .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 4)
+                    .padding(.bottom, showNote ? 0 : CheinRadius.xs)
                 if showNote { noteButton }
                 pane
                     .id(tab)
                     .animation(CheinMotion.push, value: session.hiddenFavs)
             }
-            .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
+            .padding(.top, CheinHit.minimum)
             .padding(.bottom, CheinSpace.sectionTop * 2)
         }
         .coordinateSpace(.named(space))
@@ -78,7 +80,7 @@ struct L02MyLikes: View {
                 Image(systemName: "info.circle")
                     .font(.chein(.caption))
             }
-            .foregroundStyle(CheinColor.textTertiary)
+            .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
@@ -145,7 +147,10 @@ struct L02MyLikes: View {
                 symbol: emptySymbol,
                 title: emptyTitle.text(lang),
                 actionTitle: tab == 0 ? CheinCopy(zh: "去俱乐部看看", en: "Check out clubs").text(lang) : CheinCopy(zh: "去发现主题", en: "Discover themes").text(lang),
-                action: { session.open(CheinLink.to(tab == 0 ? "clubs" : "topic-list")) }
+                action: {
+                    if tab == 0, let rootTab { rootTab("clubs", nil, nil) }
+                    else { session.open(CheinLink.to(tab == 0 ? "clubs" : "topic-list")) }
+                }
             )
         } else {
             content
@@ -226,7 +231,7 @@ struct L02MyLikes: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineSpacing(CheinRadius.xs / 2)
                 .l02Wrap()
-                .padding(.vertical, CheinRadius.xs + CheinRadius.xs / 4)
+                .padding(.vertical, CheinRadius.xs)
             CheinPicture(L02Pic.post(post.id))
                 .frame(maxWidth: .infinity, minHeight: picHeight, maxHeight: picHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -255,9 +260,9 @@ struct L02MyLikes: View {
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(L02Copy.share.text(lang)))
             }
-            .padding(.top, CheinRadius.xs / 2)
         }
-        .padding(CheinSpace.side - CheinRadius.xs / 4)
+        .padding(.horizontal, CheinSpace.side - 2)
+        .padding(.vertical, 4)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .contentShape(CheinRadius.continuous(CheinRadius.m))
         .onTapGesture { session.open(CheinLink.to("square"), item: post.id) }
@@ -281,7 +286,7 @@ struct L02MyLikes: View {
             }
         }
         .foregroundStyle(ink)
-        .frame(minWidth: CheinHit.minimum / 2, minHeight: CheinHit.minimum)
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
     }
 
@@ -408,8 +413,10 @@ fileprivate enum L02SNMetric {
 
 struct L02Notifications: View {
     let state: String
+    @Environment(\.l02MerchantAccess) private var merchantAccess
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @State private var tab = 0
     @State private var phase = ""
     @State private var busy = false
@@ -426,7 +433,9 @@ struct L02Notifications: View {
     private var tabs: [String] {
         [L02Copy.all.text(lang), CheinCopy(zh: "互动", en: "Social").text(lang), L02Copy.events.text(lang), CheinCopy(zh: "系统", en: "System").text(lang)]
     }
-    private var rows: [L02Notice] { session.notices.filter { tab == 0 || $0.kind == tab } }
+    private var rows: [L02Notice] {
+        session.notices.filter { merchantAccess.showsNotice(page: $0.page) && (tab == 0 || $0.kind == tab) }
+    }
     /// zz-discover.js: the card shows on `normal` until 打开 is tapped once (`pushOn = true` whatever the answer).
     private var showPushCard: Bool { live == "normal" && !session.pushOn }
 
@@ -506,7 +515,10 @@ struct L02Notifications: View {
                 title: CheinCopy(zh: "还没有通知", en: "No notifications yet").text(lang),
                 detail: CheinCopy(zh: "有人点赞、评论，或者你报名的活动快开始时，会在这里告诉你", en: "You'll be told here when someone likes or comments, or an event you signed up for is about to start").text(lang),
                 actionTitle: CheinCopy(zh: "去逛逛", en: "Browse").text(lang),
-                action: { session.open(CheinLink.to("home-feed")) }
+                action: {
+                    if let rootTab { rootTab("home", nil, nil) }
+                    else { session.open(CheinLink.to("home-feed")) }
+                }
             )
         } else {
             unreadLine
@@ -857,12 +869,12 @@ struct L02NotifySettings: View {
 
     var body: some View {
         ZStack(alignment: .top) {
+            CheinAmbientGround()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L02SNScrollProbe(space: space, scrolled: $scrolled)
                     L02SNOffsetProbe(space: space, offset: $offset)
                     L02SNLargeTitle(title: L02SNCopy.settings.text(lang), space: space, offset: offset)
-                        .padding(.top, CheinRadius.xs)
                         .padding(.bottom, CheinSpace.titleToContent)
                     if denied {
                         deniedBanner
@@ -880,7 +892,7 @@ struct L02NotifySettings: View {
                         .l02Wrap()
                         .padding(.horizontal, CheinSpace.side * 2)
                 }
-                .padding(.top, CheinHit.minimum + CheinSpace.cardGap)
+                .padding(.top, CheinHit.minimum)
                 .padding(.bottom, CheinSpace.sectionTop * 2)
                 .animation(CheinMotion.push, value: denied)
             }
@@ -888,6 +900,7 @@ struct L02NotifySettings: View {
             L02SNNav(title: L02SNCopy.settings.text(lang), titleShown: L02SNLargeTitle.navShown(offset), scrolled: scrolled, onBack: { session.pop() }) {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
+            .padding(.top, -CheinRadius.xs)
             overlays
         }
         .l02Screen(.settings)
@@ -916,6 +929,7 @@ struct L02NotifySettings: View {
                 locked: denied,
                 onLocked: lockedReason
             )
+            .padding(.vertical, 3)
             L02SNValueCell(
                 title: CheinCopy(zh: "勿扰时段", en: "Do Not Disturb hours").text(lang),
                 symbol: "clock",
@@ -935,6 +949,7 @@ struct L02NotifySettings: View {
                     locked: denied,
                     onLocked: lockedReason
                 )
+                .padding(.vertical, row.1.zh.isEmpty ? 0 : 5)
             }
         }
     }

@@ -1,12 +1,15 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 import CheinAssets
 
 struct JourneySeatsPage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @State private var mode = 0
+    @State private var lobbyHeight: CGFloat?
     @State private var covers: [L05Cover] = []
     @State private var ask: L05Ask?
     @State private var toast: CheinCopy?
@@ -24,14 +27,19 @@ struct JourneySeatsPage: View {
     var body: some View {
         L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby")) {
             if state == "normal" || state == "solo" {
-                ScrollView { live }
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        L05InvCTA {
-                            CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
-                                l05.open(CheinLink.to("play-session"))
-                            }
-                        }
+                VStack(spacing: 0) {
+                    ScrollView {
+                        live
+                            .padding(.top, 10)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { lobbyHeight = $0 }
                     }
+                    .frame(maxHeight: lobbyHeight)
+                    CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
+                        l05.open(CheinLink.to("play-session"))
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 18)
+                }
             } else {
                 ScrollView { blockedBody }
             }
@@ -59,6 +67,11 @@ struct JourneySeatsPage: View {
             L05InvSkeleton(kind: .profile)
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
+            if sessionPage != nil {
+                L05LinkButton(title: CheinCopy(zh: "查看我的订单", en: "View my orders")) {
+                    l05.open(CheinLink.to("order-list"))
+                }
+            }
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
         case "error":
@@ -74,6 +87,7 @@ struct JourneySeatsPage: View {
             L05HitButton { present("editme", full: true, title: CheinCopy(zh: "以谁的身份游玩", en: "Play as whom")) } label: {
                 L05Group {
                     L05Cell(title: CheinCopy(zh: "以 探索者 身份游玩", en: "Play as Explorer"), value: CheinCopy(zh: "编辑", en: "Edit"))
+                        .padding(.vertical, 6)
                 }
             }
             if !solo {
@@ -218,7 +232,8 @@ struct JourneySeatsPage: View {
                             .offset(y: CheinRadius.xs / 2)
                     }
                 }
-                L05Text(copy: name, style: .caption, color: CheinColor.textTertiary, align: .center)
+                // `.§seat small` is centred while it fits one line; once it wraps the lines run flush-left (阿柚 · 第 2 / 席).
+                L05Text(copy: name, style: .caption, color: CheinColor.textTertiary, align: .leading)
                     .frame(maxWidth: .infinity)
             }
             .frame(width: L05InvSize.seatColumn)
@@ -267,8 +282,6 @@ private struct InviteSheet: View {
                 outcome(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"))
             }
             L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
-                // Prototype `run()`: an action fired inside a sheet closes the sheet before its outcome shows.
-                dismissSheet()
                 outcome(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
             }
         }
@@ -366,11 +379,10 @@ struct TransferSheet: View {
     }
 }
 
-/// Sheet 以谁的身份游玩 — 游戏内称呼 (12 chars, prefilled 探索者) and a busy 保存 that closes the sheet and toasts 已保存.
+/// Sheet 以谁的身份游玩 — 游戏内称呼 (12 chars, prefilled 探索者) and a busy 保存 that toasts 已保存.
 struct EditNameSheet: View {
     var onDone: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
-    @Environment(\.l05DismissSheet) private var dismissSheet
     @State private var name = ""
 
     var body: some View {
@@ -382,7 +394,6 @@ struct EditNameSheet: View {
                 limit: 12
             )
             L05BusyButton(title: CheinCopy(zh: "保存", en: "Save")) {
-                dismissSheet()
                 onDone(CheinCopy(zh: "已保存", en: "Saved"))
             }
             Spacer(minLength: 0)

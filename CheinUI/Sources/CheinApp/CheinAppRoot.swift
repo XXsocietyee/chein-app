@@ -57,6 +57,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         for lane in CheinLane.allCases {
             for page in lane.pages where map[page.id] == nil { map[page.id] = lane }
         }
+        map["orient-world"] = .games
         return map
     }()
 
@@ -66,23 +67,51 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .frame: AnyView(L01FrameShell(page: id, state: state))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
-        case .passport: AnyView(L04PassportScreen(pageID: id, state: state))
+        case .passport:
+            AnyView(L04PassportScreen(
+                pageID: id,
+                state: state,
+                params: id == "citynode-code" ? params.filter { $0.key == "poiId" } : [:]
+            ))
         case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))
-        case .messages: AnyView(L06MessagesScreen(pageID: id, state: state))
+        case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
-        case .clubs: AnyView(L08Screen(pageID: id, state: state))
+        case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
         case .clubOffice: AnyView(L09ClubOffice.screen(id: id, state: state))
         case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
-        case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state))
+        case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
-        case .orders: AnyView(L13OrdersRoot(pageID: id, state: state))
+        case .orders:
+            AnyView(L13OrdersRoot(
+                pageID: id,
+                state: state,
+                params: id == "ticket-detail" ? params.filter { $0.key == "id" } : [:]
+            ))
         case .wallet: AnyView(L14Screen(pageID: id, state: state, lang: lang))
         case .account: AnyView(L15AccountScreen(pageID: id, state: state, params: params, lang: lang))
-        case .growth: AnyView(L16Screen(pageID: id, state: state, param: params["param"]))
-        case .topics: AnyView(L17TopicsScreen(pageID: id, state: state))
-        case .publish: AnyView(L18PublishScreen(pageID: id, state: state))
-        case .games: AnyView(L19GamesRoot(pageID: id, state: state))
-        case .play: AnyView(L20PlayHost(pageID: id, state: state))
+        case .growth: AnyView(L16Screen(pageID: id, state: state, param: id == "collection-book" ? params["deck"] ?? params["param"] : params["param"]))
+        case .topics:
+            AnyView(L17TopicsScreen(
+                pageID: id,
+                state: state,
+                params: id == "topic-detail" ? params.filter { $0.key == "id" || $0.key == "topic" } : [:]
+            ))
+        case .publish:
+            AnyView(L18PublishScreen(
+                pageID: id,
+                state: state,
+                params: id == "publish-topic" ? params.filter { $0.key == "name" || $0.key == "color" } : [:]
+            ))
+        case .games:
+            AnyView(L19GamesRoot(
+                pageID: id == "orient-world" ? "orienteering" : id, state: state,
+                cityID: id == "xmas-hunt" ? params["city"] : nil
+            ))
+        case .play:
+            AnyView(L20PlayHost(
+                pageID: id, state: state,
+                params: id == "play-merchant" ? params.filter { $0.key == "id" } : [:]
+            ))
         }
     }
 }
@@ -96,31 +125,102 @@ public enum CheinApp {
             // The frame owns the root tabs; a link to a root tab from inside a lane opens the tab page
             // itself, never a second shell.
             guard let lane = CheinLane.owner[id] else { return nil }
+            // Legacy notifications use k1 or omit the ID. Let the user select a ticket.
+            if id == "ticket-detail", (params["id"] ?? "").isEmpty || params["id"] == "k1" {
+                return lane.screen("ticket-wallet", state: "normal", params: [:], lang: lang)
+            }
             return lane.screen(id, state: state, params: params, lang: lang)
         }
     }
 }
+
+public typealias CheinCurrentAccount = L01CurrentAccount
+public typealias CheinLoginForm = L01SignInForm
 
 /// The whole app: the frame shell (dock, root tabs, first run) with every lane reachable.
 public struct CheinAppRoot: View {
     private let page: String
     private let state: String
     private let lang: CheinLang
+    private let login: L01LoginPresentation
 
-    public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh) {
+    private let account: CheinCurrentAccount?
+    private let destination: (@MainActor (String) -> AnyView)?
+
+    public init(page: String = "home", state: String = "normal", lang: CheinLang = .zh,
+                account: CheinCurrentAccount?, destination: @escaping @MainActor (String) -> AnyView,
+                login: @escaping @MainActor () -> AnyView) {
+        self.account = account
+        self.destination = destination
+        self.login = .host(login)
         self.page = page
         self.state = state
         self.lang = lang
         CheinApp.install(lang: lang)
     }
 
+    /// Only for the offline review host and previews.
+    public init(previewPage: String, state: String = "normal", lang: CheinLang = .zh) {
+        self.page = previewPage
+        self.state = state
+        self.lang = lang
+        self.account = nil
+        self.destination = nil
+        self.login = .preview
+        CheinApp.install(lang: lang)
+    }
+
     public var body: some View {
+        if let destination {
+            shell
+                .cheinCurrentAccount(account)
+                .environment(\.cheinSessionPage, { path in
+                    AnyView(CheinSessionDestination(content: destination(path)))
+                })
+                .l11CheckoutOrders {
+                    AnyView(CheinOrdersSheet(destination: destination))
+                }
+        } else {
+            shell.cheinMessagesPreview(true).l11CheckoutPreview(true)
+        }
+    }
+
+    private var shell: some View {
         L01FrameShell(page: page, state: state)
+            .environment(\.cheinLoginHost, login)
             .environment(\.cheinLang, lang)
             .preferredColorScheme(.dark)
     }
 }
 
+private struct CheinSessionDestination: View {
+    let content: AnyView
+    @Environment(\.cheinLocalBack) private var localBack
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let localBack {
+                CheinBackButton { localBack() }
+            } else if CheinRoute.hasExit {
+                CheinBackButton { CheinRoute.exitRoute() }
+            }
+            content
+        }
+    }
+}
+
+private struct CheinOrdersSheet: View {
+    let destination: @MainActor (String) -> AnyView
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinBackButton { dismiss() }
+            destination(CheinSessionPage.orders)
+        }
+    }
+}
+
 #Preview("App") {
-    CheinAppRoot()
+    CheinAppRoot(previewPage: "home")
 }

@@ -25,8 +25,6 @@ struct L17SheetRouter: View {
             L17BroadcastSheet(session: $session)
         case .qr:
             L17QRSheet(session: $session)
-        case .withdraw:
-            L17WithdrawSheet(session: $session)
         case .receiver:
             L17ReceiverSheet(session: $session)
         case .preview(let id):
@@ -395,9 +393,9 @@ struct L17QRSheet: View {
 extension L17Session {
     @MainActor
     mutating func present(_ item: L17Presented) {
-        if L17StageModel.shared.engaged {
+        if stage.engaged {
             dialog = nil
-            L17StageModel.shared.show(.item(item))
+            stage.show(.item(item))
         } else {
             show(item)
         }
@@ -405,16 +403,16 @@ extension L17Session {
 
     @MainActor
     mutating func presentFace(_ face: L17Face) {
-        if L17StageModel.shared.engaged {
+        if stage.engaged {
             dialog = nil
-            L17StageModel.shared.show(face)
+            stage.show(face)
         }
     }
 
     @MainActor
     mutating func dismissSheet() {
-        if L17StageModel.shared.engaged, !L17StageModel.shared.stack.isEmpty {
-            L17StageModel.shared.close()
+        if stage.engaged, !stage.stack.isEmpty {
+            stage.close()
         } else {
             presented = nil
         }
@@ -422,8 +420,8 @@ extension L17Session {
 
     @MainActor
     mutating func dismissSheets() {
-        if L17StageModel.shared.engaged {
-            L17StageModel.shared.closeAll()
+        if stage.engaged {
+            stage.closeAll()
         }
         presented = nil
     }
@@ -453,35 +451,33 @@ enum L17Face: Identifiable, Equatable {
     }
 }
 
-@MainActor
-final class L17StageModel: ObservableObject {
-    static let shared = L17StageModel()
-    @Published var stack: [L17Face] = []
-    @Published var pop = false
+struct L17StageModel: Equatable {
+    var stack: [L17Face] = []
+    var pop = false
     private var depth = 0
 
     var engaged: Bool { depth > 0 }
 
-    func engage() { depth += 1 }
+    mutating func engage() { depth += 1 }
 
-    func disengage() {
+    mutating func disengage() {
         depth = max(0, depth - 1)
         if depth == 0 { stack.removeAll() }
     }
 
-    func show(_ face: L17Face) {
+    mutating func show(_ face: L17Face) {
         pop = face.pops
         stack.removeAll { $0.id == face.id }
         stack.append(face)
     }
 
-    func close() {
+    mutating func close() {
         guard !stack.isEmpty else { return }
         pop = stack.last?.pops == true
         stack.removeLast()
     }
 
-    func closeAll() {
+    mutating func closeAll() {
         pop = stack.last?.pops == true
         stack.removeAll()
     }
@@ -516,6 +512,9 @@ private struct L17Chrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(L17SwipeBack(session: $session))
+            .allowsHitTesting(session.stage.stack.isEmpty)
+            .accessibilityElement(children: .contain)
+            .accessibilityHidden(!session.stage.stack.isEmpty)
             .overlay { L17StageHost(session: $session) }
     }
 }
@@ -569,23 +568,25 @@ private struct L17SwipeBack: ViewModifier {
 
 private struct L17StageHost: View {
     @Binding var session: L17Session
-    @ObservedObject private var model = L17StageModel.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            ForEach(Array(model.stack.enumerated()), id: \.element.id) { index, face in
-                L17FaceLayer(face: face, session: $session, behind: index < model.stack.count - 1)
-                    .scaleEffect(index < model.stack.count - 1 ? 0.92 : 1)
+            ForEach(Array(session.stage.stack.enumerated()), id: \.element.id) { index, face in
+                L17FaceLayer(face: face, session: $session, behind: index < session.stage.stack.count - 1)
+                    .scaleEffect(index < session.stage.stack.count - 1 ? 0.92 : 1)
+                    .allowsHitTesting(index == session.stage.stack.count - 1)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(index < session.stage.stack.count - 1)
                     .zIndex(Double(index))
             }
         }
-        .allowsHitTesting(!model.stack.isEmpty)
-        .animation(reduceMotion ? nil : (model.pop ? CheinMotion.pop : CheinMotion.sheet), value: model.stack.map(\.id))
-        .onAppear { model.engage() }
-        .onDisappear { model.disengage() }
+        .allowsHitTesting(!session.stage.stack.isEmpty)
+        .animation(reduceMotion ? nil : (session.stage.pop ? CheinMotion.pop : CheinMotion.sheet), value: session.stage.stack.map(\.id))
+        .onAppear { session.stage.engage() }
+        .onDisappear { session.stage.disengage() }
         .onChange(of: session.dialog != nil) { _, open in
-            if open { model.closeAll() }
+            if open { session.stage.closeAll() }
         }
     }
 }

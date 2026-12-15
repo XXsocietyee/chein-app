@@ -443,6 +443,7 @@ struct L13ScrollProbe: View {
 struct L13QRCode: View {
     let seed: String
     var dimmed = false
+    var couponMark = false
 
     var body: some View {
         Canvas { context, size in
@@ -450,12 +451,31 @@ struct L13QRCode: View {
             let cell = min(size.width, size.height) / CGFloat(n + 2)
             let origin = (min(size.width, size.height) - cell * CGFloat(n)) / 2
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.primaryFill))
-            let grid = L13QRCode.modules(seed: seed, count: n)
+            let grid = L13QRCode.modules(seed: seed, count: n, couponMark: couponMark)
             for y in 0..<n {
                 for x in 0..<n where grid[y][x] {
                     let rect = CGRect(x: origin + cell * CGFloat(x), y: origin + cell * CGFloat(y), width: cell, height: cell)
                     context.fill(Path(rect), with: .color(CheinColor.primaryText))
                 }
+            }
+            if couponMark {
+                // The handoff's B.qr places a six-cell badge inside a seven-cell clear area.
+                context.translateBy(x: origin + 11.5 * cell, y: origin + 11.5 * cell)
+                context.scaleBy(x: cell, y: cell)
+                context.fill(Path(roundedRect: CGRect(x: 0, y: 0, width: 6, height: 6), cornerRadius: 1.6), with: .color(CheinColor.primaryText))
+                context.translateBy(x: 0.4, y: 0.4)
+                context.scaleBy(x: 0.22, y: 0.22)
+                var mark = Path()
+                mark.addLines([CGPoint(x: 12, y: 1.5), CGPoint(x: 21, y: 6.8), CGPoint(x: 21, y: 17.2),
+                               CGPoint(x: 12, y: 22.5), CGPoint(x: 3, y: 17.2), CGPoint(x: 3, y: 6.8)])
+                mark.closeSubpath()
+                let center = CGPoint(x: 12, y: 12)
+                mark.move(to: CGPoint(x: 12, y: 6.4))
+                mark.addArc(center: center, radius: 5.6, startAngle: .degrees(-90), endAngle: .degrees(18.8), clockwise: true)
+                mark.addLine(to: CGPoint(x: 14.1, y: 13.8))
+                mark.addArc(center: center, radius: 2.7, startAngle: .degrees(40.6), endAngle: .degrees(270), clockwise: false)
+                mark.closeSubpath()
+                context.fill(mark, with: .color(CheinColor.primaryFill), style: FillStyle(eoFill: true))
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -464,7 +484,7 @@ struct L13QRCode: View {
         .accessibilityLabel(Text(L13Copy.qrCode.zh))
     }
 
-    private static func modules(seed: String, count: Int) -> [[Bool]] {
+    private static func modules(seed: String, count: Int, couponMark: Bool) -> [[Bool]] {
         var state: UInt32 = 0
         for scalar in seed.unicodeScalars {
             state = state &* 31 &+ scalar.value
@@ -476,10 +496,12 @@ struct L13QRCode: View {
         func finder(_ x: Int, _ y: Int) -> Bool {
             (x < 7 && y < 7) || (x >= count - 7 && y < 7) || (x < 7 && y >= count - 7)
         }
+        let inset = couponMark ? 11 : 12
+        let center = inset..<(count - inset)
         var grid = Array(repeating: Array(repeating: false, count: count), count: count)
         for y in 0..<count {
             for x in 0..<count {
-                if x > 11 && x < 17 && y > 11 && y < 17 { continue }
+                if center.contains(x) && center.contains(y) { continue }
                 if finder(x, y) {
                     let lx = x < 7 ? x : (x >= count - 7 ? x - (count - 7) : x)
                     let ly = y < 7 ? y : (y >= count - 7 ? y - (count - 7) : y)
@@ -710,9 +732,11 @@ struct L13LargeTitle: View {
     let copy: CheinCopy
 
     var body: some View {
+        // Prototype .lt / .ticketing-b-lt: 700 34px, margin ≈0 16px 14px under the 52 pt nav row
+        // (the native toolbar already sits a few points lower than the web nav).
         L13Text(copy: copy, style: .largeTitle, weight: .bold)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -725,5 +749,32 @@ struct L13Footnote: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
+    }
+}
+
+/// Prototype `.chips button`: 36 pt pill, 16 pt side padding, 500 15 px (selected 600 on #F8F8F8),
+/// rgba(255,255,255,.08) fill with a .5 px rgba(255,255,255,.14) hairline.
+struct L13FilterChip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead, weight: isOn ? .semibold : .medium))
+                .foregroundStyle(isOn ? CheinColor.primaryText : CheinColor.textPrimary)
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: 36)
+                .background(isOn ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .overlay {
+                    Capsule().stroke(CheinColor.textPrimary.opacity(isOn ? 0 : 0.14), lineWidth: 0.5)
+                }
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L13PressButtonStyle())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .animation(CheinMotion.press, value: isOn)
     }
 }

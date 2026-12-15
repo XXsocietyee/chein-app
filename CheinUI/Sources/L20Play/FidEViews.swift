@@ -293,15 +293,20 @@ struct FidEPassportChip: View {
 
 /// `.fe-stamp` on a tile that was just finished: drops from 2.2× and settles (`feStamp`, 0.55 s).
 struct FidETileStamp: View {
+    @ScaledMetric(relativeTo: .caption) private var diameter: CGFloat = 46
+    @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     let fresh: Bool
     @State private var landed = false
 
     @ViewBuilder var body: some View {
-        Txt("已体验", style: .caption, weight: .heavy, role: .accent, align: .center)
-            .frame(width: 46, height: 46)
-            .background(CheinColor.accent.opacity(0.12), in: Circle())
-            .overlay { Circle().stroke(CheinColor.accent, lineWidth: 2) }
+        let violet = Color(red: 176 / 255, green: 124 / 255, blue: 1)
+        Text(L20Copy.s("已体验").text(lang))
+            .font(.chein(.caption, weight: .heavy))
+            .foregroundStyle(Color(red: 216 / 255, green: 194 / 255, blue: 1))
+            .frame(width: diameter, height: diameter)
+            .background(violet.opacity(0.12), in: Circle())
+            .overlay { Circle().strokeBorder(violet, lineWidth: 2) }
             .rotationEffect(.degrees(-14))
             .scaleEffect(fresh && !landed ? 2.2 : 1)
             .opacity(fresh && !landed ? 0 : 1)

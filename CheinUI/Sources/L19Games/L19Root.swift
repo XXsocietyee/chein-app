@@ -1,65 +1,121 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 public struct L19GamesRoot: View {
     @StateObject private var model: L19Session
 
-    public init(pageID: String, state: String = "normal") {
-        _model = StateObject(wrappedValue: L19Session(pageID: pageID, state: state))
+    public init(pageID: String, state: String = "normal", cityID: String? = nil) {
+        _model = StateObject(wrappedValue: L19Session(pageID: pageID, state: state, cityID: cityID))
     }
 
     public var body: some View {
         L19Stage()
             .environmentObject(model)
+            .background { Color.clear.preference(key: CheinInnerNavigation.self, value: model.canGoBack) }
             .cheinHaptic(model.haptic, trigger: model.hapticTick)
     }
 }
 
 struct L19Stage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
     @EnvironmentObject private var model: L19Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
 
+    @AccessibilityFocusState private var handleFocused: Bool
+    private var cardVisible: Bool { model.poster || model.seal != nil }
+    private var pageCovered: Bool { model.sheet != nil || model.dialog != nil || cardVisible }
+
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    @State private var samples: [(time: Date, y: CGFloat)] = []
+    @State private var largeOverride: Bool?
+    private var large: Bool { largeOverride ?? (model.sheet?.prefersLarge == true) }
     @State private var shown = false
     @State private var edge: CGFloat = 0
+    @State private var pageHandlesBack = false
     @State private var settled = true
 
     var body: some View {
+        if let sessionPage, let entry = L19Games.entry(for: model.pageID, state: model.state, hosted: true) {
+            if let path = CheinSessionPage.path(for: entry) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
+            } else {
+                L19Empty(title: L19Copy.noCity.text(lang), detail: "", actionTitle: L19Copy.back.text(lang), icon: "tree.fill") {
+                    if let back { back() } else { model.back(quietly: true) }
+                }
+            }
+        } else {
+            stage
+        }
+    }
+
+    private var back: (@MainActor @Sendable () -> Void)? {
+        guard model.canGoBack else { return localBack }
+        return { [weak model] in
+            guard model?.canGoBack == true else { return }
+            model?.back(quietly: true)
+        }
+    }
+
+    private var stage: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 page
                     .offset(x: edge)
                     .scaleEffect(settled ? 1 : 0.92)
-                    .simultaneousGesture(edgeSwipe(width: geo.size.width))
+                    .onPreferenceChange(CheinInnerNavigation.self) { pageHandlesBack = $0 }
+                    .simultaneousGesture(edgeSwipe(width: geo.size.width), including: pageHandlesBack ? .subviews : .all)
+                    .allowsHitTesting(!pageCovered)
+                    .accessibilityHidden(pageCovered)
                 if let behind = model.covered.last, model.sheet != nil {
                     panel(behind, height: panelHeight(behind, in: geo.size.height), scrim: false)
                         .scaleEffect(0.92)
                         .offset(y: CheinSpace.side)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 if let sheet = model.sheet {
                     let height = panelHeight(sheet, in: geo.size.height)
-                    let open = shown ? max(0, drag) : height
+                    let open = shown ? drag : height
                     CheinColor.settingsGround
                         .opacity((shown ? max(0, 1 - max(0, drag) / max(height, 1)) : 0) * 0.55)
                         .ignoresSafeArea()
                         .contentShape(Rectangle())
                         .onTapGesture { model.sheet = nil }
+                        .allowsHitTesting(!cardVisible)
+                        .accessibilityHidden(true)
                     panel(sheet, height: height, scrim: true)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAction(.escape) { model.sheet = nil }
+                        .allowsHitTesting(!cardVisible)
+                        .accessibilityHidden(cardVisible)
                         .offset(y: open)
                         .scaleEffect(sheet.pops ? (shown ? 1 : 0.92) : 1)
                 }
                 if model.sheet == nil, model.dialog != nil {
                     L19DialogCard()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAction(.escape) { model.dismissDialog() }
+                        .allowsHitTesting(!cardVisible)
+                        .accessibilityHidden(cardVisible)
                         .transition(.scale(scale: 0.92).combined(with: .opacity))
                 }
-                L19PosterCard()
-                L19SealCard()
+                if model.poster {
+                    L19PosterCard()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAction(.escape) { model.poster = false }
+                        .allowsHitTesting(model.seal == nil)
+                        .accessibilityHidden(model.seal != nil)
+                }
+                if model.seal != nil {
+                    L19SealCard().accessibilityAction(.escape) { model.hideSeal() }
+                }
             }
             .animation(dragging || reduceMotion ? nil : (model.sheet?.pops == true ? CheinMotion.pop : CheinMotion.sheet), value: model.sheet?.id)
-            .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: drag)
             .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: shown)
             .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.covered.count)
             .animation(reduceMotion ? nil : CheinMotion.pop, value: model.dialog?.id)
@@ -69,11 +125,16 @@ struct L19Stage: View {
         .overlay(alignment: .bottom) {
             if model.sheet == nil, model.seal == nil {
                 L19OutcomeBanner()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(pageCovered)
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: model.outcomeTick)
         .onChange(of: model.sheet?.id) { _, id in
             drag = 0
+            dragging = false
+            samples.removeAll()
+            largeOverride = nil
             if id == nil {
                 shown = false
             } else if reduceMotion {
@@ -99,13 +160,14 @@ struct L19Stage: View {
 
     private func panelHeight(_ sheet: L19Sheet, in height: CGFloat) -> CGFloat {
         if sheet.pops { return height * 0.5 }
-        if sheet.prefersLarge || (sheet == .stop && model.arrived) { return max(height - CheinSpace.rowHeight, height * 0.5) }
-        return height * 0.5
+        // proto.css .sheet and .sheet.large
+        let expanded = sheet == model.sheet ? large : sheet.prefersLarge
+        return height * (expanded ? 0.92 : 0.62)
     }
 
     private func panel(_ sheet: L19Sheet, height: CGFloat, scrim: Bool) -> some View {
         VStack(spacing: 0) {
-            grabber(height: height, live: scrim)
+            if !sheet.pops { grabber(height: height, live: scrim) }
             Group {
                 if sheet == .stop, model.arrived, let stop = model.currentStop {
                     L19NodeKit(stop: stop).id(stop.id)
@@ -120,7 +182,7 @@ struct L19Stage: View {
         .frame(height: height, alignment: .top)
         .background(CheinColor.ground, in: UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet))
         .overlay(alignment: .top) {
-            if scrim {
+            if scrim && !sheet.pops {
                 HStack(spacing: 0) {
                     Color.clear
                         .frame(width: CheinHit.minimum + CheinSpace.side)
@@ -146,30 +208,59 @@ struct L19Stage: View {
             .padding(.top, CheinSpace.side)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
-            .accessibilityLabel(Text(L19Copy.close.text(lang)))
         if live {
-            bar.gesture(sheetDrag(height: height))
+            let tap = TapGesture().onEnded { toggleHeight() }
+            bar.gesture(sheetDrag(height: height).exclusively(before: tap))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang)))
+                .accessibilityValue(Text((large ? CheinCopy(zh: "展开", en: "Expanded") : CheinCopy(zh: "收起", en: "Collapsed")).text(lang)))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default) { toggleHeight() }
+                .accessibilityFocused($handleFocused)
+                .task(id: cardVisible ? nil : model.sheet?.id) {
+                    handleFocused = false
+                    await Task.yield()
+                    if !Task.isCancelled && !cardVisible { handleFocused = true }
+                }
         } else {
             bar
         }
+    }
+
+    private func toggleHeight() {
+        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { largeOverride = !large }
+        model.pulse(.selection)
     }
 
     private func sheetDrag(height: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
                 dragging = true
-                drag = max(0, value.translation.height)
+                let dy = value.translation.height
+                drag = dy < 0 ? -pow(-dy, 0.7) : dy
+                samples.append((value.time, drag))
+                if samples.count > 6 { samples.removeFirst() }
             }
-            .onEnded { value in
+            .onEnded { _ in
                 dragging = false
-                if value.translation.height > height * 0.5 {
-                    withAnimation(CheinMotion.sheet) { drag = height }
-                    model.sheet = nil
-                    var reset = Transaction()
-                    reset.disablesAnimations = true
-                    withTransaction(reset) { drag = 0 }
+                // proto.js sheetDrag projects the resisted displacement, not the finger velocity.
+                var projected = drag
+                if let start = samples.first, let end = samples.last {
+                    let duration = max(0.001, end.time.timeIntervalSince(start.time))
+                    projected += (end.y - start.y) / duration * 0.2
+                }
+                samples.removeAll(keepingCapacity: true)
+                if projected > height * 0.45, let sheet = model.sheet {
+                    model.pulse(.light)
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                        drag = height + 40
+                    } completion: {
+                        guard model.sheet == sheet, drag == height + 40 else { return }
+                        model.sheet = nil
+                    }
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    if projected < -40 && !large { toggleHeight() }
+                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
                 }
             }
     }
@@ -177,12 +268,12 @@ struct L19Stage: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
-                guard !model.stack.isEmpty, model.sheet == nil, model.dialog == nil, model.seal == nil else { return }
+                guard !model.stack.isEmpty, !pageCovered else { return }
                 guard value.startLocation.x <= CheinSpace.titleToContent else { return }
                 edge = max(0, value.translation.width)
             }
             .onEnded { value in
-                guard edge > 0, !model.stack.isEmpty, model.sheet == nil else {
+                guard edge > 0, !model.stack.isEmpty, !pageCovered else {
                     if edge != 0 { withAnimation(CheinMotion.swipeBackCancel) { edge = 0 } }
                     return
                 }

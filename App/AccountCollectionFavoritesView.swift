@@ -69,8 +69,8 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                     // (登录后查看收藏 / 收藏加载失败 + the server line / 暂无收藏的帖文 / 已加载全部帖文).
                     AccountCollectionBookmarkPostsView(service: service, token: socialRoam.token, reader: reader,
                                                        detailReader: communityGate as? any SquareReading,
-                                                       detailActions: socialRoam.socialActions,
-                                                       favoriteRemoval: favoriteRemoval)
+                                                       detailActions: socialRoam.socialActions)
+                        .id(reader.scope)
                 } else {
                     AccountCollectionFavoritePostsView(reader: reader, pageSize: pageSize, onOpenPost: onOpenPost, favoriteRemoval: favoriteRemoval)
                 }
@@ -493,8 +493,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
     let reader: any AccountCollectionReading
     var detailReader: (any SquareReading)?
     var detailActions: SocialActionCoordinator?
-    /// mylike.wxml:25-27 cy-post-card show-more: 取消收藏 behind ···, through the existing reviewed removal flow.
-    var favoriteRemoval: ProfileFavoriteRemovalController? = nil
+    @State private var removal: Task<Void, Never>?
+    @State private var removalIssue: LocalizedStringKey?
     @Environment(\.locale) private var locale
     @State private var items: [SquarePost] = []
     @State private var cursor: SquareCursor?
@@ -563,6 +563,8 @@ private enum AccountCollectionFavoriteRefreshCopy {
         .cySkeletonTiming(isLoading: showsSkeleton, visible: $skeletonShown)
         .refreshable { await load(reset: true) }
         .task(id: loadKey) { await load(reset: true) }
+        .onDisappear { removal?.cancel() }
+        .cyToast(message: $removalIssue, tone: .warning)
     }
 
     /// pp6 (mylike.wxml:25-27): the saved post is the standard post card (author, text, images), not a text excerpt.
@@ -583,26 +585,50 @@ private enum AccountCollectionFavoriteRefreshCopy {
                     .accessibilityValue(Text(verbatim: post.nickname ?? ""))
                     .accessibilityIdentifier("accountCollection.post.share.\(post.id)")
             }
-            if let favoriteRemoval {
-                ProfileFavoriteRemovalEntry(post: post, scope: renderedScope, controller: favoriteRemoval,
-                    isCurrent: { reader.isAuthenticated && reader.isConfigured && reader.scope == renderedScope },
-                    onRemoved: { await load(reset: true) }, presentsAsMenu: true)
+            let target = SocialActionTarget.post(post.id)
+            let command = SocialActionCommand.action(.bookmark, enabled: false)
+            if post.generation == .communityV1, post.id > 0, let actions = detailActions,
+               actions.availability(for: command, target: target) == .approved {
+                let identity = actions.identity
+                Menu {
+                    Button("square.cloud.removeBookmark", role: .destructive) {
+                        guard removal == nil, !loading, reader.scope == renderedScope,
+                              reader.isAuthenticated, reader.isConfigured, actions.identity == identity else { return }
+                        removal = Task {
+                            defer { removal = nil }
+                            guard !Task.isCancelled, actions.identity == identity, reader.scope == renderedScope else { return }
+                            let outcome = await actions.sendImmediately(command, target: target, ownerID: UUID())
+                            guard !Task.isCancelled, actions.identity == identity, reader.scope == renderedScope else { return }
+                            removalIssue = outcome.messageKey.map { LocalizedStringKey($0) }
+                            if outcome == .confirmed {
+                                items.removeAll { $0.id == post.id && $0.generation == .communityV1 }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .disabled(removal != nil || loading)
+                .accessibilityLabel(Text("profile.favoriteRemoval.more"))
+                .accessibilityIdentifier("profile.favoriteRemoval.more.\(post.id)")
             }
         }
         .foregroundStyle(CYColor.textPrimary)
     }
 
     private func load(reset: Bool) async {
-        guard reader.isAuthenticated, reader.isConfigured else {
-            items = []; issue = nil; refreshSentence = nil; loaded = false; hasMore = false
-            return
-        }
-        if loading { return }
-        let keeping = reset && loaded && issue == nil && !items.isEmpty
+        guard !Task.isCancelled, reset || !loading else { return }
         generation &+= 1
         let ticket = generation
         loading = true
         defer { if ticket == generation { loading = false } }
+        guard reader.isAuthenticated, reader.isConfigured else {
+            items = []; issue = nil; refreshSentence = nil; loaded = false; hasMore = false
+            return
+        }
+        if let removal { await removal.value }
+        guard ticket == generation, !Task.isCancelled else { return }
+        let keeping = reset && loaded && issue == nil && !items.isEmpty
         do {
             let page = try await service.mine(.bookmarks, cursor: reset ? nil : cursor, pageSize: 10, token: token)
             guard ticket == generation, !Task.isCancelled else { return }

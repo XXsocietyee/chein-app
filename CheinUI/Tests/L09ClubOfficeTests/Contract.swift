@@ -25,3 +25,15 @@ enum L09ClubOfficeContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func hostedOfficeRequiresRealClubSelectionForManagement() {
+    for id in ["club-workbench", "club-checkin", "club-customers", "club-customer-detail", "club-event-ops", "club-governance"] {
+        #expect(L09ClubOffice.hostedDestination(for: id) == "club-workbench")
+    }
+}
+
+@Test func hostedMoneyPagesCannotSelectSamplePaymentFlows() {
+    #expect(L09ClubOffice.hostedDestination(for: "club-settlement") == "club-settlement")
+    #expect(L09ClubOffice.hostedDestination(for: "club-payout") == nil)
+    #expect(L09ClubOffice.hostedDestination(for: "club-payout?state=bound") == nil)
+}

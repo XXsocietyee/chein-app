@@ -27,8 +27,14 @@ struct TopicStoryView: View {
     }
 
     var body: some View {
-        L10Scaffold(title: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), share: false) {
+        L10Scaffold(title: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), share: false, collapsesTitle: true) {
             VStack(alignment: .leading, spacing: 0) {
+                // Prototype nav `{ title }` → large page title in the body; the bar title fades in on scroll.
+                L10Text(copy: CheinCopy(zh: "剧情与玩法", en: "Story and gameplay"), style: .largeTitle, weight: .bold)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 4)
+                    .padding(.bottom, CheinRadius.s)
+                    .accessibilityAddTraits(.isHeader)
                 if phase != "missing-param" {
                     storyTabs
                 }
@@ -309,7 +315,7 @@ struct TopicStoryView: View {
             .padding(.top, CheinRadius.s)
             sectionHead(CheinCopy(zh: "本章剧情", en: "This chapter's story"), trailing: current.title)
             L10Card(raised: true) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                VStack(alignment: .leading, spacing: 0) {
                     if let story = current.story {
                         L10Text(copy: story, style: .subhead, color: CheinColor.textSecondary)
                             .lineSpacing(CheinRadius.xs / 2)
@@ -326,7 +332,7 @@ struct TopicStoryView: View {
                                 style: .subhead,
                                 weight: .medium
                             )
-                            .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .leading)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(L10Press())
@@ -339,7 +345,8 @@ struct TopicStoryView: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
+                .padding(.top, CheinRadius.s + 2)
+                .padding(.bottom, CheinRadius.xs / 2)
             }
             .l10TopicStoryRise(0)
             sectionHead(
@@ -794,9 +801,11 @@ struct TopicStoryView: View {
                 color: primary ? CheinColor.primaryText : CheinColor.textPrimary,
                 alignment: .center
             )
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinRadius.s)
+            .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
+            .padding(.horizontal, CheinSpace.side)
             .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L10Press())
     }

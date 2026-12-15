@@ -114,13 +114,13 @@ struct L13Ticket: Identifiable {
     let id: String
     let title: CheinCopy
     let subtitle: CheinCopy
-    let tag: CheinCopy?
+    var tag: CheinCopy?
     let expiry: CheinCopy?
     let tone: L13Tone
     let team: L13TeamRef?
     let orderID: String
-    let locked: Bool
-    let completed: Bool
+    var locked: Bool
+    var completed: Bool
     let noGame: Bool
 }
 

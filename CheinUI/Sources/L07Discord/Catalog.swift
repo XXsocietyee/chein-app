@@ -22,6 +22,13 @@ public enum L07Discord {
         CheinPageSpec(id: "dc-server-profile", title: "服务器个人资料", states: ["normal", "saving"])
     ]
 
+    // Only the standalone gallery has no session host. No server identity or grant
+    // is supplied by a page ID, a demo state or the host's generic destination closure.
+    static func unavailableTitle(sessionPage: (@MainActor (String) -> AnyView)?) -> CheinCopy? {
+        guard sessionPage != nil else { return nil }
+        return CheinCopy(zh: "频道功能暂不可用", en: "Channel features are currently unavailable")
+    }
+
     public static func screen(id: String, state: String) -> some View {
         L07DiscordRoot(pageID: id, state: state)
     }
@@ -30,9 +37,40 @@ public enum L07Discord {
 public struct L07DiscordRoot: View {
     private let pageID: String
     private let state: String
-    @StateObject private var session: DiscordSession
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.dismiss) private var dismiss
 
     public init(pageID: String, state: String) {
+        self.pageID = pageID
+        self.state = state
+    }
+
+    public var body: some View {
+        if let title = L07Discord.unavailableTitle(sessionPage: sessionPage) {
+            VStack(alignment: .leading, spacing: 0) {
+                CheinBackButton {
+                    if let localBack { localBack() }
+                    else if !CheinRoute.exitRoute() { dismiss() }
+                }
+                ScrollView {
+                    DiscordEmpty(symbol: "exclamationmark.triangle", title: title)
+                        .accessibilityIdentifier("discord.unavailable")
+                }
+            }
+            .background(CheinColor.ground.ignoresSafeArea())
+        } else {
+            DiscordPreviewRoot(pageID: pageID, state: state)
+        }
+    }
+}
+
+private struct DiscordPreviewRoot: View {
+    private let pageID: String
+    private let state: String
+    @StateObject private var session: DiscordSession
+
+    init(pageID: String, state: String) {
         self.pageID = pageID
         self.state = state
         _session = StateObject(wrappedValue: DiscordSession(pageID: pageID, state: state))
@@ -65,7 +103,7 @@ public struct L07DiscordRoot: View {
 
     private var shareOpen: Bool { session.sheet == .share }
 
-    public var body: some View {
+    var body: some View {
         NavigationStack(path: session.binding(\.path)) {
             DiscordRouter(pageID: pageID, state: state, showsBack: false)
                 .navigationDestination(for: String.self) { link in
@@ -106,6 +144,7 @@ public struct L07DiscordRoot: View {
         .animation(CheinMotion.pop, value: session.dialog?.id)
         .animation(CheinMotion.sheet, value: systemSheet.wrappedValue?.id)
         .animation(CheinMotion.push, value: session.path)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
         .cheinHaptic(.success, trigger: session.busyDone)
         .cheinHaptic(.warning, trigger: session.refusal)
         .task(id: session.toastToken) {

@@ -2,142 +2,46 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
-private enum L11SheetLayers {
-    static var stack: [L11Sheet] = []
-}
-
 struct L11SheetHost: View {
     var store: L11Store
     var sheet: L11Sheet
+    let closeSheet: () -> Void
+    @State private var contentHeight: CGFloat?
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-    @State private var glass = false
-    @State private var drag: CGFloat = 0
-    @State private var cardHeight: CGFloat = 1
-    @State private var closing = false
 
     var body: some View {
-        GeometryReader { geo in
-            let behind = L11SheetLayers.stack.dropLast().last
-            ZStack(alignment: .bottom) {
-                CheinColor.ground
-                    .opacity(0.45 * scrim)
-                    .ignoresSafeArea()
-                    .onTapGesture { closeSheet() }
-                if let behind, behind != sheet {
-                    sheetSurface(behind, interactive: false, limit: geo.size.height)
-                        .scaleEffect(0.92)
-                        .offset(y: -CheinRadius.xs)
-                        .allowsHitTesting(false)
-                }
-                sheetSurface(sheet, interactive: true, limit: geo.size.height)
-                    .offset(y: shown ? drag : geo.size.height)
-            }
-            .onAppear { cardHeight = geo.size.height }
-        }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.hidden)
-        .presentationBackground(.clear)
-        .presentationCornerRadius(0)
-        .interactiveDismissDisabled(true)
-        .onAppear(perform: presentSheet)
-        .onDisappear {
-            if store.sheet == nil {
-                L11SheetLayers.stack.removeAll()
-            }
-        }
-    }
-
-    private var scrim: Double {
-        guard shown else { return 0 }
-        return max(0, 1 - max(drag, 0) / max(cardHeight, 1))
-    }
-
-    private func sheetSurface(_ item: L11Sheet, interactive: Bool, limit: CGFloat) -> some View {
-        L11Scroll {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                VStack(spacing: CheinRadius.s) {
-                    Capsule()
-                        .fill(CheinColor.textTertiary)
-                        .frame(width: CheinSpace.side + CheinSpace.cardGap + CheinRadius.xs, height: CheinRadius.xs / 2)
-                        .accessibilityLabel(t("调整高度", "Adjust height"))
-                    ZStack {
-                        Text(title(for: item))
-                            .font(.chein(.title3, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, CheinHit.minimum)
-                        HStack {
-                            Spacer(minLength: 0)
-                            CheinGlassClose { closeSheet() }
-                                .opacity(glass ? 1 : 0)
-                        }
+        VStack(spacing: CheinRadius.s) {
+            ZStack {
+                Text(title(for: sheet))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinHit.minimum)
+                HStack {
+                    CheinGlassClose(action: closeSheet)
+                    Spacer(minLength: 0)
+                    if sheet == .participants {
+                        CheinFormConfirm(isComplete: true, missing: "", action: finishParticipants)
+                            .accessibilityLabel(t("完成", "Done"))
+                    } else if sheet == .pay {
+                        CheinFormConfirm(isComplete: true, missing: "", action: store.confirmPayment)
+                            .accessibilityLabel(t("确认支付", "Confirm payment"))
                     }
                 }
-                .contentShape(Rectangle())
-                .gesture(headerDrag)
-                surfaceContent(item)
             }
-            .padding(CheinSpace.side)
-        }
-        .frame(maxWidth: .infinity, maxHeight: limit * 0.92)
-        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.sheet))
-        .opacity(glass || interactive == false ? 1 : 0)
-    }
-
-    private var headerDrag: some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                let raw = value.translation.height
-                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+            .l11SheetHeader()
+            ScrollView {
+                surfaceContent(sheet)
+                    .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
-            .onEnded { value in
-                if value.translation.height > cardHeight * 0.5 {
-                    store.pulse(.light)
-                    closeSheet()
-                } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
-                }
-            }
-    }
-
-    private func presentSheet() {
-        if L11SheetLayers.stack.last != sheet {
-            L11SheetLayers.stack.append(sheet)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: contentHeight)
         }
-        if reduceMotion {
-            shown = true
-            glass = true
-        } else {
-            withAnimation(CheinMotion.sheet) { shown = true }
-            withAnimation(CheinMotion.glass) { glass = true }
-        }
-    }
-
-    private func closeSheet() {
-        guard closing == false else { return }
-        closing = true
-        let finish = {
-            if L11SheetLayers.stack.last == sheet {
-                L11SheetLayers.stack.removeLast()
-            }
-            store.sheet = L11SheetLayers.stack.last
-            closing = false
-        }
-        if reduceMotion {
-            finish()
-            return
-        }
-        withAnimation(CheinMotion.sheet, completionCriteria: .logicallyComplete) {
-            shown = false
-            drag = max(cardHeight, 1)
-            glass = false
-        } completion: {
-            finish()
-        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .accessibilityAction(.escape, closeSheet)
     }
 
     private func title(for item: L11Sheet) -> String {
@@ -581,6 +485,7 @@ struct L11SheetHost: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L11SheetsPressStyle())
     }
@@ -1023,7 +928,7 @@ struct L11DialogOverlay: View {
         case .nonrefundable:
             store.confirmNonrefundable()
         case .pendingPay:
-            store.go(CheinLink.to("order-detail"), params: ["id": "o1"])
+            store.go(CheinLink.to("order-list"))
             dismissDialog()
         case .leaveWaitlist, .giveUpSpot:
             store.waitlist = .left

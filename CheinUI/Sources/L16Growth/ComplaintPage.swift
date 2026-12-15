@@ -10,15 +10,9 @@ private struct ComplaintItem: Identifiable {
     var note: CheinCopy
 }
 
-private enum ComplaintSheet: Identifiable {
-    case topic, type, history(ComplaintItem)
-    var id: String {
-        switch self {
-        case .topic: "topic"
-        case .type: "type"
-        case .history(let item): item.id
-        }
-    }
+private enum ComplaintSheet: String, Identifiable {
+    case topic, type
+    var id: String { rawValue }
 }
 
 struct ComplaintPage: View {
@@ -31,6 +25,7 @@ struct ComplaintPage: View {
     @State private var reason = ""
     @State private var contact = ""
     @State private var sheet: ComplaintSheet?
+    @State private var historyItem: ComplaintItem?
     @State private var sheetClose = 0
     @State private var didFinish = false
     @State private var pickTaps = 0
@@ -117,31 +112,33 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
+        .padding(.top, -CheinSpace.side)
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
-        .l16EdgeBack(enabled: sheet == nil)
+        .l16EdgeBack(enabled: sheet == nil && historyItem == nil)
+        .allowsHitTesting(historyItem == nil)
+        .accessibilityHidden(historyItem != nil)
         .overlay {
-            if let item = sheet {
-                switch item {
-                case .topic:
-                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
-                        picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheetClose += 1 }
-                    }
-                case .type:
-                    L16MotionSheet(dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
-                        picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheetClose += 1 }
-                    }
-                case .history(let row):
-                    L16MotionSheet(menu: true, dismissSignal: sheetClose, onDismiss: { sheet = nil }) {
-                        historyMenu(row)
-                    }
+            if let row = historyItem {
+                L16MotionSheet(menu: true, dismissSignal: sheetClose, onDismiss: { historyItem = nil }) {
+                    historyMenu(row)
                 }
+            }
+        }
+        .l16Sheet(item: $sheet) { item in
+            switch item {
+            case .topic:
+                picker(CheinCopy(zh: "选择投诉活动", en: "Choose the event to complain about"), options: topics, selected: topic) { topic = $0; sheet = nil }
+            case .type:
+                picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
             }
         }
         .task(id: phase) {
             guard phase == "submitting", !didFinish else { return }
             try? await Task.sleep(nanoseconds: 1_100_000_000)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, phase == "submitting", !didFinish else { return }
+            sheet = nil
+            historyItem = nil
             didFinish = true
             if topic >= 0 {
                 let name = topics[topic].zh.split(separator: "·").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? topics[topic].zh
@@ -224,39 +221,69 @@ struct ComplaintPage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            groupTitle(CheinCopy(zh: "投诉活动", en: "Report an event"), required: true)
-            L16Arrive(index: 0) {
-                L16Group {
-                    L16LinkRow(title: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang)) { sheet = .topic }
+            // `.group-title { margin: var(--sec-top) 20px 12px }` sits 12 pt above its group.
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                groupTitle(CheinCopy(zh: "投诉活动", en: "Report an event"), required: true)
+                L16Arrive(index: 0) {
+                    L16Group {
+                        L16LinkRow(title: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "请选择要投诉的活动", en: "Choose the event to report").text(lang)) { sheet = .topic }
+                            .padding(.vertical, 6)
+                    }
                 }
             }
-            groupTitle(CheinCopy(zh: "投诉类型", en: "Complaint type"), required: false)
-            L16Arrive(index: 1) {
-                L16Group {
-                    L16LinkRow(title: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "请选择投诉类型（可选）", en: "Choose a complaint type (optional)").text(lang)) { sheet = .type }
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                groupTitle(CheinCopy(zh: "投诉类型", en: "Complaint type"), required: false)
+                L16Arrive(index: 1) {
+                    L16Group {
+                        L16LinkRow(title: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "请选择投诉类型（可选）", en: "Choose a complaint type (optional)").text(lang)) { sheet = .type }
+                            .padding(.vertical, 6)
+                    }
                 }
             }
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                fieldLabel(CheinCopy(zh: "投诉内容", en: "Complaint details"), required: true)
-                L16TextArea(placeholder: CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang), text: $reason, limit: 500)
+            VStack(alignment: .trailing, spacing: CheinRadius.s) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    fieldLabel(CheinCopy(zh: "投诉内容", en: "Complaint details"), required: true)
+                    TextField(CheinCopy(zh: "请详细描述遇到的问题…", en: "Describe the problem in detail…").text(lang), text: $reason, axis: .vertical)
+                        .lineLimit(2...8)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .textFieldStyle(.plain)
+                        .accessibilityLabel(Text(CheinCopy(zh: "投诉内容", en: "Complaint details").text(lang)))
+                        .onChange(of: reason) { _, newValue in
+                            if newValue.count > 500 { reason = String(newValue.prefix(500)) }
+                        }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.vertical, CheinRadius.s)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                Text("\(min(reason.count, 500))/500")
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.trailing, CheinRadius.xs)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
             .disabled(phase == "submitting")
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 fieldLabel(CheinCopy(zh: "联系方式", en: "Contact info"), required: false)
-                CheinField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact)
+                TextField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact)
+                    .textFieldStyle(.plain)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityLabel(Text(CheinCopy(zh: "联系方式，手机号或微信（可选）", en: "Contact info, Phone or WeChat (optional)").text(lang)))
                     .onChange(of: contact) { _, newValue in
                         if newValue.count > 50 { contact = String(newValue.prefix(50)) }
                     }
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
             .disabled(phase == "submitting")
             if phase == "submitting" {
                 ProgressView()
                     .tint(CheinColor.primaryText)
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                    .background(CheinColor.primaryFill, in: Capsule())
+                    .background(CheinColor.primaryFill.opacity(0.38), in: Capsule())
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(Text(CheinCopy(zh: "正在提交投诉", en: "Submitting complaint").text(lang)))
             } else {
@@ -287,11 +314,13 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.destructive)
             }
         }
+        // `.group-title { margin: var(--sec-top) 20px 12px; font: 600 15px; color: var(--ink2) }`; the 30 pt top
+        // collapses with the large title's margin, so only the page stack gap is added on top of it.
         .font(.chein(.subhead, weight: .semibold))
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+        .padding(.top, CheinSpace.sectionTop - CheinSpace.cardGap)
     }
 
     private func fieldLabel(_ copy: CheinCopy, required: Bool) -> some View {
@@ -303,8 +332,10 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.destructive)
             }
         }
+        // `.field label { font: 500 13px; color: var(--ink3); margin: 0 4px 8px }`
         .font(.chein(.footnote, weight: .medium))
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, CheinRadius.xs / 2)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -337,7 +368,7 @@ struct ComplaintPage: View {
 
     private func historyRow(_ item: ComplaintItem) -> some View {
         Button {
-            sheet = .history(item)
+            historyItem = item
         } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
@@ -370,11 +401,12 @@ struct ComplaintPage: View {
     }
 
     private func picker(_ title: CheinCopy, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
-        L16HeadedSheet(title: title) {
+        L16Sheet(title: title) {
             VStack(spacing: 0) {
                 ForEach(options.indices, id: \.self) { i in
                     Button {
                         pickTaps += 1
+                        if phase == "submitting", i != selected { phase = "normal" }
                         choose(i)
                     } label: {
                         HStack(spacing: CheinRadius.s) {
@@ -389,8 +421,8 @@ struct ComplaintPage: View {
                                 .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
                                 .opacity(selected == i ? 1 : 0)
                         }
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(minHeight: CheinSpace.cta)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L16ComplOptionPress())

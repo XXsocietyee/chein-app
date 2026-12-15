@@ -28,7 +28,9 @@ struct StampAlbumPage: View {
             .overlay(alignment: .bottomTrailing) {
                 if collageStates { fab }
             }
+            .ignoresSafeArea(.container, edges: collageStates ? .bottom : [])
         }
+        .accessibilityHidden(openStamp != nil)
         .overlay { veil }
     }
 
@@ -118,7 +120,12 @@ struct StampAlbumPage: View {
             .onTapGesture { closeVeil() }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(Text(CheinCopy(
+                zh: "关闭邮票预览，\(stamp.place.zh)，\(stamp.date)",
+                en: "Close stamp preview, \(stamp.place.en), \(stamp.date)"
+            ).text(lang)))
             .accessibilityAction { closeVeil() }
+            .accessibilityAction(.escape) { closeVeil() }
             .onAppear {
                 Task { @MainActor in veilOn = true }
             }
@@ -152,23 +159,22 @@ private struct L05AlbCollage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var landed = false
+    @ScaledMetric(relativeTo: .largeTitle) private var countSize: CGFloat = 44
 
     /// Prototype phone width the collage coordinates were laid out for.
     private let canvas: CGFloat = 402
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                 Text("\(stamps.count)")
-                    .font(.chein(.largeTitle, weight: .light))
-                    .scaleEffect(44.0 / 34.0, anchor: .bottomLeading)
+                    .font(.system(size: countSize, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
-                    .padding(.trailing, CheinRadius.xs)
                 L05Text(copy: CheinCopy(zh: "枚", en: "pcs"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-            .padding(.bottom, CheinRadius.xs * 0.75)
+            .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
             GeometryReader { geo in
                 let scale = geo.size.width / canvas
@@ -199,11 +205,8 @@ private struct L05AlbCollage: View {
     @ViewBuilder
     private var footer: some View {
         if state == "next-page" {
-            HStack(spacing: CheinRadius.xs) {
-                ProgressView().controlSize(.mini)
-                L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
-            }
-            .frame(maxWidth: .infinity)
+            L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
+                .frame(maxWidth: .infinity)
         } else if state == "page-failed" {
             L05HitButton(action: retry) {
                 L05Text(copy: CheinCopy(zh: "这一页没读到 · 点此重试", en: "Couldn't read this page · Tap to retry"), style: .caption, color: CheinColor.textTertiary, align: .center)
@@ -232,6 +235,7 @@ struct StampCameraPage: View {
     @State private var flash = 0.0
     @State private var sway = false
     @State private var shooting = false
+    @State private var shotTask: Task<Void, Never>?
     @State private var saveTask: Task<Void, Never>?
 
     private var shot: Bool { state == "shot" || state == "saving" || state == "save-error" }
@@ -263,7 +267,10 @@ struct StampCameraPage: View {
             }
             armSave()
         }
-        .onDisappear { saveTask?.cancel() }
+        .onDisappear {
+            shotTask?.cancel()
+            saveTask?.cancel()
+        }
     }
 
     /// §sg night gradient, dimmed 60 % outside the viewfinder (box-shadow 0 0 0 999px rgba(0,0,0,.6)).
@@ -345,7 +352,13 @@ struct StampCameraPage: View {
             if state == "save-error" {
                 saveError
             }
-            CheinGlassClose { l05.back() }
+            CheinGlassClose {
+                if !l05.isRoot {
+                    shotTask?.cancel()
+                    saveTask?.cancel()
+                }
+                l05.back()
+            }
                 .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -398,8 +411,9 @@ struct StampCameraPage: View {
         tx.disablesAnimations = true
         withTransaction(tx) { flash = 0.95 }
         withAnimation(reduce ? nil : CheinMotion.glass.speed(0.55)) { flash = 0 }
-        Task { @MainActor in
+        shotTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 420_000_000)
+            guard !Task.isCancelled, state == "normal" else { return }
             state = "shot"
         }
     }

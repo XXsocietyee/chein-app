@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 
 // journey-xmas (选一座城) and journey-xmas-city (城市路线) — proto/pages/roam-journey/journey.js.
@@ -174,6 +175,7 @@ struct JourneyXmasPage: View {
 }
 
 struct JourneyXmasCityPage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -206,11 +208,16 @@ struct JourneyXmasCityPage: View {
         Group {
             if state == "notfound" {
                 L05Screen(title: CheinCopy(zh: "", en: ""), showsLargeTitle: false) {
-                    L05Status(
-                        symbol: "mappin.and.ellipse",
-                        title: CheinCopy(zh: "没有这座城", en: "No such city"),
-                        actionTitle: CheinCopy(zh: "返回", en: "Back")
-                    ) { l05.back() }
+                    if sessionPage != nil {
+                        ScrollView {
+                            missingCity
+                            L05LinkButton(title: CheinCopy(zh: "重新选择城市", en: "Choose another city")) {
+                                l05.open(CheinLink.to("journey-xmas"))
+                            }
+                        }
+                    } else {
+                        missingCity
+                    }
                 }
             } else {
                 mapScreen
@@ -218,7 +225,13 @@ struct JourneyXmasCityPage: View {
         }
         .overlay {
             if book {
-                L05DragSheet(full: true, title: nil, behind: false, onDismiss: { book = false }) {
+                L05DragSheet(
+                    full: true,
+                    title: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree codex"),
+                    controls: .closeAndDone,
+                    behind: false,
+                    onDismiss: { book = false }
+                ) {
                     L05XmsBookSheet(city: city, say: say)
                 }
             }
@@ -226,6 +239,14 @@ struct JourneyXmasCityPage: View {
         .l05PopAsk($ask)
         .l05Toast($toast)
         .onChange(of: state) { _, _ in paneTick += 1 }
+    }
+
+    private var missingCity: some View {
+        L05Status(
+            symbol: "mappin.and.ellipse",
+            title: CheinCopy(zh: "没有这座城", en: "No such city"),
+            actionTitle: CheinCopy(zh: "返回", en: "Back")
+        ) { l05.back() }
     }
 
     // MARK: map screen
@@ -288,8 +309,9 @@ struct JourneyXmasCityPage: View {
         .background {
             ZStack {
                 shape.fill(.ultraThinMaterial)
-                shape.fill(CheinColor.ground.opacity(0.78))
-                shape.fill(CheinColor.accent.opacity(0.06))
+                // rgba(20,26,44,.86): ground at .86 with a 14 % accent wash reads as the prototype's navy glass.
+                shape.fill(CheinColor.ground.opacity(0.86))
+                shape.fill(CheinColor.accent.opacity(0.14))
             }
         }
         .clipShape(shape)
@@ -590,17 +612,6 @@ fileprivate struct L05XmsBookSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                L05Text(
-                    copy: CheinCopy(zh: "\(city.name.zh) · 圣诞树图鉴", en: "\(city.name.en) · Christmas tree codex"),
-                    style: .body,
-                    weight: .semibold,
-                    align: .center
-                )
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, L05XmsGap.ten)
-                .padding(.bottom, L05XmsGap.ten)
-                .accessibilityAddTraits(.isHeader)
                 L05Text(
                     copy: CheinCopy(zh: "2 / \(city.trees.count) 棵已点亮", en: "2 / \(city.trees.count) trees lit"),
                     style: .footnote,

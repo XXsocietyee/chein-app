@@ -21,9 +21,9 @@ struct L08Pick: Identifiable {
 enum L08ClubCopy {
     static let experiences: [CheinCopy] = [
         CheinCopy(zh: "没有经验", en: "No experience"),
-        CheinCopy(zh: "1-5场", en: "1–5 sessions"),
-        CheinCopy(zh: "5-20场", en: "5–20 sessions"),
-        CheinCopy(zh: "20场以上", en: "20+ sessions")
+        CheinCopy(zh: "1-5场", en: "1–5 events"),
+        CheinCopy(zh: "5-20场", en: "5–20 events"),
+        CheinCopy(zh: "20场以上", en: "20+ events")
     ]
     static let capabilities: [(String, CheinCopy)] = [
         ("canDesignRoute", CheinCopy(zh: "能设计城市路线", en: "Can design city routes")),
@@ -109,15 +109,16 @@ struct L08Field: View {
     @Binding var text: String
     var limit: Int = 30
     var error: Bool = false
+    var embedded = false
 
     var body: some View {
         TextField(title, text: $text, axis: .vertical)
             .lineLimit(1...4)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
-            .frame(minHeight: CheinSpace.fieldHeight, alignment: .leading)
+            .frame(minHeight: embedded ? CheinHit.minimum : CheinSpace.fieldHeight, alignment: .leading)
             .padding(.horizontal, 18)
-            .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(embedded ? Color.clear : (error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface), in: CheinRadius.continuous(CheinRadius.card))
             .animation(CheinMotion.pop, value: error)
             .onChange(of: text) { _, newValue in
                 if newValue.count > limit { text = String(newValue.prefix(limit)) }
@@ -131,6 +132,7 @@ struct L08Area: View {
     @Binding var text: String
     var limit: Int
     var error: Bool = false
+    var embedded = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -139,18 +141,19 @@ struct L08Area: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(18)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, embedded ? 8 : 18)
                     .allowsHitTesting(false)
             }
             TextEditor(text: $text)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .scrollContentBackground(.hidden)
-                .frame(minHeight: 110 - 26)
+                .frame(minHeight: embedded ? 76 : 110 - 26)
                 .padding(.horizontal, 13)
-                .padding(.vertical, 10)
+                .padding(.vertical, embedded ? 0 : 10)
         }
-        .background(error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(embedded ? Color.clear : (error ? CheinColor.destructive.opacity(0.2) : CheinColor.surface), in: CheinRadius.continuous(CheinRadius.card))
         .onChange(of: text) { _, newValue in
             if newValue.count > limit { text = String(newValue.prefix(limit)) }
         }
@@ -320,9 +323,12 @@ struct L08DragSheet<Content: View>: View {
     var buried: Bool = false
     var full: Bool = false
     var cover: Bool = false
+    var dismissTitle: CheinCopy? = nil
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinLang) private var lang
     @State private var visible = false
     @State private var offset: CGFloat = 800
     @State private var dragging = false
@@ -352,11 +358,77 @@ struct L08DragSheet<Content: View>: View {
         .ignoresSafeArea()
         .allowsHitTesting((visible || presented) && !buried)
         .cheinHaptic(.light, trigger: dismisses)
+        .transaction { transaction in
+            if dismissTitle != nil && reduceMotion {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
         .onAppear { sync(presented) }
         .onChange(of: presented) { _, show in sync(show) }
     }
 
-    private func sheet(in geo: GeometryProxy) -> some View {
+    @ViewBuilder private func sheet(in geo: GeometryProxy) -> some View {
+        if let dismissTitle {
+            if visible || presented {
+                dismissibleSheet(dismissTitle, in: geo)
+            }
+        } else {
+            standardSheet(in: geo)
+        }
+    }
+
+    private func dismissibleSheet(_ title: CheinCopy, in geo: GeometryProxy) -> some View {
+        let height = max(1, geo.size.height - 54)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: CheinRadius.sheet, topTrailingRadius: CheinRadius.sheet)
+        return VStack(spacing: 0) {
+            VStack(spacing: 20) {
+                Capsule()
+                    .fill(CheinColor.textTertiary)
+                    .frame(width: 36, height: 5)
+                    .padding(.top, 9)
+                L08Text(copy: title, style: .body, weight: .semibold)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 64)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.bottom, CheinSpace.side)
+            .contentShape(Rectangle())
+            .gesture(drag)
+            .overlay(alignment: .topLeading) {
+                Button { requestClose(height) } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: 39, height: 39)
+                        .background(CheinColor.secondaryFill, in: Circle())
+                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.16)))
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L08ClubFormsPressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                .padding(.leading, 11)
+                .padding(.top, 38)
+            }
+            content()
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height, alignment: .top)
+        .onAppear { sheetHeight = height }
+        .onChange(of: height) { _, next in sheetHeight = next }
+        .background(CheinColor.surface.opacity(0.8), in: shape)
+        .background(.ultraThinMaterial, in: shape)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(CheinColor.textPrimary.opacity(0.12)).allowsHitTesting(false))
+        .accessibilityElement(children: visible && !buried ? .contain : .ignore)
+        .accessibilityAddTraits(visible && !buried ? .isModal : [])
+        .accessibilityAction(.escape) { requestClose(height) }
+        .accessibilityHidden(!visible || buried)
+    }
+
+    private func standardSheet(in geo: GeometryProxy) -> some View {
         let limit = cover ? geo.size.height : (full ? geo.size.height - CheinSpace.rowHeight : geo.size.height * 0.62)
         return VStack(spacing: 0) {
             if !cover {
@@ -393,7 +465,7 @@ struct L08DragSheet<Content: View>: View {
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: 6)
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
                 guard !buried else { return }
                 let raw = value.translation.height
@@ -404,7 +476,7 @@ struct L08DragSheet<Content: View>: View {
                 guard dragging else { return }
                 dragging = false
                 let travel = max(sheetHeight, 1)
-                let projected = offset + value.velocity.height * 0.2
+                let projected = value.translation.height + value.velocity.height * 0.2
                 if projected > travel * 0.5 {
                     requestClose(travel)
                 } else {
@@ -461,6 +533,7 @@ struct L08SheetHeightKey: PreferenceKey {
 struct L08PopCard: View {
     @Environment(\.cheinLang) private var lang
     let dialog: L08Dialog
+    var onConfirmStart: (() -> Void)? = nil
     var onClose: () -> Void
     @State private var shown = false
     @State private var closing = false
@@ -550,6 +623,7 @@ struct L08PopCard: View {
         guard !closing else { return }
         closing = true
         withAnimation(CheinMotion.pop) { shown = false }
+        if confirm { onConfirmStart?() }
         let action = dialog.onConfirm
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(360))
@@ -1020,6 +1094,7 @@ struct L08FmDirChip: View {
 
 /// `.field` of the prototype forms: label (+ red asterisk), field with a red outline on error, counter, inline error.
 struct L08FmLabeled: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     let label: CheinCopy
     @Binding var text: String
@@ -1029,27 +1104,38 @@ struct L08FmLabeled: View {
     var limit: Int = 30
     var numeric: Bool = false
     var area: Bool = false
+    var insetLabel = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 2) {
-                L08Text(copy: label, style: .footnote, weight: .medium, color: CheinColor.textTertiary)
-                if required {
-                    L08Text(copy: CheinCopy(zh: "*", en: "*"), style: .footnote, weight: .medium, color: CheinColor.destructive)
-                        .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 2) {
+                    L08Text(copy: label, style: insetLabel && !typeSize.isAccessibilitySize ? .caption : .footnote, weight: .medium, color: insetLabel ? CheinColor.textPrimary.opacity(0.67) : CheinColor.textTertiary)
+                    if required {
+                        L08Text(copy: CheinCopy(zh: "*", en: "*"), style: .footnote, weight: .medium, color: CheinColor.destructive)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal, insetLabel ? 18 : 4)
+                .padding(.bottom, insetLabel ? 0 : CheinRadius.xs)
+                Group {
+                    if area {
+                        L08Area(title: placeholder.text(lang), text: $text, limit: limit, error: error != nil, embedded: insetLabel)
+                    } else {
+                        L08Field(title: placeholder.text(lang), text: $text, limit: limit, error: error != nil, embedded: insetLabel)
+                            .l08FmNumeric(numeric)
+                    }
+                }
+                .accessibilityLabel(Text(required ? label.text(lang) + (lang == .en ? ", required" : "，必填") : label.text(lang)))
+            }
+            .padding(.top, insetLabel ? 10 : 0)
+            .padding(.bottom, insetLabel && area ? 8 : 0)
+            .background {
+                if insetLabel {
+                    CheinRadius.continuous(CheinRadius.card)
+                        .fill(error == nil ? CheinColor.surface : CheinColor.destructive.opacity(0.2))
                 }
             }
-            .padding(.horizontal, 4)
-            .padding(.bottom, CheinRadius.xs)
-            Group {
-                if area {
-                    L08Area(title: placeholder.text(lang), text: $text, limit: limit, error: error != nil)
-                } else {
-                    L08Field(title: placeholder.text(lang), text: $text, limit: limit, error: error != nil)
-                        .l08FmNumeric(numeric)
-                }
-            }
-            .accessibilityLabel(Text(required ? label.text(lang) + (lang == .en ? ", required" : "，必填") : label.text(lang)))
             if area {
                 Text("\(text.count)/\(limit)")
                     .font(.chein(.caption))
@@ -1143,10 +1229,10 @@ struct L08FmPhotoStrip: View {
 extension View {
     func l08EdgeBack() -> some View { modifier(L08EdgeBack()) }
 
-    func l08Pop(_ dialog: Binding<L08Dialog?>) -> some View {
+    func l08Pop(_ dialog: Binding<L08Dialog?>, onConfirmStart: (() -> Void)? = nil) -> some View {
         overlay {
             if let value = dialog.wrappedValue {
-                L08PopCard(dialog: value) { dialog.wrappedValue = nil }
+                L08PopCard(dialog: value, onConfirmStart: onConfirmStart) { dialog.wrappedValue = nil }
             }
         }
     }
@@ -1159,6 +1245,7 @@ struct ClubApplyPage: View {
 
     @State private var mode: String
     @State private var step: Int
+    @State private var formHeight: CGFloat?
     @State private var leaderName: String
     @State private var phone: String
     @State private var identity: String
@@ -1270,7 +1357,9 @@ struct ClubApplyPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background {
+            if mode == "form" { CheinAmbientGround() } else { CheinColor.ground }
+        }
         .onAppear {
             localize()
             if state == "submitting", !seededSubmit {
@@ -1290,9 +1379,14 @@ struct ClubApplyPage: View {
 
     // MARK: chrome
 
-    private func header(showsStep: Bool) -> some View {
+    private func header(showsStep: Bool, overImage: Bool = false) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            CheinBackButton { goBack() }
+            if overImage || showsStep {
+                CheinBackButton { goBack() }
+                    .background(.ultraThinMaterial, in: Circle())
+            } else {
+                CheinBackButton { goBack() }
+            }
             Spacer(minLength: CheinSpace.side)
             if showsStep {
                 Text("\(step) / 4")
@@ -1305,7 +1399,7 @@ struct ClubApplyPage: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, CheinRadius.xs)
+        .padding(.horizontal, showsStep ? CheinSpace.side : CheinRadius.xs)
         .frame(minHeight: CheinHit.minimum)
     }
 
@@ -1326,7 +1420,7 @@ struct ClubApplyPage: View {
             .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
         }
         .overlay(alignment: .topLeading) {
-            header(showsStep: false)
+            header(showsStep: false, overImage: true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "主理人申请封面", en: "Host application cover").text(lang)))
@@ -1337,7 +1431,7 @@ struct ClubApplyPage: View {
             header(showsStep: mode == "form")
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
+                    VStack(alignment: .leading, spacing: mode == "done" ? 0 : CheinSpace.side) {
                         Color.clear.frame(height: 0).id("l08fm-apply-top")
                         if mode == "done" {
                             done
@@ -1345,12 +1439,13 @@ struct ClubApplyPage: View {
                             progress
                             L08Text(copy: titles[step - 1], style: .largeTitle, weight: .bold)
                                 .padding(.horizontal, CheinSpace.side)
-                                .padding(.bottom, CheinRadius.xs)
+                                .padding(.bottom, 2)
                                 .l08FmRise()
                                 .id("title-\(step)")
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 stepBody
                             }
+                            .frame(minHeight: 420, alignment: .topLeading)
                             .id("body-\(step)")
                             if let submitError {
                                 L08FmInlineErr(title: CheinCopy(zh: "提交没有完成", en: "Submission didn't go through"), detail: submitError, action: L08Strings.retry) { advance() }
@@ -1359,8 +1454,10 @@ struct ClubApplyPage: View {
                             }
                         }
                     }
-                    .padding(.bottom, CheinSpace.cta + CheinSpace.sectionTop)
+                    .padding(.bottom, mode == "done" ? 320 + CheinRadius.s : 0)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { formHeight = $0 }
                 }
+                .frame(maxHeight: formHeight)
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: step) { _, _ in
                     withAnimation(CheinMotion.push) { proxy.scrollTo("l08fm-apply-top", anchor: .top) }
@@ -1369,8 +1466,6 @@ struct ClubApplyPage: View {
                     proxy.scrollTo("l08fm-apply-top", anchor: .top)
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
             if mode == "form" {
                 L08FmBottomBar {
                     L08ReadyButton(
@@ -1390,7 +1485,7 @@ struct ClubApplyPage: View {
     }
 
     private var done: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "成为主理人", en: "Become a club host"), style: .largeTitle, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
             VStack(alignment: .leading, spacing: 0) {
@@ -1401,10 +1496,9 @@ struct ClubApplyPage: View {
                 }
                 .foregroundStyle(CheinColor.success)
                 .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: CheinSpace.hit - CheinRadius.s)
+                .frame(minHeight: CheinSpace.titleToContent)
                 .background(CheinColor.success.opacity(0.16), in: Capsule())
-                .padding(.bottom, CheinRadius.xs)
-                kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "Ayou" : leaderName))
+                kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
                 kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 2 个", en: "Up to 2"))
             }
             .padding(CheinSpace.side)
@@ -1436,8 +1530,7 @@ struct ClubApplyPage: View {
         }
         .animation(CheinMotion.push, value: step)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 2)
-        .padding(.bottom, 10)
+        .padding(.top, -4)
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "第\(step)步，共4步", en: "Step \(step) of 4").text(lang)))
     }
@@ -1446,15 +1539,15 @@ struct ClubApplyPage: View {
 
     @ViewBuilder private var stepBody: some View {
         if step == 1 {
-            L08FmLabeled(label: CheinCopy(zh: "实名/昵称", en: "Real name/nickname"), text: $leaderName, placeholder: CheinCopy(zh: "你的称呼", en: "Your name"), required: true, error: nameError)
+            L08FmLabeled(label: CheinCopy(zh: "实名/昵称", en: "Real name/nickname"), text: $leaderName, placeholder: CheinCopy(zh: "你的称呼", en: "Your name"), required: true, error: nameError, insetLabel: true)
                 .onChange(of: leaderName) { _, _ in nameError = nil }
                 .l08FmRise(1)
-            L08FmLabeled(label: CheinCopy(zh: "联系方式", en: "Contact info"), text: $phone, placeholder: CheinCopy(zh: "手机号或微信号", en: "Phone or WeChat ID"), required: true, error: phoneError)
+            L08FmLabeled(label: CheinCopy(zh: "联系方式", en: "Contact info"), text: $phone, placeholder: CheinCopy(zh: "手机号或微信号", en: "Phone or WeChat ID"), required: true, error: phoneError, insetLabel: true)
                 .onChange(of: phone) { _, _ in phoneError = nil }
                 .l08FmRise(2)
-            L08FmLabeled(label: CheinCopy(zh: "身份说明（选填）", en: "Identity note (optional)"), text: $identity, placeholder: CheinCopy(zh: "如 高校社团负责人 / 户外领队", en: "e.g. University club lead / Outdoor guide"))
+            L08FmLabeled(label: CheinCopy(zh: "身份说明（选填）", en: "Identity note (optional)"), text: $identity, placeholder: CheinCopy(zh: "如 高校社团负责人 / 户外领队", en: "e.g. University club lead / Outdoor guide"), insetLabel: true)
                 .l08FmRise(3)
-            L08FmLabeled(label: CheinCopy(zh: "联合创始人（选填）", en: "Co-founder (optional)"), text: $coFounders, placeholder: CheinCopy(zh: "多人用逗号分隔", en: "Separate multiple with commas"))
+            L08FmLabeled(label: CheinCopy(zh: "联合创始人（选填）", en: "Co-founder (optional)"), text: $coFounders, placeholder: CheinCopy(zh: "多人用逗号分隔", en: "Separate multiple with commas"), insetLabel: true)
                 .l08FmRise(4)
             L08Text(copy: CheinCopy(zh: "联系方式不对外展示", en: "Contact info isn’t shown publicly"), style: .footnote, color: CheinColor.textTertiary)
                 .padding(.horizontal, 32)
@@ -1476,10 +1569,11 @@ struct ClubApplyPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .transition(.opacity)
             }
-            L08FmLabeled(label: CheinCopy(zh: "最大带队人数（选填）", en: "Max team leader count (optional)"), text: $maxSize, placeholder: CheinCopy(zh: "如 50", en: "e.g. 50"), limit: 5, numeric: true)
-                .padding(.top, CheinRadius.s)
+            L08FmLabeled(label: CheinCopy(zh: "最大带队人数（选填）", en: "Max team leader count (optional)"), text: $maxSize, placeholder: CheinCopy(zh: "如 50", en: "e.g. 50"), limit: 5, numeric: true, insetLabel: true)
+                .padding(.top, 6)
                 .l08FmRise(5)
-            L08FmLabeled(label: CheinCopy(zh: "平均参与人数（选填）", en: "Average participants (optional)"), text: $avgSize, placeholder: CheinCopy(zh: "如 20", en: "e.g. 20"), limit: 5, numeric: true)
+            L08FmLabeled(label: CheinCopy(zh: "平均参与人数（选填）", en: "Average participants (optional)"), text: $avgSize, placeholder: CheinCopy(zh: "如 20", en: "e.g. 20"), limit: 5, numeric: true, insetLabel: true)
+                .padding(.bottom, CheinSpace.titleToContent)
                 .l08FmRise(6)
         } else if step == 3 {
             VStack(alignment: .leading, spacing: 10) {
@@ -1504,7 +1598,7 @@ struct ClubApplyPage: View {
                 .l08FmRise(1)
             L08Text(copy: CheinCopy(zh: "资质 / 案例图", en: "Credentials / case photos"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side + 4)
-                .padding(.top, CheinRadius.xs)
+                .padding(.bottom, -CheinRadius.xs)
                 .l08FmRise(2)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3), spacing: CheinRadius.xs) {
                 ForEach(Array(certs.enumerated()), id: \.element.id) { index, cert in
@@ -1607,7 +1701,7 @@ struct ClubApplyPage: View {
     private func localize() {
         guard lang == .en, !localized else { return }
         localized = true
-        if leaderName == "阿柚" { leaderName = "Ayou" }
+        if leaderName == "阿柚" { leaderName = "A-You" }
         if identity == "户外领队" { identity = "Outdoor guide" }
     }
 
@@ -1629,7 +1723,8 @@ struct ClubApplyPage: View {
     }
 
     private func goBack() {
-        token = UUID()
+        // Cancel a pending submit; uploads keep running when moving between steps.
+        if submitting { token = UUID() }
         submitting = false
         if mode == "form" && step > 1 {
             withAnimation(CheinMotion.push) {
@@ -1746,6 +1841,8 @@ struct ClubCreatePage: View {
 
     @State private var mode: String
     @State private var step: Int
+    @State private var formHeight: CGFloat?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var clubType: String
     @State private var prefs: [String]
     @State private var name: String
@@ -1874,7 +1971,9 @@ struct ClubCreatePage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground)
+        .background {
+            if mode == "form" { CheinAmbientGround() } else { CheinColor.ground }
+        }
         .onAppear(perform: localize)
         .l08FmLeave {
             token = UUID()
@@ -1902,9 +2001,14 @@ struct ClubCreatePage: View {
 
     // MARK: chrome
 
-    private func header(showsStep: Bool) -> some View {
+    private func header(showsStep: Bool, overImage: Bool = false) -> some View {
         HStack {
-            CheinBackButton { goBack() }
+            if overImage || showsStep {
+                CheinBackButton { goBack() }
+                    .background(.ultraThinMaterial, in: Circle())
+            } else {
+                CheinBackButton { goBack() }
+            }
             Spacer(minLength: CheinSpace.side)
             if showsStep {
                 Text("\(step) / 4")
@@ -1917,7 +2021,7 @@ struct ClubCreatePage: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, CheinRadius.xs)
+        .padding(.horizontal, showsStep ? CheinSpace.side : CheinRadius.xs)
         .frame(minHeight: CheinHit.minimum)
     }
 
@@ -1944,6 +2048,7 @@ struct ClubCreatePage: View {
                             VStack(alignment: .leading, spacing: CheinSpace.side) {
                                 stepBody
                             }
+                            .frame(minHeight: 440, alignment: .topLeading)
                             .id("s-\(step)")
                             if let error = submitError {
                                 L08FmInlineErr(
@@ -1968,8 +2073,10 @@ struct ClubCreatePage: View {
                         }
                     }
                     .padding(.horizontal, mode == "intro" ? 0 : CheinSpace.side)
-                    .padding(.bottom, CheinSpace.cta + CheinSpace.sectionTop)
+                    .padding(.bottom, mode == "form" ? 0 : CheinSpace.cta + CheinSpace.sectionTop)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { formHeight = $0 }
                 }
+                .frame(maxHeight: mode == "form" ? formHeight : nil)
                 .scrollDismissesKeyboard(.interactively)
                 .ignoresSafeArea(.container, edges: mode == "intro" ? Edge.Set.top : Edge.Set())
                 .onChange(of: step) { _, _ in
@@ -1979,13 +2086,6 @@ struct ClubCreatePage: View {
                     proxy.scrollTo("l08fm-create-top", anchor: .top)
                 }
             }
-        }
-        .overlay(alignment: .topLeading) {
-            if mode == "intro" {
-                header(showsStep: false)
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
             if mode == "form" {
                 L08FmBottomBar {
                     L08ReadyButton(
@@ -1994,6 +2094,11 @@ struct ClubCreatePage: View {
                         busy: submitting
                     ) { advance() }
                 }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if mode == "intro" {
+                header(showsStep: false, overImage: true)
             }
         }
     }
@@ -2046,8 +2151,7 @@ struct ClubCreatePage: View {
             }
         }
         .animation(CheinMotion.push, value: step)
-        .padding(.top, 2)
-        .padding(.bottom, 10)
+        .padding(.top, -4)
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "第\(step)步，共4步", en: "Step \(step) of 4").text(lang)))
     }
@@ -2069,7 +2173,10 @@ struct ClubCreatePage: View {
                 L08FieldError(copy: typeError).transition(.opacity)
             }
         } else if step == 2 {
-            L08WrapLayout(spacing: 10) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(L08WrapLayout(spacing: 10))
+            layout {
                 ForEach(L08ClubCopy.directions, id: \.zh) { item in
                     L08FmDirChip(title: item, on: prefs.contains(item.zh), shakes: shakes[item.zh] ?? 0) { togglePref(item) }
                 }
@@ -2090,54 +2197,57 @@ struct ClubCreatePage: View {
                 imageButton(CheinCopy(zh: "Logo 1:1", en: "Logo 1:1"), access: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo"), value: logo, square: true) { openSheet("logo") }
             }
             .l08FmRise(1)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 2) {
-                    L08Text(copy: CheinCopy(zh: "俱乐部名称", en: "Club name"), style: .footnote, weight: .medium, color: CheinColor.textTertiary)
-                    L08Text(copy: CheinCopy(zh: "*", en: "*"), style: .footnote, weight: .medium, color: CheinColor.destructive)
-                        .accessibilityHidden(true)
+            L08FmLabeled(label: CheinCopy(zh: "俱乐部名称", en: "Club name"), text: $name, placeholder: CheinCopy(zh: "给你的俱乐部起个名字", en: "Name your club"), required: true, error: nameError, insetLabel: true)
+                .padding(.horizontal, -CheinSpace.side)
+                .focused($nameFocused)
+                .accessibilityLabel(Text(CheinCopy(zh: "俱乐部名称，必填", en: "Club name, required").text(lang)))
+                .onChange(of: name) { _, _ in
+                    nameError = nil
+                    nameTaken = false
                 }
-                .padding(.horizontal, 4)
-                .padding(.bottom, CheinRadius.xs)
-                L08Field(title: CheinCopy(zh: "给你的俱乐部起个名字", en: "Name your club").text(lang), text: $name, error: nameError != nil)
-                    .focused($nameFocused)
-                    .accessibilityLabel(Text(CheinCopy(zh: "俱乐部名称，必填", en: "Club name, required").text(lang)))
-                    .onChange(of: name) { _, _ in
-                        nameError = nil
-                        nameTaken = false
-                    }
-                    .onChange(of: nameFocused) { _, focused in
-                        if !focused { withAnimation(CheinMotion.pop) { checkName() } }
-                    }
-                if let nameError {
-                    L08FieldError(copy: nameError).transition(.opacity)
+                .onChange(of: nameFocused) { _, focused in
+                    if !focused { withAnimation(CheinMotion.pop) { checkName() } }
                 }
-            }
-            .animation(CheinMotion.pop, value: nameError)
-            .l08FmRise(2)
-            L08FmLabeled(label: CheinCopy(zh: "一句话介绍（选填）", en: "One-line intro (optional)"), text: $about, placeholder: CheinCopy(zh: "用一句话说清你的俱乐部是做什么的", en: "Describe what your club does in one sentence"), limit: 60, area: true)
+                .l08FmRise(2)
+            L08FmLabeled(label: CheinCopy(zh: "一句话介绍（选填）", en: "One-line intro (optional)"), text: $about, placeholder: CheinCopy(zh: "用一句话说清你的俱乐部是做什么的", en: "Describe what your club does in one sentence"), limit: 60, area: true, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
                 .l08FmRise(3)
         } else {
-            L08FmLabeled(label: CheinCopy(zh: "城市", en: "City"), text: $city, placeholder: CheinCopy(zh: "如 上海", en: "e.g. Shanghai"), required: true, error: cityError, limit: 20)
+            L08FmLabeled(label: CheinCopy(zh: "城市", en: "City"), text: $city, placeholder: CheinCopy(zh: "如 上海", en: "e.g. Shanghai"), required: true, error: cityError, limit: 20, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
                 .onChange(of: city) { _, _ in cityError = nil }
                 .l08FmRise(1)
-            L08WrapLayout(spacing: CheinRadius.xs) {
-                ForEach(L08ClubCopy.cities, id: \.zh) { item in
-                    CheinChip(item.text(lang), isOn: city == item.zh || city == item.en) {
-                        cityTicks += 1
-                        city = item.text(lang)
-                        cityError = nil
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(L08ClubCopy.cities, id: \.zh) { item in
+                        let selected = city == item.zh || city == item.en
+                        Button {
+                            cityTicks += 1
+                            city = item.text(lang)
+                            cityError = nil
+                        } label: {
+                            Text(item.text(lang))
+                                .font(.chein(.subhead, weight: .medium))
+                                .foregroundStyle(CheinColor.textPrimary)
+                                .padding(.horizontal, CheinSpace.side)
+                                .frame(minHeight: 36)
+                                .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(selected ? 0.75 : 0.14), lineWidth: selected ? 1.5 : 0.5))
+                                .frame(minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(L08ClubFormsPressStyle())
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
             }
             .animation(CheinMotion.pop, value: city)
             .cheinHaptic(.selection, trigger: cityTicks)
             .l08FmRise(2)
-            L08FmLabeled(label: CheinCopy(zh: "核心关键词（选填）", en: "Core keywords (optional)"), text: $keywords, placeholder: CheinCopy(zh: "逗号分隔，如 徒步，摄影", en: "Separate with commas, e.g. hiking, photography"), limit: 60)
+            L08FmLabeled(label: CheinCopy(zh: "核心关键词（选填）", en: "Core keywords (optional)"), text: $keywords, placeholder: CheinCopy(zh: "逗号分隔，如 徒步，摄影", en: "Separate with commas, e.g. hiking, photography"), limit: 60, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
                 .l08FmRise(3)
-            L08FmLabeled(label: CheinCopy(zh: "风格/调性（选填）", en: "Style/tone (optional)"), text: $style, placeholder: CheinCopy(zh: "如 沉浸剧情", en: "e.g. Immersive story"))
+            L08FmLabeled(label: CheinCopy(zh: "风格/调性（选填）", en: "Style/tone (optional)"), text: $style, placeholder: CheinCopy(zh: "如 沉浸剧情", en: "e.g. Immersive story"), insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
                 .l08FmRise(4)
         }
@@ -2358,6 +2468,8 @@ struct L08FmEditSnap: Equatable {
 }
 
 struct ClubEditPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.cheinRootTab) private var rootTab
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
     let state: String
@@ -2375,6 +2487,7 @@ struct ClubEditPage: View {
     @State private var forcedDirty: Bool
     @State private var baseline: L08FmEditSnap?
     @State private var saving = false
+    @State private var discard: L08Dialog?
     @State private var handling: Set<Int> = []
     @State private var showDraft: Bool
     @State private var saveError: Bool
@@ -2486,6 +2599,9 @@ struct ClubEditPage: View {
                 }
             } else {
                 form
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(sheet?.id == "dissolve")
+                    .allowsHitTesting(sheet?.id != "dissolve")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -2509,13 +2625,19 @@ struct ClubEditPage: View {
             checking = false
         }
         .l08Pop($pop)
+        // Invalidate the pending save before the discard dialog animates out.
+        .l08Pop($discard) { token = UUID() }
         .cheinHaptic(.success, trigger: savedTicks)
         .cheinHaptic(.error, trigger: failTicks)
         .cheinHaptic(.warning, trigger: limitTicks)
         .cheinHaptic(.success, trigger: handledTicks)
         .cheinHaptic(.selection, trigger: quotaTicks)
         .overlay {
-            L08DragSheet(presented: sheet != nil, full: heldSheet.id == "dissolve", onDismiss: { sheet = nil }) {
+            L08DragSheet(
+                presented: sheet != nil,
+                dismissTitle: heldSheet.id == "dissolve" ? CheinCopy(zh: "解散前待处理", en: "To do before disbanding") : nil,
+                onDismiss: { sheet = nil }
+            ) {
                 editSheet(heldSheet)
             }
         }
@@ -2566,7 +2688,7 @@ struct ClubEditPage: View {
         pageTitle
         if showDraft {
             draftBanner
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinSpace.side)
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }
         L08FmGroupTitle(copy: CheinCopy(zh: "俱乐部形象", en: "Club image"))
@@ -2693,19 +2815,25 @@ struct ClubEditPage: View {
             .background(CheinColor.accent.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .combine)
-            L08WrapLayout(spacing: CheinRadius.xs) {
-                draftButton(CheinCopy(zh: "恢复草稿", en: "Restore draft")) {
-                    withAnimation(CheinMotion.pop) { showDraft = false }
-                    name = lang == .en ? "Bund Night Walk Club · Winter" : "外滩夜行俱乐部 · 冬季"
-                    say(CheinCopy(zh: "已恢复草稿", en: "Draft restored"))
-                }
-                draftButton(CheinCopy(zh: "放弃本机草稿，读取当前资料", en: "Discard this device's draft and load current data")) {
-                    withAnimation(CheinMotion.pop) { showDraft = false }
-                    say(CheinCopy(zh: "已读取当前资料", en: "Current profile loaded"))
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CheinRadius.xs) { draftActions }
+                VStack(alignment: .leading, spacing: CheinRadius.xs) { draftActions }
             }
             .padding(.horizontal, CheinSpace.side)
         }
+    }
+
+    @ViewBuilder private var draftActions: some View {
+        draftButton(CheinCopy(zh: "恢复草稿", en: "Restore draft")) {
+            withAnimation(CheinMotion.pop) { showDraft = false }
+            name = lang == .en ? "Bund Night Walk Club · Winter" : "外滩夜行俱乐部 · 冬季"
+            say(CheinCopy(zh: "已恢复草稿", en: "Draft restored"))
+        }
+        draftButton(CheinCopy(zh: "放弃本机草稿，读取当前资料", en: "Discard draft and reload profile")) {
+            withAnimation(CheinMotion.pop) { showDraft = false }
+            say(CheinCopy(zh: "已读取当前资料", en: "Current profile loaded"))
+        }
+        .accessibilityHint(Text(CheinCopy(zh: "放弃本机草稿，读取当前资料", en: "Discard this device's draft and load current data").text(lang)))
     }
 
     /// `.btn.secondary.small`: 36 pt grey pill (44 pt hit), hairline edge.
@@ -2715,7 +2843,8 @@ struct ClubEditPage: View {
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, 4)
                 .frame(minHeight: 36)
                 .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
                 .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
@@ -2874,7 +3003,7 @@ struct ClubEditPage: View {
 
     private func goBack() {
         if dirty && (recovered || !["loading", "no-permission", "error", "offline"].contains(state)) {
-            pop = L08Dialog(
+            discard = L08Dialog(
                 title: CheinCopy(zh: "放弃本轮修改", en: "Discard this round's changes"),
                 message: nil,
                 confirmTitle: CheinCopy(zh: "确认放弃", en: "Confirm give up"),
@@ -2994,7 +3123,7 @@ struct ClubEditPage: View {
         case .dissolve:
             ScrollView {
                 dissolveSheet
-                    .padding(.vertical, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.cta)
             }
         }
     }
@@ -3049,21 +3178,27 @@ struct ClubEditPage: View {
             )
         ]
         let ready = handled.count == items.count
-        return VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L08Text(copy: CheinCopy(zh: "解散前待处理", en: "To do before disbanding"), style: .body, weight: .semibold)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinRadius.xs / 2)
-            L08Text(copy: CheinCopy(zh: "这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。", en: "These fund records are kept even if the original partnership or theme is hidden. You can only disband after each item is handled and the system confirms the final status."), style: .footnote, color: CheinColor.textSecondary)
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinSpace.side))
+        return VStack(alignment: .leading, spacing: 0) {
+            L08Text(copy: CheinCopy(zh: "这些资金事实即使原合作或主题已隐藏也会保留。逐笔处理、系统确认终态后才能解散。", en: "These fund records are kept even if the original partnership or theme is hidden. You can only disband after each item is handled and the system confirms the final status."), style: .footnote, color: CheinColor.textPrimary.opacity(0.82))
+                .lineSpacing(3)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, CheinSpace.side + 4)
-            L08Group {
+                .padding(.horizontal, CheinSpace.side + 10)
+                .padding(.bottom, CheinRadius.s + 1)
+            VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    if index > 0 { divider }
-                    HStack(alignment: .center, spacing: CheinRadius.s) {
-                        VStack(alignment: .leading, spacing: 2) {
+                    row {
+                        VStack(alignment: .leading, spacing: 3) {
                             L08Text(copy: item.0, style: .body, weight: .semibold)
-                            L08Text(copy: item.1, style: .footnote, color: CheinColor.textSecondary)
+                                .lineSpacing(4)
+                                .padding(.vertical, 2)
+                                .padding(.trailing, typeSize.isAccessibilitySize ? 0 : CheinSpace.sectionTop)
+                            L08Text(copy: item.1, style: .subhead, color: CheinColor.textPrimary.opacity(0.7))
+                                .lineSpacing(2)
+                                .padding(.vertical, 1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         if handled.contains(index) {
@@ -3082,12 +3217,16 @@ struct ClubEditPage: View {
                                 .transition(.opacity)
                         }
                     }
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, 19)
                     .padding(.vertical, CheinRadius.s)
                     .frame(minHeight: CheinSpace.rowHeight)
                     .animation(CheinMotion.pop, value: handled)
                 }
             }
+            .padding(.vertical, 6)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.cardGap)
             VStack(spacing: CheinRadius.xs) {
                 Button {
                     guard ready else {
@@ -3113,16 +3252,12 @@ struct ClubEditPage: View {
                 }
                 .buttonStyle(L08ClubFormsPressStyle())
                 .accessibilityHint(Text(ready ? "" : CheinCopy(zh: "还有待处理的资金", en: "Funds are still pending").text(lang)))
-                if !ready {
-                    L08Text(copy: CheinCopy(zh: "逐笔处理完上面的资金后才能解散", en: "Handle each item above before disbanding"), style: .footnote, color: CheinColor.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                L08ReadyButton(title: CheinCopy(zh: "改为转让主理人", en: "Transfer club manager instead"), kind: .secondary) {
+                L08ReadyButton(title: CheinCopy(zh: "改为转让主理人", en: "Transfer club host instead"), kind: .secondary) {
                     transfer()
                 }
+                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16)).allowsHitTesting(false))
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
+            .padding(.horizontal, 19)
         }
     }
 
@@ -3150,7 +3285,7 @@ struct ClubEditPage: View {
                     ProgressView().controlSize(.small).tint(CheinColor.primaryText)
                 }
             }
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 11.5)
             .frame(minWidth: CheinHit.minimum, minHeight: 30)
             .opacity(handling.contains(index) ? 0.6 : 1)
             .background(CheinColor.primaryFill, in: Capsule())
@@ -3188,9 +3323,13 @@ struct ClubEditPage: View {
             say(CheinCopy(zh: "俱乐部已解散", en: "Club disbanded"))
             try? await Task.sleep(for: .milliseconds(600))
             guard ticket == token else { return }
-            let tab: String = CheinRoute.canOpen("clubs") ? "clubs" : "club-mine"
             session.toast = nil
-            session.path = [L08Route(pageID: CheinLink.to(tab))]
+            if let rootTab {
+                rootTab("clubs", nil, nil)
+            } else {
+                let tab = CheinRoute.canOpen("clubs") ? "clubs" : "club-mine"
+                session.path = [L08Route(pageID: CheinLink.to(tab))]
+            }
         }
     }
 }

@@ -31,7 +31,7 @@ struct ParticipationListScreen: View {
     }
 
     var body: some View {
-        L12Nav(title: "", showsBack: showsBack) {
+        L12ParticipationNav(showsBack: showsBack) {
             ScrollView {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12LargeTitle(text: L12Copy.myParticipation.text(lang))
@@ -70,14 +70,21 @@ struct ParticipationListScreen: View {
             guard !Task.isCancelled, live == "privacy" else { return }
             sheet = .privacy
         }
+        .allowsHitTesting(sheet == nil)
+        .accessibilityHidden(sheet != nil)
         .overlay {
             if sheet == .privacy {
-                L12LibraryDragSheet(onDismiss: { sheet = nil }) { privacy }
+                L12LibraryDragSheet(onDismiss: { sheet = nil }) { dismiss in
+                    L12SheetTitle(
+                        title: L12Copy.privacy.text(lang), dismiss: dismiss,
+                        primary: (L12Copy.agreeContinue.text(lang), false, acceptPrivacy)
+                    )
+                    privacy
+                }
             }
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
-        .l12EdgeBack(enabled: showsBack && sheet == nil) { session.back() }
     }
 
     @ViewBuilder
@@ -95,7 +102,8 @@ struct ParticipationListScreen: View {
             L12Status(
                 symbol: "flag",
                 title: tab == 0 ? L12Copy.emptyParticipation.text(lang) : L12Copy.emptyFilter.text(lang),
-                actionTitle: L12Copy.seeEvents.text(lang)
+                actionTitle: L12Copy.seeEvents.text(lang),
+                compactAction: true
             ) { session.open(CheinLink.to("activity-list")) }
         } else if live == "normal" || live == "privacy" {
             VStack(spacing: L12PassMetric.tilePad) {
@@ -111,9 +119,7 @@ struct ParticipationListScreen: View {
 
     private func card(_ record: L12Record) -> some View {
         VStack(alignment: .leading, spacing: L12Metric.hair) {
-            Button {
-                session.open(CheinLink.to("participation-detail"), params: ["id": record.id])
-            } label: {
+            Group {
                 HStack(alignment: .top, spacing: L12PassMetric.gap) {
                     thumb(record)
                     VStack(alignment: .leading, spacing: L12Metric.hair) {
@@ -133,12 +139,13 @@ struct ParticipationListScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(L12LibraryPressStyle())
+            .allowsHitTesting(false)
             if record.voucher {
                 HStack(alignment: .center, spacing: L12PassMetric.gap) {
                     Color.clear
                         .frame(width: L12PassMetric.thumb)
                         .accessibilityHidden(true)
+                        .allowsHitTesting(false)
                     Button {
                         session.open(CheinLink.to("ticket-detail"), params: ["id": "k1"])
                     } label: {
@@ -159,7 +166,16 @@ struct ParticipationListScreen: View {
             }
         }
         .padding(L12PassMetric.inset)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background {
+            Button {
+                session.open(CheinLink.to("participation-detail"), params: ["id": record.id])
+            } label: {
+                CheinRadius.continuous(CheinRadius.m).fill(CheinColor.surface)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L12LibraryPressStyle())
+            .accessibilityLabel(record.name.text(lang))
+        }
     }
 
     private func thumb(_ record: L12Record) -> some View {
@@ -220,55 +236,56 @@ struct ParticipationListScreen: View {
         .buttonStyle(L12LibraryPressStyle())
     }
 
+    private func acceptPrivacy() {
+        live = "normal"
+        sheet = nil
+    }
+
     private var privacy: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
-                L12SheetTitle(title: L12Copy.privacy.text(lang), symbol: "lock")
-                VStack(alignment: .leading, spacing: L12Metric.tight) {
-                    Text(CheinCopy(zh: "• 仅在你使用对应功能时收集必要信息", en: "• Collects only the necessary information when you use the related feature").text(lang))
-                    Text(CheinCopy(zh: "• 可随时在「设置 · 隐私与定位」中撤回授权", en: "• You can withdraw permission anytime in Settings · Privacy & Location").text(lang))
-                }
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(CheinSpace.side)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: L12Metric.tight) {
-                        agreeLine
-                        agreeLink(L12Copy.terms.text(lang)) {
-                            sheet = nil
-                            session.open(CheinLink.to("legal"))
-                        }
-                        agreeLink(L12Copy.privacyGuide.text(lang)) {
-                            sheet = nil
-                            session.open(CheinLink.to("privacy"))
-                        }
+        VStack(alignment: .leading, spacing: L12Metric.tight) {
+            VStack(alignment: .leading, spacing: L12Metric.tight) {
+                Text(CheinCopy(zh: "• 仅在你使用对应功能时收集必要信息", en: "• Collects only the necessary information when you use the related feature").text(lang))
+                Text(CheinCopy(zh: "• 可随时在「设置 · 隐私与定位」中撤回授权", en: "• You can withdraw permission anytime in Settings · Privacy & Location").text(lang))
+            }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: L12Metric.tight) {
+                    agreeLine
+                    agreeLink(L12Copy.terms.text(lang)) {
+                        sheet = nil
+                        session.open(CheinLink.to("legal"))
                     }
-                    VStack(alignment: .leading, spacing: L12Metric.none) {
-                        agreeLine
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                        agreeLink(L12Copy.terms.text(lang), fills: true) {
-                            sheet = nil
-                            session.open(CheinLink.to("legal"))
-                        }
-                        agreeLink(L12Copy.privacyGuide.text(lang), fills: true) {
-                            sheet = nil
-                            session.open(CheinLink.to("privacy"))
-                        }
+                    agreeLink(L12Copy.privacyGuide.text(lang)) {
+                        sheet = nil
+                        session.open(CheinLink.to("privacy"))
                     }
                 }
-                CheinButton(L12Copy.agreeContinue.text(lang)) {
-                    live = "normal"
-                    sheet = nil
-                }
-                CheinButton(L12Copy.notNow.text(lang), kind: .secondary) {
-                    sheet = nil
-                    session.back()
+                VStack(alignment: .leading, spacing: L12Metric.none) {
+                    agreeLine
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    agreeLink(L12Copy.terms.text(lang), fills: true) {
+                        sheet = nil
+                        session.open(CheinLink.to("legal"))
+                    }
+                    agreeLink(L12Copy.privacyGuide.text(lang), fills: true) {
+                        sheet = nil
+                        session.open(CheinLink.to("privacy"))
+                    }
                 }
             }
-            .padding(CheinSpace.side)
+            CheinButton(L12Copy.agreeContinue.text(lang), action: acceptPrivacy)
+            CheinButton(L12Copy.notNow.text(lang), kind: .secondary) {
+                sheet = nil
+                session.back()
+            }
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinHit.minimum)
     }
 }

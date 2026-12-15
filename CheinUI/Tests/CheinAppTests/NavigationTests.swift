@@ -1,0 +1,183 @@
+import Testing
+import CheinDesign
+import CheinRoute
+@testable import L01Frame
+
+@MainActor @Test func switchingRootReplacesPushedPagesAndDismissesBothSheets() {
+    let previousExit = CheinRoute.exit
+    defer { CheinRoute.exit = previousExit }
+    let dock: [String: CheinTab] = ["home": .home, "roam": .roam, "clubs": .clubs, "post-feed": .posts]
+    for target in ["home", "roam", "clubs", "post-feed", "template", "me", "channel"] {
+        let session = L01Session()
+        session.boot(page: target == "home" ? "clubs" : "home", state: "normal")
+        session.dockCollapsed = true
+        session.roamTab = 1
+        session.open("post-detail", params: ["id": "p1"])
+        session.open("post-compose", fromCard: true)
+        session.presentSheet(.share)
+        session.presentSheet(.qr)
+        session.dismissSheet()
+        #expect(CheinRoute.hasExit)
+        #expect(session.coveredSheets == [.share])
+
+        session.switchRoot(target, nil, nil)
+
+        #expect(session.rootID == target)
+        #expect(session.stack.isEmpty)
+        #expect(!CheinRoute.hasExit)
+        #expect(!session.cardOrigin)
+        #expect(!session.dockCollapsed)
+        #expect(!session.hidesDock)
+        #expect(session.sheet == nil)
+        #expect(session.coveredSheets.isEmpty)
+        #expect(!session.sheetDismissing)
+        if let tab = dock[target] { #expect(session.tab == tab) }
+        if target == "roam" { #expect(session.roamTab == 0) }
+        session.back()
+        #expect(session.currentID == target)
+    }
+}
+
+@MainActor @Test func rootStateAndBilingualOutcomeSurviveNavigation() {
+    let previousExit = CheinRoute.exit
+    defer { CheinRoute.exit = previousExit }
+    let session = L01Session()
+    session.boot(page: "clubs", state: "signed-out")
+    session.open("friend-profile")
+    session.switchRoot("me", "signed-out", nil)
+    #expect(session.state(for: "me") == "signed-out")
+    #expect(session.outcome == nil)
+
+    session.switchRoot("clubs", nil, nil)
+    #expect(session.state(for: "clubs") == "signed-out")
+    session.switchRoot("me", "normal", nil)
+    #expect(session.state(for: "me") == "normal")
+    #expect(session.state(for: "clubs") == "signed-out")
+
+    session.open("post-compose")
+    let result = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
+    session.switchRoot("post-feed", nil, result)
+    #expect(session.currentID == "post-feed")
+    #expect(session.outcome == result)
+}
+
+@MainActor @Test func invalidRootLeavesTheCurrentFlowIntact() {
+    let previousExit = CheinRoute.exit
+    defer { CheinRoute.exit = previousExit }
+    let session = L01Session()
+    session.boot(page: "roam", state: "normal")
+    session.roamTab = 1
+    session.open("channel-info", params: ["id": "c2"])
+    session.presentSheet(.server)
+    session.presentSheet(.invite)
+    let states = session.states
+    let oldMessage = CheinCopy(zh: "已复制", en: "Copied")
+    session.toast(oldMessage)
+    for id in ["", "channel-info", "unknown-root"] {
+        session.switchRoot(id, "signed-out", CheinCopy(zh: "已退出", en: "Left"))
+        #expect(session.rootID == "roam")
+        #expect(session.roamTab == 1)
+        #expect(session.tab == .roam)
+        #expect(session.stack == ["channel-info"])
+        #expect(CheinRoute.hasExit)
+        #expect(session.states == states)
+        #expect(session.sheet == .invite)
+        #expect(session.coveredSheets == [.server])
+        #expect(session.outcome == oldMessage)
+    }
+}
+
+@MainActor @Test func publishedPostStaysInItsOwnSignedInSession() throws {
+    let session = L01Session()
+    let old = session.posts
+    let post = CheinLocalPost(id: "np1", text: "夜行", topic: "#城市", place: "外滩", photos: ["fe-night.jpg"], visibility: 0, review: false)
+    old.save(post)
+    old.save(post)
+    old.save(CheinLocalPost(id: "np2", text: "审核中", topic: "", place: "", photos: [], visibility: 0, review: true))
+    #expect(session.publishedCards.count == 1)
+    old.edit(id: post.id, text: "新正文")
+    let card = try #require(session.publishedCards.first)
+    #expect(card.body.zh == "#城市 新正文")
+    #expect(card.photos == 1)
+    #expect(card.mine)
+    session.switchRoot("me", "signed-out", nil)
+    old.save(post)
+    #expect(session.posts !== old)
+    #expect(session.publishedCards.isEmpty)
+    #expect(session.posts.edits.isEmpty)
+    old.remove(id: post.id)
+    #expect(old.post(id: post.id) == nil)
+}
+
+@Test func sessionPagesNeverForwardFixtureIdentifiersOrMoneyActions() {
+    for id in ["order-list", "order-detail", "refund"] {
+        #expect(CheinSessionPage.path(for: id) == "subpackageMember/order/order")
+    }
+    #expect(CheinSessionPage.path(for: "im-list") == "subpackageB/pages/im/list/index")
+    #expect(CheinSessionPage.path(for: "ticket-detail") == "subpackageMember/signup/index")
+    #expect(CheinSessionPage.path(for: "coupon-detail") == "subpackageMember/coupon-wallet/index")
+    #expect(CheinSessionPage.path(for: "publish-topic") == "pages/publish/topicadd/topicadd")
+    #expect(CheinSessionPage.path(for: "post-compose") == "post-compose")
+    #expect(CheinSessionPage.path(for: "post-detail") == "pages/square/list/index")
+    for id in ["withdraw-apply", "checkout", "checkout-success", "im-chat", "order-detail?id=1", "pages/deregister/index"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}
+
+@Test func sessionRoutesUseFixedParentsAndRejectQueryStrings() {
+    #expect(CheinSessionPage.path(for: "participation-detail") == "subpackageMember/mycanyu/mycanyu")
+    #expect(CheinSessionPage.path(for: "report-detail") == "subpackageMember/report-mine/index")
+    #expect(CheinSessionPage.path(for: "video-bounty") == "subpackageA/pages/video-bounty/index")
+    #expect(CheinSessionPage.path(for: "video-bounty?topicId=1") == nil)
+    #expect(CheinSessionPage.path(for: "my-teams") == "subpackageRoam/my-teams/index")
+    #expect(CheinSessionPage.path(for: "roam-nearby") == "subpackageRoam/nearby/index")
+    #expect(CheinSessionPage.path(for: "search-results") == "pages/search2/index")
+    for id in ["badges", "p3-badge-wall"] {
+        #expect(CheinSessionPage.path(for: id) == "subpackageP3/pages/badge-wall/index/index")
+    }
+    for id in ["report-detail?reportId=1", "my-teams?ownerId=1", "club-enroll?clubId=1", "search-results?keyword=x", "free-explore"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}
+
+@Test func passPagesRejectPrototypePurchasesAndGiftTokens() {
+    #expect(CheinSessionPage.path(for: "market-pass") == "subpackageMember/market/passes/index")
+    #expect(CheinSessionPage.path(for: "market-pass-order") == "subpackageMember/market/pass-order/index")
+    for id in ["market-gift?token=x", "market-pass-order?orderNo=1", "pass-reveal?paid=1"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}
+
+@Test func hostedDestinationsUseOnlyKnownPages() {
+    let destinations = [
+        "home-feed": "pages/index/index",
+        "topic-list": "pages/index/index",
+        "roam": "pages/roam/index",
+        "roam-map": "pages/roam/index",
+        "roam-start": "roam-start",
+        "roam-passport": "roam-passport",
+        "clubs": "pages/talent/list/index",
+        "post-feed": "pages/square/list/index",
+        "template": "pages/template/index",
+        "template-shelf": "pages/template/index",
+        "impact-month": "subpackageTools/monthly-recap/index",
+        "impact-memory": "subpackageRoam/history/index",
+        "onb-stamp": "subpackageP3/pages/stamp-camera/index/index",
+        "notifications": "notifications",
+        "notify-settings": "notify-settings",
+        "scan-entry": "scan-entry",
+        "follow-list": "follow-list",
+        "follow-list-followers": "follow-list-followers",
+        "user-profile-self": "user-profile-self",
+        "journey-xmas": "subpackageJourney/pages/xmas/index",
+        "play-circle": "pages/play/circle/index",
+        "poi-challenge": "pages/play/poi-challenge/index",
+    ]
+    for (id, destination) in destinations {
+        #expect(CheinSessionPage.path(for: id) == destination)
+        #expect(CheinSessionPage.path(for: id + "?id=1") == nil)
+    }
+    for id in ["home", "city-picker", "onb-hero", "widgets-gallery", "user-profile"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}

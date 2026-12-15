@@ -9,6 +9,7 @@ struct TopicEditorScreen: View {
     var mode: TopicEditorMode
     var state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
@@ -29,6 +30,7 @@ struct TopicEditorScreen: View {
     @State private var buzz = L18TopicEdBuzz()
     @State private var toastToken = 0
     @State private var busy: String?
+    @State private var draftTask: Task<Void, Never>?
     @State private var menu: MenuKind?
     @State private var undo: CheinCopy?
     @State private var undoFloating = false
@@ -69,7 +71,7 @@ struct TopicEditorScreen: View {
     /// zz-opt.js `DT` (tto-date): picked day/time and the visible month.
     @State private var wheel = WheelDate()
 
-    init(mode: TopicEditorMode, state: String) {
+    init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "") {
         self.mode = mode
         self.state = state
         _live = State(initialValue: state)
@@ -78,16 +80,28 @@ struct TopicEditorScreen: View {
         } else if state == "step2" {
             _form = State(initialValue: Draft.step2())
         } else {
-            _form = State(initialValue: Draft())
+            let name = initialName.trimmingCharacters(in: .whitespacesAndNewlines)
+            var draft = Draft()
+            if mode == .publish, state == "normal", !name.isEmpty {
+                draft.name = String(name.prefix(16))
+                draft.color = initialColor
+                _toast = State(initialValue: CheinCopy(zh: "已创建「\(draft.name)」", en: "Created “\(draft.name)”"))
+            }
+            _form = State(initialValue: draft)
         }
         _soldLocked = State(initialValue: mode == .edit && state == "published")
     }
 
     var body: some View {
         ZStack {
-            CheinColor.ground.ignoresSafeArea()
+            if mode == .publish {
+                CheinAmbientGround().ignoresSafeArea()
+            } else {
+                CheinColor.ground.ignoresSafeArea()
+            }
             VStack(spacing: 0) {
-                nav
+                nav.padding(.top, -6)
+                    .zIndex(1)
                 Group {
                     if live == "loading" {
                         ScrollView { L18TopicEdSkeleton() }
@@ -127,9 +141,21 @@ struct TopicEditorScreen: View {
                             )
                         }
                     } else if live == "step2" {
-                        storySheetLike
+                        VStack(alignment: .leading, spacing: 0) {
+                            if mode == .publish {
+                                L18Label(copy: c("故事流", "Story flow"), style: .largeTitle, weight: .bold)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, CheinSpace.side)
+                                    .padding(.top, CheinRadius.xs)
+                                    .padding(.bottom, CheinSpace.titleToContent)
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            storySheetLike
+                        }
                     } else if live == "step3" || live == "failed" {
                         ticketsPage
+                            // The nested .lt uses -10 pt, only when no status banner precedes it.
+                            .padding(.top, mode == .publish && live == "step3" && !typeSize.isAccessibilitySize ? -10 : 0)
                     } else {
                         createPage
                     }
@@ -143,6 +169,7 @@ struct TopicEditorScreen: View {
                 if showsBar { bottomBar }
             }
             .animation(CheinMotion.push, value: live)
+            .accessibilityHidden(share != nil || sheet != nil)
             if live == "submitting" {
                 publishingMask
                     .transition(.opacity)
@@ -272,8 +299,10 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
         }
-        .onChange(of: state) { _, next in live = next }
+        .onDisappear { cancelDraftSave() }
+        .onChange(of: state) { _, next in cancelDraftSave(); live = next }
         .onChange(of: live) { _, next in
+            cancelDraftSave()
             if next == "published" { soldLocked = true }
             if next == "off-shelf" || next == "draft" { soldLocked = false }
             if next == "step2", form.chapters.isEmpty {
@@ -282,15 +311,19 @@ struct TopicEditorScreen: View {
         }
         .accessibilityIdentifier(opened ?? (mode == .edit ? "project-edit" : "publish-topic"))
         .l18Push($pushed)
+        .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
+            ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
     }
 
     /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.
     private func leave() {
+        cancelDraftSave()
         l18Leave(popAction, dismiss)
     }
 
     /// Pushes another page the way the prototype's `data-push` / `P.nav.push` does.
     private func openPage(_ id: String, params: [String: String] = [:]) {
+        cancelDraftSave()
         opened = CheinLink.to(id)
         buzz.play(.light)
         pushed = L18Route(id, params: params)
@@ -318,13 +351,13 @@ struct TopicEditorScreen: View {
         HStack {
             CheinBackButton { leave() }
             Spacer(minLength: CheinSpace.side)
-            if live == "step2" {
+            if live == "step2" && mode == .edit {
                 L18Label(copy: c("故事流", "Story flow"), style: .body, weight: .semibold, align: .center)
             }
             Spacer(minLength: CheinSpace.side)
             if !["signed-out", "no-permission", "loading", "error", "step2"].contains(live) {
-                L18IconButton(system: "eye", label: c("预览", "Preview")) { openSheet(.preview) }
-                L18IconButton(system: "ellipsis", label: L18Copy.more) { menu = .more }
+                L18IconButton(system: "eye", label: c("预览", "Preview"), glass: true) { openSheet(.preview) }
+                L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { menu = .more }
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -456,7 +489,7 @@ struct TopicEditorScreen: View {
                 openSheet(.mode)
             } label: {
                 miniCard(
-                    icon: form.playMode == 2 ? "safari" : "flag",
+                    icon: form.playMode == 2 ? "safari.fill" : "flag.fill",
                     eyebrow: c("模式", "Mode"),
                     name: modeName(form.playMode),
                     action: c("切换", "Switch"),
@@ -467,7 +500,7 @@ struct TopicEditorScreen: View {
             .accessibilityLabel(c("切换创作模式", "Switch creation mode").text(lang))
             Button { go("step3") } label: {
                 miniCard(
-                    icon: "ticket",
+                    icon: "ticket.fill",
                     eyebrow: c("票务", "Tickets"),
                     name: c("票务设置", "Ticketing settings"),
                     action: ticketGapTotal > 0 ? missCount(ticketGapTotal) : c("编辑", "Edit"),
@@ -587,7 +620,7 @@ struct TopicEditorScreen: View {
 
     private var emptyChapters: some View {
         VStack(spacing: CheinRadius.s) {
-            Image(systemName: "mappin.and.ellipse")
+            Image(systemName: "mappin")
                 .font(.chein(.title2))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: 52, height: 52)
@@ -624,7 +657,7 @@ struct TopicEditorScreen: View {
                 .frame(minHeight: CheinHit.minimum - CheinRadius.s)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress())
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("编辑\(chTitle(chapter, index).zh)故事流", "Edit the story flow of \(chTitle(chapter, index).en)").text(lang))
             if form.playMode == 2 {
                 L18Label(
@@ -704,7 +737,7 @@ struct TopicEditorScreen: View {
                     .frame(width: CheinHit.minimum - CheinRadius.s, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress(scale: 0.88))
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("第 \(nodeIndex + 1) 个节点", "Stop \(nodeIndex + 1)").text(lang))
             Button {
                 guard !holdAte else { return }
@@ -716,7 +749,7 @@ struct TopicEditorScreen: View {
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress())
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("更换节点照片", "Change node photo").text(lang))
             Button {
                 guard !holdAte else { return }
@@ -729,9 +762,9 @@ struct TopicEditorScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress())
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("选择地点", "Choose a location").text(lang))
-            L18TopicEdIcon(system: "ellipsis", label: c("编辑节点 \(node.name)", "Edit stop \(Self.english[node.name] ?? node.name)")) {
+            L18TopicEdIcon(system: "ellipsis", label: c("编辑节点 \(node.name)", "Edit stop \(Self.english[node.name] ?? node.name)"), nodeControl: true) {
                 guard !holdAte else { return }
                 beginNodeEdit(chapterIndex, nodeIndex)
             }
@@ -782,7 +815,6 @@ struct TopicEditorScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     statusBanner
-                        .padding(.bottom, CheinRadius.s)
                     L18Label(copy: c("票务设置", "Ticketing settings"), style: .largeTitle, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                     sectionHead(c("档期", "Schedule"), missing: dateGaps, target: "fabu-dates")
@@ -922,7 +954,7 @@ struct TopicEditorScreen: View {
     @ViewBuilder
     private var statusBanner: some View {
         if live == "failed" {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: 0) {
                 L18TopicEdResult(tone: .bad, title: c("这次还没有保存", "Not saved yet"), message: c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish.")) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
                         .accessibilityLabel(c("重新发布", "Republish").text(lang))
@@ -941,6 +973,8 @@ struct TopicEditorScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L18TopicEdPress())
+                // Share the result card's 18 pt bottom inset without touching its retry control.
+                .padding(.top, typeSize.isAccessibilitySize ? 0 : -14)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityLabel(c("为什么会这样", "Why this happened").text(lang))
                 if failWhy {
@@ -949,7 +983,6 @@ struct TopicEditorScreen: View {
                         .transition(.l18TopicInsert)
                 }
             }
-            .padding(.top, 4)
             .l18TopicRise(0)
         } else if live == "rejected" {
             L18TopicEdResult(
@@ -1061,8 +1094,7 @@ struct TopicEditorScreen: View {
                 L18TopicEdPill(title: c("修改后重新提交", "Resubmit after editing"), kind: .primary, grow: true) { attemptPublish() }
             } else if live == "step3" || live == "failed" {
                 barTab("chevron.left", label: c("回到创作", "Back to creating"), on: false) { go("normal") }
-                Spacer(minLength: CheinRadius.xs)
-                L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary) { openSheet(.preview) }
+                L18TopicEdPill(title: c("预览", "Preview"), trailingIcon: "chevron.right", kind: .primary, grow: true) { openSheet(.preview) }
                     .accessibilityLabel(c("预览主题，填完后可发布", "Preview theme. You can publish once it's filled in").text(lang))
             } else {
                 HStack(spacing: 2) {
@@ -1071,7 +1103,7 @@ struct TopicEditorScreen: View {
                         buzz.play(.selection)
                     }
                     barTab("map", label: c("地图模式（全屏）", "Map mode (full screen)"), on: false) {
-                        openPage("publish-map", params: ["mode": mode == .edit ? "edit" : "pub"])
+                        lockOr { openPage("publish-map", params: ["mode": mode == .edit ? "edit" : "pub"]) }
                     }
                 }
                 Spacer(minLength: CheinRadius.xs)
@@ -1087,7 +1119,6 @@ struct TopicEditorScreen: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinRadius.xs)
         .background(
             LinearGradient(
                 stops: [
@@ -2107,7 +2138,7 @@ struct TopicEditorScreen: View {
 
     private var lookSheet: some View {
         VStack(spacing: 0) {
-            sheetHead(c("画面风格", "Visual style"), onLeading: { closeSheet() }) {
+            sheetHead(c("画面风格", "Visual style"), onLeading: { dismissCover() }) {
                 confirmGlass { closeSheet() }
             }
             sheetScroll {
@@ -2901,7 +2932,7 @@ struct TopicEditorScreen: View {
 
     private var imageSheet: some View {
         VStack(spacing: 0) {
-            sheetHead(c("选择图片", "Choose a photo"), onLeading: { openSheet(.story) }) {
+            sheetHead(c("选择图片", "Choose a photo"), onLeading: { dismissCover() }) {
                 confirmGlass(ready: pickSel != nil, missing: c("先选一张图片", "Pick a photo first")) { insertImage() }
                     .accessibilityLabel(c("插入", "Insert").text(lang))
             }
@@ -3125,6 +3156,7 @@ struct TopicEditorScreen: View {
             buzz.play(.success)
             report(c("已取消发布", "Unpublished"))
         case .clearDraft:
+            cancelDraftSave()
             closeSheet()
             withAnimation(CheinMotion.push) { form = mode == .edit ? Draft.project() : Draft() }
             scrollTarget = "fabu-name"
@@ -3440,12 +3472,26 @@ struct TopicEditorScreen: View {
         )
     }
 
+    private func cancelDraftSave() {
+        draftTask?.cancel()
+        draftTask = nil
+        if busy == "draft" { busy = nil }
+    }
+
     private func saveDraft() {
         guard busy == nil else { return }
         if sheet != nil || menu != nil {
             closeSheet()
         }
-        runBusy("draft", nanos: 900_000_000) {
+        let snapshot = form
+        withAnimation(CheinMotion.glass) { busy = "draft" }
+        draftTask = Task { @MainActor [origin = live] in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled else { return }
+            draftTask = nil
+            withAnimation(CheinMotion.glass) { busy = nil }
+            guard live == origin, form == snapshot else { return }
+            buzz.play(.success)
             form.saved = "saved"
             go("draft")
             report(c("已保存草稿", "Draft saved"))
@@ -4181,8 +4227,8 @@ struct TopicEditorScreen: View {
             }
         }
         .frame(minHeight: CheinHit.minimum)
-        .padding(.top, CheinSpace.side)
-        .padding(.bottom, 2)
+        // The missing-fields action already contributes a 44 pt hit area.
+        .padding(.top, 10)
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.pop, value: missing)
     }
@@ -4306,6 +4352,7 @@ struct TopicEditorScreen: View {
 extension TopicEditorScreen {
     struct Draft: Equatable {
         var name = ""
+        var color = ""
         var desc = ""
         var plot = ""
         var cats: [String] = []
@@ -4329,6 +4376,7 @@ extension TopicEditorScreen {
         var hours = 0
         var nextStop = 0
         var chapters: [Chapter] = []
+        var mapSelection = 0
         var tickets: [Ticket] = []
         var startDate = ""
         var endDate = ""
@@ -4428,6 +4476,7 @@ extension TopicEditorScreen {
         var visit: Int
         var radius: Int
         var photos: Int
+        var mapPoint: CGPoint? = nil
     }
 
     struct Block: Identifiable, Equatable {
@@ -4957,7 +5006,9 @@ extension TopicEditorScreen {
                                 .tag(hour)
                         }
                     }
+                    #if os(iOS)
                     .pickerStyle(.wheel)
+                    #endif
                     .frame(width: 84, height: 150)
                     .clipped()
                     Text(":")
@@ -4971,7 +5022,9 @@ extension TopicEditorScreen {
                                 .tag(minute)
                         }
                     }
+                    #if os(iOS)
                     .pickerStyle(.wheel)
+                    #endif
                     .frame(width: 84, height: 150)
                     .clipped()
                 }
@@ -5170,6 +5223,7 @@ struct L18MotionSheet<Front: View, Behind: View>: View {
                         .offset(y: 8)
                         .opacity(0.8)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 VStack(spacing: 0) {
                     Capsule()

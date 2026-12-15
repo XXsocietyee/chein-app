@@ -15,6 +15,7 @@ private struct L11Mission: Identifiable {
 struct OfficialDetailView: View {
     var store: L11Store
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinRootTab) private var rootTab
     @State private var joining = false
     @State private var reloading = false
 
@@ -60,6 +61,7 @@ struct OfficialDetailView: View {
             }
         }
         .modifier(L11TopBleed(active: showsContent))
+        .l11ClearTopEdge(showsContent)
         .safeAreaInset(edge: .bottom) {
             if showsContent { bar } else { EmptyView() }
         }
@@ -95,7 +97,12 @@ struct OfficialDetailView: View {
                 endPoint: .bottom
             )
             HStack(alignment: .bottom, spacing: CheinRadius.s) {
-                L11Badge(text: t("城市探索", "City exploration"), tone: CheinColor.textPrimary)
+                Text(t("城市探索", "City exploration"))
+                    .font(.chein(.caption, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, 9)
+                    .frame(minHeight: 26)
+                    .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
                 Spacer(minLength: CheinRadius.s)
                 Button {
                     store.toast(t("城瘾官方发起的活动", "Events hosted by Chein Official"))
@@ -107,7 +114,8 @@ struct OfficialDetailView: View {
                 }
                 .buttonStyle(L11PressStyle())
             }
-            .padding(CheinSpace.side)
+            // Prototype: left/right 16, bottom 12.
+            .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
         }
         .frame(maxWidth: .infinity)
@@ -126,7 +134,7 @@ struct OfficialDetailView: View {
 
     private var stats: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
                 stat(t("参与", "Participate"), "1,284") {
                     store.toast(t("已有 1,284 人参与", "1,284 people have joined"))
                 }
@@ -143,6 +151,7 @@ struct OfficialDetailView: View {
                 hairline
                 stat(t("活动任务", "Event tasks"), "4")
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, CheinRadius.s)
         }
         .background(CheinColor.surface)
@@ -151,28 +160,32 @@ struct OfficialDetailView: View {
     private var hairline: some View {
         Rectangle()
             .fill(CheinColor.textTertiary.opacity(0.35))
-            .frame(width: 0.5, height: CheinSpace.sectionTop)
+            .frame(width: 0.5)
+            .frame(maxHeight: .infinity)
     }
 
     private func stat(_ title: String, _ value: String, caption: String? = nil, action: (() -> Void)? = nil) -> some View {
-        let column = VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        // Prototype `.ticketing-a-stats>div`: 12 pt label, 15 pt semibold value, 4 pt gap, 14 pt sides, min 92 pt.
+        let column = VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(value)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead, weight: .semibold))
+                .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if let caption {
                 Text(caption)
                     .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .frame(minWidth: CheinSpace.rowHeight + CheinSpace.sectionTop, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .padding(.horizontal, 14)
+        .frame(minWidth: 92, alignment: .topLeading)
+        .contentShape(Rectangle())
 
         return Group {
             if let action {
@@ -191,16 +204,44 @@ struct OfficialDetailView: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(t("一个月内，沿着黄浦江完成四项城市任务，点亮属于你的外滩。", "Within one month, complete four city tasks along the Huangpu River and light up your own Bund."))
-                .font(.chein(.body))
+                .font(.chein(.subhead))
+                .lineSpacing(6)
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            L11ValueRow(title: t("上海 · 外滩", "Shanghai · the Bund"), value: t("查看地图", "View map"), systemImage: "mappin", showsChevron: true) {
-                store.go(CheinLink.to("roam-map"))
-            }
+            mapRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
+    }
+
+    /// Prototype `.ticketing-a-row` with `padding:12px 0`: pin + place in secondary ink flush with the
+    /// section margin, "查看地图 ›" in primary ink on the right.
+    private var mapRow: some View {
+        Button {
+            store.go(CheinLink.to("roam-map"))
+        } label: {
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                Image(systemName: "mappin")
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                Text(t("上海 · 外滩", "Shanghai · the Bund"))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: CheinRadius.xs)
+                Text(t("查看地图", "View map"))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary)
+                Image(systemName: "chevron.right")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .padding(.vertical, CheinRadius.s)
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L11PressStyle())
     }
 
     private var chapters: some View {
@@ -225,19 +266,20 @@ struct OfficialDetailView: View {
                     .frame(height: 100)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     Text(title)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(chapterLine(index))
-                        .font(.chein(.footnote))
+                        .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(CheinRadius.s)
+                .padding(.horizontal, CheinRadius.s)
+                .padding(.vertical, 10)
             }
             .frame(width: 200, alignment: .leading)
             .background(CheinColor.surface)
-            .clipShape(CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.m))
         }
         .buttonStyle(L11PressStyle())
         .l11Settle()
@@ -339,10 +381,19 @@ struct OfficialDetailView: View {
             return
         }
         if mission.arrive {
-            store.go(CheinLink.to("roam"), params: ["from": "official-detail"])
+            openRoam(params: ["from": "official-detail"])
             return
         }
         store.go(CheinLink.to("topic-detail"), params: ["id": "t1"])
+    }
+
+    private func openRoam(params: [String: String] = [:]) {
+        if let rootTab {
+            store.pulse(.medium)
+            rootTab("roam", nil, nil)
+        } else {
+            store.go(CheinLink.to("roam"), params: params)
+        }
     }
 
     private func status(_ mission: L11Mission) -> CheinCopy {
@@ -457,7 +508,7 @@ struct OfficialDetailView: View {
                 }
             } else if joined {
                 CheinButton(t("去漫游 · 验证到达", "Go Roam · Verify arrival")) {
-                    store.go(CheinLink.to("roam"))
+                    openRoam()
                 }
             } else {
                 L11Pill(title: t("立即报名", "Sign up now"), busy: joining) {
@@ -508,13 +559,16 @@ private struct L11TopBleed: ViewModifier {
 
 #Preview("Official") {
     L11CheckoutRoot(pageID: "official-detail", state: "normal")
+        .l11CheckoutPreview(true)
 }
 
 #Preview("Official ended") {
     L11CheckoutRoot(pageID: "official-detail", state: "ended")
+        .l11CheckoutPreview(true)
         .environment(\.cheinLang, .en)
 }
 
 #Preview("Official joined") {
     L11CheckoutRoot(pageID: "official-detail", state: "joined")
+        .l11CheckoutPreview(true)
 }

@@ -32,26 +32,139 @@ public enum L11Checkout {
     ]
 }
 
+private enum L11PreviewKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private enum L11OrdersKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> AnyView)? = nil
+}
+
+extension EnvironmentValues {
+    var l11CheckoutPreviewEnabled: Bool {
+        get { self[L11PreviewKey.self] }
+        set { self[L11PreviewKey.self] = newValue }
+    }
+
+    var l11Orders: (@MainActor () -> AnyView)? {
+        get { self[L11OrdersKey.self] }
+        set { self[L11OrdersKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Only the standalone review host opts into local prices, sample participants and timed results.
+    public func l11CheckoutPreview(_ enabled: Bool) -> some View {
+        environment(\.l11CheckoutPreviewEnabled, enabled)
+    }
+
+    /// The host resolves the current account at presentation. No identifiers come from the checkout URL.
+    public func l11CheckoutOrders(_ orders: @escaping @MainActor () -> AnyView) -> some View {
+        environment(\.l11Orders, orders)
+    }
+}
+
 public struct L11CheckoutRoot: View {
-    @State private var store: L11Store
+    @Environment(\.l11CheckoutPreviewEnabled) private var previewEnabled
+    private let pageID: String
+    private let state: String
+    private let params: [String: String]
 
     public init(pageID: String = "activity-detail", state: String = "normal", params: [String: String] = [:]) {
-        let store = L11Store()
-        store.bootstrap(pageID: pageID, state: state, params: params)
-        _store = State(wrappedValue: store)
+        self.pageID = pageID
+        self.state = state
+        self.params = params
     }
 
     public var body: some View {
+        if previewEnabled {
+            L11CheckoutPreview(pageID: pageID, state: state, params: params)
+        } else {
+            L11UnavailableCheckout(pageID: pageID)
+        }
+    }
+}
+
+struct L11UnavailableCheckout: View {
+    let pageID: String
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinLocalBack) private var localBack
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l11Orders) private var orders
+    @State private var showsOrders = false
+
+    var heading: CheinCopy {
+        switch pageID {
+        case "activity-detail", "official-detail", "participant-pick": L11Pages.title(for: pageID)
+        case "checkout-success": CheinCopy(zh: "订单状态", en: "Order status")
+        default: L11Pages.title(for: "checkout")
+        }
+    }
+
+    private var message: CheinCopy {
+        switch pageID {
+        case "activity-detail", "official-detail":
+            CheinCopy(zh: "暂时无法查看此活动", en: "Event details unavailable")
+        case "participant-pick":
+            CheinCopy(zh: "暂时无法选择参与人", en: "Attendee selection unavailable")
+        case "checkout-success":
+            CheinCopy(zh: "暂时无法确认订单状态", en: "Order status unconfirmed")
+        default:
+            CheinCopy(zh: "暂时无法在此下单", en: "Checkout unavailable")
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            L11Scroll {
+                L11Status(
+                    systemImage: "doc.text",
+                    title: message.text(lang),
+                    detail: nil,
+                    actionTitle: orders == nil ? nil : CheinCopy(zh: "查看我的订单", en: "View my orders").text(lang),
+                    action: { showsOrders = true }
+                )
+            }
+            .l11Nav(title: heading.text(lang), back: {
+                if let localBack { localBack() }
+                else if !CheinRoute.exitRoute() { dismiss() }
+            }, trailing: { EmptyView() })
+        }
+        .sheet(isPresented: $showsOrders) {
+            if let orders { orders() }
+        }
+    }
+}
+
+private struct L11CheckoutPreview: View {
+    @State private var store: L11Store
+
+    init(pageID: String = "activity-detail", state: String = "normal", params: [String: String] = [:]) {
+        let store = L11Store()
+        // A routed URL cannot supply receipt amounts. Internal checkout uses the existing store.
+        store.bootstrap(pageID: pageID, state: state, params: pageID == "checkout-success" ? [:] : params)
+        _store = State(wrappedValue: store)
+    }
+
+    var body: some View {
         NavigationStack(path: Binding(get: { store.path }, set: { store.path = $0 })) {
             L11Page(store: store, id: store.rootPage)
                 .navigationDestination(for: L11Dest.self) { dest in
                     L11Page(store: store, id: dest.id, state: dest.state, params: dest.params)
                 }
         }
+        #if os(iOS)
+        .fullScreenCover(item: $store.orderDestination, content: ordersPage)
+        #else
+        .sheet(item: $store.orderDestination, content: ordersPage)
+        #endif
+        .preference(key: CheinInnerNavigation.self, value: !store.path.isEmpty)
+        .onDisappear { store.stopPaymentPreview() }
         .animation(CheinMotion.push, value: store.path.count)
+        .accessibilityHidden(store.sheet != nil || store.dialog != nil)
         .overlay {
-            L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 }), covered: store.dialog != nil, onLift: { store.pulse(.light) }) { item in
-                sheetBody(item)
+            L11SheetStage(sheet: Binding(get: { store.sheet }, set: { store.sheet = $0 }), covered: store.dialog != nil, onLift: { store.pulse(.light) }) { item, dismiss in
+                sheetBody(item, dismiss: dismiss)
             }
         }
         .overlay {
@@ -81,8 +194,13 @@ public struct L11CheckoutRoot: View {
         }
     }
 
+    private func ordersPage(_ destination: L11Dest) -> some View {
+        CheinRoutedPage(id: destination.id, state: destination.state, params: destination.params)
+            .environment(\.cheinLocalBack) { [weak store] in store?.orderDestination = nil }
+    }
+
     @ViewBuilder
-    private func sheetBody(_ item: L11Sheet) -> some View {
+    private func sheetBody(_ item: L11Sheet, dismiss: @escaping () -> Void) -> some View {
         if item == .review {
             L11ReviewSheet(store: store)
         } else if item == .participantForm {
@@ -90,7 +208,7 @@ public struct L11CheckoutRoot: View {
         } else if item == .share {
             L11ShareSheet(store: store)
         } else {
-            L11SheetHost(store: store, sheet: item)
+            L11SheetHost(store: store, sheet: item, closeSheet: dismiss)
         }
     }
 }
@@ -151,13 +269,16 @@ struct L11ExternalPage: View {
 
 #Preview("Activity") {
     L11CheckoutRoot(pageID: "activity-detail", state: "normal")
+        .l11CheckoutPreview(true)
 }
 
 #Preview("Checkout") {
     L11CheckoutRoot(pageID: "checkout", state: "normal")
+        .l11CheckoutPreview(true)
 }
 
 #Preview("Checkout English") {
     L11CheckoutRoot(pageID: "checkout", state: "normal")
+        .l11CheckoutPreview(true)
         .environment(\.cheinLang, .en)
 }

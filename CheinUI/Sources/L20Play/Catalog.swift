@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 public enum L20Play {
@@ -18,17 +19,63 @@ public enum L20Play {
         CheinPageSpec(id: "free-explore", title: "自由探索权益", states: ["normal", "loading", "catalog", "reserve", "pending", "empty", "error", "signed-out", "missing-param"]),
         CheinPageSpec(id: "poi-challenge", title: "地点挑战", states: ["photo", "quiz", "done", "repeat", "too-far", "loading", "error", "missing-param", "offline"])
     ]
+
+    /// L20 has prototype shop indexes, not authenticated activity, team or order IDs.
+    static func entry(for pageID: String, hosted: Bool) -> String? {
+        guard hosted else { return nil }
+        switch pageID {
+        case "play-arrive", "play-scan", "play-proof", "play-merchant": return "participation-list"
+        case "play-lead": return "my-teams"
+        case "play-circle", "poi-challenge", "roam-history", "participation-list": return pageID
+        case "play-recap": return "roam-history"
+        case "fe-play", "free-explore": return "order-list"
+        default: return nil
+        }
+    }
+
+    static func sensorState(_ state: String, hosted: Bool, completed: Bool) -> String {
+        hosted && state == "done" && !completed ? "list" : state
+    }
+
+    static func needsStation(_ kit: String, hosted: Bool) -> Bool {
+        hosted && (kit == "scan" || kit == "photo")
+    }
 }
 
 public struct L20PlayHost: View {
     @StateObject private var session: L20Session
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
 
-    public init(pageID: String = "play-hub", state: String = "normal") {
-        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state))
+    public init(pageID: String = "play-hub", state: String = "normal", params: [String: String] = [:]) {
+        _session = StateObject(wrappedValue: L20Session(pageID: pageID, state: state, params: params))
     }
 
     @ViewBuilder public var body: some View {
-        L20Router()
-            .environmentObject(session)
+        Group {
+            // Gate the entire router: a direct broadcast link also seeds a sheet.
+            if let entry = L20Play.entry(for: session.pageID, hosted: sessionPage != nil) {
+                if let sessionPage, let path = CheinSessionPage.path(for: entry) {
+                    sessionPage(path)
+                        .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
+                } else {
+                    StateBox(system: "link", title: "链接已失效", action: "返回") {
+                        if let back { back() } else { session.back() }
+                    }
+                }
+            } else {
+                L20Router()
+                    .environmentObject(session)
+            }
+        }
+        .preference(key: CheinInnerNavigation.self, value: session.canGoBack)
+    }
+
+    private var back: (@MainActor @Sendable () -> Void)? {
+        guard session.canGoBack else { return localBack }
+        return { [weak session] in
+            guard session?.canGoBack == true else { return }
+            session?.back()
+        }
     }
 }

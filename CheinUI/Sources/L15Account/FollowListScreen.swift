@@ -4,6 +4,7 @@ import SwiftUI
 
 struct FollowListScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     let params: [String: String]
     @State private var phase: String
@@ -29,7 +30,8 @@ struct FollowListScreen: View {
 
     var body: some View {
         AccountScreen(ground: .content) {
-            AccountNav(title: who)
+            // proto nav title renders as the shell's large title (compare/proto/follow-list.jpg).
+            AccountNav(title: phase == "signed-out" ? who : nil)
             if phase == "signed-out" {
                 AccountStatus(
                     systemImage: "person",
@@ -39,6 +41,7 @@ struct FollowListScreen: View {
                 ) { hub.go("login") }
             } else {
                 ScrollView {
+                    AccountLargeTitle(title: who)
                     AccountTabs(
                         titles: [
                             C("关注 12", "Following 12"),
@@ -136,11 +139,15 @@ struct FollowListScreen: View {
     }
 
     private func row(_ person: AccountPerson, fans: Bool) -> some View {
-        HStack(spacing: AccountMetrics.tight) {
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.stackGap))
+            : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
+        return layout {
             Button {
                 hub.go("user-profile", params: ["id": person.id])
             } label: {
-                HStack(spacing: AccountMetrics.tight) {
+                HStack(alignment: large ? .top : .center, spacing: AccountMetrics.tight) {
                     // proto .member-urow img: the person's own 46 pt round avatar.
                     AccountAvatar(path: person.avatar, size: AccountMetrics.rowPhoto)
                         .background(CheinColor.surface, in: Circle())
@@ -197,7 +204,7 @@ struct FollowListScreen: View {
                 .multilineTextAlignment(.center)
                 .contentTransition(.opacity)
                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.primaryText)
-                .frame(minHeight: CheinSpace.hit - CheinRadius.s)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: CheinSpace.hit - CheinRadius.s)
                 .padding(.horizontal, CheinRadius.s + 2)
                 .background(on ? CheinColor.textPrimary.opacity(0.1) : CheinColor.primaryFill, in: Capsule())
                 .opacity(busy ? 0.6 : 1)

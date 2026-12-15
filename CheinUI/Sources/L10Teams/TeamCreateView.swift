@@ -35,8 +35,13 @@ struct TeamCreateView: View {
     }
 
     var body: some View {
-        L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team"), collapsesTitle: true) {
+        L10Scaffold(title: CheinCopy(zh: "发起组队", en: "Start a team"), collapsesTitle: true, teamPage: true, teamFooter: teamFooter) {
             VStack(alignment: .leading, spacing: 0) {
+                if ["success", "no-ticket", "signed-out"].contains(phase) {
+                    L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .largeTitle, weight: .bold)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinSpace.side + CheinRadius.xs)
+                }
                 if phase == "signed-out" {
                     signedOut
                 } else if phase == "no-ticket" {
@@ -47,15 +52,7 @@ struct TeamCreateView: View {
                     form
                 }
             }
-            .padding(.bottom, CheinSpace.sectionTop)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Prototype `.clubs-b-cta`: sticky bottom bar (flex row, 10 pt gap).
-            if phase == "success" {
-                TeamCreateCTABar { successActions }
-            } else if phase != "signed-out" && phase != "no-ticket" {
-                TeamCreateCTABar { createAction }
-            }
+            .padding(.bottom, 18)
         }
         .overlay {
             ZStack {
@@ -90,6 +87,14 @@ struct TeamCreateView: View {
         .task(id: phase) { await advanceIfNeeded() }
     }
 
+    private var teamFooter: AnyView? {
+        switch phase {
+        case "signed-out", "no-ticket": nil
+        case "success": AnyView(TeamCreateCTABar { successActions })
+        default: AnyView(TeamCreateCTABar { createAction })
+        }
+    }
+
     private var started: Bool {
         phase == "started" || tickets[activity].started
     }
@@ -98,7 +103,6 @@ struct TeamCreateView: View {
         VStack(alignment: .leading, spacing: 0) {
             L10Text(copy: CheinCopy(zh: "和队友一起出发", en: "Set out with your teammates"), style: .title1, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs)
             L10Text(
                 copy: CheinCopy(
                     zh: "组队与否不影响活动举行，也不改变订单与退款规则。",
@@ -111,40 +115,44 @@ struct TeamCreateView: View {
             .padding(.top, CheinRadius.s)
 
             L10SectionTitle(title: CheinCopy(zh: "场次", en: "Sessions"), compact: true)
-            L10Card {
+            L10Card(radius: CheinRadius.m) {
                 Button {
                     sheet = .activity
                 } label: {
                     row(tickets[activity].title, tickets[activity].subtitle, chevron: true)
                 }
                 .buttonStyle(L10Press())
+                .accessibilityLabel(Text(tickets[activity].title.text(lang)))
+                .accessibilityValue(Text(tickets[activity].subtitle.text(lang)))
             }
 
             L10SectionTitle(title: CheinCopy(zh: "加入方式", en: "How to join"), compact: true)
-            L10Card {
+            L10Card(radius: CheinRadius.m) {
                 VStack(spacing: 0) {
                     if started {
                         HStack(alignment: .center, spacing: CheinRadius.s) {
-                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                L10Text(copy: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"), style: .body, weight: .semibold)
+                            VStack(alignment: .leading, spacing: L10TeamRow.labelSpacing) {
+                                L10Text(copy: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"), style: .subhead, weight: .medium)
                                 L10Text(
                                     copy: CheinCopy(zh: "场次已开始，只能建仅邀请队伍。", en: "The session has started, so you can only create invite-only teams."),
                                     style: .footnote,
                                     color: CheinColor.textSecondary
                                 )
                             }
+                            .padding(.vertical, L10TeamRow.verticalPadding)
                             Spacer(minLength: CheinRadius.xs)
                             L10Text(copy: CheinCopy(zh: "已锁定", en: "Locked"), style: .subhead, color: CheinColor.textSecondary)
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .frame(minHeight: L10TeamRow.minimumHeight)
                     } else {
                         L10ToggleRow(
                             title: CheinCopy(zh: "仅邀请可加入", en: "Join by invite only"),
                             subtitle: inviteOnly
                                 ? CheinCopy(zh: "只有拿到邀请码的人能加入", en: "Only people with the invite code can join")
                                 : CheinCopy(zh: "默认公开：附近持本场票的玩家可以申请", en: "Public by default: nearby players with a ticket for this session can apply"),
-                            isOn: $inviteOnly
+                            isOn: $inviteOnly,
+                            teamStyle: true
                         )
                     }
                     Divider().overlay(CheinColor.textTertiary)
@@ -152,15 +160,15 @@ struct TeamCreateView: View {
                         sheet = .size
                     } label: {
                         HStack {
-                            L10Text(copy: CheinCopy(zh: "叫上队友", en: "Invite teammates"), style: .body, weight: .semibold)
+                            L10Text(copy: CheinCopy(zh: "叫上队友", en: "Invite teammates"), style: .subhead, weight: .medium)
                             Spacer(minLength: CheinRadius.xs)
-                            L10Text(copy: sizeCopy(size), style: .body, color: CheinColor.textSecondary)
+                            L10Text(copy: sizeCopy(size), style: .subhead, color: CheinColor.textSecondary)
                             Image(systemName: "chevron.right")
                                 .font(.chein(.footnote, weight: .semibold))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .frame(minHeight: L10TeamRow.minimumHeight)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L10Press())
@@ -173,6 +181,7 @@ struct TeamCreateView: View {
                 ),
                 wide: true
             )
+            .lineSpacing(2)
 
             if phase == "error" {
                 L10InlineError(
@@ -234,7 +243,7 @@ struct TeamCreateView: View {
             .padding(.top, CheinSpace.side)
             .l10Settle()
 
-            L10Card {
+            L10Card(radius: CheinRadius.m) {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     L10Text(copy: CheinCopy(zh: "你的队伍邀请码", en: "Your team invite code"), style: .footnote, color: CheinColor.textSecondary)
                     HStack(spacing: CheinRadius.s) {
@@ -335,10 +344,11 @@ struct TeamCreateView: View {
 
     private func row(_ title: CheinCopy, _ subtitle: CheinCopy, chevron: Bool) -> some View {
         HStack(spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L10Text(copy: title, style: .body, weight: .semibold)
+            VStack(alignment: .leading, spacing: L10TeamRow.labelSpacing) {
+                L10Text(copy: title, style: .subhead, weight: .medium)
                 L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
             }
+            .padding(.vertical, L10TeamRow.verticalPadding)
             Spacer(minLength: CheinRadius.xs)
             if chevron {
                 Image(systemName: "chevron.right")
@@ -347,7 +357,7 @@ struct TeamCreateView: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .frame(minHeight: L10TeamRow.minimumHeight)
         .contentShape(Rectangle())
     }
 

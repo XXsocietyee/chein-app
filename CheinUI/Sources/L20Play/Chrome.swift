@@ -3,7 +3,7 @@ import CheinDesign
 import SwiftUI
 
 // Token stand-ins, called out for the lane:
-// Explore purple, orient orange, monopoly red and roam teal have no tokens — accent, warning, destructive, success.
+// Outside the Explore note, purple, orient orange, monopoly red and roam teal use accent, warning, destructive, success.
 // Stamp red #C8102E uses sealInk. Gold medal uses warning.
 // Gaps of 6–14 use cardGap. Gameplay cards use the 22pt card radius.
 // Seal hold is 0.6s (prototype). CheinDesign has springs, not a duration token.
@@ -141,7 +141,6 @@ final class L20Session: ObservableObject {
     @Published var dialog: L20Dialog?
     @Published var heroID: String?
     @Published var link: String
-    @Published var shopID = 0
     @Published var released: Set<Int> = [0, 1, 2]
     @Published var doneNodes: Set<String> = ["n4"]
     @Published var hideEnds = true
@@ -159,7 +158,7 @@ final class L20Session: ObservableObject {
     @Published var roundStarted = true
     @Published var posterStyle = 0
     @Published var seal: L20Seal?
-    /// Params for a page owned by another lane (`CheinRoutedPage`), e.g. channel-chat `id`.
+    /// Route parameters restored with the current page on back navigation.
     @Published var params: [String: String] = [:]
     /// `P.play`: the active run, the finished runs (newest first) and the one just finished.
     @Published var playRun: L20PlayRun? = L20PlayRun.seed
@@ -170,14 +169,24 @@ final class L20Session: ObservableObject {
 
     var canGoBack: Bool { !stack.isEmpty }
 
-    init(pageID: String, state: String) {
+    init(pageID: String, state: String, params: [String: String] = [:]) {
+        // Direct fe-play links show the dealt board. The hub explicitly requests pack for a new run.
+        let requested = pageID == "fe-play" && state == "normal" ? "dealt" : state
+        let states: [String] = L20Play.pages.first { $0.id == pageID }?.states ?? []
+        let resolved = states.isEmpty || states.contains(requested) ? requested : states[0]
         self.pageID = pageID
-        self.state = state
+        self.state = resolved
+        self.params = params
         self.link = CheinLink.to(pageID)
-        apply(state)
+        apply(resolved)
     }
 
-    var shop: ShopSpot { Shops.all[min(max(shopID, 0), Shops.all.count - 1)] }
+    var shopID: Int {
+        guard let raw = params["id"], let id = Int(raw), Shops.all.indices.contains(id) else { return 0 }
+        return id
+    }
+
+    var shop: ShopSpot { Shops.all[shopID] }
 
     func report(_ zh: String) { outcome = L20Copy.s(zh) }
     func report(_ copy: CheinCopy) { outcome = copy }
@@ -259,7 +268,8 @@ final class L20Session: ObservableObject {
         case ("fe-play", "station"):
             heroID = "n1"
         case ("fe-play", "pack"), ("fe-play", "dealt"), ("fe-play", "offline"), ("fe-play", "loading"), ("fe-play", "empty"), ("fe-play", "signed-out"):
-            if next != "expired" { doneNodes = ["n4"] }
+            // A direct preview has a sample stamp. Resuming a live pack must keep its own stamps.
+            if playRun?.mode != "explore" { doneNodes = ["n4"] }
             heroID = nil
         case ("play-hub", "no-active"):
             playRun = nil
@@ -540,17 +550,17 @@ struct Banner: View {
     var system: String = "exclamationmark.triangle"
 
     @ViewBuilder var body: some View {
-        HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+        HStack(spacing: CheinRadius.xs) {
             Image(systemName: system)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.subhead))
                 .foregroundStyle(role.color)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            Txt(zh, en: en, style: .subhead, role: role)
-            Spacer(minLength: 0)
+                .accessibilityHidden(true)
+            Txt(zh, en: en, style: .footnote, role: role)
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.bannerInset)
+        .padding(.vertical, CheinRadius.s)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+        .background(role.color.opacity(CheinColor.bannerOpacity), in: CheinRadius.continuous(CheinRadius.s))
         .accessibilityElement(children: .combine)
     }
 }
@@ -740,7 +750,12 @@ struct PlayScreen<Content: View, Bottom: View>: View {
     var clear: Bool = false
     private let content: Content
     private let bottom: Bottom
-    @State private var collapsed = false
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var scrollY: CGFloat = 0
+    @State private var titleSize: CGSize = .zero
+    // proto.js bindLargeTitle covers 56 pt before handing off to the navigation title.
+    private var titleTravel: CGFloat { CheinSpace.cta + CheinRadius.xs / 2 }
     @State private var heroPast = false
 
     init(navTitle: String? = nil, largeTitle: String? = nil, trailing: PlayTrail? = nil, clear: Bool = false, @ViewBuilder content: () -> Content, @ViewBuilder bottom: () -> Bottom) {
@@ -810,35 +825,69 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
+    private func heading(_ title: String) -> some View {
+        Text(L20Copy.s(title).text(lang))
+            .font(.chein(.largeTitle, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     @ViewBuilder private var plainBody: some View {
+        let reduceMotion = systemReduceMotion || typeSize.isAccessibilitySize
+        let progress = min(1, max(0, -scrollY / titleTravel))
+        let compact = !typeSize.isAccessibilitySize && progress >= 0.92
         VStack(spacing: 0) {
-            PlayNav(title: navTitle ?? largeTitle, trailing: trailing, showTitle: largeTitle == nil || collapsed)
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    GeometryReader { proxy in
-                        Color.clear.preference(
-                            key: PlayScrollKey.self,
-                            value: proxy.frame(in: .named("play-scroll")).minY
-                        )
-                    }
-                    .frame(height: 0)
-                    if let largeTitle, !collapsed {
-                        Text(L20Copy.s(largeTitle).text(lang))
-                            .font(.chein(.largeTitle, weight: .bold))
+            PlayNav(title: largeTitle == nil ? navTitle : nil, trailing: trailing)
+                .overlay {
+                    if let largeTitle, compact {
+                        Text(L20Copy.s(navTitle ?? largeTitle).text(lang))
+                            .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .padding(.horizontal, CheinHit.minimum + CheinSpace.side)
+                            .accessibilityAddTraits(.isHeader)
+                            .allowsHitTesting(false)
+                    }
+                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: largeTitle == nil ? CheinSpace.cardGap : 0) {
+                    Color.clear.frame(height: 0)
+                    if let largeTitle {
+                        // Preserve scroll geometry, including multi-line Dynamic Type titles.
+                        heading(largeTitle)
+                            .onGeometryChange(for: CGSize.self) { $0.size } action: { titleSize = $0 }
+                            .opacity(reduceMotion && !compact ? 1 : 0)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityHidden(!reduceMotion || compact)
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.bottom, CheinSpace.titleToContent)
                     }
                     content
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.frame(in: .scrollView).minY
+                } action: { y in
+                    if largeTitle != nil { scrollY = max(-titleTravel, y) }
+                }
             }
-            .coordinateSpace(name: "play-scroll")
-            .onPreferenceChange(PlayScrollKey.self) { y in
-                let next = y < 0
-                if next != collapsed {
-                    withAnimation(CheinMotion.push) { collapsed = next }
+            .overlay(alignment: .topLeading) {
+                if let largeTitle, !reduceMotion {
+                    GeometryReader { proxy in
+                        let p = progress
+                        let dx = (proxy.size.width - titleSize.width) / 2 - CheinSpace.side
+                        let dy = (CheinHit.minimum + titleSize.height) / 2
+                        let fade = Double(min(1, (1 - p) / 0.08))
+                        heading(largeTitle)
+                            .scaleEffect(1 - 0.5 * p)
+                            .offset(x: dx * p, y: max(0, scrollY) - dy * p)
+                            .opacity(fade)
+                            .padding(.horizontal, CheinSpace.side)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityHidden(compact)
+                    }
+                    .allowsHitTesting(false)
                 }
             }
             bottom
@@ -847,7 +896,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                 .background(CheinColor.ground)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .background { CheinAmbientGround() }
     }
 }
 
@@ -1192,6 +1241,7 @@ struct DialogCard: View {
             .opacity(shown ? 1 : 0)
         }
         .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
     }
 
@@ -1312,11 +1362,14 @@ struct L20Router: View {
 
     @ViewBuilder var body: some View {
         GeometryReader { geo in
+            let showsHero = session.heroID != nil && session.pageID == "fe-play"
             ZStack(alignment: .bottom) {
                 page
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .offset(x: swipe)
-                if session.heroID != nil, session.pageID == "fe-play" {
+                    .allowsHitTesting(!showsHero && session.dialog == nil)
+                    .accessibilityHidden(showsHero || session.dialog != nil)
+                if showsHero {
                     FEHero()
                 }
                 PlaySheets()
@@ -1339,6 +1392,7 @@ struct L20Router: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinRadius.s)
             .onChanged { value in
+                guard session.pageID != "citynode-code" else { return }
                 guard session.canGoBack, session.sheet == nil, session.dialog == nil, session.seal == nil else { return }
                 guard LaneBoard.shared.lane.isEmpty, !(session.pageID == "fe-play" && session.heroID != nil) else { return }
                 guard value.startLocation.x < CheinSpace.side + CheinRadius.s else { return }
@@ -1371,6 +1425,14 @@ struct L20Router: View {
             }
     }
 
+    private var codeBack: (@MainActor @Sendable () -> Void)? {
+        guard session.pageID == "citynode-code", session.canGoBack else { return nil }
+        return { [weak session] in
+            guard session?.pageID == "citynode-code", session?.canGoBack == true else { return }
+            session?.back()
+        }
+    }
+
     @ViewBuilder private var page: some View {
         switch session.pageID {
         case "play-kit": PlayKitPage()
@@ -1386,7 +1448,9 @@ struct L20Router: View {
         case "fe-play": FEPlayPage()
         case "free-explore": FreeExplorePage()
         case "poi-challenge": PoiChallengePage()
-        default: CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
+        default:
+            CheinRoutedPage(id: session.pageID, state: session.state, params: session.params) { PlayHubPage() }
+                .environment(\.cheinLocalBack, codeBack.map { back in { @MainActor @Sendable in back() } })
         }
     }
 }

@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct L12Nav<Content: View>: View {
@@ -72,7 +73,7 @@ struct L12Nav<Content: View>: View {
             .navigationBarBackButtonHidden(true)
             .toolbar(hidesBar ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
-                if showsBack {
+                if showsBack || CheinRoute.hasExit {
                     ToolbarItem(placement: .topBarLeading) {
                         CheinBackButton { session.back() }
                     }
@@ -104,23 +105,38 @@ struct L12Nav<Content: View>: View {
 }
 
 struct L12Wash: View {
+    /// proto `.amb > i`: slate rgba(92,104,150,.30) from the top-left, warm rgba(160,118,84,.24) from the
+    /// top-right (6 %), slate rgba(70,80,104,.22) rising from below, all on #0A0A0B. The tokens are the
+    /// saturated system blue / amber, so the colour layers are desaturated to land on the prototype's
+    /// muted slate and tan instead of a bright blue/orange glow.
     var body: some View {
         ZStack {
             CheinColor.ground
-            RadialGradient(
-                colors: [CheinColor.accent.opacity(0.30), CheinColor.ground.opacity(0)],
-                center: .topLeading,
-                startRadius: L12Metric.none,
-                endRadius: L12Metric.wash
-            )
-            RadialGradient(
-                colors: [CheinColor.warning.opacity(0.24), CheinColor.ground.opacity(0)],
-                center: .topTrailing,
-                startRadius: L12Metric.none,
-                endRadius: L12Metric.washFar
-            )
+            ZStack {
+                RadialGradient(
+                    colors: [CheinColor.accent.opacity(0.30), CheinColor.ground.opacity(0)],
+                    center: .topLeading,
+                    startRadius: L12Metric.none,
+                    endRadius: L12Metric.wash
+                )
+                RadialGradient(
+                    colors: [CheinColor.warning.opacity(0.20), CheinColor.ground.opacity(0)],
+                    center: UnitPoint(x: 1, y: 0.06),
+                    startRadius: L12Metric.none,
+                    endRadius: L12Metric.washFar
+                )
+                RadialGradient(
+                    colors: [CheinColor.accent.opacity(0.16), CheinColor.ground.opacity(0)],
+                    center: UnitPoint(x: 0.5, y: 1.05),
+                    startRadius: L12Metric.none,
+                    endRadius: L12Metric.wash
+                )
+            }
+            .saturation(0.3)
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -159,6 +175,7 @@ struct L12Status: View {
     var detail: String?
     var actionTitle: String?
     var busy = false
+    var compactAction = false
     var action: (() -> Void)?
 
     var body: some View {
@@ -183,7 +200,11 @@ struct L12Status: View {
             if busy {
                 L12BusyButton()
             } else if let actionTitle, let action {
-                CheinButton(actionTitle, action: action)
+                if compactAction {
+                    L12CompactButton(title: actionTitle, primary: true, action: action)
+                } else {
+                    CheinButton(actionTitle, action: action)
+                }
             }
         }
         .padding(.vertical, CheinSpace.sectionTop)
@@ -498,11 +519,27 @@ struct L12PassCard: View {
         .padding(CheinSpace.side)
         .frame(width: L12Metric.passWidth, height: L12Metric.passHeight, alignment: .leading)
         .background {
-            LinearGradient(
-                colors: [CheinColor.warning, CheinColor.warning.opacity(0.45)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            // .ticketing-a-pass: 135° #F2CF63 gold → #8A6414 (55 %) → #2A1E08 dark bronze
+            ZStack {
+                CheinColor.ground
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.warning, location: 0),
+                        .init(color: CheinColor.warning.opacity(0.5), location: 0.55),
+                        .init(color: CheinColor.warning.opacity(0.14), location: 1)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                LinearGradient(
+                    stops: [
+                        .init(color: CheinColor.textPrimary.opacity(0.36), location: 0),
+                        .init(color: CheinColor.textPrimary.opacity(0), location: 0.5)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
         }
         .overlay {
             LinearGradient(
@@ -515,6 +552,8 @@ struct L12PassCard: View {
             .allowsHitTesting(false)
         }
         .clipShape(CheinRadius.continuous(CheinRadius.card))
+        // box-shadow: 0 18px 50px rgba(212,167,44,.25)
+        .shadow(color: CheinColor.warning.opacity(locked ? 0 : 0.25), radius: CheinSpace.sectionTop, y: CheinSpace.side + 2)
         .saturation(locked ? 0.2 : 1)
         .brightness(locked ? -0.25 : 0)
         .offset(y: lifted && !still ? -L12Metric.hair : 0)
@@ -624,13 +663,13 @@ struct L12CompactButton: View {
             action()
         }) {
             Text(title)
-                .font(.chein(.footnote, weight: .semibold))
+                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + L12PassMetric.chipGap)
                 .frame(minHeight: CheinHit.minimum)
                 .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L12LibraryPressStyle())
         .cheinHaptic(.medium, trigger: taps)
     }
 }

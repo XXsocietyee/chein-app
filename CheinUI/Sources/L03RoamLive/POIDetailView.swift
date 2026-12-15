@@ -15,6 +15,7 @@ struct POIDetailPage: View {
     var poiID: String = "p1"
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String?
     @State private var photo = 0
     @State private var saved = false
@@ -71,21 +72,35 @@ struct POIDetailPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(L03Ambient())
         .navigationTitle(shown == "catalog" ? poi.name.text(lang) : L03Text.spot.text(lang))
-        .l03PoiNav(large: shown == "catalog" || !interactive)
-        .l03Back(isRoot: isRoot)
+        .l03LargeNav()
+        .l03Back(isRoot: isRoot, enabled: sheet == nil)
         .toolbar {
-            ToolbarItem(placement: .l03Trail) {
-                Button { sheet = .share } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .foregroundStyle(CheinColor.textPrimary)
+            if sheet == nil {
+                ToolbarItem(placement: .l03Trail) {
+                    Button { sheet = .share } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .accessibilityLabel(L03Text.share.text(lang))
                 }
-                .accessibilityLabel(L03Text.share.text(lang))
             }
         }
+        .l03EdgeBack(enabled: !isRoot && sheet == nil)
+        .safeAreaInset(edge: .bottom) {
+            if interactive {
+                cta
+                    .accessibilityHidden(sheet != nil)
+                    .allowsHitTesting(sheet == nil)
+            }
+        }
+        .allowsHitTesting(sheet == nil)
+        .accessibilityHidden(sheet != nil)
         .overlay {
             L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.tall }, onPop: { sheet = nil }) { item in
                 sheetBody(item)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
             }
         }
         .overlay {
@@ -98,10 +113,6 @@ struct POIDetailPage: View {
                 L03ConfirmBox(confirm: confirm) { self.confirm = nil }
             }
         }
-        .l03EdgeBack(enabled: !isRoot)
-        .safeAreaInset(edge: .bottom) {
-            if interactive { cta }
-        }
         .overlay(alignment: .bottom) { L03UndoBar().padding(.bottom, CheinSpace.cta) }
         .cheinHaptic(.selection, trigger: starTaps)
         .cheinHaptic(.selection, trigger: photoTaps)
@@ -110,16 +121,19 @@ struct POIDetailPage: View {
 
     private var catalog: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                Text(L03Text.catalogAddress.text(lang))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
-                Button { maps(L03Text.navigate, tencent: false) } label: {
-                    pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
+            VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 4) {
+                VStack(alignment: .leading, spacing: L03Measure.tight) {
+                    Text(L03Text.catalogAddress.text(lang))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                    Button { maps(L03Text.navigate, tencent: false) } label: {
+                        pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
+                    }
+                    .buttonStyle(L03L03MapPressStyle())
+                    tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
                 }
-                .buttonStyle(L03L03MapPressStyle())
-                tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
+                .padding(.horizontal, CheinSpace.side)
                 section(L03Text.placeAlbum.text(lang)) {
                     L03Photo(path: plates[1])
                 }
@@ -131,7 +145,6 @@ struct POIDetailPage: View {
                     creditButton(L03Text.catalogSource.text(lang))
                 }
             }
-            .padding(CheinSpace.side)
             .padding(.bottom, CheinSpace.sectionTop)
         }
     }
@@ -139,7 +152,9 @@ struct POIDetailPage: View {
     private var main: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 2) {
-                if shown != "merchant-error" { hero }
+                if shown != "merchant-error" {
+                    hero.padding(.bottom, -L03Measure.tight / 2)
+                }
                 section(L03Text.album.text(lang)) { gallery }
                 section(L03Text.featured.text(lang)) { featuredRow }
                 challengeCard
@@ -169,10 +184,10 @@ struct POIDetailPage: View {
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: L03Measure.tight) {
+        VStack(alignment: .leading, spacing: 0) {
             CheinPicture(L03Data.covers[0])
                 .frame(maxWidth: .infinity)
-                .frame(height: L03Measure.hero)
+                .frame(height: L03Measure.hero - L03Measure.tight / 4)
                 .clipped()
             HStack(alignment: .bottom, spacing: CheinSpace.cardGap) {
                 // Prototype: memoji-1 avatar, 64 pt, white fill, 3 pt black ring.
@@ -193,9 +208,10 @@ struct POIDetailPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .offset(y: -CheinSpace.sectionTop)
+            .padding(.top, -CheinSpace.sectionTop)
             tagRow([CheinCopy(zh: "咖啡", en: "Coffee"), L03Text.pet, L03Text.quiet])
                 .padding(.horizontal, CheinSpace.side)
+                .padding(.top, L03Measure.tight * 1.25)
         }
     }
 
@@ -432,24 +448,35 @@ struct POIDetailPage: View {
     }
 
     private var cta: some View {
-        GeometryReader { geo in
-            let gap = CheinSpace.cardGap
-            let unit = (geo.size.width - gap) / 2.4
-            HStack(alignment: .top, spacing: gap) {
-                CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
-                    maps(L03Text.navigate, tencent: false)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: L03Measure.tight) {
+                    ctaActions(unit: nil)
                 }
-                .frame(width: unit, alignment: .top)
-                CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
-                    sheet = .challenge
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                GeometryReader { geo in
+                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                        ctaActions(unit: (geo.size.width - CheinSpace.cardGap) / 2.4)
+                    }
                 }
-                .frame(width: unit * 1.4, alignment: .top)
+                .frame(height: primaryReason == nil ? CheinSpace.cta : CheinSpace.cta + CheinSpace.rowHeight)
             }
         }
-        .frame(height: primaryReason == nil ? CheinSpace.cta : CheinSpace.cta + CheinSpace.rowHeight)
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, L03Measure.tight)
         .background(CheinColor.ground)
+    }
+
+    @ViewBuilder private func ctaActions(unit: CGFloat?) -> some View {
+        CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
+            maps(L03Text.navigate, tencent: false)
+        }
+        .frame(width: unit, alignment: .top)
+        CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
+            sheet = .challenge
+        }
+        .frame(width: unit.map { $0 * 1.4 }, alignment: .top)
     }
 
     private var primaryReason: String? {
@@ -734,12 +761,5 @@ struct POIDetailPage: View {
         }, commit: {
             removed = nil
         }))
-    }
-}
-
-fileprivate extension View {
-    /// Prototype: the catalog variant (and the state boxes) open with a large title; the shop page starts with its hero photo under an inline bar.
-    @ViewBuilder func l03PoiNav(large: Bool) -> some View {
-        if large { self.l03LargeNav() } else { self.l03InlineNav() }
     }
 }

@@ -282,7 +282,7 @@ enum L02SquareCopy {
     )
     static let long = CheinCopy(
         zh: "周六跟着「苏州河胶片计划」从四行仓库一路走到外白渡桥，整整五个小时。\n\n第一站在四行仓库西墙，弹孔还在，下午三点的光斜着打过来，墙上的影子像一张旧照片。第二站是河边的老码头，现在改成了咖啡馆，老板说以前这里每天要停二十多条运煤船。第三站要找一扇绿色铁门，我们绕了三圈才发现它藏在一家修车铺后面——这是整条路线里我最喜欢的一个谜题，答案就写在门牌背面。\n\n最后一站是外白渡桥，天刚好黑下来，桥上的灯一盏一盏亮起来。整卷胶片拍完的时候，手机显示我们走了 9.4 公里。\n\n给后来的人几条建议：一定穿舒服的鞋；第三站别急着看提示；在老码头那家店点一杯热的，老板会多讲一点运煤船的故事。",
-        en: "Saturday I followed Suzhou Creek Film Project from Sihang Warehouse to Waibaidu Bridge. Five hours.\n\nStop one is the west wall of the warehouse. The bullet marks are still there, and at three the light lays an old-photo shadow across them. Stop two is the old dock, now a café. The owner says more than twenty coal boats used to tie up here every day. Stop three is a green iron door we circled three times before finding it behind a repair shop — my favorite puzzle on the route. The answer is on the back of the house number.\n\nThe last stop is Waibaidu Bridge, just as it gets dark and the lamps come on one by one. When the roll was finished the phone said 9.4 km.\n\nFor whoever walks it next: wear shoes you trust, don't peek at the hint on stop three, and order something hot at the dock. The owner will tell you more about the coal boats."
+        en: "Saturday’s Suzhou Creek Film Project walk took five hours, from Sihang Warehouse to Waibaidu Bridge.\n\nFirst, the warehouse’s west wall. At 3 pm, slanting light cast shadows over the bullet holes like an old photo. Next, the old dock, now a café. The owner says over 20 coal boats tied up daily. My favorite puzzle was stop three. It took three laps to spot the green iron door behind a repair shop. The answer was on the back of the house number plate.\n\nWe reached Waibaidu Bridge at dusk. Lights came on one by one. As I finished my roll, my phone showed we’d walked 9.4\u{00A0}km.\n\nWear comfy shoes. Don’t rush to check the hint at stop three. Order a hot drink at the dock for more coal boat stories."
     )
     static let reasons: [CheinCopy] = [
         .init(zh: "垃圾广告", en: "Spam ads"),
@@ -401,9 +401,9 @@ enum L02MerchantCopy {
     ]
     static let heads: [CheinCopy] = [
         .init(zh: "先认识你的店", en: "Tell us about your shop"),
-        .init(zh: "告诉大家怎样找到你", en: "Tell people how to find you"),
-        .init(zh: "补齐审核需要的资料", en: "Complete the review details"),
-        .init(zh: "确认这份入驻信息", en: "Confirm your sign-up details")
+        .init(zh: "告诉大家怎样找到你", en: "Tell people\nhow to find you"),
+        .init(zh: "补齐审核需要的资料", en: "Complete the\nreview details"),
+        .init(zh: "确认这份入驻信息", en: "Confirm your\nsign-up details")
     ]
     static let steps: [CheinCopy] = [
         .init(zh: "基础信息", en: "Basic info"),

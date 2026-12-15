@@ -5,6 +5,7 @@ import CheinDesign
 struct TemplateEditorScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var live: String
     @State private var draft: EditorDraft
     @State private var dirty = false
@@ -21,7 +22,8 @@ struct TemplateEditorScreen: View {
     @State private var undoImages: EditorImageSnap?
     @State private var ask: L18Ask<EditorAsk>?
     @State private var flow = false
-    @State private var saving = false
+    @State private var pendingDraft: EditorDraft?
+    private var saving: Bool { pendingDraft != nil }
     @State private var submitToken = 0
     @State private var saveToken = 0
     @State private var gameTab = 0
@@ -54,11 +56,14 @@ struct TemplateEditorScreen: View {
     }
 
     private var busy: Bool { live == "submitting" }
+    // v36 --ink3 on the elevated card surface.
+    private static let cardDetail = CheinColor.textPrimary.opacity(0.63)
+
     private var guardedBack: Bool { !["review", "signed-out", "loading", "error"].contains(live) }
 
     var body: some View {
         ZStack {
-            CheinColor.ground.ignoresSafeArea()
+            CheinAmbientGround()
             VStack(spacing: 0) {
                 nav
                 switch live {
@@ -124,6 +129,7 @@ struct TemplateEditorScreen: View {
         .onChange(of: state) { _, new in reseed(new) }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: saveToken) { await finishSave() }
+        .onDisappear { pendingDraft = nil }
         .task(id: undoToken) { await expireUndo() }
         .accessibilityIdentifier(opened ?? "template-editor")
         .l18Push($pushed)
@@ -132,6 +138,7 @@ struct TemplateEditorScreen: View {
     private var nav: some View {
         HStack(spacing: CheinRadius.xs) {
             CheinBackButton { back() }
+                .background(.ultraThinMaterial, in: Circle())
             Spacer(minLength: CheinSpace.side)
             if live == "draft" {
                 HStack(spacing: 4) {
@@ -146,13 +153,12 @@ struct TemplateEditorScreen: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
             if ["normal", "draft", "rejected", "failed"].contains(live) {
-                L18IconButton(system: "ellipsis", label: L18Copy.more) { overlay = .more }
+                L18IconButton(system: "ellipsis", label: L18Copy.more, glass: true) { overlay = .more }
             }
         }
         .frame(minHeight: CheinHit.minimum)
         .overlay {
-            // Prototype nav: the title is centred between the glass back button and the trailing items.
-            if live != "review" {
+            if !guardedBack && live != "review" {
                 L18Label(copy: CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template"), style: .body, weight: .semibold, align: .center)
                     .padding(.horizontal, CheinHit.minimum * 2 + CheinSpace.side)
                     .allowsHitTesting(false)
@@ -167,11 +173,16 @@ struct TemplateEditorScreen: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
+                        L18Label(copy: CheinCopy(zh: "编辑玩法模板", en: "Edit gameplay template"), style: .largeTitle, weight: .bold)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.bottom, live == "draft" || live == "rejected" || busy ? CheinSpace.titleToContent - 4 : 0)
                         if live == "draft" { draftBanner }
                         if live == "rejected" { rejectedBanner }
                         if busy { submittingBanner }
                         form.opacity(busy ? 0.45 : 1).allowsHitTesting(!busy)
                         if live == "failed" { failedBanner }
+                        if typeSize.isAccessibilitySize { bar }
                     }
                     .padding(.bottom, CheinSpace.sectionTop)
                 }
@@ -192,7 +203,7 @@ struct TemplateEditorScreen: View {
                     }
                 }
             }
-            bar
+            if !typeSize.isAccessibilitySize { bar }
         }
     }
 
@@ -222,19 +233,22 @@ struct TemplateEditorScreen: View {
                     choiceRow(CheinCopy(zh: "呈现方式", en: "Display style"), value: presentCopy) { overlay = .choice("present") }
                 }
             }
-            .l18Card(bad: errors["finish"] != nil && draft.game.isEmpty)
+            .padding(.vertical, -6)
+            .padding(.horizontal, 2)
+            .l18Card(bad: errors["finish"] != nil && draft.game.isEmpty, radius: CheinRadius.card)
             sectionHead(CheinCopy(zh: "参与方式", en: "How to participate"))
             VStack(alignment: .leading, spacing: 0) {
                 Button { overlay = .choice("join") } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            L18Label(copy: joinCopy.title, style: .body, weight: .semibold)
-                            L18Label(copy: joinCopy.sub, style: .footnote, color: CheinColor.textTertiary)
+                            L18Label(copy: joinCopy.title, style: .subhead, weight: .semibold)
+                            L18Label(copy: joinCopy.sub, style: .caption, color: Self.cardDetail)
                         }
                         Spacer(minLength: CheinSpace.side)
                         Image(systemName: "chevron.right").foregroundStyle(CheinColor.textTertiary)
                     }
                     .frame(minHeight: CheinSpace.rowHeight)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "选择参与方式", en: "Choose how players join").text(lang)))
@@ -245,7 +259,9 @@ struct TemplateEditorScreen: View {
                     }
                 }
             }
-            .l18Card()
+            .padding(.vertical, -6)
+            .padding(.horizontal, 2)
+            .l18Card(radius: CheinRadius.card)
             if !draft.game.isEmpty {
                 sectionHead(CheinCopy(zh: "玩法设置", en: "Gameplay settings"))
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -282,12 +298,15 @@ struct TemplateEditorScreen: View {
     }
 
     private var gameRow: some View {
-        Button {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+        return Button {
             gamePick = draft.game
             gameTab = 0
             overlay = .game
         } label: {
-            HStack(spacing: CheinSpace.cardGap) {
+            layout {
                 if let game = EditorGames.find(draft.game) {
                     // Prototype `.topic-template-pt-gi.<group tint>`: the chosen game's tile carries its group colour.
                     Image(systemName: game.symbol)
@@ -296,38 +315,43 @@ struct TemplateEditorScreen: View {
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .background(game.tint.opacity(0.16), in: CheinRadius.continuous(CheinRadius.s))
                     VStack(alignment: .leading, spacing: 2) {
-                        L18Label(copy: game.title, style: .body, weight: .semibold)
-                        L18Label(copy: CheinCopy(zh: "\(game.group.zh) · \(game.sub.zh)", en: "\(game.group.en) · \(game.sub.en)"), style: .footnote, color: CheinColor.textTertiary)
+                        L18Label(copy: game.title, style: .subhead, weight: .semibold)
+                        L18Label(copy: CheinCopy(zh: "\(game.group.zh) · \(game.sub.zh)", en: "\(game.group.en) · \(game.sub.en)"), style: .caption, color: Self.cardDetail)
+                            .lineLimit(typeSize > .large ? nil : 1)
                     }
-                    Spacer(minLength: CheinSpace.side)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     L18Label(copy: CheinCopy(zh: "更换", en: "Change"), style: .footnote, weight: .semibold)
-                        .padding(.horizontal, CheinSpace.cardGap)
-                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.horizontal, CheinRadius.s)
+                        .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
                         .background(CheinColor.secondaryFill, in: Capsule())
+                        .layoutPriority(1)
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
-                        L18Label(copy: CheinCopy(zh: "选择玩法", en: "Choose a game mode"), style: .body, weight: .semibold)
+                        L18Label(copy: CheinCopy(zh: "选择玩法", en: "Choose a game mode"), style: .subhead, weight: .semibold)
                         L18Label(
                             copy: errors["finish"] == nil
                                 ? CheinCopy(zh: "问答、推理、互动、挑战四类", en: "Quiz, deduction, interaction, challenge: four kinds")
                                 : zh(errors["finish"]!),
-                            style: .footnote,
-                            color: errors["finish"] == nil ? CheinColor.textTertiary : CheinColor.destructive
+                            style: .caption,
+                            color: errors["finish"] == nil ? Self.cardDetail : CheinColor.destructive
                         )
+                        .lineLimit(typeSize > .large || errors["finish"] != nil ? nil : 1)
                     }
-                    Spacer(minLength: CheinSpace.side)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     HStack(spacing: 2) {
                         L18Label(copy: CheinCopy(zh: "选择", en: "Select"), style: .footnote, weight: .semibold)
                         Image(systemName: "chevron.right")
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textTertiary)
                     }
-                    .padding(.horizontal, CheinSpace.cardGap)
-                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.horizontal, CheinRadius.s)
+                    .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
                     .background(CheinColor.secondaryFill, in: Capsule())
+                    .layoutPriority(1)
                 }
             }
-            .frame(minHeight: CheinSpace.rowHeight)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L18PressStyle())
     }
@@ -502,7 +526,7 @@ struct TemplateEditorScreen: View {
                 }
                 if let message = errors["rules"] { L18ErrorLine(copy: zh(message)) }
             }
-            .l18Card(bad: errors["rules"] != nil)
+            .l18Card(bad: errors["rules"] != nil, radius: CheinRadius.card)
             if draft.rules.count > 1 {
                 L18Label(copy: CheinCopy(zh: "长按步骤可拖动排序，拖到底部删除", en: "Long-press a step to reorder · drag to the bottom to delete"), style: .footnote, color: CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
@@ -654,6 +678,7 @@ struct TemplateEditorScreen: View {
                         .rotationEffect(.degrees(adv ? 90 : 0))
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(L18PressStyle())
             .padding(.horizontal, CheinSpace.side)
@@ -709,6 +734,7 @@ struct TemplateEditorScreen: View {
                                         .background(CheinColor.secondaryFill, in: Capsule())
                                     }
                                     .frame(minHeight: CheinSpace.rowHeight)
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(L18PressStyle())
                                 .foregroundStyle(CheinColor.textSecondary)
@@ -815,14 +841,16 @@ struct TemplateEditorScreen: View {
 
     /// Prototype bar: 保存草稿 and 查看预览 hug their labels, 发布玩法 takes the rest. Busy buttons keep their label and add a spinner.
     private var bar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: CheinRadius.xs + 2) {
+        let stacked = typeSize > .large
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: CheinRadius.xs)) : AnyLayout(HStackLayout(spacing: CheinRadius.xs + 2))
+        return VStack(alignment: .leading, spacing: 6) {
+            layout {
                 L18TplBarButton(title: CheinCopy(zh: "保存草稿", en: "Save draft"), primary: false, busy: saving, enabled: !busy, action: saveDraft)
-                    .fixedSize(horizontal: true, vertical: false)
+                    .fixedSize(horizontal: !stacked, vertical: false)
                 L18TplBarButton(title: CheinCopy(zh: "查看预览", en: "View preview"), primary: false, busy: false, enabled: !busy) {
                     openPreview(game: draft.game, start: "arrival")
                 }
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize(horizontal: !stacked, vertical: false)
                 L18TplBarButton(title: live == "rejected" ? CheinCopy(zh: "重新提交", en: "Resubmit") : CheinCopy(zh: "发布玩法", en: "Publish game"), primary: true, busy: busy, enabled: true, action: publish)
             }
             if busy {
@@ -831,12 +859,9 @@ struct TemplateEditorScreen: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.s)
-        .padding(.bottom, CheinSpace.side)
-        .background(
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea()
-        )
+        .padding(.vertical, CheinRadius.s)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .top) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 1) }
         .animation(CheinMotion.glass, value: busy)
     }
 
@@ -1194,11 +1219,21 @@ struct TemplateEditorScreen: View {
         .l18Sheet()
     }
 
+    private func pickerSheet<Content: View>(_ header: L18SheetHeader, @ViewBuilder content: () -> Content) -> some View {
+        let rows = content().padding(.bottom, CheinSpace.titleToContent)
+        return VStack(spacing: CheinRadius.xs) {
+            header.fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .vertical) {
+                rows.fixedSize(horizontal: false, vertical: true)
+                ScrollView { rows }
+            }
+        }
+    }
+
     private var toolSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: CheinCopy(zh: "互动工具", en: "Interactive tools"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })
-                L18Flow(spacing: CheinSpace.cardGap) {
+        pickerSheet(L18SheetHeader(title: CheinCopy(zh: "互动工具", en: "Interactive tools"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                L18Flow(spacing: CheinRadius.xs) {
                     ForEach(EditorGames.tools) { tool in
                         let on = draft.tools.contains(tool.key)
                         Button { toggleTool(tool) } label: {
@@ -1221,7 +1256,6 @@ struct TemplateEditorScreen: View {
                     .padding(.horizontal, CheinSpace.side)
             }
         }
-        .l18Sheet()
     }
 
     private var catSheet: some View {
@@ -1276,9 +1310,8 @@ struct TemplateEditorScreen: View {
 
     private var addSheet: some View {
         let left = EditorGames.modules.filter { !draft.modules.contains($0.key) }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: CheinCopy(zh: "添加模块", en: "Add module"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })
+        return pickerSheet(L18SheetHeader(title: CheinCopy(zh: "添加模块", en: "Add module"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 if left.isEmpty {
                     L18Label(copy: CheinCopy(zh: "全部模块已添加", en: "All modules added"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                         .frame(maxWidth: .infinity)
@@ -1300,13 +1333,13 @@ struct TemplateEditorScreen: View {
                             }
                             .padding(.horizontal, CheinSpace.side)
                             .frame(minHeight: CheinSpace.rowHeight)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(L18PressStyle())
                     }
                 }
             }
         }
-        .l18Sheet()
     }
 
     private var coverSheet: some View {
@@ -1337,9 +1370,8 @@ struct TemplateEditorScreen: View {
 
     private func choiceSheet(_ kind: String) -> some View {
         let spec = EditorGames.choice(kind, draft: draft)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                L18SheetHeader(title: spec.title, onClose: { overlay = nil })
+        return pickerSheet(L18SheetHeader(title: spec.title, onClose: { overlay = nil })) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 ForEach(spec.options) { option in
                     Button {
                         picks += 1
@@ -1351,19 +1383,23 @@ struct TemplateEditorScreen: View {
                                 if let sub = option.sub { L18Label(copy: sub, style: .footnote, color: CheinColor.textTertiary) }
                             }
                             Spacer(minLength: CheinSpace.side)
-                            Image(systemName: "checkmark")
-                                .font(.chein(.body, weight: .bold))
-                                .opacity(spec.value == option.key ? 1 : 0)
+                            if spec.value == option.key {
+                                Image(systemName: "checkmark")
+                                    .font(.chein(.body, weight: .bold))
+                                    .accessibilityLabel(Text(""))
+                                    .accessibilityHidden(true)
+                            }
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
+                    .accessibilityAddTraits(spec.value == option.key ? .isSelected : [])
                     .buttonStyle(L18PressStyle())
                     .foregroundStyle(CheinColor.textPrimary)
                 }
             }
         }
-        .l18Sheet(full: false)
     }
 
     private func toolAction(_ key: String) -> some View {
@@ -1457,9 +1493,9 @@ struct TemplateEditorScreen: View {
     private func sectionHead(_ title: CheinCopy, required: Bool = false, remove: String? = nil) -> some View {
         HStack {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                L18Label(copy: title, style: .title3, weight: .bold)
+                L18Label(copy: title, style: .body, weight: .semibold)
                 if required {
-                    Text("*").font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.destructive).accessibilityHidden(true)
+                    Text("*").font(.chein(.body, weight: .semibold)).foregroundStyle(CheinColor.destructive).accessibilityHidden(true)
                 }
             }
             Spacer(minLength: CheinSpace.side)
@@ -1467,15 +1503,18 @@ struct TemplateEditorScreen: View {
                 Button { confirmRemove(remove) } label: {
                     L18Label(copy: CheinCopy(zh: "移除", en: "Remove"), style: .footnote, weight: .semibold)
                         .padding(.horizontal, CheinSpace.cardGap)
-                        .frame(minHeight: CheinHit.minimum)
+                        .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
                         .background(CheinColor.secondaryFill, in: Capsule())
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: remove == "finish" ? "移除玩法模块" : "移除\(EditorGames.module(remove)?.title.zh ?? "")", en: remove == "finish" ? "Remove the game module" : "Remove \(EditorGames.module(remove)?.title.en ?? "")").text(lang)))
             }
         }
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side + 4)
         .padding(.top, CheinSpace.sectionTop)
+        .padding(.bottom, remove == nil ? CheinRadius.s + 2 : CheinRadius.xs)
     }
 
     private func choiceRow(_ title: CheinCopy, value: CheinCopy, go: @escaping () -> Void) -> some View {
@@ -1945,6 +1984,7 @@ struct TemplateEditorScreen: View {
 
     /// Prototype `P.nav.pop()` (ACTS.back with nothing unsaved, ACTS.discard). Leaving never toasts.
     private func leave() {
+        pendingDraft = nil
         opened = CheinLink.to("back")
         l18Leave(popAction, dismiss)
     }
@@ -1968,7 +2008,7 @@ struct TemplateEditorScreen: View {
             ask = L18Ask(title: CheinCopy(zh: "先给玩法起个名字", en: "Name the game first"), message: CheinCopy(zh: "保存草稿至少需要玩法标题。", en: "Saving a draft requires at least a game title."), confirm: L18Copy.fillIn, cancel: nil, danger: false, action: .goError)
             return
         }
-        saving = true
+        pendingDraft = draft
         saveToken += 1
     }
 
@@ -1991,15 +2031,17 @@ struct TemplateEditorScreen: View {
     }
 
     private func finishSave() async {
+        let token = saveToken
         guard saving else { return }
         try? await Task.sleep(nanoseconds: 900_000_000)
-        guard !Task.isCancelled, saving else { return }
+        guard !Task.isCancelled, token == saveToken, saving else { return }
+        defer { pendingDraft = nil }
+        guard !busy, pendingDraft == draft else { return }
         let now = Date()
         let hour = Calendar.current.component(.hour, from: now)
         let minute = Calendar.current.component(.minute, from: now)
         savedHour = hour
         savedMinute = minute
-        saving = false
         dirty = false
         live = "draft"
         report(CheinCopy(zh: "模板草稿已保存", en: "Template draft saved"))
@@ -2082,6 +2124,7 @@ struct TemplateEditorScreen: View {
     private func sheetKind(_ item: EditorOverlay) -> L18SheetKind {
         switch item {
         case .more, .cover, .tool: .menu
+        case .tools, .add, .choice: .fittedHeader
         default: .sheet
         }
     }
@@ -2106,7 +2149,7 @@ struct TemplateEditorScreen: View {
         errors = [:]
         adv = false
         flow = false
-        saving = false
+        pendingDraft = nil
         savedHour = nil
         savedMinute = nil
         reloading = false
@@ -2159,11 +2202,11 @@ private struct EditorBox: View {
 
     var body: some View {
         TextField(placeholder.text(lang), text: $text, axis: .vertical)
-            .font(.chein(.body))
+            .font(.chein(minLines == 1 ? .subhead : .body))
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(minLines...)
-            .frame(minHeight: minLines > 1 ? CheinSpace.fieldHeight : CheinHit.minimum, alignment: .topLeading)
-            .padding(CheinSpace.cardGap)
+            .frame(minHeight: minLines > 1 ? CheinSpace.fieldHeight : CheinSpace.titleToContent - 2, alignment: .topLeading)
+            .padding(minLines == 1 ? CheinRadius.s : CheinSpace.cardGap)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
             .accessibilityLabel(Text(label.text(lang)))
     }
@@ -3476,6 +3519,7 @@ fileprivate extension View {
 /// Bottom-bar button: white pill for the primary, grey for the rest; busy keeps the label and adds the spinner.
 private struct L18TplBarButton: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     var title: CheinCopy
     var primary: Bool
     var busy: Bool
@@ -3491,7 +3535,7 @@ private struct L18TplBarButton: View {
         } label: {
             HStack(spacing: 6) {
                 Text(title.text(lang))
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.subhead, weight: .semibold))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if busy {
@@ -3501,8 +3545,8 @@ private struct L18TplBarButton: View {
                 }
             }
             .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .padding(.horizontal, CheinSpace.side)
-            .frame(maxWidth: primary ? .infinity : nil, minHeight: CheinSpace.cta)
+            .padding(.horizontal, primary ? CheinRadius.xs : CheinSpace.side)
+            .frame(maxWidth: primary || typeSize > .large ? .infinity : nil, minHeight: CheinSpace.cta)
             .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             .contentShape(Capsule())
         }

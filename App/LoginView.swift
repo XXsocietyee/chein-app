@@ -1,3 +1,4 @@
+import CheinApp
 import SwiftUI
 
 struct LoginView: View {
@@ -470,5 +471,165 @@ private struct LoginLargeHeader: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// Only the host owns account state. Even a sessionless launch supplies a real, disabled form.
+@MainActor
+struct NativeLoginHost: View {
+    let session: AppSession?
+    @Environment(\.locale) private var locale
+    @State private var document: SettingsLegalType?
+
+    var body: some View {
+        Group {
+            if let session {
+                NativeSessionLogin(session: session, legal: openLegal)
+            } else {
+                CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
+                               sent: false, authenticated: false, error: appLocalized("auth.notConfigured", locale: locale),
+                               cooldown: 0, phoneEnabled: false, send: {}, submit: {}, apple: nil, legal: openLegal)
+            }
+        }
+        .cySheet(item: $document) { type in
+            NavigationStack {
+                SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: session?.operationalMarket),
+                    reader: session?.legalReader ?? SettingsBundledLegalReader(
+                        privacyPolicyApproved: RegionalLaunchConfiguration.composition.reviewed?.legalCatalogApproved == true))
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("action.close") { document = nil }
+                        }
+                    }
+            }
+            .cySheet(detents: [.large])
+        }
+    }
+
+    private func openLegal(_ privacy: Bool) {
+        document = privacy ? .privacyPolicy : .userAgreement
+    }
+}
+
+@MainActor
+private struct NativeSessionLogin: View {
+    @ObservedObject var session: AppSession
+    let legal: (Bool) -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var otherChannels = false
+    @State private var consentGranted = UsageConsentEnvironment.policy.granted
+    @State private var asksConsent = false
+    @State private var pending: PhoneAction?
+    private enum PhoneAction { case send, submit }
+
+    var body: some View {
+        if !session.restorationFinished {
+            CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
+                           sent: false, authenticated: false, error: nil, cooldown: 0, phoneEnabled: false,
+                           send: {}, submit: {}, apple: AnyView(ProgressView()), legal: legal)
+        } else if session.supportsPhoneSignIn && !session.supportsDomesticPhoneInput && session.authChannels.isConfigured {
+            // The international form owns its own model and country picker. Don't claim a second presentation.
+            CheinLoginForm(phone: .constant(""), code: .constant(""), sending: false, signingIn: false,
+                           sent: false, authenticated: session.account != nil, error: nil, cooldown: 0, phoneEnabled: false,
+                           send: {}, submit: {}, apple: AnyView(otherSignIn), legal: legal)
+                .cySheet(isPresented: $otherChannels) { LoginView(intent: .player).environmentObject(session) }
+        } else {
+            LoginAuthChannelHost(coordinator: session.authChannels) { model in
+                form(model)
+            }
+        }
+    }
+
+    private var otherSignIn: some View {
+        Button { otherChannels = true } label: { Text("auth.channels.phoneTitle").frame(maxWidth: .infinity) }
+            .buttonStyle(.cy(.primary))
+            .disabled(session.isWorking || session.account != nil)
+    }
+
+    private func form(_ model: AuthChannelModel) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { tick in
+            CheinLoginForm(
+                phone: Binding(get: { model.phone }, set: { value in
+                    guard value != model.phone else { return }
+                    model.phone = value
+                    model.phoneChanged()
+                }),
+                code: Binding(get: { model.code }, set: { model.code = $0 }),
+                sending: model.state.work == .sendingSMS,
+                signingIn: model.state.work == .phoneLogin,
+                sent: model.state.smsSent,
+                authenticated: session.account != nil,
+                error: issue(model),
+                cooldown: AuthChannelCoordinator.smsCooldownRemaining(until: model.state.nextSMSAllowedAt, now: tick.date),
+                phoneEnabled: session.supportsDomesticPhoneInput && model.canStart,
+                send: { perform(.send, model) },
+                submit: { perform(.submit, model) },
+                apple: apple(model),
+                legal: legal
+            )
+        }
+        .modifier(LoginConsentPrompt(isPresented: $asksConsent, granted: $consentGranted, market: session.operationalMarket) {
+            guard let action = pending else { return }
+            pending = nil
+            perform(action, model)
+        })
+        .onChange(of: asksConsent) { _, presented in
+            if !presented && !consentGranted {
+                pending = nil
+                model.clear()
+            }
+        }
+        .onChange(of: session.authChannelSnapshot) { _, snapshot in
+            if snapshot.accountID != nil, model.state.signedIn {
+                UserMarketMemory.recordSignIn(phoneCountry: model.signInCountry)
+            }
+            pending = nil
+            asksConsent = false
+            model.clear()
+        }
+        .onDisappear { pending = nil; model.clear() }
+    }
+
+    private func perform(_ action: PhoneAction, _ model: AuthChannelModel) {
+        guard session.restorationFinished, session.supportsDomesticPhoneInput, model.canStart else { return }
+        guard UsageConsentEnvironment.policy.granted else {
+            pending = action
+            asksConsent = true
+            return
+        }
+        model.country = .china
+        switch action {
+        case .send: model.sendCode()
+        case .submit: model.signIn()
+        }
+    }
+
+    private func apple(_ model: AuthChannelModel) -> AnyView? {
+        guard model.coordinator.appleConfigurationVerified, model.coordinator.isConfigured else { return nil }
+        return AnyView(VStack {
+            AuthChannelAppleButton(model: model, needsConsent: !UsageConsentEnvironment.policy.granted) {
+                pending = nil
+                asksConsent = true
+            }
+            .id(colorScheme)
+            .frame(height: CYDS.Size.button)
+            .clipShape(Capsule())
+            .accessibilityIdentifier("auth.channels.appleSignIn")
+            if model.state.work == .appleAuthorization || model.state.work == .appleExchange {
+                ProgressView("auth.channels.appleWorking")
+            }
+        })
+    }
+
+    private func issue(_ model: AuthChannelModel) -> String? {
+        guard model.coordinator.isConfigured,
+              session.supportsDomesticPhoneInput || model.coordinator.appleConfigurationVerified else {
+            return appLocalized("auth.notConfigured", locale: locale)
+        }
+        let state = model.state
+        var messages = [state.issue?.localizationKey].compactMap { $0 }
+        if state.requiresAppUpdate && state.issue != .upgradeRequired { messages.append(AuthChannelIssue.upgradeRequired.localizationKey) }
+        return messages.isEmpty ? nil : messages.map { appLocalized(String.LocalizationValue(stringLiteral: $0), locale: locale) }.joined(separator: "\n")
     }
 }

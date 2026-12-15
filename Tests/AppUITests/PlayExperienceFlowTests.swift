@@ -42,9 +42,19 @@ final class PlayExperienceFlowTests: XCTestCase {
         let app = launch("disabled"); XCTAssertTrue(app.staticTexts["playx.disabled"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["playx.node.701"].exists); XCTAssertEqual(app.alerts.count, 0)
     }
+    private func openPack(in app: XCUIApplication) {
+        // A reveal drag can open the interactive pack before the intended tap.
+        let pack = app.buttons["playFree.pack.open"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: pack)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else {
+            return XCTFail("Pack did not become hittable. " + app.debugDescription)
+        }
+        pack.tap()
+        XCTAssertTrue(app.buttons["playFree.store.701"].waitForExistence(timeout: 5), app.debugDescription)
+    }
     func testMode2ShowsSeparateVerificationStep() {
-        let app = launch("mode2"), pack = app.buttons["playFree.pack.open"]
-        reveal(pack, app: app); XCTAssertTrue(pack.waitForExistence(timeout: 5)); pack.tap()
+        let app = launch("mode2")
+        openPack(in: app)
         XCTAssertFalse(app.buttons["playx.node.701"].exists)
         XCTAssertFalse(app.buttons["playx.run.resume"].exists); XCTAssertFalse(app.buttons["playx.run.end"].exists)
         XCTAssertFalse(app.buttons["playx.results.load"].exists)
@@ -55,12 +65,18 @@ final class PlayExperienceFlowTests: XCTestCase {
         attachFixtureScreenshot(self, app: app, name: "Free exploration store proof is separate from orientation")
     }
     func testChineseFreePackKeepsStoreChoiceAfterBackAndRefresh() {
-        let app = launch("mode2", language: "zh-Hans"), pack = app.buttons["playFree.pack.open"]
-        reveal(pack, app: app); pack.tap()
+        let app = launch("mode2", language: "zh-Hans")
+        openPack(in: app)
         let store = app.buttons["playFree.store.701"]; reveal(store, app: app); store.tap()
         XCTAssertTrue(app.navigationBars["到店体验"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        let refresh = app.buttons["playFree.refresh"]; reveal(refresh, app: app); refresh.tap()
+        // The content reveal helper deliberately excludes navigation bars.
+        let refresh = app.navigationBars.buttons["playFree.refresh"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true AND enabled == true"), object: refresh)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else {
+            return XCTFail("Refresh button did not become available. " + app.debugDescription)
+        }
+        refresh.tap()
         XCTAssertTrue(store.waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["playx.run.resume"].exists)
         attachFixtureScreenshot(self, app: app, name: "Chinese free exploration after refresh")
     }
@@ -68,7 +84,7 @@ final class PlayExperienceFlowTests: XCTestCase {
         let app = XCUIApplication(); runningApp = app
         app.launchArguments = ["--uitesting-reset-language", "--uitesting-module", "play", "--uitesting-play-scenario", "freeExploration", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        let pack = app.buttons["playFree.pack.open"]; reveal(pack, app: app); pack.tap()
+        openPack(in: app)
         let store = app.buttons["playFree.store.701"]; reveal(store, app: app); store.tap()
         XCTAssertTrue(app.navigationBars["Store visit"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["play.answer.submit"].exists)

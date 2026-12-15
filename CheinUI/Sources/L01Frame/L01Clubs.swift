@@ -40,7 +40,9 @@ struct ClubsPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "俱乐部", en: "Clubs")) {
                     L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
+                        .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                        .background(.ultraThinMaterial, in: Circle())
                 }
                 if state == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后加入俱乐部、参加近期团", en: "Sign in to join clubs and upcoming groups"))
@@ -53,7 +55,7 @@ struct ClubsPage: View {
                         ],
                         index: $session.clubsTab
                     )
-                    .padding(.top, CheinRadius.xs)
+                    .padding(.top, CheinSpace.side)
                     createRow
                     pane
                         .id(tab)
@@ -61,6 +63,7 @@ struct ClubsPage: View {
                 }
             }
         }
+        .padding(.top, -15)
         .background(alignment: .top) { ambient }
     }
 
@@ -79,8 +82,8 @@ struct ClubsPage: View {
             L01InlineButton(title: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
-        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, 10)
     }
 
     @ViewBuilder
@@ -194,6 +197,7 @@ private struct L01ClubsTabPress: ButtonStyle {
 /// press scale .98, tap zooms into club-detail, long-press lifts it with the glass menu.
 private struct L01ClubsCard: View {
     let club: L01Fixtures.Club
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
@@ -204,7 +208,12 @@ private struct L01ClubsCard: View {
             } label: {
                 ZStack(alignment: .bottomLeading) {
                     cover
-                    VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        if typeSize.isAccessibilitySize {
+                            cityChip
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.top, CheinRadius.s)
+                        }
                         L01Text(club.name)
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -217,7 +226,7 @@ private struct L01ClubsCard: View {
                                 .multilineTextAlignment(.leading)
                         }
                         .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                         L01Text(club.free ? CheinCopy(zh: "免费加入", en: "Free to join") : CheinCopy(zh: "需申请", en: "Apply to join"))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -230,11 +239,13 @@ private struct L01ClubsCard: View {
                     .padding(.bottom, CheinRadius.s)
                 }
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3 + CheinSpace.side + 2, alignment: .bottomLeading)
-                .overlay(alignment: .topTrailing) { cityChip }
+                .overlay(alignment: .topTrailing) {
+                    if !typeSize.isAccessibilitySize { cityChip }
+                }
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .contentShape(CheinRadius.continuous(CheinRadius.card))
             }
-            .buttonStyle(L01PressStyle(scale: 0.98))
+            .buttonStyle(L01CardTap())
             .padding(.horizontal, CheinSpace.side)
         }
         .accessibilityElement(children: .combine)
@@ -245,6 +256,7 @@ private struct L01ClubsCard: View {
     private var cover: some View {
         ZStack {
             CheinPicture(club.picture)
+            L01APictureBlur(picture: club.picture)
             LinearGradient(
                 stops: [
                     .init(color: Color.clear, location: 0.45),
@@ -259,16 +271,15 @@ private struct L01ClubsCard: View {
 
     private var cityChip: some View {
         HStack(spacing: CheinRadius.xs / 2) {
-            Image(systemName: "mappin")
-                .font(.chein(.caption))
-                .accessibilityHidden(true)
+            L01APin(style: .caption)
             L01Text(club.city)
         }
         .font(.chein(.caption, weight: .semibold))
         .foregroundStyle(CheinColor.textPrimary)
-        .padding(.horizontal, CheinRadius.s)
-        .padding(.vertical, CheinRadius.xs / 2)
-        .background(.ultraThinMaterial, in: Capsule())
-        .padding(CheinRadius.s)
+        // `.chip`: 3 × 9 padding on rgba(255,255,255,.12) — a faint wash, not a frosted material.
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3)
+        .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
+        .padding(typeSize.isAccessibilitySize ? 0 : CheinRadius.s)
     }
 }

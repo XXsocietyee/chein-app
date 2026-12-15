@@ -104,11 +104,15 @@ struct MonthlyPage: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // `.§hero`: 900 italic 88px. The largest Dynamic Type large title (60pt) grown to the prototype's size.
             Text("\(counts[0])")
                 .font(L04Font(.largeTitle, weight: .black, italic: true))
+                .dynamicTypeSize(.accessibility5)
                 .monospacedDigit()
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Counter(counts[0])
+                .scaleEffect(1.45, anchor: .topLeading)
+                .padding(.bottom, CheinSpace.sectionTop)
                 .padding(.top, CheinRadius.xs)
             Text(L04Copy.routesDone.text(lang))
                 .font(.chein(.footnote))
@@ -116,6 +120,7 @@ struct MonthlyPage: View {
                 .l04Wrap()
                 .padding(.top, CheinRadius.xs / 2)
                 .padding(.bottom, CheinSpace.side)
+            // `.§stats`: 26pt 800 italic readings, 60pt apart, 18pt above the chips.
             HStack(alignment: .top, spacing: CheinSpace.side + CheinSpace.side + CheinSpace.titleToContent + CheinRadius.xs / 2) {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
@@ -139,7 +144,7 @@ struct MonthlyPage: View {
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinRadius.xs) {
+            HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
                 ForEach(kinds.indices, id: \.self) { index in
                     L04Chip(title: kinds[index].text(lang), isOn: kind == index) {
                         kind = index
@@ -360,6 +365,8 @@ struct GoalsPage: View {
     @State private var askCancel = false
     @State private var creating = false
     @Namespace private var metricThumb
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var goalSize: CGFloat = 64
 
     init(state: String) {
         self.state = state
@@ -373,8 +380,9 @@ struct GoalsPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                L04Header(title: L04Copy.goals)
+            // The goals list runs on a 12pt rhythm (section head, cards, 读取更多), not 30pt section gaps.
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                L04Header(title: L04Copy.goals, titleSpacing: mode == "creating" ? 0 : CheinSpace.side)
                 if mode == "error" {
                     L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
@@ -389,8 +397,9 @@ struct GoalsPage: View {
                     .padding(.horizontal, CheinSpace.side)
                 }
                 if mode == "detail", let goal = goals.first { detail(goal) }
-                if mode == "creating" { form }
+                if mode == "creating" { form.padding(.top, CheinRadius.xs) }
                 header
+                    .padding(.top, CheinRadius.s)
                 if mode == "loading" {
                     Text(L04Copy.loading.text(lang))
                         .font(.chein(.subhead))
@@ -501,13 +510,18 @@ struct GoalsPage: View {
             }
             .padding(CheinRadius.xs / 2)
             .background(CheinColor.surface, in: Capsule())
-            HStack(spacing: CheinSpace.sectionTop - CheinRadius.xs / 4) {
+            let stepper = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
+                : AnyLayout(HStackLayout(spacing: 28))
+            stepper {
                 step(L04Copy.decrease, -1)
                 Text("\(target)")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(.system(size: goalSize, weight: .black).italic())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Counter(target)
-                    .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side)
+                    .frame(minWidth: 80)
                 step(L04Copy.increase, 1)
             }
             .frame(maxWidth: .infinity)
@@ -536,6 +550,7 @@ struct GoalsPage: View {
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             createControl
+                .padding(.top, CheinRadius.xs)
             CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { mode = "normal" }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -557,7 +572,9 @@ struct GoalsPage: View {
                             .matchedGeometryEffect(id: "thumb", in: metricThumb)
                     }
                 }
+                .contentShape(Rectangle())
         }
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func span(_ start: String, _ end: String) -> CheinCopy {
@@ -631,7 +648,7 @@ struct GoalsPage: View {
 
     private func goalCard(_ goal: L04Goal) -> some View {
         L04Hit(haptic: .selection) { mode = "detail" } label: {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
                 HStack {
                     Text(goalTitle(goal).text(lang))
                         .font(.chein(.body, weight: .bold))
@@ -646,12 +663,13 @@ struct GoalsPage: View {
                         .padding(.vertical, CheinRadius.xs / 2)
                         .background(goal.tone.color.opacity(0.16), in: Capsule())
                 }
-                L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)))
+                L04Bar(fraction: CGFloat(goal.progress) / CGFloat(max(goal.target, 1)), height: CheinRadius.xs - CheinRadius.xs / 4)
                 Text(goalMeta(goal).text(lang))
-                    .font(.chein(.caption))
+                    .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap()
             }
+            // `.§card`: 16pt padding, 16pt radius, 12pt below.
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.horizontal, CheinSpace.side)
@@ -660,7 +678,14 @@ struct GoalsPage: View {
     }
 
     private var fab: some View {
-        L04Hit(haptic: .light) { mode = "creating" } label: {
+        L04Hit(haptic: .light) {
+            routesMetric = true
+            target = 5
+            period = 1
+            startDate = L04Data.goalPeriods[1].1
+            endDate = L04Data.goalPeriods[1].2
+            mode = "creating"
+        } label: {
             Image(systemName: "plus")
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
@@ -743,24 +768,23 @@ struct AnniversaryPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            // `.§an` cards are 14pt apart, the date row 14pt above them.
+            VStack(alignment: .leading, spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 L04Header(title: L04Copy.anniversary)
+                // `900 italic 64px/1` date beside a `.§pill`, 20pt in.
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     Text(heading)
-                        .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                        .font(L04Font(.largeTitle, weight: .black, italic: true))
+                        .dynamicTypeSize(.accessibility5)
+                        .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(1)
                     Spacer(minLength: CheinSpace.side)
                     L04Hit(haptic: .selection) { picking = true } label: {
-                        Text(L04Copy.pickDay.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .l04Wrap(.center)
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinHit.minimum)
-                            .background(CheinColor.secondaryFill, in: Capsule())
+                        L04AnnPill(title: L04Copy.pickDay.text(lang))
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 if mode == "error" {
                     L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
@@ -842,34 +866,36 @@ struct AnniversaryPage: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
+                // `.§ancv`: 900 italic 30px, 14/18 in.
                 Text(yearsLabel(years).text(lang))
-                    .font(L04Font(.title1, weight: .heavy, italic: true))
+                    .font(L04Font(.title1, weight: .black, italic: true))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
-                    .padding(CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 4)
+                    .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
             }
             .frame(maxWidth: .infinity, alignment: .bottomLeading)
             .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
-            Text(title.text(lang))
-                .font(.chein(.title3, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .l04Wrap()
-                .padding(.horizontal, CheinSpace.side)
-            Text(finishedLine(years, time).text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap()
-                .padding(.horizontal, CheinSpace.side)
-            L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
-                Text(L04Copy.viewRoute.text(lang))
-                    .font(.chein(.footnote, weight: .semibold))
+            // Body `padding:14px 16px 16px`: 17pt bold title, 4pt, the 80%-white line, 10pt, a `.§pill`.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinHit.minimum)
-                    .background(CheinColor.secondaryFill, in: Capsule())
+                    .l04Wrap()
+                Text(finishedLine(years, time).text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                    .l04Wrap()
+                    .padding(.top, CheinRadius.xs / 2)
+                L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
+                    L04AnnPill(title: L04Copy.viewRoute.text(lang))
+                }
+                .padding(.top, CheinRadius.xs / 4)
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+            // The card stack's 12pt gap plus 2pt makes the 14pt top; the 44pt hit frame supplies 6 of the 16pt bottom.
+            .padding(.top, CheinRadius.xs / 4)
+            .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 4)
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -1634,6 +1660,7 @@ private struct L04SwipeBack: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(x: max(0, drag))
+            .preference(key: CheinInnerNavigation.self, value: true)
             .animation(dragging ? nil : (finishing ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel), value: drag)
             .background {
                 GeometryReader { geo in
@@ -1669,5 +1696,22 @@ private struct L04SwipeBack: ViewModifier {
                         }
                     }
             )
+    }
+}
+
+/// `.§pill`: 32pt tall, 14pt in, 600 13px on 12% white — drawn inside a 44pt hit area.
+fileprivate struct L04AnnPill: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .lineLimit(1)
+            .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
+            .frame(minHeight: CheinSpace.sectionTop + CheinRadius.xs / 4)
+            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Capsule())
     }
 }

@@ -5,7 +5,7 @@ import Observation
 /// list work, but does not revoke the profile's target or manufacture a new action owner.
 @MainActor @Observable public final class ProfileFollowListFlow {
     private let reader: (any ProfileFollowListReading)?
-    public private(set) var kind: ProfileFollowListKind = .following
+    public private(set) var kind: ProfileFollowListKind
     public private(set) var rows: [ProfileFollowListMember] = []
     public private(set) var nextCursor: Int?
     public private(set) var loadedPageCount = 0
@@ -25,7 +25,10 @@ import Observation
     private var retired = false
     private var generation = UUID()
     private var task: Task<Void, Never>?
-    public init(reader: (any ProfileFollowListReading)?) { self.reader = reader }
+    public init(reader: (any ProfileFollowListReading)?, initialKind: ProfileFollowListKind = .following) {
+        self.reader = reader
+        self.kind = initialKind
+    }
     public var isCurrent: Bool { !retired && reader?.isCurrent == true }
     public var isConfigured: Bool { isCurrent && reader?.isConfigured == true }
     public var hasMore: Bool { nextCursor != nil }

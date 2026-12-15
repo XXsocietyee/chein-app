@@ -126,10 +126,9 @@ import XCTest
         reveal(duration, in: app)
         XCTAssertEqual(duration.label, "0 min")
         attachFixtureScreenshot(self, app: app, name: "Owned template card with known zero duration")
-        XCTAssertFalse(app.buttons["templateOwnShelf.market.plan.901"].exists)
-        XCTAssertFalse(app.buttons["templateOwnShelf.market.held.901"].exists)
-        let library = app.buttons["templateAuthor.shelf.library.901"]
-        reveal(library, in: app)
-        XCTAssertTrue(library.isEnabled)
+        let delete = app.buttons["templateAuthor.shelf.delete.901"]
+        reveal(delete, in: app)
+        XCTAssertTrue(delete.isEnabled)
+        XCTAssertFalse(app.buttons["templateOwnShelf.market.901"].exists)
     }
 }

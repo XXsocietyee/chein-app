@@ -1,5 +1,6 @@
 import CheinDesign
 import SwiftUI
+import CheinRoute
 #if canImport(WebKit)
 import WebKit
 #endif
@@ -14,8 +15,7 @@ enum L19GameFile {
         case "orienteering", "play-session": relative = "proto/games/world/index.html"
         default: return nil
         }
-        // An app that ships the games as a folder reference (`games/` or `proto/games/`) is used first;
-        // the source-tree lookup covers previews and the simulator.
+        // Simulator builds must exercise the same installed files as real devices.
         let inGames = String(relative.dropFirst("proto/".count))
         for candidate in [relative, inGames] {
             if let url = Bundle.main.resourceURL?.appendingPathComponent(candidate),
@@ -23,7 +23,7 @@ enum L19GameFile {
                 return url
             }
         }
-        return L19Media.locate(relative)
+        return nil
     }
 
     /// zz-games.js titles (i18n.js English): 城市大富翁 City Monopoly, 城市迷雾 City Mist, 城市定向 City Orienteering.
@@ -46,6 +46,7 @@ enum L19GameFile {
 
 struct L19GameShell: View {
     @EnvironmentObject private var model: L19Session
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
 
     /// zz-games.js registers every state of these pages as the same full-screen game frame plus a back button.
@@ -53,12 +54,33 @@ struct L19GameShell: View {
         frame
     }
 
+    /// v36 world boots at its first theme. Only a local picker/editor selection may override it.
+    private var launch: String? {
+        guard sessionPage != nil, model.pageID == "play-session",
+              model.routeParams["theme"] == model.theme.id, let id = Int(model.theme.id),
+              let data = try? JSONEncoder().encode(model.look),
+              let json = String(data: data, encoding: .utf8) else { return nil }
+        return """
+        (() => {
+          if (typeof GAMES === 'undefined' || typeof startGame !== 'function' || typeof OVR === 'undefined') return;
+          const index = GAMES.findIndex(game => String(game.id) === '\(id)');
+          if (index < 0) return;
+          const look = \(json);
+          PICK = index;
+          OVR = {style: look.family, pal: look.palette};
+          startGame(GAMES[index]);
+        })();
+        """
+    }
+
     private var frame: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID) {
-                L19WebBox(url: url) { haptic in model.pulse(haptic) }
+                L19WebBox(url: url, launch: launch) { haptic in model.pulse(haptic) }
+                    // Both maps draw their first counter under the native back button.
+                    .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
             } else {
                 missing
@@ -67,7 +89,18 @@ struct L19GameShell: View {
             missing
             #endif
             edgeStrip
-            gameBack
+            HStack(spacing: CheinRadius.xs) {
+                gameBack
+                if sessionPage != nil {
+                    Text(CheinCopy(zh: "本地试玩", en: "Local game").text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.s)
+                        .padding(.vertical, CheinRadius.xs)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .allowsHitTesting(false)
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .cheinGround(.settings)
@@ -197,6 +230,7 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
 #if os(iOS)
 private struct L19WebBox: UIViewRepresentable {
     let url: URL
+    let launch: String?
     var onHaptic: (CheinHaptic) -> Void = { _ in }
 
     func makeCoordinator() -> L19GameHapticRelay {
@@ -204,7 +238,7 @@ private struct L19WebBox: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator))
+        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch))
         web.isOpaque = false
         web.backgroundColor = .black
         web.scrollView.backgroundColor = .black
@@ -230,6 +264,7 @@ private struct L19WebBox: UIViewRepresentable {
 #elseif os(macOS)
 private struct L19WebBox: NSViewRepresentable {
     let url: URL
+    let launch: String?
     var onHaptic: (CheinHaptic) -> Void = { _ in }
 
     func makeCoordinator() -> L19GameHapticRelay {
@@ -237,7 +272,7 @@ private struct L19WebBox: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> WKWebView {
-        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator))
+        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch))
         web.setValue(false, forKey: "drawsBackground")
         web.allowsBackForwardNavigationGestures = false
         web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -256,7 +291,7 @@ private struct L19WebBox: NSViewRepresentable {
 #endif
 
 private extension L19WebBox {
-    static func configuration(relay: L19GameHapticRelay) -> WKWebViewConfiguration {
+    static func configuration(relay: L19GameHapticRelay, launch: String?) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         // the prototype's iframe allows autoplay + fullscreen
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -277,6 +312,11 @@ private extension L19WebBox {
         )
         configuration.userContentController.addUserScript(embedded)
         configuration.userContentController.addUserScript(vibrate)
+        if let launch {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: launch, injectionTime: .atDocumentEnd, forMainFrameOnly: true
+            ))
+        }
         configuration.userContentController.add(relay, name: L19GameHaptic.channel)
         return configuration
     }

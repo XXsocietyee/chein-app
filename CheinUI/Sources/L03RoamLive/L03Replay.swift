@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 /// 回放 — the walk replays on the recap (proto/pages/gameplay/zz-replay.js).
 /// The walked route draws itself with a moving head while the map plane tilts and zooms; stops pop in
@@ -115,8 +116,8 @@ fileprivate struct L03ReplayDrawing: View {
                     .stroke(CheinColor.textPrimary.opacity(0.18), style: StrokeStyle(lineWidth: compact ? 2 : 3, lineCap: .round, dash: [2, 6]))
                 L03ReplayPath()
                     .trim(from: from, to: max(from, upto))
-                    .stroke(CheinColor.success, style: StrokeStyle(lineWidth: compact ? 3 : 5, lineCap: .round, lineJoin: .round))
-                    .shadow(color: CheinColor.success.opacity(0.8), radius: 6)
+                    .stroke(CheinColor.replayRoute, style: StrokeStyle(lineWidth: compact ? 3 : 5, lineCap: .round, lineJoin: .round))
+                    .shadow(color: CheinColor.replayRoute.opacity(0.8), radius: 6)
                 if clipped {
                     ForEach([from, 1 - from], id: \.self) { f in
                         Circle()
@@ -132,7 +133,7 @@ fileprivate struct L03ReplayDrawing: View {
                         .fontDesign(.serif)
                         .foregroundStyle(CheinColor.primaryFill)
                         .frame(width: compact ? 16 : 22, height: compact ? 16 : 22)
-                        .background(CheinColor.sealInk, in: CheinRadius.continuous(5))
+                        .background(CheinColor.collectionInk, in: CheinRadius.continuous(5))
                         .overlay(CheinRadius.continuous(5).strokeBorder(CheinColor.primaryFill, lineWidth: 2))
                         .rotationEffect(.degrees(-6))
                         .scaleEffect(on || reduceMotion ? 1 : 1.8)
@@ -143,9 +144,9 @@ fileprivate struct L03ReplayDrawing: View {
                 }
                 if showHead {
                     ZStack {
-                        Circle().fill(CheinColor.success.opacity(0.3)).frame(width: 22, height: 22)
+                        Circle().fill(CheinColor.replayRoute.opacity(0.3)).frame(width: 22, height: 22)
                         Circle().fill(CheinColor.primaryFill).frame(width: 12, height: 12)
-                            .overlay(Circle().stroke(CheinColor.success, lineWidth: 3))
+                            .overlay(Circle().stroke(CheinColor.replayRoute, lineWidth: 3))
                     }
                     .position(L03ReplayGeo.map(L03ReplayGeo.point(at: upto), in: rect))
                 }
@@ -157,7 +158,6 @@ fileprivate struct L03ReplayDrawing: View {
 
 struct L03ReplayBlock: View {
     let record: L03ReplayRecord
-    var lit: Set<String>
     var onShare: () -> Void
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
@@ -207,11 +207,12 @@ struct L03ReplayBlock: View {
         ZStack(alignment: .bottom) {
             GeometryReader { geo in
                 ZStack {
-                    L03Map(lit: lit, showLabels: false)
-                    LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                    CheinPicture("gameplay/map-9914601-dark.jpg")
+                    RadialGradient(colors: [.clear, CheinColor.ground.opacity(0.7)],
+                                   center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0, endRadius: geo.size.width * 0.7)
                     L03ReplayDrawing(from: clip, upto: upto, clipped: hideEnds, showHead: k < 1 && !landed, popped: popped)
-                        .padding(.horizontal, geo.size.width * 0.12)
-                        .padding(.vertical, geo.size.height * 0.1)
+                        .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                        .frame(width: geo.size.width * 1.24 * 0.76, height: geo.size.height * 1.2 * 0.8)
                 }
                 .frame(width: geo.size.width * 1.24, height: geo.size.height * 1.2)
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
@@ -288,20 +289,32 @@ struct L03ReplayBlock: View {
     }
 
     private var privacyRow: some View {
-        Toggle(isOn: Binding(get: { hideEnds }, set: { on in
+        let privacy = Binding(get: { hideEnds }, set: { on in
+            guard on != hideEnds else { return }
             hideEnds = on
             privTaps += 1
             chrome.say(on ? L03ReplayText.privacyOn : L03ReplayText.privacyOff, lang)
-        })) {
+        })
+        return HStack(spacing: CheinRadius.s) {
             Text(L03ReplayText.privacy.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button { privacy.wrappedValue.toggle() } label: {
+                Toggle("", isOn: .constant(hideEnds))
+                    .labelsHidden()
+                    .tint(CheinColor.success)
+                    .allowsHitTesting(false)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(L03PressStyle())
+            .accessibilityRepresentation {
+                Toggle(L03ReplayText.privacyA11y.text(lang), isOn: privacy)
+            }
         }
-        .tint(CheinColor.success)
-        .accessibilityLabel(L03ReplayText.privacyA11y.text(lang))
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinHit.minimum)
     }
 
     private var shareCard: some View {
@@ -332,14 +345,15 @@ struct L03ReplayBlock: View {
             .padding(.top, CheinSpace.side + 2)
             .padding(.bottom, L03Measure.tight)
             ZStack {
-                CheinColor.primaryText.opacity(0.06)
+                CheinPicture("gameplay/map-9914601-light.jpg")
                 L03ReplayDrawing(from: clip, upto: 1 - clip, clipped: hideEnds, showHead: false, popped: Set(0..<5), compact: true)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, L03Measure.tight)
+                    .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                    .scaleEffect(0.88)
             }
-            .frame(height: CheinSpace.rowHeight * 2 + CheinSpace.side)
+            .frame(height: 150)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
-            .padding(.horizontal, CheinRadius.s)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 4)
             HStack(spacing: 0) {
                 cardStat(String(format: "%.1f", record.km), L03ReplayText.km.text(lang))
                 cardStat("\(record.mins)", L03ReplayText.mins.text(lang))
@@ -357,7 +371,10 @@ struct L03ReplayBlock: View {
             .padding(.horizontal, CheinSpace.side + 2)
             .padding(.bottom, CheinSpace.side)
         }
-        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.l))
+        .background {
+            CheinRadius.continuous(CheinRadius.l)
+                .fill(CheinColor.replayPaper)
+        }
         .shadow(color: CheinColor.ground.opacity(0.45), radius: CheinSpace.titleToContent, y: CheinSpace.titleToContent - 4)
         .scaleEffect(cardPop ? 1.01 : 1)
         .padding(.horizontal, CheinSpace.side)

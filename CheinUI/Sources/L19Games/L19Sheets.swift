@@ -584,6 +584,7 @@ struct L19SwipeBack: ViewModifier {
                 }
             )
             .simultaneousGesture(gesture)
+            .preference(key: CheinInnerNavigation.self, value: true)
     }
 
     private var gesture: some Gesture {

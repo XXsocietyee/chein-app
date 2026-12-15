@@ -1,16 +1,15 @@
 import CheinDesign
 import SwiftUI
 
-// Points history, withdrawal history, and the customer-service withdrawal
-// page. zz-opt.js replaces the bank form: balances stay fixtures, and the
-// only confirm is the support sheet. There is no in-app payout form.
+// Points and withdrawals use fixture balances. Support handles withdrawals offline.
 
 struct L14PointsHistory: View {
     @ObservedObject var session: L14Session
 
     var body: some View {
         let state = session.route.state
-        L14Page(session: session) {
+        L14Page(session: session, showsLargeTitle: false) {
+            L14LargeTitle(text: session.largeTitle(), compact: true)
             switch state {
             case "signed-out":
                 L14StateBox(
@@ -57,7 +56,8 @@ struct L14PointsHistory: View {
         return VStack(alignment: .leading, spacing: 0) {
             L14Choice(
                 titles: [L14Copy.all, L14Copy.earned, L14Copy.used].map { session.t($0) },
-                selected: session.pointFilter
+                selected: session.pointFilter,
+                compact: true, shortLabels: true
             ) { session.pointFilter = $0 }
             .padding(.horizontal, CheinSpace.side)
             if groups.isEmpty {
@@ -174,7 +174,7 @@ struct L14WithdrawHistory: View {
                             Divider().padding(.leading, CheinSpace.side)
                         }
                         L14FundsRow(
-                            title: session.t(L14Copy.toBank),
+                            title: session.t(L14Copy.withdraw),
                             subtitle: item.time,
                             value: L14Money.full(item.amount),
                             valueColor: CheinColor.textPrimary,
@@ -263,7 +263,7 @@ struct L14WithdrawApply: View {
             if state == "normal" || state == "cs" {
                 L14Footer {
                     CheinButton(session.t(L14Copy.contactToWithdraw)) {
-                        session.present(.withdrawCS)
+                        session.showContact = true
                     }
                 }
             }
@@ -273,7 +273,7 @@ struct L14WithdrawApply: View {
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard !Task.isCancelled else { return }
             guard session.route.pageID == "withdraw-apply", session.route.state == "cs", session.sheet == nil else { return }
-            session.present(.withdrawCS)
+            session.showContact = true
         }
     }
 
@@ -623,11 +623,11 @@ private enum L14FundsCopy {
     static let syncPoints = CheinCopy(zh: "登录后同步你的积分收支", en: "Log in to sync your points activity")
     static let signInWithdrawals = CheinCopy(zh: "登录后查看提现记录", en: "Log in to view withdrawal records")
     static let syncWithdrawals = CheinCopy(zh: "登录后同步你的收益与提现", en: "Log in to sync your earnings and withdrawals")
-    static let stepOpenDetail = CheinCopy(zh: "在「城瘾客服」里说明要提现", en: #"Say you want to withdraw in "Chein Support""#)
+    static let stepOpenDetail = CheinCopy(zh: "添加客服微信，说明要提现", en: "Add support on WeChat and request a withdrawal")
     static let stepOfflineDetail = CheinCopy(zh: "处理进度可在「提现记录」查看", en: #"Track progress in "Withdrawal history""#)
     static let noteBy = CheinCopy(zh: "提现由", en: "Withdrawals are handled by")
-    static let noteWho = CheinCopy(zh: "平台客服", en: "Platform support")
-    static let noteRest = CheinCopy(zh: "线下处理，不在 App 内提交，也不需要填写银行卡。", en: "Handled offline, not submitted in the app, and no bank card needed.")
+    static let noteWho = CheinCopy(zh: "平台客服", en: "platform support")
+    static let noteRest = CheinCopy(zh: "线下处理，不在 App 内提交。", en: "offline. You can’t submit a request in the app.")
     static let inviteFriend = CheinCopy(zh: "邀请好友「阿柚」注册", en: #"Invite friend "A-You" to sign up"#)
     static let redeemStamp = CheinCopy(zh: "兑换城市印章「外白渡桥」", en: #"Redeem city stamp "Waibaidu Bridge""#)
     static let redeemFilm = CheinCopy(zh: "兑换「胶片冲洗 9 折」", en: #"Redeem "10% off film developing""#)

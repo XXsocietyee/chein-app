@@ -11,19 +11,20 @@ struct L17ScrollKey: PreferenceKey {
 
 struct L17Ground: View {
     var body: some View {
-        ZStack {
-            CheinColor.ground
-            VStack {
+        // The glow is wider than the phone (558 pt). It is drawn as an overlay of the
+        // ground so it never widens the host ZStack; a sized child here pushed every
+        // L17 page ~156 pt past the right edge (wave 6 native shots).
+        CheinColor.ground
+            .overlay(alignment: .top) {
                 Circle()
                     .fill(CheinColor.secondaryFill)
                     .frame(width: L17Metric.poster, height: L17Metric.poster)
                     .blur(radius: CheinSpace.sectionTop)
                     .offset(y: -L17Metric.cover)
-                Spacer()
             }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
+            .clipped()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
     }
 }
 
@@ -462,17 +463,25 @@ struct L17Host<Content: View>: View {
     @State private var snapTick = 0
     @State private var dismissing = false
 
+    private var hasOverlay: Bool {
+        !session.stage.stack.isEmpty || session.presented != nil || !layers.isEmpty || session.dialog != nil
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 L17Ground()
                 content()
                     .offset(x: swipe)
+                    .accessibilityHidden(!layers.isEmpty || session.dialog != nil)
                     .overlay(alignment: .leading) {
-                        Color.clear
-                            .frame(width: CheinSpace.titleToContent)
-                            .contentShape(Rectangle())
-                            .gesture(edgeSwipe(width: geo.size.width))
+                        // A horizontal drag starting in the sheet gutter must not activate a ticket row.
+                        if !hasOverlay || !session.stage.stack.isEmpty {
+                            Color.clear
+                                .frame(width: hasOverlay ? CheinRadius.s : CheinSpace.titleToContent)
+                                .contentShape(Rectangle())
+                                .gesture(edgeSwipe(width: geo.size.width))
+                        }
                     }
                 scrim
                 pile
@@ -490,6 +499,7 @@ struct L17Host<Content: View>: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: session.noticeTick)
         .animation(reduceMotion ? nil : CheinMotion.pop, value: session.dialog?.confirmID)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: hasOverlay) }
         .environment(\.l17Session, $session)
         .onChange(of: session.presented?.id) { _, _ in syncLayers() }
         .cheinHaptic(.light, trigger: dismissTick)
@@ -504,8 +514,8 @@ struct L17Host<Content: View>: View {
     @ViewBuilder
     private var scrim: some View {
         if !layers.isEmpty {
-            CheinColor.secondaryFill
-                .opacity(scrimOpacity)
+            CheinColor.ground
+                .opacity(0.5 * scrimOpacity)
                 .ignoresSafeArea()
                 .onTapGesture { beginDismiss(restore: true) }
                 .animation(dragging || reduceMotion ? nil : CheinMotion.sheet, value: scrimOpacity)
@@ -525,6 +535,7 @@ struct L17Host<Content: View>: View {
                     .animation(reduceMotion ? nil : CheinMotion.sheet, value: layers.map(\.id))
                     .animation(reduceMotion ? nil : (menu ? CheinMotion.pop : CheinMotion.sheet), value: menuOn)
                     .allowsHitTesting(top)
+                    .accessibilityHidden(!top)
                     .zIndex(Double(index))
                     .simultaneousGesture(sheetDrag)
             }
@@ -532,17 +543,27 @@ struct L17Host<Content: View>: View {
     }
 
     private func sheetSurface(_ item: L17Presented, interactive: Bool) -> some View {
-        VStack(spacing: 0) {
+        let compact = switch item {
+        case .audit, .receiver, .customers, .qr: true
+        default: false
+        }
+        return VStack(spacing: 0) {
             Capsule()
                 .fill(CheinColor.textTertiary)
                 .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
                 .padding(.top, L17Metric.tight)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text(L17Copy("调整高度", "Adjust height").text(lang)))
-            ScrollView {
-                L17OwnedSheets(item: item, session: $session)
+            let body = L17OwnedSheets(item: item, session: $session)
+            if compact {
+                ViewThatFits(in: .vertical) {
+                    body.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { body }
+                }
+            } else {
+                ScrollView { body }
+                    .frame(maxHeight: max(containerHeight - CheinSpace.sectionTop, CheinSpace.rowHeight))
             }
-            .frame(maxHeight: max(containerHeight - CheinSpace.sectionTop, CheinSpace.rowHeight))
         }
         .background {
             Rectangle()
@@ -552,7 +573,9 @@ struct L17Host<Content: View>: View {
         }
         .background(CheinColor.surface.opacity(glassOn ? 1 : 0))
         .clipShape(CheinRadius.continuous(CheinRadius.sheet))
-        .padding(.horizontal, item.isFull ? 0 : L17Metric.tight)
+        .padding(.horizontal, compact ? CheinRadius.xs : (item.isFull ? 0 : L17Metric.tight))
+        .padding(.bottom, compact ? CheinRadius.xs : 0)
+        .ignoresSafeArea(.container, edges: .bottom)
         .background {
             GeometryReader { proxy in
                 Color.clear.preference(key: L17SheetHeightKey.self, value: proxy.size.height)
@@ -588,10 +611,11 @@ struct L17Host<Content: View>: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs)
             .onChanged { value in
-                guard layers.isEmpty, session.dialog == nil else { return }
+                guard !hasOverlay else { return }
                 swipe = max(0, value.translation.width)
             }
             .onEnded { _ in
+                guard !hasOverlay else { swipe = 0; return }
                 let go = swipe > width / 2
                 if go { dismissTick += 1 } else { snapTick += 1 }
                 let motion = reduceMotion ? nil : (go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel)
@@ -599,7 +623,7 @@ struct L17Host<Content: View>: View {
                     swipe = go ? width : 0
                 } completion: {
                     if go {
-                        dismiss()
+                        if !hasOverlay { dismiss() }
                         swipe = 0
                     }
                 }
@@ -637,6 +661,7 @@ struct L17Host<Content: View>: View {
 
     private func beginDismiss(restore: Bool) {
         guard !dismissing, !layers.isEmpty else { return }
+        let presentedAtStart = session.presented?.id
         dismissing = true
         dismissTick += 1
         let menu = layers.last.map(isMenu) ?? false
@@ -654,6 +679,11 @@ struct L17Host<Content: View>: View {
             glassOn = !layers.isEmpty
             menuOn = layers.last.map(isMenu) ?? false
             dismissing = false
+            // A menu action may request another sheet while the menu is animating out.
+            if session.presented != nil, session.presented?.id != presentedAtStart {
+                syncLayers()
+                return
+            }
             let next = restore ? layers.last : nil
             if session.presented?.id != next?.id {
                 session.presented = next
@@ -926,6 +956,7 @@ struct L17SheetHeader: View {
     let title: CheinCopy
     var isComplete: Bool?
     var missing: CheinCopy?
+    var actionLabel: CheinCopy?
     var onConfirm: (() -> Void)?
     let onClose: () -> Void
 
@@ -936,7 +967,7 @@ struct L17SheetHeader: View {
             L17Text(title, style: .body, weight: .bold, alignment: .center)
             Spacer()
             if let isComplete, let missing, let onConfirm {
-                CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), action: onConfirm)
+                CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), actionLabel: actionLabel?.text(lang), action: onConfirm)
             } else {
                 Spacer().frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }

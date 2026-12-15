@@ -1,0 +1,99 @@
+import CheinDesign
+import Foundation
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// The host owns authentication and supplies only the current account's approved avatar thumbnail.
+public struct L01CurrentAccount: Equatable, Sendable {
+    public let id: Int
+    public let nickname: String
+    public let avatarData: Data?
+
+    public init(id: Int, nickname: String, avatarData: Data? = nil) {
+        self.id = id
+        self.nickname = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.avatarData = avatarData
+    }
+}
+
+/// A host binding with a nil account is distinct from an unbound prototype.
+enum L01AccountSource: Equatable, Sendable {
+    case preview
+    case signedOut
+    case signedIn(L01CurrentAccount)
+
+    init(_ account: L01CurrentAccount?) {
+        if let account, account.id > 0 {
+            self = .signedIn(account)
+        } else {
+            self = .signedOut
+        }
+    }
+
+    var account: L01CurrentAccount? {
+        guard case .signedIn(let account) = self else { return nil }
+        return account
+    }
+
+    func profileState(_ state: String) -> String {
+        switch self {
+        case .preview: state
+        case .signedOut: "signed-out"
+        case .signedIn: "normal"
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var l01Account: L01AccountSource = .preview
+}
+
+public extension View {
+    func cheinCurrentAccount(_ account: L01CurrentAccount?) -> some View {
+        environment(\.l01Account, L01AccountSource(account))
+    }
+}
+
+extension L01CurrentAccount {
+    var displayName: CheinCopy {
+        nickname.isEmpty
+            ? CheinCopy(zh: "未设置昵称", en: "No nickname set")
+            : CheinCopy(zh: nickname, en: nickname)
+    }
+}
+
+struct L01CurrentAvatar: View {
+    @Environment(\.l01Account) private var source
+    let size: CGFloat
+
+    var body: some View {
+        if source == .preview {
+            L01Avatar(path: L01Pictures.meAvatar, size: size)
+        } else {
+            portrait
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var portrait: some View {
+        #if canImport(UIKit)
+        if let data = source.account?.avatarData, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFill()
+        } else {
+            placeholder
+        }
+        #else
+        placeholder
+        #endif
+    }
+
+    private var placeholder: some View {
+        Image(systemName: "person.crop.circle.fill")
+            .resizable().scaledToFit()
+            .foregroundStyle(CheinColor.textSecondary)
+    }
+}

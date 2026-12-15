@@ -33,12 +33,33 @@ final class SocialAccountFlowTests: XCTestCase {
         XCTAssertTrue(review.exists, app.debugDescription)
         XCTAssertTrue(review.isEnabled, app.debugDescription)
     }
-    private func enterReview() {
-        let editor = app.textViews["social.editor.text"]
-        XCTAssertTrue(editor.waitForExistence(timeout: 5)); editor.tap(); editor.typeText("Synthetic offline draft")
+    private func typeDraft(_ draft: String, in editor: XCUIElement) {
+        expectation(for: NSPredicate(format: "exists == true AND enabled == true AND hittable == true"), evaluatedWith: editor)
+        waitForExpectations(timeout: 5)
+        editor.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), app.debugDescription)
+        editor.typeText(draft)
         let done = app.buttons["social.editor.keyboardDone"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5)); done.tap()
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        if done.exists {
+            done.tap()
+        } else {
+            // iOS 27 can expose the input accessory as one toolbar without any child buttons.
+            let input = app.otherElements["inputView"]
+            XCTAssertTrue(input.waitForExistence(timeout: 5), app.debugDescription)
+            let top = input.frame.minY
+            let bars = app.toolbars.allElementsBoundByIndex.filter {
+                let frame = $0.frame
+                return frame.height > 0 && frame.height < 100 && abs(frame.maxY - top) < 1
+            }
+            guard bars.count == 1, let bar = bars.first else { XCTFail(app.debugDescription); return }
+            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: keyboard)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 5), .completed, app.debugDescription)
+    }
+    private func enterReview() {
+        typeDraft("Synthetic offline draft", in: app.textViews["social.editor.text"])
         let button = app.buttons["social.editor.review"]; reveal(button); button.tap()
     }
     private func syntheticReviewDiagnostic() -> String {
@@ -138,10 +159,7 @@ final class SocialAccountFlowTests: XCTestCase {
         let open = app.buttons["social.fixture.openEditor"]
         XCTAssertTrue(open.waitForExistence(timeout: 5)); open.tap()
         let editor = app.textViews["social.editor.text"]
-        XCTAssertTrue(editor.waitForExistence(timeout: 5)); editor.tap(); editor.typeText("Native draft")
-        let done = app.buttons["social.editor.keyboardDone"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5)); done.tap()
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        typeDraft("Native draft", in: editor)
         app.buttons["social.editor.close"].tap()
         keepDraft("Native draft", dialogTitle: "要放弃这份草稿吗？")
         XCTAssertEqual(editor.value as? String, "Native draft")

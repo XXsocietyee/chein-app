@@ -15,7 +15,7 @@ struct CheinHostApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CheinAppRoot(page: value("--page") ?? "home", state: value("--state") ?? "normal", lang: args.contains("--en") ? .en : .zh)
+            CheinAppRoot(previewPage: value("--page") ?? "home", state: value("--state") ?? "normal", lang: args.contains("--en") ? .en : .zh)
         }
     }
 }

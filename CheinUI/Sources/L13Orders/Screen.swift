@@ -7,6 +7,7 @@ public struct L13OrdersRoot: View {
     private let state: String
     private let params: [String: String]
     @StateObject private var session = L13Session()
+    @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinLang) private var lang
 
     /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon).
@@ -24,16 +25,29 @@ public struct L13OrdersRoot: View {
                         .id(hop)
                 }
         }
+        #if os(iOS)
+        .fullScreenCover(item: $session.projectDestination, content: projectsPage)
+        #else
+        .sheet(item: $session.projectDestination, content: projectsPage)
+        #endif
         .tint(CheinColor.textPrimary)
+        .preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty)
         .cheinGround(.content)
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
         .overlay { L13SheetStack() }
         .overlay { L13Overlay() }
-        .onAppear { session.lang = lang }
+        .onAppear {
+            session.lang = lang
+            session.rootBack = localBack
+        }
         .onChange(of: lang) { _, new in session.lang = new }
         // Last, so the sheet stack and overlay above are inside it too (they read L13Session and
         // crashed with "No ObservableObject of type L13Session" when it sat before them).
         .environmentObject(session)
+    }
+
+    private func projectsPage(_ destination: L13Hop) -> some View {
+        CheinRoutedPage(id: destination.id, state: destination.state, params: destination.params)
     }
 }
 
@@ -65,7 +79,15 @@ struct L13Page: View {
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state)
         case CheinLink.to("ticket-detail"):
-            L13TicketDetailView(state: state, ref: ref)
+            if let ref, let ticket = session.tickets.first(where: { $0.id == ref }) {
+                if let reason = session.codeBlockReason(for: ref) {
+                    L13StatusBlock(title: reason)
+                } else {
+                    L13TicketDetailView(state: state, ticket: ticket)
+                }
+            } else {
+                L13StatusBlock(title: L13Copy.focusMissing)
+            }
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
         case CheinLink.to("coupon-detail"):
@@ -79,6 +101,7 @@ struct L13Page: View {
 }
 
 struct L13Chrome: ViewModifier {
+    @Environment(\.cheinLocalBack) private var localBack
     var title: CheinCopy
     var showsHeading = true
     var clear = false
@@ -96,7 +119,13 @@ struct L13Chrome: ViewModifier {
             .navigationBarTitleDisplayMode(showsHeading ? .large : .inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    CheinBackButton { session.back() }
+                    CheinBackButton {
+                        if session.path.isEmpty, let localBack {
+                            localBack()
+                        } else {
+                            session.back()
+                        }
+                    }
                         .background {
                             Circle()
                                 .fill(.ultraThinMaterial)
@@ -113,6 +142,7 @@ struct L13Chrome: ViewModifier {
                             Image(systemName: info ? "info.circle" : "ellipsis")
                                 .font(.chein(.body, weight: .semibold))
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(L13PressButtonStyle())
                         .foregroundStyle(CheinColor.textPrimary)
@@ -121,6 +151,7 @@ struct L13Chrome: ViewModifier {
                 }
             }
             .toolbarBackground(clear ? .hidden : .automatic, for: .navigationBar)
+            .l13ClearTopEdge(clear)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .cheinGround(.content)
     }
@@ -805,6 +836,14 @@ struct L13WalletPass: View {
     private var ticket: L13Ticket { L13Fixtures.ticket(session.ticketID) }
 
     var body: some View {
+        if let reason = session.codeBlockReason(for: session.ticketID) {
+            L13StatusBlock(title: reason)
+        } else {
+            pass
+        }
+    }
+
+    private var pass: some View {
         VStack(spacing: CheinSpace.side) {
             ZStack {
                 passFace
@@ -892,6 +931,18 @@ extension ToolbarContent {
     func l13OwnGlass() -> some ToolbarContent {
         if #available(iOS 26.0, *) {
             self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
+extension View {
+    /// `nav.clear` pages: the picture runs to the top edge, so iOS 26's top scroll-edge blur must not band it.
+    @ViewBuilder
+    func l13ClearTopEdge(_ clear: Bool) -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectHidden(clear, for: .top)
         } else {
             self
         }

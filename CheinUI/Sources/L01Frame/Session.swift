@@ -1,6 +1,9 @@
 import CheinRoute
 import CheinDesign
 import SwiftUI
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
 /// Prototype timings that CheinMotion does not tokenise.
 enum L01Time {
@@ -71,6 +74,7 @@ enum L01Sheet: Identifiable, Equatable {
 }
 
 struct L01MenuItem: Identifiable {
+    var symbol: String? = nil
     let id = UUID()
     let title: CheinCopy
     var destructive = false
@@ -100,7 +104,16 @@ struct L01Undo: Identifiable {
 }
 
 final class L01Session: ObservableObject {
-    @Published var rootID = "home"
+    @Published var rootID = "home" {
+        didSet {
+            if oldValue != rootID {
+                feedOffset = 0
+                plusVisible = false
+            }
+        }
+    }
+    private var feedOffset: CGFloat = 0
+    @Published var posts = CheinPostSession()
     @Published var stack: [String] = [] {
         didSet { CheinRoute.exit = stack.isEmpty ? nil : { [weak self] in self?.back() } }
     }
@@ -134,6 +147,7 @@ final class L01Session: ObservableObject {
     @Published var postTab = 0
     @Published var meTab = 0
     @Published var roamTab = 0
+    @Published var firstPassport = false
     @Published var templateTab = 0
     @Published var templateChip = 0
     @Published var carousel = 0
@@ -175,7 +189,8 @@ final class L01Session: ObservableObject {
     @Published var seeBattery = true
     @Published var seeETA = true
     @Published var sharing = false
-    @Published var shareMinutes = 58
+    @Published var shareEnds: Date?
+    @Published var shareStops = 0
     @Published var nearbyWho = 0
     @Published var hideNight = true
     @Published var hideRoam = false
@@ -193,6 +208,7 @@ final class L01Session: ObservableObject {
     @Published var widgetEditKey = "city"
     @Published var lockRect = 0
     @Published var standbyNight = true
+    private var preview = false
     @Published var booted = false
     private var undoToken = UUID()
     private var carouselToken = 0
@@ -219,24 +235,12 @@ final class L01Session: ObservableObject {
         return false
     }
 
-    var loginDigits: String { loginPhone.filter(\.isNumber) }
-    var codeDigits: String { loginCode.filter(\.isNumber) }
-
-    var loginReady: Bool {
-        state(for: "login") != "submitting" && loginDigits.count >= 11 && codeDigits.count == 6
-    }
-
-    var loginMissing: CheinCopy {
-        if state(for: "login") == "submitting" { return CheinCopy(zh: "正在登录", en: "Signing in") }
-        if loginDigits.count < 11 { return CheinCopy(zh: "还差手机号", en: "Need a phone number") }
-        return CheinCopy(zh: "还差验证码", en: "Need the verification code")
-    }
-
     var district: L01Fixtures.District { L01Fixtures.districts[districtIndex] }
 
-    func boot(page: String, state: String) {
+    func boot(page: String, state: String, preview: Bool = false) {
         guard !booted else { return }
         booted = true
+        self.preview = preview
         states[page] = state
         if L01Frame.rootIDs.contains(page) {
             rootID = page
@@ -246,7 +250,22 @@ final class L01Session: ObservableObject {
             rootID = "home"
             stack = [page]
         }
+        if preview, page == "safety-share", state == "sharing" {
+            safetyDur = 1
+            sharing = true
+            shareEnds = Date().addingTimeInterval(58 * 60)
+        }
+        if preview, page == "privacy-nearby", state == "visible" { nearbyWho = 1 }
         applyPageState(page, state)
+    }
+
+    func stopSharing(_ message: CheinCopy) {
+        guard sharing else { return }
+        sharing = false
+        shareEnds = nil
+        states["safety-share"] = "normal"
+        shareStops += 1
+        toast(message)
     }
 
     func applyPageState(_ page: String, _ state: String) {
@@ -264,11 +283,7 @@ final class L01Session: ObservableObject {
                 widgetNotes = false
             default: break
             }
-        case "safety-share":
-            sharing = state == "sharing"
-        case "privacy-nearby":
-            nearbyWho = state == "visible" ? 1 : 0
-        case "onb-account":
+        case "onb-account" where preview:
             let key = state == "normal" ? "save" : String(state.dropFirst(5))
             sheet = .account(key)
         case "impact-memory":
@@ -294,7 +309,7 @@ final class L01Session: ObservableObject {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
-        if dest == "notifications" || dest == "im-list" {
+        if (preview && dest == "notifications") || dest == "im-list" {
             cardOrigin = false
             channelFromClub = false
             channelServer = "dm"
@@ -320,6 +335,16 @@ final class L01Session: ObservableObject {
         stack.append(dest)
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
+    }
+
+    func switchRoot(_ id: String, _ state: String?, _ message: CheinCopy?) {
+        guard L01Frame.rootIDs.contains(id) else { return }
+        closeSheets()
+        if id == "me", state == "signed-out" { posts = CheinPostSession() }
+        if id == "roam" { roamTab = 0 }
+        if let state { states[id] = state }
+        open(id)
+        if let message { toast(message) }
     }
 
     func back() {
@@ -383,6 +408,7 @@ final class L01Session: ObservableObject {
     }
 
     func tapAvatar() {
+        dockCollapsed = false
         if rootID != "me" || !stack.isEmpty {
             open("me")
             menuExpanded = true
@@ -410,7 +436,25 @@ final class L01Session: ObservableObject {
         guard stack.isEmpty else { return }
         let scrolled = y < -CheinSpace.hit
         contentScrolled = scrolled
-        if rootID == "post-feed" || rootID == "template" {
+        if rootID == "post-feed" {
+            // proto.js restores the dock when scrolling back, even far from the top.
+            let distance = -y
+            let delta = distance - feedOffset
+            // Accumulate small samples from the last turning point on high-refresh displays.
+            if plusVisible {
+                if delta < -CheinSpace.postScrollDelta || distance < CheinSpace.postLauncherSide {
+                    plusVisible = false
+                    feedOffset = distance
+                } else {
+                    feedOffset = max(feedOffset, distance)
+                }
+            } else if delta > CheinSpace.postScrollDelta && distance > CheinSpace.postLauncher {
+                plusVisible = true
+                feedOffset = distance
+            } else {
+                feedOffset = min(feedOffset, distance)
+            }
+        } else if rootID == "template" {
             plusVisible = scrolled
             dockCollapsed = false
         } else {
@@ -474,18 +518,21 @@ final class L01Session: ObservableObject {
         }
     }
 
-    func finishLogin() {
-        guard loginReady else { return }
-        toast(CheinCopy(zh: "已登录", en: "Signed in"))
-        open("me")
-    }
-
-    func sendCode() {
-        if loginDigits.count < 11 {
-            toast(CheinCopy(zh: "还差手机号", en: "Need a phone number"))
+    func finishLogin(authenticated: Bool) {
+        guard authenticated, currentID == "login" else { return }
+        setState("me", "normal")
+        if stack.count >= 2, stack.last == "login" {
+            let pending = stack[stack.count - 2]
+            back()
+            let title = L01Copy.title(pending)
+            if title.zh == pending {
+                toast(CheinCopy(zh: "已登录，继续刚才的操作", en: "Signed in, continuing your last action"))
+            } else {
+                toast(CheinCopy(zh: "已登录，继续「\(title.zh)」", en: "Signed in, continuing “\(title.en)”"))
+            }
             return
         }
-        toast(CheinCopy(zh: "验证码已发送", en: "Verification code sent"))
+        open("me")
     }
 
     func deleteChannel(_ id: String) {
@@ -638,40 +685,40 @@ final class L01Session: ObservableObject {
 
     func fabMenu() -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "写帖文", en: "Write a post")) { [weak self] in self?.open("post-compose") },
-            L01MenuItem(title: CheinCopy(zh: "发照片", en: "Post photos")) { [weak self] in self?.open("post-compose") },
-            L01MenuItem(title: CheinCopy(zh: "发起投票", en: "Start a poll")) { [weak self] in self?.open("post-compose") }
+            L01MenuItem(symbol: "pencil", title: CheinCopy(zh: "写帖文", en: "Write a post")) { [weak self] in self?.open("post-compose") },
+            L01MenuItem(symbol: "camera.fill", title: CheinCopy(zh: "发照片", en: "Post photos")) { [weak self] in self?.open("post-compose", params: ["photo": "1"]) },
+            L01MenuItem(symbol: "sparkle", title: CheinCopy(zh: "发起投票", en: "Start a poll")) { [weak self] in self?.open("post-compose", params: ["poll": "1"]) }
         ])
     }
 
     func postHoldMenu() -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
-            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
-            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
-            L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) },
-            L01MenuItem(title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.open("report") }
+            L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
+            L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
+            L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
+            L01MenuItem(symbol: "xmark", title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) },
+            L01MenuItem(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报", en: "Report"), destructive: true) { [weak self] in self?.open("report") }
         ])
     }
 
     /// zz-ix.js: 预览 replays the card's own push, params included.
     func cardHoldMenu(page: String, params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
-            L01MenuItem(title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
-            L01MenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
-            L01MenuItem(title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) },
-            L01MenuItem(title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
+            L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
+            L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
+            L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
+            L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) },
+            L01MenuItem(symbol: "xmark", title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
         ])
     }
 
     /// zz-ix.js: 出示核销码 replays the ticket's own push (`play-hub` with the topic id).
     func ticketHoldMenu(params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params, fromCard: true) },
-            L01MenuItem(title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
-            L01MenuItem(title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
-            L01MenuItem(title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in
+            L01MenuItem(symbol: "qrcode", title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params, fromCard: true) },
+            L01MenuItem(symbol: "gift", title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
+            L01MenuItem(symbol: "calendar", title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
+            L01MenuItem(symbol: "arrow.uturn.backward", title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in
                 self?.askConfirm(L01Ask(
                     title: CheinCopy(zh: "申请退款？", en: "Request a refund?"),
                     message: CheinCopy(zh: "退款会原路返回，通常 1–3 个工作日到账。", en: "The refund goes back the same way and usually arrives in 1–3 business days."),
@@ -867,15 +914,72 @@ struct L01FolderTabs: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var l01Lift: Binding<L01ChanLift?>? = nil
+}
+
+#if os(iOS)
+@available(iOS 18.0, *)
+struct L01CardPress: UIGestureRecognizerRepresentable {
+    var hold: TimeInterval
+    var pressing: (Bool) -> Void
+    var activate: () -> Void
+
+    final class Recognizer: UILongPressGestureRecognizer {
+        var pressing: (Bool) -> Void = { _ in }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesBegan(touches, with: event)
+            if state == .possible { pressing(true) }
+        }
+
+        override func reset() {
+            super.reset()
+            pressing(false)
+        }
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let gesture = Recognizer()
+        gesture.minimumPressDuration = hold
+        gesture.allowableMovement = CheinRadius.xs
+        gesture.pressing = pressing
+        return gesture
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+        if recognizer.state == .began {
+            pressing(false)
+            activate()
+        }
+    }
+}
+#endif
+
+// A plain button consumes the press before its enclosing card can lift.
+struct L01CardTap: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onTapGesture { configuration.trigger() }
+            .accessibilityRepresentation {
+                Button { configuration.trigger() } label: { configuration.label }
+                    .buttonStyle(.plain)
+            }
+    }
+}
+
 struct L01Hold<Content: View>: View {
     var hold: TimeInterval
     private var make: (() -> L01Menu)?
     private var action: (() -> Void)?
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var session: L01Session
-    @State private var down = false
-    @State private var cancelled = false
-    @State private var token = 0
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.l01Lift) private var lift
+    @GestureState private var legacyDown = false
+    @State private var nativeDown = false
+    private var down: Bool { legacyDown || nativeDown }
     @State private var lifts = 0
 
     init(hold: TimeInterval = L01Time.pressHold, make: @escaping () -> L01Menu, @ViewBuilder content: @escaping () -> Content) {
@@ -893,47 +997,57 @@ struct L01Hold<Content: View>: View {
     }
 
     var body: some View {
-        content()
-            .scaleEffect(down ? 0.98 : 1)
-            .animation(CheinMotion.press, value: down)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let moved = abs(value.translation.width) > 8 || abs(value.translation.height) > 8
-                        if moved {
-                            if !cancelled {
-                                cancelled = true
-                                down = false
-                                token += 1
-                            }
-                            return
-                        }
-                        if cancelled || down { return }
-                        down = true
-                        token += 1
-                        let mine = token
-                        let delay = hold
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-                            guard mine == token, down else { return }
-                            down = false
-                            token += 1
-                            lifts += 1
-                            session.suppressTap = true
-                            if let make {
-                                session.menu = make()
-                            } else {
-                                action?()
-                            }
-                        }
-                    }
-                    .onEnded { _ in
-                        down = false
-                        cancelled = false
-                        token += 1
-                    }
-            )
-            .cheinHaptic(.medium, trigger: lifts)
+        L01ChanAnchor { frame in
+            let card = content()
+                .scaleEffect(down && !reduce ? 0.97 : 1)
+                .animation(reduce ? nil : (down && make != nil ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.45) : CheinMotion.press), value: down)
+            let activate = {
+                session.suppressTap = true
+                present(at: frame())
+            }
+            Group {
+                #if os(iOS)
+                if #available(iOS 18.0, *), make != nil {
+                    card.gesture(L01CardPress(hold: hold, pressing: { nativeDown = $0 }, activate: activate))
+                } else {
+                    fallback(card, activate)
+                }
+                #else
+                fallback(card, activate)
+                #endif
+            }
+                .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) {
+                    present(at: frame())
+                }
+        }
+        .cheinHaptic(.medium, trigger: lifts)
+    }
+
+    private func fallback(_ card: some View, _ activate: @escaping () -> Void) -> some View {
+        card.simultaneousGesture(
+            LongPressGesture(minimumDuration: hold, maximumDistance: CheinRadius.xs)
+                .updating($legacyDown) { value, state, _ in state = value }
+                .onEnded { _ in activate() }
+        )
+    }
+
+    private func present(at frame: CGRect) {
+        lifts += 1
+        guard let make else {
+            action?()
+            return
+        }
+        let menu = make()
+        guard let lift, !frame.isEmpty else {
+            session.menu = menu
+            return
+        }
+        lift.wrappedValue = L01ChanLift(
+            frame: frame,
+            preview: AnyView(content().frame(width: frame.width).fixedSize(horizontal: false, vertical: true)),
+            title: menu.title,
+            items: menu.items.map { L01ChanLiftItem(title: $0.title, symbol: $0.symbol, destructive: $0.destructive, run: $0.action) }
+        )
     }
 }
 

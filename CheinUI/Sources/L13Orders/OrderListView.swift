@@ -7,6 +7,7 @@ struct L13OrderListView: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
     @State private var live: String
+    @State private var hasScrolled = false
     @State private var tab = 0
     @State private var payingID: String?
     @State private var retrying = false
@@ -38,28 +39,35 @@ struct L13OrderListView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.orders)
                 if live != "no-permission" {
                     chipRow
-                        .padding(.top, CheinSpace.side)
                 }
                 bodyContent
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, trailing: .orderListMenu))
+        .coordinateSpace(name: "l13scroll")
+        .padding(.top, -16)
+        .background { CheinAmbientGround() }
+        .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: .orderListMenu))
+        .onPreferenceChange(L13ScrollMinY.self) { y in
+            hasScrolled = y < -1
+        }
     }
 
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.side) {
+            HStack(spacing: 10) {
                 ForEach(filters.indices, id: \.self) { index in
-                    CheinChip(filters[index].0.text(lang), isOn: tab == index) {
+                    L13FilterChip(title: filters[index].0.text(lang), isOn: tab == index) {
                         select(index)
                     }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, 2)
         }
     }
 
@@ -226,66 +234,86 @@ struct L13OrderCard: View {
             Button { onAction(.open) } label: {
                 HStack(alignment: .top, spacing: CheinSpace.side - 2) {
                     cover
-                    VStack(alignment: .leading, spacing: CheinRadius.s) {
-                        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+                    // .inf: head (min 18) · name margin-top 6 · time/addr margin-top 5.
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(alignment: .center, spacing: 6) {
                             Text(order.mode.text(lang))
-                                .font(.chein(.caption, weight: .semibold))
+                                .font(.chein(.caption))
                                 .foregroundStyle(modeInk)
                                 .fixedSize(horizontal: false, vertical: true)
-                                .padding(.horizontal, CheinRadius.xs)
-                                .padding(.vertical, 2)
-                                .background(modeFill, in: CheinRadius.continuous(CheinRadius.xs))
-                            Spacer(minLength: CheinRadius.s)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 1)
+                                .background(modeFill, in: CheinRadius.continuous(5))
+                            Spacer(minLength: 6)
                             Text(order.status.text.text(lang))
-                                .font(.chein(.caption, weight: .semibold))
+                                .font(.chein(.caption))
                                 .foregroundStyle(L13ToneColor.ink(order.status.tone))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .frame(minHeight: 18)
                         Text(order.title.text(lang))
                             .font(.chein(.body, weight: .bold))
+                            .padding(.top, 1)
                             .foregroundStyle(CheinColor.textPrimary)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
-                        Label(order.when.text(lang), systemImage: "clock")
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 4) {
+                            Image(systemName: "clock")
+                                .font(.chein(.caption))
+                            Text(order.when.text(lang))
+                                .font(.chein(.caption))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(CheinColor.textSecondary)
                     }
                 }
             }
             .buttonStyle(L13CardPressStyle(pressed: $pressed))
             if let address = order.address {
                 Button { onAction(.map) } label: {
-                    Label(address.text(lang), systemImage: "mappin")
-                        .font(.chein(.caption))
+                    HStack(spacing: 4) {
+                        Image(systemName: "mappin")
+                            .font(.chein(.caption))
+                        Text(address.text(lang))
+                            .font(.chein(.caption))
+                    }
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        // Keep a 44 pt target without pushing the divider down.
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -14)
                 }
                 .buttonStyle(L13PressButtonStyle())
-                .padding(.leading, 118 + CheinSpace.side)
+                .padding(.top, 5)
+                .padding(.leading, 118 + CheinSpace.side - 2)
                 .accessibilityLabel(Text(L13Copy.openMap(address.text(lang)).text(lang)))
             }
             Rectangle()
                 .fill(CheinColor.textTertiary.opacity(0.35))
                 .frame(height: 0.5)
                 .padding(.top, CheinRadius.s)
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            // .bot: padding-top 10, min-height 40, gap 10.
+            HStack(alignment: .center, spacing: 10) {
                 Button { onAction(.open) } label: {
                     amount
-                        .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                        .frame(minHeight: 36, alignment: .leading)
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -4)
                 }
                 .buttonStyle(L13CardPressStyle(pressed: $pressed))
                 Spacer(minLength: CheinSpace.side)
                 actions
             }
-            .padding(.top, CheinRadius.s)
+            .padding(.top, 10)
         }
         // `.ticketing-b-ob`: 16 pt radius, 14/14/12 padding, near-black fill with an 8 % hairline.
         .padding(.horizontal, CheinSpace.side - 2)
         .padding(.top, CheinSpace.side - 2)
         .padding(.bottom, CheinRadius.s)
-        .background(CheinColor.ground, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.textPrimary.opacity(0.03), in: CheinRadius.continuous(CheinRadius.m))
         .overlay {
             CheinRadius.continuous(CheinRadius.m)
                 .stroke(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5)
@@ -325,12 +353,12 @@ struct L13OrderCard: View {
     private var actions: some View {
         switch order.status {
         case .pendingPayment:
-            HStack(spacing: CheinRadius.s) {
+            HStack(spacing: CheinRadius.xs) {
                 cardButton(L13Copy.cancel, access: L13Copy.cancelOrder, primary: false) { onAction(.cancel) }
                 cardButton(paying ? L13Copy.paying : L13Copy.pay, access: L13Copy.pay, primary: true, disabled: paying) { onAction(.pay) }
             }
         case .notStarted:
-            HStack(spacing: CheinRadius.s) {
+            HStack(spacing: CheinRadius.xs) {
                 if order.free {
                     cardButton(L13Copy.cancel, access: L13Copy.cancelSignup, primary: false) { onAction(.cancelFree) }
                 } else {
@@ -352,13 +380,17 @@ struct L13OrderCard: View {
     private func cardButton(_ title: CheinCopy, access: CheinCopy, primary: Bool, disabled: Bool = false, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
             Text(title.text(lang))
-                .font(.chein(.footnote, weight: .semibold))
+                // .acts button: 600 12px, min-height 36, padding 0 14, rgba(255,255,255,.14) / #F8F8F8.
+                .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
-                .background(primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, CheinSpace.side - 2)
+                .frame(minHeight: 36)
+                .background(primary ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.14), in: Capsule())
+                .padding(.vertical, 4)
+                .contentShape(Capsule())
+                .padding(.vertical, -4)
         }
         .buttonStyle(L13PressButtonStyle())
         .disabled(disabled)

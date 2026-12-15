@@ -130,8 +130,10 @@ struct L17TplBusyButton: View {
     let title: CheinCopy
     var kind: CheinButton.Kind = .primary
     var height: CGFloat = CheinSpace.cta
+    var preview = false
     let action: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var busy = false
     @State private var done = 0
     @Environment(\.cheinLang) private var lang
@@ -141,7 +143,8 @@ struct L17TplBusyButton: View {
             ZStack {
                 Text(title.text(lang))
                     .font(.chein(.body, weight: .semibold))
-                    .lineLimit(1)
+                    .lineLimit(preview && typeSize.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
                     .opacity(busy ? 0 : 1)
                 if busy {
@@ -150,7 +153,7 @@ struct L17TplBusyButton: View {
                 }
             }
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .padding(.horizontal, L17Metric.block)
+            .padding(.horizontal, preview ? L17Metric.tight : L17Metric.block)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
             .contentShape(Capsule())
@@ -194,6 +197,7 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
     let symbol: String
     var picture: String? = nil
     let title: CheinCopy
+    var gameplay = false
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
@@ -227,20 +231,29 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
     }
 
     private var backdrop: some View {
-        ZStack {
+        let height: CGFloat = gameplay ? 520 : L17Metric.poster
+        return ZStack {
             L17Mark(symbol: symbol, picture: picture)
                 .frame(maxWidth: .infinity)
-                .frame(height: L17Metric.poster)
-                .scaleEffect(1.24)
-                .blur(radius: CheinSpace.sectionTop + CheinRadius.xs / 2)
+                .frame(height: height)
+                .scaleEffect(x: 1.24, y: gameplay ? 1.30 : 1.24)
+                .blur(radius: gameplay ? 36 : CheinSpace.sectionTop + CheinRadius.xs / 2)
                 .saturation(1.35)
-            LinearGradient(
-                colors: [CheinColor.secondaryFill, CheinColor.secondaryFill.opacity(0.6), CheinColor.ground.opacity(0.58), CheinColor.ground],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            if gameplay {
+                LinearGradient(stops: [
+                    .init(color: Color(white: 136 / 255).opacity(0.2), location: 0.46),
+                    .init(color: Color.black.opacity(0.58), location: 0.62),
+                    .init(color: Color.black, location: 0.82)
+                ], startPoint: .top, endPoint: .bottom)
+            } else {
+                LinearGradient(
+                    colors: [CheinColor.secondaryFill, CheinColor.secondaryFill.opacity(0.6), CheinColor.ground.opacity(0.58), CheinColor.ground],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
         }
-        .frame(height: L17Metric.poster)
+        .frame(height: height)
         .clipped()
         .scaleEffect(reduceMotion ? 1 : 1 + recede * 0.06 + max(0, -offset) / L17Metric.poster)
         .offset(y: reduceMotion ? 0 : -max(0, offset) * 0.65)
@@ -266,8 +279,12 @@ struct L17TplHeroScroll<Trailing: View, Content: View>: View {
             .offset(y: collapsed || reduceMotion ? 0 : L17Metric.tight - 2)
             .accessibilityHidden(!collapsed)
             trailing()
+                .background {
+                    if gameplay { Circle().fill(CheinColor.ground.opacity(0.25)) }
+                }
         }
-        .padding(.horizontal, L17Metric.tight)
+        .padding(.leading, L17Metric.tight)
+        .padding(.trailing, gameplay ? L17Metric.inset : L17Metric.tight)
         .frame(minHeight: CheinHit.minimum)
         .background {
             Rectangle()
@@ -327,12 +344,15 @@ extension View {
     }
 }
 
-/// Shelf / theme tints. The prototype glows each theme in its own hue; the app keeps to the token palette.
+/// template.js THEMES and FEATURED_TOPICS. CSS HSL(35%, 34%) converted to SwiftUI HSB.
 enum L17TplTint {
-    static let palette: [Color] = [CheinColor.accent, CheinColor.warning, CheinColor.success, CheinColor.sealInk, CheinColor.destructive]
+    static let hues: [String: Double] = [
+        "st-anomaly-coordinate": 216, "st-flavor-tour": 31, "st-apocalypse-broadcast": 264,
+        "st-old-movie": 211, "st-time-pollution": 36, "st-treasure-hunter": 19, "st-heat-escape": 209
+    ]
 
     static func of(_ theme: L17Theme) -> Color {
-        let index = L17Data.themes.firstIndex(where: { $0.id == theme.id }) ?? 0
-        return palette[index % palette.count]
+        guard let hue = hues[theme.id] else { return .clear }
+        return Color(hue: hue / 360, saturation: 0.238 / 0.459, brightness: 0.459, opacity: 0.85)
     }
 }

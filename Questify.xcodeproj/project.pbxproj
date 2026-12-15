@@ -46190,9 +46190,20 @@
 			"name" = "Products";
 			"sourceTree" = "<group>";
 		};
+		"DC2D6E0CD94FC6305D010ABE" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "folder";
+			"path" = "proto/games";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"50F4137169CA62BF90AC415B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "DC2D6E0CD94FC6305D010ABE";
+		};
 		"19F479106CE8C3BA8C106518" = {
 			"isa" = "PBXGroup";
 			"children" = (
+				"DC2D6E0CD94FC6305D010ABE",
 				"FD5260BD153105E490855591",
 				"1538495D021CBA1D50D5F8AB",
 				"D43EBFFDE33E1D29BFB9C59F",
@@ -56520,6 +56531,7 @@
 			"isa" = "PBXResourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
+				"50F4137169CA62BF90AC415B",
 				"B9A73E7D7AC845889F7D3870",
 				"1D6AF50ED2553F36AB69AD34",
 				"320D453861883145A2D7476E",

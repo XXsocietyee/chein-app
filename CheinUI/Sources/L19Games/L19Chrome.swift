@@ -203,15 +203,17 @@ struct L19BlockSkeleton: View {
 }
 
 struct L19TopBar: View {
-    let title: String
+    var title: String?
     var trailing: String?
     var trailingAction: (() -> Void)?
     var back: () -> Void
 
     var body: some View {
         ZStack {
-            L19Text(text: title, style: .body, weight: .semibold, align: .center)
-                .padding(.horizontal, CheinSpace.rowHeight)
+            if let title {
+                L19Text(text: title, style: .body, weight: .semibold, align: .center)
+                    .padding(.horizontal, CheinSpace.rowHeight)
+            }
             HStack(spacing: CheinSpace.side) {
                 CheinBackButton(action: back)
                 Spacer(minLength: CheinSpace.side)

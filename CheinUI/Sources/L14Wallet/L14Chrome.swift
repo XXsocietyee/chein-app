@@ -17,6 +17,7 @@ struct L14Press: ButtonStyle {
 
 struct L14LargeTitle: View {
     let text: String
+    let compact: Bool
 
     var body: some View {
         Text(text)
@@ -26,8 +27,8 @@ struct L14LargeTitle: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.xs)
-            .padding(.bottom, CheinSpace.side)
+            .padding(.top, compact ? 0 : CheinRadius.xs)
+            .padding(.bottom, compact ? CheinRadius.xs : CheinSpace.side)
             .background(
                 GeometryReader { geo in
                     Color.clear.preference(
@@ -50,7 +51,7 @@ struct L14Page<Content: View, Footer: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if showsLargeTitle {
-                    L14LargeTitle(text: session.largeTitle())
+                    L14LargeTitle(text: session.largeTitle(), compact: session.route.hasCompactInvoiceLayout)
                 }
                 content()
             }
@@ -64,13 +65,14 @@ struct L14Page<Content: View, Footer: View>: View {
 }
 
 struct L14Footer<Content: View>: View {
+    var bottomPadding: CGFloat = CheinSpace.sectionTop
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinSpace.sectionTop)
+            .padding(.bottom, bottomPadding)
             .frame(maxWidth: .infinity)
             .background {
                 // `.ticketing-b-foot`: content fades out under the bar (clear → page ground by 35%).
@@ -119,6 +121,7 @@ struct L14SectionTitle: View {
 
 struct L14Group<Content: View>: View {
     var inset = true
+    var radius: CGFloat = CheinRadius.card
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -126,7 +129,7 @@ struct L14Group<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(radius))
         .padding(.horizontal, inset ? CheinSpace.side : 0)
     }
 }
@@ -156,8 +159,8 @@ struct L14Pill: View {
             .font(.chein(.caption, weight: .semibold))
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, CheinRadius.s)
-            .padding(.vertical, CheinRadius.xs)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 24)
             .background(wash, in: Capsule())
     }
 
@@ -191,6 +194,7 @@ struct L14StateBox: View {
     var framed = false
     /// Error retry keeps its label and shows the prototype busy spinner.
     var busy = false
+    var detailMaxWidth: CGFloat?
 
     var body: some View {
         let stack = VStack(spacing: framed ? CheinRadius.s - 2 : CheinSpace.side) {
@@ -216,6 +220,7 @@ struct L14StateBox: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: detailMaxWidth)
             }
             if let primaryTitle, let primaryAction {
                 if busy {
@@ -254,23 +259,24 @@ struct L14Banner: View {
     var actionTitle: String?
     var tone: L14Tone = .warn
     var busy = false
+    var compact = false
     var action: (() -> Void)?
 
     var body: some View {
         let ink = tone == .err ? CheinColor.destructive : CheinColor.warning
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        HStack(alignment: .center, spacing: compact ? 8 : CheinRadius.s) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.body))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(ink)
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: compact ? 4 : CheinRadius.xs) {
                 Text(title)
-                    .font(.chein(.subhead, weight: .semibold))
+                    .font(.chein(compact ? .footnote : .subhead, weight: compact ? .regular : .semibold))
                     .foregroundStyle(ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
                     Text(detail)
-                        .font(.chein(.footnote))
+                        .font(.chein(compact ? .caption : .footnote))
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -284,18 +290,20 @@ struct L14Banner: View {
                                 .tint(ink)
                         }
                         Text(actionTitle)
-                            .font(.chein(.subhead, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
+                            .font(.chein(compact ? .footnote : .subhead, weight: compact ? .regular : .semibold))
+                            .foregroundStyle(compact ? CheinColor.accent : CheinColor.textPrimary)
                             .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(L14Press())
                 .disabled(busy)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, compact ? 14 : CheinSpace.side)
+        .padding(.vertical, compact ? 8.5 : CheinSpace.side)
         .background(ink.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
         .padding(.horizontal, CheinSpace.side)
     }
@@ -417,6 +425,7 @@ struct L14Result: View {
 struct L14PrimaryButton: View {
     let title: String
     var busy = false
+    var compact = false
     var enabled = true
     var missing = ""
     var onMissing: () -> Void = {}
@@ -441,7 +450,7 @@ struct L14PrimaryButton: View {
             } label: {
                 ZStack {
                     Text(title)
-                        .font(.chein(.body, weight: .semibold))
+                        .font(.chein(compact ? .subhead : .body, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -564,20 +573,40 @@ struct L14DevButton: View {
 struct L14MiniButton: View {
     let title: String
     var danger = false
+    var compact = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.chein(.footnote, weight: .semibold))
+                .font(.chein(compact ? .caption : .footnote, weight: .semibold))
                 .foregroundStyle(danger ? CheinColor.destructive : CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: true, vertical: true)
+                .fixedSize(horizontal: !compact, vertical: true)
                 .padding(.horizontal, CheinRadius.s)
-                .frame(minHeight: CheinHit.minimum)
+                .frame(minHeight: compact ? 30 : CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: Capsule())
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(L14Press())
+    }
+}
+
+/// `.glass-btn` (proto.css): 44pt glass circle / capsule with a 0.5pt light edge; presses to 0.9.
+struct L14GlassPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+fileprivate struct L14GlassGround: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.16), lineWidth: 0.5))
     }
 }
 
@@ -585,6 +614,8 @@ struct L14IconButton: View {
     let system: String
     let label: String
     var tint = CheinColor.textPrimary
+    /// Nav-bar trailing actions sit in the prototype's glass circle; in-row icons stay bare.
+    var glass = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -593,12 +624,22 @@ struct L14IconButton: View {
             taps += 1
             action()
         } label: {
-            Image(systemName: system)
-                .font(.chein(.body, weight: .semibold))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(tint)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .contentShape(Rectangle())
+            if glass {
+                Image(systemName: system)
+                    .font(.chein(.body, weight: .semibold))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(tint)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .modifier(L14GlassGround())
+                    .contentShape(Circle())
+            } else {
+                Image(systemName: system)
+                    .font(.chein(.body, weight: .semibold))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(tint)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Rectangle())
+            }
         }
         .buttonStyle(L14Press())
         .accessibilityLabel(Text(label))
@@ -616,14 +657,17 @@ struct L14TextNavButton: View {
             taps += 1
             action()
         } label: {
+            // `.glass-btn` with text: 44pt tall capsule, 10pt side padding, 44pt minimum width.
             Text(title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: CheinHit.minimum)
+                .fixedSize(horizontal: true, vertical: true)
                 .padding(.horizontal, CheinRadius.s)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .modifier(L14GlassGround())
+                .contentShape(Capsule())
         }
-        .buttonStyle(L14Press())
+        .buttonStyle(L14GlassPress())
         .cheinHaptic(.selection, trigger: taps)
     }
 }
@@ -676,7 +720,7 @@ struct L14KV: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: rolls ? 46 : CheinSpace.rowHeight, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .contentShape(Rectangle())
     }
@@ -713,6 +757,8 @@ struct L14FieldBlock: View {
 
     /// Sheet content is already inset. The page field supplies its own 16pt margin.
     var inset = true
+    var invoiceField = false
+    private var captionInk: Color { invoiceField ? CheinColor.textPrimary.opacity(0.68) : CheinColor.textTertiary }
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -722,19 +768,20 @@ struct L14FieldBlock: View {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                     Text(hint)
                         .font(.chein(.caption))
-                        .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textTertiary)
+                        .foregroundStyle(bad ? CheinColor.destructive : captionInk)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentTransition(.opacity)
                     if !counter.isEmpty {
                         Text(counter)
                             .font(.chein(.caption))
-                            .foregroundStyle(bad ? CheinColor.destructive : CheinColor.textTertiary)
+                            .foregroundStyle(bad ? CheinColor.destructive : captionInk)
                             .monospacedDigit()
                             .fixedSize(horizontal: true, vertical: true)
                             .contentTransition(.numericText())
                     }
                 }
+                .frame(minHeight: invoiceField ? 17 : nil)
                 .padding(.horizontal, CheinRadius.xs - 2)
             }
         }
@@ -751,7 +798,7 @@ struct L14FieldBlock: View {
 
     private var field: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            (Text(title).foregroundStyle(CheinColor.textTertiary) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
+            (Text(title).foregroundStyle(captionInk) + Text(required ? " *" : "").foregroundStyle(CheinColor.destructive))
                 .font(.chein(.caption, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
@@ -768,11 +815,11 @@ struct L14FieldBlock: View {
         .padding(.horizontal, CheinSpace.side + 2)
         .padding(.top, CheinRadius.xs + 2)
         .padding(.bottom, CheinRadius.s)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: invoiceField ? 66 : CheinSpace.rowHeight, alignment: .leading)
         .background(fill, in: CheinRadius.continuous(CheinRadius.card))
         .contentShape(CheinRadius.continuous(CheinRadius.card))
         .onTapGesture { if !locked { focused = true } }
-        .opacity(locked ? 0.6 : 1)
+        .opacity(locked && !invoiceField ? 0.6 : 1)
     }
 }
 
@@ -782,11 +829,13 @@ struct L14Choice: View {
     var locked = false
     /// Equal columns when the words fit. Intrinsic width when they must scroll instead of clipping.
     var sharesWidth = true
+    var compact = false
+    var shortLabels = false
     let onSelect: (Int) -> Void
     @State private var taps = 0
 
     var body: some View {
-        HStack(spacing: CheinRadius.xs) {
+        HStack(spacing: compact ? 0 : CheinRadius.xs) {
             ForEach(titles.indices, id: \.self) { index in
                 let on = selected == index
                 Button {
@@ -795,12 +844,12 @@ struct L14Choice: View {
                     onSelect(index)
                 } label: {
                     Text(titles[index])
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .font(.chein(shortLabels ? .footnote : .subhead, weight: .semibold))
+                        .foregroundStyle(on ? CheinColor.primaryText : (compact ? CheinColor.textPrimary.opacity(0.8) : CheinColor.textSecondary))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: !sharesWidth, vertical: true)
-                        .frame(maxWidth: sharesWidth ? .infinity : nil, minHeight: CheinHit.minimum)
-                        .padding(.horizontal, CheinRadius.s)
+                        .frame(maxWidth: sharesWidth ? .infinity : nil, minHeight: compact ? 36 : CheinHit.minimum)
+                        .padding(.horizontal, compact && sharesWidth ? 0 : CheinRadius.s)
                         .background {
                             if on {
                                 Capsule()
@@ -808,12 +857,15 @@ struct L14Choice: View {
                                     .matchedGeometryEffect(id: "l14-choice", in: segment)
                             }
                         }
+                        .frame(minWidth: compact ? CheinHit.minimum : nil, minHeight: compact ? CheinHit.minimum : nil)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L14Press())
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(CheinRadius.xs)
+        .padding(.horizontal, compact ? 3 : CheinRadius.xs)
+        .padding(.vertical, compact ? -1 : CheinRadius.xs)
         .background(CheinColor.surface, in: Capsule())
         .animation(CheinMotion.push, value: selected)
         .cheinHaptic(.selection, trigger: taps)

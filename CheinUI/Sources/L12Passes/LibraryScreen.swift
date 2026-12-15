@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct MarketLibraryScreen: View {
@@ -10,6 +11,7 @@ struct MarketLibraryScreen: View {
     let showsBack: Bool
     @State private var live: String
     @State private var tab = 0
+    @State private var filterTaps = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -29,12 +31,21 @@ struct MarketLibraryScreen: View {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12LargeTitle(text: L12Copy.themeLibrary.text(lang))
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, L12Metric.tight)
-                        .padding(.bottom, L12PassMetric.tilePad)
-                    L12FillTabs(
-                        titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
-                        selection: $tab
-                    )
+                        .padding(.bottom, CheinSpace.side)
+                    if lang == .en {
+                        ViewThatFits(in: .horizontal) {
+                            englishFilters
+                            ScrollView(.horizontal, showsIndicators: false) { englishFilters }
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .overlay(alignment: .bottom) { Divider() }
+                        .cheinHaptic(.selection, trigger: filterTaps)
+                    } else {
+                        L12FillTabs(
+                            titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
+                            selection: $tab
+                        )
+                    }
                     bodyContent
                         .id(tab)
                         .transition(.identity)
@@ -45,6 +56,34 @@ struct MarketLibraryScreen: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .l12EdgeBack(enabled: showsBack) { session.back() }
+    }
+
+    // Keep the long English middle label on one line and scroll when it cannot fit.
+    private var englishFilters: some View {
+        let titles = [L12Copy.all, L12Copy.orienteering, L12Copy.freeExplore]
+        return HStack(spacing: L12Metric.tight) {
+            ForEach(titles.indices, id: \.self) { index in
+                if index > 0 { Spacer(minLength: 0) }
+                Button {
+                    tab = index
+                    filterTaps += 1
+                } label: {
+                    Text(titles[index].text(lang))
+                        .font(.chein(.subhead, weight: tab == index ? .bold : .semibold))
+                        .foregroundStyle(tab == index ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .fixedSize()
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .bottom) {
+                            if tab == index {
+                                Capsule().fill(CheinColor.textPrimary).frame(width: 36, height: 3)
+                            }
+                        }
+                }
+                .buttonStyle(L12TabDimStyle())
+                .accessibilityAddTraits(tab == index ? .isSelected : [])
+            }
+        }
     }
 
     @ViewBuilder
@@ -407,25 +446,53 @@ struct L12Rise: ViewModifier {
     }
 }
 
+// Keep the back control inside the page so its modal scrim also covers navigation.
+struct L12ParticipationNav<Content: View>: View {
+    @EnvironmentObject private var session: L12Session
+    let showsBack: Bool
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        L12Nav(title: "", showsBack: false, hidesBar: true) {
+            content()
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if showsBack || CheinRoute.hasExit {
+                        CheinBackButton { session.back() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, L12PassMetric.inset)
+                    }
+                }
+        }
+        .l12EdgeBack(enabled: showsBack) { session.back() }
+    }
+}
+
 struct L12SheetTitle: View {
     let title: String
-    var symbol: String? = nil
+    let dismiss: () -> Void
+    var primary: (label: String, busy: Bool, action: () -> Void)? = nil
 
     var body: some View {
         HStack(spacing: L12Metric.tight) {
-            if let symbol {
-                Image(systemName: symbol)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityHidden(true)
-            }
+            CheinGlassClose(action: dismiss)
             Text(title)
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+            if let primary {
+                CheinFormConfirm(isComplete: true, missing: "", action: primary.action)
+                    .accessibilityLabel(Text(primary.label))
+                    .disabled(primary.busy)
+                    .opacity(primary.busy ? 0.35 : 1)
+            } else {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .accessibilityHidden(true)
+            }
         }
-        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        .padding(.horizontal, L12PassMetric.gap)
     }
 }
 
@@ -510,58 +577,56 @@ struct L12EdgeBack: ViewModifier {
     }
 }
 
-struct L12PopSurface<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
-
-    var body: some View {
-        content()
-            .scaleEffect(shown ? 1 : 1.08)
-            .opacity(shown ? 1 : 0)
-            .onAppear {
-                withAnimation(reduceMotion ? nil : CheinMotion.pop) { shown = true }
-            }
-    }
-}
-
 struct L12LibraryDragSheet<Content: View>: View {
     var covered: Bool = false
     let onDismiss: () -> Void
-    @ViewBuilder var content: () -> Content
+    @ViewBuilder var content: (@escaping () -> Void) -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
     @State private var shown = false
     @State private var glassOn = false
     @State private var drag: CGFloat = 0
     @State private var dragging = false
-    @State private var panelHeight: CGFloat = 1
+    @State private var contentHeight: CGFloat = 0
     @State private var dismissed = false
 
     var body: some View {
         GeometryReader { geo in
             let travel = max(geo.size.height, 1)
             let pull = max(drag, 0)
-            let limit = max(panelHeight, 1)
+            // proto.js openSheet fits short sheets to content and promotes overflow to full height.
+            let medium = travel * 0.62
+            let full = max(CheinHit.minimum, travel - CheinSpace.rowHeight)
+            let handleHeight = CheinRadius.sheet
+            let measured = contentHeight > 0 ? contentHeight + handleHeight : medium
+            let limit = measured <= medium ? min(measured, full) : full
             let scrim = (shown ? 1 : 0) * max(0, 1 - pull / limit)
             ZStack(alignment: .bottom) {
                 Color.clear
                     .contentShape(Rectangle())
                     .background(CheinColor.ground.opacity(0.45 * scrim).ignoresSafeArea())
                     .onTapGesture { dismiss(travel: travel) }
+                    .accessibilityHidden(true)
                 VStack(spacing: L12Metric.none) {
                     Capsule()
                         .fill(CheinColor.textPrimary.opacity(0.3))
                         .frame(width: CheinSpace.side * 2 + L12Metric.hair, height: L12Metric.hair)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .padding(.top, L12Metric.tight)
+                        .frame(maxWidth: .infinity, minHeight: handleHeight, alignment: .top)
                         .accessibilityLabel(CheinCopy(zh: "调整高度", en: "Adjust height").text(lang))
-                    content()
-                        .frame(maxWidth: .infinity, maxHeight: travel - CheinSpace.rowHeight, alignment: .top)
-                }
-                .background {
-                    GeometryReader { panel in
-                        Color.clear.preference(key: L12PanelKey.self, value: panel.size.height)
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            content { dismiss(travel: travel) }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .background {
+                            GeometryReader { body in
+                                Color.clear.preference(key: L12PanelKey.self, value: body.size.height)
+                            }
+                        }
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: max(0, limit - handleHeight))
                 }
                 .background {
                     Rectangle()
@@ -575,20 +640,25 @@ struct L12LibraryDragSheet<Content: View>: View {
                 .scaleEffect(covered ? 0.92 : 1, anchor: .bottom)
                 .offset(y: covered ? L12Metric.tight : 0)
                 .coordinateSpace(name: "l12sheet")
-                .simultaneousGesture(pullGesture(travel: travel))
-                .allowsHitTesting(!covered)
+                .simultaneousGesture(pullGesture(travel: travel, panelHeight: limit))
+                .allowsHitTesting(!covered && !dismissed)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { dismiss(travel: travel) }
+                .accessibilityHidden(covered)
             }
-            .onPreferenceChange(L12PanelKey.self) { panelHeight = max($0, 1) }
+            .onPreferenceChange(L12PanelKey.self) { contentHeight = $0 }
             .animation(reduceMotion ? nil : CheinMotion.sheet, value: covered)
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(.container)
+        .preference(key: CheinInnerNavigation.self, value: true)
         .onAppear {
             withAnimation(reduceMotion ? nil : CheinMotion.sheet) { shown = true }
             withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = true }
         }
     }
 
-    private func pullGesture(travel: CGFloat) -> some Gesture {
+    private func pullGesture(travel: CGFloat, panelHeight: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: L12Metric.tight, coordinateSpace: .named("l12sheet"))
             .onChanged { value in
                 guard value.startLocation.y < CheinHit.minimum * 2 else { return }

@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 import CheinDesign
 
-struct L11Dest: Hashable {
+struct L11Dest: Hashable, Identifiable {
     var id: String
     var state: String
     var params: [String: String]
@@ -75,8 +75,13 @@ enum L11PayPhase: Equatable {
 
 @Observable
 final class L11Store {
-    var path: [L11Dest] = []
-    var sheet: L11Sheet?
+    var orderDestination: L11Dest?
+    var path: [L11Dest] = [] {
+        didSet { if path != oldValue { stopPaymentPreview() } }
+    }
+    var sheet: L11Sheet? {
+        didSet { if oldValue == .result && sheet != .result { stopPaymentPreview() } }
+    }
     var dialog: L11Dialog?
     var toastText: String?
     var haptic: CheinHaptic = .selection
@@ -107,7 +112,8 @@ final class L11Store {
     var triedParticipants = false
     var waitlist: L11Wait = .none
     var nonrefConfirmed = false
-    var payBusy = false
+    private var paymentTask: Task<Void, Error>?
+    var payBusy: Bool { paymentTask != nil }
     var payPhase: L11PayPhase = .loading
     var offerSeconds = 15 * 60
     var pendingTicket = ""
@@ -175,10 +181,24 @@ final class L11Store {
         case "official-detail":
             officialState = state
         case "checkout":
+            // A topic SKU or session isn't an activity ticket. Never quote the default activity for it.
+            guard params["topic"] == nil else { applyCheckout("missing-param"); return }
             applyCheckout(state)
             if state != "free" && state != "sold-out" && state != "waitlist" && state != "offered" && state != "closed" {
-                if let a = params["aid"] { aid = a }
-                if let t = params["tid"], activity.tickets.contains(where: { $0.id == t }) { tid = t }
+                if let a = params["aid"] {
+                    guard L11Fixtures.activity(a).id == a else { applyCheckout("missing-param"); return }
+                    aid = a
+                }
+                if let t = params["tid"] {
+                    guard activity.tickets.contains(where: { $0.id == t }) else { applyCheckout("missing-param"); return }
+                    tid = t
+                } else if !activity.tickets.contains(where: { $0.id == tid }) {
+                    tid = ticket.id
+                }
+                if let raw = params["qty"] {
+                    guard let q = Int(raw), (1...maxQty).contains(q) else { applyCheckout("missing-param"); return }
+                    qty = q
+                }
             }
         case "checkout-success":
             applySuccess(state)
@@ -196,7 +216,10 @@ final class L11Store {
 
     func applyActivity(_ state: String, id: String? = nil) {
         activityState = state
-        if let id { aid = L11Fixtures.activity(id).id }
+        if let id {
+            guard L11Fixtures.activity(id).id == id else { activityState = "missing-param"; return }
+            aid = id
+        }
         ownerForm = false
         ownerBusy = false
         cancelReason = ""
@@ -228,7 +251,7 @@ final class L11Store {
         triedParticipants = false
         waitlist = .none
         nonrefConfirmed = false
-        payBusy = false
+        stopPaymentPreview()
         payPhase = .loading
         offerSeconds = 15 * 60
         sheet = nil
@@ -302,7 +325,14 @@ final class L11Store {
     }
 
     func go(_ id: String, state: String = "normal", params: [String: String] = [:]) {
-        path.append(L11Dest(id, state: state, params: params))
+        let destination = L11Dest(id, state: state, params: params)
+        // Orders owns a separate NavigationStack. Keep checkout's local path intact.
+        if (id == "ticket-wallet" || id == "order-list"), CheinRoute.canOpen(id) {
+            stopPaymentPreview()
+            orderDestination = destination
+        } else {
+            path.append(destination)
+        }
         pulse(.medium)
     }
 
@@ -452,6 +482,7 @@ final class L11Store {
     }
 
     func beginPay(lang: CheinLang) {
+        guard checkoutState != "missing-param", !payBusy else { return }
         if picked.count < need {
             triedParticipants = true
             sheet = .participants
@@ -468,17 +499,7 @@ final class L11Store {
             return
         }
         if quote.total <= 0 {
-            payBusy = true
-            payPhase = .loading
-            sheet = .result
-            Task {
-                try? await Task.sleep(for: .milliseconds(1000))
-                payPhase = .ok
-                pulse(.success)
-                try? await Task.sleep(for: .milliseconds(1100))
-                payBusy = false
-                goSuccess()
-            }
+            showSuccessPreview(free: true)
             return
         }
         sheet = .pay
@@ -492,51 +513,73 @@ final class L11Store {
         pulse(.medium)
     }
 
+    func stopPaymentPreview() {
+        guard let task = paymentTask else { return }
+        task.cancel()
+        paymentTask = nil
+        if sheet == .result { sheet = nil }
+    }
+
     func confirmPayment() {
+        guard sheet == .pay, !payBusy else { return }
+        showSuccessPreview(free: false)
+    }
+
+    private func showSuccessPreview(free: Bool) {
         payPhase = .loading
         sheet = .result
-        Task {
-            try? await Task.sleep(for: .milliseconds(1400))
+        paymentTask = Task { @MainActor in
+            try await Task.sleep(for: .milliseconds(free ? 1000 : 1400))
+            try Task.checkCancellation()
             payPhase = .ok
             pulse(.success)
-            try? await Task.sleep(for: .milliseconds(1200))
+            try await Task.sleep(for: .milliseconds(free ? 1100 : 1200))
+            try Task.checkCancellation()
             goSuccess()
         }
     }
 
     func failPayment() {
+        guard sheet == .pay, !payBusy else { return }
         payPhase = .loading
         sheet = .result
-        Task {
-            try? await Task.sleep(for: .milliseconds(1100))
+        paymentTask = Task { @MainActor in
+            try await Task.sleep(for: .milliseconds(1100))
+            try Task.checkCancellation()
             payPhase = .fail
             pulse(.error)
-            try? await Task.sleep(for: .milliseconds(1600))
-            guard sheet == .result else { return }
+            try await Task.sleep(for: .milliseconds(1600))
+            try Task.checkCancellation()
             sheet = nil
             checkoutState = "submit-failed"
         }
     }
 
     func unknownPayment() {
+        guard sheet == .pay, !payBusy else { return }
         payPhase = .loading
         sheet = .result
-        Task {
-            try? await Task.sleep(for: .milliseconds(1300))
+        paymentTask = Task { @MainActor in
+            try await Task.sleep(for: .milliseconds(1300))
+            try Task.checkCancellation()
             sheet = nil
-            try? await Task.sleep(for: .milliseconds(320))
-            dialog = .pendingPay
-            pulse(.warning)
+            paymentTask = Task { @MainActor in
+                try await Task.sleep(for: .milliseconds(320))
+                try Task.checkCancellation()
+                paymentTask = nil
+                dialog = .pendingPay
+                pulse(.warning)
+            }
         }
     }
 
     func cancelPayment(lang: CheinLang) {
+        stopPaymentPreview()
         sheet = nil
         toast(L11TextPair.text(lang, zh: "您已取消支付", en: "You canceled the payment"), haptic: .warning)
     }
 
-    func goSuccess() {
-        payBusy = false
+    private func goSuccess() {
         let total = quote.total
         successAid = aid
         successTid = tid
@@ -548,9 +591,11 @@ final class L11Store {
         let next = L11Dest("checkout-success", state: successState, params: [
             "aid": aid, "tid": tid, "qty": "\(qty)", "total": "\(total)"
         ])
-        Task {
+        paymentTask = Task { @MainActor in
             // The prototype closes the result sheet first, then pushes 260 ms later.
-            try? await Task.sleep(for: .milliseconds(260))
+            try await Task.sleep(for: .milliseconds(260))
+            try Task.checkCancellation()
+            paymentTask = nil
             path.append(next)
             pulse(.success)
         }

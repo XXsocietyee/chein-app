@@ -6,10 +6,12 @@ import CheinAssets
 struct L08Route: Hashable {
     let pageID: String
     let state: String
+    let clubID: String?
 
-    init(pageID: String, state: String = "normal") {
+    init(pageID: String, state: String = "normal", clubID: String? = nil) {
         self.pageID = CheinLink.to(pageID)
         self.state = state
+        self.clubID = clubID
     }
 }
 
@@ -39,8 +41,8 @@ final class L08Session: ObservableObject {
     @Published var undo: L08UndoOffer?
     @Published var undoToken = 0
 
-    func open(_ pageID: String, state: String = "normal") {
-        path.append(L08Route(pageID: pageID, state: state))
+    func open(_ pageID: String, state: String = "normal", clubID: String? = nil) {
+        path.append(L08Route(pageID: pageID, state: state, clubID: clubID))
     }
 
     func back(fromForm: Bool = false) {
@@ -125,19 +127,21 @@ struct L08Scaffold<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if showsTitle || forceBack || !isRoot || CheinRoute.hasExit {
-                    HStack(alignment: .center, spacing: CheinSpace.side) {
-                        if forceBack || !isRoot || CheinRoute.hasExit {
-                            CheinBackButton {
-                                session.back(fromForm: formLeave)
-                            }
-                        }
-                        if showsTitle {
-                            L08Text(copy: title, style: .largeTitle, weight: .bold)
+                // Prototype nav: bare chevron on its own row, large title on the next row (A.pageTitle).
+                if forceBack || !isRoot || CheinRoute.hasExit {
+                    HStack(spacing: 0) {
+                        CheinBackButton {
+                            session.back(fromForm: formLeave)
                         }
                         Spacer(minLength: CheinSpace.side)
                     }
-                    .padding(.horizontal, showsTitle ? CheinSpace.side : 0)
+                    .frame(minHeight: CheinHit.minimum)
+                    .padding(.horizontal, CheinRadius.xs)
+                }
+                if showsTitle {
+                    L08Text(copy: title, style: .largeTitle, weight: .bold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
                 }
                 content
             }
@@ -475,26 +479,38 @@ struct L08Banners: View {
 public struct L08Screen: View {
     private let pageID: String
     private let state: String
+    private let clubID: String?
+    @Environment(\.cheinSessionPage) private var sessionPage
     @StateObject private var session = L08Session()
 
-    public init(pageID: String, state: String = "normal") {
+    public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
+        self.clubID = params["id"] ?? params["clubId"]
         self.state = state
     }
 
     public var body: some View {
+        if let sessionPage {
+            sessionPage(L08Clubs.sessionPath(for: pageID))
+        } else {
+            preview
+        }
+    }
+
+    private var preview: some View {
         NavigationStack(path: $session.path) {
             L08SwipeBack {
-                L08PageBody(pageID: pageID, state: state)
+                L08PageBody(pageID: pageID, state: state, clubID: clubID)
             }
             .navigationDestination(for: L08Route.self) { route in
                 L08SwipeBack {
-                    L08PageBody(pageID: route.pageID, state: route.state)
+                    L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID)
                 }
                 .environment(\.l08Root, false)
             }
         }
         .environment(\.l08Root, true)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
         .background(CheinColor.ground)
         .overlay {
             if let dialog = session.dialog {
@@ -527,10 +543,11 @@ public struct L08Screen: View {
 struct L08PageBody: View {
     let pageID: String
     let state: String
+    var clubID: String? = nil
 
     var body: some View {
         switch pageID {
-        case "club-detail": ClubDetailPage(state: state)
+        case "club-detail": ClubDetailPage(state: state, clubID: clubID).id(clubID)
         case "club-members": ClubMembersPage(state: state)
         case "club-mine": ClubMinePage(state: state)
         case "club-badges": ClubBadgesPage(state: state)
@@ -641,6 +658,7 @@ private struct L08PushInModifier: ViewModifier {
 }
 
 struct L08HoldModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let lifted: Bool
     @Binding var lock: Bool
     let onHold: () -> Void
@@ -648,9 +666,9 @@ struct L08HoldModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(lifted ? 1.02 : (pressing ? 0.98 : 1))
-            .animation(CheinMotion.press, value: pressing)
-            .animation(CheinMotion.pop, value: lifted)
+            .scaleEffect(reduceMotion ? 1 : (lifted ? 1.02 : (pressing ? 0.98 : 1)))
+            .animation(reduceMotion ? nil : CheinMotion.press, value: pressing)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: lifted)
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.48, maximumDistance: 8)
                     .updating($pressing) { _, state, _ in
@@ -683,6 +701,7 @@ struct L08SwipeBack<Content: View>: View {
     @State private var drag: CGFloat = 0
     @State private var width: CGFloat = 1
     @State private var armed = false
+    @State private var childHandlesBack = false
 
     var body: some View {
         content()
@@ -694,7 +713,8 @@ struct L08SwipeBack<Content: View>: View {
                         .onChange(of: geo.size.width) { _, new in width = new }
                 }
             }
-            .simultaneousGesture(edge)
+            .onPreferenceChange(CheinInnerNavigation.self) { childHandlesBack = $0 }
+            .simultaneousGesture(edge, including: childHandlesBack ? .subviews : .all)
             .l08PushIn()
     }
 
@@ -720,6 +740,7 @@ struct L08SwipeBack<Content: View>: View {
                         drag = width
                     } completion: {
                         drag = 0
+                        guard !childHandlesBack else { return }
                         session.back()
                     }
                 } else {
@@ -873,7 +894,8 @@ struct L08MotionLayer<Content: View>: View {
     }
 
     private func finger(_ height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinRadius.xs)
+        // The grabber moves with the panel. Measure travel in screen coordinates.
+        DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .global)
             .onChanged { value in
                 guard top else { return }
                 let dy = value.translation.height
@@ -888,7 +910,7 @@ struct L08MotionLayer<Content: View>: View {
                 guard top else { return }
                 let projected = value.predictedEndTranslation.height
                 let sheetHeight = menu ? height : height * 0.92
-                if projected > sheetHeight * 0.5 {
+                if projected > sheetHeight * (menu ? 0.5 : 0.45) {
                     finish(height, closeAll: false)
                 } else {
                     withAnimation(menu ? CheinMotion.pop : CheinMotion.sheet) {

@@ -1,5 +1,8 @@
 import SwiftUI
 import CheinDesign
+#if os(iOS)
+import UIKit
+#endif
 
 /// Building blocks for the theme editor (publish-topic / project-edit), ported from
 /// proto/pages/topic-template/publish-topic.js, dnd.js, native.js and proto.js.
@@ -77,6 +80,31 @@ extension AnyTransition {
     /// Toasts and the undo pill rise from the bottom edge.
     static var l18TopicFloat: AnyTransition {
         AnyTransition.opacity.combined(with: .offset(y: CheinSpace.cta))
+    }
+}
+
+// A button's built-in press competes with the enclosing stop's long press.
+struct L18NodeTap: PrimitiveButtonStyle {
+    #if os(iOS)
+    @Environment(\.nodeHold) private var onHold
+    #endif
+
+    func makeBody(configuration: Configuration) -> some View {
+        Group {
+            #if os(iOS)
+            if onHold != nil {
+                configuration.label.overlay { L18NodeTouch(onTap: configuration.trigger) }
+            } else {
+                configuration.label.onTapGesture { configuration.trigger() }
+            }
+            #else
+            configuration.label.onTapGesture { configuration.trigger() }
+            #endif
+        }
+        .accessibilityRepresentation {
+            Button { configuration.trigger() } label: { configuration.label }
+                .buttonStyle(.plain)
+        }
     }
 }
 
@@ -189,11 +217,12 @@ struct L18TopicEdIcon: View {
     var label: CheinCopy
     var tint: Color = CheinColor.textSecondary
     var disabled = false
+    var nodeControl = false
     var action: () -> Void
     @State private var taps = 0
 
     var body: some View {
-        Button {
+        let icon = Button {
             taps += 1
             action()
         } label: {
@@ -205,7 +234,13 @@ struct L18TopicEdIcon: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(L18TopicEdPress(scale: 0.88))
+        Group {
+            if nodeControl {
+                icon.buttonStyle(L18NodeTap())
+            } else {
+                icon.buttonStyle(L18TopicEdPress(scale: 0.88))
+            }
+        }
         .disabled(disabled)
         .opacity(disabled ? 0.3 : 1)
         .accessibilityLabel(label.text(lang))
@@ -651,6 +686,11 @@ enum L18TopicEdDnD {
     static let trayInset: CGFloat = CheinRadius.s
     /// `HOLD = 350`
     static let hold: Double = 0.35
+    static let movementLimit: CGFloat = 8
+
+    static func exceededTapSlop(dx: CGFloat, dy: CGFloat) -> Bool {
+        max(abs(dx), abs(dy)) > movementLimit
+    }
 }
 
 /// Slot frames live in a reference box so measuring them never re-renders the screen.
@@ -676,6 +716,71 @@ struct L18TopicEdDrag: Equatable {
     var over = false
 }
 
+#if os(iOS)
+private extension EnvironmentValues {
+    @Entry var nodeHold: ((UIGestureRecognizer.State, CGPoint) -> Void)? = nil
+}
+
+// Both recognizers live on the same surface. Moving before the hold lets the scroll view win.
+private struct L18NodeTouch: UIViewRepresentable {
+    @Environment(\.nodeHold) private var onHold
+    var onTap: (() -> Void)?
+
+    private final class Tap: UITapGestureRecognizer {
+        private var start = CGPoint.zero
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            start = touches.first?.location(in: nil) ?? .zero
+            super.touchesBegan(touches, with: event)
+        }
+
+        private func withinTapRange(_ touches: Set<UITouch>) -> Bool {
+            guard let point = touches.first?.location(in: nil) else { return false }
+            return !L18TopicEdDnD.exceededTapSlop(dx: point.x - start.x, dy: point.y - start.y)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard withinTapRange(touches) else { state = .failed; return }
+            super.touchesMoved(touches, with: event)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard withinTapRange(touches) else { state = .failed; return }
+            super.touchesEnded(touches, with: event)
+        }
+    }
+
+    final class Surface: UIView {
+        var onTap: (() -> Void)?
+        var onHold: ((UIGestureRecognizer.State, CGPoint) -> Void)?
+
+        @objc func tapped() { onTap?() }
+        @objc func held(_ gesture: UILongPressGestureRecognizer) {
+            onHold?(gesture.state, gesture.location(in: nil))
+        }
+    }
+
+    func makeUIView(context: Context) -> Surface {
+        let view = Surface()
+        let hold = UILongPressGestureRecognizer(target: view, action: #selector(Surface.held(_:)))
+        hold.minimumPressDuration = L18TopicEdDnD.hold
+        hold.allowableMovement = L18TopicEdDnD.movementLimit
+        view.addGestureRecognizer(hold)
+        if onTap != nil {
+            let tap = Tap(target: view, action: #selector(Surface.tapped))
+            tap.require(toFail: hold)
+            view.addGestureRecognizer(tap)
+        }
+        return view
+    }
+
+    func updateUIView(_ view: Surface, context: Context) {
+        view.onTap = onTap
+        view.onHold = onHold
+    }
+}
+#endif
+
 /// One position in a reorderable list. Text slots (`grab: false`) do not lift but still make room.
 struct L18TopicEdSlot: ViewModifier {
     var group: String
@@ -688,8 +793,12 @@ struct L18TopicEdSlot: ViewModifier {
     @Binding var drag: L18TopicEdDrag?
     var frames: L18TopicEdFrames
     var onDrop: (_ from: Int, _ to: Int, _ delete: Bool) -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var pressPoint: CGPoint = .zero
     @GestureState private var holding = false
     @State private var pending = false
+    // The gesture may reset before onEnded. Keep the winning slot's geometry independent of the preview.
+    @State private var origin: L18TopicEdDrag?
 
     private var lifted: Bool {
         drag?.group == group && drag?.id == id
@@ -703,7 +812,7 @@ struct L18TopicEdSlot: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content
+        let slot = content
             .background(
                 GeometryReader { geo in
                     Color.clear
@@ -719,22 +828,64 @@ struct L18TopicEdSlot: ViewModifier {
             .zIndex(lifted ? 2 : 0)
             .animation(lifted ? nil : CheinMotion.pop, value: shift)
             .animation(CheinMotion.pop, value: lifted)
-            .simultaneousGesture(gesture, including: grab ? .all : .subviews)
-            .onChange(of: holding) { _, now in
-                if !now, lifted { finish() }
+
+        let standard = slot.simultaneousGesture(gesture, including: grab ? .all : .subviews)
+        Group {
+            #if os(iOS)
+            if grab, group.hasPrefix("node:") || yields {
+                slot.background { L18NodeTouch() }
+                    .environment(\.nodeHold, handleNodeHold)
+            } else {
+                standard
             }
-            .accessibilityAction(named: Text("Move up")) { if grab, index > 0 { onDrop(index, index - 1, false) } }
-            .accessibilityAction(named: Text("Move down")) { if grab, index < count - 1 { onDrop(index, index + 1, false) } }
-            .accessibilityAction(named: Text("Delete")) { if grab { onDrop(index, index, true) } }
+            #else
+            standard
+            #endif
+        }
+        .onChange(of: holding) { _, now in
+            if !now, lifted { withAnimation(CheinMotion.pop) { drag = nil } }
+        }
+        .accessibilityActions {
+            if grab {
+                if index > 0 {
+                    Button(CheinCopy(zh: "上移", en: "Move up").text(lang)) { onDrop(index, index - 1, false) }
+                }
+                if index < count - 1 {
+                    Button(CheinCopy(zh: "下移", en: "Move down").text(lang)) { onDrop(index, index + 1, false) }
+                }
+                Button(CheinCopy(zh: "删除", en: "Delete").text(lang)) { onDrop(index, index, true) }
+            }
+        }
     }
 
+    #if os(iOS)
+    private func handleNodeHold(_ state: UIGestureRecognizer.State, point: CGPoint) {
+        switch state {
+        case .began:
+            guard grab, drag == nil else { return }
+            pressPoint = point
+            lift()
+        case .changed, .ended:
+            guard lifted else { return }
+            let offset = CGSize(width: point.x - pressPoint.x, height: point.y - pressPoint.y)
+            update(offset, y: point.y, ending: state == .ended)
+        case .failed, .cancelled:
+            origin = nil
+            if lifted { withAnimation(CheinMotion.pop) { drag = nil } }
+        default:
+            break
+        }
+    }
+    #endif
+
     private var gesture: some Gesture {
-        LongPressGesture(minimumDuration: L18TopicEdDnD.hold, maximumDistance: CheinRadius.xs)
+        LongPressGesture(minimumDuration: L18TopicEdDnD.hold, maximumDistance: L18TopicEdDnD.movementLimit)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
             .updating($holding) { value, state, _ in
                 if case .second(true, _) = value { state = true }
             }
             .onChanged { value in
+                if !lifted { origin = nil }
                 guard case .second(true, let move) = value else { return }
                 if !lifted {
                     guard drag == nil else { return }
@@ -750,16 +901,20 @@ struct L18TopicEdSlot: ViewModifier {
                     }
                     lift()
                 }
-                if let move { track(move) }
+                if let move { update(move.translation, y: move.location.y, ending: false) }
             }
-            .onEnded { _ in finish() }
+            .onEnded { value in
+                guard case .second(true, let move?) = value else { return }
+                update(move.translation, y: move.location.y, ending: true)
+            }
     }
 
     private func lift() {
         guard count > 0, index < count else { return }
         let rects = (0..<count).map { frames.slots[frames.key(group, $0)] ?? .zero }
+        guard !group.hasPrefix("node:") || rects.allSatisfy({ !$0.isEmpty }) else { return }
         let gap: CGFloat = count > 1 ? max(0, rects[1].minY - rects[0].maxY) : CheinRadius.xs
-        drag = L18TopicEdDrag(
+        let start = L18TopicEdDrag(
             group: group,
             id: id,
             from: index,
@@ -767,14 +922,23 @@ struct L18TopicEdSlot: ViewModifier {
             mids: rects.map(\.midY),
             step: rects[index].height + gap
         )
+        origin = start
+        drag = start
     }
 
-    private func track(_ move: DragGesture.Value) {
-        guard var current = drag, current.group == group, current.id == id else { return }
-        current.dx = move.translation.width
-        current.dy = move.translation.height
+    private func update(_ translation: CGSize, y: CGFloat, ending: Bool) {
+        guard var current = origin, current.group == group, current.id == id,
+              current.from == index, drag == nil || lifted else {
+            if ending {
+                origin = nil
+                if lifted { drag = nil }
+            }
+            return
+        }
+        current.dx = translation.width
+        current.dy = translation.height
         let trayTop = frames.root.maxY - L18TopicEdDnD.trayInset - L18TopicEdDnD.trayHeight
-        current.over = frames.root.height > 0 && move.location.y > trayTop - 10
+        current.over = frames.root.height > 0 && current.dy > CheinRadius.xs && y > trayTop - 10
         let mid = (current.mids.indices.contains(current.from) ? current.mids[current.from] : 0) + current.dy
         var target = current.from
         for (slot, centre) in current.mids.enumerated() {
@@ -782,11 +946,11 @@ struct L18TopicEdSlot: ViewModifier {
             if slot > current.from && mid > centre { target = max(target, slot) }
         }
         current.to = current.over ? current.from : target
-        drag = current
-    }
-
-    private func finish() {
-        guard let current = drag, current.group == group, current.id == id else { return }
+        guard ending else {
+            drag = current
+            return
+        }
+        origin = nil
         withAnimation(CheinMotion.pop) {
             drag = nil
             if current.over || current.from != current.to {

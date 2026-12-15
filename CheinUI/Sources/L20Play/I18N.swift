@@ -468,6 +468,7 @@ enum L20I18N {
         "晚了几年。": "A few years too late.",
         "普通 DC 12": "Normal DC 12",
         "暂不可用": "Not available yet",
+        "请从正在游玩的站点打开此任务": "Open this task from your current stop in the game.",
         "更多": "More",
         "更换商家": "Change merchant",
         "更换商家？": "Change merchant?",

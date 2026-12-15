@@ -65,7 +65,6 @@ enum L17Presented: Identifiable, Equatable {
     case customers
     case broadcast
     case qr
-    case withdraw
     case receiver
     case preview(String)
     case report
@@ -91,7 +90,6 @@ enum L17Presented: Identifiable, Equatable {
         case .customers: return "customers"
         case .broadcast: return "broadcast"
         case .qr: return "qr"
-        case .withdraw: return "withdraw"
         case .receiver: return "receiver"
         case .preview(let id): return "preview-\(id)"
         case .report: return "report"
@@ -129,6 +127,8 @@ struct L17Session: Equatable {
     var params: [String: String] = [:]
 
     var pageState: String
+    var cart = L17Cart()
+    var stage = L17StageModel()
     var notice: CheinCopy?
     var noticeTick: Int = 0
     var presented: L17Presented?

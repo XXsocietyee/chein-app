@@ -207,8 +207,9 @@ enum L08Data {
         logo: "city-camera.jpg"
     )
 
-    static func club(for state: String) -> L08Club {
-        L08Role(state: state).reviewClub ? creek : bund
+    static func club(id: String?, state: String) -> L08Club? {
+        guard let id else { return L08Role(state: state).reviewClub ? creek : bund }
+        return [bund, creek, taste, wukang].first { $0.id == id }
     }
 
     static let people: [L08Person] = [

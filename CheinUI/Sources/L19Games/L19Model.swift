@@ -9,13 +9,32 @@ import AppKit
 
 extension L19Stop: Identifiable {}
 
-struct L19Look: Equatable {
+struct L19Look: Equatable, Codable {
     var family: String
     var palette: String
     var font: String
     var background: String
     var size: Int
     var reduceMotion: Bool
+
+    private var valid: Bool {
+        (14...22).contains(size) && L19LookTable.families.contains { $0.0 == family }
+            && L19LookTable.palettes(for: family).contains { $0.0 == palette }
+            && L19LookTable.fonts.contains { $0.0 == font }
+            && L19LookTable.backgrounds.contains { $0.0 == background }
+    }
+
+    func save(for themeID: String, in defaults: UserDefaults = .standard) -> Bool {
+        guard valid, let data = try? JSONEncoder().encode(self) else { return false }
+        defaults.set(data, forKey: "local.game.look.\(themeID)")
+        return Self.saved(for: themeID, in: defaults) == self
+    }
+
+    static func saved(for themeID: String, in defaults: UserDefaults = .standard) -> Self? {
+        guard let data = defaults.data(forKey: "local.game.look.\(themeID)"),
+              let look = try? JSONDecoder().decode(Self.self, from: data), look.valid else { return nil }
+        return look
+    }
 
     static func author(for theme: L19Theme) -> L19Look {
         L19Look(family: theme.family, palette: theme.palette, font: theme.font, background: "auto", size: 17, reduceMotion: false)
@@ -201,7 +220,8 @@ final class L19Session: ObservableObject {
     @Published var xmasCityID = "sh"
     @Published var xmasRoute = 0
     @Published var xmasStep = 0
-    @Published var xmasGot = 0
+    @Published private var xmasGotByCity: [String: Int] = [:]
+    var xmasGot: Int { xmasGotByCity[xmasCityID, default: 0] }
     @Published var xmasResume = true
     @Published var xmasLit: [String: Int] = ["sh": 2, "hk": 5]
     @Published var seat = 1
@@ -242,7 +262,7 @@ final class L19Session: ObservableObject {
         return theme.orderedStops.count
     }
 
-    init(pageID: String, state: String) {
+    init(pageID: String, state: String, cityID: String? = nil) {
         let id = CheinLink.to(pageID)
         self.pageID = id
         self.state = L19Session.known(id, state)
@@ -250,6 +270,7 @@ final class L19Session: ObservableObject {
         self.look = author
         self.authorLook = author
         self.chat = []
+        if id == "xmas-hunt", let cityID, L19Content.city(cityID) != nil { xmasCityID = cityID }
     }
 
     static func known(_ id: String, _ state: String) -> String {
@@ -439,11 +460,14 @@ final class L19Session: ObservableObject {
     func beginSave() {
         guard state != "submitting" else { return }
         show("submitting")
-        Task { await self.finishSave() }
     }
 
     func finishSave() async {
-        try? await Task.sleep(nanoseconds: 900_000_000)
+        do {
+            try await Task.sleep(nanoseconds: 900_000_000)
+        } catch {
+            return
+        }
         guard pageID == "theme-editor", state == "submitting" else { return }
         show("success")
         report(L19Copy.lookSaved, haptic: .success)
@@ -700,15 +724,17 @@ final class L19Session: ObservableObject {
     func arriveTree() {
         guard !busy else { return }
         busy = true
-        Task { await self.finishArrive() }
+        let cityID = xmasCityID
+        Task { await self.finishArrive(in: cityID) }
     }
 
-    func finishArrive() async {
+    private func finishArrive(in cityID: String) async {
         try? await Task.sleep(nanoseconds: 800_000_000)
         busy = false
         guard pageID == "xmas-hunt", state == "hunting" else { return }
-        xmasGot += 1
-        xmasLit[xmasCityID, default: 0] += 1
+        guard cityID == xmasCityID else { return }
+        xmasGotByCity[cityID, default: 0] += 1
+        xmasLit[cityID, default: 0] += 1
         xmasStep += 1
         let count = xmasRouteValue?.stops.count ?? 0
         if xmasStep >= count {

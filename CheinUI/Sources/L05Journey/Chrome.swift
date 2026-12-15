@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct L05Bridge {
     var open: (String) -> Void
@@ -11,6 +12,7 @@ struct L05Bridge {
     var chooseBadge: (Int) -> Void
     var notice: (CheinCopy) -> Void
     var isRoot: Bool
+    var canGoBack: Bool { !isRoot || CheinRoute.hasExit }
 
     static let inactive = L05Bridge(
         open: { _ in },
@@ -78,17 +80,6 @@ struct L05Text: View {
     }
 }
 
-struct L05Ground: View {
-    var body: some View {
-        LinearGradient(
-            colors: [CheinColor.surface, CheinColor.ground],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .overlay(CheinColor.ground.opacity(0.35))
-    }
-}
-
 struct L05Back: View {
     var overImage: Bool = false
     var action: () -> Void
@@ -112,7 +103,7 @@ struct L05Screen<Content: View>: View {
     @Environment(\.l05) private var l05
 
     private var showsChrome: Bool {
-        !hidesNav && (!l05.isRoot || (!showsLargeTitle && !overImage))
+        !hidesNav && (l05.canGoBack || (!showsLargeTitle && !overImage))
     }
 
     var body: some View {
@@ -123,7 +114,7 @@ struct L05Screen<Content: View>: View {
                         L05Text(copy: title, style: .title3, weight: .semibold, align: .center)
                             .padding(.horizontal, CheinSpace.rowHeight)
                     }
-                    if !l05.isRoot {
+                    if l05.canGoBack {
                         HStack {
                             L05Back(overImage: overImage) { l05.back() }
                             Spacer(minLength: 0)
@@ -142,7 +133,7 @@ struct L05Screen<Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(L05Ground().ignoresSafeArea())
+        .background(CheinAmbientGround().ignoresSafeArea())
     }
 }
 
@@ -375,6 +366,7 @@ struct L05FillTabs: View {
 struct L05BusyButton: View {
     let title: CheinCopy
     var kind: CheinButton.Kind = .primary
+    var compact = false
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var spinning = false
@@ -405,8 +397,8 @@ struct L05BusyButton: View {
                 }
             }
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .padding(.horizontal, CheinSpace.side)
+            .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? CheinSpace.hit : CheinSpace.cta)
+            .padding(.horizontal, compact ? CheinSpace.cta / 2 : CheinSpace.side)
             .background(
                 kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill,
                 in: Capsule()
@@ -475,6 +467,7 @@ struct L05LinkButton: View {
             )
             .padding(.horizontal, CheinRadius.xs)
             .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+            .contentShape(Rectangle())
         }
     }
 }
@@ -633,6 +626,7 @@ struct L05SheetStack<Content: View>: View {
                 L05DragSheet(
                     full: cover.full,
                     title: cover.title,
+                    controls: cover.kind == "memory" ? .close : .none,
                     behind: cover.id != covers.last?.id,
                     onDismiss: { covers.removeAll { $0.id == cover.id } }
                 ) {
@@ -643,9 +637,48 @@ struct L05SheetStack<Content: View>: View {
     }
 }
 
+enum L05SheetControls {
+    case none, close, closeAndDone
+}
+
+struct L05SheetHeader: View {
+    let title: CheinCopy
+    var showsDone = false
+    var onDone: (() -> Void)? = nil
+    @Environment(\.l05DismissSheet) private var dismiss
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        HStack(spacing: CheinRadius.xs) {
+            CheinGlassClose(action: dismiss)
+            L05Text(copy: title, style: .body, weight: .semibold, align: .center)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                .accessibilityAddTraits(.isHeader)
+            if showsDone || onDone != nil {
+                Button(action: onDone ?? dismiss) {
+                    Image(systemName: "checkmark")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                        .background(CheinColor.accent, in: Circle())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L05PressStyle())
+                .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
+            } else {
+                Color.clear.frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, CheinRadius.s)
+        .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
+    }
+}
+
 struct L05DragSheet<Content: View>: View {
     var full: Bool
     var title: CheinCopy?
+    var controls: L05SheetControls = .none
     var behind: Bool
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
@@ -675,8 +708,13 @@ struct L05DragSheet<Content: View>: View {
                             .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinRadius.xs / 2)
                             .padding(.top, CheinRadius.s)
                         if let title {
-                            L05Text(copy: title, style: .body, weight: .semibold, align: .center)
-                                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                            if controls == .none {
+                                L05Text(copy: title, style: .body, weight: .semibold, align: .center)
+                                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                            } else {
+                                L05SheetHeader(title: title, showsDone: controls == .closeAndDone)
+                                    .padding(.top, CheinRadius.s)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)

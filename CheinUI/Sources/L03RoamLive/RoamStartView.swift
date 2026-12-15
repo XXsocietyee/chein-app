@@ -23,8 +23,9 @@ struct RoamStartPage: View {
     var body: some View {
         Group {
             if shown == "signed-out" {
-                L03StateBox(symbol: "person", title: L03Text.signInTitle.text(lang), detail: L03Text.signInDetail.text(lang), actionTitle: L03Text.signIn.text(lang)) {
-                    chrome.go(CheinLink.to("login"))
+                ScrollView {
+                    RoamStatusPanel()
+                        .padding(.vertical, 28)
                 }
             } else if shown == "loading" {
                 loading
@@ -33,7 +34,7 @@ struct RoamStartPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinColor.ground.ignoresSafeArea())
+        .background(CheinAmbientGround())
         .navigationTitle(L03Text.start.text(lang))
         .l03LargeNav()
         .l03Back(isRoot: isRoot)
@@ -64,10 +65,11 @@ struct RoamStartPage: View {
                         CheinButton(L03Text.endSave.text(lang), kind: .secondary) { askEnd() }
                         CheinButton(L03Text.resume.text(lang)) { chrome.go(CheinLink.to("roam-session")) }
                     }
-                    .padding(CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
                 }
                 map
-                    .frame(height: L03Measure.mapBand + CheinRadius.s)
+                    .frame(height: 220)
                     .clipShape(CheinRadius.continuous(CheinRadius.card))
                     .padding(CheinSpace.side)
                 L03SectionTitle(text: L03Text.pickRoute.text(lang))
@@ -80,50 +82,49 @@ struct RoamStartPage: View {
                             chrome.say(lang == .en ? prefix + " " + name : prefix + name)
                         } label: {
                             HStack(spacing: CheinSpace.cardGap) {
-                                Image(systemName: choice.symbol)
-                                    .font(.chein(.body, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                                    .background(routeTint(index), in: CheinRadius.continuous(CheinRadius.s))
-                                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                                L03CellIcon(symbol: choice.symbol)
+                                VStack(alignment: .leading, spacing: 3) {
                                     Text(choiceName(index, choice).text(lang))
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.body, weight: .medium))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text(choice.detail.text(lang))
-                                        .font(.chein(.footnote))
+                                        .font(.chein(.subhead))
                                         .foregroundStyle(CheinColor.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Spacer(minLength: L03Measure.tight)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Image(systemName: "checkmark")
                                     .font(.chein(.body, weight: .semibold))
                                     .foregroundStyle(CheinColor.accent)
                                     .opacity(picked == index ? 1 : 0)
                                     .scaleEffect(picked == index ? 1 : 0.5)
                                     .animation(CheinMotion.pop, value: picked)
-                                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                                    .accessibilityHidden(picked != index)
+                                    .accessibilityHidden(true)
                             }
-                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, CheinRadius.s)
                             .frame(minHeight: CheinSpace.rowHeight)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(L03PressStyle())
+                        .accessibilityAddTraits(picked == index ? .isSelected : [])
                     }
                 }
+                .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
                 L03SectionTitle(text: L03Text.settings.text(lang))
                 VStack(spacing: 0) {
                     toggle(L03Text.record.text(lang), sub: L03Text.recordSub.text(lang), on: $record)
                     toggle(L03Text.notify.text(lang), sub: nil, on: $notify)
                     toggle(L03Text.background.text(lang), sub: L03Text.backgroundSub.text(lang), on: $background)
                 }
+                .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
                 L03SectionTitle(text: L03Text.checks.text(lang))
                 VStack(spacing: 0) {
                     check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
@@ -142,9 +143,10 @@ struct RoamStartPage: View {
                         sheet = .safety
                     }
                 }
+                .padding(.vertical, 6)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -158,7 +160,7 @@ struct RoamStartPage: View {
                         .accessibilityLabel(L03Text.loading.text(lang))
                         .transition(.opacity)
                 } else {
-                    L03IconButton(title: L03Text.start.text(lang), symbol: "play", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
+                    L03IconButton(title: L03Text.start.text(lang), symbol: "play.fill", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
                         withAnimation(CheinMotion.glass) { starting = true }
                         Task {
                             try? await Task.sleep(for: .milliseconds(700))
@@ -170,28 +172,28 @@ struct RoamStartPage: View {
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
-            .padding(.bottom, CheinSpace.cardGap)
-            .background(CheinColor.ground)
+            .background(LinearGradient(colors: [.clear, CheinColor.ground, CheinColor.ground], startPoint: .top, endPoint: .bottom))
         }
     }
 
     private var loading: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.surface)
-                .frame(height: L03Measure.mapBand + CheinSpace.rowHeight)
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(width: CheinSpace.rowHeight * 4, height: CheinSpace.titleToContent)
-            CheinRadius.continuous(CheinRadius.s)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.fieldHeight)
-            CheinRadius.continuous(CheinRadius.card)
-                .fill(CheinColor.surface)
-                .frame(height: CheinSpace.rowHeight * 2)
+        ScrollView {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                CheinColor.textPrimary.opacity(0.06)
+                    .frame(height: 260)
+                VStack(alignment: .leading, spacing: CheinRadius.s) {
+                    ForEach(0..<4, id: \.self) { row in
+                        CheinRadius.continuous(CheinRadius.s)
+                            .fill(CheinColor.textPrimary.opacity(0.06))
+                            .frame(height: row == 0 ? 28 : row == 1 ? 16 : 120)
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                (width - 2 * CheinSpace.side) * (row == 0 ? 0.7 : row == 1 ? 0.5 : 1)
+                            }
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+            }
         }
-        .padding(CheinSpace.side)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityLabel(L03Text.loading.text(lang))
     }
 
@@ -224,19 +226,20 @@ struct RoamStartPage: View {
         Toggle(isOn: on) {
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                 Text(title)
-                    .font(.chein(.body))
+                    .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let sub {
                     Text(sub)
-                        .font(.chein(.footnote))
+                        .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .tint(CheinColor.success)
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, 18)
+        .padding(.vertical, CheinRadius.s)
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
@@ -245,46 +248,35 @@ struct RoamStartPage: View {
         return title
     }
 
-    private func routeTint(_ index: Int) -> Color {
-        switch index {
-        case 0: return CheinColor.success
-        case 1: return CheinColor.accent
-        default: return CheinColor.warning
-        }
-    }
-
     private func check(_ title: String, symbol: String, sub: String?, value: String?, tint: Color? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: CheinSpace.cardGap) {
-                Image(systemName: symbol)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
-                    .background(tint ?? CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                L03CellIcon(symbol: symbol)
                 VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
                     Text(title)
-                        .font(.chein(.body))
+                        .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let sub {
                         Text(sub)
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textTertiary)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: L03Measure.tight)
                 if let value {
                     Text(value)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(tint ?? CheinColor.textTertiary)
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.horizontal, 18)
+            .padding(.vertical, CheinRadius.s)
             .frame(minHeight: CheinSpace.rowHeight)
             .contentShape(Rectangle())
         }
@@ -338,4 +330,52 @@ enum L03StartTopics {
         "t5": CheinCopy(zh: "中年的一天", en: "A day in midlife"),
         "t6": CheinCopy(zh: "城市相机", en: "City Camera")
     ]
+}
+
+/// v36 .state-box used by the route picker and the live map.
+struct RoamStatusPanel: View {
+    var onPermission: (() -> Void)? = nil
+    @EnvironmentObject private var chrome: L03Chrome
+    @Environment(\.cheinLang) private var lang
+    @State private var taps = 0
+
+    var body: some View {
+        let locked = onPermission != nil
+        VStack(spacing: 14) {
+            Image(systemName: locked ? "lock.fill" : "person.fill")
+                .font(.chein(.title2, weight: .semibold))
+                .frame(width: 56, height: 56)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+            Text((locked ? L03Text.locationOff : L03Text.signInTitle).text(lang))
+                .font(.chein(.title3, weight: .bold))
+            Text((locked ? L03Text.locationFollow : L03Text.signInDetail).text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(maxWidth: 260)
+            Button {
+                taps += 1
+                if let onPermission { onPermission() }
+                else { chrome.go(CheinLink.to("login")) }
+            } label: {
+                Text((locked ? L03Text.goTurnOn : L03Text.signIn).text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(.horizontal, CheinRadius.card)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
+            }
+            .buttonStyle(L03PressStyle())
+            .cheinHaptic(.medium, trigger: taps)
+            .padding(.top, 10)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(CheinColor.textPrimary)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, CheinRadius.card)
+        .padding(.vertical, 32)
+        .background(CheinColor.settingsGround.opacity(locked ? 0.75 : 0), in: CheinRadius.continuous(CheinRadius.card))
+        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
+        .padding(.horizontal, CheinSpace.side)
+    }
 }

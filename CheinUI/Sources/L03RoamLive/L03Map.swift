@@ -38,6 +38,92 @@ struct L03Viewport {
     static let full = L03Viewport()
 }
 
+/// The prototype's map colours (`.§street`, `.§blk`, `.§river`, fog pattern, glow, route walk).
+enum L03MapInk {
+    static func rgb(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> Color {
+        Color(red: r / 255, green: g / 255, blue: b / 255, opacity: a)
+    }
+    static let street = rgb(43, 47, 54)
+    static let block = rgb(22, 24, 28)
+    static let river = rgb(18, 42, 64)
+    static let riverDash = rgb(28, 61, 92)
+    static let fog = rgb(42, 45, 51)
+    static let fogDotA = rgb(58, 62, 70)
+    static let fogDotB = rgb(51, 54, 61)
+    static let glow = rgb(255, 196, 77, 0.13)
+    static let label = rgb(255, 255, 255, 0.22)
+    static let labelLit = rgb(255, 226, 150, 0.85)
+    static let routeBase = rgb(255, 255, 255, 0.35)
+    static let walk = rgb(255, 214, 10)
+    static let pinDone = rgb(255, 214, 10)
+}
+
+/// The prototype's 400×800 city drawing: a 4×6 grid of jittered quads (`RJ.geo`).
+enum L03Geo {
+    static let width: Double = 400
+    static let height: Double = 800
+    static let vertices: [[CGPoint]] = {
+        var rows: [[CGPoint]] = []
+        for j in 0...6 {
+            var row: [CGPoint] = []
+            for i in 0...4 {
+                let edge = i == 0 || i == 4 || j == 0 || j == 6
+                let jx: Double = edge ? 0 : Double((i * 37 + j * 91) % 23 - 11) * 2.2
+                let jy: Double = edge ? 0 : Double((i * 53 + j * 29) % 19 - 9) * 2.4
+                let x: Double = (Double(i) * width / 4 + jx).rounded()
+                let y: Double = (Double(j) * height / 6 + jy).rounded()
+                row.append(CGPoint(x: x, y: y))
+            }
+            rows.append(row)
+        }
+        return rows
+    }()
+
+    /// District `d<n>` polygon in world units.
+    static func quad(_ id: String) -> [CGPoint] {
+        guard let n = Int(id.dropFirst()), n >= 0, n < 24 else { return [] }
+        let i = n % 4
+        let j = n / 4
+        let v = vertices
+        return [v[j][i], v[j][i + 1], v[j + 1][i + 1], v[j + 1][i]]
+    }
+
+    static func centre(_ id: String) -> CGPoint {
+        let pts = quad(id)
+        guard !pts.isEmpty else { return .zero }
+        let sx: CGFloat = pts.reduce(0) { $0 + $1.x }
+        let sy: CGFloat = pts.reduce(0) { $0 + $1.y }
+        return CGPoint(x: sx / 4, y: sy / 4)
+    }
+}
+
+/// Maps world units onto the view like SVG `preserveAspectRatio="xMidYMid slice"`.
+struct L03MapFit {
+    let scale: CGFloat
+    let dx: CGFloat
+    let dy: CGFloat
+
+    init(viewport: L03Viewport, size: CGSize) {
+        let vx = CGFloat(viewport.x * L03Geo.width)
+        let vy = CGFloat(viewport.y * L03Geo.height)
+        let vw = CGFloat(viewport.w * L03Geo.width)
+        let vh = CGFloat(viewport.h * L03Geo.height)
+        let s: CGFloat = max(size.width / max(vw, 1), size.height / max(vh, 1))
+        scale = s
+        dx = (size.width - vw * s) / 2 - vx * s
+        dy = (size.height - vh * s) / 2 - vy * s
+    }
+
+    func world(_ p: CGPoint) -> CGPoint {
+        CGPoint(x: p.x * scale + dx, y: p.y * scale + dy)
+    }
+
+    /// Normalised (0…1 of the 400×800 drawing) to view points.
+    func unit(_ x: Double, _ y: Double) -> CGPoint {
+        world(CGPoint(x: x * L03Geo.width, y: y * L03Geo.height))
+    }
+}
+
 struct L03Map: View {
     var lit: Set<String> = []
     var showFog = true
@@ -47,6 +133,7 @@ struct L03Map: View {
     var pins: [L03POI] = []
     var showPins = true
     var pinLabels = false
+    var livePinTargets = false
     var done: Set<String> = []
     var dot: (Double, Double)?
     var dimDot = false
@@ -54,6 +141,8 @@ struct L03Map: View {
     var teams: [L03Team] = []
     var clusters: [L03Cluster] = []
     var viewport = L03Viewport.full
+    /// Live drifting mist instead of the dotted district fog (prototype zz-mist.js on roam-session / roam-map).
+    var mist = false
     /// The POI the walker just reached: its pin pulses until checked in (prototype `.pin.arrive`).
     var arriving: String? = nil
     var onPin: (L03POI) -> Void = { _ in }
@@ -65,33 +154,44 @@ struct L03Map: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
+            let fit = L03MapFit(viewport: viewport, size: size)
             ZStack {
                 Canvas { context, canvasSize in
-                    draw(context: &context, size: canvasSize)
+                    draw(context: &context, fit: L03MapFit(viewport: viewport, size: canvasSize), size: canvasSize)
                 }
+                .animation(CheinMotion.glass, value: lit)
                 .accessibilityHidden(true)
                 if showLabels {
                     ForEach(L03Data.districts) { district in
                         let on = !showFog || lit.contains(district.id)
                         Text(district.name.text(lang))
                             .font(.chein(.caption, weight: .semibold))
-                            .foregroundStyle(on ? CheinColor.warning : CheinColor.textTertiary)
-                            .multilineTextAlignment(.center)
-                            .l03Fit()
-                            .frame(maxWidth: CheinSpace.rowHeight)
-                            .position(point(district.x, district.y, size))
+                            .foregroundStyle(on ? L03MapInk.labelLit : L03MapInk.label)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .scaleEffect(fit.scale)
+                            .position(fit.world(L03Geo.centre(district.id)))
+                            .animation(CheinMotion.glass, value: on)
                             .allowsHitTesting(false)
                     }
+                }
+                if mist, showFog {
+                    L03MistLayer(holes: mistHoles(fit), radius: 46)
                 }
                 if clusters.isEmpty, showPins {
                     ForEach(pins) { poi in
                         Button { onPin(poi) } label: {
-                            pinFace(poi)
+                            let pin = pinFace(poi, scale: fit.scale)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                                 .background { if arriving == poi.id { L03ArrivePulse() } }
+                            if livePinTargets {
+                                pin.contentShape(Circle())
+                            } else {
+                                pin
+                            }
                         }
                         .buttonStyle(L03L03MapPressStyle())
-                        .position(point(poi.x, poi.y, size))
+                        .position(fit.unit(poi.x, poi.y))
                         .accessibilityLabel(poi.name.text(lang) + (done.contains(poi.id) ? L03Text.checkedSuffix.text(lang) : ""))
                     }
                 }
@@ -112,9 +212,10 @@ struct L03Map: View {
                 ForEach(runners) { runner in
                     Button { onRunner(runner) } label: {
                         L03RunnerPin(runner: runner)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .contentShape(Circle())
                     }
                     .buttonStyle(L03L03MapPressStyle())
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .position(point(runner.x, runner.y, size))
                     .accessibilityLabel(runner.name.text(lang))
                 }
@@ -134,28 +235,55 @@ struct L03Map: View {
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
                     .buttonStyle(L03L03MapPressStyle())
-                    .position(point(team.x, team.y, size))
+                    .position(fit.unit(team.x, team.y))
                     .accessibilityLabel(team.name.text(lang))
                 }
                 if let dot {
-                    ZStack {
-                        Circle()
-                            .fill(CheinColor.accent.opacity(0.25))
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        Circle()
-                            .fill(CheinColor.accent)
-                            .frame(width: CheinRadius.m, height: CheinRadius.m)
-                            .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
-                    }
-                    .opacity(dimDot ? 0.2 : 1)
-                    .animation(CheinMotion.press, value: dimDot)
-                    .position(point(dot.0, dot.1, size))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                    L03MapDot(scale: fit.scale)
+                        .opacity(dimDot ? 0.2 : 1)
+                        .animation(CheinMotion.press, value: dimDot)
+                        .position(fit.unit(dot.0, dot.1))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
         }
-        .background(CheinColor.surface)
+        .background(L03MapInk.street)
+        .clipped()
+    }
+
+    /// Prototype `roamMap()` seed: five points around each lit district, the walked route every 2 %, and the dot.
+    private func mistHoles(_ fit: L03MapFit) -> [CGPoint] {
+        var out: [CGPoint] = []
+        for district in L03Data.districts where lit.contains(district.id) {
+            let quad = L03Geo.quad(district.id).map { fit.world($0) }
+            guard !quad.isEmpty else { continue }
+            let xs = quad.map(\.x)
+            let ys = quad.map(\.y)
+            let bw: CGFloat = (xs.max() ?? 0) - (xs.min() ?? 0)
+            let bh: CGFloat = (ys.max() ?? 0) - (ys.min() ?? 0)
+            let c = fit.world(L03Geo.centre(district.id))
+            for a in 0..<5 {
+                let ang = Double(a) * 1.3
+                out.append(CGPoint(x: c.x + CGFloat(cos(ang)) * bw * 0.25, y: c.y + CGFloat(sin(ang)) * bh * 0.25))
+            }
+        }
+        if showRoute {
+            let pts = L03Data.liveRoute
+            let walked = max(0, min(1, routeProgress))
+            var f = 0.0
+            while f <= walked, pts.count > 1 {
+                let scaled = f * Double(pts.count - 1)
+                let i = min(pts.count - 2, Int(scaled))
+                let local = scaled - Double(i)
+                let a = pts[i]
+                let b = pts[i + 1]
+                out.append(fit.unit(a.0 + (b.0 - a.0) * local, a.1 + (b.1 - a.1) * local))
+                f += 0.02
+            }
+        }
+        if let dot { out.append(fit.unit(dot.0, dot.1)) }
+        return out
     }
 
     private func clusterLabel(_ cluster: L03Cluster) -> String {
@@ -165,74 +293,121 @@ struct L03Map: View {
         return "\(cluster.name.text(lang))，\(cluster.count) 个据点，点开放大"
     }
 
+    /// Screen-percentage overlays (runners, clusters) sit on the view, not the drawing — prototype `left:x%;top:y%`.
     private func point(_ x: Double, _ y: Double, _ size: CGSize) -> CGPoint {
-        CGPoint(
-            x: (x - viewport.x) / viewport.w * size.width,
-            y: (y - viewport.y) / viewport.h * size.height
-        )
+        CGPoint(x: x * size.width, y: y * size.height)
     }
 
-    private func pinFace(_ poi: L03POI) -> some View {
-        VStack(spacing: 0) {
+    private func pinFace(_ poi: L03POI, scale: CGFloat) -> some View {
+        let s: CGFloat = min(max(scale, 0.7), 1.6)
+        let isDone = done.contains(poi.id)
+        // SVG anchors the marker centre, independent of the label's line count.
+        return ZStack {
+            Circle()
+                .fill(CheinColor.primaryFill.opacity(0.12))
+                .frame(width: 34 * s, height: 34 * s)
+            Circle()
+                .fill(isDone ? L03MapInk.pinDone : L03Paint.color(poi.tone))
+                .frame(width: 22 * s, height: 22 * s)
+                .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 2.5 * s))
+            if isDone {
+                Image(systemName: "checkmark")
+                    .font(.chein(.caption, weight: .heavy))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .scaleEffect(s * 0.85)
+            } else {
+                Circle()
+                    .fill(CheinColor.primaryFill)
+                    .frame(width: 6.8 * s, height: 6.8 * s)
+            }
+        }
+        .overlay(alignment: .top) {
             if pinLabels {
                 Text(poi.name.text(lang))
                     .font(.chein(.caption, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .multilineTextAlignment(.center)
                     .l03Fit()
-                    .shadow(color: CheinColor.ground, radius: 0, x: 0, y: 1)
-                    .shadow(color: CheinColor.ground, radius: 1)
-                    .frame(maxWidth: CheinSpace.rowHeight * 2)
-            }
-            ZStack {
-                Circle()
-                    .fill(CheinColor.primaryFill.opacity(0.18))
-                    .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
-                Circle()
-                    .fill(done.contains(poi.id) ? CheinColor.warning : L03Paint.color(poi.tone))
-                    .frame(width: CheinRadius.card, height: CheinRadius.card)
-                    .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: L03Measure.tight / 4))
-                if done.contains(poi.id) {
-                    Image(systemName: "checkmark")
-                        .font(.chein(.caption, weight: .bold))
-                        .foregroundStyle(CheinColor.primaryText)
-                } else {
-                    Circle()
-                        .fill(CheinColor.primaryFill)
-                        .frame(width: CheinRadius.xs, height: CheinRadius.xs)
-                }
+                    .shadow(color: CheinColor.primaryText, radius: 0, x: 0, y: 1)
+                    .shadow(color: CheinColor.primaryText, radius: 1.5)
+                    .frame(maxWidth: CheinSpace.rowHeight * 2.5)
+                    .fixedSize()
+                    .alignmentGuide(.top) { $0[.bottom] }
             }
         }
     }
 
-    private func draw(context: inout GraphicsContext, size: CGSize) {
-        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(CheinColor.surface))
-        let cellW = size.width / viewport.w / 4 * 0.78
-        let cellH = size.height / viewport.h / 6 * 0.72
+    private func polygon(_ pts: [CGPoint], _ fit: L03MapFit) -> Path {
+        var path = Path()
+        guard let first = pts.first else { return path }
+        path.move(to: fit.world(first))
+        for p in pts.dropFirst() { path.addLine(to: fit.world(p)) }
+        path.closeSubpath()
+        return path
+    }
+
+    private func draw(context: inout GraphicsContext, fit: L03MapFit, size: CGSize) {
+        let s = fit.scale
+        context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(L03MapInk.street))
+        let gap = StrokeStyle(lineWidth: 5 * s, lineJoin: .round)
+        // blocks
         for district in L03Data.districts {
-            let on = !showFog || lit.contains(district.id)
-            let origin = point(district.x, district.y, size)
-            let rect = CGRect(x: origin.x - cellW / 2, y: origin.y - cellH / 2, width: cellW, height: cellH)
-            let path = Path(roundedRect: rect, cornerRadius: CheinRadius.s)
-            if on {
-                context.fill(path, with: .color(CheinColor.warning.opacity(0.28)))
+            let path = polygon(L03Geo.quad(district.id), fit)
+            context.fill(path, with: .color(L03MapInk.block))
+            context.stroke(path, with: .color(L03MapInk.street), style: gap)
+        }
+        // river
+        var river = Path()
+        river.move(to: fit.world(CGPoint(x: -10, y: 318)))
+        river.addCurve(to: fit.world(CGPoint(x: 210, y: 352)), control1: fit.world(CGPoint(x: 80, y: 300)), control2: fit.world(CGPoint(x: 140, y: 360)))
+        river.addCurve(to: fit.world(CGPoint(x: 410, y: 330)), control1: fit.world(CGPoint(x: 280, y: 344)), control2: fit.world(CGPoint(x: 330, y: 300)))
+        context.stroke(river, with: .color(L03MapInk.river), lineWidth: 24 * s)
+        context.stroke(river, with: .color(L03MapInk.riverDash), style: StrokeStyle(lineWidth: 2 * s, dash: [6 * s, 8 * s]))
+        // glow on lit districts, dotted fog on the rest
+        var fogPath = Path()
+        for district in L03Data.districts {
+            let path = polygon(L03Geo.quad(district.id), fit)
+            if !showFog || lit.contains(district.id) {
+                context.fill(path, with: .color(L03MapInk.glow))
             } else {
-                context.fill(path, with: .color(CheinColor.ground))
-                context.fill(path, with: .color(CheinColor.surface.opacity(0.55)))
+                fogPath.addPath(path)
             }
         }
-        var river = Path()
-        river.move(to: point(0, 0.40, size))
-        river.addQuadCurve(to: point(1, 0.42, size), control: point(0.5, 0.36, size))
-        context.stroke(river, with: .color(CheinColor.accent.opacity(0.55)), lineWidth: CheinRadius.s)
-        context.stroke(river, with: .color(CheinColor.accent.opacity(0.9)), style: StrokeStyle(lineWidth: L03Measure.tight / 4, dash: [CheinRadius.xs, CheinRadius.s]))
+        if showFog, !mist, !fogPath.isEmpty {
+            context.drawLayer { layer in
+                layer.opacity = 0.92
+                layer.fill(fogPath, with: .color(L03MapInk.fog))
+                layer.clip(to: fogPath)
+                let cell: CGFloat = 14 * s
+                let origin = fit.world(.zero)
+                var startX = origin.x.truncatingRemainder(dividingBy: cell)
+                if startX > 0 { startX -= cell }
+                var startY = origin.y.truncatingRemainder(dividingBy: cell)
+                if startY > 0 { startY -= cell }
+                var dotsA = Path()
+                var dotsB = Path()
+                var y = startY
+                while y < size.height {
+                    var x = startX
+                    while x < size.width {
+                        dotsA.addEllipse(in: CGRect(x: x + 3 * s - 1.1 * s, y: y + 4 * s - 1.1 * s, width: 2.2 * s, height: 2.2 * s))
+                        dotsB.addEllipse(in: CGRect(x: x + 10 * s - 1.4 * s, y: y + 10 * s - 1.4 * s, width: 2.8 * s, height: 2.8 * s))
+                        x += cell
+                    }
+                    y += cell
+                }
+                layer.fill(dotsA, with: .color(L03MapInk.fogDotA))
+                layer.fill(dotsB, with: .color(L03MapInk.fogDotB))
+                layer.stroke(fogPath, with: .color(L03MapInk.street), style: gap)
+            }
+        }
         guard showRoute else { return }
-        let pts = L03Data.liveRoute.map { point($0.0, $0.1, size) }
-        stroke(pts, through: 1, color: CheinColor.textTertiary, width: L03Measure.tight / 2, context: &context, dashed: true)
-        stroke(pts, through: routeProgress, color: CheinColor.warning, width: CheinRadius.xs / 2, context: &context, dashed: false)
+        let pts = L03Data.liveRoute.map { fit.unit($0.0, $0.1) }
+        stroke(pts, through: 1, color: L03MapInk.routeBase, style: StrokeStyle(lineWidth: 4 * s, lineCap: .round, lineJoin: .round, dash: [2 * s, 9 * s]), glow: false, context: &context)
+        stroke(pts, through: routeProgress, color: L03MapInk.walk, style: StrokeStyle(lineWidth: 6 * s, lineCap: .round, lineJoin: .round), glow: true, context: &context)
     }
 
-    private func stroke(_ pts: [CGPoint], through progress: Double, color: Color, width: CGFloat, context: inout GraphicsContext, dashed: Bool) {
+    private func stroke(_ pts: [CGPoint], through progress: Double, color: Color, style: StrokeStyle, glow: Bool, context: inout GraphicsContext) {
         guard pts.count > 1 else { return }
         var lengths: [CGFloat] = [0]
         for index in 1..<pts.count {
@@ -242,9 +417,9 @@ struct L03Map: View {
         }
         let total = lengths.last ?? 1
         let limit = total * CGFloat(max(0, min(1, progress)))
+        if limit <= 0 { return }
         var path = Path()
         path.move(to: pts[0])
-        if limit <= 0 { return }
         for index in 1..<pts.count {
             if lengths[index] <= limit {
                 path.addLine(to: pts[index])
@@ -257,10 +432,41 @@ struct L03Map: View {
                 break
             }
         }
-        let style = dashed
-            ? StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: [L03Measure.tight / 4, CheinRadius.s])
-            : StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-        context.stroke(path, with: .color(color), style: style)
+        if glow {
+            context.drawLayer { layer in
+                layer.addFilter(.shadow(color: color.opacity(0.6), radius: 6))
+                layer.stroke(path, with: .color(color), style: style)
+            }
+        } else {
+            context.stroke(path, with: .color(color), style: style)
+        }
+    }
+}
+
+/// The walker: blue dot with a white ring and a pulse (prototype `.§dot` + `.§dotpulse`).
+struct L03MapDot: View {
+    var scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
+    var body: some View {
+        let s: CGFloat = min(max(scale, 0.7), 1.6)
+        return ZStack {
+            Circle()
+                .fill(CheinColor.accent.opacity(0.25))
+                .frame(width: 40 * s, height: 40 * s)
+                .scaleEffect(reduceMotion ? 1 : (pulse ? 1.6 : 0.4))
+                .opacity(reduceMotion ? 1 : (pulse ? 0 : 1))
+            Circle()
+                .fill(CheinColor.accent)
+                .frame(width: 16 * s, height: 16 * s)
+                .overlay(Circle().stroke(CheinColor.primaryFill, lineWidth: 3 * s))
+        }
+        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(CheinMotion.sheet.speed(0.5).repeatForever(autoreverses: false)) { pulse = true }
+        }
     }
 }
 
@@ -954,5 +1160,90 @@ struct L03ArrivePulse: View {
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// The drifting mist over the live map (prototype `P.mist`): dark wash, two noise layers sliding sideways,
+/// soft holes where the walker has been.
+struct L03MistLayer: View {
+    /// Points already cleared, in view coordinates.
+    var holes: [CGPoint]
+    var radius: CGFloat = 46
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let t: Double = reduceMotion ? 0 : timeline.date.timeIntervalSince(start)
+                draw(context: &context, size: size, t: t)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(context: inout GraphicsContext, size: CGSize, t: Double) {
+        let holes = self.holes
+        let radius = self.radius
+        context.drawLayer { layer in
+            CheinMist.draw(&layer, size: size, elapsed: t)
+            layer.blendMode = .destinationOut
+            for (index, p) in holes.enumerated() {
+                let rad: CGFloat = radius * (0.85 + 0.3 * CGFloat((index * 37) % 10) / 10)
+                let stops: [Gradient.Stop] = [
+                    .init(color: CheinColor.primaryText.opacity(0.95), location: 0),
+                    .init(color: CheinColor.primaryText.opacity(0.6), location: 0.6),
+                    .init(color: CheinColor.primaryText.opacity(0), location: 1)
+                ]
+                let rect = CGRect(x: p.x - rad, y: p.y - rad, width: rad * 2, height: rad * 2)
+                layer.fill(Path(ellipseIn: rect), with: .radialGradient(Gradient(stops: stops), center: p, startRadius: rad * 0.25, endRadius: rad))
+            }
+        }
+    }
+}
+
+/// "城市点亮" progress ring (prototype `.gp-mist-ring`): 76 pt dark glass disc, teal arc.
+struct L03MistRing: View {
+    var pct: Double
+    @Environment(\.cheinLang) private var lang
+    @State private var tick = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(CheinColor.primaryFill.opacity(0.16), lineWidth: 4)
+                .padding(4 + 2)
+            Circle()
+                .trim(from: 0, to: min(1, pct / 100))
+                .stroke(L03MapInk.rgb(127, 212, 198), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .padding(4 + 2)
+            VStack(spacing: 1) {
+                Text(String(format: "%.1f%%", pct))
+                    .font(.chein(.footnote, weight: .heavy).width(.condensed))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text(lang == .en ? "City lit" : "城市点亮")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .frame(width: 76, height: 76)
+        .background(L03MapInk.rgb(16, 16, 20, 0.62), in: Circle())
+        .background(.ultraThinMaterial, in: Circle())
+        .shadow(color: CheinColor.primaryText.opacity(0.35), radius: 12, y: 8)
+        .scaleEffect(tick ? 1.08 : 1)
+        .onChange(of: Int(pct)) { _, _ in
+            withAnimation(CheinMotion.pop) { tick = true }
+            Task {
+                try? await Task.sleep(for: .milliseconds(220))
+                withAnimation(CheinMotion.pop) { tick = false }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(lang == .en ? String(format: "City lit %.1f%%", pct) : String(format: "城市点亮 %.1f%%", pct))
     }
 }

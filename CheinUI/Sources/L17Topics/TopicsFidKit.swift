@@ -323,7 +323,7 @@ struct L17TdRouteMap: View {
                 context.stroke(dot, with: .color(CheinColor.textPrimary), lineWidth: 2.5)
             }
         }
-        .background(CheinColor.ground)
+        .background(CheinTopic.mapGround)
         .accessibilityHidden(true)
     }
 }

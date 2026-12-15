@@ -39,6 +39,7 @@ struct ObjectCardsPage: View {
                 .animation(reduce ? nil : CheinMotion.glass, value: state)
             }
         }
+        .accessibilityHidden(sheet != nil)
         .overlay {
             if case .categories = sheet {
                 L05SheetHost(full: false, token: "categories", onDismiss: { sheet = nil }) {
@@ -276,7 +277,7 @@ struct ObjectDetailSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            L05AlbSheetTitle(copy: object.title)
+            L05SheetHeader(title: object.title)
             VStack(spacing: CheinRadius.xs) {
                 L05AlbTap(scale: 0.96) {
                     withAnimation(reduce ? nil : CheinMotion.pop.speed(0.6)) { angle += 180 }
@@ -380,20 +381,29 @@ struct RenameSheet: View {
     @State private var note = ""
     @State private var saving = false
     @State private var saveTask: Task<Void, Never>?
+    @ScaledMetric(relativeTo: .caption) private var labelInset = CheinSpace.sectionTop
+    private let fieldLabel = CheinCopy(zh: "卡名", en: "Card name")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L05AlbSheetTitle(copy: CheinCopy(zh: "改名", en: "Rename"))
+            L05SheetHeader(title: CheinCopy(zh: "改名", en: "Rename"), onDone: save)
             VStack(alignment: .leading, spacing: 0) {
-                L05Text(copy: CheinCopy(zh: "卡名", en: "Card name"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
-                    .padding(.horizontal, CheinRadius.xs / 2)
-                    .padding(.bottom, CheinRadius.xs * 0.75)
                 TextField(CheinCopy(zh: "给这张卡起个名字", en: "Name this card").text(lang), text: $name)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.cta)
-                    .background(note.isEmpty ? CheinColor.surface : CheinColor.sealInk.opacity(0.2), in: CheinRadius.continuous(CheinRadius.s))
+                    .padding(.horizontal, CheinSpace.side + 2)
+                    .padding(.top, labelInset)
+                    .padding(.bottom, CheinRadius.s)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .background(note.isEmpty ? CheinColor.surface : CheinColor.sealInk.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+                    .overlay(alignment: .topLeading) {
+                        L05Text(copy: fieldLabel, style: .caption, weight: .medium, color: CheinColor.textTertiary)
+                            .padding(.leading, CheinSpace.side + 2)
+                            .padding(.top, CheinRadius.xs + 2)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                    .accessibilityLabel(Text(fieldLabel.text(lang)))
                     .animation(CheinMotion.glass, value: note.isEmpty)
                     .disabled(saving)
                     .onChange(of: name) { _, value in
@@ -425,6 +435,7 @@ struct RenameSheet: View {
     }
 
     private func save() {
+        guard !saving else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             note = CheinCopy(zh: "名字不能为空", en: "Name can't be empty").text(lang)
@@ -460,7 +471,6 @@ private struct ObjectSheetStack: View {
     @Binding var sheet: ObjectSheet?
     var onToast: (CheinCopy) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.cheinLang) private var lang
     @State private var presented = false
     @State private var drag: CGFloat = 0
     @State private var closing = false
@@ -488,23 +498,25 @@ private struct ObjectSheetStack: View {
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { close(travel) }
-                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    .accessibilityHidden(true)
                 if let id = objectID {
-                    L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }) {
+                    L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }, hasLeadingClose: true) {
                         ScrollView {
                             if let object = L05Objects.all.first(where: { $0.id == id }) {
                                 ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
+                                    .environment(\.l05DismissSheet, { close(travel) })
                             }
                         }
                     }
                     .zIndex(1)
                 }
                 if let id = renameID {
-                    L05SheetPanel(full: true, sunk: false, shift: shift, presented: presented, travel: travel, enabled: true, onDrag: follow, onRelease: { release($0, travel) }) {
+                    L05SheetPanel(full: true, sunk: false, shift: shift, presented: presented, travel: travel, enabled: true, onDrag: follow, onRelease: { release($0, travel) }, hasLeadingClose: true) {
                         if let object = L05Objects.all.first(where: { $0.id == id }) {
                             RenameSheet(object: object) { outcome in
                                 finish(outcome)
                             }
+                            .environment(\.l05DismissSheet, { close(travel) })
                         }
                     }
                     .zIndex(2)

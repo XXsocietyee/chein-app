@@ -7,6 +7,14 @@ import FoundationNetworking
 /// Canonical service requests cross the unchanged production read policy on a synthetic wire.
 /// No writer, alternate decoder, network session, or additional approval is supplied.
 @MainActor final class ProfileFollowListPublicProfileCookieBoundaryTests: XCTestCase {
+    func testInitialFollowTabDoesNotRequireAnActiveReader() {
+        XCTAssertEqual(ProfileFollowListFlow(reader: nil).kind, .following)
+        let flow = ProfileFollowListFlow(reader: nil, initialKind: .followers)
+        XCTAssertEqual(flow.kind, .followers)
+        XCTAssertFalse(flow.isConfigured)
+        XCTAssertTrue(flow.visibleRows.isEmpty)
+    }
+
     private func context(account: Int = 7, epoch: UInt64 = 1, role: String = "player",
                          token: String = "synthetic-cookie-boundary",
                          namespace: String = "follow-cookie-fixture",

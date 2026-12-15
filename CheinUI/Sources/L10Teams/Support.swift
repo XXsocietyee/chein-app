@@ -362,10 +362,25 @@ struct L10Badge: View {
         Text(text)
             .font(.chein(.caption, weight: .semibold))
             .foregroundStyle(color)
-            .padding(.horizontal, CheinRadius.s)
-            .padding(.vertical, CheinRadius.xs)
-            .background(CheinColor.secondaryFill, in: Capsule())
-            .fixedSize(horizontal: false, vertical: true)
+            .lineLimit(1)
+            // Prototype .clubs-b-badge: 600 12px, padding 3px 9px, tone-tinted capsule.
+            .padding(.horizontal, compact ? 6 : 9)
+            .padding(.vertical, compact ? 1 : 3)
+            .background(fill, in: Capsule())
+            .fixedSize()
+    }
+
+    /// Smaller padding for the badge pinned under an avatar (prototype `padding:1px 6px`).
+    var compact: Bool = false
+
+    private var fill: Color {
+        switch tone {
+        case .neutral: CheinColor.textPrimary.opacity(0.1)
+        case .ok: CheinColor.success.opacity(0.16)
+        case .warn: CheinColor.warning.opacity(0.16)
+        case .danger: CheinColor.destructive.opacity(0.16)
+        case .lead: Color(red: 123 / 255, green: 91 / 255, blue: 214 / 255).opacity(0.24)
+        }
     }
 
     private var color: Color {
@@ -374,7 +389,7 @@ struct L10Badge: View {
         case .ok: CheinColor.success
         case .warn: CheinColor.warning
         case .danger: CheinColor.destructive
-        case .lead: CheinColor.accent
+        case .lead: Color(red: 185 / 255, green: 164 / 255, blue: 245 / 255)
         }
     }
 }
@@ -498,12 +513,13 @@ struct L10Wrap: Layout {
 
 struct L10Card<Content: View>: View {
     var raised = false
+    var radius = CheinRadius.card
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(raised ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .background(raised ? CheinColor.secondaryFill : CheinColor.surface, in: CheinRadius.continuous(radius))
             .padding(.horizontal, CheinSpace.side)
     }
 }
@@ -701,6 +717,7 @@ struct L10Skeleton: View {
 struct L10Segment: View {
     let titles: [CheinCopy]
     @Binding var index: Int
+    var teamStyle = false
     @Environment(\.cheinLang) private var lang
     @Namespace private var thumb
 
@@ -715,8 +732,8 @@ struct L10Segment: View {
                         .foregroundStyle(index == item ? CheinColor.primaryText : CheinColor.textPrimary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .padding(.horizontal, CheinRadius.xs)
+                        .frame(maxWidth: .infinity, minHeight: teamStyle ? 36 : CheinHit.minimum)
+                        .padding(.horizontal, teamStyle ? 4 : CheinRadius.xs)
                         .background {
                             if index == item {
                                 // Prototype `.seg .thumb`: one pill slides between segments.
@@ -725,13 +742,20 @@ struct L10Segment: View {
                                     .matchedGeometryEffect(id: "thumb", in: thumb)
                             }
                         }
+                        .frame(minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(L10Press())
                 .accessibilityAddTraits(index == item ? .isSelected : [])
             }
         }
-        .padding(CheinRadius.xs)
-        .background(CheinColor.secondaryFill, in: Capsule())
+        .padding(.horizontal, teamStyle ? 3 : CheinRadius.xs)
+        .padding(.vertical, teamStyle ? 0 : CheinRadius.xs)
+        .background {
+            // .seg has a 36 pt thumb and a 3 pt inset, inside the 44 pt hit area.
+            Capsule().fill(teamStyle ? CheinColor.surface : CheinColor.secondaryFill)
+                .padding(.vertical, teamStyle ? 1 : 0)
+        }
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.glass, value: index)
         .cheinHaptic(.selection, trigger: index)
@@ -820,6 +844,7 @@ struct L10MiniButton: View {
     let title: String
     var kind: Kind = .plain
     var enabled = true
+    var teamMini = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -833,9 +858,11 @@ struct L10MiniButton: View {
                 .foregroundStyle(foreground)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(minHeight: CheinHit.minimum)
+                .padding(.horizontal, teamMini ? 13 : CheinSpace.side)
+                .frame(minHeight: teamMini ? 32 : CheinHit.minimum)
                 .background(background, in: Capsule())
+                .frame(minWidth: teamMini ? CheinHit.minimum : nil, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(L10Press())
         .disabled(!enabled)
@@ -892,6 +919,9 @@ struct L10Scaffold<Content: View>: View {
     var collapsesTitle = false
     /// Team 分享 opens the invite sheet from the prototype, not the generic share row.
     var onShare: (() -> Void)? = nil
+    var teamPage = false
+    var teamFooter: AnyView? = nil
+    @State private var teamHeight: CGFloat?
     @ViewBuilder var content: () -> Content
 
     @Environment(\.l10Router) private var router
@@ -901,20 +931,24 @@ struct L10Scaffold<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            CheinColor.ground.ignoresSafeArea()
-            LinearGradient(
-                colors: [CheinColor.surface, CheinColor.ground],
-                startPoint: .top,
-                endPoint: .center
-            )
-            .ignoresSafeArea()
+            if teamPage {
+                CheinAmbientGround().ignoresSafeArea()
+            } else {
+                CheinColor.ground.ignoresSafeArea()
+                LinearGradient(
+                    colors: [CheinColor.surface, CheinColor.ground],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+                .ignoresSafeArea()
+            }
 
             if bleeds {
                 ScrollView { content() }
                     .ignoresSafeArea(edges: .top)
             } else {
                 VStack(spacing: 0) {
-                    if chrome { bar }
+                    if chrome { bar.padding(.top, teamPage ? -6 : 0) }
                     ScrollView {
                         if collapsesTitle {
                             GeometryReader { proxy in
@@ -925,8 +959,16 @@ struct L10Scaffold<Content: View>: View {
                             }
                             .frame(height: 0)
                         }
-                        content()
+                        if teamFooter != nil {
+                            // .clubs-b-cta follows a short form and stays visible for long forms.
+                            content()
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { teamHeight = $0 + (collapsesTitle ? CheinRadius.xs : 0) }
+                        } else {
+                            content()
+                        }
                     }
+                    .frame(maxHeight: teamFooter == nil ? nil : teamHeight)
+                    .padding(.top, teamPage && !chrome ? -6 : 0)
                     .coordinateSpace(name: "l10scroll")
                     .onPreferenceChange(L10ScrollY.self) { y in
                         guard collapsesTitle else { return }
@@ -935,6 +977,7 @@ struct L10Scaffold<Content: View>: View {
                             withAnimation(CheinMotion.push) { scrolled = next }
                         }
                     }
+                    teamFooter
                 }
             }
             if bleeds && chrome {
@@ -956,7 +999,11 @@ struct L10Scaffold<Content: View>: View {
 
     private var bar: some View {
         HStack(spacing: CheinRadius.xs) {
+            // Bare chevron on plain ground; glass disc only when the bar floats over hero imagery.
             CheinBackButton { router.back() }
+                .background {
+                    if bleeds { Circle().fill(.ultraThinMaterial) }
+                }
             Spacer(minLength: CheinRadius.xs)
             if let title, !bleeds {
                 L10Text(copy: title, style: .body, weight: .semibold, alignment: .center)
@@ -967,6 +1014,9 @@ struct L10Scaffold<Content: View>: View {
             Spacer(minLength: CheinRadius.xs)
             if share {
                 L10ShareButton(shown: $showShare, action: onShare)
+                    .background {
+                        if bleeds || teamPage { Circle().fill(.ultraThinMaterial) }
+                    }
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
@@ -991,21 +1041,29 @@ extension View {
 
 struct L10SheetTitle: View {
     let title: CheinCopy
+    var centered = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l10Close) private var l10Close
     @Environment(\.l10SheetDrag) private var l10SheetDrag
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
-            L10Text(copy: title, style: .title3, weight: .bold)
-            Spacer(minLength: CheinRadius.xs)
-            CheinGlassClose {
-                dismiss()
-                l10Close()
+            if centered {
+                CheinGlassClose { l10Close() }
+                L10Text(copy: title, style: .title3, weight: .bold, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                Color.clear.frame(width: CheinHit.minimum, height: 1)
+            } else {
+                L10Text(copy: title, style: .title3, weight: .bold)
+                Spacer(minLength: CheinRadius.xs)
+                CheinGlassClose {
+                    dismiss()
+                    l10Close()
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.side)
+        .padding(.top, centered ? 0 : CheinSpace.side)
         .contentShape(Rectangle())
         .simultaneousGesture(headerDrag)
     }
@@ -1462,11 +1520,19 @@ struct L10ToastBar: View {
     }
 }
 
+/// Prototype .clubs-b-row
+enum L10TeamRow {
+    static let minimumHeight: CGFloat = 64
+    static let labelSpacing: CGFloat = 2
+    static let verticalPadding: CGFloat = 11
+}
+
 struct L10ToggleRow: View {
     let title: CheinCopy
     var subtitle: CheinCopy?
     @Binding var isOn: Bool
     var locked = false
+    var teamStyle = false
     var onChange: (Bool) -> Void = { _ in }
 
     var body: some View {
@@ -1478,18 +1544,19 @@ struct L10ToggleRow: View {
                 onChange(value)
             }
         )) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L10Text(copy: title, style: .body, weight: .semibold)
+            VStack(alignment: .leading, spacing: teamStyle ? L10TeamRow.labelSpacing : CheinRadius.xs) {
+                L10Text(copy: title, style: teamStyle ? .subhead : .body, weight: teamStyle ? .medium : .semibold)
                 if let subtitle {
                     L10Text(copy: subtitle, style: .footnote, color: CheinColor.textSecondary)
                 }
             }
+            .padding(.vertical, teamStyle ? L10TeamRow.verticalPadding : 0)
         }
         .toggleStyle(.switch)
         .tint(CheinColor.success)
         .disabled(locked)
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .frame(minHeight: teamStyle ? L10TeamRow.minimumHeight : CheinSpace.rowHeight)
     }
 }
 

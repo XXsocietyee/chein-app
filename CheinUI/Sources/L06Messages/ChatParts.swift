@@ -1,6 +1,19 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 import CheinDesign
 import CheinAssets
+
+// proto.css dark chat surfaces and discord.js role colours.
+enum L06ChatInk {
+    static let raised = Color(red: 42 / 255, green: 42 / 255, blue: 44 / 255)
+    static let secondary = Color(white: 199 / 255)
+    static let muted = Color(white: 168 / 255)
+    static let admin = Color(red: 100 / 255, green: 168 / 255, blue: 1)
+    static let mention = Color(red: 156 / 255, green: 200 / 255, blue: 1)
+    static let highlight = Color(red: 1, green: 214 / 255, blue: 10 / 255)
+}
 
 /// Shared pieces of the chat engine (proto/pages/channel/_shared.js from l.501 + discord.js chat CSS):
 /// typing dots, voice bars, the hold-to-talk recorder card, skeletons, centred state boxes, photo tiles,
@@ -239,6 +252,17 @@ struct L06ChatPhoto: View {
         CheinPicture(path, mode: mode)
     }
 
+    func thumbnail(width: CGFloat, maxHeight: CGFloat) -> some View {
+        var aspect: CGFloat = 8 / 5
+        #if canImport(UIKit)
+        if let size = CheinAssets.uiImage(path)?.size, size.width > 0, size.height > 0 {
+            aspect = size.width / size.height
+        }
+        #endif
+        let height = min(width / aspect, maxHeight)
+        return frame(width: height * aspect, height: height)
+    }
+
     static func path(for bubble: L06Bubble) -> String {
         if let src = bubble.src { return src }
         if bubble.kind == .route, let topic = bubble.topicID, let cover = topicCovers[topic] { return cover }
@@ -259,14 +283,22 @@ struct L06ChatFace: View {
     let id: String
     var size: CGFloat = 40
 
+    private var tint: Color {
+        switch id {
+        case "host": Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
+        case "lin": Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
+        default: L06People.color(id)
+        }
+    }
+
     var body: some View {
         ZStack {
-            Circle().fill(L06People.color(id))
+            Circle().fill(tint)
             if let path = L06People.picture(id) {
                 CheinPicture(path).clipShape(Circle())
             } else {
                 Text(L06People.letter(id))
-                    .font(.chein(size >= 30 ? .body : .caption, weight: .bold))
+                    .font(.chein(size >= 40 ? .subhead : .footnote, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
         }
@@ -347,6 +379,7 @@ struct L06ChatViewer: View {
         }
         .opacity(shown ? 1 : 0)
         .onAppear { withAnimation(CheinMotion.glass) { shown = true } }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
     }
@@ -381,15 +414,87 @@ struct L06ChatViewer: View {
     }
 }
 
+/// In a room text row the name opens a profile; only the message is lifted.
+struct L06ChatTextBounds: PreferenceKey {
+    enum Part { case heading, body }
+    static var defaultValue: [Part: Anchor<CGRect>] { [:] }
+
+    static func reduce(value: inout [Part: Anchor<CGRect>], nextValue: () -> [Part: Anchor<CGRect>]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+#if canImport(UIKit)
+/// Native press recognizers fail when the enclosing scroll view starts panning.
+private struct L06ChatTouch: UIViewRepresentable {
+    let heading: CGRect?
+    @Binding var pressing: Bool
+    let onTap: () -> Void
+    let onHold: () -> Void
+
+    func makeUIView(context: Context) -> Surface {
+        let view = Surface()
+        let hold = UILongPressGestureRecognizer(target: view, action: #selector(Surface.hold(_:)))
+        hold.minimumPressDuration = 0.48
+        hold.allowableMovement = CheinRadius.xs
+        let tap = UITapGestureRecognizer(target: view, action: #selector(Surface.tap))
+        tap.require(toFail: hold)
+        view.addGestureRecognizer(hold)
+        view.addGestureRecognizer(tap)
+        return view
+    }
+
+    func updateUIView(_ view: Surface, context: Context) {
+        view.input = self
+    }
+
+    final class Surface: UIView {
+        var input: L06ChatTouch?
+
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            bounds.contains(point) && input?.heading?.contains(point) != true
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { input?.pressing = true }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { input?.pressing = false }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { input?.pressing = false }
+
+        @objc func tap() { input?.onTap() }
+        @objc func hold(_ gesture: UILongPressGestureRecognizer) {
+            if gesture.state == .began { input?.onHold() }
+        }
+    }
+}
+#endif
+
+private struct L06ChatHitArea: Shape {
+    let heading: CGRect?
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        if let heading, rect.intersects(heading) {
+            path.addRect(rect.intersection(heading))
+        }
+        return path
+    }
+}
+
 /// Bubble press wrapper: shrinks while pressed, taps through, and after 0.48 s reports a long press with the
 /// bubble's frame in the chat coordinate space so the lift menu can grow from the bubble itself.
 struct L06ChatPress<Content: View>: View {
     var flash = false
     let label: CheinCopy
+    let textOnly: Bool
+    let roomText: Bool
+    let alignment: Alignment
     let onTap: () -> Void
     let onHold: (CGRect) -> Void
     @ViewBuilder var content: () -> Content
+    #if canImport(UIKit)
     @State private var pressing = false
+    #else
+    @GestureState private var pressing = false
+    #endif
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -398,23 +503,51 @@ struct L06ChatPress<Content: View>: View {
             .brightness(flash ? 0.1 : 0)
             .animation(CheinMotion.press, value: pressing)
             .animation(CheinMotion.pop, value: flash)
-            .overlay {
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
+            .overlayPreferenceValue(L06ChatTextBounds.self) { anchors in
                 GeometryReader { proxy in
+                    let heading = anchors[.heading].map { proxy[$0] }
+                    let lift = {
+                        let frame = proxy.frame(in: .named(L06ChatSpace.name))
+                        let body = anchors[.body].map { proxy[$0] }
+                        onHold(body?.offsetBy(dx: frame.minX, dy: frame.minY) ?? frame)
+                    }
+                    #if canImport(UIKit)
+                    if roomText {
+                        // Keep the name tappable and let scrolling cancel the message press.
+                        Color.clear
+                            .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
+                            .onLongPressGesture(
+                                minimumDuration: 0.48, maximumDistance: CheinRadius.xs,
+                                perform: lift, onPressingChanged: { pressing = $0 }
+                            )
+                    } else {
+                        L06ChatTouch(heading: heading, pressing: $pressing, onTap: onTap, onHold: lift)
+                    }
+                    #else
                     Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture { onTap() }
-                        .onLongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs, perform: {
-                            pressing = false
-                            onHold(proxy.frame(in: .named(L06ChatSpace.name)))
-                        }, onPressingChanged: { down in
-                            pressing = down
-                        })
+                        .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
+                        .gesture(
+                            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
+                                .updating($pressing) { down, state, _ in state = down }
+                                .exclusively(before: TapGesture())
+                                .onEnded { gesture in
+                                    switch gesture {
+                                    case .first: lift()
+                                    case .second: onTap()
+                                    }
+                                }
+                        )
+                    #endif
                 }
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(label.text(lang)))
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { onTap() }
+            .accessibilityAction {
+                // A plain text tap has no action. VoiceOver activation opens its menu.
+                if textOnly { onHold(.zero) } else { onTap() }
+            }
             .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { onHold(.zero) }
     }
 }

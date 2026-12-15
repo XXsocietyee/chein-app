@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // play-kit: the 25 kits of `proto/pages/gameplay/kits.js`, shown one at a time in a glass card
@@ -7,25 +8,42 @@ import SwiftUI
 
 struct PlayKitPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
         let index = PlayKits.order.firstIndex(of: session.state) ?? 0
         let id = PlayKits.order[index]
-        PlayScreen(navTitle: "玩法 · 全部", trailing: .filter) {
+        PlayScreen(largeTitle: "玩法 · 全部", trailing: .filter) {
+            if sessionPage != nil {
+                Txt("本地练习 · 积分和奖励仅供体验", en: "Local practice · Points and rewards are simulated", style: .footnote, role: .secondary)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             L20PlayKitGlassCard {
-                KitHost(id: id, onContinue: { session.report("已记在你的收藏里") })
+                if L20Play.needsStation(id, hosted: sessionPage != nil) {
+                    StateBox(system: "mappin.slash", title: "暂不可用", detail: "请从正在游玩的站点打开此任务")
+                } else {
+                    KitHost(id: id, onContinue: {
+                        if sessionPage != nil { step(1) } else { session.report("已记在你的收藏里") }
+                    })
+                }
             }
             .id(id)
             .transition(.opacity)
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.cardGap / 2)
-            HStack(spacing: CheinSpace.cardGap) {
+            .padding(.top, CheinRadius.xs / 2)
+            let steps = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+            steps {
                 PButton("‹ 上一种", en: "‹ Previous", kind: .secondary, haptic: .selection) { step(-1) }
                 PButton("下一种 ›", en: "Next ›", kind: .secondary, haptic: .selection) { step(1) }
             }
             .padding(.horizontal, CheinSpace.side)
-            Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .tertiary, align: .center)
+            .padding(.top, CheinRadius.s + CheinRadius.xs / 4)
+            Txt("\(PlayKits.cat[id] ?? "") · \(PlayKits.name[id] ?? "") · \(index + 1)/\(PlayKits.order.count)", en: "\(enCat(id)) · \(enName(id)) · \(index + 1)/\(PlayKits.order.count)", style: .footnote, role: .secondary, align: .center)
+                .padding(.top, CheinRadius.s)
                 .frame(maxWidth: .infinity)
         }
         .animation(CheinMotion.glass, value: id)
@@ -50,6 +68,7 @@ fileprivate struct L20PlayKitGlassCard<Content: View>: View {
         let shape = CheinRadius.continuous(CheinRadius.card)
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             content()
+                .padding(.vertical, CheinRadius.xs / 2)
         }
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,6 +249,7 @@ private struct FidAHintRow: View {
             Tap(action: action, haptic: .light) {
                 Txt(level >= count ? "实在解不出，揭示答案" : "要个提示", style: .footnote, weight: .semibold, role: .secondary)
                     .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             Txt("当前最高 90 解谜分", style: .footnote, role: .tertiary)
             Spacer(minLength: 0)
@@ -471,14 +491,15 @@ struct SortKit: View {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     Txt("\(index + 1)", en: "\(index + 1)", weight: .bold)
                         .frame(minWidth: CheinSpace.side + CheinRadius.xs / 4)
-                    Txt("\(row.0) \(row.1)", en: "\(L20Copy.s(row.0).en) \(row.1)")
+                    Txt("\(row.0) \(row.1)", en: "\(L20Copy.s(row.0).en) \(row.1)", style: .subhead)
                     Spacer(minLength: 0)
                     arrow("arrow.up", label: "上移") { move(index, -1) }
                     arrow("arrow.down", label: "下移") { move(index, 1) }
                 }
-                .padding(.leading, CheinSpace.cardGap)
-                .padding(.trailing, CheinRadius.xs / 2)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .padding(.leading, CheinRadius.s)
+                .padding(.trailing, CheinRadius.xs)
+                .frame(minHeight: CheinSpace.cta + CheinRadius.xs / 2)
+                .background(CheinColor.primaryFill.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
             }
             PButton("确认顺序") { grade() }
                 .padding(.top, CheinSpace.cardGap / 4)
@@ -594,8 +615,8 @@ struct ClassifyKit: View {
             KitHead(kicker: "分类", title: "每条证据归到一个人", system: "line.3.horizontal.decrease")
             ForEach(Array(clues.enumerated()), id: \.offset) { index, clue in
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-                    Txt(clue)
-                    Flow {
+                    Txt(clue, style: .subhead)
+                    Flow(spacing: CheinRadius.xs) {
                         ForEach(Array(people.enumerated()), id: \.offset) { person, name in
                             CheinChip(L20Copy.s(name).text(lang), isOn: picks[index] == person) {
                                 picks[index] = person
@@ -604,9 +625,9 @@ struct ClassifyKit: View {
                         }
                     }
                 }
-                .padding(CheinSpace.cardGap)
+                .padding(CheinRadius.s)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))
+                .background(CheinColor.primaryFill.opacity(0.07), in: CheinRadius.continuous(CheinRadius.card))
             }
             if verdict?.0 != true {
                 PButton("提交") {
@@ -663,7 +684,11 @@ struct AccusationKit: View {
             .animation(CheinMotion.glass, value: picked)
             Txt("已获证词 3 条 · 指认后不能更改", style: .footnote, role: .secondary)
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, retry: {
+                    picked = nil
+                    armed = false
+                    self.verdict = nil
+                }, onContinue: onContinue)
             } else {
                 let name = picked.map { people[$0].0 } ?? ""
                 PButton(armed ? "确认指认 \(name)？" : "指认", en: armed ? "Confirm you're accusing \(L20Copy.s(name).en)?" : nil, haptic: armed ? .heavy : .medium) {
@@ -691,6 +716,7 @@ struct AccusationKit: View {
 
 /// `.gameplay-lcd`: 56pt mono, tabular digits.
 private struct FidALCD: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: String
     var role: Ink = .primary
 
@@ -699,13 +725,15 @@ private struct FidALCD: View {
             .font(.chein(.largeTitle, weight: .bold).monospaced())
             .foregroundStyle(role.color)
             .contentTransition(.numericText())
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinSpace.side)
+            .scaleEffect(typeSize.isAccessibilitySize ? 1 : 1.6)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + CheinRadius.card)
+            .padding(.vertical, CheinRadius.xs)
             .accessibilityLabel(Text(text))
     }
 }
 
 struct EstimateKit: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
     var onContinue: () -> Void
     @State private var value = 80.0
@@ -716,14 +744,22 @@ struct EstimateKit: View {
             KitHead(kicker: "猜数字", title: "步高里一共有多少户人家？", system: "info.circle")
             FidALCD(text: "\(Int(value))")
             Slider(value: $value, in: 10...200, step: 1)
-                .tint(CheinColor.textPrimary)
+                .tint(CheinColor.accent)
                 .disabled(locked != nil)
                 .accessibilityLabel(Text(L20Copy.s("估计数量").text(lang)))
                 .cheinHaptic(.selection, trigger: Int(value) / 10)
-            Txt("答案与容差都不下发 · 明天 10:00 揭晓", style: .footnote, role: .secondary)
-            PButton("押这个数", enabled: locked == nil, reason: locked == nil ? nil : "已押注，揭晓后通知你") { locked = Int(value) }
-            if let locked {
-                KitVerdict(ok: true, title: "已押 \(locked) 户", titleEn: "Staked \(locked) households", bodyText: "竞猜不当场出结果，揭晓后通知你。", reward: false, showMark: false, nextTitle: "好", onContinue: onContinue)
+            if sessionPage != nil {
+                if let locked {
+                    KitVerdict(ok: true, title: "你猜有 \(locked) 户", titleEn: "Your guess: \(locked) households", bodyText: "本地练习，不会发送开奖通知。", bodyEn: "Local practice. No notification will be sent.", reward: false, showMark: false, nextTitle: "好", onContinue: onContinue)
+                } else {
+                    PButton("确认猜测", en: "Confirm guess") { locked = Int(value) }
+                }
+            } else {
+                Txt("答案与容差都不下发 · 明天 10:00 揭晓", style: .footnote, role: .secondary)
+                PButton("押这个数", enabled: locked == nil, reason: locked == nil ? nil : "已押注，揭晓后通知你") { locked = Int(value) }
+                if let locked {
+                    KitVerdict(ok: true, title: "已押 \(locked) 户", titleEn: "Staked \(locked) households", bodyText: "竞猜不当场出结果，揭晓后通知你。", reward: false, showMark: false, nextTitle: "好", onContinue: onContinue)
+                }
             }
         }
     }
@@ -752,7 +788,7 @@ struct RandomKit: View {
                     .opacity(flipped ? 1 : 0)
                     .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
             }
-            .frame(height: PlayMeasure.tile + CheinSpace.rowHeight - CheinSpace.cardGap)
+            .frame(height: PlayMeasure.tile + CheinSpace.rowHeight - CheinRadius.xs)
             .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
             .accessibilityElement(children: .combine)
             PButton(count >= 2 ? "完成" : "翻开一张", haptic: .rigid) { draw() }
@@ -861,68 +897,145 @@ private struct FidABingoPress: ButtonStyle {
     }
 }
 
-private struct FidANote: Identifiable {
+struct FidANote: Identifiable {
     let id = UUID()
-    let text: String
+    let copy: CheinCopy
+
+    init(sample: String) { copy = L20Copy.s(sample) }
+    init(verbatim text: String) { copy = L20Copy.both(text, text) }
+}
+
+enum L20Note {
+    static let choices = ["到此一游", "这里很安静", "猫猫好胖"]
+    static let limit = 60
+
+    static func text(_ draft: String, fallback: String) -> String {
+        let typed = draft.prefix(limit).trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? fallback : typed
+    }
 }
 
 struct NoteKit: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
-    @EnvironmentObject private var session: L20Session
     var onContinue: () -> Void
-    @State private var notes = [FidANote(text: "猫在三号门口晒太阳。"), FidANote(text: "慎成里的阿婆人很好。")]
+    @State private var notes = [FidANote(sample: "猫在三号门口晒太阳。"), FidANote(sample: "慎成里的阿婆人很好。")]
     @State private var draft = ""
-    @State private var chip: String?
+    @State private var chip = L20Note.choices[0]
+    @ScaledMetric(relativeTo: .subheadline) private var inputHeight: CGFloat = 96
+    @FocusState private var focused: Bool
     @State private var posted = false
-    private let chips = ["到此一游", "这里很安静", "猫猫好胖"]
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            KitHead(kicker: "留言", title: "给下一个路过的人留一句", system: "pencil")
+        VStack(alignment: .leading, spacing: 0) {
+            Group {
+                if sessionPage != nil {
+                    Txt("留言仅在本次练习中可见", en: "Your note is visible only in this practice session", role: .secondary)
+                } else {
+                    KitHead(kicker: "留言", title: "给下一个路过的人留一句", system: "pencil")
+                }
+            }
+            .padding(.bottom, 13)
             ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
                 let fresh = posted && index == 0
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Txt(note.text, style: .footnote)
+                    Txt(copy: note.copy, style: .footnote)
                     if fresh {
                         Txt(" · 刚刚", en: " · Just now", style: .footnote, role: .secondary)
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, CheinSpace.cardGap)
+                .padding(.horizontal, 12)
                 .padding(.vertical, CheinSpace.cardGap * 0.625)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
                 .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
                 .overlay {
                     if fresh {
                         CheinRadius.continuous(CheinRadius.s).stroke(CheinColor.success, lineWidth: 1)
                     }
                 }
+                .padding(.bottom, 6)
                 .transition(.asymmetric(insertion: .offset(y: CheinSpace.titleToContent).combined(with: .opacity), removal: .opacity))
             }
-            Flow {
-                ForEach(chips, id: \.self) { item in
-                    CheinChip(L20Copy.s(item).text(lang), isOn: chip == item) { chip = chip == item ? nil : item }
-                }
-            }
-            NoteField(prompt: "写一句只属于你的话", text: $draft)
-                .onChange(of: draft) { _, next in
-                    if next.count > 60 { draft = String(next.prefix(60)) }
-                }
+            phrases
+            input
             PButton("留下") {
-                let typed = draft.trimmingCharacters(in: .whitespaces)
-                let line = typed.isEmpty ? (chip ?? "") : typed
-                guard !line.isEmpty else { session.report("先写一句"); return }
+                focused = false
+                let line = L20Note.text(draft, fallback: L20Copy.s(chip).text(lang))
                 withAnimation(CheinMotion.push) {
-                    notes.insert(FidANote(text: line), at: 0)
+                    notes.insert(FidANote(verbatim: line), at: 0)
                     draft = ""
                     posted = true
                 }
             }
+            .accessibilityHint(Text(lang == .en ? "Leave this note" : "留下这条留言"))
+            .padding(.top, CheinSpace.cardGap)
+            .padding(.bottom, posted ? CheinSpace.cardGap / 2 : 0)
             if posted {
-                KitVerdict(ok: true, title: "留言已贴上", bodyText: "后面的人会看到它", points: "+10 解谜分", onContinue: onContinue)
-                    .id(notes.count)
+                if sessionPage != nil {
+                    PButton("下一种 ›", en: "Next ›", action: onContinue)
+                } else {
+                    KitVerdict(ok: true, title: "留言已贴上", bodyText: "后面的人会看到它", points: "+10 解谜分", onContinue: onContinue)
+                        .id(notes.count)
+                }
             }
         }
+    }
+
+    private var phrases: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(L20Note.choices, id: \.self) { item in
+                    let selected = chip == item
+                    Button { chip = item } label: {
+                        Txt(item, style: .subhead, weight: selected ? .semibold : .medium, role: selected ? .inverse : .primary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: 36)
+                            .background(selected ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                            .overlay {
+                                if !selected { Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
+                            }
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    private var input: some View {
+        let prompt = L20Copy.s("写一句只属于你的话").text(lang)
+        let shape = CheinRadius.continuous(CheinRadius.s)
+        return TextField(prompt, text: $draft, axis: .vertical)
+            .focused($focused)
+            .lineLimit(3)
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: max(96, inputHeight), alignment: .topLeading)
+            .background(CheinColor.textPrimary.opacity(0.06), in: shape)
+            .overlay {
+                shape.strokeBorder(CheinColor.textPrimary.opacity(focused ? 1 : 0.14), lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { focused = true }
+            .accessibilityLabel(prompt)
+            .onChange(of: draft) { _, next in
+                if next.count > L20Note.limit { draft = String(next.prefix(L20Note.limit)) }
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(L20Copy.s("完成").text(lang)) { focused = false }
+                }
+            }
     }
 }
 
@@ -1418,12 +1531,12 @@ struct D20Kit: View {
     @State private var picked = 1
     @State private var roll: Int?
     @State private var rolling = false
-    @State private var verdict: (Bool, String, String)?
+    @State private var verdict: (Bool, String, String, Int)?
 
     @ViewBuilder var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "D20 检定", title: "翻过院墙看一眼（难度 12）", system: "dice")
-            Flow {
+            Flow(spacing: CheinRadius.xs) {
                 ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
                     CheinChip(L20Copy.s(level.0).text(lang), isOn: picked == index) {
                         picked = index
@@ -1433,14 +1546,17 @@ struct D20Kit: View {
             }
             let lost = verdict?.0 == false
             ZStack {
-                Image(systemName: "hexagon.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(lost ? CheinColor.textTertiary : CheinColor.warning)
-                    .shadow(color: CheinColor.warning.opacity(lost ? 0 : 0.35), radius: CheinSpace.cardGap * 0.75, y: CheinSpace.cardGap * 0.75)
+                if lost {
+                    face.saturation(0).colorMultiply(CheinColor.d20Lost)
+                } else {
+                    face.shadow(color: CheinColor.d20Shadow, radius: CheinSpace.titleToContent, y: CheinRadius.s)
+                }
                 Text(roll.map(String.init) ?? "20")
-                    .font(.chein(.title1, weight: .heavy).monospacedDigit())
-                    .foregroundStyle(CheinColor.primaryText)
+                    .font(.chein(.largeTitle, weight: .heavy).width(.condensed).monospacedDigit())
+                    .foregroundStyle(CheinColor.d20Ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: CheinHit.minimum)
                     .opacity(rolling ? 0 : 1)
             }
             .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2, height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
@@ -1450,24 +1566,62 @@ struct D20Kit: View {
             .accessibilityLabel(Text(roll.map(String.init) ?? "20"))
             PButton("掷骰", enabled: !rolling, haptic: .rigid) { throwDie() }
             if let verdict {
-                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: roll.map { "Rolled \($0), needs at least \(levels[picked].1)" }, retry: { self.verdict = nil }, onContinue: onContinue)
+                KitVerdict(ok: verdict.0, title: verdict.1, bodyText: verdict.2, bodyEn: roll.map { "Rolled \($0), needs at least \(verdict.3)" }, retry: { self.verdict = nil }, onContinue: onContinue)
                     .id(roll ?? 0)
             }
         }
+    }
+
+    private var face: some View {
+        // Preserve the 100 × 100 SVG viewBox and object-bounding-box gradient from GP.d20.
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 100, y: size.height / 100)
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+            var outline = Path()
+            outline.addLines([p(50, 3), p(93, 27), p(93, 73), p(50, 97), p(7, 73), p(7, 27)])
+            outline.closeSubpath()
+            context.fill(outline, with: .linearGradient(
+                Gradient(colors: [CheinColor.d20Light, CheinColor.d20Gold]),
+                startPoint: p(7, 3), endPoint: p(93, 97)
+            ))
+            context.stroke(outline, with: .color(CheinColor.d20Rim), lineWidth: 1.5)
+
+            let seam = CheinColor.d20Seam
+            var center = Path()
+            center.addLines([p(50, 22), p(76, 66), p(24, 66)])
+            center.closeSubpath()
+            context.fill(center, with: .color(CheinColor.d20Facet))
+            context.stroke(center, with: .color(seam), lineWidth: 1)
+
+            var edges = Path()
+            for (from, to) in [
+                (p(50, 3), p(50, 22)), (p(93, 27), p(76, 66)), (p(7, 27), p(24, 66)),
+                (p(50, 97), p(76, 66)), (p(50, 97), p(24, 66)),
+                (p(93, 73), p(76, 66)), (p(7, 73), p(24, 66))
+            ] {
+                edges.move(to: from)
+                edges.addLine(to: to)
+            }
+            edges.move(to: p(7, 27))
+            edges.addLine(to: p(50, 22))
+            edges.addLine(to: p(93, 27))
+            context.stroke(edges, with: .color(seam), lineWidth: 1)
+        }
+        .accessibilityHidden(true)
     }
 
     private func throwDie() {
         guard !rolling else { return }
         verdict = nil
         rolling = true
+        let dc = levels[picked].1
         let value = Int.random(in: 1...20)
         Task {
             try? await Task.sleep(nanoseconds: reduce ? 150_000_000 : 1_200_000_000)
             rolling = false
             roll = value
-            let dc = levels[picked].1
             let ok = value >= dc
-            verdict = (ok, ok ? "成了" : "没过", "掷出 \(value)，需要 ≥ \(dc)")
+            verdict = (ok, ok ? "成了" : "没过", "掷出 \(value)，需要 ≥ \(dc)", dc)
         }
     }
 }
@@ -1507,12 +1661,13 @@ struct DiceKit: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
             KitHead(kicker: "掷骰子", title: "掷到几，就做第几件事", system: "dice")
             Button(action: throwDice) {
-                HStack(spacing: CheinSpace.sectionTop - CheinSpace.cardGap / 2) {
+                HStack(spacing: 18) {
                     FidADie(value: faces.0).modifier(FidATumble(on: rolling))
+                        .frame(maxWidth: .infinity)
                     FidADie(value: faces.1).modifier(FidATumble(on: rolling))
+                        .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CheinSpace.sectionTop - CheinSpace.cardGap / 2)
+                .padding(.vertical, 10)
             }
             .buttonStyle(.plain)
             .cheinHaptic(.rigid, trigger: throwID)
@@ -1520,8 +1675,8 @@ struct DiceKit: View {
                 ForEach(table, id: \.self) { item in
                     Txt(item, style: .caption)
                         .padding(CheinSpace.cardGap / 2)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.card))
                 }
             }
             PButton("掷骰子", enabled: !rolling, haptic: .rigid) { throwDice() }
@@ -1563,9 +1718,10 @@ struct CoinKit: View {
                 Txt(face ?? "?", en: face == nil ? "?" : (face == "正" ? "H" : "T"), style: .title2, weight: .heavy, role: .inverse, align: .center)
                     .frame(width: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2, height: CheinSpace.rowHeight * 2 - CheinRadius.xs / 2)
                     .background(
-                        RadialGradient(colors: [CheinColor.primaryFill, CheinColor.warning], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight * 2),
+                        RadialGradient(colors: [CheinColor.primaryFill.opacity(0.6), CheinColor.warning], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight * 2),
                         in: Circle()
                     )
+                    .background(CheinColor.warning, in: Circle())
                     .shadow(color: CheinColor.warning.opacity(0.35), radius: CheinSpace.side, y: CheinSpace.cardGap * 0.6)
                     .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
                     .frame(maxWidth: .infinity)
@@ -1587,7 +1743,7 @@ struct CoinKit: View {
     }
 
     private func side(_ text: String) -> some View {
-        Txt(text, style: .footnote, align: .center)
+        Txt(text, style: .subhead, align: .center)
             .padding(CheinSpace.cardGap)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.m))

@@ -109,21 +109,24 @@ struct ParticipantPickView: View {
                         Rectangle()
                             .fill(CheinColor.textTertiary.opacity(0.35))
                             .frame(height: 0.5)
-                            .padding(.leading, CheinSpace.rowHeight)
+                            .padding(.leading, 50)
                     }
                     HStack(spacing: CheinRadius.s) {
                         Button {
                             store.toggleParticipant(person.id, lang: lang)
                         } label: {
                             HStack(spacing: CheinRadius.s) {
+                                // Prototype: 22 pt radio laid out flush (its 44 pt hit area overhangs by 11 pt).
                                 L11Radio(isOn: store.picked.contains(person.id))
-                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                    .padding(.horizontal, -11)
+                                VStack(alignment: .leading, spacing: 2) {
                                     Text(person.name)
-                                        .font(.chein(.body, weight: .semibold))
+                                        .font(.chein(.subhead, weight: .medium))
                                         .foregroundStyle(CheinColor.textPrimary)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Text(person.phone)
                                         .font(.chein(.footnote))
+                                        .monospacedDigit()
                                         .foregroundStyle(CheinColor.textTertiary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
@@ -137,7 +140,7 @@ struct ParticipantPickView: View {
                             store.beginEditParticipant(person.id)
                         } label: {
                             Image(systemName: "pencil")
-                                .font(.chein(.body))
+                                .font(.chein(.subhead))
                                 .foregroundStyle(CheinColor.textTertiary)
                                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         }
@@ -145,6 +148,7 @@ struct ParticipantPickView: View {
                         .accessibilityLabel(editLabel(person.name))
                     }
                     .padding(.leading, CheinSpace.side)
+                    .padding(.trailing, CheinRadius.s)
                     .frame(minHeight: CheinSpace.rowHeight)
                     .l11Stagger(index, step: 0.04)
                 }
@@ -155,13 +159,13 @@ struct ParticipantPickView: View {
                 store.beginAddParticipant()
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
+            .padding(.top, 14)
             Text(t("参与人信息仅用于报名核验，只会提供给你报名的活动主办方。", "Attendee info is used only for sign-up verification and shared only with the host of the event you sign up for."))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side * 2)
-                .padding(.top, CheinRadius.s)
+                .padding(.top, 7)
         }
     }
 
@@ -231,13 +235,18 @@ struct L11ParticipantForm: View {
     var body: some View {
         L11Scroll {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                HStack(alignment: .center) {
+                ZStack {
                     Text(store.editingID == nil ? t("新增参与人", "Add participant") : t("编辑参与人", "Edit participants"))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: CheinRadius.s)
-                    CheinGlassClose { store.sheet = nil }
+                        .padding(.horizontal, CheinHit.minimum)
+                    HStack {
+                        CheinGlassClose { store.sheet = nil }
+                        Spacer()
+                        CheinFormConfirm(isComplete: true, missing: "", action: save)
+                    }
                 }
                 .l11SheetHeader()
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -267,20 +276,7 @@ struct L11ParticipantForm: View {
                     .l11Shake(phoneShake)
                     fieldHint(phoneError)
                 }
-                HStack {
-                    Spacer()
-                    CheinFormConfirm(isComplete: store.participantFormComplete, missing: store.participantMissing(lang: lang)) {
-                        store.saveParticipant(lang: lang)
-                    }
-                    .simultaneousGesture(TapGesture().onEnded {
-                        guard store.participantFormComplete == false else { return }
-                        tried = true
-                        if nameError != nil { nameShake += 1 }
-                        if phoneError != nil { phoneShake += 1 }
-                        store.pulse(.warning)
-                    })
-                    Spacer()
-                }
+                CheinButton(t("保存", "Save")) { save() }
                 if store.editingID != nil {
                     L11Pill(title: t("删除参与人", "Remove attendee"), kind: .destructive) {
                         store.dialog = .deleteParticipant
@@ -292,6 +288,17 @@ struct L11ParticipantForm: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func save() {
+        guard store.participantFormComplete else {
+            tried = true
+            if nameError != nil { nameShake += 1 }
+            if phoneError != nil { phoneShake += 1 }
+            store.pulse(.warning)
+            return
+        }
+        store.saveParticipant(lang: lang)
     }
 
     private func fieldStroke(_ on: Bool) -> some View {
@@ -318,13 +325,16 @@ struct L11ParticipantForm: View {
 
 #Preview("Participants") {
     L11CheckoutRoot(pageID: "participant-pick", state: "normal")
+        .l11CheckoutPreview(true)
 }
 
 #Preview("Participants full") {
     L11CheckoutRoot(pageID: "participant-pick", state: "max")
+        .l11CheckoutPreview(true)
         .environment(\.cheinLang, .en)
 }
 
 #Preview("Participants empty") {
     L11CheckoutRoot(pageID: "participant-pick", state: "empty")
+        .l11CheckoutPreview(true)
 }

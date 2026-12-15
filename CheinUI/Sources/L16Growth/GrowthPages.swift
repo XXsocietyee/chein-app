@@ -120,7 +120,7 @@ struct GrowthCenterPage: View {
 
     private var levelCard: some View {
         let days = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
-        let fraction = Double(exp) / Double(expNext)
+        let fraction = (Double(exp) / Double(expNext) * 100).rounded() / 100
         // zz-opt.js levelCard writes the literal `EXP` in both languages (no dictionary entry translates it).
         let unit = "EXP"
         // `.om-lv { gap: 10px }`
@@ -138,9 +138,9 @@ struct GrowthCenterPage: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(CheinColor.secondaryFill)
+                    Capsule().fill(Color.white.opacity(0.14))
                     Capsule()
-                        .fill(LinearGradient(colors: [CheinColor.accent.opacity(0.7), CheinColor.accent], startPoint: .leading, endPoint: .trailing))
+                        .fill(LinearGradient(colors: [l16GrowIndigo, CheinColor.accent], startPoint: .leading, endPoint: .trailing))
                         .frame(width: max(0, geo.size.width * (barShown || reduceMotion ? fraction : 0)))
                 }
             }
@@ -183,7 +183,7 @@ struct GrowthCenterPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [CheinColor.accent.opacity(0.32), CheinColor.accent.opacity(0.16)],
+                colors: [l16GrowIndigo.opacity(0.32), CheinColor.accent.opacity(0.16)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
@@ -418,15 +418,16 @@ struct GrowthCenterPage: View {
     private func statSheet(_ key: String) -> some View {
         let copy = statCopy(key)
         let isBadge = key == "徽章"
-        return L16Sheet(title: copy.0) {
+        let finish = {
+            sheet = nil
+            if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
+        }
+        return L16Sheet(title: copy.0, onConfirm: finish) {
             Text(copy.1.text(lang))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CheinButton((isBadge ? CheinCopy(zh: "查看徽章", en: "View badge") : CheinCopy(zh: "知道了", en: "Got it")).text(lang)) {
-                sheet = nil
-                if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
-            }
+            CheinButton((isBadge ? CheinCopy(zh: "查看徽章", en: "View badge") : CheinCopy(zh: "知道了", en: "Got it")).text(lang), action: finish)
         }
     }
 
@@ -793,3 +794,6 @@ private struct L16BoardRowPress: ButtonStyle {
             .animation(CheinMotion.press, value: configuration.isPressed)
     }
 }
+
+/// `#5E5CE6` from `.om-lv` / `.om-bar i` (zz-opt.js); not a CheinDesign token (frozen), so lane-local.
+private let l16GrowIndigo = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)

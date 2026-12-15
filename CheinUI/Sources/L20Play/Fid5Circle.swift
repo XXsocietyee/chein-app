@@ -10,7 +10,7 @@ struct PlayCirclePage: View {
     @EnvironmentObject private var session: L20Session
 
     @ViewBuilder var body: some View {
-        PlayScreen(navTitle: "自由探索") {
+        PlayScreen(largeTitle: "自由探索") {
             switch session.state {
             case "missing-param":
                 L20Fid5CircleBox {
@@ -33,12 +33,12 @@ struct PlayCirclePage: View {
                 .transition(.opacity)
                 .accessibilityElement(children: .combine)
             case "normal":
-                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
                     Banner(zh: "旧版商圈探索已合并到「自由探索」，正在跳转…", role: .warning, system: "info.circle")
+                        .padding(.horizontal, CheinSpace.side)
                     PButton("打开自由探索") { session.open(CheinLink.to("play-session"), state: "free") }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.cardGap)
                 .transition(.opacity)
             default:
                 EmptyView()

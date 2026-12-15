@@ -4,6 +4,7 @@ import SwiftUI
 
 final class L12Session: ObservableObject {
     @Published var path: [L12Destination] = []
+    @Published var topic: L12Destination?
     @Published var toast: String?
     @Published var toastTick = 0
     @Published var toastHaptic: CheinHaptic = .success
@@ -25,7 +26,13 @@ final class L12Session: ObservableObject {
     func open(_ pageID: String, state: String = "normal", params: [String: String] = [:]) {
         let id = CheinLink.to(pageID)
         lastLink = id
-        path.append(L12Destination(pageID: id, state: state, params: params))
+        let destination = L12Destination(pageID: id, state: state, params: params)
+        // Topic detail owns its own NavigationStack. Keep it outside the passes stack.
+        if id == "topic-detail", CheinRoute.canOpen(id) {
+            topic = destination
+        } else {
+            path.append(destination)
+        }
     }
 
     func back() {

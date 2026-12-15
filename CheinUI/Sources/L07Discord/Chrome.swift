@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 import CheinAssets
 
@@ -167,22 +168,32 @@ struct DiscordChrome: ViewModifier {
             .discordLargeTitle(large)
             .discordHideSystemBack()
             .toolbar {
-                if showsBack && !heroBack {
+                if canGoBack && !heroBack {
                     ToolbarItem(placement: DiscordBar.leading) {
-                        CheinBackButton { dismiss() }
+                        CheinBackButton(action: goBack)
                     }
                 }
-                if showsBack && heroBack {
+                if canGoBack && heroBack {
                     ToolbarItem(placement: DiscordBar.leading) {
-                        CheinBackButton { dismiss() }
+                        CheinBackButton(action: goBack)
                             .background(.ultraThinMaterial, in: Circle())
                             .modifier(DiscordGlassPlate(enabled: true))
                     }
                 }
             }
             .background {
-                (settings ? CheinColor.settingsGround : CheinColor.ground).ignoresSafeArea()
+                if settings || heroBack {
+                    (settings ? CheinColor.settingsGround : CheinColor.ground).ignoresSafeArea()
+                } else {
+                    CheinAmbientGround()
+                }
             }
+    }
+
+    private var canGoBack: Bool { showsBack || CheinRoute.hasExit }
+
+    private func goBack() {
+        if showsBack { dismiss() } else { CheinRoute.exitRoute() }
     }
 
     private var backSwipe: some Gesture {
@@ -923,9 +934,10 @@ struct DiscordSegments: View {
                         .contentShape(Rectangle())
                         .overlay(alignment: .bottom) {
                             if on {
+                                // Prototype `cyt-fill`: a short 36 pt bar centred under the label, not the cell width.
                                 Capsule()
                                     .fill(CheinColor.textPrimary)
-                                    .frame(height: 3)
+                                    .frame(width: 36, height: 3)
                                     .matchedGeometryEffect(id: "bar", in: bar)
                             }
                         }

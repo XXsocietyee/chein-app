@@ -55,7 +55,8 @@ struct DiscordChannelCreatePage: View {
                     label: CheinCopy(zh: "频道名称", en: "Channel name"),
                     hint: session.channelNameError ? nil : CheinCopy(zh: "只能包含文字、数字和连字符", en: "Letters, numbers, and hyphens only"),
                     error: session.channelNameError ? missing : nil,
-                    counter: "\(session.channelName.count)/20"
+                    counter: "\(session.channelName.count)/20",
+                    insetLabel: true
                 ) {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: DiscordData.channelKinds[session.channelType].symbol)
@@ -70,6 +71,9 @@ struct DiscordChannelCreatePage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
+                    // Prototype `.field>label` floats inside the `.dcx-prefix` box: content sits below it.
+                    .padding(.top, CheinSpace.titleToContent)
+                    .padding(.bottom, CheinRadius.xs)
                     .discordPrefixInput(error: session.channelNameError)
                     .onChange(of: session.channelName) { value in
                         if value.count > 20 { session.channelName = String(value.prefix(20)) }
@@ -130,13 +134,6 @@ struct DiscordChannelCreatePage: View {
         .discordChrome(title: CheinCopy(zh: "创建频道", en: "Create channel").text(lang), showsBack: showsBack)
         .onChange(of: session.refusal) { _ in nameFocused = true }
         .animation(CheinMotion.push, value: session.channelType)
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    submitChannel()
-                }
-            }
-        }
         .onAppear {
             switch state {
             case "private":
@@ -217,13 +214,6 @@ struct DiscordCategoryCreatePage: View {
                 session.categoryNameError = false
             }
         }
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    submitCategory()
-                }
-            }
-        }
     }
 
     private func submitCategory() {
@@ -245,7 +235,10 @@ struct DiscordChannelSettingsPage: View {
     private var missing: CheinCopy { CheinCopy(zh: "频道名称不能为空", en: "Channel name can't be empty") }
 
     var body: some View {
-        ScrollView {
+        DiscordSetupForm(
+            title: CheinCopy(zh: "频道设置", en: "Channel settings").text(lang),
+            showsBack: showsBack
+        ) {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: CheinCopy(
                     zh: "#\(channelNameZH) · \(DiscordData.server.zh)",
@@ -253,7 +246,8 @@ struct DiscordChannelSettingsPage: View {
                 ))
                 DiscordField(
                     label: CheinCopy(zh: "频道名称", en: "Channel name"),
-                    error: session.settingsNameError ? missing : nil
+                    error: session.settingsNameError ? missing : nil,
+                    insetLabel: true
                 ) {
                     HStack(spacing: CheinRadius.s) {
                         Image(systemName: "number")
@@ -264,28 +258,30 @@ struct DiscordChannelSettingsPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .textFieldStyle(.plain)
                     }
+                    .padding(.top, CheinSpace.titleToContent)
+                    .padding(.bottom, CheinRadius.xs)
                     .discordPrefixInput(error: session.settingsNameError)
                 }
+                .padding(.bottom, session.settingsNameError ? 0 : -CheinRadius.s)
                 DiscordField(label: CheinCopy(zh: "频道主题", en: "Channel theme"), insetLabel: true) {
                     TextField(
                         CheinCopy(zh: "让大家知道这个频道聊什么", en: "Let everyone know what this channel is about").text(lang),
                         text: session.binding(\.settingsTopic),
                         axis: .vertical
                     )
-                    .lineLimit(4...8)
-                    // Prototype `.field textarea`: at least 110 pt tall, label inside the box.
-                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, alignment: .topLeading)
+                    .lineLimit(2...8)
+                    .frame(minHeight: 48, alignment: .topLeading)
                     .discordInsetInput()
                 }
+                .padding(.bottom, -CheinRadius.s)
                 DiscordGroup {
                     DiscordRow(title: CheinCopy(zh: "已标记消息", en: "Message marked"), value: "2", symbol: "pin.fill", chevron: true) {
                         session.show(CheinCopy(zh: "打开已标记消息", en: "Open marked message"))
                     }
-                    DiscordHairline()
+                    .padding(.top, 6)
                     DiscordRow(title: CheinCopy(zh: "邀请", en: "Invite"), symbol: "link", chevron: true) {
                         showInvite = true
                     }
-                    DiscordHairline()
                     DiscordRow(
                         title: CheinCopy(zh: "权限", en: "Permissions"),
                         subtitle: CheinCopy(zh: "谁可以查看、发言和管理", en: "Who can view, post, and manage"),
@@ -294,6 +290,7 @@ struct DiscordChannelSettingsPage: View {
                     ) {
                         session.open(CheinLink.to("dc-roles"))
                     }
+                    .padding(.vertical, 8)
                 }
                 DiscordSectionTitle(copy: CheinCopy(zh: "慢速模式冷却", en: "Slow mode cooldown"))
                 DiscordGroup {
@@ -322,36 +319,38 @@ struct DiscordChannelSettingsPage: View {
                         askDelete()
                     }
                 }
-                Color.clear.frame(height: CheinSpace.sectionTop)
+                Color.clear.frame(height: 120)
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.settingsNameError = true }) {
                 saveChannel()
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.settingsGround)
         }
-        .discordChrome(title: CheinCopy(zh: "频道设置", en: "Channel settings").text(lang), showsBack: showsBack, settings: true)
         .overlay { DiscordInviteSheet(presented: $showInvite) }
+        .accessibilityHidden(confirmDelete)
         .overlay {
-            DiscordPopConfirm(
-                isPresented: $confirmDelete,
-                title: CheinCopy(zh: "删除 #\(channelNameZH)？", en: "Delete #\(channelNameEN)?"),
-                message: CheinCopy(zh: "删除后频道里的所有消息都会消失，无法恢复。", en: "All messages in the channel will disappear and can't be recovered."),
-                confirm: CheinCopy(zh: "删除频道", en: "Delete channel")
-            ) {
-                session.show(CheinCopy(zh: "已删除 #\(channelNameZH)", en: "Deleted #\(channelNameEN)"))
-                session.pop()
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: DiscordBar.trailing) {
-                DiscordFormCheck(isComplete: ready && !saving, missing: missing) {
-                    saveChannel()
+            if confirmDelete {
+                ZStack {
+                    CheinColor.settingsGround.opacity(0.72)
+                        .ignoresSafeArea()
+                        .onTapGesture { confirmDelete = false }
+                        .accessibilityHidden(true)
+                    ViewThatFits(in: .vertical) {
+                        // Center the fitted dialog on the screen. Keep the scroll fallback inside the safe area.
+                        deleteCard
+                            .frame(maxHeight: .infinity)
+                            .ignoresSafeArea(.container, edges: .vertical)
+                        ScrollView { deleteCard }
+                    }
+                    .padding(.horizontal, 18)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { confirmDelete = false }
+                    .transition(.scale(scale: 1.08).combined(with: .opacity))
                 }
             }
         }
+        .animation(CheinMotion.pop, value: confirmDelete)
         .onAppear {
             switch state {
             case "delete-confirm":
@@ -412,6 +411,37 @@ struct DiscordChannelSettingsPage: View {
         let typed = session.settingsName.trimmingCharacters(in: .whitespacesAndNewlines)
         if typed.isEmpty || typed == DiscordData.channelTitle.zh { return DiscordData.channelTitle.en }
         return typed
+    }
+
+    private var deleteCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.chein(.largeTitle, weight: .semibold))
+                .foregroundStyle(CheinColor.warning)
+                .frame(minHeight: 40)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
+            DiscordText(copy: CheinCopy(zh: "删除 #\(channelNameZH)？", en: "Delete #\(channelNameEN)?"), style: .title3, weight: .bold, alignment: .center)
+                .accessibilityAddTraits(.isHeader)
+            DiscordText(
+                copy: CheinCopy(zh: "删除后频道里的所有消息都会消失，无法恢复。", en: "All messages in the channel will disappear and can't be recovered."),
+                style: .subhead, color: CheinColor.textSecondary, alignment: .center
+            )
+            .lineSpacing(3)
+            .padding(.bottom, CheinRadius.s)
+            DiscordWideButton(title: CheinCopy(zh: "删除频道", en: "Delete channel"), ink: CheinColor.destructive, haptic: .warning) {
+                confirmDelete = false
+                session.show(CheinCopy(zh: "已删除 #\(channelNameZH)", en: "Deleted #\(channelNameEN)"))
+                session.pop()
+            }
+            DiscordWideButton(title: CheinCopy(zh: "取消", en: "Cancel"), kind: .secondary) {
+                confirmDelete = false
+            }
+        }
+        .padding(CheinRadius.card)
+        .padding(.top, CheinRadius.s)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
+        .overlay(CheinRadius.continuous(CheinRadius.sheet).strokeBorder(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
     }
 
     private func askDelete() {

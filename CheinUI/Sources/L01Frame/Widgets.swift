@@ -42,6 +42,18 @@ private enum L01WidgetFamily {
     }
 }
 
+// Art colours specific to the WidgetKit previews, from widgets-gallery.js.
+private extension CheinColor {
+    static func widget(_ rgb: UInt32, _ alpha: Double = 1) -> Color {
+        Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
+              blue: Double(rgb & 255) / 255, opacity: alpha)
+    }
+
+    static let widgetTint = widget(0xF2C46D)
+    static let widgetNoteInk = widget(0xFFF3B0)
+    static let widgetNoteBorder = widget(0xFFD60A)
+}
+
 /// Sky × appearance palette (`.wg-root[data-sky][data-ap]` CSS variables), built from CheinColor tokens.
 struct L01WidgetLook: Equatable {
     let sky: String
@@ -51,62 +63,53 @@ struct L01WidgetLook: Equatable {
     var tinted: Bool { look == "tinted" }
     var dark: Bool { look == "dark" }
 
-    var ink: Color { tinted ? CheinColor.warning : CheinColor.textPrimary }
+    var ink: Color { tinted ? CheinColor.widgetTint : .white }
     var ink2: Color { ink.opacity(0.78) }
     var track: Color { ink.opacity(0.26) }
 
-    /// `--s1`
-    var skyTop: Color {
+    // .wg-root[data-sky]: --s1, --s2, --s3, --acc and --fogc.
+    private var palette: (top: Color, bottom: Color, glow: Color, accent: Color, fog: Color) {
+        let color = CheinColor.widget
         switch sky {
-        case "dawn": CheinColor.sealInk.opacity(0.72)
-        case "dusk": CheinColor.warning.opacity(0.92)
-        case "night": CheinColor.accent.opacity(0.34)
-        default: CheinColor.accent.opacity(0.88)
+        case "dawn":
+            return (color(0xF4A98F, 1), color(0x7A69B6, 1), color(0xFFE2C4, 1),
+                    color(0xFFE7C2, 1), color(0xFFE2D6, 0.74))
+        case "dusk":
+            return (color(0xFF965C, 1), color(0x5E3486, 1), color(0xFFD28A, 1),
+                    color(0xFFD48A, 1), color(0xFFC8B0, 0.66))
+        case "night":
+            return (color(0x283A68, 1), color(0x090D1C, 1), color(0x7FA2FF, 1),
+                    color(0xFFD27A, 1), color(0x6E82BA, 0.55))
+        default:
+            return (color(0x6EC3F5, 1), color(0x2C6FD6, 1), color(0xDDF3FF, 1),
+                    .white, color(0xD6EAFF, 0.42))
         }
     }
 
-    /// `--s2`
-    var skyBottom: Color {
-        switch sky {
-        case "dawn": CheinColor.accent.opacity(0.42)
-        case "dusk": CheinColor.sealInk.opacity(0.42)
-        case "night": CheinColor.ground
-        default: CheinColor.accent.opacity(0.5)
-        }
-    }
+    var glow: Color { palette.glow }
 
-    /// `--s3` (the streak glow)
-    var glow: Color {
-        switch sky {
-        case "dawn", "dusk": CheinColor.warning
-        case "night": CheinColor.accent
-        default: CheinColor.primaryFill
-        }
-    }
-
-    /// `--acc`
     var accent: Color {
-        if tinted { return CheinColor.warning }
-        if look == "clear" { return CheinColor.primaryFill }
-        if dark {
-            switch sky {
-            case "dawn": return CheinColor.sealInk
-            case "dusk": return CheinColor.warning
-            default: return CheinColor.accent
-            }
-        }
-        return sky == "night" ? CheinColor.warning : CheinColor.primaryFill
+        if glassy { return ink }
+        return dark ? palette.top : palette.accent
     }
 
-    /// `--fogc`
     var fog: Color {
-        if tinted { return CheinColor.warning.opacity(0.1) }
-        if look == "clear" { return CheinColor.textPrimary.opacity(0.12) }
-        if dark { return CheinColor.surface.opacity(0.72) }
-        switch sky {
-        case "night": return CheinColor.accent.opacity(0.3)
-        case "day": return CheinColor.primaryFill.opacity(0.42)
-        default: return CheinColor.primaryFill.opacity(0.62)
+        if glassy { return ink.opacity(tinted ? 0.1 : 0.12) }
+        return dark ? CheinColor.widget(0x28282E, 0.72) : palette.fog
+    }
+
+    /// CSS 160° projects the rectangle onto the gradient axis, including wide widgets.
+    var skyGradient: some View {
+        let colors = dark ? [CheinColor.widget(0x26262A), CheinColor.widget(0x141416)] : [palette.top, palette.bottom]
+        return GeometryReader { geo in
+            let w = max(1, geo.size.width)
+            let h = max(1, geo.size.height)
+            let angle = CGFloat.pi / 9
+            let half = (w * sin(angle) + h * cos(angle)) / 2
+            let x = half * sin(angle) / w
+            let y = half * cos(angle) / h
+            LinearGradient(colors: colors, startPoint: UnitPoint(x: 0.5 - x, y: 0.5 - y),
+                           endPoint: UnitPoint(x: 0.5 + x, y: 0.5 + y))
         }
     }
 
@@ -124,8 +127,8 @@ struct L01WidgetLook: Equatable {
         switch look {
         case "dark": CheinColor.surface
         case "clear": CheinColor.textPrimary.opacity(0.08)
-        case "tinted": CheinColor.warning.opacity(0.08)
-        default: CheinColor.primaryFill
+        case "tinted": CheinColor.widgetTint.opacity(0.08)
+        default: CheinColor.collectionPaper
         }
     }
 
@@ -133,7 +136,7 @@ struct L01WidgetLook: Equatable {
         switch look {
         case "dark": CheinColor.textPrimary.opacity(0.85)
         case "clear": CheinColor.textPrimary
-        case "tinted": CheinColor.warning
+        case "tinted": CheinColor.widgetTint
         default: CheinColor.primaryText.opacity(0.72)
         }
     }
@@ -141,8 +144,9 @@ struct L01WidgetLook: Equatable {
     var seal: Color {
         switch look {
         case "clear": CheinColor.textPrimary.opacity(0.94)
-        case "tinted": CheinColor.warning
-        default: CheinColor.sealInk
+        case "tinted": CheinColor.widgetTint
+        case "dark": CheinColor.widget(0xD4233B)
+        default: CheinColor.collectionInk
         }
     }
 
@@ -154,24 +158,13 @@ private struct L01WidgetFill: View {
     let look: L01WidgetLook
 
     var body: some View {
-        switch look.look {
-        case "dark":
-            LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .topLeading, endPoint: .bottomTrailing)
-        case "clear":
+        if look.glassy {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
-                CheinColor.textPrimary.opacity(0.07)
+                look.ink.opacity(look.tinted ? 0.12 : 0.07)
             }
-        case "tinted":
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                CheinColor.warning.opacity(0.12)
-            }
-        default:
-            ZStack {
-                CheinColor.ground
-                LinearGradient(colors: [look.skyTop, look.skyBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-            }
+        } else {
+            look.skyGradient
         }
     }
 }
@@ -190,7 +183,7 @@ private struct L01WidgetCard<Content: View>: View {
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .overlay(
                 CheinRadius.continuous(CheinRadius.card)
-                    .strokeBorder(look.tinted ? CheinColor.warning.opacity(0.5) : CheinColor.textPrimary.opacity(look.glassy ? 0.42 : 0.18), lineWidth: 0.6)
+                    .strokeBorder(look.tinted ? CheinColor.widgetTint.opacity(0.5) : CheinColor.textPrimary.opacity(look.glassy ? 0.42 : 0.18), lineWidth: 0.6)
             )
             .foregroundStyle(look.ink)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -207,7 +200,7 @@ private struct L01WidgetHold<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.cheinLang) private var lang
-    @State private var pressing = false
+    @GestureState private var pressing = false
     @State private var lifted = false
     @State private var lifts = 0
 
@@ -222,23 +215,26 @@ private struct L01WidgetHold<Content: View>: View {
             .animation(reduce ? nil : CheinMotion.pop, value: pressing)
             .animation(reduce ? nil : CheinMotion.pop, value: lifted)
             .contentShape(CheinRadius.continuous(CheinRadius.card))
-            .onTapGesture {
-                guard enabled else { return }
-                tap()
-            }
-            .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: CheinRadius.xs, perform: {
-                guard enabled else { return }
-                pressing = false
-                lifted = true
-                lifts += 1
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: UInt64(L01WidgetTime.lift * 1_000_000_000))
-                    lifted = false
-                    hold()
-                }
-            }, onPressingChanged: { down in
-                pressing = enabled && down
-            })
+            .gesture(
+                LongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: CheinRadius.xs)
+                    .updating($pressing) { down, state, _ in state = enabled && down }
+                    .exclusively(before: TapGesture())
+                    .onEnded { gesture in
+                        guard enabled else { return }
+                        switch gesture {
+                        case .first:
+                            lifted = true
+                            lifts += 1
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: UInt64(L01WidgetTime.lift * 1_000_000_000))
+                                lifted = false
+                                hold()
+                            }
+                        case .second:
+                            tap()
+                        }
+                    }
+            )
             .cheinHaptic(.medium, trigger: lifts)
             .accessibilityElement(children: combine ? .combine : .contain)
             .accessibilityLabel(Text(label))
@@ -395,15 +391,17 @@ private struct L01WidgetNote: View {
             Text(verbatim: lines[0].text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .fontDesign(.monospaced)
-                .foregroundStyle(CheinColor.warning)
+                .foregroundStyle(CheinColor.widgetNoteBorder)
             row(CheinCopy(zh: "数据", en: "Data"), lines[1], mono: true)
             row(CheinCopy(zh: "刷新", en: "Refresh"), lines[2], mono: false)
             row(CheinCopy(zh: "意图", en: "Intent"), lines[3], mono: false)
         }
         .padding(.horizontal, CheinRadius.xs)
         .padding(.vertical, CheinRadius.xs - 2)
-        .background(CheinColor.ground.opacity(0.86), in: CheinRadius.continuous(CheinRadius.xs))
-        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.warning, lineWidth: 1))
+        .padding(1) // Reserve the CSS border inside the available annotation width.
+        .background(CheinColor.widget(0x141208, 0.86), in: CheinRadius.continuous(CheinRadius.xs))
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.xs))
+        .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinColor.widgetNoteBorder, lineWidth: 1))
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -411,14 +409,18 @@ private struct L01WidgetNote: View {
     }
 
     private func row(_ label: CheinCopy, _ value: CheinCopy, mono: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs - 3) {
-            L01Text(label)
-                .foregroundStyle(CheinColor.warning.opacity(0.62))
-            L01Text(value)
-                .fontDesign(mono ? .monospaced : .default)
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.92))
-        }
-        .font(.chein(.caption, weight: .medium))
+        // The label and its value share a line box, so wrapped lines use the whole width.
+        let tag = Text(verbatim: label.text(lang) + "\u{2002}")
+            .foregroundStyle(CheinColor.widgetNoteInk.opacity(0.62))
+        let font = Font.chein(.caption, weight: .medium)
+        let data = Text(verbatim: value.text(lang))
+            .font(mono ? font.monospaced() : font)
+        return Text("\(tag)\(data)")
+            .font(font)
+            .foregroundStyle(CheinColor.widgetNoteInk)
+            .tracking(0.25)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -428,7 +430,7 @@ private extension View {
         overlay {
             if on {
                 CheinRadius.continuous(radius + 3)
-                    .strokeBorder(CheinColor.warning, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .strokeBorder(CheinColor.widgetNoteBorder, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     .padding(-3)
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -439,11 +441,21 @@ private extension View {
 
 // MARK: - widgets-gallery
 
+private struct L01GalleryTitle: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct WidgetsGalleryPage: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var compactTitle = false
     @State private var eventAt = Date().addingTimeInterval((9 * 60 + 49) * 60 + 12)
     @State private var roamStart: Date?
     @State private var interestOn = 0
@@ -464,21 +476,43 @@ struct WidgetsGalleryPage: View {
     private var notes: Bool { session.widgetNotes }
 
     var body: some View {
-        L01Scroll {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                L01PushedHeader(title: CheinCopy(zh: "小组件", en: "Widgets")) { notesButton }
-                    .padding(.bottom, CheinRadius.xs)
-                Section {
-                    home
-                    lockScreen
-                    standby
-                    controlCenter
-                } header: {
-                    controls
+        let title = loginHost.isPreview ? CheinCopy(zh: "小组件", en: "Widgets") : CheinCopy(zh: "小组件预览", en: "Widget preview")
+        VStack(spacing: 0) {
+            HStack {
+                CheinBackButton { session.back() }
+                Spacer(minLength: 0)
+                if compactTitle {
+                    ViewThatFits(in: .horizontal) {
+                        L01Text(title).font(.chein(.body, weight: .semibold)).fixedSize()
+                        Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                notesButton
+            }
+            .padding(.horizontal, CheinSpace.side)
+            L01Scroll {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    L01Text(title)
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs / 2)
+                        .padding(.bottom, CheinSpace.titleToContent)
+                        .anchorPreference(key: L01GalleryTitle.self, value: .bounds) { $0 }
+                    Section {
+                        home.padding(.top, CheinRadius.xs)
+                        lockScreen
+                        standby
+                        controlCenter
+                    } header: {
+                        controls
+                    }
                 }
             }
+            .onPreferenceChange(L01OffsetKey.self) { y in compactTitle = y < -CheinHit.minimum }
         }
-        .background { wall.ignoresSafeArea() }
+        .backgroundPreferenceValue(L01GalleryTitle.self) { title in wall(title).ignoresSafeArea() }
         .animation(reduce ? nil : CheinMotion.push, value: session.widgetSky)
         .animation(reduce ? nil : CheinMotion.push, value: session.widgetLook)
         .animation(reduce ? nil : CheinMotion.glass, value: session.widgetNotes)
@@ -506,29 +540,33 @@ struct WidgetsGalleryPage: View {
 
     // MARK: chrome
 
-    private var wall: some View {
-        // `.wg-wall > i`: home-hero-fog.jpg (center 30 % / cover, brightness .62, saturate .8) under a navy → black wash
-        ZStack {
-            CheinColor.ground
-            GeometryReader { geo in
-                CheinPicture(L01Pictures.dFogWall)
-                    .frame(width: geo.size.width, height: geo.size.height + 180)
-                    .offset(y: -180 * 0.3)
-                    .brightness(-0.2)
-                    .saturation(0.8)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-            }
-            LinearGradient(
-                stops: [
-                    .init(color: CheinColor.ground.opacity(0.35), location: 0),
-                    .init(color: CheinColor.ground.opacity(0.15), location: 0.4),
-                    .init(color: CheinColor.ground.opacity(0.75), location: 1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+    private func wall(_ title: Anchor<CGRect>?) -> some View {
+        // .wg-wall starts after the title, sticks at the viewport top, and extends
+        // 180pt above its origin. The wash and photo share that same overscan.
+        GeometryReader { geo in
+            let bleed: CGFloat = 180
+            let origin = title.map { geo[$0].maxY } ?? 0
+            CheinPicture(L01Pictures.dFogWall)
+                .frame(width: geo.size.width, height: geo.size.height + bleed)
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: CheinColor.widget(0x080C1C, 0.35), location: 0),
+                            .init(color: CheinColor.widget(0x080C1C, 0.15), location: 0.4),
+                            .init(color: CheinColor.widget(0x05060A, 0.75), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .compositingGroup()
+                .colorMultiply(Color(white: 0.62))
+                .saturation(0.8)
+                .offset(y: max(0, origin) - bleed)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                .clipped()
         }
+        .background(CheinColor.ground)
         .accessibilityHidden(true)
     }
 
@@ -537,7 +575,7 @@ struct WidgetsGalleryPage: View {
             Text(CheinCopy(zh: "标注", en: "Notes").text(lang))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(notes ? CheinColor.primaryText : CheinColor.textPrimary)
-                .padding(.horizontal, CheinSpace.side)
+                .padding(.horizontal, CheinRadius.s - 2)
                 .frame(minHeight: CheinHit.minimum)
                 .background {
                     if notes {
@@ -565,46 +603,60 @@ struct WidgetsGalleryPage: View {
         )
     }
 
+    @ViewBuilder private func galleryPicker(titles: [CheinCopy], index: Binding<Int>) -> some View {
+        let picker = L01ImpactSegmented(titles: titles, index: index, haptic: .light)
+        if typeSize.isAccessibilitySize {
+            ScrollView(.horizontal) {
+                picker.fixedSize(horizontal: true, vertical: false)
+            }
+        } else {
+            picker
+        }
+    }
+
     /// `.wg-ctl`: sticky glass control strip under the title.
     private var controls: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                L01Text(CheinCopy(zh: "天色", en: "Sky"))
-                Spacer(minLength: CheinRadius.xs)
-                L01Text(CheinCopy(zh: "跟随日出日落自动切换", en: "Follows sunrise and sunset"))
-                    .multilineTextAlignment(.trailing)
+            if !compactTitle || !typeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                    L01Text(CheinCopy(zh: "天色", en: "Sky"))
+                    Spacer(minLength: CheinRadius.xs)
+                    L01Text(CheinCopy(zh: "跟随日出日落自动切换", en: "Follows sunrise and sunset"))
+                        .multilineTextAlignment(.trailing)
+                }
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
+                .padding(.horizontal, CheinRadius.xs / 2)
             }
-            .font(.chein(.caption, weight: .semibold))
-            .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
-            .padding(.horizontal, CheinRadius.xs / 2)
-            L01ImpactSegmented(
+            galleryPicker(
                 titles: [
                     CheinCopy(zh: "黎明", en: "Dawn"),
                     CheinCopy(zh: "白天", en: "Day"),
                     CheinCopy(zh: "黄昏", en: "Dusk"),
                     CheinCopy(zh: "夜晚", en: "Night")
                 ],
-                index: skyIndex,
-                haptic: .light
+                index: skyIndex
             )
-            L01Text(CheinCopy(zh: "外观 · iOS 26", en: "Appearance · iOS 26"))
-                .font(.chein(.caption, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
-                .padding(.horizontal, CheinRadius.xs / 2)
-            L01ImpactSegmented(
+            if !compactTitle || !typeSize.isAccessibilitySize {
+                L01Text(CheinCopy(zh: "外观 · iOS 26", en: "Appearance · iOS 26"))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
+                    .padding(.horizontal, CheinRadius.xs / 2)
+            }
+            galleryPicker(
                 titles: [
                     CheinCopy(zh: "默认", en: "Default"),
                     CheinCopy(zh: "深色", en: "Dark"),
                     CheinCopy(zh: "透明", en: "Clear"),
                     CheinCopy(zh: "着色", en: "Tinted")
                 ],
-                index: lookIndex,
-                haptic: .light
+                index: lookIndex
             )
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.xs)
         .padding(.bottom, CheinRadius.xs + 2)
+        .background(CheinColor.widget(0x121216, 0.5))
         .background(.ultraThinMaterial)
         .overlay(alignment: .bottom) {
             Rectangle().fill(CheinColor.textPrimary.opacity(0.08)).frame(height: 0.5)
@@ -820,9 +872,11 @@ struct WidgetsGalleryPage: View {
 
     // MARK: widgets
 
+    /// `logo(14)`: the 城瘾 hexagon-with-C mark, not a plain hexagon.
     private var logo: some View {
-        Image(systemName: "hexagon.fill")
-            .font(.chein(.footnote, weight: .bold))
+        L01HomeLogo()
+            .fill(style: FillStyle(eoFill: true))
+            .frame(width: 14, height: 14)
             .opacity(0.8)
             .accessibilityHidden(true)
     }
@@ -843,7 +897,7 @@ struct WidgetsGalleryPage: View {
             }
             VStack(spacing: 0) {
                 HStack(spacing: CheinRadius.xs / 2) {
-                    Image(systemName: "mappin").font(.chein(.caption, weight: .bold))
+                    Image(systemName: "mappin.circle.fill").font(.chein(.caption, weight: .bold))
                     L01Text(CheinCopy(zh: "徐汇", en: "Xuhui"))
                     Spacer(minLength: CheinRadius.xs / 2)
                     logo
@@ -1008,7 +1062,7 @@ struct WidgetsGalleryPage: View {
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(23 + (session.interested ? 1 : 0))))
                 .foregroundStyle(CheinColor.textPrimary)
-                .padding(.leading, CheinRadius.xs + 2)
+                .padding(.leading, CheinRadius.xs / 2)
         }
         .padding(.leading, 3)
         .padding(.trailing, CheinRadius.xs)
@@ -1034,7 +1088,7 @@ struct WidgetsGalleryPage: View {
             .frame(minWidth: CheinSpace.cta * 2 + CheinRadius.xs, minHeight: CheinHit.minimum)
             .background {
                 if on {
-                    Capsule().fill(look.tinted ? CheinColor.warning : CheinColor.primaryFill)
+                    Capsule().fill(look.tinted ? CheinColor.widgetTint : CheinColor.primaryFill)
                 } else {
                     Capsule().fill(.ultraThinMaterial)
                     Capsule().fill(CheinColor.textPrimary.opacity(0.2))
@@ -1072,7 +1126,9 @@ struct WidgetsGalleryPage: View {
                 }
                 Spacer(minLength: CheinRadius.xs)
                 HStack(spacing: CheinRadius.xs / 2 + 1) {
-                    Image(systemName: "hexagon.fill").font(.chein(.caption, weight: .bold))
+                    L01HomeLogo()
+                        .fill(style: FillStyle(eoFill: true))
+                        .frame(width: 15, height: 15)
                     Text(verbatim: "PASSPORT")
                 }
                 .font(.chein(.caption, weight: .bold))
@@ -1204,7 +1260,7 @@ struct WidgetsGalleryPage: View {
         return ZStack {
             if look.glassy {
                 Rectangle().fill(.ultraThinMaterial)
-                (look.tinted ? CheinColor.warning.opacity(0.12) : CheinColor.textPrimary.opacity(0.08))
+                (look.tinted ? CheinColor.widgetTint.opacity(0.12) : CheinColor.textPrimary.opacity(0.08))
             } else {
                 LinearGradient(colors: [tint.opacity(0.45), CheinColor.ground], startPoint: .topTrailing, endPoint: .bottomLeading)
             }
@@ -1212,6 +1268,11 @@ struct WidgetsGalleryPage: View {
                 Image(systemName: symbol)
                     .symbolRenderingMode(.multicolor)
                     .font(.chein(.title1))
+            } else if symbol == "hexagon.fill" {
+                // `logo(34)`: the 城瘾 app icon carries the real mark
+                L01HomeLogo()
+                    .fill(appInk(tint), style: FillStyle(eoFill: true))
+                    .frame(width: 34, height: 34)
             } else {
                 Image(systemName: symbol)
                     .font(.chein(.title1))
@@ -1347,8 +1408,9 @@ struct WidgetsGalleryPage: View {
                         .padding(.top, CheinRadius.xs / 2)
                         Spacer(minLength: CheinSpace.side)
                         HStack(spacing: CheinRadius.xs + 2) {
-                            Image(systemName: "hexagon.fill")
-                                .font(.chein(.footnote, weight: .bold))
+                            L01HomeLogo()
+                                .fill(style: FillStyle(eoFill: true))
+                                .frame(width: 16, height: 16)
                                 .frame(width: CheinSpace.sectionTop + CheinRadius.xs, height: CheinSpace.sectionTop + CheinRadius.xs)
                                 .background(
                                     RadialGradient(colors: [CheinColor.accent.opacity(0.5), CheinColor.ground], center: UnitPoint(x: 0.7, y: 0.2), startRadius: 0, endRadius: CheinSpace.sectionTop),
@@ -2017,9 +2079,11 @@ private struct L01WidgetPing: View {
 
 struct WidgetEditSheet: View {
     @EnvironmentObject private var session: L01Session
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.l01Dismiss) private var l01Dismiss
     @Environment(\.cheinLang) private var lang
     @State private var picks: [Int] = [0, 0]
+    @State private var optionTaps = 0
 
     private var spec: (title: CheinCopy, family: CheinCopy, rows: [(CheinCopy, [CheinCopy])]) {
         switch session.widgetEditKey {
@@ -2077,6 +2141,7 @@ struct WidgetEditSheet: View {
                     L01Text(spec.family).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
                 }
             }
+            .padding(.trailing, CheinHit.minimum)
             .padding(.bottom, CheinSpace.side)
             ForEach(spec.rows.indices, id: \.self) { row in
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
@@ -2084,7 +2149,11 @@ struct WidgetEditSheet: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textSecondary)
                         .padding(.horizontal, CheinRadius.xs / 2)
-                    L01ImpactSegmented(titles: spec.rows[row].1, index: pickBinding(row))
+                    if dynamicTypeSize.isAccessibilitySize {
+                        accessibleOptions(spec.rows[row].1, selection: pickBinding(row))
+                    } else {
+                        L01ImpactSegmented(titles: spec.rows[row].1, index: pickBinding(row))
+                    }
                 }
                 .padding(.bottom, CheinRadius.s + 2)
             }
@@ -2094,8 +2163,34 @@ struct WidgetEditSheet: View {
             }
         }
         .padding(.top, CheinRadius.xs)
+        .cheinHaptic(.selection, trigger: optionTaps)
         .onAppear {
             picks = (session.widgetEditKey == "city" || session.widgetEditKey.isEmpty) ? [1, 0] : [0, 0]
+        }
+    }
+
+    private func accessibleOptions(_ titles: [CheinCopy], selection: Binding<Int>) -> some View {
+        VStack(spacing: CheinRadius.xs) {
+            ForEach(titles.indices, id: \.self) { i in
+                let selected = selection.wrappedValue == i
+                Button {
+                    guard !selected else { return }
+                    optionTaps += 1
+                    selection.wrappedValue = i
+                } label: {
+                    L01Text(titles[i])
+                        .font(.chein(.footnote, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(selected ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.vertical, CheinRadius.xs)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .background(selected ? CheinColor.primaryFill : CheinColor.surface, in: CheinRadius.continuous(CheinRadius.l))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L01ImpactFadePress())
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
     }
 
@@ -2159,7 +2254,7 @@ struct L01StandbyPair: View {
         .frame(width: L01WidgetGeometry.standbyWidth, height: L01WidgetGeometry.standbyHeight)
         .background(CheinColor.primaryText)
         .modifier(L01WidgetNightRed(on: night))
-        .foregroundStyle(look.tinted && !night ? CheinColor.warning : CheinColor.textPrimary)
+        .foregroundStyle(look.tinted && !night ? CheinColor.widgetTint : CheinColor.textPrimary)
         .dynamicTypeSize(.small)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(zh: "待机 · 护照", en: "StandBy · Passport").text(lang)))
@@ -2170,15 +2265,15 @@ struct L01StandbyPair: View {
         if mono {
             CheinColor.surface
         } else if look.tinted {
-            CheinColor.warning.opacity(0.12)
+            CheinColor.widgetTint.opacity(0.12)
         } else if look.look == "clear" {
             CheinColor.textPrimary.opacity(0.08)
         } else {
-            LinearGradient(colors: [look.skyTop, look.skyBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+            look.skyGradient
         }
     }
 
-    private var sealInk: Color { mono ? CheinColor.textPrimary.opacity(0.9) : (look.tinted ? CheinColor.warning : CheinColor.primaryFill) }
+    private var sealInk: Color { mono ? CheinColor.textPrimary.opacity(0.9) : (look.tinted ? CheinColor.widgetTint : CheinColor.primaryFill) }
     private var sealGlyph: Color { mono ? CheinColor.surface : (look.tinted ? CheinColor.ground : CheinColor.accent) }
 
     private var passport: some View {
@@ -2228,7 +2323,7 @@ struct L01StandbyPair: View {
                 progress: 0.174,
                 lineWidth: CheinRadius.xs,
                 track: CheinColor.textPrimary.opacity(0.2),
-                fill: night ? CheinColor.textPrimary : (look.tinted ? CheinColor.warning : look.accent)
+                fill: night ? CheinColor.textPrimary : (look.tinted ? CheinColor.widgetTint : look.accent)
             )
             .padding(CheinRadius.xs)
             VStack(spacing: 2) {

@@ -285,3 +285,8 @@ aa27b5f74a3f51bd7814b297bc4ea3d3a53f0130:docs/worker-reports/w5-roam-city-npc-st
 c8830870d383ee573d68486e82b061d7a0df22d9:docs/worker-reports/w5-roam-city-npc-strings.json:generic-api-key:108
 d0c9e94ac5c4284507ba479b447dac578165ae1a:Tests/CoreTests/NearbyTeamPresentationTests.swift:generic-api-key:98
 ed083f8e244d42529a0b5f19e8160402280570c6:App/RoamReceivedStampMetadataView.swift:generic-api-key:316
+
+# Reviewed Swift dictionary initializers (two) and a localized QR rendering error key.
+edc6063003c5a172068a449be7ce5a0fe36371d2:CheinUI/Sources/L01Frame/L01Channel.swift:generic-api-key:1428
+f45393a85b792333d874cfb7ddaf98b3a743b62c:CheinUI/Sources/L01Frame/RootMine.swift:generic-api-key:1267
+b984b03cd5a31e2150485cbef3572a26b560dafd:App/VerificationCodeView.swift:generic-api-key:124

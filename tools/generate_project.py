@@ -86,6 +86,10 @@ release_gate=obj('release-gate', isa='PBXShellScriptBuildPhase', buildActionMask
 config_ref = obj('base', isa='PBXFileReference', lastKnownFileType='text.xcconfig', path='Config/Base.xcconfig', sourceTree='<group>')
 product = obj('product', isa='PBXFileReference', explicitFileType='wrapper.application', includeInIndex=0, path='Questify.app', sourceTree='BUILT_PRODUCTS_DIR')
 products = obj('products', isa='PBXGroup', children=[product], name='Products', sourceTree='<group>')
+# Keep the games directory intact so each bundled game can load its relative assets.
+games_ref = obj('proto/games', isa='PBXFileReference', lastKnownFileType='folder', path='proto/games', sourceTree='SOURCE_ROOT')
+refs.insert(0, games_ref)
+resource_builds.insert(0, obj('build:proto/games', isa='PBXBuildFile', fileRef=games_ref))
 group = obj('main-group', isa='PBXGroup', children=refs+[config_ref,release_config_ref,products], sourceTree='<group>')
 src_phase=obj('sources',isa='PBXSourcesBuildPhase',buildActionMask=2147483647,files=source_builds,runOnlyForDeploymentPostprocessing=0)
 res_phase=obj('resources',isa='PBXResourcesBuildPhase',buildActionMask=2147483647,files=resource_builds,runOnlyForDeploymentPostprocessing=0)

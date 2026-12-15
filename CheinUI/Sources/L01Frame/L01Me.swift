@@ -16,6 +16,7 @@ import SwiftUI
 // - pull-to-refresh, stagger rise, press feedback and long-press lift menus as on every root.
 
 struct MeRoot: View {
+    @Environment(\.l01Account) private var source
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -35,17 +36,51 @@ struct MeRoot: View {
                 L01RootChrome(title: CheinCopy(zh: "主页", en: "Profile")) {
                     L01IconButton(system: "gearshape", label: CheinCopy(zh: "设置", en: "Settings")) { session.open("settings") }
                         .background(.ultraThinMaterial, in: Circle())
-                    L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.presentSheet(.qr) }
-                        .background(.ultraThinMaterial, in: Circle())
+                    if source == .preview {
+                        L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.presentSheet(.qr) }
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
                 }
                 .padding(.bottom, CheinRadius.xs)
-                if state == "signed-out" {
+                if source.profileState(state) == "signed-out" {
                     L01TplStateBox(
                         symbol: "person",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                         detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) { session.open("login") }
+                } else if let account = source.account {
+                    Button { session.open("user-profile-self") } label: {
+                        HStack(spacing: CheinRadius.s + 2) {
+                            L01CurrentAvatar(size: L01MeSize.avatar)
+                                .overlay(Circle().stroke(CheinColor.accent, lineWidth: 2))
+                                .padding(CheinRadius.xs * 0.75)
+                            L01Text(account.displayName)
+                                .font(.chein(.title3, weight: .bold))
+                                .foregroundStyle(CheinColor.textPrimary)
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs * 0.75)
+                    .padding(.bottom, CheinRadius.m)
+                    L01MeGroup {
+                        L01MeCell(title: CheinCopy(zh: "关注", en: "Following")) { session.open("follow-list") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "粉丝", en: "Followers")) { session.open("follow-list", params: ["tab": "1"]) }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "扫一扫", en: "Scan code")) { session.open("scan-entry") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "我的订单", en: "My orders")) { session.open("order-list") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "我的票夹", en: "My tickets")) { session.open("ticket-wallet") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "优惠券", en: "Coupons")) { session.open("coupon-wallet") }
+                        L01MeDivider()
+                        L01MeCell(title: CheinCopy(zh: "我的项目", en: "My projects")) { session.open("my-projects") }
+                    }
+                    .padding(.bottom, CheinSpace.rowHeight * 2)
                 } else if state == "loading" {
                     L01TplSkeleton(kind: .profile)
                         .padding(.top, CheinSpace.side)
@@ -76,15 +111,17 @@ struct MeRoot: View {
                 }
             }
             .overlay(alignment: .top) {
-                L01TplPullRefresh(onScroll: { y in
-                    let next = min(L01MeSize.sink, max(0, -y))
-                    if next != sink { sink = next }
-                }) {
-                    session.toast(L01TplPullRefresh.refreshed)
+                if source == .preview {
+                    L01TplPullRefresh(onScroll: { y in
+                        let next = min(L01MeSize.sink, max(0, -y))
+                        if next != sink { sink = next }
+                    }) {
+                        session.toast(L01TplPullRefresh.refreshed)
+                    }
                 }
             }
         }
-        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop)) }
+        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : "")) }
         .sheet(isPresented: $backdropSheet) {
             L01BUserBgSheet(shown: $backdropSheet)
                 .environmentObject(session)
@@ -108,9 +145,8 @@ struct MeRoot: View {
                 L01Text(empty ? L01Fixtures.meLevelEmpty : L01Fixtures.meLevel)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .accessibilityHidden(true)
+                HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
+                    L01APin(style: .caption)
                     L01Text(empty
                         ? CheinCopy(zh: "上海 · 连续探索 0 天", en: "Shanghai · 0-day streak")
                         : CheinCopy(zh: "上海 · 连续探索 \(L01Fixtures.streak) 天", en: "Shanghai · \(L01Fixtures.streak)-day streak"))
@@ -195,7 +231,7 @@ struct MeRoot: View {
             session.open("ticket-wallet")
         } label: {
             HStack(spacing: CheinRadius.xs) {
-                Image(systemName: "ticket")
+                Image(systemName: "ticket.fill")
                     .accessibilityHidden(true)
                 Text(CheinCopy(zh: "票夹", en: "Tickets").text(lang))
                     .fixedSize(horizontal: false, vertical: true)
@@ -251,10 +287,11 @@ struct MeRoot: View {
     }
 
     private var orderCard: some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "order-detail", params: ["id": "o1"]) }) {
+        L01Hold(make: { session.cardHoldMenu(page: "order-detail", params: ["id": "o1"]) }) {
             Button { session.consumeTap { session.open("order-detail", params: ["id": "o1"], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     CheinPicture(L01Pictures.bOrderCover)
+                    L01APictureBlur(picture: L01Pictures.bOrderCover)
                     LinearGradient(
                         stops: [
                             .init(color: Color.clear, location: 0.45),
@@ -275,7 +312,7 @@ struct MeRoot: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .contentShape(CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(L01PressStyle(scale: 0.985))
+            .buttonStyle(L01CardTap())
         }
     }
 
@@ -395,7 +432,7 @@ struct MeRoot: View {
             HStack(alignment: .top, spacing: CheinRadius.s + 2) {
                 ForEach(items.indices, id: \.self) { i in
                     L01MeDeck(title: items[i].0, count: items[i].1, spoken: items[i].2, seed: items[i].3) {
-                        session.open("collection-book")
+                        session.open("collection-book", params: ["deck": ["seal", "badge", "post", "char"][i]])
                     }
                 }
             }
@@ -410,7 +447,9 @@ struct MeRoot: View {
     // MARK: 帖文
 
     private var minePosts: [L01Fixtures.FeedCard] {
-        ["p1", "p2", "th-a"].compactMap { id in L01Fixtures.feed.first { $0.id == id } }.map { card in
+        session.publishedCards + ["p1", "p2", "th-a"].compactMap { id in
+            L01Fixtures.feed.first { $0.id == id && !session.posts.removed.contains(id) }
+        }.map { card in
             L01Fixtures.FeedCard(
                 id: "me-\(card.id)", name: L01Fixtures.meName, follow: nil, topic: card.topic, when: card.when,
                 body: card.body, likes: card.likes, comments: card.comments, reposts: card.reposts, shares: card.shares,
@@ -421,7 +460,7 @@ struct MeRoot: View {
 
     @ViewBuilder
     private var posts: some View {
-        if empty {
+        if empty && session.publishedCards.isEmpty {
             L01TplStateBox(
                 symbol: "bubble.left.and.bubble.right",
                 title: CheinCopy(zh: "还没有帖文和草稿", en: "No posts or drafts yet"),

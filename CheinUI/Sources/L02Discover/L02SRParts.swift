@@ -423,13 +423,12 @@ struct L02SRNavBar: View {
                 taps += 1
                 back()
             } label: {
+                // Bare chevron on plain ground (glass only over imagery — owner rule).
                 Image(systemName: "chevron.left")
-                    .font(.chein(.body, weight: .semibold))
+                    .font(.chein(.title3, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5) }
-                    .contentShape(Circle())
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(L02PressStyle(scale: 0.9))
             .accessibilityLabel(Text(L02Copy.back.text(lang)))
@@ -466,7 +465,7 @@ struct L02SRTabChip: View {
                 .overlay {
                     Capsule().strokeBorder(CheinColor.textPrimary.opacity(isOn ? 0 : 0.14), lineWidth: 0.5)
                 }
-                .padding(.vertical, CheinRadius.xs / 2)
+                .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
                 .animation(CheinMotion.press, value: isOn)
         }

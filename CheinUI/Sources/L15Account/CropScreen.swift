@@ -1,8 +1,10 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct CropScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var hub: AccountHub
     let state: String
     let params: [String: String]
@@ -24,24 +26,32 @@ struct CropScreen: View {
     private var title: CheinCopy { hero ? C("裁剪背景", "Crop background") : C("裁剪头像", "Crop avatar") }
 
     var body: some View {
-        AccountScreen(ground: .settings) {
-            // proto .member-crop .title: 600 17 pt, 62 pt from the top, 10 pt above the stage.
-            Text(hub.text(title))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinSpace.rowHeight)
-                .padding(.bottom, CheinRadius.s - 2)
-            stage
-            bar
+        GeometryReader { geo in
+            AccountScreen(ground: .settings) {
+                // proto .member-crop .title: 600 17 pt, 62 pt from the top, 10 pt above the stage.
+                Text(hub.text(title))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, max(0, CheinSpace.rowHeight - geo.frame(in: .global).minY))
+                    .padding(.bottom, CheinRadius.s - 2)
+                stage
+                bar
+            }
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
+            let revision = CheinRoute.exitRevision
+            let stack = hub.stack
             // proto crop bind: the 处理中 pass finishes after one second.
             try? await Task.sleep(for: .seconds(1))
-            guard phase == "submitting" else { return }
+            guard !Task.isCancelled, phase == "submitting" else { return }
+            guard revision == CheinRoute.exitRevision, stack == hub.stack else {
+                phase = "normal"
+                return
+            }
             finish()
         }
     }
@@ -79,12 +89,6 @@ struct CropScreen: View {
     private var cropper: some View {
         GeometryReader { geo in
             let side = min(AccountMetrics.cropSide, min(geo.size.width, geo.size.height) - CheinSpace.side * 2)
-            let frame = CGRect(
-                x: (geo.size.width - side) / 2,
-                y: (geo.size.height - side) / 2,
-                width: side,
-                height: side
-            )
             ZStack {
                 // proto crop src: 背景 home-bg.jpg, 头像 avatar.jpg, drawn 520 pt wide under the frame.
                 CheinPicture(source)
@@ -95,7 +99,9 @@ struct CropScreen: View {
                     .allowsHitTesting(false)
                     .scaleEffect(scale)
                     .offset(offset)
-                scrim(in: geo.size, hole: frame)
+                    // Keep the 520 pt picture from widening the stage, so scrim and frame stay centred on it.
+                    .frame(width: geo.size.width, height: geo.size.height)
+                scrim(side: side)
                 cropWindow(side: side)
                 if phase == "failed" {
                     AccountBanner(
@@ -117,17 +123,26 @@ struct CropScreen: View {
         }
     }
 
-    private func scrim(in size: CGSize, hole: CGRect) -> some View {
-        Path { path in
-            path.addRect(CGRect(origin: .zero, size: size))
-            if round {
-                path.addEllipse(in: hole)
-            } else {
-                path.addRect(hole)
+    /// proto .frame box-shadow 0 0 0 2000px rgba(0,0,0,.6): everything outside the centred window is dimmed.
+    private func scrim(side: CGFloat) -> some View {
+        Rectangle()
+            .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim))
+            .mask {
+                ZStack {
+                    Rectangle()
+                    Group {
+                        if round {
+                            Circle()
+                        } else {
+                            Rectangle()
+                        }
+                    }
+                    .frame(width: side, height: side)
+                    .blendMode(.destinationOut)
+                }
+                .compositingGroup()
             }
-        }
-        .fill(CheinColor.settingsGround.opacity(AccountMetrics.cropScrim), style: FillStyle(eoFill: true))
-        .allowsHitTesting(false)
+            .allowsHitTesting(false)
     }
 
     private func cropWindow(side: CGFloat) -> some View {
@@ -211,15 +226,21 @@ struct CropScreen: View {
             Text(symbol)
                 .font(.chein(.title2, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
     }
 
     private var bar: some View {
-        HStack(spacing: CheinSpace.side) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+        return layout {
             Button {
+                if phase == "submitting" { phase = "normal" }
                 hub.back()
             } label: {
                 Text(hub.text(phase == "missing-param" ? C("返回上一页", "Back to previous page") : C("取消", "Cancel")))
@@ -227,9 +248,10 @@ struct CropScreen: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
-            Spacer(minLength: 0)
+            if !stacked { Spacer(minLength: 0) }
             if ["normal", "failed", "submitting"].contains(phase) {
                 Button {
                     withAnimation(CheinMotion.push) {
@@ -242,10 +264,14 @@ struct CropScreen: View {
                 } label: {
                     Text(hub.text(C("还原", "Restore")))
                         .font(.chein(.body, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(AccountPressStyle())
+                // proto .bar justify-content:space-between: 还原 sits centred between 取消 and 选取.
+                if !stacked { Spacer(minLength: 0) }
             }
             if phase == "error" {
                 confirm(C("使用原图", "Use original")) { finish() }

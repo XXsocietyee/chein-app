@@ -5,12 +5,17 @@ import CheinDesign
 struct L11Scroll<Content: View>: View {
     var scrollTo: String?
     var scrollToken: Int = 0
+    var ambient = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            if ambient {
+                CheinAmbientGround()
+            } else {
+                LinearGradient(colors: [CheinColor.surface, CheinColor.ground], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     content()
@@ -166,7 +171,7 @@ struct L11SheetStage<Content: View>: View {
     @Binding var sheet: L11Sheet?
     var covered: Bool = false
     var onLift: () -> Void
-    @ViewBuilder var content: (L11Sheet) -> Content
+    @ViewBuilder var content: (L11Sheet, @escaping () -> Void) -> Content
 
     @State private var front: L11Sheet?
     @State private var behind: L11Sheet?
@@ -189,7 +194,8 @@ struct L11SheetStage<Content: View>: View {
                             .offset(y: item.id == front?.id ? dragOffset : CheinRadius.s)
                             .brightness(item.id == front?.id ? 0 : -0.2)
                             .zIndex(item.id == front?.id ? 1 : 0)
-                            .allowsHitTesting(item.id == front?.id)
+                            .allowsHitTesting(item.id == front?.id && !covered)
+                            .accessibilityHidden(item.id != front?.id || covered)
                     }
                 }
             }
@@ -251,9 +257,9 @@ struct L11SheetStage<Content: View>: View {
                 .contentShape(Rectangle())
                 .gesture(headerDrag(for: item))
                 .accessibilityHidden(true)
-            content(item)
+            content(item, requestDismiss)
         }
-        .frame(maxWidth: .infinity, maxHeight: limit, alignment: .top)
+        .frame(maxWidth: .infinity)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
         .clipShape(CheinRadius.continuous(CheinRadius.sheet))
         .environment(\.l11DragRelay, relay)
@@ -266,6 +272,7 @@ struct L11SheetStage<Content: View>: View {
                     }
             }
         }
+        .frame(maxHeight: limit, alignment: .bottom)
     }
 
     private func headerDrag(for item: L11Sheet) -> some Gesture {
@@ -383,10 +390,11 @@ extension View {
 
 struct L11Section<Content: View>: View {
     var title: String = ""
+    var eventSpacing = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.s) {
+        VStack(alignment: .leading, spacing: eventSpacing ? 10 : CheinRadius.s) {
             if title.isEmpty == false {
                 Text(title)
                     .font(.chein(.body, weight: .bold))
@@ -397,7 +405,7 @@ struct L11Section<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.top, eventSpacing ? 22 : CheinSpace.sectionTop)
     }
 }
 
@@ -414,6 +422,7 @@ struct L11Card<Content: View>: View {
 }
 
 struct L11ValueRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     var value: String?
     var valueColor: Color = CheinColor.textPrimary
@@ -433,33 +442,41 @@ struct L11ValueRow: View {
     }
 
     private var row: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        // ticketing-a-row uses a 15 pt font and 13 pt vertical insets.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
             Text(title)
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+                .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: CheinRadius.xs)
             if let value {
                 Text(value)
-                    .font(.chein(.body))
+                    .font(.chein(.subhead))
                     .foregroundStyle(valueColor)
                     .underline(underlinesValue)
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(stacked ? .leading : .trailing)
+                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
             }
-            if showsChevron {
+            if showsChevron && !stacked {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
             }
         }
-        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.vertical, 13)
+        .frame(minHeight: CheinHit.minimum + 3)
         .padding(.horizontal, CheinSpace.side)
         .contentShape(Rectangle())
     }
@@ -614,6 +631,7 @@ struct L11Avatar: View {
 }
 
 struct L11Status: View {
+    var outlined = false
     var systemImage: String
     var title: String
     var detail: String?
@@ -627,7 +645,7 @@ struct L11Status: View {
                 Circle().fill(CheinColor.secondaryFill)
                 Image(systemName: systemImage)
                     .font(.chein(.title3))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(outlined ? CheinColor.textPrimary.opacity(0.85) : CheinColor.textSecondary)
             }
             .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
             Text(title)
@@ -637,18 +655,24 @@ struct L11Status: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
                 Text(detail)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(outlined ? .subhead : .body))
+                    .foregroundStyle(outlined ? CheinColor.textPrimary.opacity(0.85) : CheinColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let actionTitle, let action {
-                L11Pill(title: actionTitle, busy: busy, action: action)
+                L11Pill(title: actionTitle, busy: busy, fills: !outlined, action: action)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(outlined ? CheinSpace.sectionTop : CheinSpace.side)
+        .overlay {
+            if outlined {
+                CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.secondaryFill)
+            }
+        }
+        .padding(.horizontal, outlined ? CheinSpace.side : 0)
+        .padding(.top, outlined ? 4 : CheinSpace.sectionTop)
     }
 }
 
@@ -1199,6 +1223,19 @@ extension ToolbarContent {
     func l11OwnGlass() -> some ToolbarContent {
         if #available(iOS 26.0, *) {
             self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
+extension View {
+    /// Pages whose hero picture runs under a clear nav bar (prototype `nav.clear`): iOS 26 otherwise
+    /// blurs and darkens the top scroll edge, which drew a hard band across the top of the hero.
+    @ViewBuilder
+    func l11ClearTopEdge(_ active: Bool = true) -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectHidden(active, for: .top)
         } else {
             self
         }

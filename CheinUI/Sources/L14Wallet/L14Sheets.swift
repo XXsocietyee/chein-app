@@ -31,16 +31,33 @@ struct L14SheetRouter: View {
                 .accessibilityLabel(Text(session.t(L14Copy.adjustHeight)))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { onGrabberTap() }
-            Text(title)
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                .padding(.horizontal, CheinSpace.side)
-                .contentShape(Rectangle())
-                .gesture(headerDrag)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: CheinRadius.xs) {
+                CheinGlassClose {
+                    guard session.sheet == sheet else { return }
+                    session.closeSheet()
+                }
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
+                    .gesture(headerDrag)
+                    .accessibilityAddTraits(.isHeader)
+                if let primary {
+                    L14IconButton(system: "checkmark", label: session.t(primary.label)) {
+                        guard session.sheet == sheet else { return }
+                        primary.run()
+                    }
+                    .background(CheinColor.accent, in: Circle())
+                    .disabled(sheet == .send && session.busyKey == "send")
+                } else {
+                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, CheinRadius.s)
             ScrollView {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content
@@ -105,7 +122,29 @@ struct L14SheetRouter: View {
         case .point: session.t(L14Copy.pointDetail)
         case .withdrawal: session.t(L14Copy.withdrawDetail)
         case .stages: session.t(L14Copy.stageGuide)
-        case .withdrawCS: session.t(L14Copy.contactPlatform)
+        }
+    }
+
+    // v36 mirrors the sheet's primary button in its header. Secondary actions stay in the body.
+    private var primary: (label: CheinCopy, run: () -> Void)? {
+        switch sheet {
+        case .send: (L14Copy.send, { session.sendEmail() })
+        case .rules: (L14Copy.earnInGrowth, { session.go("growth") })
+        case .stages: (L14Copy.gotIt, { session.closeSheet() })
+        case .withdrawal where session.pickedWithdrawal().status == 2:
+            (L14Copy.withdrawAgain, { session.showContact = true })
+        case .more, .support, .pickTitle, .point, .withdrawal: nil
+        }
+    }
+
+    @ViewBuilder
+    private var primaryButton: some View {
+        if let primary {
+            if sheet == .send {
+                L14MarkButton(title: session.t(primary.label), busy: session.busyKey == "send", action: primary.run)
+            } else {
+                CheinButton(session.t(primary.label), action: primary.run)
+            }
         }
     }
 
@@ -173,12 +212,12 @@ struct L14SheetRouter: View {
                 counter: "",
                 inset: false
             )
-            L14MarkButton(title: session.t(L14Copy.send), busy: session.busyKey == "send") { session.sendEmail() }
+            primaryButton
         case .rules:
             rule(session.t(L14Copy.ruleEarn))
             rule(session.t(L14Copy.rulePay))
             rule(session.t(L14Copy.ruleRefund))
-            CheinButton(session.t(L14Copy.earnInGrowth)) { session.go("growth") }
+            primaryButton
         case .point:
             if let point = session.pickedPoint() {
                 L14Group(inset: false) {
@@ -203,16 +242,7 @@ struct L14SheetRouter: View {
             stageLine(session.t(L14Copy.ready), session.t(L14Copy.stageReadyBody))
             stageLine(session.t(L14Copy.withdrawing), session.t(L14Copy.stageMovingBody))
             stageLine(session.t(L14Copy.received), session.t(L14Copy.stageDoneBody))
-            CheinButton(session.t(L14Copy.gotIt)) { session.closeSheet() }
-        case .withdrawCS:
-            (Text(session.t(L14Copy.confirmInChat) + " ")
-                + Text(session.t(L14Copy.noDirectPay)).bold()
-                + Text(" " + session.t(L14Copy.supportOffline)))
-                .font(.chein(.body))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            CheinButton(session.t(L14Copy.openChat)) { session.go(CheinLink.to("channel-chat"), params: ["name": L14Fixture.supportName]) }
-            CheinButton(session.t(L14Copy.gotIt), kind: .secondary) { session.closeSheet() }
+            primaryButton
         }
     }
 
@@ -233,8 +263,7 @@ struct L14SheetRouter: View {
             .frame(maxWidth: .infinity)
             L14StageTrack(stages: session.withdrawStages(item.status).map { (session.t($0.0), $0.1) })
             L14Group(inset: false) {
-                L14KV(key: session.t(L14Copy.bankCard), value: session.t(L14Copy.bankValue))
-                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue), rule: true)
+                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
                 L14KV(key: session.t(L14Copy.appliedAt), value: item.time, rule: true)
                 L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
                     session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
@@ -243,9 +272,7 @@ struct L14SheetRouter: View {
             if item.status == 2 {
                 L14FootNote(text: session.t(L14Copy.failReason))
             }
-            if item.status == 2 {
-                CheinButton(session.t(L14Copy.withdrawAgain)) { session.go("withdraw-apply") }
-            }
+            primaryButton
             CheinButton(session.t(L14Copy.questionWithdraw), kind: .secondary) { session.present(.support) }
         }
     }
@@ -574,6 +601,7 @@ struct L14SheetFace: View {
         .scaleEffect(front ? 1 : 0.92, anchor: .bottom)
         .offset(y: front ? drag : -CheinRadius.xs)
         .allowsHitTesting(front)
+        .accessibilityHidden(!front)
         .transition(.move(edge: .bottom))
         .animation(CheinMotion.sheet, value: front)
         .cheinHaptic(.selection, trigger: detentTicks)
@@ -590,12 +618,33 @@ struct L14SheetFace: View {
     }
 }
 
+extension L14Route {
+    var hasCompactInvoiceLayout: Bool {
+        pageID == "invoice-list" || pageID == "invoice-detail" || pageID == "invoice-title-edit" ||
+            pageID == "invoice-apply" || pageID == "invoice-titles"
+    }
+
+    private var hasCompactNavigation: Bool { hasCompactInvoiceLayout || pageID == "points-history" }
+
+    fileprivate var navigationHeight: CGFloat {
+        hasCompactNavigation ? CheinHit.minimum : CheinSpace.rowHeight
+    }
+
+    @MainActor @ViewBuilder
+    fileprivate var pageGround: some View {
+        if hasCompactNavigation { CheinAmbientGround() } else { CheinColor.ground }
+    }
+
+    fileprivate var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }
+}
+
 struct L14Host: View {
     @ObservedObject var session: L14Session
     @State private var collapsed = false
     @State private var backDrag: CGFloat = 0
     @State private var screenWidth: CGFloat = 1
     @State private var peek: L14Session?
+    @State private var innerNavigation = false
 
     var body: some View {
         ZStack {
@@ -608,8 +657,12 @@ struct L14Host: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            screen
+            // Keep the route's transition z-index local so it never covers a sheet or alert.
+            ZStack { screen }
+                .onPreferenceChange(CheinInnerNavigation.self) { innerNavigation = $0 }
+                .accessibilityHidden(session.sheet != nil || session.dialog != nil || session.showContact)
             L14SheetStack(session: session)
+                .accessibilityHidden(session.dialog != nil || session.showContact)
             if session.sheet == .more {
                 L14MoreMenu(session: session)
             }
@@ -637,6 +690,9 @@ struct L14Host: View {
                 .accessibilityAddTraits(.updatesFrequently)
             }
         }
+        .cheinWithdrawalContact(isPresented: $session.showContact)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.routes.count > 1) }
+        .onDisappear { session.newTitleDraft = nil }
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
             let next = y < CheinSpace.hit && y != 0
@@ -659,11 +715,11 @@ struct L14Host: View {
 
     private var screen: some View {
         VStack(spacing: 0) {
-            nav
+            if !session.route.hasGrowthNavigation { nav }
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .background(CheinColor.ground)
+        .background { session.route.pageGround }
         .shadow(color: CheinColor.settingsGround.opacity(backDrag > 0 ? 0.5 : 0), radius: CheinSpace.titleToContent, x: -CheinRadius.s)
         .id(session.route.token)
         .zIndex(Double(session.routes.count))
@@ -717,7 +773,7 @@ struct L14Host: View {
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
-                            session.back(animation: nil)
+                            if canSwipe { session.back(animation: nil) }
                             backDrag = 0
                             peek = nil
                         }
@@ -731,9 +787,8 @@ struct L14Host: View {
 
     private var canSwipe: Bool {
         session.routes.count > 1 && session.sheet == nil && session.dialog == nil && session.sheetBehind.isEmpty
+            && !session.showContact && !innerNavigation
     }
-
-    private var pinsTitle: Bool { session.route.pageID == "invoice-apply" }
 
     private var nav: some View {
         ZStack {
@@ -743,16 +798,16 @@ struct L14Host: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.rowHeight)
-                .opacity(collapsed || pinsTitle ? 1 : 0)
-                .accessibilityHidden(!(collapsed || pinsTitle))
+                .opacity(collapsed ? 1 : 0)
+                .accessibilityHidden(!collapsed)
             HStack(spacing: 0) {
                 CheinBackButton { session.back() }
                 Spacer(minLength: 0)
                 trailing
             }
         }
-        .padding(.horizontal, CheinRadius.xs)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .padding(.horizontal, session.route.hasCompactInvoiceLayout ? CheinSpace.side : CheinRadius.xs)
+        .frame(minHeight: session.route.navigationHeight)
         .animation(CheinMotion.glass, value: collapsed)
     }
 
@@ -760,21 +815,21 @@ struct L14Host: View {
     private var trailing: some View {
         switch session.route.pageID {
         case "invoice-list":
-            L14IconButton(system: "ellipsis", label: session.t(L14Copy.more)) { session.present(.more) }
+            L14IconButton(system: "ellipsis", label: session.t(L14Copy.more), glass: true) { session.present(.more) }
                 .opacity(session.sheet == .more ? 0 : 1)
                 .animation(CheinMotion.glass, value: session.sheet == .more)
         case "invoice-title-edit":
             if session.route.state == "edit" {
-                L14IconButton(system: "trash", label: session.t(L14Copy.deleteTitle)) {
+                L14IconButton(system: "trash", label: session.t(L14Copy.deleteTitle), glass: true) {
                     session.ask(.deleteTitle(session.route.titleID ?? "h1"))
                 }
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
         case "points-history":
-            L14IconButton(system: "info.circle", label: session.t(L14Copy.rules)) { session.present(.rules) }
+            L14IconButton(system: "info.circle", label: session.t(L14Copy.rules), glass: true) { session.present(.rules) }
         case "withdraw-history":
-            L14IconButton(system: "plus", label: session.t(L14Copy.startWithdraw)) { session.go("withdraw-apply") }
+            L14IconButton(system: "plus", label: session.t(L14Copy.startWithdraw), glass: true) { session.go("withdraw-apply") }
         case "withdraw-apply":
             L14TextNavButton(title: session.t(L14Copy.records)) { session.go("withdraw-history") }
         default:
@@ -782,8 +837,18 @@ struct L14Host: View {
         }
     }
 
+    private var localBack: (@MainActor @Sendable () -> Void)? {
+        guard session.route.hasGrowthNavigation, session.routes.count > 1 else { return nil }
+        let token = session.route.token
+        return { [weak session] in
+            guard session?.route.token == token, (session?.routes.count ?? 0) > 1 else { return }
+            session?.back()
+        }
+    }
+
     private var page: some View {
         L14PageSwitch(session: session)
+            .environment(\.cheinLocalBack, localBack.map { back in { @MainActor @Sendable in back() } })
     }
 }
 
@@ -805,26 +870,20 @@ struct L14PeekScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                if session.route.pageID == "invoice-apply" {
-                    Text(session.largeTitle())
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, CheinSpace.rowHeight)
-                }
+            if !session.route.hasGrowthNavigation {
                 HStack(spacing: 0) {
                     if session.routes.count > 1 {
                         CheinBackButton {}
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.horizontal, session.route.hasCompactInvoiceLayout ? CheinSpace.side : CheinRadius.xs)
+                .frame(minHeight: session.route.navigationHeight)
             }
-            .padding(.horizontal, CheinRadius.xs)
-            .frame(minHeight: CheinSpace.rowHeight)
             L14PageSwitch(session: session)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .background(CheinColor.ground)
+        .background { session.route.pageGround }
     }
 }
 

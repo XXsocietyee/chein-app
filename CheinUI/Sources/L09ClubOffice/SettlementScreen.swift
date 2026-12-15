@@ -42,19 +42,7 @@ struct SettlementScreen: View {
                     .id(sheet.id)
             }
         }
-        .overlay {
-            if askWithdraw {
-                L09SettlementDialog(
-                    title: CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw"),
-                    message: CheinCopy(zh: "可提现 ¥8,128.00。客服会核对收款信息后为你发起提现。", en: "Withdrawable ¥8,128.00. Support will verify your payout info and start the withdrawal for you."),
-                    confirm: CheinCopy(zh: "联系客服", en: "Contact support"),
-                    onConfirm: {
-                        office.report(CheinCopy(zh: "已为你接通客服", en: "Connected you to support"), .success)
-                    },
-                    onClose: { askWithdraw = false }
-                )
-            }
-        }
+        .cheinWithdrawalContact(isPresented: $askWithdraw)
         .task(id: reloading) {
             guard reloading else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
@@ -738,6 +726,7 @@ struct ClubSwipeBack: ViewModifier {
                 }
             }
             .simultaneousGesture(edge)
+            .preference(key: CheinInnerNavigation.self, value: true)
     }
 
     private var edge: some Gesture {

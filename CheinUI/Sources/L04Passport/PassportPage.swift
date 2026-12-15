@@ -3,7 +3,6 @@ import CheinDesign
 import CheinAssets
 
 struct PassportPage: View {
-    let state: String
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L04Session
@@ -13,30 +12,37 @@ struct PassportPage: View {
     @State private var mode: String
 
     init(state: String) {
-        self.state = state
         _mode = State(initialValue: state)
     }
 
     private var guest: Bool { mode == "signed-out" }
     private var showsBody: Bool { mode == "normal" || mode == "mist" || mode == "signed-out" }
 
+    // passport.js uses 308 rpx for a square and 615 × 398 rpx for a trip.
+    private let tileSide = CheinSpace.side * 10
+    private let tileGap = CheinSpace.sectionTop / 3
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
-                L04Header(title: L04Copy.passport, showsShare: true)
-                if mode == "normal" || mode == "mist" { streak }
-                if mode == "mist" { mist }
-                if mode == "loading" { loading }
-                if mode == "error" { failed }
+            VStack(alignment: .leading, spacing: 0) {
+                L04Header(title: L04Copy.passport, showsShare: true, titleSpacing: 0)
+                if mode == "normal" || mode == "mist" { streak.padding(.top, CheinSpace.titleToContent) }
+                if mode == "mist" { mist.padding(.top, CheinRadius.s) }
+                if mode == "loading" { loading.padding(.top, CheinSpace.side) }
+                if mode == "error" { failed.padding(.top, CheinSpace.sectionTop) }
                 if showsBody {
-                    if guest == false { stats }
-                    tiles
-                    photos
+                    // `.rpp-stats` sits 17pt above the tile row; the photo row starts a section below it.
+                    VStack(alignment: .leading, spacing: 17) {
+                        if guest == false { stats }
+                        tiles
+                    }
+                    .padding(.top, guest ? CheinSpace.side : CheinRadius.s + tileGap)
+                    photos.padding(.top, CheinSpace.titleToContent + CheinRadius.s)
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .l04Fill(CheinColor.settingsGround)
+        .background(CheinAmbientGround())
         .overlayPreferenceValue(L04TileKey.self) { anchors in
             GeometryReader { proxy in
                 if let tile = opening, let anchor = anchors[tile.key] {
@@ -79,14 +85,14 @@ struct PassportPage: View {
     }
 
     private func reading(_ value: String, _ label: CheinCopy) -> some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
             Text(value)
                 .font(L04Font(.title1, weight: .heavy, italic: true))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap()
             Text(label.text(lang))
                 .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textTertiary)
+                .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 .l04Wrap()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -94,7 +100,7 @@ struct PassportPage: View {
 
     private var tiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+            HStack(alignment: .top, spacing: tileGap) {
                 ForEach(PassportTile.deck(guest: guest)) { tile in
                     tileButton(tile)
                 }
@@ -107,25 +113,25 @@ struct PassportPage: View {
 
     private func tileButton(_ tile: PassportTile) -> some View {
         L04Hit(haptic: .light) { openTile(tile) } label: {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 // `.rpp-box`: white square, the 3D icon picture contained at 74% (探索目标 at 58% with a soft drop shadow).
                 ZStack {
                     CheinPicture(tile.icon, mode: .fit)
-                        .frame(width: L04Metric.tile * tile.iconScale, height: L04Metric.tile * tile.iconScale)
+                        .frame(width: tileSide * tile.iconScale, height: tileSide * tile.iconScale)
                         .shadow(
                             color: CheinColor.primaryText.opacity(tile.key == "goals" ? 0.22 : 0),
                             radius: CheinRadius.xs / 2,
                             y: CheinRadius.xs - 1
                         )
                 }
-                .frame(width: L04Metric.tile, height: L04Metric.tile)
+                .frame(width: tileSide, height: tileSide)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 Text(tile.title.text(lang))
                     .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
-                    .frame(width: L04Metric.tile, alignment: .leading)
+                    .frame(width: tileSide, alignment: .leading)
             }
             .accessibilityLabel(Text(tile.title.text(lang) + " " + tile.value.text(lang)))
         }
@@ -134,7 +140,7 @@ struct PassportPage: View {
 
     private var photos: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: CheinSpace.cardGap) {
+            HStack(spacing: CheinRadius.s) {
                 photo(L04Copy.officialEvent, L04Copy.timedRewards, "roam-journey/passport/event.webp", CheinLink.to("official-detail"))
                 photo(L04Copy.officialRoute, L04Copy.routes6, "roam-journey/passport/routes.webp", CheinLink.to("official-routes"))
                 photo(L04Copy.discoverShops, L04Copy.whereNow, "roam-journey/passport/discover.webp", CheinLink.to("roam-nearby"))
@@ -172,55 +178,57 @@ struct PassportPage: View {
                         .padding(.horizontal, CheinSpace.side)
                 }
             }
-            .frame(width: L04Metric.photoWidth, height: L04Metric.photoHeight)
+            .frame(width: tileSide * 2, height: tileSide * 2 * 398 / 615)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .accessibilityLabel(Text(title.text(lang) + " " + sub.text(lang)))
         }
     }
 
     private var streak: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     HStack(spacing: CheinRadius.xs) {
                         // `.ro-exp`: the prototype writes the flame as an emoji in the title.
                         Text(verbatim: "🔥")
-                            .font(.chein(.title3, weight: .bold))
+                            .font(.chein(.body, weight: .bold))
                             .accessibilityHidden(true)
                         Text(L04Copy.streakTitle.text(lang))
-                            .font(.chein(.title3, weight: .bold))
+                            .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .l04Wrap()
                     }
                     Text(L04Copy.streakTomorrow.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                         .l04Wrap()
                 }
-                Spacer(minLength: CheinSpace.side)
-                VStack(alignment: .trailing, spacing: CheinRadius.xs) {
+                Spacer(minLength: tileGap)
+                VStack(alignment: .trailing, spacing: CheinRadius.xs / 2) {
                     Text(L04Copy.level.text(lang))
-                        .font(.chein(.title3, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(L04Copy.expLeft.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                         .l04Wrap(.trailing)
                 }
             }
             streakBar
-            HStack(spacing: CheinRadius.xs) {
+            HStack(spacing: CheinRadius.s / 2) {
                 ForEach(0..<7, id: \.self) { index in
                     Text(weekday(index))
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(index < 6 ? CheinColor.surface : CheinColor.textPrimary.opacity(0.5))
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.titleToContent)
+                        .frame(maxWidth: .infinity, minHeight: CheinRadius.l)
                         .background(index < 6 ? CheinColor.warning : CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
                 }
             }
+            .padding(.top, CheinRadius.xs / 4)
         }
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface.opacity(0.72), in: CheinRadius.continuous(CheinRadius.card))
+        .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.textPrimary.opacity(0.10), lineWidth: 0.5))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -324,6 +332,13 @@ struct PassportPage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(riddle.tag.text(lang) + " " + riddle.text.text(lang)))
+                .accessibilityValue(Text(
+                    (riddle.done ? L04Copy.riddleSolved : CheinCopy(zh: "未解开", en: "Unsolved")).text(lang)
+                ))
+                .accessibilityHint(Text(
+                    riddle.done ? "" : CheinCopy(zh: "打开漫游出发页", en: "Opens the Roam start page").text(lang)
+                ))
             }
         }
         .padding(CheinSpace.side)
@@ -332,28 +347,19 @@ struct PassportPage: View {
 
     private var loading: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            HStack {
+            HStack(spacing: 0) {
                 ForEach([L04Copy.roam, L04Copy.shops, L04Copy.activeDays, L04Copy.km], id: \.zh) { label in
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        Text("—")
-                            .font(L04Font(.title1, weight: .heavy, italic: true))
-                            .foregroundStyle(CheinColor.textPrimary)
-                        Text(label.text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .l04Wrap()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    reading("—", label)
                 }
             }
             .padding(.horizontal, CheinSpace.titleToContent)
             .accessibilityLabel(Text(L04Copy.loadingPassport.text(lang)))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: CheinSpace.cardGap) {
+                HStack(spacing: tileGap) {
                     ForEach(0..<5, id: \.self) { _ in
                         CheinRadius.continuous(CheinRadius.m)
                             .fill(CheinColor.surface)
-                            .frame(width: L04Metric.tile, height: L04Metric.tile)
+                            .frame(width: tileSide, height: tileSide)
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)

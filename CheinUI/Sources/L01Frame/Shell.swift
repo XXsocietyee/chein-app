@@ -2,13 +2,37 @@ import CheinAssets
 import CheinDesign
 import SwiftUI
 
+enum L01BackSwipe {
+    static func accepts(_ movement: CGSize) -> Bool {
+        movement.width > abs(movement.height)
+    }
+}
+
+// proto/proto.js projects the release velocity 200 ms forward in points.
+enum L01SheetRelease {
+    case dismiss, expand, restore
+
+    static func action(_ offset: CGFloat, velocity: CGFloat, height: CGFloat) -> Self {
+        let projected = offset + velocity * 0.2
+        if projected > height * 0.45 { return .dismiss }
+        return projected < -40 ? .expand : .restore
+    }
+}
+
 struct L01ShellBody: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @State private var dragY: CGFloat = 0
     @State private var sheetShown = false
     @State private var sheetHeight: CGFloat = 1
+    // rv-grab: 10 pt above, 5 pt high and 14 pt to the badge.
+    private let accountHeaderHeight: CGFloat = 29
+    @State private var accountContentHeight: CGFloat = 440
+    @State private var lift: L01ChanLift?
     @State private var backX: CGFloat = 0
+    @State private var innerNavigation = false
+    @State private var postActions = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -37,8 +61,18 @@ struct L01ShellBody: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !session.hidesDock { dock }
-            else if session.plusVisible && session.stack.isEmpty { plusButton }
+            else if session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
         }
+        .disabled(postActions)
+        .allowsHitTesting(!postActions)
+        .accessibilityHidden(postActions)
+        .overlay {
+            if session.plusVisible && session.stack.isEmpty && session.rootID == "post-feed" {
+                L01PostLauncher(expanded: $postActions)
+                    .onDisappear { postActions = false }
+            }
+        }
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: session.rootID == "post-feed" && session.plusVisible)
         .overlay { sheetLayer }
         .overlay {
             if let ask = session.ask {
@@ -51,6 +85,23 @@ struct L01ShellBody: View {
             }
         }
         .overlay { if let undo = session.undo { undoBar(undo) } }
+        .environment(\.l01Lift, $lift)
+        .accessibilityHidden(lift != nil)
+        .overlay {
+            if let lift {
+                L01ChanLiftLayer(lift: lift) {
+                    self.lift = nil
+                    session.suppressTap = false
+                }
+            }
+        }
+        .coordinateSpace(name: L01ChanSpace.name)
+        .onChange(of: session.statusOpen) { _, open in
+            if !open { session.suppressTap = false }
+        }
+        .onChange(of: session.menu?.id) { _, active in
+            if active == nil { session.suppressTap = false }
+        }
         .animation(CheinMotion.pop, value: session.dockCollapsed)
         .animation(CheinMotion.glass, value: session.menuExpanded)
         .animation(CheinMotion.sheet, value: session.outcome?.zh)
@@ -60,8 +111,22 @@ struct L01ShellBody: View {
         .animation(CheinMotion.sheet, value: session.undo?.id)
         .animation(CheinMotion.push, value: session.currentID)
         .animation(CheinMotion.push, value: session.cardOrigin)
+        .transaction { transaction in
+            if reduceMotion {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
+        .cheinHaptic(.rigid, trigger: session.shareStops)
+        .task(id: session.shareEnds) { @MainActor in
+            guard let ends = session.shareEnds else { return }
+            try? await Task.sleep(for: .seconds(max(0, ends.timeIntervalSinceNow)))
+            guard !Task.isCancelled, session.shareEnds == ends else { return }
+            session.stopSharing(CheinCopy(zh: "已共享满 1 小时，自动结束", en: "Sharing ended after 1 hour"))
+        }
         .onChange(of: session.sheet?.id) { old, new in
             if new == nil {
+                session.sheetFull = false
                 session.coveredSheets.removeAll()
                 dragY = 0
                 sheetShown = false
@@ -73,14 +138,22 @@ struct L01ShellBody: View {
                 dragY = 0
                 sheetShown = false
                 DispatchQueue.main.async {
+                    guard session.sheet?.id == new, !session.sheetDismissing else { return }
                     withAnimation(CheinMotion.sheet) { sheetShown = true }
                 }
             }
         }
         .onChange(of: session.sheetDismissing) { _, on in
             guard on else { return }
+            if reduceMotion {
+                dragY = 0
+                session.finishSheetDismiss()
+                return
+            }
+            let closing = session.sheet
             withAnimation(CheinMotion.sheet) { dragY = max(sheetHeight, 1) }
             DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
+                guard session.sheetDismissing, session.sheet == closing else { return }
                 dragY = 0
                 session.finishSheetDismiss()
             }
@@ -102,17 +175,27 @@ struct L01ShellBody: View {
                         .offset(x: session.cardOrigin ? 0 : -geo.size.width * 0.3 * (1 - travel))
                         .overlay { CheinColor.settingsGround.opacity(0.2 * (1 - travel)).ignoresSafeArea() }
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 // A pushed page is opaque (prototype `.page` has its own ground); without it the page
                 // underneath, parked 30 % to the left, showed through the pushed page.
                 page(session.currentID)
+                    .onPreferenceChange(CheinInnerNavigation.self) { active in
+                        innerNavigation = active
+                        if active { backX = 0 }
+                    }
+                    .environment(\.cheinPosts, session.posts)
+                    .environment(\.cheinRootTab) { [weak target = session, origin = session.currentID] id, state, message in
+                        guard let target, target.currentID == origin else { return }
+                        target.switchRoot(id, state, message)
+                    }
                     .background { if !session.stack.isEmpty { ground } }
                     .offset(x: backX)
                     .transition(session.cardOrigin ? .scale : .move(edge: .trailing))
             }
             // Edge swipe-back runs alongside the page's own controls. The old 44 pt hit strip over
             // the leading edge swallowed every tap on the back buttons that sit there.
-            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: session.stack.isEmpty ? .subviews : .all)
+            .simultaneousGesture(edgeSwipe(width: geo.size.width), including: session.stack.isEmpty || innerNavigation ? .subviews : .all)
         }
     }
 
@@ -126,17 +209,17 @@ struct L01ShellBody: View {
             .onChanged { value in
                 // Only drags that start at the screen edge, and only over a pushed page.
                 guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
-                let raw = value.translation.width
-                backX = raw < 0 ? raw / 3 : raw
+                backX = L01BackSwipe.accepts(value.translation) ? value.translation.width : 0
             }
             .onEnded { value in
                 guard !session.stack.isEmpty, value.startLocation.x < CheinSpace.side + CheinRadius.xs else { return }
                 // Finish or cancel by projected position (position + velocity × 0.2 s), per the motion rules.
                 let projected = backX + value.velocity.width * 0.2
-                if projected > width * 0.5 {
+                if L01BackSwipe.accepts(value.translation), projected > width * 0.5 {
+                    let origin = session.stack
                     withAnimation(CheinMotion.swipeBackFinish) { backX = width }
                     DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.sheetTravel) {
-                        session.back()
+                        if !innerNavigation && session.stack == origin { session.back() }
                         backX = 0
                     }
                 } else {
@@ -194,12 +277,15 @@ struct L01ShellBody: View {
     }
 
     private var dock: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        // `.miniplayer` bottom 72 = dock 62 + 10.
+        VStack(spacing: 10) {
             if session.showsMiniPlayer && !session.dockCollapsed { miniPlayer }
             HStack(alignment: .center, spacing: CheinSpace.cardGap) {
                 if session.dockCollapsed {
                     collapsedTab
                     if session.showsMiniPlayer { miniPlayer }
+                } else if session.menuExpanded {
+                    collapsedTab
                 } else {
                     L01Dock(
                         selection: ["home", "roam", "clubs", "post-feed"].contains(session.rootID) ? session.tab : nil,
@@ -208,17 +294,23 @@ struct L01ShellBody: View {
                 }
                 if session.menuExpanded && !session.dockCollapsed {
                     menuButtons
+                } else {
+                    avatar
                 }
-                avatar
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
     }
 
+    private func resumeGame() {
+        session.setState("play-session", "leg")
+        session.open("play-session")
+    }
+
     private var miniPlayer: some View {
         ZStack(alignment: .trailing) {
-            Button { session.open("play-hub") } label: {
+            Button { resumeGame() } label: {
                 // The gradient sizes to the text (background, not a ZStack layer): a bare gradient in a
                 // ZStack takes every point of height it is offered and the pill filled the screen.
                 VStack(alignment: .leading, spacing: 0) {
@@ -239,26 +331,41 @@ struct L01ShellBody: View {
                                     Capsule().fill(CheinColor.accent).frame(width: geo.size.width * 0.42)
                                 }
                             }
-                            .frame(width: CheinSpace.rowHeight, height: CheinRadius.xs / 2)
+                            // `.mp-prog`: 84 × 3, 22 % white track, #0A84FF fill, 4 pt under the title.
+                            .frame(width: 84, height: 3)
+                            .padding(.top, 4)
                         }
                 }
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, CheinSpace.rowHeight)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.fieldHeight, alignment: .leading)
+                .shadow(color: CheinColor.ground.opacity(0.6), radius: 4, y: 1)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 4, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .background {
-                    // Prototype: the game's cover photo, darkened from the leading edge for the text.
-                    ZStack {
+                .background(alignment: .trailing) {
+                    // `.mp-art`: the cover on the right 72 %, masked to the left (#000 30 % → .55 at 60 % → clear).
+                    GeometryReader { geo in
                         CheinPicture("fe-night.jpg")
-                        LinearGradient(
-                            colors: [CheinColor.ground.opacity(0.85), CheinColor.ground.opacity(0.2)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
+                            .frame(width: geo.size.width * 0.72, height: geo.size.height)
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: CheinColor.ground, location: 0),
+                                        .init(color: CheinColor.ground, location: 0.3),
+                                        .init(color: CheinColor.ground.opacity(0.55), location: 0.6),
+                                        .init(color: Color.clear, location: 1)
+                                    ],
+                                    startPoint: .trailing,
+                                    endPoint: .leading
+                                )
+                            )
+                            .opacity(0.95)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
+                    .accessibilityHidden(true)
                 }
                 .background(.ultraThinMaterial)
                 .clipShape(Capsule())
+                .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "继续上次的游戏：外滩夜行计划 第 3 章", en: "Continue your last game: Bund Night Walk Plan, Chapter 3").text(lang)))
@@ -266,7 +373,7 @@ struct L01ShellBody: View {
             Button {
                 session.playing.toggle()
                 if session.playing {
-                    session.open("play-hub")
+                    resumeGame()
                 } else {
                     session.toast(CheinCopy(zh: "已暂停计时", en: "Timer paused"))
                 }
@@ -287,28 +394,30 @@ struct L01ShellBody: View {
 
     private var collapsedTab: some View {
         Button {
-            session.dockCollapsed = false
+            session.select(tab: .home)
         } label: {
             Image(systemName: icon(for: session.rootID))
-                .font(.chein(.body, weight: .semibold))
+                .font(.chein(.title3))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                 .background(.ultraThinMaterial, in: Circle())
         }
         .buttonStyle(L01PressStyle())
-        .accessibilityLabel(Text(L01Copy.title(session.rootID).text(lang)))
+        .accessibilityLabel(Text(L01Copy.title(session.menuExpanded ? "home" : session.rootID).text(lang)))
     }
 
     private var menuButtons: some View {
         HStack(spacing: 0) {
             menuLink("channel", CheinCopy(zh: "频道", en: "Channels"), "bubble.left.and.bubble.right")
             menuLink("publish", CheinCopy(zh: "发布", en: "Publish"), "paperplane")
+            avatar
         }
         .background(.ultraThinMaterial, in: Capsule())
     }
 
     private func menuLink(_ id: String, _ title: CheinCopy, _ symbol: String) -> some View {
-        Button {
+        let selected = session.rootID == (id == "publish" ? "template" : id)
+        return Button {
             let stay = session.menuExpanded
             session.open(id)
             session.menuExpanded = stay
@@ -317,12 +426,13 @@ struct L01ShellBody: View {
                 Image(systemName: symbol)
                     .font(.chein(.caption, weight: .semibold))
                 Text(title.text(lang))
-                    .font(.chein(.caption, weight: session.rootID == id ? .bold : .medium))
+                    .font(.chein(.caption, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(session.rootID == id ? CheinColor.textPrimary : CheinColor.textSecondary)
-            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-            .padding(.horizontal, CheinSpace.side)
+            .foregroundStyle(selected ? CheinColor.accent : CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta + 2)
+            .background(CheinColor.ground.opacity(selected ? 0.55 : 0), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(L01PressStyle())
     }
@@ -334,10 +444,10 @@ struct L01ShellBody: View {
             } label: {
                 ZStack(alignment: .bottomTrailing) {
                     // `#tab-avatar img`: assets/avatar.jpg, 40 pt, 2 pt white-22 % ring.
-                    L01Avatar(path: L01Pictures.meAvatar, size: 40)
+                    L01CurrentAvatar(size: 40)
                         .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                         // The dock's right capsule matches the left (owner 12-12): same glass, same height.
-                        .frame(width: CheinSpace.cta + CheinRadius.xs * 2, height: CheinSpace.cta + CheinRadius.xs * 2)
+                        .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62
                         .background(.ultraThinMaterial, in: Circle())
                         .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                     Circle()
@@ -424,11 +534,7 @@ struct L01ShellBody: View {
         HStack {
             Spacer()
             Button {
-                if session.rootID == "template" {
-                    session.menu = session.publishMenu()
-                } else {
-                    session.open("post-compose")
-                }
+                session.menu = session.publishMenu()
             } label: {
                 Image(systemName: "plus")
                     .font(.chein(.title3, weight: .bold))
@@ -437,9 +543,7 @@ struct L01ShellBody: View {
                     .background(CheinColor.primaryFill, in: Circle())
             }
             .buttonStyle(L01PressStyle())
-            .accessibilityLabel(Text(session.rootID == "template"
-                ? CheinCopy(zh: "发布模板", en: "Publish").text(lang)
-                : CheinCopy(zh: "发帖", en: "Post").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "发布模板", en: "Publish").text(lang)))
             .padding(CheinSpace.side)
         }
     }
@@ -447,12 +551,9 @@ struct L01ShellBody: View {
     private func icon(for id: String) -> String {
         switch id {
         case "home": "house.fill"
-        case "roam": "location.north.line"
+        case "roam": "safari"
         case "clubs": "person.2.fill"
         case "post-feed": "text.bubble"
-        case "template": "paperplane.fill"
-        case "me": "person.fill"
-        case "channel": "bubble.left.and.bubble.right.fill"
         default: "house.fill"
         }
     }
@@ -557,16 +658,20 @@ struct L01ShellBody: View {
         Group {
             if session.sheet != nil {
                 GeometryReader { geo in
-                    let height = max(geo.size.height, 1)
-                    let progress = sheetShown ? max(0, 1 - max(0, dragY) / height) : 0
+                    let isAccount = session.currentID == "onb-account"
+                    let bottom = isAccount ? 10 - geo.safeAreaInsets.bottom : 0
+                    let height = max(geo.size.height - bottom, 1)
+                    let activeHeight = session.sheet.map { sheetLimit($0, available: height) } ?? height
+                    let progress = sheetShown ? max(0, 1 - max(0, dragY) / activeHeight) : 0
                     let layers = session.coveredSheets + (session.sheet.map { [$0] } ?? [])
                     ZStack(alignment: .bottom) {
-                        CheinColor.ground.opacity(0.72 * progress)
+                        (isAccount ? Color.black : CheinColor.ground).opacity(0.72 * progress)
                             .ignoresSafeArea()
                             .onTapGesture { session.dismissSheet() }
                         ForEach(Array(layers.enumerated()), id: \.element.id) { index, item in
                             let top = index == layers.count - 1
-                            sheetCard(item, height: height, draggable: top)
+                            sheetCard(item, height: height, draggable: top, safeBottom: geo.safeAreaInsets.bottom)
+                                .padding(.bottom, bottom)
                                 .scaleEffect(top ? 1 : 0.92)
                                 .opacity(top ? 1 : 0.85)
                                 .offset(y: top ? (sheetShown ? dragY : height) : CheinRadius.xs)
@@ -574,8 +679,8 @@ struct L01ShellBody: View {
                                 .animation(CheinMotion.sheet, value: top)
                         }
                     }
-                    .onAppear { sheetHeight = height }
-                    .onChange(of: height) { _, next in sheetHeight = next }
+                    .onAppear { sheetHeight = activeHeight }
+                    .onChange(of: activeHeight) { _, next in sheetHeight = next }
                 }
             }
         }
@@ -589,14 +694,70 @@ struct L01ShellBody: View {
         }
     }
 
-    private func sheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool) -> some View {
+    private func sheetLimit(_ sheet: L01Sheet, available: CGFloat) -> CGFloat {
+        if case .account = sheet, !session.sheetFull {
+            return min(available, accountContentHeight + accountHeaderHeight)
+        }
+        return sheetIsTall(sheet) ? available : available * 0.72
+    }
+
+    @ViewBuilder
+    private func sheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool, safeBottom: CGFloat) -> some View {
+        if case .account(let key) = sheet {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: accountHeaderHeight)
+                ScrollView {
+                    AccountSheet(trigger: key)
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, max(18, safeBottom - 10))
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear
+                                    .onAppear { accountContentHeight = proxy.size.height }
+                                    .onChange(of: proxy.size.height) { _, h in accountContentHeight = h }
+                            }
+                        }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            .frame(height: sheetLimit(sheet, available: height))
+            .background(Color(red: 44 / 255, green: 44 / 255, blue: 47 / 255))
+            .clipShape(CheinRadius.continuous(CheinRadius.sheet))
+            .overlay(alignment: .top) {
+                // Extend the 44 pt target into the dismissible scrim, clear of the scrollable badge.
+                let extra = CheinHit.minimum - accountHeaderHeight
+                Capsule()
+                    .fill(CheinColor.textPrimary.opacity(0.22))
+                    .frame(width: 40, height: 5)
+                    .padding(.top, 10 + extra)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .top)
+                    .contentShape(Rectangle())
+                    .gesture(sheetDrag(limit: sheetHeight))
+                    .onTapGesture { session.dismissSheet() }
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { session.dismissSheet() }
+                    .offset(y: -extra)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { session.dismissSheet() }
+            .padding(.horizontal, 10)
+            .allowsHitTesting(draggable)
+        } else {
+            standardSheetCard(sheet, height: height, draggable: draggable)
+        }
+    }
+
+    private func standardSheetCard(_ sheet: L01Sheet, height: CGFloat, draggable: Bool) -> some View {
         VStack(spacing: 0) {
             Capsule()
                 .fill(CheinColor.textTertiary)
                 .frame(width: CheinSpace.cta, height: CheinRadius.xs)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
-                .gesture(sheetDrag(limit: height))
+                .gesture(sheetDrag(limit: sheetHeight))
             sheetBody(sheet)
         }
         .frame(maxWidth: .infinity, maxHeight: sheetIsTall(sheet) ? height : height * 0.72, alignment: .bottom)
@@ -604,18 +765,25 @@ struct L01ShellBody: View {
         .allowsHitTesting(draggable)
     }
 
+    private func sheetOffset(_ raw: CGFloat) -> CGFloat {
+        raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+    }
+
     private func sheetDrag(limit: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: CheinSpace.side)
+        DragGesture(minimumDistance: CheinSpace.side, coordinateSpace: .global)
             .onChanged { value in
-                let raw = value.translation.height
-                dragY = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+                dragY = sheetOffset(value.translation.height)
             }
-            .onEnded { _ in
-                if dragY > limit * 0.5 {
+            .onEnded { value in
+                guard !session.sheetDismissing else { return }
+                let action = L01SheetRelease.action(sheetOffset(value.translation.height), velocity: value.velocity.height, height: limit)
+                if action == .dismiss {
                     session.dismissSheet()
                 } else {
-                    if dragY < -CheinSpace.side { session.sheetFull = true }
-                    withAnimation(CheinMotion.sheet) { dragY = 0 }
+                    withAnimation(CheinMotion.sheet) {
+                        if action == .expand { session.sheetFull = true }
+                        dragY = 0
+                    }
                 }
             }
     }
@@ -641,7 +809,7 @@ struct L01ShellBody: View {
                 case .qr: qrSheet
                 case .share: shareSheet
                 case .impactCard: ImpactCardSheet()
-                case .account(let key): AccountSheet(trigger: key)
+                case .account: EmptyView() // Handled by sheetCard.
                 case .playerCode: playerCodeSheet
                 case .shareProfile: shareProfileSheet
                 case .widgetEdit: WidgetEditSheet()
@@ -1070,5 +1238,121 @@ struct InviteSheet: View {
                 .buttonStyle(L01PressStyle())
             }
         }
+    }
+}
+
+// proto.js uses the dock button in place of the earlier in-feed FAB.
+private struct L01PostLauncher: View {
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.dynamicTypeSize) private var size
+    @Binding var expanded: Bool
+    @State private var activations = 0
+    @AccessibilityFocusState private var focused: Int?
+
+    private var diameter: CGFloat { CheinSpace.postLauncher }
+    private var step: CGFloat { size.isAccessibilitySize ? CheinSpace.postShortcutAX : CheinSpace.postShortcut }
+    private var label: String { CheinCopy(zh: "发帖", en: "Post").text(lang) }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Color.clear.allowsHitTesting(false)
+            if expanded {
+                Rectangle()
+                    .fill(opaque ? AnyShapeStyle(CheinColor.ground) : AnyShapeStyle(.ultraThinMaterial))
+                    .overlay(CheinColor.ground.opacity(0.35))
+                    .onTapGesture { toggle(false) }
+                    .accessibilityHidden(true)
+            }
+            ZStack(alignment: .trailing) {
+                if expanded {
+                    let actions = session.fabMenu().items
+                    ForEach(actions.indices, id: \.self) { index in
+                        shortcut(actions[index], index: index)
+                    }
+                    Button { toggle(false) } label: {
+                        Image(systemName: "xmark")
+                            .font(.chein(.body, weight: .semibold))
+                            .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                            .background(CheinColor.textPrimary.opacity(0.2), in: Circle())
+                    }
+                    .buttonStyle(L01PressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
+                    .accessibilityAction(.escape) { toggle(false) }
+                    .padding(.trailing, (diameter - CheinSpace.cta) / 2)
+                } else {
+                    trigger
+                }
+            }
+            .frame(minHeight: diameter)
+            .padding(.trailing, CheinSpace.postLauncherSide)
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+        .foregroundStyle(CheinColor.textPrimary)
+        .ignoresSafeArea(.container)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(expanded ? .isModal : [])
+        .onChange(of: expanded) { _, open in focused = open ? 0 : -1 }
+        .cheinHaptic(.medium, trigger: activations)
+    }
+
+    private var trigger: some View {
+        Button {
+            if !expanded { session.open("post-compose") }
+        } label: {
+            Image(systemName: "plus")
+                .font(.chein(.title3, weight: .bold))
+                .frame(width: diameter, height: diameter)
+                .background(opaque ? AnyShapeStyle(CheinColor.surface) : AnyShapeStyle(.ultraThinMaterial), in: CheinRadius.continuous(CheinRadius.l))
+                .overlay(CheinRadius.continuous(CheinRadius.l).strokeBorder(CheinColor.textPrimary.opacity(0.2), lineWidth: 0.5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle(scale: reduce ? 1 : 0.96))
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: L01Time.fanHold, maximumDistance: CheinRadius.xs)
+                .onEnded { _ in toggle(true) }
+        )
+        .accessibilityLabel(Text(label))
+        .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { toggle(true) }
+        .accessibilityFocused($focused, equals: -1)
+    }
+
+    private func shortcut(_ item: L01MenuItem, index: Int) -> some View {
+        let distance = step * CGFloat(index + 1)
+        return Button {
+            expanded = false
+            item.action()
+        } label: {
+            HStack(spacing: CheinRadius.s) {
+                Text(item.title.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: item.symbol ?? "pencil")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                    .background(CheinColor.primaryFill, in: Circle())
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle())
+        .accessibilityFocused($focused, equals: index)
+        .accessibilityAction(.escape) { toggle(false) }
+        .padding(.trailing, (diameter - CheinSpace.cta) / 2)
+        .padding(.leading, CheinSpace.side)
+        .offset(y: -distance)
+        .transition(reduce ? .opacity : .offset(y: distance)
+            .combined(with: .scale(scale: 0.4, anchor: .trailing))
+            .combined(with: .opacity)
+            .animation(CheinMotion.postShortcut(index)))
+    }
+
+    private func toggle(_ open: Bool) {
+        if open { activations += 1 }
+        withAnimation(reduce ? nil : CheinMotion.glass) { expanded = open }
     }
 }

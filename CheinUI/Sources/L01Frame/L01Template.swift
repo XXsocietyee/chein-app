@@ -37,7 +37,7 @@ struct TemplateRoot: View {
                     counts: [L01Fixtures.topics.count, L01Fixtures.gameBadgeCount],
                     index: $session.templateTab
                 )
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinSpace.side)
                 .padding(.bottom, CheinSpace.titleToContent)
                 content
             }
@@ -45,6 +45,7 @@ struct TemplateRoot: View {
                 L01TplPullRefresh { session.toast(L01TplPullRefresh.refreshed) }
             }
         }
+        .padding(.top, -CheinSpace.side)
         .background {
             ZStack {
                 L01TplAmbient(tint: L01TplTint.of(ambientIndex), picture: cards.indices.contains(ambientIndex) ? cards[ambientIndex].picture : nil)
@@ -70,8 +71,7 @@ struct TemplateRoot: View {
         } else {
             carousel
             chips
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.s)
+                .padding(.top, CheinSpace.side)
             Group {
                 if session.templateTab == 0 { themeLists } else { gameList }
             }
@@ -98,6 +98,7 @@ struct TemplateRoot: View {
             .scrollPosition(id: $carouselPos)
             .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in session.holdCarousel() })
             dots
+                .padding(.top, CheinRadius.xs)
         }
         .onAppear { carouselPos = session.carousel }
         .onChange(of: session.carousel) { _, next in
@@ -111,23 +112,24 @@ struct TemplateRoot: View {
     }
 
     private func carouselCard(_ topic: L01Fixtures.Topic, index: Int) -> some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
+        L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
             Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
                     L01TplCover(tint: L01TplTint.of(index), picture: topic.picture)
+                    L01APictureBlur(picture: topic.picture)
                     // proto `.pcard::after`: clear to 78% black from 35% down.
                     LinearGradient(
                         stops: [
-                            .init(color: Color.clear, location: 0.35),
-                            .init(color: CheinColor.ground.opacity(0.78), location: 1)
+                            .init(color: Color.clear, location: 0.45),
+                            .init(color: CheinColor.ground.opacity(0.42), location: 1)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                     .allowsHitTesting(false)
-                    L01TplProgressiveBlur()
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L01TplTag(topic.tag)
+                            .padding(.bottom, CheinRadius.xs / 2)
                         L01Text(topic.title)
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -138,14 +140,14 @@ struct TemplateRoot: View {
                     }
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinRadius.s)
+                    .padding(.bottom, CheinSpace.side)
                 }
                 // `.pcard` on 模板: 300 × 190.
                 .frame(width: L01TplMetric.cardWidth, height: L01TplMetric.cardHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.m))
                 .contentShape(CheinRadius.continuous(CheinRadius.m))
             }
-            .buttonStyle(L01PressStyle(scale: 0.985))
+            .buttonStyle(L01CardTap())
             .accessibilityLabel(Text("\(topic.title.text(lang)), \(topic.tag.text(lang)), \(topic.meta.text(lang))"))
         }
     }
@@ -235,7 +237,7 @@ struct TemplateRoot: View {
     }
 
     private func row(_ topic: L01Fixtures.Topic, rank: Int) -> some View {
-        L01TplLift(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
+        L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
             Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture)
@@ -269,7 +271,7 @@ struct TemplateRoot: View {
                 .padding(.vertical, CheinRadius.s + 2)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L01TplRowPress())
+            .buttonStyle(L01CardTap())
         }
         .l01TplRise(rank)
         .transition(.opacity)
@@ -549,31 +551,6 @@ struct L01TplRowPress: ButtonStyle {
         configuration.label
             .background(configuration.isPressed ? CheinColor.textPrimary.opacity(0.06) : Color.clear)
             .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
-/// Long-press lift (zz-ix): the item scales up with a spring while its glass menu is open.
-struct L01TplLift<Content: View>: View {
-    let make: () -> L01Menu
-    @ViewBuilder var content: () -> Content
-    @EnvironmentObject private var session: L01Session
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var lifted = false
-
-    var body: some View {
-        L01Hold(action: {
-            withAnimation(reduce ? nil : CheinMotion.pop) { lifted = true }
-            session.menu = make()
-        }) {
-            content()
-        }
-        .scaleEffect(lifted ? 1.035 : 1)
-        .shadow(color: CheinColor.ground.opacity(lifted ? 0.6 : 0), radius: lifted ? CheinRadius.card : 0, y: lifted ? CheinRadius.xs : 0)
-        .zIndex(lifted ? 1 : 0)
-        .onChange(of: session.menu == nil) { _, closed in
-            guard closed, lifted else { return }
-            withAnimation(reduce ? nil : CheinMotion.pop) { lifted = false }
-        }
     }
 }
 

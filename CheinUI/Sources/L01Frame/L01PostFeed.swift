@@ -2,6 +2,10 @@ import CheinAssets
 import CheinDesign
 import Combine
 import SwiftUI
+#if canImport(UIKit)
+import CoreImage
+import UIKit
+#endif
 
 /// Sizes of the Threads renderer (`proto/pages/channel/threads.js`, `.th2-*`) that CheinSpace does not tokenise.
 enum L01FeedSize {
@@ -19,6 +23,8 @@ enum L01FeedSize {
     static let burst: CGFloat = 86
     static let actPill: CGFloat = 32
     static let refreshDot: CGFloat = 26
+    // v36 .state-box increases the gap between title and compose row by 126 pt in both languages.
+    static let refreshHeight: CGFloat = 126
 }
 
 /// Motion values of the Threads renderer (threads.js keyframes th2-heart / th2-spin / th2-burst).
@@ -83,10 +89,26 @@ private func l01FeedRich(_ text: String) -> AttributedString {
 
 // MARK: - 帖文 root
 
+extension L01Session {
+    var publishedCards: [L01Fixtures.FeedCard] {
+        posts.items.filter { !$0.review }.map { post in
+            let text = [post.topic, post.text].filter { !$0.isEmpty }.joined(separator: " ")
+            let place = post.place.isEmpty ? CheinCopy(zh: "城瘾广场", en: "Square") : CheinCopy(zh: post.place, en: post.place)
+            return L01Fixtures.FeedCard(
+                id: post.id, name: L01Fixtures.meName, follow: nil, topic: place,
+                when: CheinCopy(zh: "刚刚", en: "Just now"), body: CheinCopy(zh: text, en: text),
+                likes: 0, comments: 0, reposts: 0, shares: 0, verified: false,
+                photos: post.photos.count, play: nil, mine: true
+            )
+        }
+    }
+}
+
 /// 帖文 root. `proto/pages/core/roots.js` id 'post-feed' as overridden by `proto/pages/channel/threads.js`
 /// (compose row, Threads cards, 为你推荐 after the second post, refreshing state), zz-ix.js (long-press lift menu,
 /// ＋ fan), zz-flow.js (pull-to-refresh), proto.js (large title, dock hides on scroll and the ＋ takes over).
 struct PostFeedPage: View {
+    @Environment(\.l01Account) private var source
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -98,8 +120,11 @@ struct PostFeedPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 1).allowsHitTesting(false) }
                 }
-                if state == "signed-out" {
+                .padding(.top, -CheinRadius.xs)
+                if source.profileState(state) == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
                     if state == "refreshing" { refreshDot }
@@ -107,7 +132,7 @@ struct PostFeedPage: View {
                         .padding(.top, CheinRadius.xs)
                     if state == "loading" {
                         L01ClubsSkeleton(kind: .list)
-                    } else if state == "empty" {
+                    } else if state == "empty" && session.publishedCards.isEmpty {
                         L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
@@ -116,11 +141,12 @@ struct PostFeedPage: View {
                         ) { session.open("post-compose") }
                     } else {
                         feed
+                            .padding(.top, CheinRadius.xs)
                     }
                 }
             }
         }
-        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop)) }
+        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : ""), postFeed: true) }
         .task(id: state) {
             guard state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
@@ -130,7 +156,10 @@ struct PostFeedPage: View {
     }
 
     private var feed: some View {
-        let cards = L01Fixtures.feed
+        // Local drafts and sample posts have no verified account ownership.
+        let cards = source == .preview
+            ? session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
+            : L01Fixtures.feed.filter { !$0.mine && !session.posts.removed.contains($0.id) }
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 L01ThreadCard(card: card)
@@ -144,11 +173,10 @@ struct PostFeedPage: View {
     /// threads.js refreshing: a shimmering 26 pt dot above the compose row until the state settles.
     private var refreshDot: some View {
         Circle()
-            .fill(CheinColor.surface)
+            .fill(CheinColor.textPrimary.opacity(0.06))
             .frame(width: L01FeedSize.refreshDot, height: L01FeedSize.refreshDot)
             .l01ClubsShimmer()
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, CheinSpace.side + CheinRadius.xs / 4)
+            .frame(maxWidth: .infinity, minHeight: L01FeedSize.refreshHeight)
             .transition(.opacity)
             .accessibilityLabel(Text(CheinCopy(zh: "刷新中", en: "Refreshing").text(lang)))
     }
@@ -156,20 +184,22 @@ struct PostFeedPage: View {
 
 /// `.th2-compose`: avatar, name and 有什么新鲜事？, the whole row opens compose.
 private struct L01FeedComposeRow: View {
+    @Environment(\.l01Account) private var source
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         Button { session.open("post-compose") } label: {
             HStack(alignment: .center, spacing: CheinRadius.s - 2) {
-                L01FeedAvatar(picture: L01Pictures.meAvatar)
+                L01CurrentAvatar(size: L01FeedSize.avatar)
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 0) {
-                    L01Text(L01Fixtures.meName)
+                    L01Text(source.account?.displayName ?? L01Fixtures.meName)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?"))
                         .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.64))
                 }
                 Spacer(minLength: 0)
             }
@@ -239,17 +269,18 @@ struct L01ThreadCard: View {
     let card: L01Fixtures.FeedCard
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var likeTicks = 0
     @State private var repostTicks = 0
     @State private var lightTicks = 0
     @State private var tileBursts: [Int: Int] = [:]
     @State private var burstPoints: [Int: CGPoint] = [:]
-    @State private var viewerShown = false
-    @State private var viewerStart = 0
+    @State private var selection: L01FeedSelection?
 
     private var liked: Bool { session.liked.contains(card.id) }
     private var reposted: Bool { session.reposted.contains(card.id) }
-    private var pictures: [String] { card.bPictures }
+    private var pictures: [String] { session.posts.post(id: card.bBaseID)?.photos ?? card.bPictures }
 
     var body: some View {
         L01Hold(make: { session.postHoldMenu() }) {
@@ -257,7 +288,7 @@ struct L01ThreadCard: View {
                 avatarColumn
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    Text(l01FeedRich(card.body.text(lang)))
+                    Text(l01FeedRich(session.posts.edits[card.bBaseID] ?? card.body.text(lang)))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary)
                         .lineSpacing(CheinRadius.xs / 2)
@@ -279,28 +310,26 @@ struct L01ThreadCard: View {
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
-        .modifier(L01FeedViewerCover(shown: $viewerShown) {
-            L01FeedViewer(pictures: pictures, start: viewerStart) { viewerShown = false }
-        })
+        .modifier(L01FeedViewerCover(selection: $selection, pictures: pictures))
     }
 
     // MARK: avatar + follow badge
 
     /// threads.js `prof`: push friend-profile with the author's name (your own posts go to 主页).
     private func openProfile() {
-        if card.mine {
-            session.open("me")
-        } else {
-            session.open("friend-profile", params: ["name": card.name.zh])
+        session.consumeTap {
+            if card.mine {
+                session.open("me")
+            } else {
+                session.open("friend-profile", params: ["name": card.name.zh])
+            }
         }
     }
 
     private var avatarColumn: some View {
         let on = session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
-            Button {
-                session.consumeTap { openProfile() }
-            } label: {
+            Button(action: openProfile) {
                 L01FeedAvatar(picture: card.bFace)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
                     .contentShape(Rectangle())
@@ -337,44 +366,77 @@ struct L01ThreadCard: View {
 
     // MARK: header
 
+    @ViewBuilder
     private var header: some View {
-        HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
-            Button {
-                session.consumeTap { openProfile() }
-            } label: {
-                L01Text(card.name)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.leading)
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) { headerAuthor }
+                if card.topic != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) { headerTopic }
+                }
+                HStack(spacing: CheinRadius.xs) { headerActions }
             }
-            .buttonStyle(.plain)
-            if card.verified {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.accent)
-                    .accessibilityLabel(Text(CheinCopy(zh: "已认证", en: "Verified").text(lang)))
+        } else {
+            HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
+                headerAuthor
+                headerTopic
+                headerActions
             }
-            if let topic = card.topic {
-                Image(systemName: "chevron.right")
-                    .font(.chein(.caption, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
-                L01Text(topic)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-            }
-            L01Text(card.when)
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textTertiary)
-                .padding(.leading, CheinRadius.xs / 2)
-            Spacer(minLength: 0)
-            L01IconButton(system: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
-                session.consumeTap { session.menu = session.postMoreMenu() }
-            }
-            .padding(.vertical, -CheinRadius.s)
-            .padding(.trailing, -CheinRadius.s + CheinRadius.xs / 4)
+            .frame(minHeight: CheinSpace.side + CheinRadius.xs / 2)
         }
-        .frame(minHeight: CheinSpace.side + CheinRadius.xs / 2)
+    }
+
+    @ViewBuilder
+    private var headerAuthor: some View {
+        L01Text(card.name)
+            .font(.chein(.subhead, weight: .semibold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .multilineTextAlignment(.leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: openProfile)
+            // The adjacent 44pt avatar announces this name and activates the same profile.
+            .accessibilityHidden(true)
+        if card.verified {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.accent)
+                .accessibilityLabel(Text(CheinCopy(zh: "已认证", en: "Verified").text(lang)))
+        }
+    }
+
+    @ViewBuilder
+    private var headerTopic: some View {
+        if let topic = card.topic {
+            Image(systemName: "chevron.right")
+                .font(.chein(.caption, weight: .semibold))
+                .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
+            L01Text(topic)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+        }
+    }
+
+    @ViewBuilder
+    private var headerActions: some View {
+        L01Text(card.when)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textTertiary)
+            .padding(.leading, typeSize.isAccessibilitySize ? 0 : CheinRadius.xs / 2)
+        Spacer(minLength: 0)
+        // threads.js `.th2-hd .mk`: outside a club the more-button shows the 帖文 mark (`sv('mark', 17)`), not dots.
+        Button {
+            session.consumeTap { session.menu = session.postMoreMenu() }
+        } label: {
+            L01AThreadsMark(size: 17)
+                .foregroundStyle(CheinColor.textTertiary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L01PressStyle(scale: 0.9))
+        .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+        .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s)
+        .padding(.trailing, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
     }
 
     // MARK: media
@@ -412,31 +474,30 @@ struct L01ThreadCard: View {
                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
             CheinRadius.continuous(CheinRadius.xs)
                 .strokeBorder(CheinColor.secondaryFill.opacity(0.5), lineWidth: 1)
-            L01FeedBurst(trigger: tileBursts[i] ?? 0)
-                .position(burstPoints[i] ?? .zero)
+            if !reduceMotion {
+                L01FeedBurst(trigger: tileBursts[i] ?? 0)
+                    .position(burstPoints[i] ?? .zero)
+            }
         }
         .contentShape(CheinRadius.continuous(CheinRadius.xs))
-        .gesture(
-            SpatialTapGesture(count: 2)
-                .onEnded { value in
-                    let wasLiked = liked
-                    burstPoints[i] = value.location
-                    tileBursts[i, default: 0] += 1
-                    lightTicks += 1
-                    session.forceLike(card.id)
-                    if !wasLiked { likeTicks += 1 }
-                }
-                .exclusively(before: TapGesture().onEnded {
-                    session.consumeTap {
-                        viewerStart = i
-                        viewerShown = true
-                    }
-                })
-        )
+        .onTapGesture(count: 2, coordinateSpace: .local) { point in
+            let wasLiked = liked
+            burstPoints[i] = point
+            tileBursts[i, default: 0] += 1
+            lightTicks += 1
+            session.forceLike(card.id)
+            if !wasLiked { likeTicks += 1 }
+        }
+        .onTapGesture { openPhoto(i) }
         .accessibilityElement()
         .accessibilityLabel(Text(CheinCopy(zh: "图片 \(i + 1)", en: "Image \(i + 1)").text(lang)))
         .accessibilityAddTraits([.isImage, .isButton])
+        .accessibilityAction { openPhoto(i) }
         .accessibilityAction(named: Text(CheinCopy(zh: "赞", en: "Like").text(lang))) { session.forceLike(card.id) }
+    }
+
+    private func openPhoto(_ index: Int) {
+        session.consumeTap { selection = L01FeedSelection(id: index) }
     }
 
     // MARK: link card / play card
@@ -626,7 +687,10 @@ struct L01ThreadCard: View {
             session.consumeTap(action)
         } label: {
             HStack(spacing: CheinRadius.xs / 2) {
-                if spin {
+                if reduceMotion {
+                    Image(systemName: symbol)
+                        .font(.chein(.body))
+                } else if spin {
                     Image(systemName: symbol)
                         .font(.chein(.body))
                         .modifier(L01FeedSpinPop(trigger: pop))
@@ -839,79 +903,191 @@ private struct L01FeedRecs: View {
 
 // MARK: - photo viewer
 
-/// Full-screen cover on iOS (sheet elsewhere) so the module still builds for macOS.
-private struct L01FeedViewerCover<Viewer: View>: ViewModifier {
-    @Binding var shown: Bool
-    @ViewBuilder var viewer: () -> Viewer
+private struct L01FeedSelection: Identifiable {
+    let id: Int
+}
+
+private struct L01FeedViewerCover: ViewModifier {
+    @Binding var selection: L01FeedSelection?
+    @EnvironmentObject private var session: L01Session
+    @State private var reportAfterClose = false
+    let pictures: [String]
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        content.fullScreenCover(isPresented: $shown) {
-            viewer().presentationBackground(.clear)
+        content.fullScreenCover(item: $selection, onDismiss: dismissed) { item in
+            viewer(item).presentationBackground(.clear)
         }
         #else
-        content.sheet(isPresented: $shown) { viewer() }
+        content.sheet(item: $selection, onDismiss: dismissed) { item in
+            viewer(item)
+        }
         #endif
+    }
+
+    private func dismissed() {
+        guard reportAfterClose else { return }
+        reportAfterClose = false
+        session.open("report")
+    }
+
+    private func viewer(_ item: L01FeedSelection) -> some View {
+        L01FeedViewer(pictures: pictures, start: item.id, close: { selection = nil }) {
+            reportAfterClose = true
+            selection = nil
+        }
     }
 }
 
 /// Media viewer (channel `CH.viewer`): paged photos, 1 / n counter, glass ✕, drag down to dismiss.
 private struct L01FeedViewer: View {
     let pictures: [String]
-    let start: Int
     let close: () -> Void
-    @State private var page: Int?
-    @State private var drag: CGFloat = 0
+    let report: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @State private var scanPath: String?
+    @State private var scanResult: String?
+    @State private var page: Int
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @GestureState private var drag: CGFloat = 0
+
+    init(pictures: [String], start: Int, close: @escaping () -> Void, report: @escaping () -> Void) {
+        self.pictures = pictures
+        self.close = close
+        self.report = report
+        _page = State(initialValue: pictures.indices.contains(start) ? start : 0)
+    }
 
     var body: some View {
         let count = max(pictures.count, 1)
+        let selected = photo
         let fade = 1 - min(0.7, Double(drag) / 400)
-        ZStack(alignment: .top) {
-            CheinColor.ground.opacity(fade).ignoresSafeArea()
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    ForEach(pictures.indices, id: \.self) { i in
-                        CheinPicture(pictures[i], mode: .fit)
-                            .padding(.horizontal, CheinSpace.side)
-                            .containerRelativeFrame(.horizontal)
-                            .frame(maxHeight: .infinity)
-                            .id(i)
-                            .accessibilityLabel(Text("\(i + 1) / \(count)"))
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $page)
-            .offset(y: drag)
-            .scaleEffect(1 - min(0.15, drag / 1600))
+        VStack(spacing: 0) {
             HStack {
-                Text("\((page ?? start) + 1) / \(count)")
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                CheinGlassClose(action: close)
+                Spacer()
+                Text("\(page + 1) / \(count)")
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                Spacer(minLength: CheinSpace.side)
-                CheinGlassClose(action: close)
+                    .animation(reduce ? nil : CheinMotion.pop, value: page)
+                Spacer()
+                Menu {
+                    export(selected, title: save, icon: "square.and.arrow.down", pill: false)
+                    Button(scanTitle, systemImage: "qrcode.viewfinder") { scanPath = path }
+                        .disabled(selected == nil || scanPath != nil)
+                    Button(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.triangle", role: .destructive, action: report)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
             }
             .padding(.horizontal, CheinSpace.side)
             .opacity(fade)
+            TabView(selection: $page) {
+                ForEach(pictures.indices, id: \.self) { i in
+                    CheinPicture(pictures[i], mode: .fit)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: close)
+                        .accessibilityLabel(Text("\(i + 1) / \(count)"))
+                        .tag(i)
+                }
+            }
+            #if os(iOS)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            #endif
+            .offset(y: drag)
+            .scaleEffect(reduce ? 1 : 1 - min(0.15, drag / 1600))
+            .animation(drag == 0 && !reduce ? CheinMotion.swipeBackCancel : nil, value: drag)
+            HStack(spacing: CheinRadius.s) {
+                export(selected, title: save, icon: "square.and.arrow.down")
+                export(selected, title: CheinCopy(zh: "转发", en: "Repost").text(lang), icon: "arrowshape.turn.up.right")
+            }
+            .padding(.vertical, CheinSpace.side)
+            .opacity(fade)
+        }
+        .background(CheinColor.settingsGround.opacity(fade).ignoresSafeArea())
+        .accessibilityAction(.escape, close)
+        .task(id: scanPath) {
+            guard let request = scanPath else { return }
+            let text = await Self.readCode(request)
+            guard !Task.isCancelled else { return }
+            scanPath = nil
+            if path == request {
+                scanResult = text ?? CheinCopy(zh: "未识别到二维码", en: "No QR code detected").text(lang)
+            }
+        }
+        .alert(scanTitle, isPresented: Binding(get: { scanResult != nil }, set: { if !$0 { scanResult = nil } })) {
+            Button(CheinCopy(zh: "知道了", en: "OK").text(lang), role: .cancel) {}
+        } message: {
+            Text(verbatim: scanResult ?? "")
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: CheinSpace.side)
-                .onChanged { value in
-                    guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                    drag = max(0, value.translation.height)
+                .updating($drag) { value, offset, _ in
+                    offset = value.translation.height > abs(value.translation.width) ? value.translation.height : 0
                 }
                 .onEnded { value in
-                    if drag > CheinSpace.rowHeight * 2 || value.predictedEndTranslation.height > CheinSpace.rowHeight * 4 {
+                    guard value.translation.height > abs(value.translation.width) else { return }
+                    if value.translation.height > CheinSpace.rowHeight * 2 || value.predictedEndTranslation.height > CheinSpace.rowHeight * 4 {
                         close()
-                    } else {
-                        withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
                     }
                 }
         )
-        .onAppear { page = start }
-        .animation(CheinMotion.pop, value: page)
+    }
+
+    private var save: String { CheinCopy(zh: "保存图片", en: "Save image").text(lang) }
+    private var scanTitle: String { CheinCopy(zh: "识别图中二维码", en: "Scan QR code in image").text(lang) }
+
+    private var path: String? {
+        pictures.indices.contains(page) ? pictures[page] : nil
+    }
+
+    private var photo: Image? {
+        #if canImport(UIKit)
+        if let path, let image = CheinAssets.uiImage(path) { return Image(uiImage: image) }
+        #endif
+        return nil
+    }
+
+    // The user chooses Save Image or a recipient in the system sheet.
+    @ViewBuilder
+    private func export(_ photo: Image?, title: String, icon: String, pill: Bool = true) -> some View {
+        if let photo {
+            ShareLink(item: photo, preview: SharePreview(title, image: photo)) {
+                Label(title, systemImage: icon)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, pill ? CheinSpace.side : 0)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(pill ? CheinColor.secondaryFill : Color.clear, in: Capsule())
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(title))
+            .accessibilityHint(Text(CheinCopy(zh: "在系统分享面板中选择操作", en: "Choose an action in the system share sheet").text(lang)))
+        } else {
+            Button(title, systemImage: icon) {}
+                .disabled(true)
+        }
+    }
+
+    nonisolated private static func readCode(_ path: String) async -> String? {
+        #if canImport(UIKit)
+        guard let image = CheinAssets.uiImage(path)?.cgImage,
+              let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: nil) else { return nil }
+        return detector.features(in: CIImage(cgImage: image))
+            .compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
+        #else
+        return nil
+        #endif
     }
 }

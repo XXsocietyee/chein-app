@@ -12,6 +12,7 @@ struct RoamPage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var citySheet = false
+    @State private var pinTaps = 0
     @State private var taps = 0
     @State private var ticketID: String? = L01Fixtures.topics.first?.id
     @State private var tileFrames: [String: CGRect] = [:]
@@ -50,8 +51,8 @@ struct RoamPage: View {
                         )
                     )
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.s + 2)
-                    .padding(.bottom, CheinSpace.side + 2)
+                    .padding(.top, 2)
+                    .padding(.bottom, CheinRadius.s)
                     if session.roamTab == 0 {
                         startPane
                             .transition(.opacity)
@@ -91,17 +92,26 @@ struct RoamPage: View {
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: CheinSpace.side)
-            L01IconButton(system: "mappin", label: CheinCopy(zh: "定位", en: "Location")) {
+            // Prototype glass button with the filled teardrop pin (`ic('pin')`), not SF `mappin`.
+            Button {
+                pinTaps += 1
                 citySheet = true
+            } label: {
+                L01APin(style: .body)
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Circle())
             }
+            .buttonStyle(L01PressStyle(scale: 0.9))
             .background(.ultraThinMaterial, in: Circle())
+            .accessibilityLabel(Text(CheinCopy(zh: "定位", en: "Location").text(lang)))
+            .cheinHaptic(.selection, trigger: pinTaps)
             L01IconButton(system: "map", label: CheinCopy(zh: "地图", en: "Maps")) {
                 session.open("roam-map")
             }
             .background(.ultraThinMaterial, in: Circle())
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs)
     }
 
     private var permission: some View {
@@ -158,7 +168,7 @@ struct RoamPage: View {
                             } label: {
                                 L01RoamTicket(index: index, title: topic.title, sub: topic.sub)
                             }
-                            .buttonStyle(L01PressStyle(scale: 0.98))
+                            .buttonStyle(L01CardTap())
                             .accessibilityLabel(Text(topic.title.text(lang) + "，" + topic.sub.text(lang)))
                             .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
                         }
@@ -200,7 +210,6 @@ struct RoamPage: View {
         }
         .frame(height: L01RoamMetric.mapWindow)
         .clipped()
-        .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "地图", en: "Maps").text(lang)))
     }
@@ -290,7 +299,7 @@ struct RoamPage: View {
                             .clipShape(CheinRadius.continuous(CheinRadius.m))
                             .contentShape(CheinRadius.continuous(CheinRadius.m))
                         }
-                        .buttonStyle(L01PressStyle(scale: 0.98))
+                        .buttonStyle(L01CardTap())
                         .accessibilityLabel(Text(activity.title.text(lang) + "，" + L01RoamCopy.caption(activity).text(lang)))
                         .accessibilityHint(Text(CheinCopy(zh: "长按查看更多操作", en: "Touch and hold for more actions").text(lang)))
                     }
@@ -304,12 +313,28 @@ struct RoamPage: View {
 
     // MARK: 漫游护照 (passport.js)
 
+    private func passportValue(_ stat: L01Fixtures.PassStat) -> String {
+        guard session.firstPassport else { return stat.value }
+        if stat.id == "days" { return "1" }
+        if stat.id == "km" { return "0.0" }
+        return "0"
+    }
+
+    private func passportDetail(_ tile: L01Fixtures.PassTile) -> CheinCopy {
+        guard session.firstPassport else { return tile.detail }
+        switch tile.id {
+        case "history": return CheinCopy(zh: "0 次已完成旅程", en: "0 journeys completed")
+        case "stamp": return CheinCopy(zh: "1 张本机邮票", en: "1 stamp on this device")
+        default: return tile.detail
+        }
+    }
+
     private var passport: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(L01Fixtures.passportStats) { stat in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: stat.value)
+                        Text(verbatim: passportValue(stat))
                             .font(.chein(.largeTitle, weight: .heavy).italic().monospacedDigit())
                             .foregroundStyle(CheinColor.textPrimary)
                             .minimumScaleFactor(0.7)
@@ -346,7 +371,7 @@ struct RoamPage: View {
                             }
                         }
                         .buttonStyle(L01RoamTileStyle())
-                        .accessibilityLabel(Text(tile.title.text(lang) + " " + tile.detail.text(lang)))
+                        .accessibilityLabel(Text(tile.title.text(lang) + " " + passportDetail(tile).text(lang)))
                     }
                 }
                 .scrollTargetLayout()
@@ -439,7 +464,7 @@ struct RoamPage: View {
                             L01Text(tile.title)
                                 .font(.chein(.title2, weight: .bold))
                                 .foregroundStyle(CheinColor.textPrimary)
-                            L01Text(tile.detail)
+                            L01Text(passportDetail(tile))
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                         }
@@ -725,7 +750,6 @@ private struct L01RoamStateBox: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, CheinSpace.sectionTop + 2)
         .padding(.horizontal, CheinRadius.card)
-        .background(CheinColor.surface.opacity(0.6), in: CheinRadius.continuous(CheinRadius.card))
         .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 0.5))
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, CheinSpace.side * 1.75)
@@ -746,8 +770,9 @@ private struct L01RoamMap: View {
                 CheinPicture("gameplay/map-9914601-dark.jpg")
                     .frame(width: geo.size.width, height: geo.size.height * 1.1)
                     .offset(y: -geo.size.height * 0.04)
-                    .brightness(reduceTransparency ? -0.1 : 0.14)
-                    .contrast(1.15)
+                    // CSS brightness(1.6) multiplies channels. SwiftUI brightness adds a constant.
+                    .brightness(reduceTransparency ? -0.1 : 0.1875)
+                    .contrast(reduceTransparency ? 1.15 : 1.84)
                     .saturation(1.1)
                     .opacity(0.85)
             }

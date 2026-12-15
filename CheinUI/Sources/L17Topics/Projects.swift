@@ -760,6 +760,8 @@ struct L17ProjectDetail: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 24
     @State private var rulesOpen = false
     @State private var projectID: String
     @State private var baseStatus: String?
@@ -804,7 +806,10 @@ struct L17ProjectDetail: View {
                     Spacer(minLength: 0)
                 }
             } else {
-                detail
+                GeometryReader { geo in
+                    detail(inset: geo.safeAreaInsets.top)
+                        .ignoresSafeArea(.container, edges: .top)
+                }
             }
         }
         .onAppear(perform: adoptHandoff)
@@ -821,31 +826,36 @@ struct L17ProjectDetail: View {
     }
 
     private var loadingView: some View {
-        ZStack(alignment: .top) {
+        VStack(spacing: 0) {
+            navBar
             VStack(alignment: .leading, spacing: L17Metric.stack) {
-                L17ProjBone(height: L17Metric.hero, radius: 0)
+                L17ProjBone(height: 260, radius: 0)
                 VStack(alignment: .leading, spacing: L17Metric.stack) {
                     L17ProjBone(height: L17Metric.block + L17Metric.tight / 2, fraction: 0.7)
                     L17ProjBone(height: CheinRadius.m, fraction: 0.5)
-                    L17ProjBone(height: CheinSpace.rowHeight * 2)
-                    L17ProjBone(height: CheinSpace.rowHeight * 2)
+                    L17ProjBone(height: 120)
+                    L17ProjBone(height: 120)
                 }
                 .padding(.horizontal, L17Metric.inset)
-                .padding(.top, L17Metric.tight)
+                .padding(.top, 4)
                 Spacer(minLength: 0)
             }
-            navBar
+            .opacity(0.5)
         }
+        .background(CheinColor.ground)
         .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
     }
 
-    private var detail: some View {
+    private func detail(inset: CGFloat) -> some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    hero
-                    VStack(alignment: .leading, spacing: L17Metric.stack) {
-                        L17Text(project.title, style: .title2, weight: .bold)
+                    hero(inset: inset)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(project.title.text(lang))
+                            .font(.system(size: titleSize, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
                         meta
                     }
                     .padding(.horizontal, L17Metric.inset)
@@ -855,7 +865,7 @@ struct L17ProjectDetail: View {
                         .padding(.top, L17Metric.stack)
                         .l17ProjRise(1)
                     quickActions
-                        .padding(.top, L17Metric.inset)
+                        .padding(.top, ["审核中", "未通过", "草稿"].contains(status) ? L17Metric.section : L17Metric.inset)
                         .l17ProjRise(2)
                     metrics.l17ProjRise(3)
                     signups.l17ProjRise(4)
@@ -869,23 +879,31 @@ struct L17ProjectDetail: View {
             }
             bottomBar
         }
+        .background(CheinColor.ground)
     }
 
     private var bottomBar: some View {
-        VStack(alignment: .leading, spacing: L17Metric.tight) {
+        VStack(alignment: .leading, spacing: 0) {
             rules
             primary
         }
         .padding(.horizontal, L17Metric.inset)
-        .padding(.vertical, L17Metric.stack)
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Divider() }
     }
 
-    private var hero: some View {
+    private func hero(inset: CGFloat) -> some View {
         ZStack(alignment: .bottomLeading) {
-            L17Mark(symbol: project.symbol, picture: project.cover)
-                .frame(height: L17Metric.hero)
+            // The prototype offsets its 250 pt cover by 106 pt beneath the 100 pt navigation area.
+            Group {
+                if let path = L17Pic.usable(project.cover) {
+                    CheinPicture(path)
+                } else {
+                    L17Mark(symbol: project.symbol)
+                }
+            }
+                .frame(height: 250)
+                .frame(height: 244, alignment: .bottom)
                 .frame(maxWidth: .infinity)
                 .clipShape(Rectangle())
                 .overlay {
@@ -899,8 +917,6 @@ struct L17ProjectDetail: View {
                         endPoint: .bottom
                     )
                 }
-            navBar
-                .frame(maxHeight: .infinity, alignment: .top)
             Button(action: { session.show(.audit(project.id)) }) {
                 HStack(spacing: L17Metric.tight) {
                     Circle().fill(dot).frame(width: L17Metric.tight, height: L17Metric.tight)
@@ -908,13 +924,17 @@ struct L17ProjectDetail: View {
                         .contentTransition(.opacity)
                 }
                 .padding(.horizontal, L17Metric.stack)
+                .frame(minHeight: 28)
+                .background(CheinColor.ground.opacity(0.84), in: CheinRadius.continuous(CheinRadius.s))
                 .frame(minHeight: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Capsule())
+                .contentShape(Rectangle())
             }
             .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("状态：\(statusText.zh)，查看审核记录", "Status: \(statusText.en), review history").text(lang)))
-            .padding(L17Metric.inset)
+            .padding(.leading, L17Metric.inset)
+            .padding(.bottom, 6)
         }
+        .overlay(alignment: .top) { navBar.padding(.top, inset) }
     }
 
     private var navBar: some View {
@@ -928,8 +948,7 @@ struct L17ProjectDetail: View {
             .background(.ultraThinMaterial, in: Circle())
             L17ProjMenu(actions: moreActions, glass: true)
         }
-        .padding(.horizontal, L17Metric.tight)
-        .padding(.top, L17Metric.tight)
+        .padding(.horizontal, L17Metric.inset)
     }
 
     private var hours: CheinCopy {
@@ -985,9 +1004,11 @@ struct L17ProjectDetail: View {
             if let symbol { L17Icon(name: symbol, style: .caption, color: CheinColor.textSecondary) }
             L17Text(title, style: .caption, weight: .medium, color: CheinColor.textSecondary)
         }
-        .padding(.horizontal, L17Metric.stack)
-        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 28)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -1014,10 +1035,13 @@ struct L17ProjectDetail: View {
     }
 
     private var quickActions: some View {
-        HStack(alignment: .top) {
-            qa("person.2", L17Copy("俱乐部", "Club")) { session.show(.clubs) }
-            qa("storefront", L17Copy("商家", "Merchant")) { session.show(.merchants) }
-            qa("person", L17Copy("客户", "Customers")) { session.show(.customers) }
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: L17Metric.stack))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: L17Metric.tight))
+        return layout {
+            qa("person.2.fill", L17Copy("俱乐部", "Club")) { session.show(.clubs) }
+            qa("storefront.fill", L17Copy("商家", "Merchant")) { session.show(.merchants) }
+            qa("person.fill", L17Copy("客户", "Customers")) { session.show(.customers) }
             qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
             L17ProjQuickMenu(title: L17Copy("更多", "More"), actions: editActions)
                 .frame(maxWidth: .infinity)
@@ -1034,7 +1058,7 @@ struct L17ProjectDetail: View {
     }
 
     private var metrics: some View {
-        VStack(alignment: .leading, spacing: L17Metric.stack) {
+        VStack(alignment: .leading, spacing: 0) {
             L17SectionTitle(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Checkout")) { session.go("earnings") }
             metricRow([
                 (regs.count.description, L17Copy("报名", "Sign up"), { session.show(.customers) }),
@@ -1055,27 +1079,31 @@ struct L17ProjectDetail: View {
                 ])
             }
         }
+        .padding(.top, L17Metric.tight)
         .padding(.horizontal, L17Metric.inset)
     }
 
     private func metricRow(_ items: [(String, CheinCopy, () -> Void)]) -> some View {
-        HStack(spacing: 0) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if index > 0 { Divider().frame(maxHeight: CheinHit.minimum) }
+                if index > 0 { Divider().frame(maxHeight: 50) }
                 Button(action: item.2) {
                     VStack(spacing: CheinRadius.xs / 4) {
                         L17Text(L17Copy(item.0, item.0), style: .title3, weight: .bold, alignment: .center)
                             .monospacedDigit()
                             .contentTransition(.numericText())
-                        L17Text(item.1, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                        L17Text(item.1, style: .caption, color: CheinColor.textSecondary, alignment: .center)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + L17Metric.stack)
+                    .frame(maxWidth: .infinity, minHeight: 82)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
             }
         }
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private var signups: some View {
@@ -1330,15 +1358,14 @@ struct L17ProjectDetail: View {
             withAnimation(reduceMotion ? nil : CheinMotion.push) { rulesOpen.toggle() }
         }) {
             HStack(alignment: .top, spacing: L17Metric.tight) {
-                L17Icon(name: "info.circle", style: .footnote, color: CheinColor.textTertiary)
+                L17Icon(name: "info.circle", style: .footnote, color: CheinColor.textSecondary)
                 L17Text(rulesOpen
                         ? L17Copy("开卖后日期、节点和票价不能再改，名称、描述和封面可以随时改。", "Once on sale, dates, nodes, and ticket prices can't be changed; the name, description, and cover can be edited anytime.")
                         : L17Copy("哪些内容还能改", "What can still be changed"),
-                        style: .footnote, color: CheinColor.textTertiary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                        style: .footnote, color: CheinColor.textSecondary)
                     .id(rulesOpen)
                     .transition(.opacity)
-                L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
+                L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textSecondary)
                     .rotationEffect(.degrees(rulesOpen ? 90 : 0))
             }
             .frame(minHeight: CheinHit.minimum)

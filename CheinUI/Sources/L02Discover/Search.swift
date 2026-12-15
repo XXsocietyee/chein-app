@@ -17,6 +17,7 @@ struct L02Search: View {
     @State private var retrying = false
     @State private var done = 0
     @State private var picks = 0
+    @State private var searchToken = 0
     @State private var flashed = ""
 
     private var showHistory: Bool { !session.history.isEmpty }
@@ -40,7 +41,7 @@ struct L02Search: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) {
-                L02SRNavBar { session.pop() }
+                L02SRNavBar { invalidateSearch(); session.pop() }
             }
             if confirmClear { clearDialog }
             if showFilter { filterSheet }
@@ -49,6 +50,7 @@ struct L02Search: View {
         .l02Screen()
         .cheinHaptic(.success, trigger: done)
         .cheinHaptic(.selection, trigger: picks)
+        .onDisappear { invalidateSearch() }
         .onAppear { syncHistory() }
         .onChange(of: state) { syncHistory() }
     }
@@ -62,7 +64,10 @@ struct L02Search: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .accessibilityHidden(true)
-                TextField(CheinCopy(zh: "搜索主题、活动、店铺", en: "Search themes, events, shops").l02(lang), text: $query)
+                TextField(CheinCopy(zh: "搜索主题、活动、店铺", en: "Search themes, events, shops").l02(lang), text: Binding(
+                    get: { query },
+                    set: { invalidateSearch(); query = $0 }
+                ))
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .focused($focused)
@@ -86,14 +91,17 @@ struct L02Search: View {
     /// `.home-search-sx`: 20 pt grey disc with a black ✕, hit area 44 pt; clears and keeps the keyboard up.
     private var clearButton: some View {
         Button {
+            invalidateSearch()
             query = ""
             focused = true
         } label: {
+            // `.home-search-sx`: a 20-pt grey disc with a small black ✕ inside the 44-pt hit area.
             Image(systemName: "xmark")
-                .font(.chein(.caption, weight: .bold))
+                .font(.chein(.caption, weight: .heavy))
+                .imageScale(.small)
                 .foregroundStyle(CheinColor.primaryText)
-                .padding(CheinRadius.xs / 2 + 1)
-                .background(CheinColor.textPrimary.opacity(0.3), in: Circle())
+                .frame(width: CheinRadius.xs * 2.5, height: CheinRadius.xs * 2.5)
+                .background(CheinColor.textPrimary.opacity(0.55), in: Circle())
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
@@ -104,6 +112,7 @@ struct L02Search: View {
     private var filterButton: some View {
         Button {
             focused = false
+            invalidateSearch()
             showFilter = true
         } label: {
             HStack(spacing: CheinSpace.cardGap / 4) {
@@ -134,8 +143,8 @@ struct L02Search: View {
                     confirmClear = true
                 } label: {
                     Text(CheinCopy(zh: "清空", en: "Clear").l02(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(168.0 / 248.0))
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: .trailing)
                         .contentShape(Rectangle())
                 }
@@ -226,6 +235,7 @@ struct L02Search: View {
             symbol: "location.fill",
             wide: true
         ) {
+            invalidateSearch()
             session.open(CheinLink.to("search-map"))
         }
         .padding(.horizontal, CheinSpace.side)
@@ -298,6 +308,12 @@ struct L02Search: View {
         }
     }
 
+    private func invalidateSearch() {
+        searchToken += 1
+        flashed = ""
+        pickedCat = ""
+    }
+
     private func go(_ word: String) {
         let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -314,9 +330,12 @@ struct L02Search: View {
         session.keyword = trimmed
         session.filter = L02Filter()
         L02SRMemo.filterApplied = false
+        invalidateSearch()
         flashed = trimmed
+        let token = searchToken, frame = session.stack.last?.token
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.tap)
+            guard token == searchToken, frame == session.stack.last?.token else { return }
             flashed = ""
             session.open(CheinLink.to("search-results"), state: "loading")
         }
@@ -326,9 +345,12 @@ struct L02Search: View {
     private func pick(_ name: String) {
         picks += 1
         focused = false
+        invalidateSearch()
         pickedCat = name
+        let token = searchToken, frame = session.stack.last?.token
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.pick)
+            guard token == searchToken, frame == session.stack.last?.token else { return }
             session.keyword = name
             session.filter = L02Filter()
             L02SRMemo.filterApplied = false
@@ -338,9 +360,11 @@ struct L02Search: View {
 
     private func retryCategories() {
         retrying = true
+        let frame = session.stack.last
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.busy)
             retrying = false
+            guard frame == session.stack.last else { return }
             done += 1
             withAnimation(CheinMotion.push) { session.replaceState("normal") }
         }
@@ -411,6 +435,7 @@ struct L02SearchResults: View {
 
     var body: some View {
         ZStack {
+            CheinAmbientGround()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     header
@@ -425,7 +450,10 @@ struct L02SearchResults: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) {
-                L02SRNavBar { session.pop() }
+                L02SRNavBar { invalidateSearch(); session.pop() }
+                    // Align the bare back button with the v36 nav and keep its full 44 pt hit area.
+                    .padding(.top, -6)
+                    .padding(.bottom, -CheinRadius.xs)
             }
             if shareOpen {
                 L02SharePanel(onClose: { shareOpen = false }) { outcome in
@@ -438,6 +466,7 @@ struct L02SearchResults: View {
         .l02Screen()
         .cheinHaptic(.success, trigger: done)
         .cheinHaptic(.selection, trigger: menuTaps)
+        .onDisappear(perform: invalidateSearch)
         .onAppear(perform: start)
         .onChange(of: state) { reset(to: state) }
     }
@@ -470,14 +499,16 @@ struct L02SearchResults: View {
                 .onSubmit { submit() }
                 .accessibilityLabel(Text(L02Copy.search.l02(lang)))
             Button {
-                query = ""
+                queryField.wrappedValue = ""
                 focused = true
             } label: {
+                // `.home-search-sx`: a 20-pt grey disc with a small black ✕ inside the 44-pt hit area.
                 Image(systemName: "xmark")
-                    .font(.chein(.caption, weight: .bold))
+                    .font(.chein(.caption, weight: .heavy))
+                    .imageScale(.small)
                     .foregroundStyle(CheinColor.primaryText)
-                    .padding(CheinRadius.xs / 2 + 1)
-                    .background(CheinColor.textPrimary.opacity(0.3), in: Circle())
+                    .frame(width: CheinRadius.xs * 2.5, height: CheinRadius.xs * 2.5)
+                    .background(CheinColor.textPrimary.opacity(0.55), in: Circle())
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
@@ -504,8 +535,9 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, CheinRadius.s - 2)
+        .padding(.top, 6)
         .padding(.bottom, CheinRadius.s)
+        .background(CheinColor.ground.opacity(0.45))
         .background(.ultraThinMaterial)
         .accessibilityElement(children: .contain)
     }
@@ -514,7 +546,9 @@ struct L02SearchResults: View {
 
     @ViewBuilder
     private var bodyContent: some View {
-        if live == "loading" {
+        if live == "editing" {
+            EmptyView()
+        } else if live == "loading" {
             VStack(spacing: CheinRadius.s) {
                 ForEach(0..<4, id: \.self) { _ in
                     L02SRSkeleton(height: CheinSpace.rowHeight * 1.55, radius: CheinRadius.m)
@@ -681,22 +715,22 @@ struct L02SearchResults: View {
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.4, maxHeight: CheinSpace.rowHeight * 2.4)
             .clipped()
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                 Text(item.title.l02(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l02Wrap()
                 Text(item.detail.l02(lang))
                     .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .foregroundStyle(CheinColor.textPrimary.opacity(199.0 / 248.0))
                     .l02Wrap()
                 tagRow(item.tags)
-                    .padding(.top, CheinSpace.cardGap / 4)
+                    .padding(.top, CheinRadius.xs)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, CheinSpace.side - 2)
-            .padding(.top, CheinRadius.s)
-            .padding(.bottom, CheinSpace.side - 2)
+            .padding(.top, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side + 2)
         }
         .background(CheinColor.surface)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -868,6 +902,8 @@ struct L02SearchResults: View {
         Binding(
             get: { L02ProtoEnglish.keyword(query, lang) },
             set: { incoming in
+                invalidateSearch()
+                if live == "loading" || live == "empty" { phase = "editing" }
                 if lang == .en, incoming == "Route" { query = "路线" } else { query = incoming }
             }
         )
@@ -885,7 +921,15 @@ struct L02SearchResults: View {
         if state == "loading", session.stack.count > 1 { runSearch() }
     }
 
+    private func invalidateSearch() {
+        searchToken += 1
+        retrying = false
+        loadingMore = false
+        flashed = ""
+    }
+
     private func reset(to next: String) {
+        invalidateSearch()
         phase = ""
         tab = "all"
         extra = []
@@ -898,7 +942,8 @@ struct L02SearchResults: View {
 
     /// `P.nav.setState('loading')` + 900 ms → `empty` for zzz / xyz / 无…, otherwise `normal`.
     private func runSearch() {
-        searchToken += 1
+        query = session.keyword
+        invalidateSearch()
         let token = searchToken
         withAnimation(CheinMotion.push) {
             phase = "loading"
@@ -939,8 +984,10 @@ struct L02SearchResults: View {
 
     private func retrySearch() {
         retrying = true
+        let token = searchToken
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.busy)
+            guard token == searchToken else { return }
             retrying = false
             done += 1
             withAnimation(CheinMotion.push) {
@@ -953,8 +1000,10 @@ struct L02SearchResults: View {
     private func loadMore() {
         guard !loadingMore else { return }
         loadingMore = true
+        let token = searchToken
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.page)
+            guard token == searchToken else { return }
             withAnimation(CheinMotion.push) {
                 loadingMore = false
                 extra = L02Results.more
@@ -969,8 +1018,10 @@ struct L02SearchResults: View {
     private func open(_ item: L02Result) {
         focused = false
         flashed = item.id
+        let token = searchToken, frame = session.stack.last?.token
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.tap)
+            guard token == searchToken, frame == session.stack.last?.token else { return }
             flashed = ""
             session.open(destination(item), item: item.id)
         }

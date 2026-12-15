@@ -38,6 +38,7 @@ struct L08DtPushedPage: View {
     @State private var drag: CGFloat = 0
     @State private var width: CGFloat = 1
     @State private var armed = false
+    @State private var childHandlesBack = false
 
     var body: some View {
         CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
@@ -53,7 +54,9 @@ struct L08DtPushedPage: View {
                     .onChange(of: geo.size.width) { _, new in width = max(new, 1) }
             }
         }
-        .simultaneousGesture(edge)
+        .onPreferenceChange(CheinInnerNavigation.self) { childHandlesBack = $0 }
+        .simultaneousGesture(edge, including: childHandlesBack ? .subviews : .all)
+        .preference(key: CheinInnerNavigation.self, value: true)
         .environment(\.l08Root, false)
     }
 
@@ -97,6 +100,7 @@ struct L08DtPushedPage: View {
                         drag = width
                     } completion: {
                         drag = 0
+                        guard !childHandlesBack else { return }
                         dismiss()
                     }
                 } else {

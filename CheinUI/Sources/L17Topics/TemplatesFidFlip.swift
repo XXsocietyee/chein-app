@@ -226,16 +226,18 @@ struct L17TplWelcomeDeck: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cheinLang) private var lang
 
+    @ScaledMetric(relativeTo: .title3) private var cardHeight = L17Metric.hero + CheinSpace.cta
+
     private var count: Int { max(chapters.count, 1) }
 
     var body: some View {
-        VStack(spacing: L17Metric.inset + 2) {
+        VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 ForEach(Array(chapters.enumerated()), id: \.element.id) { offset, chapter in
                     card(chapter, at: offset)
                 }
             }
-            .frame(width: L17Metric.hero - CheinSpace.titleToContent, height: L17Metric.hero + CheinSpace.cta)
+            .frame(width: L17Metric.hero - CheinSpace.titleToContent, height: cardHeight)
             .contentShape(Rectangle())
             .onTapGesture { advance(1) }
             .onLongPressGesture(minimumDuration: 0.48) { onLift(current) }
@@ -251,6 +253,7 @@ struct L17TplWelcomeDeck: View {
             .accessibilityLabel(Text(L17Copy("章节卡，点按切换", "Chapter card, tap to switch").text(lang)))
             .accessibilityValue(Text(chapters.isEmpty ? "" : chapters[current % count].title.text(lang)))
             .accessibilityAddTraits(.isButton)
+            .accessibilityAction { advance(1) }
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: advance(1)
@@ -271,7 +274,7 @@ struct L17TplWelcomeDeck: View {
                     Capsule()
                         .fill(dot == current ? CheinColor.textPrimary : CheinColor.textTertiary)
                         .frame(width: dot == current ? L17Metric.block - 4 : 7, height: 7)
-                        .frame(minWidth: CheinHit.minimum / 2 + 4, minHeight: CheinHit.minimum)
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L17PressStyle())
@@ -286,14 +289,16 @@ struct L17TplWelcomeDeck: View {
         let depth = (offset - current + count) % count
         let leaving = outgoing == offset
         let parts = L17TplStory.split(chapter.title)
+        // The deck translates the short title separately from the full chapter heading.
+        let name = chapter.id == "ch1" ? "Year on the Door Plate" : parts.name.en
         let mins = L17TplStory.minutes(chapter)
         return ZStack {
             L17Mark(symbol: L17TplStory.symbol(chapter), picture: chapter.cover)
             VStack(spacing: L17Metric.tight / 2) {
                 L17Text(parts.key, style: .caption, weight: .semibold, alignment: .center)
-                    .tracking(2)
+                    .tracking(lang == .en ? 0.5 : 2)
                     .opacity(0.85)
-                L17Text(L17Copy(parts.name.zh, parts.name.en.uppercased()), style: .title3, weight: .bold, alignment: .center)
+                L17Text(L17Copy(parts.name.zh, name.uppercased()), style: .title3, weight: .bold, alignment: .center)
             }
             .padding(.horizontal, L17Metric.inset)
             .padding(.top, L17Metric.inset)
@@ -304,7 +309,7 @@ struct L17TplWelcomeDeck: View {
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .mask(LinearGradient(colors: [.clear, CheinColor.ground, CheinColor.ground], startPoint: .top, endPoint: .bottom))
-                .frame(height: (L17Metric.hero + CheinSpace.cta) * 0.46)
+                .frame(height: cardHeight * 0.46)
                 .frame(maxHeight: .infinity, alignment: .bottom)
             HStack {
                 L17Text(L17Copy("约 \(mins) 分钟 · \(chapter.nodes.count) 个节点", "About \(mins) min · \(chapter.nodes.count) stops"), style: .caption, weight: .medium)

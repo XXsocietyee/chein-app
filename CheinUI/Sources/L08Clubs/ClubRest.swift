@@ -171,8 +171,9 @@ struct ClubMembersPage: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
-        .listSectionSpacing(CheinRadius.s)
+        .listSectionSpacing(0)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground)
@@ -343,11 +344,17 @@ struct ClubMinePage: View {
 
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false) {
-            L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
-                pushes += 1
-                pushed = L08DtPush(page: "search", state: "normal", params: ["scope": "club"], token: pushes)
+            // Prototype `nav.right` renders `.glass-btn`: 44 pt glass circles side by side.
+            HStack(spacing: CheinRadius.s) {
+                L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
+                    pushes += 1
+                    pushed = L08DtPush(page: "search", state: "normal", params: ["scope": "club"], token: pushes)
+                }
+                .background(.ultraThinMaterial, in: Circle())
+                L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
+                    .background(.ultraThinMaterial, in: Circle())
             }
-            L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
+            .padding(.trailing, CheinRadius.xs)
         } content: {
             content
         }
@@ -382,7 +389,7 @@ struct ClubMinePage: View {
 
     @ViewBuilder private var list: some View {
         shortcuts
-            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, -CheinSpace.side)
             .l08RsRise()
         header(CheinCopy(zh: "我的", en: "Mine"), city: nil)
         if phase == "mine-empty" {
@@ -417,23 +424,16 @@ struct ClubMinePage: View {
         Color.clear.frame(height: CheinSpace.titleToContent)
     }
 
-    /// `.row` of three `btn secondary small` pills: auto width when they fit (zh), equal wrapping columns otherwise (en).
     private var shortcuts: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: CheinRadius.s - CheinRadius.xs / 4) {
-                shortcutPills(fill: false)
-                Spacer(minLength: 0)
+        ScrollView(.horizontal) {
+            HStack(spacing: CheinRadius.s - 2) {
+                pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create")
+                pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply")
+                pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market")
             }
-            HStack(spacing: CheinRadius.xs) {
-                shortcutPills(fill: true)
-            }
+            .padding(.horizontal, CheinSpace.side)
         }
-    }
-
-    @ViewBuilder private func shortcutPills(fill: Bool) -> some View {
-        pill(CheinCopy(zh: "创建俱乐部", en: "Create club"), "club-create", fill: fill)
-        pill(CheinCopy(zh: "成为主理人", en: "Become a club host"), "club-apply", fill: fill)
-        pill(CheinCopy(zh: "获取通票", en: "Get a combo pass"), "market", fill: fill)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
     private func group<Inner: View>(@ViewBuilder _ inner: () -> Inner) -> some View {
@@ -477,20 +477,18 @@ struct ClubMinePage: View {
         }
         .frame(minHeight: CheinHit.minimum)
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinSpace.sectionTop - CheinSpace.side - CheinRadius.xs / 2)
+        .padding(.bottom, -CheinRadius.s)
     }
 
-    private func pill(_ title: CheinCopy, _ page: String, fill: Bool) -> some View {
+    private func pill(_ title: CheinCopy, _ page: String) -> some View {
         Button { session.open(page) } label: {
             Text(title.text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .lineLimit(fill ? nil : 1)
-                .fixedSize(horizontal: !fill, vertical: true)
-                .padding(.horizontal, fill ? CheinRadius.xs : CheinSpace.side)
+                .fixedSize()
+                .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.xs / 2)
-                .frame(maxWidth: fill ? .infinity : nil, minHeight: CheinHit.minimum - CheinRadius.xs)
+                .frame(minHeight: CheinHit.minimum - CheinRadius.xs)
                 .background(CheinColor.secondaryFill.opacity(0.6), in: Capsule())
                 .overlay(Capsule().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
                 .frame(minHeight: CheinHit.minimum)
@@ -501,7 +499,7 @@ struct ClubMinePage: View {
 
     /// `.clubs-a-clubrow`: 64 pt logo (radius 16), name, type · members · policy, blue 主理人 chip, chevron.
     private func clubRow(_ club: L08Club, state: String, index: Int) -> some View {
-        Button { session.open("club-detail", state: state) } label: {
+        Button { session.open("club-detail", state: state, clubID: club.id) } label: {
             HStack(spacing: CheinRadius.s) {
                 L08Thumb(path: club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo, width: 64, height: 64, radius: CheinRadius.m)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
@@ -885,6 +883,7 @@ struct ClubEnrollPage: View {
     @State private var open: Set<String> = []
     /// Team id → how many 60 pt skeleton blocks show while its body loads (2 on open, 1 on retry).
     @State private var loading: [String: Int] = [:]
+    @State private var requests: [String: UUID] = [:]
     @State private var failed: Set<String> = []
     @State private var failOnce = true
     @State private var refreshing: Bool
@@ -968,7 +967,12 @@ struct ClubEnrollPage: View {
                 refreshing = false
             }
         }
-        .onDisappear { token = UUID() }
+        .onDisappear {
+            token = UUID()
+            open.subtract(loading.keys)
+            loading.removeAll()
+            requests.removeAll()
+        }
         .l08RsPushes($pushed)
     }
 
@@ -1069,7 +1073,6 @@ struct ClubEnrollPage: View {
             .transition(.opacity)
         } else if failed.contains(team.id) {
             L08RsErrorNote(title: CheinCopy(zh: "报名详情加载失败", en: "Couldn't load sign-up details"), action: L08Strings.retry, delay: 0) {
-                failed.remove(team.id)
                 reveal(team.id, fail: false, blocks: 1)
             }
             .padding(.horizontal, -CheinSpace.side)
@@ -1095,23 +1098,28 @@ struct ClubEnrollPage: View {
     private func toggle(_ id: String) {
         if open.contains(id) {
             open.remove(id)
+            requests[id] = nil
             loading[id] = nil
             return
         }
         open.insert(id)
-        let shouldFail = id == "t2" && failOnce
-        if shouldFail { failOnce = false }
-        reveal(id, fail: shouldFail)
+        reveal(id, fail: id == "t2" && failOnce)
     }
 
     private func reveal(_ id: String, fail: Bool, blocks: Int = 2) {
+        let request = UUID()
+        requests[id] = request
+        failed.remove(id)
         loading[id] = blocks
-        let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
-            guard ticket == token else { return }
+            guard requests[id] == request else { return }
+            requests[id] = nil
             loading[id] = nil
-            if fail { failed.insert(id) }
+            if fail {
+                failOnce = false
+                failed.insert(id)
+            }
         }
     }
 
@@ -1200,7 +1208,7 @@ struct ClubJoinRequestsPage: View {
     private var pending: Int { rows.filter { leaving[$0.id] == nil }.count }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join requests")) {
+        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join request")) {
             if rows.isEmpty {
                 L08RsBox(
                     symbol: "person.2",
@@ -1344,7 +1352,7 @@ struct L08JoinRequest: Identifiable {
     let mutual: CheinCopy
     var avatar: String = ""
     static let samples: [L08JoinRequest] = [
-        L08JoinRequest(id: "r1", name: CheinCopy(zh: "小满", en: "Xiao Man"), when: CheinCopy(zh: "10 分钟前", en: "10 min ago"), note: CheinCopy(zh: "想拍外滩夜景，周五晚上都有空", en: "Want to shoot the Bund at night. Free every Friday evening."), mutual: CheinCopy(zh: "阿柚 等 2 位成员是好友", en: "Friends with Ayou and 2 other members"), avatar: "member/memoji-2.webp"),
+        L08JoinRequest(id: "r1", name: CheinCopy(zh: "小满", en: "Xiao Man"), when: CheinCopy(zh: "10 分钟前", en: "10 min ago"), note: CheinCopy(zh: "想拍外滩夜景，周五晚上都有空", en: "Want to shoot the Bund at night. Free every Friday evening."), mutual: CheinCopy(zh: "阿柚 等 2 位成员是好友", en: "A-You and 2 other members are friends"), avatar: "member/memoji-2.webp"),
         L08JoinRequest(id: "r2", name: CheinCopy(zh: "Kiki", en: "Kiki"), when: CheinCopy(zh: "1 小时前", en: "1h ago"), note: CheinCopy(zh: "苏州河摄影社的，想一起走夜行线", en: "From the Suzhou Creek photo club, wants to join the night walk"), mutual: CheinCopy(zh: "", en: ""), avatar: "member/memoji-1.webp"),
         L08JoinRequest(id: "r3", name: CheinCopy(zh: "阿北", en: "A-Bei"), when: CheinCopy(zh: "昨天", en: "Yesterday"), note: CheinCopy(zh: "", en: ""), mutual: CheinCopy(zh: "杭州 · 第一次来上海", en: "Hangzhou · First time in Shanghai"), avatar: "avatar.jpg")
     ]

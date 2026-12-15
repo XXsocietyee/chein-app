@@ -114,11 +114,51 @@ def core_serial_command(group, complete_core=None):
         complete_core = {method for method in inventory if method.startswith('QuestifyCoreTests/')}
     if complete_core and len(group['methods']) == len(complete_core) and set(group['methods']) == set(complete_core):
         return ['swift', 'test', '--skip-build', '--verbose', '--no-parallel', '--disable-swift-testing']
-    # True subsets retain the same exact serial XCTest filter.
-    # shortcut: If a large true subset hits argv limits, use equivalent compact class/complement filters.
+    # Preserve the exact command for existing v1 receipts.
     original = core_command(group, 'unused-serial-xunit.xml')
     return original[:4] + ['--no-parallel', '--disable-swift-testing', '--filter',
                            original[original.index('--filter') + 1]]
+
+
+# Darwin limits the *total* argv + environment. Even a short SwiftPM filter
+# expands to one comma-separated -XCTest method list in the child process.
+CORE_ARG_BYTES = 512 * 1024
+
+
+def core_serial_batches(group, complete_core=None):
+    if complete_core is None:
+        inventory = control.read_json(control.ROOT / control.MANIFEST)['snapshot']['native_methods']
+        complete_core = {m for m in inventory if m.startswith('QuestifyCoreTests/')}
+    methods = group['methods']
+    argv = core_serial_command(group, complete_core)
+    if '--filter' not in argv or sum(len(m) + 2 for m in methods) <= CORE_ARG_BYTES:
+        return [('core-test', methods, argv)]
+    batches = []
+    first = size = 0
+    for i, method in enumerate(methods):
+        cost = len(method) + 2  # ASCII only, plus regex dot escape and separator
+        require(cost <= CORE_ARG_BYTES, 'Oversized Core method identifier')
+        if size + cost > CORE_ARG_BYTES:
+            batches.append(methods[first:i])
+            first, size = i, 0
+        size += cost
+    batches.append(methods[first:])
+    commands = []
+    for i, batch in enumerate(batches):
+        # Only complete classes can be folded. Partial classes stay method-exact.
+        identifiers = compact_xcode_selection({'target': 'QuestifyCoreTests', 'methods': batch}, complete_core)
+        alternatives = [re.escape(item.replace('/', '.', 1)) + ('/test[A-Za-z0-9_]+' if item.count('/') == 1 else '')
+                        for item in identifiers]
+        commands.append((f'core-test-{i}', batch, argv[:-1] + ['^(?:' + '|'.join(alternatives) + ')$']))
+    return commands
+
+
+def check_core_arg_budget(argv, methods, environ, arg_max):
+    # Account for inherited strings, pointers and space for SwiftPM's own flags.
+    environment = sum(len(os.fsencode(k)) + len(os.fsencode(v)) + 10 for k, v in environ.items())
+    command = sum(len(os.fsencode(arg)) + 9 for arg in argv)
+    child = sum(len(m) + 1 for m in methods) if '--filter' in argv else 0
+    require(environment + max(command, child) + 32768 < arg_max, 'Insufficient Darwin argument budget for Core')
 
 
 def validate_core_serial_evidence(raw, expected, returncode):
@@ -923,13 +963,25 @@ def execute_current(root, plan, role, output, start_file, index=None, build=None
             before=core_bundle_ledger(root);receipt['product_ledger_sha256']=split404_hash(before)
             for checker in ['check_content_draft_api_boundary.py','check_play_recovery_api_boundary.py']:
                 run([sys.executable,'-B','tools/'+checker,'--module-path','.build/debug/Modules'],60,checker)
-            receipt['core_evidence_format'] = 'darwin-serial-v1'; save()
-            argv = core_serial_command(g)+host_args
-            raw = run(argv, BUDGET['core-test'], 'core-test', True)
-            rows, summary = validate_core_serial_evidence(raw, g['methods'], commands[-1]['returncode'])
-            write_json(output/'core-native-summary.json', summary)
+            batches = core_serial_batches(g)
+            receipt['core_evidence_format'] = 'darwin-serial-v1' if len(batches) == 1 else 'darwin-serial-v2'
+            save()
+            rows, summaries = [], []
+            started = time.monotonic()
+            for i, (stem, methods, argv) in enumerate(batches):
+                check_core_arg_budget(argv + host_args, methods, os.environ, os.sysconf('SC_ARG_MAX'))
+                remaining = BUDGET['core-test'] - (time.monotonic() - started if i else 0)
+                require(remaining > 0, 'Core serial execution budget exhausted')
+                raw = run(argv + host_args, remaining, stem, True)
+                actual, summary = validate_core_serial_evidence(raw, methods, commands[-1]['returncode'])
+                rows.extend(actual)
+                summaries.append(summary)
+            validate_outcomes(rows, g['methods'], 0)
+            require(time.monotonic() - started <= BUDGET['core-test'], 'Core serial execution budget exhausted')
+            write_json(output/'core-native-summary.json', summaries[0] if len(batches) == 1 else summaries)
             require(core_bundle_ledger(root)==before,'Core test bundle changed during skip-build execution')
-            receipt['actual'] = rows; receipt['raw_sha256']={name:digest(output/name) for name in ['core-native-summary.json','core-test.stdout']}
+            names = ['core-native-summary.json'] + [stem + '.stdout' for stem, _, _ in batches]
+            receipt['actual'] = rows; receipt['raw_sha256'] = {name: digest(output/name) for name in names}
         else:
             sim, runtime = inventory(); receipt.update(simulator=sim, runtime=runtime); save()
             if role == 'ui-build':
@@ -985,19 +1037,37 @@ def reparse_actual_result(directory, plan):
     commands=read_json(directory/'commands.json')
     require(digest(directory/'commands.json')==receipt.get('commands_sha256'),'Recorded actual command evidence changed')
     role=receipt.get('role'); g=group(plan,role,receipt.get('index'))
-    stem='core-test' if role=='core' else 'native-test'
-    tests=[row for row in commands if row.get('stem')==stem]
-    require(len(tests)==1 and tests[0].get('returncode')==0,'Missing or failed unique actual native command')
+    prefix = 'core-test' if role == 'core' else 'native-test'
+    serial = role == 'core' and receipt.get('core_evidence_format') in ('darwin-serial-v1', 'darwin-serial-v2')
+    allowed = {'core.xml', 'core-test.stdout', 'core-native-summary.json', 'summary.json', 'tests.json'}
+    if serial:
+        batches = ([('core-test', g['methods'], core_serial_command(g))]
+                   if receipt['core_evidence_format'] == 'darwin-serial-v1' else core_serial_batches(g))
+        stems = [stem for stem, _, _ in batches]
+        version = 'darwin-serial-v1' if len(batches) == 1 else 'darwin-serial-v2'
+        require(receipt['core_evidence_format'] == version, 'Wrong Core serial evidence format')
+        allowed = {'core-native-summary.json'} | {stem + '.stdout' for stem in stems}
+        require(set(receipt['raw_sha256']) == allowed, 'Missing serial Core raw evidence')
+    else:
+        stems = [prefix]
+    tests = [row for row in commands if row.get('stem', '').startswith(prefix)]
+    require([t['stem'] for t in tests] == stems and all(t.get('returncode') == 0 for t in tests),
+            'Missing or failed unique actual native command')
     for name, expected in receipt.get('raw_sha256',{}).items():
-        require(name in {'core.xml','core-test.stdout','core-native-summary.json','summary.json','tests.json'} and digest(directory/name)==expected,'Actual result bytes changed')
-    if role=='core' and receipt.get('core_evidence_format')=='darwin-serial-v1':
-        require(set(receipt['raw_sha256'])=={'core-native-summary.json','core-test.stdout'},'Missing serial Core raw evidence')
+        require(name in allowed and digest(directory/name)==expected,'Actual result bytes changed')
+    if serial:
         host=receipt['host_target'];require(set(host)=={'sdk_path','sdk_version','triple'} and all(type(v) is str and v for v in host.values()),'Missing actual Core host identity')
-        require(tests[0]['argv']==core_serial_command(g)+['--sdk',host['sdk_path'],'--triple',host['triple']],'Actual serial Core filter/SDK/target differs from selected set')
-        raw=(directory/'core-test.stdout').read_bytes()
-        require(control.digest(raw)==tests[0]['stdout_sha256'],'Core serial transcript not bound to actual command')
-        actual,summary=validate_core_serial_evidence(raw,g['methods'],tests[0]['returncode'])
-        require(read_json(directory/'core-native-summary.json')==summary,'Recorded summary differs from actual native suite counts')
+        actual, summaries = [], []
+        for test, (stem, methods, argv) in zip(tests, batches):
+            require(test['argv']==argv+['--sdk',host['sdk_path'],'--triple',host['triple']],'Actual serial Core filter/SDK/target differs from selected set')
+            raw = (directory / (stem + '.stdout')).read_bytes()
+            require(control.digest(raw)==test['stdout_sha256'],'Core serial transcript not bound to actual command')
+            rows, summary = validate_core_serial_evidence(raw, methods, test['returncode'])
+            actual.extend(rows)
+            summaries.append(summary)
+        validate_outcomes(actual, g['methods'], 0)
+        require(read_json(directory/'core-native-summary.json') == (summaries[0] if len(batches) == 1 else summaries),
+                'Recorded summary differs from actual native suite counts')
     elif role=='core':
         require(receipt.get('core_evidence_format') is None,'Unknown Core evidence format')
         require(set(receipt['raw_sha256'])=={'core.xml','core-test.stdout'},'Missing Core raw evidence')

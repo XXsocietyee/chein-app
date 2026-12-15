@@ -7,11 +7,15 @@ import SwiftUI
 /// `proto/pages/home-search/feed.js`, the city sheet from `home-search/zz-citysheet.js`, and the
 /// English rules in `core/zz-en.js` (`.hm i` eyebrows are hidden in English).
 struct HomePage: View {
+    @Environment(\.l01Account) private var source
     let state: String
+    @Environment(\.cheinLoginHost) private var loginHost
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(L01HomeCity.storageKey) private var cityKey = L01HomeCity.fallback
+    @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
+    @AppStorage("homeIndex.manualCity") private var manualCity = ""
+    private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
     @State private var citySheet = false
     @State private var taps = 0
     @State private var retries = 0
@@ -19,11 +23,14 @@ struct HomePage: View {
     private var showsFeed: Bool { state != "loading" && state != "error" }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            L01Scroll {
-                VStack(spacing: 0) {
-                    hero
-                    feedWrap(proxy)
+        GeometryReader { viewport in
+            ScrollViewReader { proxy in
+                L01Scroll {
+                    VStack(spacing: 0) {
+                        hero(in: viewport)
+                            .padding(.bottom, showsFeed ? -L01HomeMetric.feedOverlap : 0)
+                        feedWrap(proxy)
+                    }
                 }
             }
         }
@@ -40,10 +47,11 @@ struct HomePage: View {
 
     // MARK: hero (.home-hero / .home-c)
 
-    private var hero: some View {
+    private func hero(in viewport: GeometryProxy) -> some View {
         ZStack(alignment: .top) {
+            // The shell already reserves the dock in the bottom safe area.
             Color.clear
-                .containerRelativeFrame(.vertical)
+                .frame(height: max(0, viewport.size.height + viewport.safeAreaInsets.bottom - L01HomeMetric.tabReserve))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -60,11 +68,12 @@ struct HomePage: View {
             }
             .padding(.horizontal, L01HomeMetric.heroSide)
             .padding(.top, CheinSpace.cardGap / 2)
-            .padding(.bottom, CheinSpace.rowHeight * 2)
+            // Include the last .hm row's 12 pt bottom margin.
+            .padding(.bottom, L01HomeMetric.heroBottom + L01HomeMetric.rowInset * 2)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background {
-            L01HomeHeroArt().ignoresSafeArea(edges: .top)
+            L01HomeHeroArt().padding(.top, -viewport.safeAreaInsets.top)
         }
     }
 
@@ -80,8 +89,7 @@ struct HomePage: View {
                     citySheet = true
                 } label: {
                     HStack(spacing: CheinRadius.xs / 2) {
-                        Image(systemName: "mappin")
-                            .font(.chein(.caption, weight: .semibold))
+                        L01APin(style: .footnote)
                         Text(L01HomeCity.short(cityKey, lang))
                             .font(.chein(.footnote, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
@@ -101,10 +109,10 @@ struct HomePage: View {
             Spacer(minLength: CheinSpace.side)
             Button {
                 taps += 1
-                session.open(state == "signed-out" ? "login" : "me")
+                session.open(source.profileState(state) == "signed-out" ? "login" : "me")
             } label: {
                 // `.avatar-btn img` = data.me.avatar (assets/avatar.jpg), 40 pt, 2 pt white-22 % ring.
-                L01Avatar(path: L01Pictures.meAvatar, size: 40)
+                L01CurrentAvatar(size: 40)
                     .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Circle())
@@ -144,21 +152,22 @@ struct HomePage: View {
                     .padding(.vertical, CheinSpace.side + 4)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                ForEach(Array(L01Fixtures.homeMenu.enumerated()), id: \.offset) { index, item in
+                let menu = L01Fixtures.homeMenu.filter { loginHost.isPreview || $0.page != "merchant-intro" }
+                ForEach(Array(menu.enumerated()), id: \.offset) { index, item in
                     menuItem(item.title, item.eyebrow, big: false, index: index) { session.open(item.page) }
                 }
                 if state != "error" {
                     // `<div style="height:6px">` between the last row's 12 pt margin and `.hm.big`'s 22 pt margin.
                     Color.clear.frame(height: 6 + L01HomeMetric.rowInset).accessibilityHidden(true)
-                    menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: 5) {
+                    menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: menu.count) {
                         session.open("roam")
                     }
-                    if state == "signed-out" {
-                        menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: 6) {
+                    if source.profileState(state) == "signed-out" {
+                        menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: menu.count + 1) {
                             session.open("login")
                         }
                     } else {
-                        menuItem(CheinCopy(zh: "我的票夹", en: "My tickets"), "MY TICKETS", big: true, index: 6) {
+                        menuItem(CheinCopy(zh: "我的票夹", en: "My tickets"), "MY TICKETS", big: true, index: menu.count + 1) {
                             session.open("ticket-wallet")
                         }
                     }
@@ -220,7 +229,30 @@ struct HomePage: View {
 
     private func feedWrap(_ proxy: ScrollViewProxy) -> some View {
         Group {
-            if showsFeed {
+            if showsFeed && !loginHost.isPreview {
+                HStack(spacing: CheinRadius.s) {
+                    Button { session.open("home-feed") } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                L01Text(CheinCopy(zh: "推荐主题", en: "Featured themes"))
+                                    .font(.chein(.title2, weight: .heavy))
+                                menuEyebrow("EDITOR'S PICKS")
+                            }
+                            .accessibilityAddTraits(.isHeader)
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                        }
+                        .frame(minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L01HomeFadeStyle())
+                    Spacer(minLength: 0)
+                    L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
+                    L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
+                }
+                .foregroundStyle(CheinColor.textPrimary)
+                .padding(.horizontal, L01HomeMetric.heroSide)
+                .padding(.top, L01HomeMetric.feedOverlap)
+                .padding(.bottom, CheinSpace.side)
+            } else if showsFeed {
                 L01HomeFeed { target in
                     taps += 1
                     if reduceMotion {
@@ -272,6 +304,10 @@ struct HomePage: View {
 // MARK: - shared metrics
 
 enum L01HomeMetric {
+    /// .screen.with-tab reserves the dock, .home-c pads the menu, and .home-search-ovw overlaps the art.
+    static let tabReserve: CGFloat = 190
+    static let heroBottom: CGFloat = 150
+    static let feedOverlap: CGFloat = 106
     /// `.home-c` and `.home-search-head` side inset (22 pt).
     static let heroSide: CGFloat = CheinSpace.side + CheinRadius.xs * 0.75
     /// `.home-city` / glass chip visual height (34 pt) inside a 44 pt hit area.
@@ -292,8 +328,17 @@ enum L01HomeCity {
     static let hot = ["上海市", "北京市", "杭州市", "成都市", "广州市", "深圳市"]
     private static let english: [String: String] = [
         "上海市": "Shanghai", "北京市": "Beijing", "杭州市": "Hangzhou", "成都市": "Chengdu",
-        "广州市": "Guangzhou", "深圳市": "Shenzhen", "苏州市": "Suzhou"
+        "广州市": "Guangzhou", "深圳市": "Shenzhen", "苏州市": "Suzhou",
+        "重庆市": "Chongqing", "武汉市": "Wuhan", "西安市": "Xi’an", "南京市": "Nanjing",
+        "天津市": "Tianjin", "长沙市": "Changsha", "郑州市": "Zhengzhou", "青岛市": "Qingdao",
+        "厦门市": "Xiamen", "昆明市": "Kunming", "沈阳市": "Shenyang", "济南市": "Jinan", "合肥市": "Hefei"
     ]
+
+    static func selected(_ raw: String) -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return fallback }
+        return name.hasSuffix("市") ? name : name + "市"
+    }
 
     static func short(_ key: String, _ lang: CheinLang) -> String {
         if lang == .en { return english[key] ?? key }
@@ -307,15 +352,19 @@ enum L01HomeCity {
 
 /// Small bottom sheet: current location, recent and hot cities, then 全部城市 for the full A–Z page.
 struct L01HomeCitySheet: View {
+    @Environment(\.cheinLoginHost) private var loginHost
     @Binding var isPresented: Bool
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
-    @AppStorage(L01HomeCity.storageKey) private var cityKey = L01HomeCity.fallback
+    @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
+    @AppStorage("homeIndex.manualCity") private var manualCity = ""
+    private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
     @AppStorage(L01HomeCity.recentKey) private var recentRaw = L01HomeCity.recentFallback
     @State private var picks = 0
 
+    @AppStorage("homeIndex.recentCities") private var manualRecent = ""
     private var recent: [String] {
-        Array(recentRaw.split(separator: ",").map(String.init).filter { $0 != cityKey }.prefix(3))
+        Array((loginHost.isPreview ? recentRaw : manualRecent).split(separator: ",").map(String.init).filter { $0 != cityKey }.prefix(3))
     }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs + 2), count: 3)
@@ -335,19 +384,19 @@ struct L01HomeCitySheet: View {
                 }
                 .frame(minHeight: CheinHit.minimum)
                 .padding(.bottom, CheinSpace.side)
-                Button { pick(L01HomeCity.fallback) } label: {
+                Button { pick(loginHost.isPreview ? L01HomeCity.fallback : cityKey) } label: {
                     HStack(spacing: CheinRadius.s) {
-                        Image(systemName: "location.fill")
+                        Image(systemName: loginHost.isPreview ? "location.fill" : "mappin")
                             .font(.chein(.body, weight: .semibold))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(L01HomeCity.full(L01HomeCity.fallback, lang))
+                            Text(L01HomeCity.full(loginHost.isPreview ? L01HomeCity.fallback : cityKey, lang))
                                 .font(.chein(.subhead, weight: .semibold))
-                            L01Text(CheinCopy(zh: "当前定位", en: "Current location"))
+                            L01Text(loginHost.isPreview ? CheinCopy(zh: "当前定位", en: "Current location") : CheinCopy(zh: "当前城市", en: "Selected city"))
                                 .font(.chein(.footnote))
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
                         Spacer(minLength: 0)
-                        if cityKey == L01HomeCity.fallback {
+                        if !loginHost.isPreview || cityKey == L01HomeCity.fallback {
                             Image(systemName: "checkmark")
                                 .font(.chein(.body, weight: .semibold))
                         }
@@ -415,10 +464,16 @@ struct L01HomeCitySheet: View {
 
     private func pick(_ key: String) {
         picks += 1
-        var list = recentRaw.split(separator: ",").map(String.init).filter { $0 != key }
+        var list = (loginHost.isPreview ? recentRaw : manualRecent).split(separator: ",").map(String.init).filter { $0 != key }
         list.insert(key, at: 0)
-        recentRaw = list.prefix(4).joined(separator: ",")
-        cityKey = key
+        let saved = list.prefix(4).joined(separator: ",")
+        if loginHost.isPreview {
+            recentRaw = saved
+            previewCity = key
+        } else {
+            manualRecent = saved
+            manualCity = L01HomeCity.short(key, .zh)
+        }
         isPresented = false
         session.toast(CheinCopy(zh: "已切换到" + L01HomeCity.short(key, .zh), en: "Switched to " + L01HomeCity.short(key, .en)))
     }

@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 public enum L01Frame {
@@ -26,28 +27,77 @@ public enum L01Frame {
     public static let rootIDs: Set<String> = ["home", "roam", "clubs", "post-feed", "template", "me", "channel"]
 }
 
+public enum L01LoginPresentation {
+    case unavailable
+    case preview
+    case host(@MainActor () -> AnyView)
+
+    var isPreview: Bool {
+        if case .preview = self { return true }
+        return false
+    }
+}
+
+private struct LoginHostKey: EnvironmentKey {
+    static let defaultValue = L01LoginPresentation.unavailable
+}
+
+public extension EnvironmentValues {
+    var cheinLoginHost: L01LoginPresentation {
+        get { self[LoginHostKey.self] }
+        set { self[LoginHostKey.self] = newValue }
+    }
+}
+
 public struct L01FrameShell: View {
-    @StateObject private var session = L01Session()
+    @Environment(\.cheinLoginHost) private var loginHost
+    @StateObject private var session: L01Session
     private let bootPage: String
     private let bootState: String
 
     public init(page: String = "home", state: String = "normal") {
         bootPage = page
         bootState = state
+        _session = StateObject(wrappedValue: L01FrameShell.l01Preboot(page: page, state: state))
+    }
+
+    /// A deep-linked page is on screen from the first frame: the stack is set before the shell
+    /// renders, so home no longer flashes (and pushes in) underneath a booted page. `boot` still
+    /// runs on appear for the page's own side effects (sheets, toggles), which need a live view.
+    private static func l01Preboot(page: String, state: String) -> L01Session {
+        let session = L01Session()
+        session.states[page] = state
+        if L01Frame.rootIDs.contains(page) {
+            session.rootID = page
+        } else {
+            session.rootID = "home"
+            session.stack = [page]
+        }
+        return session
     }
 
     public var body: some View {
         L01ShellBody()
             .environmentObject(session)
-            .onAppear { session.boot(page: bootPage, state: bootState) }
+            .onAppear { session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview) }
     }
 }
 
 struct L01Screen: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLoginHost) private var loginHost
     let id: String
     let state: String
 
     var body: some View {
+        if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.path(for: id) {
+            sessionPage(path).id(path)
+        } else {
+            localPage
+        }
+    }
+
+    @ViewBuilder private var localPage: some View {
         switch id {
         case "home": HomePage(state: state)
         case "roam": RoamPage(state: state)
@@ -55,22 +105,45 @@ struct L01Screen: View {
         case "post-feed": PostFeedPage(state: state)
         case "template": TemplateRoot(state: state)
         case "me": MeRoot(state: state)
-        case "channel": ChannelRoot(state: state)
-        case "login": LoginRoot(state: state)
+        case "channel":
+            if case .host = loginHost { L01LinkedPage(id: "im-list") }
+            else { ChannelRoot(state: state) }
+        case "login": loginPage
         case "onb-hero": OnbHeroPage()
-        case "onb-location": OnbLocationPage(state: state)
+        case "onb-location": OnbLocationPage(state: loginHost.isPreview ? state : "loc-denied")
         case "onb-stamp": OnbStampPage(state: state)
-        case "onb-account": OnbAccountPage(state: state)
+        case "onb-account":
+            if loginHost.isPreview { OnbAccountPage(state: state) }
+            else { loginPage }
         case "impact-month": ImpactMonthPage(state: state)
         case "impact-memory": ImpactMemoryPage(state: state)
+        case "safety-share" where !loginHost.isPreview,
+             "privacy-nearby" where !loginHost.isPreview:
+            ScrollView {
+                L01PushedHeader(title: L01Copy.title(id))
+                L01Empty(
+                    title: CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"),
+                    detail: id == "safety-share"
+                        ? CheinCopy(zh: "此页面无法共享实时路线或发起求助。", en: "This page can’t share your live route or call for help.")
+                        : CheinCopy(zh: "此页面无法读取或更改你的附近可见范围。", en: "This page can’t check or change who can see you nearby.")
+                )
+            }
         case "safety-share": SafetySharePage(state: state)
         case "privacy-nearby": PrivacyNearbyPage(state: state)
         case "widgets-gallery": WidgetsGalleryPage(state: state)
         default: L01LinkedPage(id: id)
         }
     }
+
+    @MainActor @ViewBuilder private var loginPage: some View {
+        switch loginHost {
+        case .host(let host): host()
+        case .preview: L01SignInForm(previewState: state)
+        case .unavailable: L01UnavailableLogin()
+        }
+    }
 }
 
 #Preview("Frame") {
-    L01FrameShell()
+    L01FrameShell().environment(\.cheinLoginHost, .preview)
 }

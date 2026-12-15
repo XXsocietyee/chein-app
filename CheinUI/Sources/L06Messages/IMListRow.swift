@@ -1,5 +1,8 @@
 import SwiftUI
 import CheinDesign
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
 /// One swipe action behind a 消息 row (`.msgx-acts` buttons, 72 pt each).
 struct L06IMListSwipe: Identifiable {
@@ -32,20 +35,28 @@ struct L06IMListRow: View {
     let onHold: () -> Void
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var offset: CGFloat = 0
     @State private var start: CGFloat = 0
-    @State private var axis = 0
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var axis: Axis?
     @State private var pressing = false
+    @GestureState private var legacyDown = false
 
     private var reveal: CGFloat { CGFloat(actions.count) * L06IMListMetric.action }
 
     var body: some View {
-        card
+        interactiveCard
+            .cheinRowSwipe(changed: moveRow, ended: finishRow)
             .offset(x: offset)
             .frame(maxWidth: .infinity)
             .background(alignment: .trailing) {
-                strip
-                    .opacity(offset < 0 ? 1 : 0)
+                if offset < 0 {
+                    strip
+                        .frame(width: -offset, alignment: .trailing)
+                        .clipped()
+                        .allowsHitTesting(isOpen && axis == nil && offset == -reveal)
+                }
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
             .overlay {
@@ -54,10 +65,11 @@ struct L06IMListRow: View {
                     .opacity(highlighted ? 1 : 0)
                     .allowsHitTesting(false)
             }
-            .animation(CheinMotion.glass, value: highlighted)
+            .animation(reduce ? nil : CheinMotion.glass, value: highlighted)
             .onChange(of: isOpen) { _, open in
-                if !open, offset != 0 {
-                    withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
+                if !open {
+                    if axis == .horizontal { axis = .vertical }
+                    if offset != 0 { settle(false) }
                 }
             }
             .accessibilityElement(children: .combine)
@@ -66,7 +78,7 @@ struct L06IMListRow: View {
             .accessibilityAction { onTap() }
             .accessibilityActions {
                 ForEach(actions) { action in
-                    Button(action.title.text(lang)) { action.run() }
+                    Button(action.title.text(lang)) { performSwipe(action) }
                 }
             }
     }
@@ -82,13 +94,16 @@ struct L06IMListRow: View {
 
     // MARK: swipe actions
 
+    private func performSwipe(_ action: L06IMListSwipe) {
+        settle(false)
+        action.run()
+    }
+
     private var strip: some View {
         HStack(spacing: 0) {
             ForEach(actions) { action in
                 Button {
-                    withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
-                    onOpenChange(false)
-                    action.run()
+                    performSwipe(action)
                 } label: {
                     VStack(spacing: CheinRadius.xs / 2) {
                         Image(systemName: action.symbol)
@@ -113,22 +128,54 @@ struct L06IMListRow: View {
 
     // MARK: the row
 
+    @ViewBuilder
+    private var interactiveCard: some View {
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            card.gesture(L06RowHold(pressing: { pressing = $0 }, tap: tap, hold: hold))
+        } else {
+            legacyCard
+        }
+        #else
+        legacyCard
+        #endif
+    }
+
+    private var legacyCard: some View {
+        card.gesture(
+            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs)
+                .updating($legacyDown) { value, state, _ in state = value }
+                .exclusively(before: TapGesture())
+                .onEnded { result in
+                    switch result {
+                    case .first: hold()
+                    case .second: tap()
+                    }
+                }
+        )
+        .onChange(of: legacyDown) { _, down in pressing = down }
+    }
+
     private var card: some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        let stacked = AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        let heading = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75))
+        let detail = typeSize.isAccessibilitySize ? stacked : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.xs))
+        return HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: CheinRadius.s) {
             avatar
+                .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75) {
+                heading {
                     L06Label(item.title, style: .subhead, weight: .semibold)
                         .layoutPriority(1)
                     tags
-                    Spacer(minLength: CheinRadius.xs / 2)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs / 2) }
                     Text(L06IMListClock.label(item.at).text(lang))
                         .font(.chein(.caption))
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textTertiary)
-                        .fixedSize()
+                        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
-                HStack(alignment: .center, spacing: CheinRadius.xs) {
+                detail {
                     previewText
                         .frame(maxWidth: .infinity, alignment: .leading)
                     trailing
@@ -144,11 +191,8 @@ struct L06IMListRow: View {
                 .opacity(pressing ? 0.45 : 0)
                 .allowsHitTesting(false)
         }
-        .animation(CheinMotion.press, value: pressing)
+        .animation(reduce ? nil : CheinMotion.press, value: pressing)
         .contentShape(Rectangle())
-        .onTapGesture { tap() }
-        .onLongPressGesture(minimumDuration: 0.48, maximumDistance: 8, perform: { hold() }, onPressingChanged: { pressing = $0 })
-        .simultaneousGesture(drag)
     }
 
     private var previewText: some View {
@@ -232,7 +276,7 @@ struct L06IMListRow: View {
         .padding(.horizontal, CheinRadius.xs * 0.75)
         .padding(.vertical, 1)
         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
-        .fixedSize()
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
     }
 
     private func pill(_ copy: CheinCopy, tone: L06IMListTone, symbol: String? = nil) -> some View {
@@ -248,7 +292,7 @@ struct L06IMListRow: View {
         .padding(.horizontal, CheinRadius.xs * 0.75)
         .padding(.vertical, 1)
         .background(tone.fill, in: CheinRadius.continuous(CheinRadius.xs * 0.625))
-        .fixedSize()
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
         .contentTransition(.opacity)
     }
 
@@ -297,8 +341,7 @@ struct L06IMListRow: View {
 
     private func tap() {
         if offset != 0 || isOpen {
-            withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
-            onOpenChange(false)
+            settle(false)
             return
         }
         onTap()
@@ -307,40 +350,143 @@ struct L06IMListRow: View {
     private func hold() {
         pressing = false
         if offset != 0 {
-            withAnimation(CheinMotion.swipeBackCancel) { offset = 0 }
-            onOpenChange(false)
+            settle(false)
         }
         onHold()
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .onChanged { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
-                if axis == 0 {
-                    if abs(dx) > abs(dy) * 1.3 {
-                        axis = 1
-                        start = offset
-                        pressing = false
-                        onOpenChange(true)
-                    } else {
-                        axis = 2
-                    }
-                }
-                guard axis == 1 else { return }
-                var x = start + dx
-                if x > 0 { x *= 0.25 }
-                if x < -reveal { x = -reveal + (x + reveal) * 0.3 }
-                offset = x
+    private func settle(_ open: Bool) {
+        withAnimation(reduce ? nil : CheinMotion.swipeBackCancel) {
+            offset = open ? -reveal : 0
+        }
+        onOpenChange(open)
+    }
+
+    private func moveRow(_ translation: CGSize) {
+        let dx = translation.width
+        let dy = translation.height
+        if axis == nil {
+            guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
+                if abs(dy) > 10 { axis = .vertical }
+                return
             }
-            .onEnded { _ in
-                let wasSwiping = axis == 1
-                axis = 0
-                guard wasSwiping else { return }
-                let open = offset < -reveal * 0.4
-                withAnimation(CheinMotion.swipeBackCancel) { offset = open ? -reveal : 0 }
-                onOpenChange(open)
-            }
+            axis = .horizontal
+            start = offset
+            pressing = false
+            onOpenChange(true)
+        }
+        guard axis == .horizontal else { return }
+        var x = start + dx
+        if x > 0 { x *= 0.25 }
+        if x < -reveal { x = -reveal + (x + reveal) * 0.3 }
+        offset = x
+    }
+
+    private func finishRow(cancelled: Bool) {
+        defer { axis = nil }
+        guard axis == .horizontal else { return }
+        if cancelled {
+            settle(start < 0 && isOpen)
+            return
+        }
+        settle(offset < -reveal * 0.4)
     }
 }
+
+#if os(iOS)
+@available(iOS 18.0, *)
+private struct L06RowHold: UIGestureRecognizerRepresentable {
+    let pressing: (Bool) -> Void
+    let tap: () -> Void
+    let hold: () -> Void
+
+    final class Recognizer: UIGestureRecognizer {
+        private static let delay = 0.48
+        private var origin = CGPoint.zero
+        private var began: TimeInterval = 0
+        private var timer: Task<Void, Never>?
+        var pressing: (Bool) -> Void = { _ in }
+        enum Action { case tap, hold }
+        private var action: Action?
+
+        func takeAction() -> Action? {
+            defer { action = nil }
+            return action
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard numberOfTouches == 1, let touch = touches.first else {
+                cancelPress()
+                return
+            }
+            origin = touch.location(in: nil)
+            began = touch.timestamp
+            action = nil
+            pressing(true)
+            timer = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(Recognizer.delay))
+                guard !Task.isCancelled, let self, self.state == .possible else { return }
+                self.action = .hold
+                self.state = .began
+            }
+        }
+
+        private func distance(_ touch: UITouch) -> CGFloat {
+            let point = touch.location(in: nil)
+            return hypot(point.x - origin.x, point.y - origin.y)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard state == .possible, let touch = touches.first else { return }
+            if distance(touch) > CheinRadius.xs { cancelPress() }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            timer?.cancel()
+            if state == .possible {
+                guard let touch = touches.first, distance(touch) <= CheinRadius.xs else {
+                    state = .failed
+                    return
+                }
+                // A busy main thread can deliver touch-up before the hold timer runs.
+                action = touch.timestamp - began < Self.delay ? .tap : .hold
+                state = .ended
+            } else if state == .began || state == .changed {
+                state = .ended
+            }
+        }
+
+        private func cancelPress() {
+            timer?.cancel()
+            state = state == .possible ? .failed : .cancelled
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            cancelPress()
+        }
+
+        override func reset() {
+            timer?.cancel()
+            timer = nil
+            action = nil
+            super.reset()
+            pressing(false)
+        }
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let recognizer = Recognizer(target: nil, action: nil)
+        recognizer.pressing = pressing
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+        guard recognizer.state == .began || recognizer.state == .ended else { return }
+        switch recognizer.takeAction() {
+        case .tap: tap()
+        case .hold: hold()
+        case nil: break
+        }
+    }
+}
+#endif

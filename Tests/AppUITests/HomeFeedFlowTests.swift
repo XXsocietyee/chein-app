@@ -23,6 +23,12 @@ final class HomeFeedFlowTests: XCTestCase {
         XCTAssertTrue(element.exists, app.debugDescription); XCTAssertTrue(element.isHittable, app.debugDescription)
         XCTAssertLessThan(element.frame.midY, app.frame.maxY - 80, app.debugDescription)
     }
+    private func assertStreamExhausted() {
+        // Pagination starts automatically when the progress indicator appears.
+        let footer = app.staticTexts["homeFeed.noMoreFooter"]
+        for _ in 0..<12 { if footer.exists { break }; app.swipeUp() }
+        XCTAssertTrue(footer.waitForExistence(timeout: 5), app.debugDescription)
+    }
     func testTypedDestinationsAndPriceCurrencyDisclosure() {
         launch()
         let route = app.buttons["homeFeed.recommended.topic.7"]
@@ -47,21 +53,18 @@ final class HomeFeedFlowTests: XCTestCase {
         retry.tap()
         let row = app.buttons["homeFeed.stream.topic.7"]; reveal(row)
         XCTAssertEqual(app.buttons.matching(identifier: "homeFeed.stream.topic.7").count, 1)
-        let more = app.buttons["homeFeed.loadMore"]; reveal(more); more.tap()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: more)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed)
+        assertStreamExhausted()
     }
     func testExhaustedStreamSurvivesDetailAndBack() {
         launch()
-        let more = app.buttons["homeFeed.loadMore"]; reveal(more); more.tap()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: more)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed)
+        assertStreamExhausted()
         let row = app.buttons["homeFeed.stream.topic.7"]; reveal(row); row.tap()
         XCTAssertTrue(app.staticTexts["homeFeed.destination.topic"].waitForExistence(timeout: 15))
         app.navigationBars.buttons.firstMatch.tap()
-        reveal(row)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertEqual(app.buttons.matching(identifier: "homeFeed.stream.topic.7").count, 1)
-        XCTAssertFalse(more.exists, "Back must not reset the exhausted stream to page one")
+        // Do not scroll to trigger another page load after navigating back.
+        XCTAssertTrue(app.staticTexts["homeFeed.noMoreFooter"].waitForExistence(timeout: 5), app.debugDescription)
     }
     func testEmptyStateIsNotAnError() {
         launch("empty")

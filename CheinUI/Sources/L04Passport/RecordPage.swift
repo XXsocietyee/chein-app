@@ -23,7 +23,7 @@ struct RecordPage: View {
         _mode = State(initialValue: state)
     }
 
-    private var run: L04Run { L04Data.run(params["ts"] ?? session.runID) }
+    private var run: L04Run { L04Data.run(params["ts"]) }
     private var shownPlaces: [L04Place] {
         let count = max(1, min(L04Data.places.count, run.shops))
         return Array(L04Data.places.prefix(count))
@@ -130,9 +130,10 @@ struct RecordPage: View {
     }
 
     private var replay: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        // `.§replay`: header strip 14/16, a 240pt map edge to edge, then a 4pt track — all clipped to a 22pt card.
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: CheinSpace.side) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(L04Copy.thisRoute.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
@@ -149,30 +150,37 @@ struct RecordPage: View {
                             .font(.chein(.footnote, weight: .semibold))
                             .l04Wrap()
                         if playing == false {
-                            Image(systemName: "play")
+                            Image(systemName: "play.fill")
                                 .font(.chein(.caption, weight: .bold))
                         }
                     }
                     .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                     .frame(minHeight: CheinHit.minimum)
                     .background(CheinColor.secondaryFill, in: Capsule())
                 }
             }
             .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
             L04FogMap(scene: .record(run.route), walked: CGFloat(progress) / 100) { id in
                 pinID = id
             }
+            .frame(maxWidth: .infinity)
             .frame(height: L04Metric.replay)
-            track
-            Text(progressLabel.text(lang))
-                .font(.chein(.caption))
-                .foregroundStyle(CheinColor.textSecondary)
-                .l04Wrap()
-                .padding(.horizontal, CheinSpace.side)
+            .clipped()
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                track
+                Text(progressLabel.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l04Wrap()
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            .padding(.top, CheinRadius.s)
+            .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
         }
-        .padding(.vertical, CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .background(CheinColor.surface)
+        .clipShape(CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
     }
 
@@ -180,11 +188,11 @@ struct RecordPage: View {
         GeometryReader { geo in
             let width = geo.size.width * CGFloat(progress) / 100
             ZStack(alignment: .leading) {
-                Capsule().fill(CheinColor.secondaryFill)
+                Capsule().fill(CheinColor.textPrimary.opacity(0.12))
                 Capsule().fill(CheinColor.warning).frame(width: max(0, width))
             }
         }
-        .frame(height: CheinRadius.xs)
+        .frame(height: CheinRadius.xs / 2)
         .padding(.horizontal, CheinSpace.side)
         .animation(CheinMotion.push, value: progress)
         .accessibilityValue(Text("\(progress)"))

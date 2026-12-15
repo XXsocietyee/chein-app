@@ -1,6 +1,10 @@
 import SwiftUI
 import CheinDesign
 
+private func shelfColor(_ rgb: Int) -> Color {
+    Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+}
+
 /// template-shelf (proto template.js 模板货架): 主题 / 玩法 segmented tabs with a sliding pill, search pill,
 /// a paged featured rail whose theme tints the page glow, filter chips that really filter (with a spring
 /// insert), shelves that open their filter, filtered views, long-press lift menus and pull to refresh.
@@ -8,10 +12,15 @@ struct L17TemplateShelf: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var reading = L17Reading.shared
     @State private var feat: Int? = 0
     @State private var tick = 0
     @State private var refreshTick = 0
+    @State private var showingPublish = false
+    private enum PublishTarget { case game, theme(String, String) }
+    @State private var creatingTheme = false
+    @State private var publishTarget: PublishTarget?
     @Namespace private var tabSpace
 
     var body: some View {
@@ -42,13 +51,30 @@ struct L17TemplateShelf: View {
                             }
                             .padding(.top, CheinSpace.sectionTop * 2)
                         case "empty":
-                            L17EmptyState(
-                                symbol: "sparkles",
-                                title: session.shelfTab == 0 ? L17Copy("还没有主题", "No themes yet") : L17Copy("还没有玩法", "No game modes yet"),
-                                detail: L17Copy("上新后会出现在这里，也可以自己发布一个", "New ones show up here, or you can publish your own"),
-                                actionTitle: L17Copy("去发布", "Post")
-                            ) { session.go("publish") }
-                            .padding(.top, CheinSpace.sectionTop * 2)
+                            VStack(spacing: 14) {
+                                L17Icon(name: "sparkles", style: .title1)
+                                    .frame(width: 56, height: 56)
+                                    .background(CheinColor.surface, in: Circle())
+                                L17Text(session.shelfTab == 0 ? L17Copy("还没有主题", "No themes yet") : L17Copy("还没有玩法", "No game modes yet"), style: .title3, weight: .bold, alignment: .center)
+                                L17Text(L17Copy("上新后会出现在这里，也可以自己发布一个", "New ones show up here, or you can publish your own"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                                Button {
+                                    tick += 1
+                                    showingPublish = true
+                                } label: {
+                                    L17Text(L17Copy("去发布", "Post"), weight: .semibold, color: CheinColor.primaryText, alignment: .center)
+                                        .padding(.horizontal, CheinRadius.card)
+                                        .frame(minHeight: CheinHit.minimum)
+                                        .background(CheinColor.primaryFill, in: Capsule())
+                                }
+                                .buttonStyle(L17PressStyle())
+                                .padding(.top, 10)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, CheinRadius.card)
+                            .padding(.vertical, 32)
+                            .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.vertical, CheinRadius.l)
                         default:
                             Group {
                                 if session.shelfTab == 0 { topicPane(proxy) } else { gamePane(proxy) }
@@ -60,6 +86,7 @@ struct L17TemplateShelf: View {
                     .padding(.bottom, CheinSpace.sectionTop + L17Metric.stack)
                     .animation(reduceMotion ? nil : CheinMotion.push, value: session.shelfTab)
                 }
+                .padding(.top, session.pageState == "normal" ? -6 : 0)
                 .refreshable {
                     try? await Task.sleep(nanoseconds: 700_000_000)
                     await MainActor.run {
@@ -69,11 +96,61 @@ struct L17TemplateShelf: View {
                 }
             }
         }
+        .background(CheinColor.ground.ignoresSafeArea())
+        .sheet(isPresented: $showingPublish, onDismiss: {
+            creatingTheme = false
+            switch publishTarget {
+            case .theme(let name, let color):
+                session.go("publish-topic", params: ["name": name, "color": color])
+            case .game: session.go("publish-template")
+            case nil: break
+            }
+            publishTarget = nil
+        }) {
+            if creatingTheme {
+                L17CreateTheme(onCancel: { showingPublish = false }) { name, color in
+                    publishTarget = .theme(name, color)
+                    showingPublish = false
+                }
+                .modifier(L17Detent(full: true))
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: L17Metric.stack) {
+                        L17SheetHeader(title: L17Copy("发布模板", "Publish"), onClose: { showingPublish = false })
+                        publishOption("flag", L17Copy("发布主题", "Publish theme"),
+                                      L17Copy("用模板组织一条城市路线", "Organize a city route with a template")) {
+                            creatingTheme = true
+                        }
+                        publishOption("sparkles", L17Copy("发布玩法模板", "Publish game"),
+                                      L17Copy("设计谜题、任务和奖励", "Design puzzles, tasks, and rewards")) {
+                            publishTarget = .game
+                            showingPublish = false
+                        }
+                    }
+                    .padding(.vertical, L17Metric.inset)
+                }
+                .modifier(L17Detent(full: false))
+            }
+        }
         .onAppear(perform: applyHandoff)
         .cheinHaptic(.selection, trigger: tick)
         .cheinHaptic(.success, trigger: refreshTick)
         .l17Chrome($session)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
+    }
+
+    private func publishOption(_ symbol: String, _ title: CheinCopy, _ detail: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: L17Metric.stack) {
+                L17Icon(name: symbol, style: .title3)
+                VStack(alignment: .leading, spacing: L17Metric.tight) {
+                    L17Text(title, weight: .semibold)
+                    L17Text(detail, style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .padding(.horizontal, L17Metric.inset).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 
     // MARK: glow + top bar
@@ -83,13 +160,13 @@ struct L17TemplateShelf: View {
     private var glow: some View {
         let showing = session.shelfTab == 0 && session.pageState == "normal" && !featuredTopics.isEmpty
         let tint = showing ? L17TplTint.of(featuredTopics[featIndex]) : Color.clear
-        return ZStack {
-            ForEach(Array(L17TplTint.palette.enumerated()), id: \.offset) { _, color in
-                RadialGradient(colors: [color.opacity(0.32), .clear], center: .top, startRadius: 0, endRadius: L17Metric.poster * 0.7)
-                    .opacity(showing && color == tint ? 1 : 0)
-            }
+        // .topic-template-sh-glow fades at 70% of the 120% × 70% ellipse.
+        return GeometryReader { proxy in
+            let radius = CGFloat(420 * 0.7 * 0.7)
+            RadialGradient(colors: [tint, .clear], center: .top, startRadius: 0, endRadius: radius)
+                .scaleEffect(x: proxy.size.width * 0.84 / radius, y: 1, anchor: .top)
         }
-        .frame(height: L17Metric.poster * 0.75)
+        .frame(height: 420)
         .frame(maxWidth: .infinity)
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
@@ -100,13 +177,10 @@ struct L17TemplateShelf: View {
 
     private var top: some View {
         HStack(spacing: L17Metric.stack) {
-            HStack(spacing: 0) {
-                shelfTab(0, "map", L17Copy("主题", "Themes"))
-                shelfTab(1, "gamecontroller", L17Copy("玩法", "Games"))
+            HStack(spacing: 12) {
+                shelfTab(0, L17Copy("主题", "Themes"))
+                shelfTab(1, L17Copy("玩法", "Games"))
             }
-            .padding(L17Metric.tight / 4)
-            .background(.ultraThinMaterial, in: Capsule())
-            .background(CheinColor.secondaryFill, in: Capsule())
             Button(action: { session.go("search") }) {
                 HStack(spacing: L17Metric.tight) {
                     L17Icon(name: "magnifyingglass", style: .footnote, color: CheinColor.textSecondary)
@@ -124,34 +198,80 @@ struct L17TemplateShelf: View {
         }
     }
 
-    private func shelfTab(_ value: Int, _ symbol: String, _ title: CheinCopy) -> some View {
+    private func shelfTab(_ value: Int, _ title: CheinCopy) -> some View {
         let on = session.shelfTab == value
         return Button(action: {
             guard session.shelfTab != value else { return }
             tick += 1
             withAnimation(reduceMotion ? nil : CheinMotion.pop) { session.shelfTab = value }
         }) {
-            HStack(spacing: L17Metric.tight / 2) {
-                // roots.js `P.tplTabIcons` (colour SVG); the SF symbol stands in when it cannot be decoded.
-                L17PicIcon(symbol: symbol, picture: value == 0 ? "core/tpl-tab-topic.svg" : "core/tpl-tab-game.svg", style: .footnote, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
-                    .frame(width: CheinSpace.titleToContent - 6, height: CheinSpace.titleToContent - 6)
-                L17Text(title, style: .footnote, weight: .semibold, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+            VStack(spacing: 2) {
+                // proto.css .cyt-icon and the original 48-unit tpl-tab SVG coordinates.
+                shelfIcon(topic: value == 0)
+                    .frame(width: 40, height: 40)
+                    .scaleEffect(on ? 1 : 0.9)
+                    .accessibilityHidden(true)
+                L17Text(title, style: .caption, weight: .semibold)
             }
-            .padding(.horizontal, L17Metric.stack + 2)
-            .frame(minHeight: CheinHit.minimum - 6)
-            .background {
+            .padding(.bottom, 9)
+            .frame(minWidth: CheinHit.minimum)
+            .opacity(on ? 1 : 0.5)
+            .overlay(alignment: .bottom) {
                 if on {
-                    Capsule()
-                        .fill(CheinColor.primaryFill)
+                    Capsule().fill(CheinColor.textPrimary)
+                        .frame(width: 24, height: 2.5)
                         .matchedGeometryEffect(id: "shelf-tab", in: tabSpace)
                 }
             }
-            .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
         .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
     }
+
+    // UIImage(contentsOfFile:) cannot decode the two loose SVGs on all supported iOS versions.
+    private func shelfIcon(topic: Bool) -> some View {
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 48, y: size.height / 48)
+            func face(_ vertices: [(Int, Int)], _ top: Int, _ bottom: Int) {
+                var path = Path()
+                path.addLines(vertices.map { CGPoint(x: $0.0, y: $0.1) })
+                let bounds = path.boundingRect
+                let colors = Gradient(colors: [shelfColor(top), shelfColor(bottom)])
+                context.fill(path, with: .linearGradient(colors, startPoint: bounds.origin, endPoint: CGPoint(x: bounds.minX, y: bounds.maxY)))
+            }
+            func dot(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
+                context.fill(Path(ellipseIn: CGRect(x: x-rx, y: y-ry, width: rx*2, height: ry*2)), with: .color(.white))
+            }
+            if topic {
+                face([(6,13),(17,9),(31,13),(42,9),(42,36),(31,40),(17,36),(6,40)], 0x9E86FF, 0x5B3FD6)
+                face([(17,9),(31,13),(31,40),(17,36)], 0xC9BBFF, 0x8A71F0)
+                var route = Path()
+                route.move(to: CGPoint(x: 10, y: 27))
+                route.addCurve(to: CGPoint(x: 20, y: 28), control1: CGPoint(x: 14, y: 26), control2: CGPoint(x: 16, y: 29))
+                route.addCurve(to: CGPoint(x: 31, y: 25), control1: CGPoint(x: 24, y: 27), control2: CGPoint(x: 26, y: 24))
+                route.addCurve(to: CGPoint(x: 39, y: 27), control1: CGPoint(x: 36, y: 26), control2: CGPoint(x: 37, y: 28))
+                context.stroke(route, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [2.5, 2.5]))
+                var pin = Path()
+                pin.addArc(center: CGPoint(x: 33, y: 10), radius: 6, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+                pin.addCurve(to: CGPoint(x: 33, y: 21), control1: CGPoint(x: 39, y: 14.5), control2: CGPoint(x: 33, y: 21))
+                pin.addCurve(to: CGPoint(x: 27, y: 10), control1: CGPoint(x: 33, y: 21), control2: CGPoint(x: 27, y: 14.5))
+                context.fill(pin, with: .radialGradient(Gradient(colors: [shelfColor(0xFF9A8A), shelfColor(0xE5384F)]), center: CGPoint(x: 31, y: 9), startRadius: 0, endRadius: 11))
+                dot(33, 10, 2.2, 2.2)
+            } else {
+                face([(24,5),(41,14),(24,23),(7,14)], 0xFFD27A, 0xFF8A3D)
+                face([(7,14),(24,23),(24,43),(7,34)], 0xF07A2E, 0xC2531A)
+                face([(41,14),(24,23),(24,43),(41,34)], 0xFFB25C, 0xE06A24)
+                dot(24, 14, 3, 1.7)
+                dot(12, 22, 1.9, 1.9)
+                dot(19, 33, 1.9, 1.9)
+                dot(29, 27, 1.9, 1.9)
+                dot(33, 30.5, 1.9, 1.9)
+                dot(37, 25, 1.9, 1.9)
+            }
+        }
+    }
+
 
     // MARK: 主题
 
@@ -175,8 +295,9 @@ struct L17TemplateShelf: View {
             .contentMargins(.horizontal, L17Metric.inset, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $feat)
-            .padding(.top, L17Metric.stack + 1)
+            .padding(.top, 10)
             dots
+                .padding(.bottom, -8)
             tagRow(L17ShelfCatalog.topicRow, selected: session.topicFilter) { pickTopic($0) }
             Group {
                 if session.topicFilter == "all" {
@@ -228,7 +349,7 @@ struct L17TemplateShelf: View {
                 .padding(.horizontal, L17Metric.inset - 1)
                 .padding(.bottom, L17Metric.stack + 1)
             }
-            .frame(width: L17Metric.hero + L17Metric.cover, height: L17Metric.hero - CheinSpace.cta)
+            .frame(width: 333, height: 197)
             .clipShape(CheinRadius.continuous(CheinRadius.card))
         }
         .buttonStyle(L17PressStyle())
@@ -254,7 +375,7 @@ struct L17TemplateShelf: View {
             }
             .contentMargins(.horizontal, L17Metric.inset, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
-            .padding(.top, L17Metric.stack + 1)
+            .padding(.top, 3)
             shelfBlock(L17Copy("两小时内玩完", "Finish within two hours"), key: "t2h", items: L17Data.themes.filter { $0.minutes <= 120 }, proxy: proxy)
             shelfBlock(L17Copy("科幻异常", "Strange science"), key: "scifi", items: themes(for: "scifi"), proxy: proxy)
             shelfBlock(L17Copy("城市记忆", "City memory"), key: "nostalgia", items: themes(for: "nostalgia"), proxy: proxy)
@@ -263,22 +384,29 @@ struct L17TemplateShelf: View {
     }
 
     private func themeRow(_ theme: L17Theme, last: Bool) -> some View {
-        Button(action: { openTheme(theme) }) {
+        let large = max(typeSize, reading.size).isAccessibilitySize
+        let metadata = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 6))
+        return Button(action: { openTheme(theme) }) {
             HStack(spacing: L17Metric.stack + 1) {
                 L17Mark(symbol: theme.symbol, picture: theme.cover)
-                    .frame(width: L17Metric.cover + CheinSpace.titleToContent, height: CheinSpace.rowHeight + L17Metric.tight)
+                    .frame(width: 111, height: 69)
+                    .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: 2) {
                     L17Text(theme.title, style: .subhead, weight: .semibold)
-                        .lineLimit(1)
-                    L17Text(theme.subtitle, style: .footnote, color: CheinColor.textTertiary)
-                        .lineLimit(1)
-                    HStack(spacing: L17Metric.tight - 2) {
+                        .lineLimit(large ? nil : 1)
+                    L17Text(theme.subtitle, style: .footnote, color: CheinColor.textSecondary)
+                        .lineLimit(large ? nil : 1)
+                    metadata {
                         L17Text(theme.kind, style: .caption, color: kindTint(theme))
+                            .lineLimit(large ? nil : 1)
+                            .layoutPriority(1)
                             .padding(.horizontal, L17Metric.tight - 2)
                             .padding(.vertical, 1)
                             .background(kindTint(theme).opacity(0.18), in: CheinRadius.continuous(CheinRadius.xs / 2 + 1))
-                        L17Text(topicMeta(theme), style: .caption, color: CheinColor.textTertiary)
-                            .lineLimit(1)
+                        L17Text(topicMeta(theme), style: .caption, color: CheinColor.textSecondary)
+                            .lineLimit(large ? nil : 1)
                     }
                     .padding(.top, 2)
                 }
@@ -574,7 +702,7 @@ struct L17TemplateShelf: View {
         .buttonStyle(L17PressStyle())
         .accessibilityAddTraits(.isHeader)
         .padding(.horizontal, L17Metric.inset)
-        .padding(.top, L17Metric.block - 4)
+        .padding(.top, 14)
     }
 
     private func filterHeader(_ tag: L17ShelfTag, count: CheinCopy, game: Bool) -> some View {
@@ -601,7 +729,7 @@ struct L17TemplateShelf: View {
                     shelfChip(L17Copy("全部", "All"), symbol: nil, on: selected == "all") { pick("all") }
                         .id("all")
                     ForEach(tags) { tag in
-                        shelfChip(tag.title, symbol: tag.symbol, on: selected == tag.key) { pick(tag.key) }
+                        shelfChip(tag.title, symbol: tag.symbol, picture: L17Pic.tag(tag.key, game: session.shelfTab != 0), on: selected == tag.key) { pick(tag.key) }
                             .id(tag.key)
                     }
                     shelfChip(L17Copy("全部分类", "All categories"), symbol: "square.grid.2x2", on: false, muted: true) {
@@ -615,15 +743,20 @@ struct L17TemplateShelf: View {
                 withAnimation(reduceMotion ? nil : CheinMotion.push) { chips.scrollTo(key, anchor: .center) }
             }
         }
-        .padding(.top, L17Metric.stack + 2)
-        .padding(.bottom, L17Metric.tight / 2)
+        .padding(.top, 8)
         .id("l17tpl-chips")
     }
 
-    private func shelfChip(_ title: CheinCopy, symbol: String?, on: Bool, muted: Bool = false, action: @escaping () -> Void) -> some View {
+    private func shelfChip(_ title: CheinCopy, symbol: String?, picture: String? = nil, on: Bool, muted: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: L17Metric.tight - 2) {
-                if let symbol {
+                if let picture, let symbol {
+                    L17PicIcon(symbol: symbol, picture: picture, style: .caption)
+                        .frame(width: 28, height: 28)
+                        .padding(.leading, -8)
+                        .padding(.trailing, 4)
+                        .accessibilityHidden(true)
+                } else if let symbol {
                     L17Icon(name: symbol, style: .caption, color: on ? CheinColor.primaryText : (muted ? CheinColor.textSecondary : CheinColor.textPrimary))
                 }
                 L17Text(title, style: .footnote, weight: on ? .semibold : .medium, color: on ? CheinColor.primaryText : (muted ? CheinColor.textSecondary : CheinColor.textPrimary))
@@ -674,7 +807,7 @@ struct L17TemplateShelf: View {
     }
 
     private func kindTint(_ theme: L17Theme) -> Color {
-        theme.productType == 1 ? CheinColor.accent : CheinColor.success
+        theme.productType == 1 ? shelfColor(0xCBB8FF) : shelfColor(0x8BE6C4)
     }
 
     private func themes(for key: String) -> [L17Theme] {
@@ -726,6 +859,199 @@ struct L17TemplateShelf: View {
         case "team": return CheinColor.accent
         default: return CheinColor.success
         }
+    }
+}
+
+/// data.js create-theme stores editable sRGB values. The font is preview-only.
+private struct L17ThemeDraft {
+    static let palette = [0x8FE388, 0x7FD4C6, 0x9AA0A6, 0xE9E6F5, 0xB8A4F4,
+                          0x7C9CF5, 0xF4D35E, 0xF6A57C, 0xF28B9B, 0x2E2E33]
+    var input = "" {
+        didSet {
+            guard input.utf16.count > 16 else { return }
+            var length = 0
+            input = String(input.prefix { length += $0.utf16.count; return length <= 16 })
+        }
+    }
+    var name: String { input.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var position: CGFloat = 0 {
+        didSet { position = min(max(0, position), CGFloat(Self.palette.count - 1)) }
+    }
+
+    // proto.js bindCreateTheme interpolates the channels under the centre of the strip.
+    var rgb: Int {
+        let lower = Int(position)
+        let a = Self.palette[lower], b = Self.palette[Int(position.rounded(.up))]
+        let fraction = position - CGFloat(lower)
+        func byte(_ shift: Int) -> Int {
+            let x = (a >> shift) & 255, y = (b >> shift) & 255
+            return Int((CGFloat(x) + CGFloat(y - x) * fraction).rounded())
+        }
+        return (byte(16) << 16) | (byte(8) << 8) | byte(0)
+    }
+
+    var hex: String { String(format: "#%06X", rgb) }
+}
+
+private struct L17CreateTheme: View {
+    let onCancel: () -> Void
+    let onCreate: (String, String) -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focused: Bool
+    @State private var draft = L17ThemeDraft()
+    @State private var fontIndex = 0
+    @State private var missingName = false
+
+    private let fonts: [(CheinCopy, Font.Design)] = [
+        (L17Copy("经典", "Classic"), .default), (L17Copy("优雅", "Elegant"), .serif),
+        (L17Copy("趣味", "Fun"), .rounded), (L17Copy("打字机", "Typewriter"), .monospaced),
+        (L17Copy("窄体", "Condensed"), .default)
+    ]
+
+    private var ink: Color {
+        let rgb = draft.rgb
+        let luma = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255)
+        return luma > 153_000 ? CheinColor.primaryText : CheinColor.textPrimary
+    }
+
+    var body: some View {
+        VStack(spacing: L17Metric.stack) {
+            HStack {
+                CheinGlassClose(action: onCancel)
+                Spacer()
+                Button(L17Copy("创建", "Create").text(lang), action: create)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .padding(.horizontal, L17Metric.inset)
+                    .frame(minHeight: L17Metric.control)
+                    .background(CheinColor.textPrimary.opacity(0.4), in: Capsule())
+                    .opacity(draft.name.isEmpty ? 0.55 : 1)
+                    .buttonStyle(L17PressStyle())
+            }
+            .padding(.horizontal, L17Metric.inset)
+            GeometryReader { area in
+                ScrollView {
+                    VStack(spacing: L17Metric.inset) {
+                        Spacer(minLength: L17Metric.tight)
+                        nameField
+                        fontChips
+                        swatches
+                    }
+                    .padding(.bottom, L17Metric.stack)
+                    .frame(minHeight: area.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .padding(.top, L17Metric.inset)
+        .foregroundStyle(ink)
+        .background(shelfColor(draft.rgb).ignoresSafeArea())
+    }
+
+    private var nameField: some View {
+        let label = L17Copy("主题名称", "Theme name").text(lang)
+        return VStack(spacing: L17Metric.tight) {
+            if missingName {
+                L17Toast(copy: L17Copy("先给主题起个名字", "Name your theme first"))
+                    .task {
+                        try? await Task.sleep(for: .seconds(2))
+                        if !Task.isCancelled { missingName = false }
+                    }
+            }
+            Text(L17Copy("新建主题", "New theme").text(lang))
+                .font(.chein(.footnote, weight: .semibold)).opacity(0.65)
+            TextField(label, text: $draft.input, prompt: Text(label).foregroundColor(ink.opacity(0.45)))
+                .font(.chein(.title1, weight: .bold))
+                .fontDesign(fonts[fontIndex].1)
+                .fontWidth(fontIndex == 4 ? .condensed : .standard)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: L17Metric.control)
+                .tint(ink)
+                .focused($focused)
+                .accessibilityLabel(Text(label))
+                .onChange(of: draft.input) { _, _ in missingName = false }
+        }
+        .padding(.horizontal, L17Metric.block)
+    }
+
+    private func create() {
+        guard !draft.name.isEmpty else {
+            focused = true
+            missingName = true
+            return
+        }
+        onCreate(draft.name, draft.hex)
+    }
+
+    private var fontChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: L17Metric.tight) {
+                ForEach(fonts.indices, id: \.self) { index in
+                    Button { fontIndex = index } label: {
+                        Text(fonts[index].0.text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(index == fontIndex ? CheinColor.primaryText : ink)
+                            .padding(.horizontal, L17Metric.stack)
+                            .frame(minHeight: L17Metric.row - L17Metric.bar)
+                            .background(CheinColor.textPrimary.opacity(index == fontIndex ? 0.75 : 0.28), in: Capsule())
+                            .frame(minWidth: L17Metric.control, minHeight: L17Metric.control)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(index == fontIndex ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, L17Metric.inset)
+        }
+        .defaultScrollAnchor(.center)
+        .buttonStyle(.plain)
+        .cheinHaptic(.selection, trigger: fontIndex)
+    }
+
+    private var swatches: some View {
+        let step = L17Metric.block * 2
+        let side = L17Metric.row - L17Metric.bar
+        let selected = Int(draft.position.rounded())
+        return GeometryReader { area in
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 0) {
+                        ForEach(L17ThemeDraft.palette.indices, id: \.self) { index in
+                            let rgb = L17ThemeDraft.palette[index]
+                            Button {
+                                withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                                    proxy.scrollTo(index, anchor: .center)
+                                }
+                            } label: {
+                                Circle().fill(shelfColor(rgb))
+                                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(index == selected ? 1 : 0.55), lineWidth: 3))
+                                    .frame(width: side, height: side)
+                                    .scaleEffect(index == selected ? 1.28 : 1)
+                                    .frame(width: step, height: step)
+                                    .contentShape(Rectangle())
+                            }
+                            .id(index)
+                            .accessibilityLabel(Text(L17Copy("颜色", "Color").text(lang) + String(format: " #%06X", rgb)))
+                            .accessibilityAddTraits(index == selected ? .isSelected : [])
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .background {
+                        GeometryReader { rail in
+                            Color.clear.preference(key: L17ScrollKey.self, value: rail.frame(in: .named("l17ThemeRail")).minX)
+                        }
+                    }
+                }
+                .safeAreaPadding(.horizontal, max(0, (area.size.width - step) / 2))
+                .scrollTargetBehavior(.viewAligned)
+                .coordinateSpace(name: "l17ThemeRail")
+                .onPreferenceChange(L17ScrollKey.self) { x in
+                    draft.position = ((area.size.width - step) / 2 - x) / step
+                }
+            }
+        }
+        .frame(height: step)
+        .buttonStyle(.plain)
+        .cheinHaptic(.selection, trigger: selected)
     }
 }
 

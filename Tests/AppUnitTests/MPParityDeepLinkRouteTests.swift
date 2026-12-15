@@ -132,6 +132,16 @@ import XCTest
         XCTAssertEqual(PlayerLaunch.gate(.miniProgramPage(profile), enabled: false), .miniProgramPage(profile))
     }
 
+    func testNativePassEntriesNeverSupplyFixtureReceipts() {
+        XCTAssertEqual(MPParityRoute.nativeEntry("subpackageMember/market/passes/index"), .passes(tab: .shop))
+        XCTAssertEqual(MPParityRoute.nativeEntry("subpackageMember/market/pass-order/index"), .passes(tab: .orders))
+        XCTAssertEqual(MPParityRoute.nativeEntry("subpackageMember/market/gift/index"), .gift(token: ""))
+        XCTAssertEqual(MPParityRoute.nativeEntry("subpackageA/pages/video-bounty/index"), .videoBounty(campaignKey: nil, topicID: nil))
+        XCTAssertEqual(MPParityRoute.nativeEntry("subpackagePass/reveal/index"), .reveal(paid: nil))
+        XCTAssertEqual(MPParityRoute.nativeEntry("pages/club/settlement/index"), .clubSettlement(clubID: nil, mine: true, personal: false))
+        XCTAssertEqual(MPParityRoute.nativeEntry("pages/search2/index"), .screen(page: "pages/search2/index", query: [:]))
+    }
+
     func testMoneySwitchesStayOff() {
         XCTAssertFalse(MPCommerceGate.purchasesEnabled)
         XCTAssertFalse(MPCommerceGate.claimsEnabled)
