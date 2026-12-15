@@ -1,6 +1,9 @@
 import CheinRoute
 import CheinDesign
 import SwiftUI
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
 /// Prototype timings that CheinMotion does not tokenise.
 enum L01Time {
@@ -897,6 +900,44 @@ extension EnvironmentValues {
     @Entry var l01Lift: Binding<L01ChanLift?>? = nil
 }
 
+#if os(iOS)
+@available(iOS 18.0, *)
+private struct L01CardPress: UIGestureRecognizerRepresentable {
+    var hold: TimeInterval
+    var pressing: (Bool) -> Void
+    var activate: () -> Void
+
+    final class Recognizer: UILongPressGestureRecognizer {
+        var pressing: (Bool) -> Void = { _ in }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            super.touchesBegan(touches, with: event)
+            if state == .possible { pressing(true) }
+        }
+
+        override func reset() {
+            super.reset()
+            pressing(false)
+        }
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> Recognizer {
+        let gesture = Recognizer()
+        gesture.minimumPressDuration = hold
+        gesture.allowableMovement = CheinRadius.xs
+        gesture.pressing = pressing
+        return gesture
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+        if recognizer.state == .began {
+            pressing(false)
+            activate()
+        }
+    }
+}
+#endif
+
 struct L01Hold<Content: View>: View {
     var hold: TimeInterval
     private var make: (() -> L01Menu)?
@@ -906,7 +947,9 @@ struct L01Hold<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.cheinLang) private var lang
     @Environment(\.l01Lift) private var lift
-    @GestureState private var down = false
+    @GestureState private var legacyDown = false
+    @State private var nativeDown = false
+    private var down: Bool { legacyDown || nativeDown }
     @State private var lifts = 0
 
     init(hold: TimeInterval = L01Time.pressHold, make: @escaping () -> L01Menu, @ViewBuilder content: @escaping () -> Content) {
@@ -925,22 +968,37 @@ struct L01Hold<Content: View>: View {
 
     var body: some View {
         L01ChanAnchor { frame in
-            content()
+            let card = content()
                 .scaleEffect(down && !reduce ? 0.97 : 1)
                 .animation(reduce ? nil : (down && make != nil ? .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.45) : CheinMotion.press), value: down)
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: hold, maximumDistance: CheinRadius.xs)
-                        .updating($down) { value, state, _ in state = value }
-                        .onEnded { _ in
-                            session.suppressTap = true
-                            present(at: frame())
-                        }
-                )
+            let activate = {
+                session.suppressTap = true
+                present(at: frame())
+            }
+            Group {
+                #if os(iOS)
+                if #available(iOS 18.0, *), make != nil {
+                    card.gesture(L01CardPress(hold: hold, pressing: { nativeDown = $0 }, activate: activate))
+                } else {
+                    fallback(card, activate)
+                }
+                #else
+                fallback(card, activate)
+                #endif
+            }
                 .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) {
                     present(at: frame())
                 }
         }
         .cheinHaptic(.medium, trigger: lifts)
+    }
+
+    private func fallback(_ card: some View, _ activate: @escaping () -> Void) -> some View {
+        card.simultaneousGesture(
+            LongPressGesture(minimumDuration: hold, maximumDistance: CheinRadius.xs)
+                .updating($legacyDown) { value, state, _ in state = value }
+                .onEnded { _ in activate() }
+        )
     }
 
     private func present(at frame: CGRect) {
