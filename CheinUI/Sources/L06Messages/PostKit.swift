@@ -434,6 +434,7 @@ struct L06PostViewer: View {
         .onAppear {
             withAnimation(CheinMotion.push) { shown = true }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
     }

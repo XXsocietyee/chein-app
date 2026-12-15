@@ -379,6 +379,7 @@ struct L06ChatViewer: View {
         }
         .opacity(shown ? 1 : 0)
         .onAppear { withAnimation(CheinMotion.glass) { shown = true } }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
     }
