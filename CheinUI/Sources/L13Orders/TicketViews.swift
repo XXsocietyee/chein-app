@@ -307,8 +307,7 @@ struct L13TicketWalletView: View {
     @State private var qr = "idle"
     @State private var seed = 1
     @State private var bumpSeed = false
-    @State private var drag: CGFloat = 0
-    @State private var swiping = false
+    @GestureState(resetTransaction: Transaction(animation: CheinMotion.swipeBackCancel)) private var drag: CGFloat = 0
     @State private var launching = false
     @State private var lit = false
     @State private var launchHaptic = 0
@@ -562,7 +561,6 @@ struct L13TicketWalletView: View {
                 .opacity(launching ? 0 : 1)
                 // `.ticketing-b-wl.go .ticketing-b-deck`: lifts away .3 s into the launch.
                 .animation(launching ? CheinMotion.push.delay(0.3) : CheinMotion.push, value: launching)
-                .simultaneousGesture(swipe)
                 .focusable()
                 .onKeyPress(.rightArrow) {
                     go(to: index + 1)
@@ -617,18 +615,26 @@ struct L13TicketWalletView: View {
     private func deckCard(_ ticket: L13Ticket, offset: Int, size: CGSize) -> some View {
         let hidden = abs(offset) > 1 || (flipped && offset != 0)
         let isCurrent = offset == 0
+        let activate = {
+            if isCurrent { flip() } else { go(to: index + offset) }
+        }
         let face = L13TicketFace(
             ticket: ticket,
             flipped: isCurrent && flipped && !ticket.locked,
             qr: qr,
             seed: seed,
-            dragging: swiping && isCurrent,
+            dragging: drag != 0 && isCurrent,
             drag: drag,
             onFlip: flip,
             onRetry: regenerate,
             onFull: { openCode(ticket) }
         )
         .frame(width: size.width, height: size.height)
+        // A short drag cancels the tap, even when the moving ticket stays under the finger.
+        .simultaneousGesture(
+            swipe.exclusively(before: TapGesture().onEnded { activate() }),
+            including: flipped ? .subviews : .all
+        )
         .rotation3DEffect(
             .degrees(offset == 0 ? 0 : (offset < 0 ? -18 : 18)),
             axis: (x: 0, y: 1, z: 0),
@@ -643,6 +649,7 @@ struct L13TicketWalletView: View {
         .allowsHitTesting(!hidden && !launching)
         .accessibilityElement(children: isCurrent && flipped ? .contain : .ignore)
         .accessibilityLabel(Text(cardAccess(ticket, offset: offset)))
+        .accessibilityAction { activate() }
         .accessibilityAddTraits(.isButton)
         .accessibilityHidden(hidden)
         .animation(CheinMotion.push, value: index)
@@ -666,48 +673,23 @@ struct L13TicketWalletView: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-            } else if isCurrent {
-                face
             } else {
                 face
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        guard !swiping, !launching else { return }
-                        go(to: index + offset)
-                    }
             }
         }
     }
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: CheinSpace.side)
-            .onChanged { value in
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .updating($drag) { value, translation, _ in
                 guard !flipped, !launching else { return }
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                swiping = true
-                drag = value.translation.width
+                let dx = value.translation.width
+                translation = abs(dx) > abs(value.translation.height) ? dx : 0
             }
             .onEnded { value in
                 let dx = value.translation.width
-                let horizontal = abs(dx) > abs(value.translation.height)
-                let next = index + (dx < 0 ? 1 : -1)
-                let commit = swiping && !flipped && horizontal && abs(dx) > L13PresentMetrics.swipe && next >= 0 && next < tickets.count
-                if commit {
-                    withAnimation(CheinMotion.push) {
-                        drag = 0
-                        index = next
-                        flipped = false
-                        qr = "idle"
-                        bumpSeed = false
-                    }
-                    session.pulse(.selection)
-                } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
-                }
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 80_000_000)
-                    swiping = false
-                }
+                guard !flipped, abs(dx) > abs(value.translation.height), abs(dx) > L13PresentMetrics.swipe else { return }
+                go(to: index + (dx < 0 ? 1 : -1))
             }
     }
 
@@ -852,7 +834,6 @@ struct L13TicketWalletView: View {
             flipped = false
             qr = "idle"
             bumpSeed = false
-            drag = 0
         }
         session.pulse(.selection)
     }
@@ -1004,7 +985,6 @@ private struct L13TicketFace: View {
         .grayscale(ticket.locked ? 1 : 0)
         .opacity(ticket.locked ? 0.55 : 1)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onFlip)
     }
 
     @ViewBuilder
