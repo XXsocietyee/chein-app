@@ -123,3 +123,14 @@ import CheinRoute
         #expect(CheinSessionPage.path(for: id) == nil)
     }
 }
+
+@Test func sessionDestinationsRequireTrustedContextForRecordDetails() {
+    #expect(CheinSessionPage.path(for: "participation-detail") == "subpackageMember/mycanyu/mycanyu")
+    #expect(CheinSessionPage.path(for: "report-detail") == "subpackageMember/report-mine/index")
+    #expect(CheinSessionPage.path(for: "my-teams") == "subpackageRoam/my-teams/index")
+    #expect(CheinSessionPage.path(for: "roam-nearby") == "subpackageRoam/nearby/index")
+    #expect(CheinSessionPage.path(for: "badges") == CheinSessionPage.path(for: "p3-badge-wall"))
+    for id in ["report-detail?reportId=1", "my-teams?ownerId=1", "club-enroll?clubId=1", "search-results?keyword=x", "free-explore"] {
+        #expect(CheinSessionPage.path(for: id) == nil)
+    }
+}
