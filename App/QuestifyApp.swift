@@ -1291,18 +1291,94 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
 }
 #endif
 
+/// Only a currently approved, saved portrait may reach the native shell. The shell never sees its URL.
+@MainActor struct NativeSessionAvatar {
+    struct Scope: Equatable {
+        let accountID: Int
+        let epoch, viewerRevision: UInt64
+        let approval, lifetime: UUID
+        let avatarDigest: String
+    }
+
+    private let owner: Scope
+    private let key: ProfileCurrentAvatarReadKey
+    private let reader: ProfileCurrentAvatarReader
+    private let jpeg: Data
+
+    static func scope(_ session: AppSession, _ visibility: ProfileSavedMediaVisibility) -> Scope? {
+        guard visibility.active, let account = session.account, account.id > 0 else { return nil }
+        let media = session.profileSavedMediaIdentity(.avatar)
+        guard let approval = media.approvalRevision else { return nil }
+        return Scope(accountID: account.id, epoch: session.sessionRevision, viewerRevision: media.viewerRevision,
+                     approval: approval, lifetime: visibility.lifetime,
+                     avatarDigest: ProfileAvatarExact.hash(Data(account.avatar.utf8)))
+    }
+
+    func data(for current: Scope?, session: AppSession) -> Data? {
+        guard owner == current, session.account?.id == owner.accountID, session.sessionRevision == owner.epoch else { return nil }
+        let edit = session.profileEditCoordinator
+        guard let snapshot = edit.currentAvatarReadSnapshot,
+              reader.key(snapshot: snapshot, identity: edit.identity, viewerRevision: edit.viewerRevision) == key else { return nil }
+        return jpeg
+    }
+
+    static func load(_ owner: Scope, session: AppSession, visibility: ProfileSavedMediaVisibility,
+                     reader: ProfileCurrentAvatarReader) async -> Self? {
+        let edit = session.profileEditCoordinator
+        func current() -> Bool {
+            !Task.isCancelled && visibility.matches(owner.lifetime) && scope(session, visibility) == owner && reader.isConfigured
+        }
+        guard current() else { return nil }
+        // Reuse the saved snapshot even during edits. Never refresh a draft or supersede a confirmation.
+        if let saved = edit.currentAvatarReadSnapshot {
+            if let avatar = session.account?.avatar, !avatar.isEmpty,
+               !avatar.utf8.elementsEqual(saved.avatar.utf8) { return nil }
+        } else {
+            guard !edit.isBusy, !edit.isLocked, edit.confirmation == nil, await edit.load() else { return nil }
+        }
+        guard current(), let snapshot = edit.currentAvatarReadSnapshot,
+              let key = reader.key(snapshot: snapshot, identity: edit.identity, viewerRevision: edit.viewerRevision),
+              key.identity.accountID == owner.accountID, key.approvalRevision == owner.approval,
+              key.viewerRevision == owner.viewerRevision else { return nil }
+        let latest = { current() ? edit.currentAvatarReadSnapshot : nil }
+        guard let bytes = try? await reader.image(snapshot: snapshot, key: key, currentSnapshot: latest),
+              current(), let clean = try? RetainedImageSanitizer.sanitize(bytes), current() else { return nil }
+        return Self(owner: owner, key: key, reader: reader, jpeg: clean.jpeg)
+    }
+}
+
 @MainActor private struct NativeSessionRoot: View {
     @ObservedObject var session: AppSession
     let language: String
+    @Environment(\.scenePhase) private var phase
+    @State private var visibility = ProfileSavedMediaVisibility()
+    @State private var avatar: NativeSessionAvatar?
 
     var body: some View {
+        let scope = phase == .active ? NativeSessionAvatar.scope(session, visibility) : nil
         CheinAppRoot(lang: CheinNativeUI.lang(language),
-                     account: session.account.map { CheinCurrentAccount(id: $0.id, nickname: $0.nickname) },
+                     account: session.account.map {
+                         CheinCurrentAccount(id: $0.id, nickname: $0.nickname, avatarData: avatar?.data(for: scope, session: session))
+                     },
                      destination: { path in
                          AnyView(NativeSessionDestination(session: session, path: path).id(session.sessionRevision))
                      },
                      login: { AnyView(NativeLoginHost(session: session)) })
             .task { await session.bootstrap() }
+            .onAppear { visibility.appear(active: phase == .active) }
+            .onChange(of: phase) { _, next in
+                visibility.scene(active: next == .active)
+                avatar = nil
+            }
+            .onDisappear { visibility.disappear(); avatar = nil }
+            .task(id: scope) {
+                guard !Task.isCancelled else { return }
+                avatar = nil
+                guard let scope, let reader = session.profileSavedMediaReaders?.avatar,
+                      let result = await NativeSessionAvatar.load(scope, session: session, visibility: visibility, reader: reader),
+                      !Task.isCancelled, scope == NativeSessionAvatar.scope(session, visibility) else { return }
+                avatar = result
+            }
     }
 }
 
