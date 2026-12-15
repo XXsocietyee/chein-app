@@ -730,7 +730,8 @@ struct L13TicketWalletView: View {
     }
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+        // Leave the vertical scroll view time to claim a drag over a tall ticket.
+        DragGesture(minimumDistance: typeSize.isAccessibilitySize ? 20 : 6, coordinateSpace: .global)
             .updating($drag) { value, translation, _ in
                 guard !flipped, !launching else { return }
                 let dx = value.translation.width
