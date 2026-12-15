@@ -66,6 +66,15 @@ struct L16Dest: Identifiable {
     var pageID: String
     var state: String
     var param: String?
+
+    /// Only the host can supply the campaign, participation or appeal record.
+    var growthSessionID: String? {
+        switch pageID {
+        case "video-bounty", "appeal": pageID
+        case "orient-score": "participation-list"
+        default: nil
+        }
+    }
 }
 
 enum L16ReportRoute: Equatable {
@@ -1476,6 +1485,25 @@ public struct L16Screen: View {
 
     @ViewBuilder
     private func page(_ dest: L16Dest) -> some View {
+        if let sessionPage, let entry = dest.growthSessionID {
+            if let path = CheinSessionPage.path(for: entry) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, { bus.pop() })
+            } else {
+                L16Page(title: CheinCopy(zh: "暂不可用", en: "Unavailable"), large: false) {
+                    L16Status(
+                        title: CheinCopy(zh: "暂时无法查看记录", en: "Records are unavailable"),
+                        detail: CheinCopy(zh: "未提交任何内容。", en: "Nothing was submitted.")
+                    )
+                }
+            }
+        } else {
+            localPage(dest)
+        }
+    }
+
+    @ViewBuilder
+    private func localPage(_ dest: L16Dest) -> some View {
         switch dest.pageID {
         case "character":
             CharacterPage(state: dest.state)

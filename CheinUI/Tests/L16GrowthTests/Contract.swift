@@ -49,3 +49,19 @@ enum L16GrowthContract {
         #expect(L16ReportRoute(dest, hosted: false) == .preview)
     }
 }
+
+@Test func growthWritesRequireTrustedHostRecords() {
+    let cases = [
+        ("video-bounty", "submitting", "video-bounty"),
+        ("orient-score", "pending", "participation-list"),
+        ("orient-score", "settled", "participation-list"),
+        ("appeal", "normal", "appeal")
+    ]
+    for (id, state, entry) in cases {
+        for param in [nil, "123", "s1", "campaignKey=sample&topicId=1"] as [String?] {
+            let dest = L16Dest(pageID: id, state: state, param: param)
+            #expect(dest.growthSessionID == entry)
+        }
+    }
+    #expect(L16Dest(pageID: "character", state: "normal").growthSessionID == nil)
+}
