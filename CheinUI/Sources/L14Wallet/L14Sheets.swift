@@ -623,13 +623,15 @@ extension L14Route {
         pageID == "invoice-list" || pageID == "invoice-detail" || pageID == "invoice-title-edit"
     }
 
+    private var hasCompactNavigation: Bool { hasCompactInvoiceLayout || pageID == "points-history" }
+
     fileprivate var navigationHeight: CGFloat {
-        hasCompactInvoiceLayout ? CheinHit.minimum : CheinSpace.rowHeight
+        hasCompactNavigation ? CheinHit.minimum : CheinSpace.rowHeight
     }
 
     @MainActor @ViewBuilder
     fileprivate var pageGround: some View {
-        if hasCompactInvoiceLayout { CheinAmbientGround() } else { CheinColor.ground }
+        if hasCompactNavigation { CheinAmbientGround() } else { CheinColor.ground }
     }
 
     fileprivate var hasGrowthNavigation: Bool { pageID == "complaint" || pageID == "growth" }

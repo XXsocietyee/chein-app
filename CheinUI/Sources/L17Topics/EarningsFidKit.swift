@@ -22,6 +22,7 @@ enum L17EarnPace {
 /// The hero balance: counts up from 0 on the normal state, as the prototype's `countUp` does.
 struct L17EarnCountUp: View {
     let target: Double
+    @ScaledMetric(relativeTo: .largeTitle) private var amountSize: CGFloat = 51
     var animated: Bool = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,7 +57,8 @@ struct L17EarnCountUp: View {
 
     private func figure(_ value: Double) -> some View {
         Text(L17Data.money(value))
-            .font(.chein(.largeTitle, weight: .bold))
+            .font(.system(size: amountSize, weight: .bold))
+            .tracking(-1)
             .monospacedDigit()
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(1)

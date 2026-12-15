@@ -8,7 +8,8 @@ struct L14PointsHistory: View {
 
     var body: some View {
         let state = session.route.state
-        L14Page(session: session) {
+        L14Page(session: session, showsLargeTitle: false) {
+            L14LargeTitle(text: session.largeTitle(), compact: true)
             switch state {
             case "signed-out":
                 L14StateBox(
@@ -55,7 +56,8 @@ struct L14PointsHistory: View {
         return VStack(alignment: .leading, spacing: 0) {
             L14Choice(
                 titles: [L14Copy.all, L14Copy.earned, L14Copy.used].map { session.t($0) },
-                selected: session.pointFilter
+                selected: session.pointFilter,
+                compact: true, shortLabels: true
             ) { session.pointFilter = $0 }
             .padding(.horizontal, CheinSpace.side)
             if groups.isEmpty {

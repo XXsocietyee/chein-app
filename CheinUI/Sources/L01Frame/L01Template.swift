@@ -37,7 +37,7 @@ struct TemplateRoot: View {
                     counts: [L01Fixtures.topics.count, L01Fixtures.gameBadgeCount],
                     index: $session.templateTab
                 )
-                .padding(.top, CheinRadius.xs)
+                .padding(.top, CheinSpace.side)
                 .padding(.bottom, CheinSpace.titleToContent)
                 content
             }
@@ -45,6 +45,7 @@ struct TemplateRoot: View {
                 L01TplPullRefresh { session.toast(L01TplPullRefresh.refreshed) }
             }
         }
+        .padding(.top, -CheinSpace.side)
         .background {
             ZStack {
                 L01TplAmbient(tint: L01TplTint.of(ambientIndex), picture: cards.indices.contains(ambientIndex) ? cards[ambientIndex].picture : nil)
@@ -70,8 +71,7 @@ struct TemplateRoot: View {
         } else {
             carousel
             chips
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinRadius.s)
+                .padding(.top, CheinSpace.side)
             Group {
                 if session.templateTab == 0 { themeLists } else { gameList }
             }
@@ -98,6 +98,7 @@ struct TemplateRoot: View {
             .scrollPosition(id: $carouselPos)
             .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in session.holdCarousel() })
             dots
+                .padding(.top, CheinRadius.xs)
         }
         .onAppear { carouselPos = session.carousel }
         .onChange(of: session.carousel) { _, next in
@@ -128,6 +129,7 @@ struct TemplateRoot: View {
                     .allowsHitTesting(false)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L01TplTag(topic.tag)
+                            .padding(.bottom, CheinRadius.xs / 2)
                         L01Text(topic.title)
                             .font(.chein(.body, weight: .bold))
                             .foregroundStyle(CheinColor.textPrimary)
@@ -138,7 +140,7 @@ struct TemplateRoot: View {
                     }
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinRadius.s)
+                    .padding(.bottom, CheinSpace.side)
                 }
                 // `.pcard` on 模板: 300 × 190.
                 .frame(width: L01TplMetric.cardWidth, height: L01TplMetric.cardHeight)

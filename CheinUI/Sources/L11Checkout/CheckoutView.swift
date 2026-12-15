@@ -1196,7 +1196,8 @@ struct CheckoutView: View {
     }
 
     private func noticeCard(_ notice: CheckoutNotice) -> some View {
-        ZStack {
+        let pending = notice == .pending
+        return ZStack {
             CheinColor.ground
                 .opacity(0.72)
                 .ignoresSafeArea()
@@ -1204,7 +1205,7 @@ struct CheckoutView: View {
                     self.notice = nil
                     store.pulse(.selection)
                 }
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            let panel = VStack(alignment: pending ? .center : .leading, spacing: pending ? 10 : CheinSpace.side) {
                 Text(notice == .price
                      ? t("价格已更新", "Price updated")
                      : t("你有一笔待支付订单", "You have an unpaid order"))
@@ -1214,8 +1215,9 @@ struct CheckoutView: View {
                 Text(notice == .price
                      ? t("活动方刚调整了价格：¥39 → ¥45。是否按新价格继续？之前填写的信息都保留。", "The organizer just changed the price: ¥39 → ¥45. Continue at the new price? Everything you entered is kept.")
                      : t("「外滩夜行 · 标准票」还有 12 分钟自动取消。同一场次只能保留一笔待支付订单。", "\"Bund Night Walk · Standard ticket\" auto-cancels in 12 minutes. Only one unpaid order is allowed per session."))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textSecondary)
+                    .font(.chein(pending && !typeSize.isAccessibilitySize ? .subhead : .body))
+                    .lineSpacing(pending ? 4 : 0)
+                    .foregroundStyle(pending ? CheinColor.textPrimary.opacity(0.8) : CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if notice == .price {
                     CheinButton(t("按 ¥45 继续", "Continue at ¥45")) {
@@ -1237,12 +1239,20 @@ struct CheckoutView: View {
                     }
                 }
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .multilineTextAlignment(pending ? .center : .leading)
+            .padding(.horizontal, pending ? 22 : CheinSpace.side)
+            .padding(.vertical, pending ? 28 : CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: pending ? .center : .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
             .contentShape(CheinRadius.continuous(CheinRadius.sheet))
-            .padding(CheinSpace.side)
+            .padding(.horizontal, pending ? 18 : CheinSpace.side)
+            .padding(.vertical, CheinSpace.side)
+            ViewThatFits(in: .vertical) {
+                panel.fixedSize(horizontal: false, vertical: true)
+                ScrollView { panel }
+            }
         }
+        .ignoresSafeArea(.container, edges: pending && !typeSize.isAccessibilitySize ? .vertical : [])
     }
 
     private func note(systemImage: String, icon: Color, title: String, detail: String, detailColor: Color, fill: Color) -> some View {

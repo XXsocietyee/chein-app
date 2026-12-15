@@ -7,6 +7,7 @@ struct L17Earnings: View {
     @Binding var session: L17Session
     @State private var showContact = false
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var empty: Bool { session.pageState == "empty" }
 
@@ -95,6 +96,7 @@ struct L17Earnings: View {
     private var hero: some View {
         VStack(spacing: 0) {
             L17Text(L17Copy("账户收益（元）", "Account earnings (CNY)"), style: .footnote, weight: .medium, color: CheinColor.textTertiary, alignment: .center)
+                .padding(.top, 22)
             L17EarnCountUp(target: empty ? 0 : balance, animated: session.pageState == "normal")
                 .padding(.top, L17Metric.tight)
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
@@ -200,7 +202,11 @@ struct L17Earnings: View {
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.secondaryFill, in: Circle())
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                L17Text(title, style: .body, weight: .medium)
+                Text(title.text(lang))
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: L17Metric.tight) {
                     L17Text(tag, style: .caption, color: CheinColor.textSecondary)
                         .padding(.horizontal, L17Metric.tight)
@@ -212,6 +218,7 @@ struct L17Earnings: View {
             L17Text(L17Copy(value, value), style: .body, weight: .semibold, color: CheinColor.success)
                 .monospacedDigit()
         }
+        .padding(.vertical, 10)
         .frame(minHeight: CheinSpace.rowHeight)
         .accessibilityElement(children: .combine)
     }

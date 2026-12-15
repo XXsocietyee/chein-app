@@ -365,6 +365,8 @@ struct GoalsPage: View {
     @State private var askCancel = false
     @State private var creating = false
     @Namespace private var metricThumb
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var goalSize: CGFloat = 64
 
     init(state: String) {
         self.state = state
@@ -380,7 +382,7 @@ struct GoalsPage: View {
         ScrollView {
             // The goals list runs on a 12pt rhythm (section head, cards, 读取更多), not 30pt section gaps.
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L04Header(title: L04Copy.goals)
+                L04Header(title: L04Copy.goals, titleSpacing: mode == "creating" ? 0 : CheinSpace.side)
                 if mode == "error" {
                     L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
                 }
@@ -395,7 +397,7 @@ struct GoalsPage: View {
                     .padding(.horizontal, CheinSpace.side)
                 }
                 if mode == "detail", let goal = goals.first { detail(goal) }
-                if mode == "creating" { form }
+                if mode == "creating" { form.padding(.top, CheinRadius.xs) }
                 header
                     .padding(.top, CheinRadius.s)
                 if mode == "loading" {
@@ -508,13 +510,18 @@ struct GoalsPage: View {
             }
             .padding(CheinRadius.xs / 2)
             .background(CheinColor.surface, in: Capsule())
-            HStack(spacing: CheinSpace.sectionTop - CheinRadius.xs / 4) {
+            let stepper = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CheinRadius.xs))
+                : AnyLayout(HStackLayout(spacing: 28))
+            stepper {
                 step(L04Copy.decrease, -1)
                 Text("\(target)")
-                    .font(L04Font(.largeTitle, weight: .heavy, italic: true))
+                    .font(.system(size: goalSize, weight: .black).italic())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Counter(target)
-                    .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side)
+                    .frame(minWidth: 80)
                 step(L04Copy.increase, 1)
             }
             .frame(maxWidth: .infinity)
@@ -543,6 +550,7 @@ struct GoalsPage: View {
             }
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             createControl
+                .padding(.top, CheinRadius.xs)
             CheinButton(L04Copy.decideLater.text(lang), kind: .secondary) { mode = "normal" }
         }
         .padding(.horizontal, CheinSpace.side)
