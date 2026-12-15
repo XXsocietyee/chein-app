@@ -46,6 +46,8 @@ struct L13OrderListView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .padding(.top, -16)
+        .background { CheinAmbientGround() }
         .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, trailing: .orderListMenu))
     }
 
@@ -256,7 +258,7 @@ struct L13OrderCard: View {
                                 .font(.chein(.caption))
                                 .lineLimit(1)
                         }
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                     }
                 }
             }
@@ -270,7 +272,7 @@ struct L13OrderCard: View {
                             .font(.chein(.caption))
                     }
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         // Keep a 44 pt target without pushing the divider down.
                         .padding(.vertical, 14)
@@ -290,7 +292,10 @@ struct L13OrderCard: View {
             HStack(alignment: .center, spacing: 10) {
                 Button { onAction(.open) } label: {
                     amount
-                        .frame(minHeight: 40, alignment: .leading)
+                        .frame(minHeight: 36, alignment: .leading)
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -4)
                 }
                 .buttonStyle(L13CardPressStyle(pressed: $pressed))
                 Spacer(minLength: CheinSpace.side)

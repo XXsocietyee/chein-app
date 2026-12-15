@@ -47,6 +47,8 @@ struct L13RefundView: View {
                 form
             }
         }
+        .padding(.top, -12)
+        .background { CheinAmbientGround() }
         .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: showTitle, trailing: nil))
         .onPreferenceChange(L13ScrollMinY.self) { y in
             let next = y < -56
@@ -103,7 +105,7 @@ struct L13RefundView: View {
                         .lineLimit(1)
                     Text(L13Copy.paidLine(L13Money.exact(order.wechat), order.points).text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, CheinRadius.xs - 2)
                 }
@@ -138,15 +140,26 @@ struct L13RefundView: View {
                 L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.refundTitle)
                 summary
+                    .padding(.top, CheinSpace.side)
                 if order.qty > 1 {
                     L13SectionTitle(copy: L13Copy.howMany)
                     L13Group {
                         HStack {
                             L13Text(copy: L13Copy.refundCount(qty, order.qty))
                             Spacer()
-                            HStack(spacing: CheinSpace.side) {
+                            HStack(spacing: 0) {
                                 step(false)
                                 step(true)
+                            }
+                            .background {
+                                CheinRadius.continuous(8)
+                                    .fill(CheinColor.secondaryFill)
+                                    .frame(height: 32)
+                                    .overlay {
+                                        Rectangle()
+                                            .fill(CheinColor.textTertiary)
+                                            .frame(width: 0.5, height: 32)
+                                    }
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)
@@ -273,7 +286,8 @@ struct L13RefundView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(CheinSpace.side)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
         .background(CheinColor.ground)
     }
 
@@ -293,7 +307,7 @@ struct L13RefundView: View {
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill, in: Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text((up ? L13Copy.moreTickets : L13Copy.fewer).text(lang)))

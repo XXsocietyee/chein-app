@@ -4,8 +4,6 @@ import CheinAssets
 
 /// Sizes taken from the ticket and coupon present screens. CheinDesign has no token for them.
 enum L13PresentMetrics {
-    /// Prototype viewport width; the review shots scale it to the phone width.
-    static let designWidth: CGFloat = 375
     static let deckWidth: CGFloat = 309
     static let deckHeight: CGFloat = 464
     static let neighborGap: CGFloat = 13
@@ -354,27 +352,30 @@ struct L13TicketWalletView: View {
         // deck 200 (309 × 464), count 676, start pill 52 high at bottom 60 — measured from the screen top.
         GeometryReader { geo in
             let screenH = geo.size.height
-            let k = max(1, geo.size.width / L13PresentMetrics.designWidth)
-            let deckH = min(L13PresentMetrics.deckHeight * k, max(CheinSpace.rowHeight * 4, screenH - 260 * k - CheinSpace.cta - 40))
+            let deckTop: CGFloat = 200
+            let startBottom: CGFloat = 60
+            // On short phones only, reserve space for the counter and the start button.
+            let available = screenH - deckTop - startBottom - CheinSpace.cta - 40
+            let deckH = min(L13PresentMetrics.deckHeight, max(CheinSpace.rowHeight * 4, available))
             let wallet = ZStack(alignment: .topLeading) {
                 if showsDeck {
                     atmosphere
                 }
                 L13Text(copy: L13Copy.tickets, style: .largeTitle, weight: .bold)
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, 92 * k)
+                    .padding(.top, 92)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .zIndex(3)
                 if showsDeck {
                     teamSlot
-                        .padding(.top, 146 * k)
+                        .padding(.top, 146)
                         .zIndex(4)
                     deck(height: deckH)
-                        .padding(.top, 200 * k)
+                        .padding(.top, deckTop)
                         .zIndex(2)
                     startButton
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, 60 * k)
+                        .padding(.bottom, startBottom)
                         .zIndex(6)
                 } else {
                     status
@@ -581,7 +582,7 @@ struct L13TicketWalletView: View {
                 if tickets.count > 1 {
                     Text(L13Copy.count(index + 1, tickets.count).text(lang))
                         .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textSecondary)
                         .monospacedDigit()
                         .frame(maxWidth: .infinity)
                 }
