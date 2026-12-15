@@ -121,8 +121,10 @@ struct RoamSessionPage: View {
                     .allowsHitTesting(false)
             }
             VStack(spacing: L03Measure.tight) {
-                hud
-                chips
+                VStack(spacing: 0) {
+                    hud
+                    chips
+                }
                 if shown == "offline" {
                     L03Banner(text: L03Text.offlineTrack.text(lang), symbol: "wifi.slash", tone: .error)
                 }
@@ -158,14 +160,14 @@ struct RoamSessionPage: View {
 
     private var hud: some View {
         HStack(spacing: L03Measure.tight) {
-            stat(L03Data.clock(live.elapsed), L03Text.time.text(lang))
-            stat(String(format: "%.2f", live.km), L03Text.km.text(lang))
-            stat("\(live.lit.count)", L03Text.litBlocks.text(lang))
+            stat(L03Data.clock(live.elapsed), L03Text.time.text(lang), onMap: true)
+            stat(String(format: "%.2f", live.km), L03Text.km.text(lang), onMap: true)
+            stat("\(live.lit.count)", L03Text.litBlocks.text(lang), onMap: true)
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ value: String, _ label: String, onMap: Bool) -> some View {
         VStack(spacing: 2) {
             Text(value)
                 .font(.chein(.title3, weight: .bold))
@@ -179,9 +181,16 @@ struct RoamSessionPage: View {
         }
         .padding(.vertical, 10)
         .padding(.horizontal, CheinRadius.s)
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+        .frame(maxWidth: .infinity, minHeight: onMap ? CheinSpace.rowHeight + L03Measure.tight / 2 : CheinSpace.cta)
+        .background(CheinColor.surface.opacity(onMap ? 0.28 : 0), in: CheinRadius.continuous(CheinRadius.card))
         .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
         .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.primaryFill.opacity(0.14), lineWidth: 0.5))
+    }
+
+    private var chipBackground: some View {
+        CheinRadius.continuous(CheinRadius.m)
+            .fill(CheinColor.surface.opacity(0.62))
+            .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
     }
 
     private var chips: some View {
@@ -199,9 +208,9 @@ struct RoamSessionPage: View {
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, CheinRadius.s)
                     .frame(minHeight: CheinHit.minimum)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background { chipBackground }
                 }
                 .buttonStyle(L03PressStyle())
                 .accessibilityLabel(nearbyA11y)
@@ -210,10 +219,14 @@ struct RoamSessionPage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(live.challengeAccepted || shown == "challenge" ? CheinColor.primaryText : CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, CheinRadius.s)
                         .frame(minHeight: CheinHit.minimum)
                         .background {
-                            Capsule().fill(live.challengeAccepted || shown == "challenge" ? AnyShapeStyle(CheinColor.warning) : AnyShapeStyle(.ultraThinMaterial))
+                            if live.challengeAccepted || shown == "challenge" {
+                                CheinRadius.continuous(CheinRadius.m).fill(CheinColor.warning)
+                            } else {
+                                chipBackground
+                            }
                         }
                 }
                 .buttonStyle(L03PressStyle())
@@ -224,9 +237,9 @@ struct RoamSessionPage: View {
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, CheinRadius.s)
                         .frame(minHeight: CheinHit.minimum)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background { chipBackground }
                 }
                 .buttonStyle(L03PressStyle())
                 .disabled(shown == "approx")
@@ -234,9 +247,9 @@ struct RoamSessionPage: View {
                     Label(L03Text.list.text(lang), systemImage: "line.3.horizontal.decrease")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, CheinRadius.s)
                         .frame(minHeight: CheinHit.minimum)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background { chipBackground }
                 }
                 .buttonStyle(L03PressStyle())
                 .accessibilityLabel(L03Text.listSee.text(lang))
@@ -244,9 +257,9 @@ struct RoamSessionPage: View {
                     Text(L03Text.hiddenChip.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, CheinRadius.s)
                         .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.warning, in: Capsule())
+                        .background(CheinColor.warning, in: CheinRadius.continuous(CheinRadius.m))
                 }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -314,9 +327,7 @@ struct RoamSessionPage: View {
     }
 
     private var recoverCard: some View {
-        card {
-            Text(L03Text.recoverTitle.text(lang)).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-            Text(L03Text.recoverMsg.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        card(title: L03Text.recoverTitle.text(lang), detail: L03Text.recoverMsg.text(lang)) {
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.endSave.text(lang), kind: .secondary) {
                     chrome.ask(L03Dialog(title: L03Text.recoverEndTitle, message: L03Text.recoverEndMsg, confirm: L03Text.endSave, destructive: false) {
@@ -335,9 +346,7 @@ struct RoamSessionPage: View {
     }
 
     private var backgroundCard: some View {
-        card {
-            Text(L03Text.bgTitle.text(lang)).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-            Text(L03Text.bgMsg.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        card(title: L03Text.bgTitle.text(lang), detail: L03Text.bgMsg.text(lang)) {
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.fine.text(lang), kind: .secondary) { mode = "normal" }
                 CheinButton(L03Text.goSettings.text(lang)) {
@@ -350,9 +359,7 @@ struct RoamSessionPage: View {
     }
 
     private var approxCard: some View {
-        card {
-            Text(L03Text.approxTitle.text(lang)).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-            Text(L03Text.approxMsg.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        card(title: L03Text.approxTitle.text(lang), detail: L03Text.approxMsg.text(lang)) {
             CheinButton(L03Text.precise.text(lang)) {
                 chrome.ask(L03Dialog(title: L03Text.preciseTitle, message: L03Text.allowRoam, confirm: L03Text.allow, destructive: false) {
                     mode = "normal"
@@ -362,9 +369,7 @@ struct RoamSessionPage: View {
     }
 
     private var challengeCard: some View {
-        card {
-            Text(L03Text.challengeTitle.text(lang)).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-            Text(L03Text.challengeMsg.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        card(title: L03Text.challengeTitle.text(lang), detail: L03Text.challengeMsg.text(lang)) {
             progressBar(Double(900 - live.challengeLeft) / 900)
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(live.challengeAccepted ? L03Text.collapse.text(lang) : L03Text.notNow.text(lang), kind: .secondary) { mode = "normal" }
@@ -382,9 +387,7 @@ struct RoamSessionPage: View {
     }
 
     private var eventCard: some View {
-        card {
-            Text(L03Text.eventTitle.text(lang)).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-            Text(L03Text.eventMsg.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        card(title: L03Text.eventTitle.text(lang), detail: L03Text.eventMsg.text(lang)) {
             progressBar(0.68)
             ForEach(Array(L03Data.eventTasks.enumerated()), id: \.offset) { index, task in
                 HStack(spacing: CheinSpace.cardGap) {
@@ -415,9 +418,7 @@ struct RoamSessionPage: View {
     }
 
     private var rewardCard: some View {
-        card {
-            Text(rewardTitle).font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary).fixedSize(horizontal: false, vertical: true)
-            Text(L03Text.pickOne.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        card(title: rewardTitle, detail: L03Text.pickOne.text(lang)) {
             HStack(spacing: L03Measure.tight) {
                 ForEach(L03Data.rewards) { reward in
                     Button {
@@ -463,11 +464,7 @@ struct RoamSessionPage: View {
     }
 
     private var nearbyCard: some View {
-        card {
-            Text(nearbyA11y)
-                .font(.chein(.title3, weight: .bold)).foregroundStyle(CheinColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(L03Text.fuzz.text(lang)).font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        card(title: nearbyA11y, detail: L03Text.fuzz.text(lang)) {
             ForEach(L03Data.runners) { runner in
                 runnerRow(runner)
             }
@@ -498,11 +495,12 @@ struct RoamSessionPage: View {
 
     private var dock: some View {
         let paused = live.paused || shown == "approx"
+        let arrival = shown == "approx" ? nil : live.waiting
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
-            if shown != "approx", let waiting = live.waiting {
-                arrive(waiting)
+            if let arrival {
+                arrive(arrival)
             }
-            HStack(spacing: CheinSpace.cardGap) {
+            HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: L03Measure.tight) {
                     HStack(spacing: L03Measure.tight) {
                         Circle()
@@ -524,7 +522,7 @@ struct RoamSessionPage: View {
                     .padding(.vertical, 6)
                     .background(paused ? CheinColor.secondaryFill : CheinColor.destructive.opacity(0.2), in: Capsule())
                     Text(nextLine)
-                        .font(.chein(.subhead))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -536,8 +534,12 @@ struct RoamSessionPage: View {
                 }
                 .disabled(shown == "approx")
             }
+            .frame(minHeight: L03Measure.thumb)
         }
+        // The empty arrival slot in the prototype still reserves the dock's 12 pt gap.
+        .padding(.top, arrival == nil ? CheinRadius.s : 0)
         .padding(14)
+        .background(CheinColor.surface.opacity(0.64), in: CheinRadius.continuous(32))
         .background(.regularMaterial, in: CheinRadius.continuous(32))
         .overlay(CheinRadius.continuous(32).strokeBorder(CheinColor.primaryFill.opacity(0.14), lineWidth: 0.5))
         .padding(.horizontal, CheinRadius.s)
@@ -832,13 +834,25 @@ struct RoamSessionPage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) { content() }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .padding(.horizontal, CheinSpace.side)
-            .modifier(L03Rise())
+    private func card<Content: View>(title: String, detail: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                Text(title)
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(detail)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            content()
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinRadius.s)
+        .modifier(L03Rise())
     }
 
     private func progressBar(_ amount: Double) -> some View {
@@ -1036,8 +1050,8 @@ struct RoamSessionPage: View {
             L03Face(path: runner.avatar, size: L03Measure.thumb)
             Text(runner.note.text(lang)).font(.chein(.body)).foregroundStyle(CheinColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             HStack {
-                stat("\(runner.pct)%", L03Text.cityLit.text(lang))
-                stat(String(format: "%.1f", runner.km), L03Text.kmToday.text(lang))
+                stat("\(runner.pct)%", L03Text.cityLit.text(lang), onMap: false)
+                stat(String(format: "%.1f", runner.km), L03Text.kmToday.text(lang), onMap: false)
             }
             HStack(spacing: CheinSpace.cardGap) {
                 CheinButton(L03Text.profile.text(lang), kind: .secondary) {
