@@ -320,6 +320,18 @@ struct ClubDetailPage: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, 28)
         }
+        // Keep the prototype's navigation row even when a root preview has no back destination.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 0) {
+                if !isRoot || CheinRoute.hasExit {
+                    CheinBackButton { session.back() }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CheinRadius.xs)
+            .frame(height: CheinHit.minimum)
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .background { CheinAmbientGround() }
     }
 

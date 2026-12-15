@@ -12,6 +12,7 @@ struct L13RefundView: View {
     @State private var note = ""
     @State private var missing: String?
     @State private var primed = false
+    @State private var hasScrolled = false
     @State private var showTitle = false
     @State private var refreshing = false
     @State private var settle: CGFloat = 1
@@ -49,8 +50,9 @@ struct L13RefundView: View {
         }
         .padding(.top, -12)
         .background { CheinAmbientGround() }
-        .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: showTitle, trailing: nil))
+        .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: showTitle, clear: !hasScrolled, trailing: nil))
         .onPreferenceChange(L13ScrollMinY.self) { y in
+            hasScrolled = y < -1
             let next = y < -56
             if next != showTitle { showTitle = next }
         }

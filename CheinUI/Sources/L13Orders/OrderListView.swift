@@ -7,6 +7,7 @@ struct L13OrderListView: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
     @State private var live: String
+    @State private var hasScrolled = false
     @State private var tab = 0
     @State private var payingID: String?
     @State private var retrying = false
@@ -38,6 +39,7 @@ struct L13OrderListView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                L13ScrollProbe()
                 L13LargeTitle(copy: L13Copy.orders)
                 if live != "no-permission" {
                     chipRow
@@ -46,9 +48,13 @@ struct L13OrderListView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .coordinateSpace(name: "l13scroll")
         .padding(.top, -16)
         .background { CheinAmbientGround() }
-        .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, trailing: .orderListMenu))
+        .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: .orderListMenu))
+        .onPreferenceChange(L13ScrollMinY.self) { y in
+            hasScrolled = y < -1
+        }
     }
 
     private var chipRow: some View {
