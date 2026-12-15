@@ -7,6 +7,7 @@ import SwiftUI
 /// `proto/pages/home-search/feed.js`, the city sheet from `home-search/zz-citysheet.js`, and the
 /// English rules in `core/zz-en.js` (`.hm i` eyebrows are hidden in English).
 struct HomePage: View {
+    @Environment(\.l01Account) private var source
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -105,10 +106,10 @@ struct HomePage: View {
             Spacer(minLength: CheinSpace.side)
             Button {
                 taps += 1
-                session.open(state == "signed-out" ? "login" : "me")
+                session.open(source.profileState(state) == "signed-out" ? "login" : "me")
             } label: {
                 // `.avatar-btn img` = data.me.avatar (assets/avatar.jpg), 40 pt, 2 pt white-22 % ring.
-                L01Avatar(path: L01Pictures.meAvatar, size: 40)
+                L01CurrentAvatar(size: 40)
                     .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     .contentShape(Circle())
@@ -157,7 +158,7 @@ struct HomePage: View {
                     menuItem(CheinCopy(zh: "开始探索", en: "Start exploring"), "START EXPLORING", big: true, index: 5) {
                         session.open("roam")
                     }
-                    if state == "signed-out" {
+                    if source.profileState(state) == "signed-out" {
                         menuItem(CheinCopy(zh: "登录城瘾", en: "Sign in to Chein"), "SIGN IN", big: true, index: 6) {
                             session.open("login")
                         }

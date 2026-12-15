@@ -439,7 +439,7 @@ struct L01ShellBody: View {
             } label: {
                 ZStack(alignment: .bottomTrailing) {
                     // `#tab-avatar img`: assets/avatar.jpg, 40 pt, 2 pt white-22 % ring.
-                    L01Avatar(path: L01Pictures.meAvatar, size: 40)
+                    L01CurrentAvatar(size: 40)
                         .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
                         // The dock's right capsule matches the left (owner 12-12): same glass, same height.
                         .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62

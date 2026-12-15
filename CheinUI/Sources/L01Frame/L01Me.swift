@@ -16,6 +16,7 @@ import SwiftUI
 // - pull-to-refresh, stagger rise, press feedback and long-press lift menus as on every root.
 
 struct MeRoot: View {
+    @Environment(\.l01Account) private var source
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -35,17 +36,37 @@ struct MeRoot: View {
                 L01RootChrome(title: CheinCopy(zh: "主页", en: "Profile")) {
                     L01IconButton(system: "gearshape", label: CheinCopy(zh: "设置", en: "Settings")) { session.open("settings") }
                         .background(.ultraThinMaterial, in: Circle())
-                    L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.presentSheet(.qr) }
-                        .background(.ultraThinMaterial, in: Circle())
+                    if source == .preview {
+                        L01IconButton(system: "qrcode", label: CheinCopy(zh: "我的二维码", en: "My QR code")) { session.presentSheet(.qr) }
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
                 }
                 .padding(.bottom, CheinRadius.xs)
-                if state == "signed-out" {
+                if source.profileState(state) == "signed-out" {
                     L01TplStateBox(
                         symbol: "person",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                         detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) { session.open("login") }
+                } else if let account = source.account {
+                    HStack(spacing: CheinRadius.s + 2) {
+                        L01CurrentAvatar(size: L01MeSize.avatar)
+                            .overlay(Circle().stroke(CheinColor.accent, lineWidth: 2))
+                            .padding(CheinRadius.xs * 0.75)
+                        L01Text(account.displayName)
+                            .font(.chein(.title3, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs * 0.75)
+                    .padding(.bottom, CheinRadius.m)
+                    L01MeGroup {
+                        L01MeCell(title: CheinCopy(zh: "我的订单", en: "My orders")) {
+                            session.open("order-list")
+                        }
+                    }
+                    .padding(.bottom, CheinSpace.rowHeight * 2)
                 } else if state == "loading" {
                     L01TplSkeleton(kind: .profile)
                         .padding(.top, CheinSpace.side)
@@ -76,15 +97,17 @@ struct MeRoot: View {
                 }
             }
             .overlay(alignment: .top) {
-                L01TplPullRefresh(onScroll: { y in
-                    let next = min(L01MeSize.sink, max(0, -y))
-                    if next != sink { sink = next }
-                }) {
-                    session.toast(L01TplPullRefresh.refreshed)
+                if source == .preview {
+                    L01TplPullRefresh(onScroll: { y in
+                        let next = min(L01MeSize.sink, max(0, -y))
+                        if next != sink { sink = next }
+                    }) {
+                        session.toast(L01TplPullRefresh.refreshed)
+                    }
                 }
             }
         }
-        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop)) }
+        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : "")) }
         .sheet(isPresented: $backdropSheet) {
             L01BUserBgSheet(shown: $backdropSheet)
                 .environmentObject(session)

@@ -108,6 +108,7 @@ extension L01Session {
 /// (compose row, Threads cards, 为你推荐 after the second post, refreshing state), zz-ix.js (long-press lift menu,
 /// ＋ fan), zz-flow.js (pull-to-refresh), proto.js (large title, dock hides on scroll and the ＋ takes over).
 struct PostFeedPage: View {
+    @Environment(\.l01Account) private var source
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
@@ -123,7 +124,7 @@ struct PostFeedPage: View {
                         .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 1).allowsHitTesting(false) }
                 }
                 .padding(.top, -CheinRadius.xs)
-                if state == "signed-out" {
+                if source.profileState(state) == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
                     if state == "refreshing" { refreshDot }
@@ -145,7 +146,7 @@ struct PostFeedPage: View {
                 }
             }
         }
-        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(ownBackdrop), postFeed: true) }
+        .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : ""), postFeed: true) }
         .task(id: state) {
             guard state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
@@ -155,7 +156,10 @@ struct PostFeedPage: View {
     }
 
     private var feed: some View {
-        let cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
+        // Local drafts and sample posts have no verified account ownership.
+        let cards = source == .preview
+            ? session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
+            : L01Fixtures.feed.filter { !$0.mine && !session.posts.removed.contains($0.id) }
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 L01ThreadCard(card: card)
@@ -180,15 +184,17 @@ struct PostFeedPage: View {
 
 /// `.th2-compose`: avatar, name and 有什么新鲜事？, the whole row opens compose.
 private struct L01FeedComposeRow: View {
+    @Environment(\.l01Account) private var source
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         Button { session.open("post-compose") } label: {
             HStack(alignment: .center, spacing: CheinRadius.s - 2) {
-                L01FeedAvatar(picture: L01Pictures.meAvatar)
+                L01CurrentAvatar(size: L01FeedSize.avatar)
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 0) {
-                    L01Text(L01Fixtures.meName)
+                    L01Text(source.account?.displayName ?? L01Fixtures.meName)
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     L01Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?"))
