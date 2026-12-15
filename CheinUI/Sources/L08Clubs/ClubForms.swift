@@ -21,9 +21,9 @@ struct L08Pick: Identifiable {
 enum L08ClubCopy {
     static let experiences: [CheinCopy] = [
         CheinCopy(zh: "没有经验", en: "No experience"),
-        CheinCopy(zh: "1-5场", en: "1–5 sessions"),
-        CheinCopy(zh: "5-20场", en: "5–20 sessions"),
-        CheinCopy(zh: "20场以上", en: "20+ sessions")
+        CheinCopy(zh: "1-5场", en: "1–5 events"),
+        CheinCopy(zh: "5-20场", en: "5–20 events"),
+        CheinCopy(zh: "20场以上", en: "20+ events")
     ]
     static let capabilities: [(String, CheinCopy)] = [
         ("canDesignRoute", CheinCopy(zh: "能设计城市路线", en: "Can design city routes")),
@@ -1508,6 +1508,7 @@ struct ClubApplyPage: View {
                 .padding(.top, 6)
                 .l08FmRise(5)
             L08FmLabeled(label: CheinCopy(zh: "平均参与人数（选填）", en: "Average participants (optional)"), text: $avgSize, placeholder: CheinCopy(zh: "如 20", en: "e.g. 20"), limit: 5, numeric: true, insetLabel: true)
+                .padding(.bottom, CheinSpace.titleToContent)
                 .l08FmRise(6)
         } else if step == 3 {
             VStack(alignment: .leading, spacing: 10) {
