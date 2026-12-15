@@ -2126,7 +2126,7 @@ struct AccountSheet: View {
                 en: "Sign in and we'll \(actionName.en) right after. Your stamps and lit streets move to your account, so a new phone won't lose them."
             ))
             .font(.chein(.subhead))
-            .tracking(0.45)
+            .tracking(0.55)
             .lineSpacing(3.5)
             .padding(.vertical, 2)
             .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
