@@ -34,15 +34,6 @@ func roleSwatch(_ index: Int) -> Color {
     }
 }
 
-/// Purple (#BF5AF2) and cyan (#5AC8FA) have no token: they are tinted from tokens with this glaze on top of `roleSwatch`.
-func roleSwatchGlaze(_ index: Int) -> Color {
-    switch index {
-    case 4: CheinColor.sealInk.opacity(0.55)
-    case 6: CheinColor.textPrimary.opacity(0.3)
-    default: Color.clear
-    }
-}
-
 private func categoryTitle(_ group: DiscordCategory) -> CheinCopy {
     switch group.id {
     case "info": CheinCopy(zh: "信息", en: "Info")
@@ -171,6 +162,50 @@ struct DiscordRolesPage: View {
     }
 }
 
+private extension DiscordMeasure {
+    static let editorInset: CGFloat = 18 // .cell and .field horizontal inset
+    static let editorHeadingInset: CGFloat = 20 // .group-title
+}
+
+/// Keep the save bar after short forms and at the viewport edge for long ones (.cta).
+private struct DiscordEditor<Content: View, Footer: View>: View {
+    let title: CheinCopy
+    let showsBack: Bool
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let footer: () -> Footer
+    @Environment(\.cheinLang) private var lang
+    @State private var contentHeight: CGFloat?
+    @State private var compact = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    DiscordText(copy: title, style: .largeTitle, weight: .bold)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.xs)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityHidden(compact)
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            proxy.frame(in: .named("discord-editor")).minY <= -52
+                        } action: { compact = $0 }
+                    content()
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .coordinateSpace(name: "discord-editor")
+            .frame(maxHeight: contentHeight)
+            .scrollDismissesKeyboard(.interactively)
+            footer()
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .discordChrome(title: compact ? title.text(lang) : "", large: false, showsBack: showsBack)
+        .discordNavVisible(compact)
+    }
+}
+
 struct DiscordRoleEditPage: View {
     let state: String
     let showsBack: Bool
@@ -179,6 +214,17 @@ struct DiscordRoleEditPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var removing: DiscordPerson?
     @State private var confirmDelete = false
+
+    // ROLE_COL in zz-social.js. These are user-selected values, independent of status colours.
+    private static let palette: [Color] = [
+        CheinColor.exploreQueue,
+        Color(red: 100 / 255, green: 168 / 255, blue: 255 / 255),
+        CheinColor.success,
+        Color(red: 199 / 255, green: 199 / 255, blue: 199 / 255),
+        Color(red: 191 / 255, green: 90 / 255, blue: 242 / 255),
+        Color(red: 255 / 255, green: 105 / 255, blue: 97 / 255),
+        Color(red: 90 / 255, green: 200 / 255, blue: 250 / 255)
+    ]
 
     private var roleKey: String { state == "new" ? "" : session.editingRole }
     private var locked: Bool { state == "owner-locked" || roleKey == "群主" }
@@ -194,16 +240,17 @@ struct DiscordRoleEditPage: View {
     }
 
     var body: some View {
-        ScrollView {
+        DiscordEditor(title: navTitle, showsBack: showsBack) {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: subtitle)
                 if category == nil {
-                    DiscordSectionTitle(copy: CheinCopy(zh: "名称与颜色", en: "Name and color"))
+                    sectionTitle(CheinCopy(zh: "名称与颜色", en: "Name and color"))
                     TextField(
                         CheinCopy(zh: "例如：摄影组", en: "e.g. Photography group").text(lang),
                         text: session.binding(\.roleNameText)
                     )
-                    .discordInput()
+                    .discordInput(error: session.roleNameError)
+                    .accessibilityLabel(Text(CheinCopy(zh: "身份组名称", en: "Role name").text(lang)))
                     .disabled(locked)
                     .opacity(locked ? 0.45 : 1)
                     .padding(.horizontal, CheinSpace.side)
@@ -220,22 +267,20 @@ struct DiscordRoleEditPage: View {
                     }
                     // Prototype `.dre-col`: one row of seven 34 pt swatches, 10 pt apart (44 pt hit frames touch).
                     HStack(spacing: 0) {
-                        ForEach(0..<7, id: \.self) { index in
+                        ForEach(Self.palette.indices, id: \.self) { index in
                             Button {
                                 guard !locked else { return }
                                 session.roleColor = index
                             } label: {
                                 // Prototype `.dre-col button`: 34 pt swatch, 3 pt white ring when chosen, 44 pt hit area.
                                 Circle()
-                                    .fill(roleSwatch(index))
-                                    .overlay(Circle().fill(roleSwatchGlaze(index)))
+                                    .fill(Self.palette[index])
                                     .frame(width: 34, height: 34)
                                     .overlay {
                                         Circle()
                                             .strokeBorder(CheinColor.textPrimary, lineWidth: 3)
                                             .opacity(session.roleColor == index ? 1 : 0)
                                     }
-                                    .scaleEffect(session.roleColor == index ? 1 : 0.94)
                                     .animation(CheinMotion.pop, value: session.roleColor)
                                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                                     .contentShape(Circle())
@@ -247,29 +292,26 @@ struct DiscordRoleEditPage: View {
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, CheinRadius.s)
+                    .padding(.top, CheinSpace.cardGap)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(CheinCopy(zh: "身份组颜色", en: "Role color").text(lang))
                     .cheinHaptic(.selection, trigger: session.roleColor)
                 }
-                DiscordSectionTitle(copy: CheinCopy(zh: "权限", en: "Permissions"))
+                sectionTitle(CheinCopy(zh: "权限", en: "Permissions"))
                 DiscordGroup {
-                    ForEach(DiscordData.perms.indices, id: \.self) { index in
-                        if index > 0 { DiscordHairline() }
-                        DiscordRow(
-                            title: permCopy(index).title,
-                            subtitle: permCopy(index).detail,
-                            toggle: permBinding(index)
-                        )
-                        .disabled(locked)
+                    VStack(spacing: 0) {
+                        ForEach(DiscordData.perms.indices, id: \.self) { index in
+                            permissionRow(index)
+                        }
                     }
+                    .padding(.vertical, 6)
                 }
                 // Prototype `.toggle[disabled]`: only the switches dim; the rows stay readable.
                 DiscordFoot(copy: locked
                     ? CheinCopy(zh: "群主拥有全部权限，不能修改。", en: "The owner has all permissions, which can't be changed.")
                     : CheinCopy(zh: "改动只影响这个俱乐部服务器。", en: "Changes only affect this club's server."))
                 if category == nil {
-                    DiscordSectionTitle(copy: CheinCopy(zh: "成员 · \(members.count)", en: "Members · \(members.count)"))
+                    sectionTitle(CheinCopy(zh: "成员 · \(members.count)", en: "Members · \(members.count)"))
                     DiscordGroup {
                         ForEach(members) { person in
                             if person.id != members.first?.id { DiscordHairline() }
@@ -295,17 +337,13 @@ struct DiscordRoleEditPage: View {
                 }
                 Color.clear.frame(height: CheinSpace.sectionTop)
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             if !locked {
                 DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.roleNameError = true }) {
                     submitRole()
                 }
-                .padding(CheinSpace.side)
-                .background(CheinColor.settingsGround)
             }
         }
-        .discordChrome(title: navTitle.text(lang), showsBack: showsBack, settings: true)
         .overlay {
             DiscordPopConfirm(
                 isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -331,6 +369,38 @@ struct DiscordRoleEditPage: View {
             }
         }
         .onAppear(perform: seed)
+    }
+
+    private func sectionTitle(_ copy: CheinCopy) -> some View {
+        DiscordText(copy: copy, style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+            .padding(.horizontal, DiscordMeasure.editorHeadingInset)
+            .padding(.top, CheinSpace.sectionTop)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func permissionRow(_ index: Int) -> some View {
+        let permission = permCopy(index)
+        let value = permBinding(index)
+        return HStack(spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: 3) {
+                DiscordText(copy: permission.title, weight: .medium)
+                DiscordText(copy: permission.detail, style: .subhead, color: CheinColor.textSecondary)
+            }
+            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            Toggle(isOn: value) { Text(permission.title.text(lang)) }
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(CheinColor.success)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .disabled(locked)
+                .accessibilityLabel(Text(permission.title.text(lang)))
+                .accessibilityHint(Text(permission.detail.text(lang)))
+                .cheinHaptic(.selection, trigger: value.wrappedValue)
+        }
+        .padding(.horizontal, DiscordMeasure.editorInset)
+        .padding(.vertical, CheinRadius.s)
+        .frame(minHeight: CheinSpace.rowHeight + CheinRadius.xs)
     }
 
     private var navTitle: CheinCopy {
@@ -423,7 +493,7 @@ struct DiscordServerProfilePage: View {
     private var missing: CheinCopy { CheinCopy(zh: "请填写服务器昵称", en: "Enter a server nickname") }
 
     var body: some View {
-        ScrollView {
+        DiscordEditor(title: CheinCopy(zh: "服务器个人资料", en: "Server profile"), showsBack: showsBack) {
             VStack(alignment: .leading, spacing: 0) {
                 DiscordSubtitle(copy: CheinCopy(
                     zh: "只在「\(DiscordData.server.zh)」中显示",
@@ -433,7 +503,7 @@ struct DiscordServerProfilePage: View {
                     session.show(CheinCopy(zh: "更换头像", en: "Change avatar"))
                 } label: {
                     ZStack(alignment: .topTrailing) {
-                        DiscordAvatar(letter: "探", tint: 4, size: DiscordMeasure.upload, picture: "avatar.jpg")
+                        DiscordAvatar(letter: "探", tint: 4, size: CheinProfile.avatarSize, picture: "avatar.jpg")
                             .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.35), lineWidth: 2))
                         Image(systemName: "pencil")
                             .font(.chein(.caption, weight: .bold))
@@ -445,16 +515,14 @@ struct DiscordServerProfilePage: View {
                 }
                 .buttonStyle(DiscordPress())
                 .accessibilityLabel(CheinCopy(zh: "更换头像", en: "Change avatar").text(lang))
-                .padding(.top, CheinSpace.cardGap)
+                .padding(.top, 18)
 
-                DiscordField(
-                    label: CheinCopy(zh: "服务器昵称", en: "Server nickname"),
-                    error: session.profileError ? missing : nil,
-                    insetLabel: true
+                profileField(
+                    CheinCopy(zh: "服务器昵称", en: "Server nickname"),
+                    error: session.profileError ? missing : nil
                 ) {
                     TextField("", text: session.binding(\.profileName))
                         .submitLabel(.done)
-                        .discordInsetInput(error: session.profileError)
                         .onChange(of: session.profileName) { value in
                             if value.count > 32 { session.profileName = String(value.prefix(32)) }
                             if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -462,16 +530,13 @@ struct DiscordServerProfilePage: View {
                             }
                         }
                 }
-                DiscordField(label: CheinCopy(zh: "个人简介", en: "Bio"), insetLabel: true) {
+                profileField(CheinCopy(zh: "个人简介", en: "Bio"), minimumHeight: 90) {
                     TextField(
                         CheinCopy(zh: "在这个服务器里介绍一下自己", en: "Introduce yourself in this server").text(lang),
                         text: session.binding(\.profileBio),
                         axis: .vertical
                     )
-                    .lineLimit(4...8)
-                    // Prototype `.field textarea`: at least 110 pt tall.
-                    .frame(minHeight: CheinSpace.rowHeight + CheinSpace.sectionTop + CheinSpace.side, alignment: .topLeading)
-                    .discordInsetInput()
+                    .lineLimit(2...8)
                 }
                 DiscordGroup {
                     DiscordRow(
@@ -479,18 +544,17 @@ struct DiscordServerProfilePage: View {
                         value: CheinCopy(zh: "成员", en: "Members").text(lang),
                         symbol: "shield"
                     )
+                    .padding(.vertical, 7)
                 }
-                Color.clear.frame(height: CheinSpace.sectionTop)
+                .padding(.top, 4)
+                // The group margin and 120 pt spacer precede the sticky CTA in discord2.js.
+                Color.clear.frame(height: CheinSpace.cardGap + 120)
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+        } footer: {
             DiscordPrimaryBar(title: CheinCopy(zh: "保存", en: "Save"), isComplete: ready, missing: missing, saving: saving, onIncomplete: { session.profileError = true }) {
                 saveProfile()
             }
-            .padding(CheinSpace.side)
-            .background(CheinColor.settingsGround)
         }
-        .discordChrome(title: CheinCopy(zh: "服务器个人资料", en: "Server profile").text(lang), showsBack: showsBack, settings: true)
         .onAppear {
             switch state {
             case "saving", "normal":
@@ -503,6 +567,33 @@ struct DiscordServerProfilePage: View {
                 session.profileName = CheinCopy(zh: "探索者", en: "Explorer").text(lang)
             }
         }
+    }
+
+    private func profileField<Content: View>(
+        _ label: CheinCopy,
+        minimumHeight: CGFloat = 66,
+        error: CheinCopy? = nil,
+        @ViewBuilder input: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            VStack(alignment: .leading, spacing: 4) {
+                DiscordText(copy: label, style: .caption, weight: .medium, color: CheinColor.textSecondary)
+                    .accessibilityHidden(true)
+                input()
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityLabel(Text(label.text(lang)))
+            }
+            .padding(.horizontal, DiscordMeasure.editorInset)
+            .padding(.vertical, CheinRadius.s)
+            .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .topLeading)
+            .background(error == nil ? CheinColor.surface : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+            if let error {
+                DiscordText(copy: error, style: .footnote, color: CheinColor.destructive)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.cardGap)
     }
 
     private func saveProfile() {
