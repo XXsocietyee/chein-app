@@ -26,3 +26,16 @@ enum L04PassportContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@MainActor @Test func hostedCityCodeRejectsRouteParametersAsVoucherAuthority() {
+    for state in ["normal", "loading", "error", "missing-param", "signed-out"] {
+        for params in [[:], ["poiId": "p1"], ["poiId": "123"], ["poiId": "0"]] {
+            let hosted = CityCodePage(state: state, params: params, hosted: true)
+            #expect(hosted.state == "missing-param")
+            #expect(hosted.params.isEmpty)
+            let preview = CityCodePage(state: state, params: params, hosted: false)
+            #expect(preview.state == state)
+            #expect(preview.params == params)
+        }
+    }
+}

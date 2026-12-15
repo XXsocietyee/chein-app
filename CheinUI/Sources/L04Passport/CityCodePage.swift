@@ -35,7 +35,7 @@ enum L04QR {
 struct CityCodePage: View {
     let state: String
     /// `data-params='{"poiId":"…"}'` — the card is titled with that 据点's name (`RJ.poi(params.poiId || 'p1').name`).
-    var params: [String: String] = [:]
+    let params: [String: String]
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinLocalBack) private var localBack
     @EnvironmentObject private var session: L04Session
@@ -47,10 +47,13 @@ struct CityCodePage: View {
     @State private var cycle = 0
     @State private var refreshing = false
 
-    init(state: String, params: [String: String] = [:]) {
-        self.state = state
-        self.params = params
-        _mode = State(initialValue: state)
+    init(state: String, params: [String: String], hosted: Bool) {
+        // Even a decimal route parameter can be a fixture. Only the host's verified
+        // city node and code factory may issue a real voucher.
+        let initial = hosted ? "missing-param" : state
+        self.state = initial
+        self.params = hosted ? [:] : params
+        _mode = State(initialValue: initial)
     }
 
     private func closeCode() {

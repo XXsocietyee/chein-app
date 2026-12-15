@@ -516,6 +516,7 @@ struct L04Hexagon: Shape {
 }
 
 struct L04Router: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     let pageID: String
     let state: String
     var params: [String: String] = [:]
@@ -527,7 +528,9 @@ struct L04Router: View {
             case "roam-history": HistoryPage(state: state)
             case "roam-record": RecordPage(state: state, params: params)
             case "city-stamp": CityStampPage(state: state)
-            case "citynode-code": CityCodePage(state: state, params: params)
+            case "citynode-code":
+                CityCodePage(state: state, params: params, hosted: sessionPage != nil)
+                    .id(sessionPage != nil)
             case "tools-monthly-recap": MonthlyPage(state: state)
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)
