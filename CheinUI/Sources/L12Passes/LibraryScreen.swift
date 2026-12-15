@@ -11,6 +11,7 @@ struct MarketLibraryScreen: View {
     let showsBack: Bool
     @State private var live: String
     @State private var tab = 0
+    @State private var filterTaps = 0
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -30,12 +31,21 @@ struct MarketLibraryScreen: View {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
                     L12LargeTitle(text: L12Copy.themeLibrary.text(lang))
                         .padding(.horizontal, CheinSpace.side)
-                        .padding(.top, L12Metric.tight)
-                        .padding(.bottom, L12PassMetric.tilePad)
-                    L12FillTabs(
-                        titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
-                        selection: $tab
-                    )
+                        .padding(.bottom, CheinSpace.side)
+                    if lang == .en {
+                        ViewThatFits(in: .horizontal) {
+                            englishFilters
+                            ScrollView(.horizontal, showsIndicators: false) { englishFilters }
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .overlay(alignment: .bottom) { Divider() }
+                        .cheinHaptic(.selection, trigger: filterTaps)
+                    } else {
+                        L12FillTabs(
+                            titles: [L12Copy.all.text(lang), L12Copy.orienteering.text(lang), L12Copy.freeExplore.text(lang)],
+                            selection: $tab
+                        )
+                    }
                     bodyContent
                         .id(tab)
                         .transition(.identity)
@@ -46,6 +56,34 @@ struct MarketLibraryScreen: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .l12EdgeBack(enabled: showsBack) { session.back() }
+    }
+
+    // Keep the long English middle label on one line and scroll when it cannot fit.
+    private var englishFilters: some View {
+        let titles = [L12Copy.all, L12Copy.orienteering, L12Copy.freeExplore]
+        return HStack(spacing: L12Metric.tight) {
+            ForEach(titles.indices, id: \.self) { index in
+                if index > 0 { Spacer(minLength: 0) }
+                Button {
+                    tab = index
+                    filterTaps += 1
+                } label: {
+                    Text(titles[index].text(lang))
+                        .font(.chein(.subhead, weight: tab == index ? .bold : .semibold))
+                        .foregroundStyle(tab == index ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .fixedSize()
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .bottom) {
+                            if tab == index {
+                                Capsule().fill(CheinColor.textPrimary).frame(width: 36, height: 3)
+                            }
+                        }
+                }
+                .buttonStyle(L12TabDimStyle())
+                .accessibilityAddTraits(tab == index ? .isSelected : [])
+            }
+        }
     }
 
     @ViewBuilder

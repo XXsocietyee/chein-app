@@ -1,6 +1,8 @@
 import CheinDesign
 import SwiftUI
 
+private let passGold = Color(red: 242 / 255, green: 207 / 255, blue: 99 / 255)
+
 struct MarketMembershipScreen: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L12Session
@@ -57,10 +59,10 @@ struct MarketMembershipScreen: View {
 
     private var content: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: 0) {
                 hero
                 L12Group {
-                    L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: L12Copy.twelveThemes.text(lang), symbol: "flag", symbolColor: CheinColor.warning.opacity(0.22), chevron: true) {
+                    L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: L12Copy.twelveThemes.text(lang), symbol: "flag", symbolColor: passGold.opacity(0.22), chevron: true) {
                         session.open(CheinLink.to("market-library"))
                     }
                 }
@@ -69,16 +71,23 @@ struct MarketMembershipScreen: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { pay }
+        .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
+            pay.padding(.bottom, -CheinSpace.side)
+        }
+    }
+
+    @ViewBuilder private var badges: some View {
+        L12Badge(title: L12Copy.monthCard.text(lang))
+        L12Badge(title: L12Copy.companions.text(lang))
     }
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: L12Metric.tight) {
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: L12Metric.tight) {
                     Text(L12Copy.memberName.text(lang))
                         .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinColor.warning)
+                        .foregroundStyle(passGold)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(active ? L12Copy.activated.text(lang) : L12Copy.notEnabled.text(lang))
                         .font(.chein(.title2, weight: .bold))
@@ -87,17 +96,17 @@ struct MarketMembershipScreen: View {
                         Text(L12Copy.validDec29.text(lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
-                        HStack(spacing: L12Metric.tight) {
-                            L12Badge(title: L12Copy.monthCard.text(lang))
-                            L12Badge(title: L12Copy.companions.text(lang))
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: L12Metric.hair) { badges }
+                            VStack(alignment: .leading, spacing: L12Metric.hair) { badges }
                         }
                     }
                 }
-                Spacer(minLength: CheinSpace.side)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 L12KeyArt(mode: .spin, size: CheinSpace.cta)
             }
             if active {
-                L12Progress(fraction: grown ? CGFloat(18) / CGFloat(30) : 0, fill: CheinColor.warning)
+                L12Progress(fraction: grown ? CGFloat(18) / CGFloat(30) : 0, fill: passGold)
                     .animation(CheinMotion.push, value: grown)
                     .onAppear { withAnimation(CheinMotion.push) { grown = true } }
                 Text(L12Copy.daysLeft.text(lang))
@@ -109,7 +118,7 @@ struct MarketMembershipScreen: View {
         .padding(CheinSpace.side)
         .background {
             LinearGradient(
-                colors: [CheinColor.warning.opacity(0.22), CheinColor.ground],
+                colors: [Color(red: 42 / 255, green: 30 / 255, blue: 8 / 255), Color(white: 18 / 255)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -119,12 +128,12 @@ struct MarketMembershipScreen: View {
     }
 
     private var plans: some View {
-        HStack(alignment: .top, spacing: L12Metric.tight) {
+        HStack(alignment: .top, spacing: 10) {
             planCard(code: "MONTH", price: L12Copy.monthPrice, line: L12Copy.monthPlan, best: false)
             planCard(code: "YEAR", price: L12Copy.yearPrice, line: L12Copy.yearPlan, best: true)
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, L12Metric.tight)
+        .padding(.top, 14)
         .cheinHaptic(.selection, trigger: planTaps)
     }
 
@@ -147,12 +156,13 @@ struct MarketMembershipScreen: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: L12Metric.tile)
-            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, minHeight: lang == .en ? 98 : 50)
+            .padding(.horizontal, CheinRadius.s)
+            .padding(.vertical, CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .overlay {
                 RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous)
-                    .stroke(on ? CheinColor.warning : CheinColor.surface, lineWidth: 1.5)
+                    .stroke(on ? passGold : CheinColor.surface, lineWidth: 1.5)
                     .animation(CheinMotion.glass, value: on)
             }
             .overlay(alignment: .topTrailing) {
@@ -162,7 +172,7 @@ struct MarketMembershipScreen: View {
                         .foregroundStyle(CheinColor.primaryText)
                         .padding(.horizontal, L12Metric.tight)
                         .padding(.vertical, L12Metric.hair)
-                        .background(CheinColor.warning, in: Capsule())
+                        .background(passGold, in: Capsule())
                         .offset(y: -L12Metric.tight)
                         .padding(.trailing, L12Metric.tight)
                 }
@@ -209,7 +219,7 @@ struct MarketMembershipScreen: View {
                         Spacer(minLength: CheinSpace.side)
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.rowHeight)
+                    .frame(minHeight: 70)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(L12PressStyle())
@@ -308,7 +318,7 @@ fileprivate struct L12MemberPill: View {
                 .background {
                     Capsule().fill(
                         LinearGradient(
-                            colors: [CheinColor.warning.opacity(0.78), CheinColor.warning],
+                            colors: [passGold, Color(red: 212 / 255, green: 167 / 255, blue: 44 / 255)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )

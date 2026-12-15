@@ -216,7 +216,7 @@ private struct SegmentRing: View {
                 for index in 0..<count {
                     var path = Path()
                     path.addArc(center: center, radius: radius, startAngle: .radians(start), endAngle: .radians(start + sweep), clockwise: false)
-                    let ink = index < done ? CheinColor.accent : CheinColor.secondaryFill
+                    let ink = index < done ? Color(red: 176 / 255, green: 124 / 255, blue: 1) : CheinColor.secondaryFill
                     context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     start += sweep + gap
                 }

@@ -166,7 +166,7 @@ struct MarketPassScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, CheinSpace.side)
-        .frame(minHeight: CheinSpace.rowHeight)
+        .frame(minHeight: 47)
     }
 
     private var topics: some View {
@@ -194,7 +194,7 @@ struct MarketPassScreen: View {
                                 .foregroundStyle(CheinColor.textTertiary)
                         }
                         .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinSpace.rowHeight)
+                        .frame(minHeight: 47)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(L12PressStyle())
@@ -229,7 +229,14 @@ struct MarketPassScreen: View {
             case "signed-out":
                 CheinButton(L12Copy.buy.text(lang)) { session.open(CheinLink.to("login")) }
             case "unavailable":
-                CheinButton(L12Copy.cantBuy.text(lang), enabled: false, disabledReason: L12Copy.deviceBlock.text(lang)) {}
+                CheinButton(L12Copy.cantBuy.text(lang), enabled: false) {}
+                    .opacity(0.38)
+                Text(L12Copy.deviceBlock.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
             case "requote":
                 Text(L12Copy.quoteDown.text(lang))
                     .font(.chein(.footnote))

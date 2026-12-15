@@ -497,6 +497,8 @@ struct PlayRecapPage: View {
         PlayScreen(navTitle: "本局回顾") {
             VStack(alignment: .leading, spacing: 0) {
                 FidDReplay(record: record)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, -CheinSpace.cardGap)
                     .id("\(session.state)-\(session.params["i"] ?? "")-\(recap.title)")
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L20Copy.s(recap.modeName).text(lang))
@@ -543,6 +545,7 @@ struct PlayRecapPage: View {
                 PButton("漫游记录", kind: .secondary) { session.open("roam-history") }
                 PButton("再玩一局") { session.open("play-hub") }
             }
+            .padding(.bottom, -CheinSpace.side)
         }
     }
 }

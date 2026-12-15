@@ -393,24 +393,31 @@ struct RoamSessionPage: View {
     private var eventCard: some View {
         card(title: L03Text.eventTitle.text(lang), detail: L03Text.eventMsg.text(lang)) {
             progressBar(0.68)
-            ForEach(Array(L03Data.eventTasks.enumerated()), id: \.offset) { index, task in
-                HStack(spacing: CheinSpace.cardGap) {
-                    Image(systemName: live.eventDone[index] ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(live.eventDone[index] ? CheinColor.success : CheinColor.textSecondary)
-                    Text(task.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: L03Measure.tight)
-                    if !live.eventDone[index] {
-                        Button(L03Text.goFinish.text(lang)) {
-                            live.eventDone[index] = true
-                            chrome.say(L03Text.taskDone, lang)
+            VStack(spacing: 0) {
+                ForEach(Array(L03Data.eventTasks.enumerated()), id: \.offset) { index, task in
+                    HStack(spacing: 10) {
+                        Image(systemName: live.eventDone[index] ? "checkmark.circle.fill" : "circle")
+                            .font(.chein(.title2))
+                            .foregroundStyle(live.eventDone[index] ? CheinColor.success : CheinColor.textSecondary)
+                        Text(task.text(lang))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: L03Measure.tight)
+                        if !live.eventDone[index] {
+                            Button(L03Text.goFinish.text(lang)) {
+                                live.eventDone[index] = true
+                                chrome.say(L03Text.taskDone, lang)
+                            }
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.accent)
+                            .frame(minHeight: CheinHit.minimum)
+                            .buttonStyle(L03PressStyle())
                         }
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(minHeight: CheinHit.minimum)
-                        .buttonStyle(L03PressStyle())
+                    }
+                    .frame(minHeight: CheinHit.minimum)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(CheinColor.textPrimary.opacity(0.1)).frame(height: 0.5)
                     }
                 }
             }
