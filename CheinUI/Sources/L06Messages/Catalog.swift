@@ -24,13 +24,15 @@ enum L06Presentation: EnvironmentKey, Hashable {
     case standard, preview
     static let defaultValue = L06Presentation.standard
 
-    /// These screens own scripted conversations. Route IDs and parameters never grant a live session.
+    /// These screens use scripted conversations or local-only settings. Route IDs and parameters never grant a live session.
     func unavailableTitle(for pageID: String) -> CheinCopy? {
         guard self == .standard else { return nil }
         switch pageID {
         case "im-list": return CheinCopy(zh: "消息", en: "Messages")
         case "im-chat": return CheinCopy(zh: "聊天", en: "Chat")
         case "im-new": return CheinCopy(zh: "新消息", en: "New message")
+        case "blocked-users": return CheinCopy(zh: "黑名单", en: "Blocked")
+        case "social-privacy": return CheinCopy(zh: "私信与帖文隐私", en: "DM and post privacy")
         case "channel-create": return CheinCopy(zh: "新建群聊", en: "New group chat")
         case "channel-chat": return CheinCopy(zh: "频道", en: "Channel")
         case "channel-info": return CheinCopy(zh: "频道信息", en: "Channel info")
@@ -139,18 +141,27 @@ private struct L06RouteStack: View {
     @ViewBuilder
     private func screen(_ route: L06Route) -> some View {
         if let title = presentation.unavailableTitle(for: route.pageID) {
-            unavailable(title)
+            unavailable(title, pageID: route.pageID)
         } else {
             destination(route)
         }
     }
 
-    private func unavailable(_ title: CheinCopy) -> some View {
+    private func unavailable(_ title: CheinCopy, pageID: String) -> some View {
         L06Page(title: title, root: true) {
             ScrollView {
-                L06Status(title: CheinCopy(zh: "消息功能暂不可用", en: "Messaging is currently unavailable"),
-                          detail: CheinCopy(zh: "当前无法连接到会话，不能查看或发送消息。", en: "You can’t view or send messages here right now."))
-                    .accessibilityIdentifier("messages.unavailable")
+                switch pageID {
+                case "blocked-users":
+                    L06Status(title: CheinCopy(zh: "暂时无法查看或修改黑名单", en: "You can’t view or edit your blocked list right now."))
+                        .accessibilityIdentifier("blocked-users.unavailable")
+                case "social-privacy":
+                    L06Status(title: CheinCopy(zh: "暂时无法查看或修改隐私设置", en: "You can’t view or change your privacy settings right now."))
+                        .accessibilityIdentifier("social-privacy.unavailable")
+                default:
+                    L06Status(title: CheinCopy(zh: "消息功能暂不可用", en: "Messaging is currently unavailable"),
+                              detail: CheinCopy(zh: "当前无法连接到会话，不能查看或发送消息。", en: "You can’t view or send messages here right now."))
+                        .accessibilityIdentifier("messages.unavailable")
+                }
             }
         }
     }
