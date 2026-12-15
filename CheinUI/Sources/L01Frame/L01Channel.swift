@@ -1849,12 +1849,31 @@ struct L01ChanLift: Identifiable {
     let items: [L01ChanLiftItem]
 }
 
+/// zz-ix.js reaches the destination at the 60% keyframe, then settles in place.
+private struct L01ChanLiftMotion: ViewModifier, Animatable {
+    var animatableData: CGFloat
+    let source: CGPoint
+    let top: CGFloat
+    let reduce: Bool
+
+    func body(content: Content) -> some View {
+        let rise = min(1, animatableData / 0.6)
+        let settle = max(0, (animatableData - 0.6) / 0.4)
+        let scale = 1 + 0.035 * rise - 0.015 * settle
+        content
+            .scaleEffect(reduce ? 1 : scale)
+            .offset(x: source.x, y: reduce ? top : source.y + (top - source.y) * rise)
+    }
+}
+
 struct L01ChanLiftLayer: View {
     let lift: L01ChanLift
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var shown = false
+    // The prototype keeps the lifted copy in place while the menu fades out.
+    @State private var raised = false
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -1892,8 +1911,8 @@ struct L01ChanLiftLayer: View {
                             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                             .clipShape(CheinRadius.continuous(CheinRadius.m))
                             .shadow(color: CheinColor.ground.opacity(0.55), radius: 25, y: 20)
-                            .scaleEffect(shown && !reduce ? 1.03 : 1)
-                            .offset(x: source.minX, y: shown ? liftTop : source.minY)
+                            .modifier(L01ChanLiftMotion(animatableData: raised ? 1 : 0, source: source.origin, top: liftTop, reduce: reduce))
+                            .animation(reduce ? nil : .timingCurve(0.3, 1.3, 0.5, 1, duration: 0.38), value: raised)
                             .allowsHitTesting(false)
                     }
                 }
@@ -1915,6 +1934,7 @@ struct L01ChanLiftLayer: View {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
         .onAppear {
+            raised = true
             withAnimation(reduce ? nil : CheinMotion.pop) { shown = true }
         }
         .accessibilityElement(children: .contain)
