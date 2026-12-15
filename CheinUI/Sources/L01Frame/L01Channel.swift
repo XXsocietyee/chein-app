@@ -1808,6 +1808,55 @@ fileprivate final class L01ChanFrameBox: ObservableObject {
     var frame: CGRect = .zero
 }
 
+/// Ignore the release of a recognized hold, including when the menu closes a swipe strip.
+fileprivate struct L01ChanPress: ViewModifier {
+    @Binding var pressed: Bool
+    let onTap: () -> Void
+    let onHold: () -> Void
+    @State private var consumed = false
+    @GestureState private var legacyDown = false
+
+    func body(content: Content) -> some View {
+#if os(iOS)
+        if #available(iOS 18.0, *) {
+            content
+                .onTapGesture { if !consumed { onTap() } }
+                .gesture(L01CardPress(
+                    hold: L01Time.pressHold,
+                    pressing: { down in
+                        if down { consumed = false }
+                        pressed = down
+                    },
+                    activate: {
+                        consumed = true
+                        onHold()
+                    }
+                ))
+        } else {
+            fallback(content)
+        }
+#else
+        fallback(content)
+#endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content.gesture(
+            LongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: CheinRadius.xs)
+                .updating($legacyDown) { value, state, _ in state = value }
+                .exclusively(before: TapGesture())
+                .onEnded { result in
+                    pressed = false
+                    switch result {
+                    case .first: onHold()
+                    case .second: onTap()
+                    }
+                }
+        )
+        .onChange(of: legacyDown) { _, down in pressed = down }
+    }
+}
+
 /// A channel row: tap opens, a 0.48 s hold lifts it (`.lp-press` scale .97 while holding).
 fileprivate struct L01ChanRoomButton<Content: View>: View {
     let onTap: () -> Void
@@ -1822,13 +1871,7 @@ fileprivate struct L01ChanRoomButton<Content: View>: View {
             .scaleEffect(pressing && !reduce ? 0.97 : 1)
             .animation(reduce ? nil : CheinMotion.sheet, value: pressing)
             .contentShape(Rectangle())
-            .onTapGesture { onTap() }
-            .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
-                pressing = false
-                onHold()
-            } onPressingChanged: { down in
-                pressing = down
-            }
+            .modifier(L01ChanPress(pressed: $pressing, onTap: onTap, onHold: onHold))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onTap() }
     }
@@ -2073,7 +2116,8 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                 style: .continuous
             ))
             .contentShape(Rectangle())
-            .onTapGesture {
+            .animation(reduce ? nil : CheinMotion.press, value: pressed)
+            .modifier(L01ChanPress(pressed: $pressed, onTap: {
                 if offset != 0 {
                     settle(0)
                     return
@@ -2083,15 +2127,11 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                     return
                 }
                 onTap()
-            }
-            .onLongPressGesture(minimumDuration: L01Time.pressHold, maximumDistance: 8) {
-                pressed = false
+            }, onHold: {
                 openRow = nil
                 holds += 1
                 onHold()
-            } onPressingChanged: { down in
-                withAnimation(reduce ? nil : CheinMotion.press) { pressed = down }
-            }
+            }))
             .simultaneousGesture(drag)
             .offset(x: offset)
             .background(alignment: .trailing) {

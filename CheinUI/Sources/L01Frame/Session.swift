@@ -902,7 +902,7 @@ extension EnvironmentValues {
 
 #if os(iOS)
 @available(iOS 18.0, *)
-private struct L01CardPress: UIGestureRecognizerRepresentable {
+struct L01CardPress: UIGestureRecognizerRepresentable {
     var hold: TimeInterval
     var pressing: (Bool) -> Void
     var activate: () -> Void
