@@ -2744,6 +2744,15 @@ struct L17TopicTickets: View {
             .accessibilityAddTraits(on ? .isSelected : [])
             if on {
                 ticketBody(topic, index: index, look: look)
+            } else if folded > closedHeight {
+                L17Text(topic.subtitle, style: .subhead, color: CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s + 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: folded - closedHeight, alignment: .top)
+                    .clipped()
+                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity)
