@@ -691,6 +691,7 @@ struct L13TicketWalletView: View {
         .allowsHitTesting(!hidden && !launching)
         .accessibilityElement(children: isCurrent && flipped ? .contain : .ignore)
         .accessibilityLabel(Text(cardAccess(ticket, offset: offset)))
+        .accessibilityValue(Text(isCurrent && !flipped ? ticket.subtitle.text(lang) : ""))
         .accessibilityAction { activate() }
         .accessibilityAddTraits(.isButton)
         .accessibilityHidden(hidden)
