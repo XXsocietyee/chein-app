@@ -657,7 +657,7 @@ struct TopicEditorScreen: View {
                 .frame(minHeight: CheinHit.minimum - CheinRadius.s)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(L18TopicEdPress())
+            .buttonStyle(L18NodeTap())
             .accessibilityLabel(c("编辑\(chTitle(chapter, index).zh)故事流", "Edit the story flow of \(chTitle(chapter, index).en)").text(lang))
             if form.playMode == 2 {
                 L18Label(

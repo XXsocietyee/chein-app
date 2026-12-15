@@ -686,6 +686,11 @@ enum L18TopicEdDnD {
     static let trayInset: CGFloat = CheinRadius.s
     /// `HOLD = 350`
     static let hold: Double = 0.35
+    static let movementLimit: CGFloat = 8
+
+    static func exceededTapSlop(dx: CGFloat, dy: CGFloat) -> Bool {
+        max(abs(dx), abs(dy)) > movementLimit
+    }
 }
 
 /// Slot frames live in a reference box so measuring them never re-renders the screen.
@@ -729,13 +734,19 @@ private struct L18NodeTouch: UIViewRepresentable {
             super.touchesBegan(touches, with: event)
         }
 
+        private func withinTapRange(_ touches: Set<UITouch>) -> Bool {
+            guard let point = touches.first?.location(in: nil) else { return false }
+            return !L18TopicEdDnD.exceededTapSlop(dx: point.x - start.x, dy: point.y - start.y)
+        }
+
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            if let point = touches.first?.location(in: nil),
-               max(abs(point.x - start.x), abs(point.y - start.y)) > CheinRadius.xs {
-                state = .failed
-                return
-            }
+            guard withinTapRange(touches) else { state = .failed; return }
             super.touchesMoved(touches, with: event)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard withinTapRange(touches) else { state = .failed; return }
+            super.touchesEnded(touches, with: event)
         }
     }
 
@@ -753,7 +764,7 @@ private struct L18NodeTouch: UIViewRepresentable {
         let view = Surface()
         let hold = UILongPressGestureRecognizer(target: view, action: #selector(Surface.held(_:)))
         hold.minimumPressDuration = L18TopicEdDnD.hold
-        hold.allowableMovement = CheinRadius.xs
+        hold.allowableMovement = L18TopicEdDnD.movementLimit
         view.addGestureRecognizer(hold)
         if onTap != nil {
             let tap = Tap(target: view, action: #selector(Surface.tapped))
@@ -821,7 +832,7 @@ struct L18TopicEdSlot: ViewModifier {
         let standard = slot.simultaneousGesture(gesture, including: grab ? .all : .subviews)
         Group {
             #if os(iOS)
-            if grab, group.hasPrefix("node:") {
+            if grab, group.hasPrefix("node:") || yields {
                 slot.background { L18NodeTouch() }
                     .environment(\.nodeHold, handleNodeHold)
             } else {
@@ -868,7 +879,7 @@ struct L18TopicEdSlot: ViewModifier {
     #endif
 
     private var gesture: some Gesture {
-        LongPressGesture(minimumDuration: L18TopicEdDnD.hold, maximumDistance: CheinRadius.xs)
+        LongPressGesture(minimumDuration: L18TopicEdDnD.hold, maximumDistance: L18TopicEdDnD.movementLimit)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
             .updating($holding) { value, state, _ in
                 if case .second(true, _) = value { state = true }
