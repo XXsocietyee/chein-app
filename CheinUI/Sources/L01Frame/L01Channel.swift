@@ -1858,12 +1858,12 @@ struct L01ChanLiftLayer: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private let menuWidth: CGFloat = 250
     private let rowHeight: CGFloat = 48
 
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
+            let menuWidth = min(250, max(0, size.width - 2 * CheinSpace.side))
             let lifted = lift.preview != nil
             let source = lift.frame == .zero
                 ? CGRect(x: size.width - CheinSpace.side - CheinHit.minimum, y: size.height * 0.3, width: CheinHit.minimum, height: CheinHit.minimum)
@@ -1900,7 +1900,7 @@ struct L01ChanLiftLayer: View {
                     menu.fixedSize(horizontal: false, vertical: true)
                     ScrollView { menu }
                 }
-                    .frame(width: min(menuWidth, size.width - 2 * CheinSpace.side))
+                    .frame(width: menuWidth)
                     .frame(maxHeight: max(CheinHit.minimum, size.height - menuTop - CheinRadius.s), alignment: .top)
                     .scaleEffect(shown || reduce ? 1 : (lifted ? 0.6 : 0.3), anchor: lifted ? UnitPoint(x: 0.2, y: 0) : .topTrailing)
                     .opacity(shown ? 1 : 0)
@@ -1911,6 +1911,7 @@ struct L01ChanLiftLayer: View {
         .onAppear {
             withAnimation(reduce ? nil : CheinMotion.pop) { shown = true }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { dismiss(then: nil) }
     }
