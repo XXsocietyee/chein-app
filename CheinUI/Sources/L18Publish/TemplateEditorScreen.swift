@@ -1386,6 +1386,7 @@ struct TemplateEditorScreen: View {
                             Image(systemName: "checkmark")
                                 .font(.chein(.body, weight: .bold))
                                 .opacity(spec.value == option.key ? 1 : 0)
+                                .accessibilityHidden(true)
                         }
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
