@@ -457,7 +457,7 @@ struct FriendProfileView: View {
                 let photo = CheinPicture(L06PostPhoto.pictures(post: post.id, phase: "normal").first ?? "fe-night.jpg")
                 photo
                     .frame(maxWidth: .infinity)
-                    .frame(height: CheinSpace.sectionTop * 5)
+                    .frame(height: CheinProfile.mediaHeight)
                     .overlay {
                         photo.blur(radius: CheinRadius.s, opaque: true)
                             .mask(LinearGradient(stops: [
