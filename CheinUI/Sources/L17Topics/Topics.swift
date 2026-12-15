@@ -375,13 +375,25 @@ struct L17TopicDetail: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        cover(viewport: viewport, proxy: proxy)
-                            .id("s1")
-                        gallery
-                            .id("s2")
-                        banner
-                        stats
-                        if showsJourney { journey }
+                        // Measure the whole lead-in together so scrolling past the cover cannot change its estimated height.
+                        VStack(alignment: .leading, spacing: 0) {
+                            cover(viewport: viewport, proxy: proxy)
+                                .id("s1")
+                            gallery
+                                .id("s2")
+                            banner
+                            stats
+                            if showsJourney { journey }
+                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            guard state == "route", !didJump, height > 0 else { return }
+                            // topic.js positions the tab strip 300 pt below the screen edge.
+                            let top = outer.frame(in: .global).minY + CheinHit.minimum
+                            let space = max(1, outer.size.height - CheinHit.minimum)
+                            let position = (CheinSpace.sectionTop * 10 - top) / space
+                            didJump = true
+                            proxy.scrollTo("tabs", anchor: UnitPoint(x: 0.5, y: min(0.5, max(0, position))))
+                        }
                         Color.clear.frame(height: 0).id("tabs")
                         Section {
                             pane
@@ -411,14 +423,6 @@ struct L17TopicDetail: View {
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     nav(solid: solidNav, menu: true)
-                }
-                .onAppear {
-                    guard state == "route", !didJump else { return }
-                    didJump = true
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 120_000_000)
-                        proxy.scrollTo("tabs", anchor: .top)
-                    }
                 }
             }
         }
