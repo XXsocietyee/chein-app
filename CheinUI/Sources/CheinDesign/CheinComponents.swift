@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit.UIGestureRecognizerSubclass
+#endif
 
 public struct CheinButton: View {
     public enum Kind {
@@ -419,4 +422,101 @@ private struct CheinWithdrawalContact: ViewModifier {
             Text(verbatim: valid ? id : CheinCopy(zh: "客服微信号暂不可用", en: "Support WeChat ID is temporarily unavailable.").text(lang))
         }
     }
+}
+
+public extension View {
+    /// Yield vertical movement before the row competes with its enclosing scroll view.
+    func cheinRowSwipe(changed: @escaping (CGSize) -> Void, ended: @escaping (Bool) -> Void) -> some View {
+        modifier(CheinRowSwipe(changed: changed, ended: ended))
+    }
+}
+
+private struct CheinRowSwipe: ViewModifier {
+    let changed: (CGSize) -> Void
+    let ended: (Bool) -> Void
+    @GestureState private var tracking = false
+
+    func body(content: Content) -> some View {
+#if os(iOS)
+        if #available(iOS 18.0, *) {
+            content.gesture(Pan(changed: changed, ended: ended))
+        } else {
+            legacy(content)
+        }
+#else
+        legacy(content)
+#endif
+    }
+
+    private func legacy(_ content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                .updating($tracking) { _, active, _ in active = true }
+                .onChanged { changed($0.translation) }
+                .onEnded { _ in ended(false) }
+        )
+        .onChange(of: tracking) { _, active in
+            if !active { ended(true) }
+        }
+    }
+
+#if os(iOS)
+    @available(iOS 18.0, *)
+    private struct Pan: UIGestureRecognizerRepresentable {
+        let changed: (CGSize) -> Void
+        let ended: (Bool) -> Void
+
+        final class Recognizer: UIGestureRecognizer {
+            private var origin = CGPoint.zero
+            private(set) var delta = CGSize.zero
+
+            override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+                guard numberOfTouches == 1, let touch = touches.first else {
+                    state = state == .possible ? .failed : .cancelled
+                    return
+                }
+                origin = touch.location(in: nil)
+                delta = .zero
+            }
+
+            override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+                guard let point = touches.first?.location(in: nil) else { return }
+                let dx = point.x - origin.x
+                let dy = point.y - origin.y
+                delta = CGSize(width: dx, height: dy)
+                if state == .possible {
+                    guard max(abs(dx), abs(dy)) > 10 else { return }
+                    guard abs(dx) > abs(dy) * 1.3 else {
+                        state = .failed
+                        return
+                    }
+                    state = .began
+                } else {
+                    state = .changed
+                }
+            }
+
+            override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+                state = state == .possible ? .failed : .ended
+            }
+
+            override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+                state = state == .possible ? .failed : .cancelled
+            }
+        }
+
+        func makeUIGestureRecognizer(context: Context) -> Recognizer {
+            Recognizer(target: nil, action: nil)
+        }
+
+        func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
+            switch recognizer.state {
+            case .began, .changed: changed(recognizer.delta)
+            case .ended: ended(false)
+            case .cancelled: ended(true)
+            default: break
+            }
+        }
+    }
+#endif
 }

@@ -39,7 +39,6 @@ struct L06IMListRow: View {
     @State private var offset: CGFloat = 0
     @State private var start: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @GestureState private var tracking = false
     @State private var axis: Axis?
     @State private var pressing = false
     @State private var consumed = false
@@ -49,14 +48,14 @@ struct L06IMListRow: View {
 
     var body: some View {
         interactiveCard
-            .simultaneousGesture(drag)
+            .cheinRowSwipe(changed: moveRow, ended: finishRow)
             .offset(x: offset)
             .frame(maxWidth: .infinity)
             .background(alignment: .trailing) {
                 strip
                     .frame(width: max(0, -offset), alignment: .trailing)
                     .clipped()
-                    .allowsHitTesting(isOpen && !tracking && offset == -reveal)
+                    .allowsHitTesting(isOpen && axis == nil && offset == -reveal)
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
             .overlay {
@@ -66,12 +65,6 @@ struct L06IMListRow: View {
                     .allowsHitTesting(false)
             }
             .animation(reduce ? nil : CheinMotion.glass, value: highlighted)
-            .onChange(of: tracking) { _, active in
-                // System interruptions and scroll arbitration can skip onEnded.
-                guard !active, let locked = axis else { return }
-                axis = nil
-                if locked == .horizontal { settle(start < 0 && isOpen) }
-            }
             .onChange(of: isOpen) { _, open in
                 if !open {
                     if axis == .horizontal { axis = .vertical }
@@ -380,33 +373,34 @@ struct L06IMListRow: View {
         onOpenChange(open)
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($tracking) { _, active, _ in active = true }
-            .onChanged { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
-                if axis == nil {
-                    guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
-                        if abs(dy) > 10 { axis = .vertical }
-                        return
-                    }
-                    axis = .horizontal
-                    start = offset
-                    pressing = false
-                    onOpenChange(true)
-                }
-                guard axis == .horizontal else { return }
-                var x = start + dx
-                if x > 0 { x *= 0.25 }
-                if x < -reveal { x = -reveal + (x + reveal) * 0.3 }
-                offset = x
+    private func moveRow(_ translation: CGSize) {
+        let dx = translation.width
+        let dy = translation.height
+        if axis == nil {
+            guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
+                if abs(dy) > 10 { axis = .vertical }
+                return
             }
-            .onEnded { _ in
-                defer { axis = nil }
-                guard axis == .horizontal else { return }
-                settle(offset < -reveal * 0.4)
-            }
+            axis = .horizontal
+            start = offset
+            pressing = false
+            onOpenChange(true)
+        }
+        guard axis == .horizontal else { return }
+        var x = start + dx
+        if x > 0 { x *= 0.25 }
+        if x < -reveal { x = -reveal + (x + reveal) * 0.3 }
+        offset = x
+    }
+
+    private func finishRow(cancelled: Bool) {
+        defer { axis = nil }
+        guard axis == .horizontal else { return }
+        if cancelled {
+            settle(start < 0 && isOpen)
+            return
+        }
+        settle(offset < -reveal * 0.4)
     }
 }
 

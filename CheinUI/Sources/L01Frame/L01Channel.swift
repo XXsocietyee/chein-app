@@ -2096,7 +2096,6 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
     @State private var base: CGFloat = 0
-    @GestureState private var tracking = false
     @State private var axis: Axis?
     @State private var pressed = false
     @State private var holds = 0
@@ -2132,24 +2131,17 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
                 holds += 1
                 onHold()
             }))
-            .simultaneousGesture(drag)
+            .cheinRowSwipe(changed: moveRow, ended: finishRow)
             .offset(x: offset)
             .background(alignment: .trailing) {
                 if offset < 0 {
                     actionStrip
                         .frame(width: max(-offset, 0))
                         .frame(maxHeight: .infinity)
-                        .allowsHitTesting(openRow == id && !tracking && offset == -revealWidth)
+                        .allowsHitTesting(openRow == id && axis == nil && offset == -revealWidth)
                 }
             }
             .clipShape(CheinRadius.continuous(CheinRadius.s))
-        .onChange(of: tracking) { _, active in
-            // Scroll arbitration can interrupt the drag without calling onEnded.
-            guard !active, let locked = axis else { return }
-            axis = nil
-            guard locked == .horizontal else { return }
-            settle(openRow == id ? base : 0)
-        }
         .onChange(of: openRow) { _, next in
             guard next != id else { return }
             if axis == .horizontal {
@@ -2201,35 +2193,36 @@ fileprivate struct L01ChanSwipeRow<Content: View>: View {
         .frame(minWidth: 0)
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($tracking) { _, active, _ in active = true }
-            .onChanged { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
-                if axis == nil {
-                    guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
-                        if abs(dy) > 10 { axis = .vertical }
-                        return
-                    }
-                    axis = .horizontal
-                    pressed = false
-                    base = offset
-                    openRow = id
-                }
-                guard axis == .horizontal else { return }
-                var x = base + dx
-                if x > 0 { x *= 0.25 }
-                if x < -revealWidth {
-                    x = -revealWidth + (x + revealWidth) * 0.3
-                }
-                offset = x
+    private func moveRow(_ translation: CGSize) {
+        let dx = translation.width
+        let dy = translation.height
+        if axis == nil {
+            guard abs(dx) > 10, abs(dx) > abs(dy) * 1.3 else {
+                if abs(dy) > 10 { axis = .vertical }
+                return
             }
-            .onEnded { _ in
-                defer { axis = nil }
-                guard axis == .horizontal else { return }
-                settle(offset < -revealWidth * 0.4 ? -revealWidth : 0)
-            }
+            axis = .horizontal
+            pressed = false
+            base = offset
+            openRow = id
+        }
+        guard axis == .horizontal else { return }
+        var x = base + dx
+        if x > 0 { x *= 0.25 }
+        if x < -revealWidth {
+            x = -revealWidth + (x + revealWidth) * 0.3
+        }
+        offset = x
+    }
+
+    private func finishRow(cancelled: Bool) {
+        defer { axis = nil }
+        guard axis == .horizontal else { return }
+        if cancelled {
+            settle(openRow == id ? base : 0)
+            return
+        }
+        settle(offset < -revealWidth * 0.4 ? -revealWidth : 0)
     }
 
     private func settle(_ to: CGFloat) {
