@@ -85,13 +85,26 @@ extension AnyTransition {
 
 // A button's built-in press competes with the enclosing stop's long press.
 struct L18NodeTap: PrimitiveButtonStyle {
+    #if os(iOS)
+    @Environment(\.nodeHold) private var onHold
+    #endif
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .onTapGesture { configuration.trigger() }
-            .accessibilityRepresentation {
-                Button { configuration.trigger() } label: { configuration.label }
-                    .buttonStyle(.plain)
+        Group {
+            #if os(iOS)
+            if onHold != nil {
+                configuration.label.overlay { L18NodeTouch(onTap: configuration.trigger) }
+            } else {
+                configuration.label.onTapGesture { configuration.trigger() }
             }
+            #else
+            configuration.label.onTapGesture { configuration.trigger() }
+            #endif
+        }
+        .accessibilityRepresentation {
+            Button { configuration.trigger() } label: { configuration.label }
+                .buttonStyle(.plain)
+        }
     }
 }
 
@@ -699,21 +712,60 @@ struct L18TopicEdDrag: Equatable {
 }
 
 #if os(iOS)
-@available(iOS 18.0, *)
-private struct L18NodeHold: UIGestureRecognizerRepresentable {
-    let handle: (UIGestureRecognizer.State, CGPoint) -> Void
+private extension EnvironmentValues {
+    @Entry var nodeHold: ((UIGestureRecognizer.State, CGPoint) -> Void)? = nil
+}
 
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let hold = UILongPressGestureRecognizer()
-        hold.minimumPressDuration = L18TopicEdDnD.hold
-        hold.allowableMovement = CheinRadius.xs
-        hold.delaysTouchesBegan = false
-        hold.cancelsTouchesInView = true
-        return hold
+// Both recognizers live on the same surface. Moving before the hold lets the scroll view win.
+private struct L18NodeTouch: UIViewRepresentable {
+    @Environment(\.nodeHold) private var onHold
+    var onTap: (() -> Void)?
+
+    private final class Tap: UITapGestureRecognizer {
+        private var start = CGPoint.zero
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            start = touches.first?.location(in: nil) ?? .zero
+            super.touchesBegan(touches, with: event)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            if let point = touches.first?.location(in: nil),
+               max(abs(point.x - start.x), abs(point.y - start.y)) > CheinRadius.xs {
+                state = .failed
+                return
+            }
+            super.touchesMoved(touches, with: event)
+        }
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-        handle(recognizer.state, context.converter.location(in: .global))
+    final class Surface: UIView {
+        var onTap: (() -> Void)?
+        var onHold: ((UIGestureRecognizer.State, CGPoint) -> Void)?
+
+        @objc func tapped() { onTap?() }
+        @objc func held(_ gesture: UILongPressGestureRecognizer) {
+            onHold?(gesture.state, gesture.location(in: nil))
+        }
+    }
+
+    func makeUIView(context: Context) -> Surface {
+        let view = Surface()
+        let hold = UILongPressGestureRecognizer(target: view, action: #selector(Surface.held(_:)))
+        hold.minimumPressDuration = L18TopicEdDnD.hold
+        hold.allowableMovement = CheinRadius.xs
+        view.addGestureRecognizer(hold)
+        if onTap != nil {
+            let tap = Tap(target: view, action: #selector(Surface.tapped))
+            tap.require(toFail: hold)
+            view.addGestureRecognizer(tap)
+        }
+        return view
+    }
+
+    func updateUIView(_ view: Surface, context: Context) {
+        view.onTap = onTap
+        view.onHold = onHold
     }
 }
 #endif
@@ -769,8 +821,9 @@ struct L18TopicEdSlot: ViewModifier {
         let standard = slot.simultaneousGesture(gesture, including: grab ? .all : .subviews)
         Group {
             #if os(iOS)
-            if #available(iOS 18.0, *), grab, group.hasPrefix("node:") {
-                slot.contentShape(Rectangle()).gesture(L18NodeHold(handle: handleNodeHold))
+            if grab, group.hasPrefix("node:") {
+                slot.background { L18NodeTouch() }
+                    .environment(\.nodeHold, handleNodeHold)
             } else {
                 standard
             }
