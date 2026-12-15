@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 
 // journey-xmas (选一座城) and journey-xmas-city (城市路线) — proto/pages/roam-journey/journey.js.
@@ -174,6 +175,7 @@ struct JourneyXmasPage: View {
 }
 
 struct JourneyXmasCityPage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -206,11 +208,16 @@ struct JourneyXmasCityPage: View {
         Group {
             if state == "notfound" {
                 L05Screen(title: CheinCopy(zh: "", en: ""), showsLargeTitle: false) {
-                    L05Status(
-                        symbol: "mappin.and.ellipse",
-                        title: CheinCopy(zh: "没有这座城", en: "No such city"),
-                        actionTitle: CheinCopy(zh: "返回", en: "Back")
-                    ) { l05.back() }
+                    if sessionPage != nil {
+                        ScrollView {
+                            missingCity
+                            L05LinkButton(title: CheinCopy(zh: "重新选择城市", en: "Choose another city")) {
+                                l05.open(CheinLink.to("journey-xmas"))
+                            }
+                        }
+                    } else {
+                        missingCity
+                    }
                 }
             } else {
                 mapScreen
@@ -232,6 +239,14 @@ struct JourneyXmasCityPage: View {
         .l05PopAsk($ask)
         .l05Toast($toast)
         .onChange(of: state) { _, _ in paneTick += 1 }
+    }
+
+    private var missingCity: some View {
+        L05Status(
+            symbol: "mappin.and.ellipse",
+            title: CheinCopy(zh: "没有这座城", en: "No such city"),
+            actionTitle: CheinCopy(zh: "返回", en: "Back")
+        ) { l05.back() }
     }
 
     // MARK: map screen

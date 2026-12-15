@@ -391,7 +391,24 @@ struct L03GlassIn: ViewModifier {
     }
 }
 
+// Prototype parameters (including decimal IDs) do not prove a server selection.
+enum L03Entry: Equatable {
+    case local, session(String), missingPOI, missingRoute
+
+    static func resolve(_ id: String, hosted: Bool) -> Self {
+        guard hosted else { return .local }
+        switch id {
+        case "roam-map", "roam-start", "official-routes": return .session(id)
+        case "poi-detail": return .missingPOI
+        case "official-route": return .missingRoute
+        default: return .local
+        }
+    }
+}
+
 struct L03Root: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
+    @Environment(\.cheinLocalBack) private var localBack
     let pageID: String
     let state: String
     var params: [String: String] = [:]
@@ -408,6 +425,8 @@ struct L03Root: View {
             ZStack(alignment: .topLeading) {
                 if chrome.path.count < 2 {
                     lane(pageID, state: state, params: params, root: true)
+                        .allowsHitTesting(chrome.path.isEmpty)
+                        .accessibilityHidden(!chrome.path.isEmpty)
                         .offset(x: chrome.path.isEmpty ? 0 : -width * 0.3 * (1 - progress))
                 }
                 // Keep the session and its recap alive while the record covers it.
@@ -435,9 +454,49 @@ struct L03Root: View {
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !chrome.path.isEmpty) }
     }
 
+    @ViewBuilder
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
+        switch L03Entry.resolve(id, hosted: sessionPage != nil) {
+        case .local:
+            NavigationStack {
+                L03Page(pageID: id, state: state, params: params, isRoot: root)
+            }
+        case .session(let key):
+            if let sessionPage, let path = CheinSessionPage.path(for: key) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, { close(root) })
+            } else {
+                CheinBackButton { close(root) }
+            }
+        case .missingPOI:
+            missing(root, isRoute: false)
+        case .missingRoute:
+            missing(root, isRoute: true)
+        }
+    }
+
+    private func close(_ root: Bool) {
+        if root, let localBack { localBack() } else { chrome.pop() }
+    }
+
+    // No preview share menu or route actions while the real object is unknown.
+    private func missing(_ root: Bool, isRoute: Bool) -> some View {
         NavigationStack {
-            L03Page(pageID: id, state: state, params: params, isRoot: root)
+            ScrollView {
+                L03StateBox(symbol: isRoute ? "tray" : "mappin",
+                            title: (isRoute ? L03Text.gone : L03Text.missingNode).text(lang),
+                            actionTitle: (isRoute ? L03Text.routes : L03Text.backMap).text(lang)) {
+                    chrome.go(isRoute ? CheinLink.to("official-routes") : CheinLink.to("roam-map"))
+                }
+            }
+            .background(L03Ambient())
+            .navigationTitle((isRoute ? L03Text.routeDetail : L03Text.spot).text(lang))
+            .l03LargeNav()
+            .toolbar {
+                ToolbarItem(placement: .l03Lead) {
+                    CheinBackButton { close(root) }
+                }
+            }
         }
     }
 

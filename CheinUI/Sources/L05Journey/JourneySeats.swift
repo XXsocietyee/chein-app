@@ -1,8 +1,10 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 import CheinAssets
 
 struct JourneySeatsPage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -65,6 +67,11 @@ struct JourneySeatsPage: View {
             L05InvSkeleton(kind: .profile)
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
+            if sessionPage != nil {
+                L05LinkButton(title: CheinCopy(zh: "查看我的订单", en: "View my orders")) {
+                    l05.open(CheinLink.to("order-list"))
+                }
+            }
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
         case "error":

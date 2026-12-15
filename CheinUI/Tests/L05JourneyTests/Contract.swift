@@ -29,3 +29,16 @@ enum L05JourneyContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func l05Host() {
+    for id in ["journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d"] {
+        #expect(L05Entry.resolve(id, hosted: true) == .missing("missing-param"))
+    }
+    #expect(L05Entry.resolve("journey-xmas", hosted: true) == .session("journey-xmas"))
+    #expect(L05Entry.resolve("journey-xmas-city", hosted: true) == .missing("notfound"))
+    #expect(L05Entry.resolve("order-list", hosted: true) == .session("order-list"))
+    #expect(L05Entry.resolve("p3-badge-wall", hosted: true) == .session("p3-badge-wall"))
+    for id in L05JourneyContract.ids {
+        #expect(L05Entry.resolve(id, hosted: false) == .local)
+    }
+}

@@ -24,3 +24,14 @@ enum L03RoamLiveContract {
         #expect(page.title.isEmpty == false)
     }
 }
+
+@Test func l03Host() {
+    for id in ["roam-map", "roam-start", "official-routes"] {
+        #expect(L03Entry.resolve(id, hosted: true) == .session(id))
+    }
+    #expect(L03Entry.resolve("poi-detail", hosted: true) == .missingPOI)
+    #expect(L03Entry.resolve("official-route", hosted: true) == .missingRoute)
+    for id in L03RoamLiveContract.ids {
+        #expect(L03Entry.resolve(id, hosted: false) == .local)
+    }
+}

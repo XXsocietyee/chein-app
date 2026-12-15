@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinRoute
 import CheinDesign
 
 // p3-badge-wall + the badge sheet, p3-badge-3d. Prototype: proto/pages/roam-journey/p3.js.
@@ -282,6 +283,7 @@ struct BadgeSheet: View {
 }
 
 struct Badge3DPage: View {
+    @Environment(\.cheinSessionPage) private var sessionPage
     @Binding var state: String
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
@@ -321,6 +323,11 @@ struct Badge3DPage: View {
             ScrollView {
                 L05Status(symbol: "medal", title: CheinCopy(zh: "这个徽章打不开", en: "This badge can't be opened"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
                     l05.back()
+                }
+                if sessionPage != nil {
+                    L05LinkButton(title: CheinCopy(zh: "查看我的勋章", en: "View my badges")) {
+                        l05.open(CheinLink.to("p3-badge-wall"))
+                    }
                 }
             }
         } else {

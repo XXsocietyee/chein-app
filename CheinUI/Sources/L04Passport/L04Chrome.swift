@@ -331,9 +331,13 @@ struct L04Host: View {
             ZStack {
                 L04Router(pageID: pageID, state: state, params: params)
                     .offset(x: baseX(width))
+                    .allowsHitTesting(session.path.isEmpty)
+                    .accessibilityHidden(!session.path.isEmpty)
                 ForEach(Array(session.path.enumerated()), id: \.element.id) { index, step in
                     L04Router(pageID: step.pageID, state: step.state, params: step.params)
                         .offset(x: layerX(index, width))
+                        .allowsHitTesting(index == session.path.count - 1)
+                        .accessibilityHidden(index != session.path.count - 1)
                         .zIndex(Double(index + 1))
                         .transition(.offset(x: width))
                 }
@@ -515,13 +519,57 @@ struct L04Hexagon: Shape {
     }
 }
 
+enum L04Entry: Equatable {
+    case local, session(String), missingRecord
+
+    static func resolve(_ id: String, hosted: Bool) -> Self {
+        guard hosted else { return .local }
+        switch id {
+        case "roam-passport", "roam-history": return .session(id)
+        case "roam-record": return .missingRecord
+        default: return .local
+        }
+    }
+}
+
 struct L04Router: View {
+    @Environment(\.cheinLocalBack) private var localBack
+    @EnvironmentObject private var session: L04Session
     @Environment(\.cheinSessionPage) private var sessionPage
     let pageID: String
     let state: String
     var params: [String: String] = [:]
 
     var body: some View {
+        switch L04Entry.resolve(pageID, hosted: sessionPage != nil) {
+        case .session(let key):
+            if let sessionPage, let path = CheinSessionPage.path(for: key) {
+                sessionPage(path)
+                    .environment(\.cheinLocalBack, { close() })
+            } else {
+                CheinBackButton { close() }
+            }
+        case .missingRecord:
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+                    L04Header(title: L04Copy.thisRoam, back: close)
+                    L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath",
+                                title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
+                        session.open(CheinLink.to("roam-history"))
+                    }
+                }
+            }
+            .l04Fill(CheinColor.ground)
+        case .local:
+            localPage
+        }
+    }
+
+    private func close() {
+        if session.path.isEmpty, let localBack { localBack() } else { session.pop() }
+    }
+
+    private var localPage: some View {
         Group {
             switch pageID {
             case "roam-passport": PassportPage(state: state)
@@ -547,6 +595,7 @@ struct L04Header: View {
     var subtitle: CheinCopy? = nil
     var showsBack: Bool = true
     var showsShare: Bool = false
+    var back: (() -> Void)? = nil
     var titleSpacing: CGFloat = CheinSpace.side
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L04Session
@@ -555,7 +604,7 @@ struct L04Header: View {
         VStack(alignment: .leading, spacing: titleSpacing) {
             HStack(spacing: CheinSpace.side) {
                 if showsBack {
-                    CheinBackButton { session.pop() }
+                    CheinBackButton { if let back { back() } else { session.pop() } }
                 }
                 Spacer(minLength: 0)
                 if showsShare {

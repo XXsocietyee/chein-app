@@ -39,3 +39,13 @@ enum L04PassportContract {
         }
     }
 }
+
+@Test func l04Host() {
+    for id in ["roam-passport", "roam-history"] {
+        #expect(L04Entry.resolve(id, hosted: true) == .session(id))
+    }
+    #expect(L04Entry.resolve("roam-record", hosted: true) == .missingRecord)
+    for id in L04PassportContract.ids {
+        #expect(L04Entry.resolve(id, hosted: false) == .local)
+    }
+}
