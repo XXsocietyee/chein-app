@@ -170,6 +170,24 @@ public enum CheinCityStamp {
     public static let feed = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 1.6)
 }
 
+/// v36 member/00-base.js, account.js and channel/_shared.js.
+public enum CheinProfile {
+    public static let avatarSize: CGFloat = 96
+    public static let statSize: CGFloat = 24
+    public static let mediaHeight: CGFloat = 150
+
+    public static func statFont(size: CGFloat) -> Font {
+        .system(size: size, weight: .bold)
+    }
+}
+
+/// v36 topic-template/native.js welcome header and topic.js route pane.
+public enum CheinTopic {
+    public static let welcomeTop: CGFloat = 108
+    public static let routeTop: CGFloat = 300
+    public static let mapGround = Color(red: 13 / 255, green: 18 / 255, blue: 32 / 255)
+}
+
 public enum CheinRadius {
     public static let xs: CGFloat = 8
     public static let s: CGFloat = 12
