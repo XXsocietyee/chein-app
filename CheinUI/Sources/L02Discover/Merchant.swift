@@ -973,11 +973,13 @@ struct L02MerchantIntro: View {
         }
         return VStack(alignment: .leading, spacing: CheinRadius.xs) {
             chip
+                .frame(minHeight: 26)
             Text(text.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineSpacing(4)
                 .l02Wrap()
+                .padding(.vertical, 3)
                 .padding(.bottom, CheinRadius.s)
         }
         .padding(CheinSpace.side)
