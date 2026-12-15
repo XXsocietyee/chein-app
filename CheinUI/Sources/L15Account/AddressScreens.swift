@@ -211,7 +211,8 @@ struct AddressEditScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: editing ? AnyView(AccountIconButton(systemImage: "trash", label: C("删除", "Delete"), action: remove)) : nil)
+            AccountNav(trailing: editing ? AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)) : nil)
+                .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             if phase == "loading" {
                 AccountLargeTitle(title: heading)
                 AccountSkeleton(rows: 2)
@@ -235,6 +236,7 @@ struct AddressEditScreen: View {
             } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" {
                 ScrollView {
                     AccountLargeTitle(title: heading)
+                        .padding(.bottom, -AccountMetrics.hair)
                     ParticipantField(
                         title: C("姓名", "Name"),
                         placeholder: C("输入姓名", "Enter your name"),
@@ -254,48 +256,30 @@ struct AddressEditScreen: View {
                         phone: true
                     )
                     AccountGroup(rise: 1) {
-                        AccountRow(
+                        AccountDetailCell(
                             title: C("使用本机号码", "Use this device's number"),
                             subtitle: C("138****8001", "138****8001"),
-                            systemImage: "phone",
+                            systemImage: "iphone.gen3",
                             action: useDevice
                         )
+                        .padding(.vertical, AccountMetrics.stackGap)
                     }
-                    .padding(.top, CheinSpace.side)
-                    if phase == "submitting" {
-                        AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
-                    } else if phase == "success" {
-                        AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
-                    } else if phase == "failed" {
-                        AccountBanner(tone: .failure, text: C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
-                            save()
-                        }
-                    }
-                }
-                if phase == "submitting" || saving {
-                    AccountBusyBar()
-                } else {
-                    VStack(alignment: .leading, spacing: AccountMetrics.tight) {
-                        CheinButton(hub.text(C("保存参与人信息", "Save participant info"))) {
-                            if complete {
-                                formNote = nil
+                    .padding(.bottom, CheinSpace.side)
+                    Group {
+                        if phase == "submitting" {
+                            AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
+                        } else if phase == "success" {
+                            AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
+                        } else if phase == "failed" {
+                            AccountBanner(tone: .failure, text: C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
                                 save()
-                            } else {
-                                formNote = hub.text(missing)
-                                hub.pulse(.warning)
                             }
-                        }
-                        .opacity(complete ? 1 : AccountMetrics.dim)
-                        if let formNote {
-                            Text(formNote)
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinColor.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, AccountMetrics.tight)
+                    // account.js has a 100 pt spacer, then 18 pt of padding above the CTA.
+                    saveBar
+                        .padding(.top, 100 + AccountMetrics.stackGap)
                 }
             }
         }
@@ -319,6 +303,34 @@ struct AddressEditScreen: View {
         .modifier(LaneChrome())
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    @ViewBuilder private var saveBar: some View {
+        if phase == "submitting" || saving {
+            AccountBusyBar()
+        } else {
+            VStack(alignment: .leading, spacing: AccountMetrics.tight) {
+                CheinButton(hub.text(C("保存参与人信息", "Save participant info"))) {
+                    if complete {
+                        formNote = nil
+                        save()
+                    } else {
+                        formNote = hub.text(missing)
+                        hub.pulse(.warning)
+                    }
+                }
+                .opacity(complete ? 1 : AccountMetrics.dim)
+                if let formNote {
+                    Text(formNote)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, AccountMetrics.tight)
+        }
     }
 
     private var heading: CheinCopy {
@@ -425,11 +437,11 @@ private struct ParticipantField: View {
     /// the value sits on 30/18/12 padding; focus lifts the fill, an error tints it red; the hint is 12 pt, 8/6 out.
     var body: some View {
         VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-            ZStack(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: AccountMetrics.stackGap) {
                 HStack(spacing: 2) {
                     Text(hub.text(title))
                         .font(.chein(.caption, weight: .medium))
-                        .foregroundStyle(CheinColor.textTertiary)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                     Text("*")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.destructive)
@@ -437,11 +449,10 @@ private struct ParticipantField: View {
                 .padding(.leading, CheinRadius.card - 4)
                 .padding(.top, CheinRadius.s - 2)
                 .allowsHitTesting(false)
-                TextField(hub.text(placeholder), text: $text)
+                TextField(hub.text(placeholder), text: $text, prompt: Text(hub.text(placeholder)).foregroundColor(CheinColor.textSecondary))
                     .focused($focused)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .padding(.top, CheinSpace.sectionTop)
                     .padding(.bottom, CheinRadius.s)
                     .padding(.horizontal, CheinRadius.card - 4)
                     #if os(iOS)
@@ -454,22 +465,24 @@ private struct ParticipantField: View {
                         }
                     }
             }
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight + 4, alignment: .topLeading)
             .background(fill, in: CheinRadius.continuous(CheinRadius.card))
             .contentShape(CheinRadius.continuous(CheinRadius.card))
             .onTapGesture { focused = true }
             .animation(CheinMotion.glass, value: focused)
             .animation(CheinMotion.glass, value: error)
-            Text(hub.text(shownHint))
-                .font(.chein(.caption))
-                .foregroundStyle(error ? CheinColor.destructive : CheinColor.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, AccountMetrics.stackGap)
-                .contentTransition(.opacity)
+            if !hub.text(shownHint).isEmpty {
+                Text(hub.text(shownHint))
+                    .font(.chein(.caption))
+                    .foregroundStyle(error ? CheinColor.destructive : CheinColor.textPrimary.opacity(0.72))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, AccountMetrics.stackGap)
+                    .contentTransition(.opacity)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side - AccountMetrics.hair)
+        .padding(.bottom, hub.text(shownHint).isEmpty ? CheinSpace.titleToContent : CheinSpace.side)
     }
 
     private var fill: Color {

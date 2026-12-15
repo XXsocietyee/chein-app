@@ -6,6 +6,8 @@ struct LegalScreen: View {
     let state: String
     let params: [String: String]
     @State private var closed: Set<Int> = []
+    // A 15 pt subheadline already contributes 3 pt of leading toward v36’s 26 pt line height.
+    @ScaledMetric(relativeTo: .subheadline) private var paragraphSpacing = AccountMetrics.docLeading - 3
 
     private var document: LegalDocument {
         if state == "deregister" || params["type"] == "deregister" {
@@ -17,16 +19,18 @@ struct LegalScreen: View {
     var body: some View {
         AccountScreen(ground: .settings) {
             AccountNav(trailing: AnyView(AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }))
+                .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             if state == "loading" {
                 legalSkeleton
             } else if state == "normal" || state == "deregister" {
                 ScrollView {
                     AccountLargeTitle(title: document.title, style: .title1)
+                        .padding(.bottom, -2)
                     // proto .member-doc .intro: 15 pt --ink2 at 1.75 line height, 18 pt above the first section.
                     Text(hub.text(document.intro))
                         .font(.chein(.subhead))
-                        .lineSpacing(AccountMetrics.docLeading)
-                        .foregroundStyle(CheinColor.textSecondary)
+                        .lineSpacing(paragraphSpacing)
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, CheinSpace.side)
@@ -67,13 +71,13 @@ struct LegalScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // proto h5 svg: 16 pt chevron at 50 %, turning -90° on the spring when closed.
                     Image(systemName: "chevron.down")
-                        .font(.chein(.subhead, weight: .semibold))
+                        .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.5))
                         .rotationEffect(.degrees(open ? 0 : -90))
                         .animation(CheinMotion.pop, value: open)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .frame(width: CheinSpace.side, height: CheinHit.minimum)
                 }
-                .padding(.vertical, AccountMetrics.hair / 2)
+                .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
             }
             .buttonStyle(AccountPressStyle())
@@ -99,8 +103,8 @@ struct LegalScreen: View {
         }
         return Text(attr)
             .font(.chein(.subhead))
-            .lineSpacing(AccountMetrics.docLeading)
-            .foregroundStyle(CheinColor.textSecondary)
+            .lineSpacing(paragraphSpacing)
+            .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .padding(.bottom, AccountMetrics.hair)
