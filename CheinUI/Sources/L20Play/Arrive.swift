@@ -255,6 +255,7 @@ struct AppealSheet: View {
 struct PlayScanPage: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var code = "380512"
     @State private var shuttering = false
     @State private var done = 0
@@ -266,14 +267,23 @@ struct PlayScanPage: View {
             } else {
                 FidBCameraBackdrop(torch: session.state == "torch")
             }
-            if session.state == "denied" {
-                denied
-            } else if session.state == "manual" {
-                manual
-            } else {
-                camera
+            VStack(spacing: 0) {
+                PlayNav(title: nil, glass: true)
+                GeometryReader { geo in
+                    let compact = typeSize.isAccessibilitySize || geo.size.height < 560
+                    ScrollView {
+                        if session.state == "denied" {
+                            denied.padding(.top, compact ? CheinSpace.side : 144)
+                        } else if session.state == "manual" {
+                            manual.padding(.top, compact ? CheinSpace.side : 110)
+                        } else {
+                            camera(compact: compact).frame(minHeight: geo.size.height)
+                        }
+                    }
+                    .scrollDismissesKeyboard(.interactively)
+                    .scrollBounceBehavior(.basedOnSize)
+                }
             }
-            PlayNav(title: nil, glass: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground.ignoresSafeArea())
@@ -282,51 +292,76 @@ struct PlayScanPage: View {
     }
 
     private var denied: some View {
-        VStack {
-            Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent)
-            StateBox(system: "camera", title: "需要相机权限", detail: "扫码到达要用相机。你也可以手动输入码下方的 6 位数字。", action: "手动输入") {
-                session.setState("manual")
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: "lock.fill")
+                .font(.chein(.title3))
+                .frame(width: 56, height: 56)
+                .background(CheinColor.secondaryFill, in: Circle())
+                .accessibilityHidden(true)
+            Txt("需要相机权限", en: "Camera permission needed", style: .title3, weight: .bold, align: .center)
+            Txt("扫码到达要用相机。你也可以手动输入码下方的 6 位数字。", en: "Scanning to arrive needs the camera. You can also enter the 6 digits below the code manually.", style: .subhead, role: .secondary, align: .center)
+                .lineSpacing(4)
+                .padding(.bottom, 10)
+            Tap(action: { session.setState("manual") }, haptic: .medium) {
+                Text(L20Copy.both("手动输入", "Enter manually").text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(.horizontal, CheinSpace.titleToContent)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.primaryFill, in: Capsule())
             }
-            Spacer()
         }
+        .padding(CheinSpace.sectionTop)
+        .frame(maxWidth: .infinity)
+        .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textPrimary.opacity(0.1), lineWidth: 1))
+        .padding(.horizontal, CheinSpace.side * 2)
+        .padding(.bottom, CheinSpace.sectionTop)
     }
 
     private var manual: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            Spacer().frame(height: CheinSpace.rowHeight)
-            Txt("输入现场编号", style: .title2, weight: .bold)
-                .padding(.horizontal, CheinSpace.side)
-            Txt("码牌下方有 6 位数字，比如 380 512。")
-                .padding(.horizontal, CheinSpace.side)
-            Txt("现场编号", style: .footnote, weight: .semibold, role: .secondary)
-                .padding(.horizontal, CheinSpace.side)
-            CheinField("例如：380512", text: $code)
-                .modifier(FidBNumberPad())
-                .onChange(of: code) { _, next in
-                    let digits = String(next.filter(\.isNumber).prefix(7))
-                    if digits != next { code = digits }
-                }
-                .accessibilityLabel(Text(L20Copy.s("现场编号").text(lang)))
-                .padding(.horizontal, CheinSpace.side)
-            Spacer()
-            Group {
+        VStack(alignment: .leading, spacing: 14) {
+            Txt("输入现场编号", style: .title3, weight: .bold)
+            Txt("码牌下方有 6 位数字，比如 380 512。", style: .subhead, role: .secondary)
+                .lineSpacing(4)
+            VStack(alignment: .leading, spacing: 0) {
+                Txt("现场编号", en: "On-site number", style: .caption, weight: .semibold, role: .secondary)
+                    .accessibilityHidden(true)
+                TextField(lang == .zh ? "例如：380512" : "e.g. 380512", text: $code)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(minHeight: CheinHit.minimum)
+                    .modifier(FidBNumberPad())
+                    .onChange(of: code) { _, next in
+                        let digits = String(next.filter(\.isNumber).prefix(7))
+                        if digits != next { code = digits }
+                    }
+                    .accessibilityLabel(Text(L20Copy.both("现场编号", "On-site number").text(lang)))
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+            .padding(.horizontal, CheinSpace.side)
+            VStack(spacing: 10) {
                 if code.count >= 6 {
                     FidBBusyButton("确认到达") { session.setState("success") }
                 } else {
                     GateButton(title: "确认到达", ready: false, missing: "先输入 6 位现场编号") {}
                 }
+                PButton("改用扫码", kind: .secondary) { session.setState("normal") }
             }
-            .padding(.horizontal, CheinSpace.side)
-            PButton("改用扫码", kind: .secondary) { session.setState("normal") }
-                .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 48)
         }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.sectionTop)
     }
 
-    private var camera: some View {
+    private func camera(compact: Bool) -> some View {
         let ok = session.state == "success"
         let bad = session.state == "invalid"
         return VStack(spacing: 0) {
-            Color.clear.frame(height: CheinSpace.rowHeight + CheinSpace.side)
+            Color.clear.frame(height: compact ? CheinSpace.side : 110)
             Txt(ok ? "已确认到达" : bad ? "这个码不属于这一站" : "对准站点的城瘾码", style: .title3, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
                 .id("t-\(session.state)")
@@ -355,11 +390,9 @@ struct PlayScanPage: View {
                 SealHold(title: "按住盖印", glyph: "码", seal: "老码头", detail: "扫码到达") {
                     session.open("play-arrive", state: "passed")
                 }
-                .padding(.horizontal, CheinSpace.titleToContent)
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
             } else if bad {
                 PButton("再扫一次") { session.setState("normal") }
-                    .padding(.horizontal, CheinSpace.titleToContent)
                     .transition(.scale(scale: 0.96).combined(with: .opacity))
             }
             Spacer(minLength: CheinSpace.side)

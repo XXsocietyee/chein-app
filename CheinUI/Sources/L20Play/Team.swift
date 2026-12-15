@@ -494,6 +494,7 @@ private func finishKit(_ session: L20Session, seal: ((String) -> Void)?, title: 
 }
 
 struct PlaySensorPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L20Session
     @State private var cleared = 0
     @State private var sealTitle: String?
@@ -542,24 +543,20 @@ struct PlaySensorPage: View {
 
     private var sensor: some View {
         PlayScreen(navTitle: nav) {
-            switch session.state {
-            case "list": list
-            case "done": done
-            case "compass": CompassTask()
-            case "shake": ShakeTask()
-            case "quiet": QuietTask()
-            case "steps": StepsTask()
-            case "facedown": FacedownTask()
-            case "tilt": TiltTask()
-            default: list
-            }
-        } bottom: {
-            if session.state == "done" {
-                VStack(spacing: CheinSpace.cardGap) {
-                    PButton("再玩一个") { session.setState("list") }
-                    PButton("回到故事", kind: .secondary) { session.open(CheinLink.to("play-session"), state: "story", outcome: "已打开故事") }
+            Group {
+                switch session.state {
+                case "list": list
+                case "done": done
+                case "compass": CompassTask()
+                case "shake": ShakeTask()
+                case "quiet": QuietTask()
+                case "steps": StepsTask()
+                case "facedown": FacedownTask()
+                case "tilt": TiltTask()
+                default: list
                 }
             }
+            .padding(.top, session.state == "done" || session.state == "quiet" ? 0 : -CheinSpace.cardGap)
         }
         .onChange(of: session.state) { _, next in
             if next == "done" { cleared += 1 }
@@ -572,13 +569,13 @@ struct PlaySensorPage: View {
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             Txt("有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。", role: .secondary)
                 .padding(.horizontal, CheinSpace.side)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap), count: 2), spacing: CheinSpace.cardGap) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.s), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: CheinRadius.s) {
                 ForEach(Sensors.kits, id: \.id) { kit in
                     Tap(action: { session.setState(kit.id) }, haptic: .selection) {
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+                        VStack(alignment: .leading, spacing: CheinRadius.s / 2) {
                             Spacer(minLength: 0)
                             Txt(kit.title, weight: .semibold)
                             Txt(kit.detail, style: .footnote, role: .secondary)
@@ -602,13 +599,19 @@ struct PlaySensorPage: View {
     }
 
     private var done: some View {
-        VStack(spacing: CheinSpace.cardGap) {
+        VStack(spacing: CheinRadius.s) {
             FidCDoneMark()
-            Txt("这一关过了", style: .title3, weight: .bold, align: .center)
-            Txt("线索已放进本局线索。", role: .secondary, align: .center)
+            Txt("这一关过了", en: "This level is cleared", style: .title3, weight: .bold, align: .center)
+            Txt("线索已放进本局线索。", en: "The clue was added to this round's clues.", style: .subhead, role: .secondary, align: .center)
+            VStack(spacing: 10) {
+                PButton("再玩一个") { session.setState("list") }
+                PButton("回到故事", kind: .secondary) { session.open(CheinLink.to("play-session"), state: "story", outcome: "已打开故事") }
+            }
+            .padding(.top, 44)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, CheinSpace.sectionTop)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, typeSize.isAccessibilitySize ? 0 : 44)
     }
 }
 
@@ -622,7 +625,7 @@ fileprivate struct FidCDoneMark: View {
             .font(.chein(.largeTitle, weight: .bold))
             .scaleEffect(shown ? 1.8 : (reduce ? 1.8 : 0.6))
             .opacity(shown ? 1 : 0)
-            .foregroundStyle(CheinColor.success)
+            .foregroundStyle(CheinColor.textPrimary)
             .frame(minWidth: CheinSpace.rowHeight, minHeight: CheinSpace.rowHeight + CheinSpace.side)
             .accessibilityHidden(true)
             .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
@@ -641,7 +644,7 @@ struct CompassTask: View {
     private var off: Int { abs(((head + 540) % 360) - 180) }
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             brief("指南针", "转到正北，找到钟楼的方向")
             ZStack {
                 dial
@@ -656,7 +659,7 @@ struct CompassTask: View {
                 .allowsHitTesting(false)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: CheinSpace.rowHeight * 5)
+            .frame(height: 330)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 4)
@@ -686,7 +689,7 @@ struct CompassTask: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             .accessibilityAddTraits(.updatesFrequently)
-            HStack(spacing: CheinSpace.cardGap) {
+            HStack(spacing: CheinRadius.s) {
                 PButton("向左转", kind: .secondary, haptic: .selection) { heading -= 30 }
                 PButton("向右转", kind: .secondary, haptic: .selection) { heading += 30 }
             }
@@ -734,10 +737,10 @@ struct ShakeTask: View {
     @State private var shakes = 0
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             brief("摇一摇", "用力摇，把信从瓶里摇出来")
             Circle()
-                .fill(RadialGradient(colors: [CheinColor.primaryFill, CheinColor.sealInk], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: CheinSpace.rowHeight))
+                .fill(RadialGradient(colors: [.white, Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255), Color(red: 107 / 255, green: 7 / 255, blue: 22 / 255)], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 112))
                 .frame(width: CheinSpace.rowHeight * 2 - 4, height: CheinSpace.rowHeight * 2 - 4)
                 .shadow(color: CheinColor.sealInk.opacity(0.35), radius: CheinSpace.side + 4, y: CheinSpace.side + 4)
                 .phaseAnimator(reduce ? [FidCShake.rest] : FidCShake.allCases, trigger: shakes) { ball, phase in
@@ -747,7 +750,7 @@ struct ShakeTask: View {
                 } animation: { _ in
                     CheinMotion.press
                 }
-                .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
+                .frame(maxWidth: .infinity, minHeight: 330)
                 .accessibilityHidden(true)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -874,15 +877,15 @@ struct StepsTask: View {
 
     @ViewBuilder var body: some View {
         let reading = Int(shown.rounded())
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             brief("数步数", "沿河走 120 步")
-            VStack(spacing: CheinSpace.cardGap / 2) {
+            VStack(spacing: CheinRadius.s / 2) {
                 FidCCount(value: shown)
                     .accessibilityLabel(Text("\(reading)"))
                     .accessibilityAddTraits(.updatesFrequently)
                 Txt("/ 120 步", role: .secondary, align: .center)
             }
-            .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
+            .frame(maxWidth: .infinity, minHeight: 330)
             PButton("走几步（模拟）", haptic: .light) {
                 let next = min(120, count + 24)
                 count = next
@@ -908,18 +911,18 @@ struct FacedownTask: View {
     @State private var arrived = false
 
     @ViewBuilder var body: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             brief("扣下手机", "把手机扣在桌上 15 秒，像在等一封信")
             RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous)
-                .stroke(CheinColor.textPrimary, lineWidth: 3)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                .frame(width: CheinSpace.rowHeight * 2, height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop)
+                .strokeBorder(CheinColor.textPrimary.opacity(0.7), lineWidth: 3)
+                .background(CheinColor.textPrimary.opacity(down ? 0.06 : 0), in: CheinRadius.continuous(CheinRadius.card))
+                .frame(width: 120, height: 220)
                 .overlay {
                     Image(systemName: "iphone")
                         .font(.chein(.largeTitle))
                         .foregroundStyle(CheinColor.textPrimary)
                 }
-                .frame(maxWidth: .infinity, minHeight: PlayMeasure.tile)
+                .frame(maxWidth: .infinity, minHeight: 330)
                 .rotation3DEffect(.degrees(down ? 180 : 0), axis: (x: 1, y: 0, z: 0))
                 .animation(CheinMotion.push, value: down)
             Txt(arrived ? "信到了" : (down ? "等信中 · \(left)" : "把手机扣下 · 15 秒"), en: arrived ? nil : (down ? "Waiting on the letter · \(left)" : nil))
@@ -954,8 +957,8 @@ struct TiltTask: View {
     @State private var flipped = false
 
     @ViewBuilder var body: some View {
-        let width = CheinSpace.rowHeight * 3 + CheinSpace.side
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+        let width: CGFloat = 200
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
             brief("翻转卡片", "把手机翻过来，看卡的背面")
             ZStack {
                 CheinPicture("fe-night.jpg")
@@ -972,7 +975,7 @@ struct TiltTask: View {
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .rotation3DEffect(.degrees(flipped ? 180 : 0), axis: (x: 0, y: 1, z: 0))
             .animation(CheinMotion.push, value: flipped)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 330)
             PButton("翻转手机（模拟）", enabled: !flipped, haptic: .medium) { flipped = true }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -1016,8 +1019,11 @@ fileprivate enum FidCShake: CaseIterable {
 
 private func brief(_ title: String, _ detail: String) -> some View {
     PlayCard {
-        Txt(title, weight: .bold)
-        Txt(detail, role: .secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Txt(title, weight: .bold)
+            Txt(detail, style: .subhead, role: .secondary)
+                .lineSpacing(4)
+        }
     }
 }
 
