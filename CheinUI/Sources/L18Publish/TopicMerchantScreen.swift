@@ -293,10 +293,10 @@ struct TopicMerchantInfoScreen: View {
     }
 
     private func chip(_ copy: CheinCopy, key: Bool = false) -> some View {
-        L18Label(copy: copy, style: .footnote, color: key ? CheinColor.warning : CheinColor.textSecondary)
+        L18Label(copy: copy, style: .caption, color: key ? CheinColor.warning : CheinColor.textSecondary)
             .lineSpacing(2)
             .padding(.horizontal, CheinRadius.xs + 1)
-            .padding(.vertical, CheinRadius.xs / 2 - 1)
+            .padding(.vertical, CheinRadius.xs / 2 + 1)
             .background(key ? CheinColor.warning.opacity(0.14) : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.xs))
     }
 
@@ -401,6 +401,7 @@ struct TopicMerchantInfoScreen: View {
             L18Label(copy: CheinCopy(zh: "\(Self.chapterTitle.zh) · \(statusTitle.zh)", en: "\(Self.chapterTitle.en) · \(statusTitle.en)"), style: .subhead, weight: .semibold)
                 .contentTransition(.opacity)
             L18Label(copy: CheinCopy(zh: "章节供给 · ¥8/核销人次", en: "Chapter supply · ¥8/redeemed visit"), style: .caption, color: Self.cardDetail)
+                .padding(.vertical, 2)
             if live == "normal" {
                 L18Label(copy: CheinCopy(zh: "票款由主办方收取；店铺如需结算，请联系主办方线下处理", en: "Ticket payments are collected by the organizer; if a shop needs settlement, contact the organizer to handle it offline"), style: .caption, color: Self.cardDetail)
                     .lineSpacing(4)
