@@ -132,6 +132,14 @@ struct PostFeedPage: View {
                         .padding(.top, CheinRadius.xs)
                     if state == "loading" {
                         L01ClubsSkeleton(kind: .list)
+                    } else if state == "error" {
+                        // State gap (create area): the feed request can fail; compose stays reachable above.
+                        L01ClubsStateBox(
+                            symbol: "exclamationmark.triangle",
+                            title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                            detail: CheinCopy(zh: "帖文没有加载出来，检查网络后重试", en: "Posts didn't load. Check your connection and try again."),
+                            actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        ) { session.setState("post-feed", "normal") }
                     } else if state == "empty" && session.publishedCards.isEmpty {
                         L01ClubsStateBox(
                             symbol: "bubble.left",

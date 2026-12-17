@@ -46,6 +46,25 @@ struct ClubsPage: View {
                 }
                 if state == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后加入俱乐部、参加近期团", en: "Sign in to join clubs and upcoming groups"))
+                } else if state == "error" {
+                    // State gap (create area): the club list request can fail; one forward action.
+                    L01ClubsTabs(
+                        titles: [
+                            CheinCopy(zh: "推荐", en: "Recommended"),
+                            CheinCopy(zh: "我加入的", en: "Joined"),
+                            CheinCopy(zh: "附近", en: "Nearby")
+                        ],
+                        index: $session.clubsTab
+                    )
+                    .padding(.top, CheinSpace.side)
+                    L01ClubsStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        detail: CheinCopy(zh: "俱乐部列表没有加载出来，检查网络后重试", en: "Clubs didn't load. Check your connection and try again."),
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) {
+                        session.setState("clubs", "normal")
+                    }
                 } else {
                     L01ClubsTabs(
                         titles: [

@@ -61,6 +61,14 @@ struct TemplateRoot: View {
     private var content: some View {
         if state == "loading" {
             L01TplSkeleton(kind: .cards)
+        } else if state == "error" {
+            // State gap (create area): the template shelf request can fail; one forward action.
+            L01TplStateBox(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                detail: CheinCopy(zh: "模板没有加载出来，检查网络后重试", en: "Templates didn't load. Check your connection and try again."),
+                actionTitle: CheinCopy(zh: "重试", en: "Retry")
+            ) { session.setState("template", "normal") }
         } else if state == "empty" {
             L01TplStateBox(
                 symbol: "sparkles",
