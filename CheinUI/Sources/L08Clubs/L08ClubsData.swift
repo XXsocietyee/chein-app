@@ -229,6 +229,8 @@ public enum L08LiveFail {
     public static let forbidden = "l08.forbidden"
     public static let gone = "l08.gone"
     public static let offline = "l08.offline"
+    /// The feature is not open for this build / club (badges approval gate closed).
+    public static let unavailable = "l08.unavailable"
 }
 
 /// One club as `api/club/detail` / `api/club/home` return it, viewer facts included.
@@ -429,6 +431,187 @@ public enum L08WriteResult: Sendable, Equatable {
     case unknown(message: String?)
 }
 
+// MARK: wave 3 — club-roles, club-notify, club-badges
+
+/// One delegated role (`api/club/roles/list` › assignments), names joined from `api/club/members`.
+public struct L08LiveRoleAssignment: Sendable, Equatable, Identifiable {
+    /// The server assignment id (the revoke anchor stays inside the live provider).
+    public let id: String
+    public let memberID: String
+    /// Nil when the member read could not name them.
+    public let memberName: String?
+    /// CLUB_CO_OWNER, CLUB_OPERATOR, EVENT_LEAD or EVENT_CHECKIN.
+    public let roleCode: String
+    /// The server's role name, nil when the role catalogue did not name it.
+    public let roleName: String?
+    /// "MM-DD" expiry, nil when the role does not expire.
+    public let until: String?
+    public let phoneVisible: Bool
+
+    public init(id: String, memberID: String, memberName: String?, roleCode: String, roleName: String?, until: String?, phoneVisible: Bool) {
+        self.id = id
+        self.memberID = memberID
+        self.memberName = memberName
+        self.roleCode = roleCode
+        self.roleName = roleName
+        self.until = until
+        self.phoneVisible = phoneVisible
+    }
+}
+
+/// A non-owner member that can receive a role.
+public struct L08LiveRoleMember: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+public struct L08LiveRoleBoard: Sendable, Equatable {
+    public let clubID: String
+    /// Set for 场次角色 (event scope): only EVENT_LEAD / EVENT_CHECKIN can be assigned.
+    public let activityID: String?
+    public let ownerName: String?
+    public let assignments: [L08LiveRoleAssignment]
+    public let members: [L08LiveRoleMember]
+    /// False when the member read failed: names are missing and the picker cannot be offered.
+    public let membersKnown: Bool
+
+    public init(clubID: String, activityID: String?, ownerName: String?, assignments: [L08LiveRoleAssignment],
+                members: [L08LiveRoleMember], membersKnown: Bool) {
+        self.clubID = clubID
+        self.activityID = activityID
+        self.ownerName = ownerName
+        self.assignments = assignments
+        self.members = members
+        self.membersKnown = membersKnown
+    }
+}
+
+/// One audience chip (`api/club/event-notification/audience-counts`). Ids: ALL_MEMBERS, ADMINS, REGISTERED, WAITLIST,
+/// NO_SHOW, INACTIVE — the prototype's chip order.
+public struct L08NotifyAudience: Sendable, Equatable, Identifiable {
+    public let id: String
+    /// Nil when the server did not send a count (unknown, never 0).
+    public let count: Int?
+
+    public init(id: String, count: Int?) {
+        self.id = id
+        self.count = count
+    }
+}
+
+public struct L08NotifyBoard: Sendable, Equatable {
+    public let clubID: String
+    public let activityID: String?
+    public let audiences: [L08NotifyAudience]
+
+    public init(clubID: String, activityID: String?, audiences: [L08NotifyAudience]) {
+        self.clubID = clubID
+        self.activityID = activityID
+        self.audiences = audiences
+    }
+}
+
+public enum L08NotifyPreview: Sendable, Equatable {
+    /// The server previewed the audience; `recipients` nil = it did not say how many.
+    case ready(recipients: Int?)
+    case signedOut
+    case failed(message: String?)
+}
+
+/// `api/club/event-notification/status` (or the send / retry receipt).
+public struct L08NotifyCampaign: Sendable, Equatable {
+    public let id: String
+    public let total: Int
+    public let delivered: Int
+    public let failed: Int
+    public let pending: Int
+    /// COMPLETED / PARTIAL_FAILED are final; anything else is still delivering.
+    public let finished: Bool
+
+    public init(id: String, total: Int, delivered: Int, failed: Int, pending: Int, finished: Bool) {
+        self.id = id
+        self.total = total
+        self.delivered = delivered
+        self.failed = failed
+        self.pending = pending
+        self.finished = finished
+    }
+}
+
+public enum L08NotifySendResult: Sendable, Equatable {
+    case sent(L08NotifyCampaign)
+    /// Accepted, but the receipt did not carry a readable campaign.
+    case sentUnread
+    case signedOut
+    case rejected(message: String?)
+    case notSent(message: String?)
+    case unknown(message: String?)
+}
+
+/// A club badge (`ClubBadgeRecord`). The server sends no award count.
+public struct L08LiveBadge: Sendable, Equatable, Identifiable {
+    /// The badge code.
+    public let id: String
+    public let name: String
+    public let detail: String
+
+    public init(id: String, name: String, detail: String) {
+        self.id = id
+        self.name = name
+        self.detail = detail
+    }
+}
+
+public struct L08LiveBadgeBoard: Sendable, Equatable {
+    public let clubID: String
+    /// The viewer owns the club (only the owner manages badges).
+    public let owner: Bool
+    /// Create / grant are open (owner, write gate, request journal available, nothing unresolved).
+    public let canManage: Bool
+    public let badges: [L08LiveBadge]
+    /// A refresh failed after an earlier list, or an earlier request is still unresolved (shown above the list).
+    public let notice: String?
+
+    public init(clubID: String, owner: Bool, canManage: Bool, badges: [L08LiveBadge], notice: String?) {
+        self.clubID = clubID
+        self.owner = owner
+        self.canManage = canManage
+        self.badges = badges
+        self.notice = notice
+    }
+}
+
+public struct L08LiveBadgeMember: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let avatarURL: String
+    public let owner: Bool
+
+    public init(id: String, name: String, avatarURL: String, owner: Bool) {
+        self.id = id
+        self.name = name
+        self.avatarURL = avatarURL
+        self.owner = owner
+    }
+}
+
+/// Outcome of a badge create / grant through `ClubBadgeManagementFlow` (journalled original request).
+public enum L08BadgeWriteResult: Sendable, Equatable {
+    /// Server-confirmed; `message` is the receipt's text.
+    case done(message: String?)
+    case signedOut
+    /// Refused or changed (ownership, member or badge); the page must reload before trying again.
+    case needsReview(message: String?)
+    case notSent(message: String?)
+    /// Not confirmed yet; never resend automatically.
+    case unknown(message: String?)
+}
+
 /// Live data for the clubs lane. Resolve with `CheinData.resolve(L08ClubsData.self)`.
 @MainActor
 public protocol L08ClubsData: AnyObject {
@@ -475,13 +658,39 @@ public protocol L08ClubsData: AnyObject {
     func joinRequests(clubID: String?) async -> CheinLoad<L08LiveJoinBoard>
     /// Approve or decline one request (`api/club/join-request/approve|reject`); `reason` only for a decline.
     func reviewJoin(clubID: String, memberID: String, approve: Bool, reason: String?) async -> L08WriteResult
+
+    // club-roles (`api/club/roles/list`, assign / revoke through the governance coordinator)
+    /// `clubID` nil → the viewer's first owned club. `.failed(L08LiveFail.forbidden)` without role management.
+    func clubRoles(clubID: String?, activityID: String?) async -> CheinLoad<L08LiveRoleBoard>
+    /// `phoneVisible` only counts for EVENT_CHECKIN.
+    func assignRole(clubID: String, activityID: String?, memberID: String, roleCode: String, phoneVisible: Bool) async -> L08WriteResult
+    /// Revokes an assignment from the last `clubRoles` read (its version anchor).
+    func revokeRole(clubID: String, activityID: String?, assignmentID: String) async -> L08WriteResult
+
+    // club-notify (audience counts, preview, send, status, retry)
+    /// `clubID` nil → the viewer's first owned club. `.failed(L08LiveFail.forbidden)` without `club:notify:send`.
+    func notifyBoard(clubID: String?, activityID: String?) async -> CheinLoad<L08NotifyBoard>
+    func notifyPreview(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifyPreview
+    /// Sends exactly the last preview; anything else (changed text / audience, no preview) is `.notSent`.
+    func notifySend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifySendResult
+    func notifyStatus(clubID: String, activityID: String?, campaignID: String) async -> CheinLoad<L08NotifyCampaign>
+    func notifyRetry(clubID: String, activityID: String?, campaignID: String) async -> L08NotifySendResult
+
+    // club-badges (`ClubBadgeManagementFlow` behind the app's badge approval gate + original-request journal)
+    /// `.failed(L08LiveFail.unavailable)` when badges are not open for this build / club.
+    func clubBadges(clubID: String) async -> CheinLoad<L08LiveBadgeBoard>
+    func createBadge(clubID: String, name: String, about: String) async -> L08BadgeWriteResult
+    /// Fresh owner check + member roster for granting `badgeID`.
+    func badgeMembers(clubID: String, badgeID: String) async -> CheinLoad<[L08LiveBadgeMember]>
+    /// The page's second confirmation has happened; grants `badgeID` to `memberID` from the last `badgeMembers`.
+    func grantBadge(clubID: String, badgeID: String, memberID: String) async -> L08BadgeWriteResult
 }
 
 extension L08Clubs {
     /// Pages of this lane that render natively with live data once the app registers `L08ClubsData`.
     static let livePages: Set<String> = [
         "club-apply", "club-create", "club-enroll", "club-mine", "club-detail", "club-members",
-        "club-join-requests"
+        "club-join-requests", "club-roles", "club-notify", "club-badges"
     ]
 
     static func ownsPage(_ pageID: String) -> Bool {
