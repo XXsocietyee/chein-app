@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import Combine
 import SwiftUI
 
@@ -18,10 +19,87 @@ struct RoamPage: View {
     @State private var tileFrames: [String: CGRect] = [:]
     @State private var zoomTile: L01Fixtures.PassTile?
     @State private var zoomOn = false
+    /// Live tickets and 附近活动 (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
+    @State private var live: CheinLoad<L01LiveRoam>? = nil
+    @State private var liveSignedIn = true
+    @State private var reloads = 0
 
-    private var signedOut: Bool { state == "signed-out" }
+    /// The prototype state, or the one the live read answers. Location permission stays the prototype's
+    /// (the old roam root asks for location itself; L03 owns the live map).
+    private var shown: String {
+        guard let live else { return state }
+        if !liveSignedIn { return "signed-out" }
+        switch live {
+        case .loading: return "normal"
+        case .empty: return "empty"
+        case .failed: return "empty"
+        case .loaded(let value): return value.tickets.isEmpty ? "empty" : "normal"
+        }
+    }
+
+    private var liveRoam: L01LiveRoam? {
+        if case .loaded(let value)? = live { return value }
+        return nil
+    }
+
+    private var ticketTopics: [L01Fixtures.Topic] {
+        guard let liveRoam else { return Array(L01Fixtures.topics.prefix(3)) }
+        return liveRoam.tickets.prefix(3).map { item in
+            var topic = L01Fixtures.Topic(
+                id: item.id,
+                title: CheinCopy(zh: item.title, en: item.title),
+                sub: CheinCopy(zh: item.sub, en: item.sub),
+                tag: CheinCopy(zh: item.tagZh, en: item.tagEn),
+                meta: CheinCopy(zh: item.metaZh, en: item.metaEn)
+            )
+            topic.coverURL = item.coverURL
+            return topic
+        }
+    }
+
+    private var activityCards: [L01Fixtures.Activity] {
+        guard let live else { return L01Fixtures.activities }
+        guard case .loaded(let value) = live else { return [] }
+        return value.activities.map { item in
+            let place: String
+            if let meters = item.distanceMeters {
+                let distance = meters >= 1000 ? String(format: "%.1f km", meters / 1000) : "\(Int(meters.rounded())) m"
+                place = item.place.isEmpty ? distance : item.place + " · " + distance
+            } else {
+                place = item.place
+            }
+            let when = L01Live.shortTime(item.startDate)
+            var activity = L01Fixtures.Activity(
+                id: item.id,
+                title: CheinCopy(zh: item.title, en: item.title),
+                when: CheinCopy(zh: when, en: when),
+                place: CheinCopy(zh: place, en: place)
+            )
+            activity.coverURL = item.coverURL
+            return activity
+        }
+    }
+
+    private func load() async {
+        guard let provider = L01Live.provider else {
+            live = nil
+            return
+        }
+        liveSignedIn = provider.l01IsSignedIn
+        guard liveSignedIn else {
+            live = .empty
+            return
+        }
+        if live == nil { live = .loading }
+        let result = await provider.l01Roam()
+        guard !Task.isCancelled else { return }
+        live = result
+        if let first = ticketTopics.first?.id, !ticketTopics.contains(where: { $0.id == ticketID }) { ticketID = first }
+    }
+
+    private var signedOut: Bool { shown == "signed-out" }
     private var passportOn: Bool { !signedOut && session.roamTab == 1 }
-    private var showsPins: Bool { state != "signed-out" && state != "no-permission" }
+    private var showsPins: Bool { shown != "signed-out" && shown != "no-permission" }
 
     var body: some View {
         L01Scroll {
@@ -38,7 +116,7 @@ struct RoamPage: View {
                         session.open("login")
                     }
                 } else {
-                    if state == "no-permission" {
+                    if shown == "no-permission" {
                         permission
                             .padding(.horizontal, CheinSpace.side)
                             .padding(.top, CheinRadius.xs)
@@ -75,6 +153,7 @@ struct RoamPage: View {
             .ignoresSafeArea()
         }
         .overlay { passportZoom }
+        .task(id: reloads) { await load() }
         .sheet(isPresented: $citySheet) {
             L01HomeCitySheet(isPresented: $citySheet)
                 .environmentObject(session)
@@ -134,7 +213,7 @@ struct RoamPage: View {
 
     @ViewBuilder
     private var startPane: some View {
-        if state == "empty" {
+        if shown == "empty" {
             L01RoamStateBox(
                 symbol: "point.topleft.down.to.point.bottomright.curvepath",
                 title: CheinCopy(zh: "还没有漫游路线", en: "No Roam routes yet"),
@@ -154,7 +233,7 @@ struct RoamPage: View {
     }
 
     private var tickets: some View {
-        let topics = Array(L01Fixtures.topics.prefix(3))
+        let topics = ticketTopics
         return VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: CheinRadius.s) {
@@ -265,7 +344,7 @@ struct RoamPage: View {
     private var activities: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: CheinRadius.s) {
-                ForEach(Array(L01Fixtures.activities.enumerated()), id: \.element.id) { index, activity in
+                ForEach(Array(activityCards.enumerated()), id: \.element.id) { index, activity in
                     L01Hold(make: { session.cardHoldMenu(page: "activity-detail", params: ["id": activity.id]) }) {
                         Button {
                             session.consumeTap {
@@ -275,6 +354,7 @@ struct RoamPage: View {
                         } label: {
                             ZStack(alignment: .bottomLeading) {
                                 L01HomePhoto(activity.picture)
+                                L01LiveCoverOverlay(url: activity.coverURL)
                                 LinearGradient(
                                     stops: [
                                         .init(color: CheinColor.settingsGround.opacity(0), location: 0.45),
@@ -314,6 +394,8 @@ struct RoamPage: View {
     // MARK: 漫游护照 (passport.js)
 
     private func passportValue(_ stat: L01Fixtures.PassStat) -> String {
+        // Live: these totals have no source on this page yet; unknown is a dash, never a sample number.
+        if live != nil { return "—" }
         guard session.firstPassport else { return stat.value }
         if stat.id == "days" { return "1" }
         if stat.id == "km" { return "0.0" }
@@ -321,6 +403,7 @@ struct RoamPage: View {
     }
 
     private func passportDetail(_ tile: L01Fixtures.PassTile) -> CheinCopy {
+        if live != nil { return CheinCopy(zh: "", en: "") }
         guard session.firstPassport else { return tile.detail }
         switch tile.id {
         case "history": return CheinCopy(zh: "0 次已完成旅程", en: "0 journeys completed")
