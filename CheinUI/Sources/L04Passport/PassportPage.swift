@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct PassportPage: View {
     @Environment(\.cheinLang) private var lang
@@ -10,9 +11,53 @@ struct PassportPage: View {
     @State private var zoomed = false
     @State private var openGen = 0
     @State private var mode: String
+    /// Server totals when the app registered `L04PassportData`; nil keeps the prototype readings.
+    @State private var live: L04LiveSummary?
+    @State private var liveTick = 0
 
     init(state: String) {
         _mode = State(initialValue: state)
+    }
+
+    private func loadLive() async {
+        guard let data = CheinData.resolve(L04PassportData.self) else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if live == nil { mode = "loading" }
+        let result: CheinLoad<L04LiveSummary> = await data.l04Summary()
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            live = value
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        case .empty:
+            live = L04LiveSummary(trips: 0, shops: 0, days: 0, kilometers: 0)
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func retry() {
+        if CheinData.resolve(L04PassportData.self) != nil {
+            liveTick += 1
+        } else {
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        }
+    }
+
+    private func liveCount(_ value: Int?) -> String {
+        guard let value else { return "—" }
+        return "\(value)"
+    }
+
+    private func liveKilometers(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return String(format: "%.1f", value)
     }
 
     private var guest: Bool { mode == "signed-out" }
@@ -43,6 +88,7 @@ struct PassportPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .background(CheinAmbientGround())
+        .task(id: liveTick) { await loadLive() }
         .overlayPreferenceValue(L04TileKey.self) { anchors in
             GeometryReader { proxy in
                 if let tile = opening, let anchor = anchors[tile.key] {
@@ -76,10 +122,17 @@ struct PassportPage: View {
 
     private var stats: some View {
         HStack(alignment: .top, spacing: 0) {
-            reading("4", L04Copy.roam)
-            reading("7", L04Copy.shops)
-            reading("5", L04Copy.activeDays)
-            reading("12.6", L04Copy.km)
+            if let live {
+                reading(liveCount(live.trips), L04Copy.roam)
+                reading(liveCount(live.shops), L04Copy.shops)
+                reading(liveCount(live.days), L04Copy.activeDays)
+                reading(liveKilometers(live.kilometers), L04Copy.km)
+            } else {
+                reading("4", L04Copy.roam)
+                reading("7", L04Copy.shops)
+                reading("5", L04Copy.activeDays)
+                reading("12.6", L04Copy.km)
+            }
         }
         .padding(.horizontal, CheinSpace.titleToContent)
     }
@@ -383,7 +436,7 @@ struct PassportPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap(.center)
             L04SpinButton(title: L04Copy.retry, kind: .secondary, compact: true) {
-                withAnimation(CheinMotion.push) { mode = "normal" }
+                retry()
             }
             .frame(maxWidth: L04Metric.tile)
         }
