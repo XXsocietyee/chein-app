@@ -16,7 +16,7 @@
 .rpp{padding-bottom:${r(168)}}
 .rpp-stats{display:flex;padding:${r(20)} ${r(46)} ${r(32)}}
 .rpp-stat{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:${r(4)}}
-.rpp-stat b{font-size:${r(58)};font-weight:800;font-style:italic;letter-spacing:-1px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.rpp-stat b{font-size:${r(64)};font-weight:900;font-style:italic;letter-spacing:-1px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
 .rpp-stat span{font-size:${r(21)};color:var(--ink3)}
 .rpp-row,.rpp-trips{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-padding-left:${r(31)};-webkit-overflow-scrolling:touch}
 .rpp-row::-webkit-scrollbar,.rpp-trips::-webkit-scrollbar{display:none}
@@ -123,7 +123,7 @@
     const stats = guest ? [] : [['漫游', s.trips], ['探店', s.shops], ['活跃日', s.days], ['公里', (s.distanceM / 1000).toFixed(1)]];
     const tiles = PP.tiles(s, PP.stamps).map((t) => guest ? Object.assign({}, t, { value: '' }) : t);
     html += `<div class="rpp">
-      ${stats.length ? `<div class="rpp-stats">${stats.map(([k, v]) => `<div class="rpp-stat"><b>${v}</b><span>${k}</span></div>`).join('')}</div>` : '<div style="height:10px"></div>'}
+      ${stats.length ? `<div class="nrc-passkm"><b>${(s.distanceM / 1000).toFixed(1)}</b><span>走过的路</span></div><div class="rpp-stats">${stats.map(([k, v]) => `<div class="rpp-stat"><b>${v}</b><span>${k}</span></div>`).join('')}</div>` : '<div style="height:10px"></div>'}
       <div class="rpp-row" data-hdrag>${tiles.map((t) => `<button class="rpp-tile" data-rpp="tile" data-key="${t.key}" aria-label="${esc(t.title + ' ' + t.value)}"><span class="rpp-box"><img class="ic ${t.key}" src="${t.icon}" alt=""></span><b>${esc(t.title)}</b></button>`).join('')}</div>
       <div class="rpp-trips" data-hdrag>${PP.plays.map((p) => `<button class="rpp-trip" data-rpp="play" data-key="${p.key}" aria-label="${esc(p.title + ' ' + p.sub)}"><img src="${p.cover}" alt=""><span class="shade"></span><b>${esc(p.title)}</b><small>${esc(p.sub)}</small></button>`).join('')}</div>
     </div>`;

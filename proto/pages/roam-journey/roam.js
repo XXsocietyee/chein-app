@@ -27,6 +27,7 @@
       return `${RJ.lt('开始漫游', '上海 · 今天 12月11日 · 多云 9°')}
         ${state === 'offline' ? ui.offline().replace('显示的是上次缓存的内容', '可以先出发，轨迹先存在本机，联网后同步') : ''}
         ${state === 'in-progress' ? `<div class="banner info">${I('route', 16)}<span>有一次漫游还没结束（已走 1.4 km）</span></div><div class="pad row" style="margin-bottom:16px"><button class="btn secondary" style="height:44px" data-dialog='{"title":"结束上一次漫游？","msg":"会保存已走的 1.4 km 和点亮的街区","ok":"结束并保存","then":{"state":"normal"}}'>结束并保存</button><button class="btn primary" style="height:44px" data-push="roam-session">继续漫游</button></div>` : ''}
+        <div class="nrc-prekm"><b>3.2</b><span>公里 · 约 1 小时</span></div>
         <div style="position:relative;height:220px;margin:0 16px 16px;border-radius:22px;overflow:hidden;background:#2b2f36">${RJ.map({ route: 'live', walked: 0, pins: ['p1', 'p2', 'p3', 'p4'], pinSheet: 'rjpoi', lit: RJ.litBy(['c']), viewBox: '40 230 320 470' })}<span class="chip" style="position:absolute;left:12px;top:12px;background:rgba(0,0,0,.6)">${I('pin', 12)}点地图上的据点看看</span></div>
         <div class="group-title" style="margin-top:4px">选一条路线</div>
         <div class="group" data-pickgroup>${routes.map(([k, n, s, i]) => `<div class="cell${i === 0 ? ' on' : ''}" data-rjact="pick" data-toast="已选：${esc(n)}"><span class="ic" style="background:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}">${I(['route', 'compass', 'flag'][i], 18)}</span><div class="tx"><b>${esc(n)}</b><span>${esc(s)}</span></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div>
@@ -46,13 +47,26 @@
   const freshLive = () => ({ p: 0, el: 0, lit: new Set(), arrived: new Set(), done: new Set(), paused: false, speed: 1, finished: false, wait: null });
   RJ.live = freshLive();
   const fmtT = (s) => { const m = Math.floor(s / 60), x = Math.floor(s % 60); return String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
+  const paceLabel = (time, km) => {
+    const bits = String(time || '0:0').split(':').map(Number);
+    const mins = (bits[0] || 0) * 60 + (bits[1] || 0);
+    const k = parseFloat(km);
+    if (!k) return '—';
+    const per = mins / k;
+    let m = Math.floor(per); let sec = Math.round((per - m) * 60);
+    if (sec === 60) { m += 1; sec = 0; }
+    return m + "'" + String(sec).padStart(2, '0') + '"';
+  };
+  const statGrid = (cells) => `<div class="nrc-grid">${cells.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>`;
   const recap = () => {
     const L = RJ.live; const lit = L.lit.size ? L.lit : RJ.litBy(['live']);
     const done = L.done.size ? [...L.done] : ['p1', 'p2', 'p3'];
     const names = RJ.geo.DISTRICTS.filter((d) => lit.has(d.id)).map((d) => d.name);
-    return `<div style="position:relative;height:330px;background:#2b2f36;overflow:hidden">${RJ.map({ route: 'live', walked: 1, lit, pins: LIVE_POIS, done: new Set(done), pinSheet: 'rjpoi', viewBox: '40 220 320 470' })}<div style="position:absolute;inset:auto 0 0;height:90px;background:linear-gradient(transparent,#000)"></div></div>
-      <div class="§center §rise" style="margin-top:-36px;position:relative"><span class="chip green">${I('check', 12)}路线完成</span><div class="§big" style="margin-top:10px">3.2<span class="§unit">km</span></div><div class="muted small">外滩源一小圈 · 12月11日 15:42 出发</div></div>
-      <div class="§jngrid §rise" style="animation-delay:.1s;margin-top:18px"><div><b>${(() => { const m = Math.round(Math.max(L.el, 4320) / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); })()}</b><span>用时</span></div><div><b>${lit.size}</b><span>点亮街区</span></div><div><b>${done.length}</b><span>城市印章</span></div></div>
+    const steps = Math.round(3.2 * 1350);
+    return `<div class="nrc-sumhd"><span class="chip green">${I('check', 12)}路线完成</span><div class="row" style="margin-top:8px"><b class="nrc-title">外滩源一小圈</b><button class="glass-btn" data-sheet="rename" aria-label="重命名">${I('pencil', 18)}</button></div><div class="tiny faint">12月11日 15:42 出发</div><div class="nrc-giant">3.2<span>km</span></div></div>
+      ${statGrid([['1:12', '时间'], [paceLabel('1:12', 3.2), '配速'], [lit.size, '点亮街区'], [done.length, '印章'], [3, '店铺'], [steps, '步数']])}
+      <div class="pad" style="margin-top:-4px"><button class="btn secondary" data-sheet="splits">路线详情</button></div>
+      <div class="nrc-sum" style="position:relative;height:300px;background:#111;overflow:hidden">${RJ.map({ lit, pins: LIVE_POIS, done: new Set(done), pinSheet: 'rjpoi', viewBox: '40 220 320 470', labels: false, extra: RJ.nrcPaceExtra ? RJ.nrcPaceExtra('live', 3.2) : '' })}<div style="position:absolute;inset:auto 0 0;height:70px;background:linear-gradient(transparent,#000)"></div></div>
       <div class="§sech">点亮的街区</div><div class="chips" style="flex-wrap:wrap">${names.map((n) => `<button data-toast="${esc(n)} · 已点亮">${esc(n)}</button>`).join('')}</div>
       <div class="§sech">收集的印章</div><div class="hscroll">${done.map((id, i) => { const p = RJ.poi(id); return `<div class="§tile §rise" style="width:120px;align-items:center;animation-delay:${0.1 * i}s" data-push="poi-detail" data-params='{"id":"${id}"}'><div style="width:64px;height:64px;border-radius:50%;border:3px double #FF453A;color:#FF453A;display:grid;place-items:center;font:800 13px var(--sysd);transform:rotate(-12deg);background:#fff4ee">${esc(p.name.slice(0, 2))}</div><b class="small">${esc(p.name)}</b></div>`; }).join('')}</div>
       <div class="§sech">解锁奖励</div><div class="§rwr" data-push="p3-badge-wall"><div class="§hex gold §hexl">${I('star', 26)}</div><div><b>老城慢行者</b><span>成就 · 一次漫游超过 3 公里</span></div></div>
@@ -61,7 +75,7 @@
   RJ.act('liveDone', () => { RJ.live = freshLive(); P.nav.switchTab('roam'); });
   RJ.page({
     id: 'roam-session', title: '漫游中', route: null,
-    states: ['normal', 'paused', 'arrived', 'recap', 'offline', 'no-permission', 'signed-out', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused'],
+    states: ['normal', 'paused', 'arrived', 'recap', 'offline', 'no-permission', 'signed-out', 'at-store', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused'],
     nav: ({ state }) => state === 'recap' ? { title: '本次漫游', clear: true, right: [{ icon: 'share', label: '分享', on: { sheet: 'sharecard' } }] } : { title: '', clear: true, left: `<button class="glass-btn" data-dialog='{"title":"离开漫游页面？","msg":"漫游会在后台继续记录轨迹","ok":"离开","then":{"back":""}}' aria-label="返回">${P.icon('back', 21)}</button>`, right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '漫游设置', sheet: 'layers' }, { t: '分享实时位置', sheet: 'safety-share' }, { t: '结束漫游', destructive: true, dialog: { title: '结束本次漫游？', msg: '结束后生成本次漫游回顾', ok: '结束', danger: true, then: { state: 'recap' } } }] } } }] },
     render: ({ state }) => {
       if (state === 'nav' || (state && String(state).indexOf('nav-') === 0)) state = 'normal';
@@ -70,21 +84,22 @@
       const L = RJ.live;
       if (state === 'normal' && L.finished) RJ.live = freshLive();
       if (state === 'paused') RJ.live.paused = true;
-      if (state === 'normal' || state === 'offline') RJ.live.paused = false;
+      if (state === 'normal' || state === 'offline' || state === 'at-store') RJ.live.paused = false;
       if (state === 'arrived') RJ.live.paused = false;
       if (state === 'arrived' && !RJ.live.wait) { const t = RJ.tOf('live', RJ.poi('p2').at); RJ.live.p = t; RJ.live.arrived = new Set(['p1', 'p2']); RJ.live.wait = 'p2'; RJ.live.lit = new Set([...RJ.live.lit]); }
       const M = RJ.live;
       const dot = RJ.pointAt('live', M.p);
       const noperm = state === 'no-permission';
+      const store = state === 'at-store' ? `<div class="nrc-store" data-nrc-store><div class="nrc-grab" data-nrc-grab></div><div class="row"><b style="font:800 20px var(--sysd)">河畔咖啡</b><span class="chip" style="margin-left:8px">到店了</span></div><div class="tiny muted">合作店 · 苏州河 · 步行 1 分钟</div><div class="nrc-stabs"><button type="button" class="on" data-nrc-stab="pass">通行证</button><button type="button" data-nrc-stab="item">商品</button><button type="button" data-nrc-stab="menu">菜单</button></div><div data-nrc-spane="pass"><div class="nrc-sku"><div>城市印章券<span>到店盖章</span></div><b>合作店 9 折</b></div></div><div data-nrc-spane="item" hidden><div class="nrc-sku"><div>手冲 · 苏州河拼配</div><b>¥38</b></div><div class="nrc-sku"><div>河畔美式</div><b>¥28</b></div><div class="nrc-sku"><div>黄油可颂</div><b>¥22</b></div></div><div data-nrc-spane="menu" hidden><div class="nrc-sku"><div>今日手冲</div><b>限量</b></div><div class="nrc-sku"><div>河畔美式 / 拿铁</div><b>常备</b></div></div><div class="row" style="margin-top:10px"><button class="btn secondary" data-toast="已选到店自取">到店自取</button><button class="btn primary" data-toast="已选寄送">寄送</button></div></div>` : '';
       return `<div class="§mapwrap">${RJ.map({ route: 'live', walked: M.p, lit: M.lit, pins: LIVE_POIS, done: M.done, dot: noperm ? null : dot, pinSheet: 'poi' })}</div>
-        <div class="§hud"><div class="§hudc"><b data-h="time">${fmtT(M.el)}</b><span>时长</span></div><div class="§hudc"><b data-h="km">${(M.p * 3.2).toFixed(2)}</b><span>公里</span></div><div class="§hudc"><b data-h="lit">${M.lit.size}</b><span>点亮街区</span></div></div>
+        <div class="§hud"><div class="nrc-livedist"><b data-h="km">${(M.p * 3.2).toFixed(2)}</b><span>公里</span></div><div class="nrc-livemet"><div><b data-h="time">${fmtT(M.el)}</b><span>时间</span></div><div><b data-h="pace">—</b><span>配速</span></div><div><b data-h="lit">${M.lit.size}</b><span>点亮</span></div></div></div>
         ${state === 'offline' ? `<div style="position:absolute;top:186px;left:0;right:0;z-index:21">${ui.offline().replace('显示的是上次缓存的内容', '轨迹先存在本机，联网后同步')}</div>` : ''}
-        <div class="§side">${P.safety && P.safety.button ? P.safety.button({ compact: true }) : ''}<button class="glass-btn" data-sheet="layers" aria-label="图层">${I('map', 20)}</button><button class="glass-btn" data-rjact="liveLocate" aria-label="定位">${I('compass', 20)}</button><button class="glass-btn" data-push="city-stamp" data-pstate="cam" aria-label="拍城市签">${I('camera', 20)}</button><button class="glass-btn" data-rjact="liveSpeed" aria-label="加速演示" style="font-size:13px">${M.speed}×</button></div>
+        <div class="§side"><button type="button" class="glass-btn nrc-fogbtn" data-nrc-fog aria-pressed="true" aria-label="关闭迷雾">雾</button>${P.safety && P.safety.button ? P.safety.button({ compact: true }) : ''}<button class="glass-btn" data-sheet="layers" aria-label="图层">${I('map', 20)}</button><button class="glass-btn" data-rjact="liveLocate" aria-label="定位">${I('compass', 20)}</button><button class="glass-btn" data-push="city-stamp" data-pstate="cam" aria-label="拍城市签">${I('camera', 20)}</button><button class="glass-btn" data-rjact="liveSpeed" aria-label="加速演示" style="font-size:13px">${M.speed}×</button></div>
         ${noperm ? `<div style="position:absolute;left:0;right:0;top:200px;z-index:23">${ui.noPermission({ title: '定位已关闭', detail: '打开定位后，地图才能跟着你走、点亮街区', action: { label: '去开启', on: { dialog: { title: '允许城瘾使用你的位置？', msg: '仅在漫游时使用', ok: '允许', then: { state: 'normal' } } } } }).replace('state-box', 'state-box" style="background:rgba(0,0,0,.75)')}</div>` : ''}
         <div class="§dock"><div data-slot="arrive"></div><div class="§dockrow"><div style="flex:1"><span class="§live-chip${M.paused ? ' paused' : ''}" data-h="chip"><i></i>${M.paused ? '已暂停' : '漫游中'}</span><div class="small muted" style="margin-top:6px" data-h="next">下一站 · ${esc(RJ.poi(LIVE_POIS.find((id) => !M.arrived.has(id)) || 'p4').name)}</div></div>
           <button class="§rbtn stop" aria-label="结束" data-dialog='{"title":"结束本次漫游？","msg":"已走的轨迹和点亮的街区都会保存","ok":"结束","danger":true,"then":{"state":"recap"}}'>${I('xmark', 22)}</button>
           <button class="§rbtn main" aria-label="${M.paused ? '继续' : '暂停'}" data-rjact="livePause" data-h="pause">${M.paused ? I('play', 28) : '<svg width="26" height="26" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>'}</button></div></div>
-        <div class="§stampfx" data-slot="stampfx"></div>`;
+        <div class="§stampfx" data-slot="stampfx"></div>${store}`;
     },
     sheets: {
       poi: () => {
@@ -96,6 +111,9 @@
       },
       layers: () => `<h4>地图图层</h4><div class="group">${[['迷雾', 'fog'], ['据点', 'pin'], ['街区名', 'dl'], ['路线', 'rt-base']].map(([t, k]) => `<div class="§toggle-row"><b style="font-weight:500">${t}</b><button class="toggle on" data-rjact="layer" data-k="${k}" aria-label="${t}"></button></div>`).join('')}</div><div class="group-foot">关掉迷雾就能看到整座城</div><div style="height:12px"></div>`,
       sharecard: () => `<h4>分享足迹卡</h4><div class="§ticket" style="background:#111;color:#fff;border:.5px solid var(--line)"><div style="height:200px;background:#2b2f36">${RJ.map({ route: 'live', walked: 1, lit: RJ.live.lit.size ? RJ.live.lit : RJ.litBy(['live']), labels: false, viewBox: '40 220 320 470' })}</div><div style="padding:14px"><b style="font:700 17px var(--sysd)">外滩源一小圈</b><div class="tiny muted">完成 · 2026年12月11日</div><div class="row" style="gap:22px;margin-top:10px"><div><b>3.2</b> <span class="tiny muted">km</span></div><div><b>18%</b> <span class="tiny muted">探索度</span></div><div><b>4</b> <span class="tiny muted">处到达</span></div></div><div class="tiny faint" style="margin-top:10px">城瘾 · CityFog</div></div></div><div class="pad row"><button class="btn primary" data-busy data-busy-then='{"toast":"已保存到相册"}'>${I('down', 18)}保存到相册</button><button class="btn secondary" data-sheet="share">${I('share', 18)}微信分享</button></div>`,
+      splits: () => (RJ.nrcSplitHtml ? RJ.nrcSplitHtml(3.2, '1:12') : '<h4>路线详情</h4>'),
+      rename: () => `<h4>重命名</h4><div class="field"><input aria-label="路线名称" value="外滩源一小圈"></div><div class="pad"><button class="btn primary" data-busy data-busy-then='{"toast":"已重命名"}'>保存</button></div>`,
+      storefront: () => `<h4>河畔咖啡</h4><div class="pad"><div class="tiny muted">合作店 · 苏州河</div><div class="nrc-sku"><div>城市印章券<span>到店盖章</span></div><b>合作店 9 折</b></div><div class="nrc-sku"><div>手冲 · 苏州河拼配</div><b>¥38</b></div><div class="row" style="margin-top:12px"><button class="btn secondary" data-toast="已选到店自取">到店自取</button><button class="btn primary" data-toast="已选寄送">寄送</button></div></div>`,
     },
     bind: (root, ctx) => {
       if (ctx.state === 'nav' || (ctx.state && String(ctx.state).indexOf('nav-') === 0)) ctx = Object.assign({}, ctx, { state: 'normal' });
@@ -124,7 +142,18 @@
           if (walk) walk.style.strokeDashoffset = 1000 * (1 - L.p);
           const d = RJ.districtAt(pt);
           if (d && RJ.light(root, d.id)) { L.lit.add(d.id); P.toast('点亮了 ' + d.name); }
-          h('km').textContent = (L.p * 3.2).toFixed(2); h('lit').textContent = L.lit.size; h('time').textContent = fmtT(L.el);
+          const kmNow = L.p * 3.2;
+          h('km').textContent = kmNow.toFixed(2); h('lit').textContent = L.lit.size; h('time').textContent = fmtT(L.el);
+          const paceEl = root.querySelector('[data-h="pace"]');
+          if (paceEl) {
+            if (kmNow < 0.05) paceEl.textContent = '—';
+            else {
+              const per = (L.el / 60) / kmNow;
+              let pm = Math.floor(per); let ps = Math.round((per - pm) * 60);
+              if (ps === 60) { pm += 1; ps = 0; }
+              paceEl.textContent = pm + "'" + String(ps).padStart(2, '0') + '"';
+            }
+          }
           const nxt = LIVE_POIS.find((id) => !L.arrived.has(id));
           if (nxt && L.p >= tOf[nxt]) { L.arrived.add(nxt); showArrive(nxt); const n2 = LIVE_POIS.find((id) => !L.arrived.has(id)); h('next').textContent = n2 ? '下一站 · ' + RJ.poi(n2).name : '快到终点了'; }
           if (L.p >= 1) { L.finished = true; P.toast('路线完成'); setTimeout(() => { if (RJ.alive(root)) P.nav.setState('recap'); }, 900); }
@@ -171,7 +200,8 @@
       const lit = state === 'empty' ? new Set() : RJ.litBy(['live', 'c', 'a']);
       const pct = Math.round(lit.size / 24 * 100);
       return `<div class="§mapwrap">${RJ.map({ lit, pins: 'all', pinSheet: 'rjpoi', pinLabels: true, dot: state === 'no-permission' ? null : RJ.geo.V[4][2] })}</div>
-        <div style="position:absolute;left:16px;top:108px;z-index:21" class="row"><button class="§pill" data-push="city-picker">${I('pin', 14)}上海 ${I('down', 12)}</button><button class="§pill" data-push="roam-passport">已点亮 ${pct}%</button></div>
+        <button class="nrc-mapnum" data-push="roam-passport" aria-label="已点亮 ${pct}%"><b>${pct}</b><small>%</small><span>已点亮</span></button>
+        <div style="position:absolute;left:16px;top:196px;z-index:21" class="row"><button class="§pill" data-push="city-picker">${I('pin', 14)}上海 ${I('down', 12)}</button></div>
         ${state === 'no-permission' ? `<div style="position:absolute;left:0;right:0;top:152px;z-index:21"><div class="banner">${I('pin', 16)}开启定位后才能点亮附近的街区<button class="link" style="margin-left:auto" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于显示附近路线和点亮城市地图","ok":"允许","then":{"state":"normal"}}'>开启</button></div></div>` : ''}
         ${state === 'offline' ? `<div style="position:absolute;left:0;right:0;top:152px;z-index:21">${ui.offline()}</div>` : ''}
         <div class="§side" style="top:260px"><button class="glass-btn" data-sheet="layers" aria-label="图层">${I('map', 20)}</button><button class="glass-btn" data-rjact="liveLocate" aria-label="定位">${I('compass', 20)}</button></div>
@@ -218,11 +248,15 @@
   });
 
   /* ======================= roam-history (/subpackageRoam/history) ======================= */
-  const runCard = (s, i) => `${s.month ? `<span class="§month">${s.month}</span>` : ''}<div class="§rc" style="animation-delay:${i * 0.06}s" data-push="roam-record" data-params='{"ts":"${s.ts}"}' role="button" aria-label="${s.dateCard} ${esc(s.title)}，${s.km} km"><div class="§rcmap">${RJ.map({ route: s.route, walked: 1, labels: false, lit: RJ.litBy([s.route]), viewBox: '20 200 360 360' })}</div><div class="§rcb"><div class="between"><div class="row" style="gap:6px">${I('route', 16)}<b>${esc(s.title)}</b></div><span class="tiny faint">${s.dateCard}</span></div><div class="§rcst"><div><b>${s.km}</b><span>km</span></div><div><b>${s.shops}</b><span>探店</span></div><div><b>${s.time}</b><span>用时</span></div></div>${s.medals.length || s.stamps ? `<div class="row" style="margin-top:10px">${s.medals.map(() => `<span class="§hex gold">${I('star', 14)}</span>`).join('')}${s.stamps ? `<span class="chip">${s.stamps} 枚邮票</span>` : ''}</div>` : ''}</div></div>`;
+  const runCard = (s, i) => `<div class="§rc nrc-acard" data-nrc-card data-date="${s.iso || ''}" data-km="${s.km}" data-mins="${s.mins || 0}" style="animation-delay:${i * 0.06}s" data-push="roam-record" data-params='{"ts":"${s.ts}"}' role="button" aria-label="${s.dateCard} ${esc(s.title)}，${s.km} km"><div class="§rcmap">${RJ.map({ route: s.route, walked: 1, labels: false, lit: RJ.litBy([s.route]), viewBox: '20 200 360 360' })}</div><div class="§rcb"><div class="between"><div class="row" style="gap:6px">${I('route', 16)}<b>${esc(s.title)}</b></div><span class="tiny faint">${s.dateCard}</span></div><div class="§rcst"><div><b>${s.km}</b><span>km</span></div><div><b>${paceLabel(s.time, s.km)}</b><span>配速</span></div><div><b>${s.time}</b><span>用时</span></div></div>${s.medals.length || s.stamps ? `<div class="row" style="margin-top:10px">${s.medals.map(() => `<span class="§hex gold">${I('star', 14)}</span>`).join('')}${s.stamps ? `<span class="chip">${s.stamps} 枚邮票</span>` : ''}</div>` : ''}</div></div>`;
   RJ.page({
     id: 'roam-history', title: '漫游记录', route: '/subpackageRoam/history/index',
     states: ['normal', 'loading', 'error', 'partial', 'empty', 'in-progress', 'signed-out'],
     refs: {},
+    nav: ({ state }) => (state === 'normal' || state === 'partial') ? { title: '漫游记录', clear: true } : { title: '漫游记录' },
+    sheets: {
+      period: () => `<h4>选择时段</h4><div class="pad"><div class="nrc-period" data-nrc-period><button type="button" data-k="W">周</button><button type="button" class="on" data-k="M">月</button><button type="button" data-k="Y">年</button><button type="button" data-k="A">全部</button></div><div class="nrc-wheel" data-nrc-wheel><button type="button" class="on" data-from="2026-12-01" data-to="2026-12-31" data-km="7.8" data-t="2026年12月">2026年12月</button><button type="button" data-from="2026-11-01" data-to="2026-11-30" data-km="5.8" data-t="2026年11月">2026年11月</button></div><div class="nrc-preview" data-nrc-preview>7.8<small> km</small></div><button class="btn primary" type="button" data-nrc-pick>选择</button></div>`,
+    },
     render: ({ state }) => {
       const head = RJ.lt('漫游记录');
       if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后查看你的漫游记录' });
@@ -230,17 +264,20 @@
       if (state === 'loading') return head + `<div class="pad small muted" role="status">正在读取漫游记录…</div>${ui.skeleton('cards')}`;
       const tools = `<div class="§tools"><button class="§tool" data-push="tools-anniversary">${I('calendar', 24)}那年今日</button><button class="§tool" data-push="tools-monthly-recap">${I('filter', 24)}月度回顾</button><button class="§tool" data-push="tools-export">${I('down', 24)}导出</button></div>`;
       if (state === 'empty' || state === 'in-progress') return head + tools + (state === 'in-progress' ? RJ.empty('正在漫游中', '结束后收录', '回到地图', { push: 'roam-session' }, 'route') : RJ.empty('还没有漫游记录', '', '出发第一次漫游', { push: 'roam-start' }, 'route'));
-      const list = state === 'partial' ? RJ.sessions.slice(0, 2) : RJ.sessions;
-      return `${head}
+      const dec = RJ.sessions.filter((s) => (s.iso || '').slice(0, 7) === '2026-12');
+      const nov = state === 'partial' ? [] : RJ.sessions.filter((s) => (s.iso || '').slice(0, 7) === '2026-11');
+      const shown = state === 'partial' ? RJ.sessions.slice(0, 2) : dec;
+      return `<div data-nrc-liquid><div class="tiny" data-hero-title="漫游记录" data-nrc-title>漫游记录</div><div class="nrc-giant" data-nrc-total>7.8</div><div class="nrc-unit">km</div><div class="small" data-nrc-sub style="color:var(--ink3);margin-top:4px">2 次漫游 · 23'05"/km</div></div>
+        <div class="nrc-period" data-nrc-period><button type="button" data-k="W">周</button><button type="button" class="on" data-k="M">月</button><button type="button" data-k="Y">年</button><button type="button" data-k="A">全部</button></div>
+        <button type="button" class="nrc-perlabel" data-nrc-perlabel data-sheet="period">12月</button>
         ${state === 'partial' ? `<div class="§msg" role="button" data-state="normal" style="cursor:pointer">漫游记录读取失败，当前仅显示已读取记录。点此重试</div>` : ''}
-        <div class="§tot"><div class="§big">13.6<span class="§unit">km</span></div><div class="§totrow"><div><b>4</b><span>次漫游</span></div><div><b>10</b><span>家店</span></div><div><b>5:11</b><span>用时</span></div></div></div>
         ${tools}
-        <div class="§fogmap" data-push="roam-map">${RJ.map({ lit: RJ.litBy(['live', 'c', 'a', 'b']), routes: [{ key: 'live', col: 'rgba(255,214,10,.8)' }, { key: 'c', col: 'rgba(255,214,10,.6)' }], labels: false, viewBox: '0 160 400 520' })}<div class="§legend"><span><i style="background:#FFC44D"></i>已点亮区域</span><span><i style="background:#555"></i>仍有迷雾</span></div></div>
-        ${list.map(runCard).join('')}
+        <div data-nrc-mgroup><div class="§month">2026年12月 · 2 次 · 7.8 km</div>${shown.map(runCard).join('')}</div>
+        ${nov.length ? `<div data-nrc-mgroup hidden><div class="§month">2026年11月 · 2 次 · 5.8 km</div>${nov.map(runCard).join('')}</div>` : ''}
         ${state === 'partial' ? '' : `<div class="§msg" style="background:rgba(255,255,255,.06);color:var(--ink2);cursor:pointer;justify-content:center" data-rjact="moreRuns">加载更多漫游记录</div>`}<div style="height:40px"></div>`;
     },
   });
-  RJ.act('moreRuns', (t) => { t.textContent = '正在读取漫游记录…'; setTimeout(() => { t.insertAdjacentHTML('beforebegin', X(runCard({ ts: 's5', title: '武康路慢走', dateCard: '10月30日', km: '2.4', shops: 2, time: '0:58', medals: [], stamps: 1, route: 'd', month: '2026年10月' }, 0))); t.remove(); }, 700); });
+  RJ.act('moreRuns', (t) => { t.textContent = '正在读取漫游记录…'; setTimeout(() => { t.insertAdjacentHTML('beforebegin', X(runCard({ ts: 's5', title: '武康路慢走', dateCard: '10月30日', iso: '2026-10-30', km: '2.4', mins: 58, shops: 2, time: '0:58', medals: [], stamps: 1, route: 'd', month: '2026年10月' }, 0))); t.remove(); }, 700); });
 
   /* ======================= roam-record (/subpackageRoam/session) ======================= */
   RJ.page({
@@ -256,11 +293,15 @@
       if (state === 'share-open-error') return head + RJ.err('这条足迹无法打开');
       if (state === 'missing-param') return head + RJ.empty('找不到这次漫游', '', '返回漫游历史', { back: '' }, 'route');
       if (state === 'gone') return head + RJ.empty('这条足迹已不再公开', '', '去漫游看看', { tab: 'roam' }, 'lock');
+      const litN = RJ.litBy([s.route]).size;
+      const steps = Math.round(parseFloat(s.km) * 1350);
       return `${head}
-        <div class="§replay"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div><button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button></div>
-          <div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div>
+        <div class="nrc-sumhd"><div class="row"><b class="nrc-title">${esc(s.title)}</b><button class="glass-btn" data-sheet="rename" aria-label="重命名">${I('pencil', 18)}</button></div><div class="nrc-giant">${s.km}<span>km</span></div></div>
+        ${statGrid([[s.time, '时间'], [paceLabel(s.time, s.km), '配速'], [litN, '点亮街区'], [s.stamps, '印章'], [s.shops, '店铺'], [steps, '步数']])}
+        <div class="pad" style="margin-top:-6px"><button class="btn secondary" data-sheet="splits">路线详情</button></div>
+        <div class="§replay nrc-sum"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div><button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button></div>
+          <div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet', extra: RJ.nrcPaceExtra ? RJ.nrcPaceExtra(s.route, parseFloat(s.km)) : '' })}</div>
           <div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:100%"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp">路线回放完成</div></div></div>
-        <div class="§kv" style="margin-top:12px">${[['总距离', s.km + ' km'], ['时长', s.time], ['探店', s.shops + ' 家'], ['到达', P.lang() === 'en' ? `${s.foot} ${s.foot === 1 ? 'place' : 'places'}` : s.foot + ' 处'], ['探索度', s.pct + '%']].map(([k, v]) => `<div class="§kvr"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}</div>
         <div class="§sech">解锁奖励</div>${s.medals.length ? s.medals.map((m) => `<div class="§rwr" data-push="p3-badge-wall" style="cursor:pointer"><div class="§hex gold §hexl">${I('star', 26)}</div><div><b>${esc(m)}</b><span>成就</span></div></div>`).join('') : '<div class="pad small muted">这次没有解锁新奖励</div>'}
         <div class="§sech">点亮地点</div>${['p1', 'p2', 'p3'].slice(0, Math.max(1, s.shops)).map((id) => { const p = RJ.poi(id); return `<div class="§rwr" data-push="poi-detail" data-params='{"id":"${id}"}' style="cursor:pointer"><div class="§hex §hexl">${I('pin', 24)}</div><div><b>${esc(p.name)}</b><span>${esc(p.kind)}</span></div></div>`; }).join('')}
         <div class="pad" style="margin:24px 0 40px"><button class="btn primary" data-sheet="sharecard">分享足迹卡</button></div>`;
@@ -278,6 +319,14 @@
           return `<h4>分享足迹卡</h4><div class="pad gap12">${card}${err ? `<div class="banner err">${P.esc(err)}<button class="btn secondary small" style="margin-left:8px" data-busy data-busy-then='{"toast":"${st === 'share-fail' ? '正在重试保存' : '正在重新生成'}"}'>${st === 'share-fail' ? '重试保存' : '重新生成'}</button></div>` : ''}${link ? `<div class="small">${P.esc(link)}${st === 'share-nolink' ? ' <button class="link" data-busy data-busy-then=\'{"toast":"正在重新生成足迹链接"}\' aria-label="重新生成足迹链接">重试</button>' : ''}</div>` : ''}${drawing || unmade ? '' : '<div class="row"><button class="btn primary" data-busy data-busy-then=\'{"toast":"已保存到相册"}\'>保存到相册</button><button class="btn secondary" data-sheet="share">微信分享</button></div>'}<button class="btn secondary" data-close>返回本次漫游</button></div>`;
         }
         return P.pages['roam-session'].sheets.sharecard(c) + `<div class="pad" style="margin-top:12px"><button class="btn secondary" data-close>返回本次漫游</button></div>`;
+      },
+      splits: (c) => {
+        const s = RJ.sessions.find((x) => x.ts === (c.params && c.params.ts)) || RJ.sessions[0];
+        return RJ.nrcSplitHtml ? RJ.nrcSplitHtml(parseFloat(s.km), s.time) : '<h4>路线详情</h4>';
+      },
+      rename: (c) => {
+        const s = RJ.sessions.find((x) => x.ts === (c.params && c.params.ts)) || RJ.sessions[0];
+        return `<h4>重命名</h4><div class="field"><input aria-label="路线名称" value="${esc(s.title)}"></div><div class="pad"><button class="btn primary" data-busy data-busy-then='{"toast":"已重命名"}'>保存</button></div>`;
       },
     },
     bind: (root, ctx) => {
@@ -354,8 +403,8 @@
       if (state === 'loading') return head + ui.skeleton('cards');
       if (state === 'error') return head + RJ.err('线路加载失败');
       if (state === 'empty') return head + RJ.empty('还没有上架的官方线路');
-      return `${head}<div class="§orl §xm" data-push="journey-xmas" role="button" aria-label="圣诞寻树"><div class="cv" style="background:url(assets/fe-night.jpg) center/cover;position:relative"><div class="§snow">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${4 + (i % 5)}s;animation-delay:-${i * 0.7}s"></i>`).join('')}</div></div><div class="§orlb"><b>圣诞寻树</b><span>10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事</span></div></div>
-        ${RJ.officialRoutes.map((r, i) => `<div class="§orl" style="animation-delay:${(i + 1) * 0.06}s" data-push="official-route" data-params='{"id":"${r.id}"}' role="button" aria-label="查看线路 ${esc(r.name)}">${i ? `<img src="${r.cover}" alt="">` : ''}<div class="§orlb"><b>${esc(r.name)}</b><span>${r.city} · ${r.km} km · ${RJ.hm(r.mins)}</span></div></div>`).join('')}`;
+      return `${head}<div class="§orl §xm nrc-acard" data-push="journey-xmas" role="button" aria-label="圣诞寻树"><div class="cv" style="background:url(assets/fe-night.jpg) center/cover;position:relative"><div class="§snow">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${4 + (i % 5)}s;animation-delay:-${i * 0.7}s"></i>`).join('')}</div></div><div class="§orlb"><b>圣诞寻树</b><span>10 座城 · 88 棵圣诞树 · 一个狄更斯的圣诞故事</span><div class="tiny" style="margin-top:6px">48 分钟 · 10 座城 · 88 棵</div></div></div>
+        ${RJ.officialRoutes.map((r, i) => `<div class="§orl nrc-acard" style="animation-delay:${(i + 1) * 0.06}s" data-push="official-route" data-params='{"id":"${r.id}"}' role="button" aria-label="查看线路 ${esc(r.name)}">${i ? `<img src="${r.cover}" alt="">` : ''}<div class="§orlb"><b>${esc(r.name)}</b><span>${r.city} · ${r.km} km · ${RJ.hm(r.mins)}</span><div class="§rcst" style="margin-top:8px"><div><b>${r.km}</b><span>km</span></div><div><b>${RJ.hm(r.mins)}</b><span>预计</span></div><div><b>${r.nodes.length}</b><span>站</span></div></div></div></div>`).join('')}`;
     },
   });
   RJ.page({
@@ -370,7 +419,8 @@
       if (state === 'notfound') return RJ.lt('线路详情') + RJ.empty('这条线路不存在或已下架');
       const nodes = state === 'no-nodes' ? [] : r.nodes;
       return `${RJ.lt(r.name, r.city + ' · ' + r.km + ' km')}
-        <div style="margin:0 16px 16px;height:180px;border-radius:16px;overflow:hidden;background:#2b2f36">${RJ.map({ route: 'live', walked: 1, lit: RJ.litBy(['live']), pins: ['p1', 'p2', 'p3', 'p4'], pinSheet: 'rjpoi', viewBox: '40 240 320 440', labels: false })}</div>
+        <div class="nrc-sum" style="margin:0 16px 16px;height:200px;border-radius:16px;overflow:hidden;background:#2b2f36">${RJ.map({ lit: RJ.litBy(['live']), pins: ['p1', 'p2', 'p3', 'p4'], pinSheet: 'rjpoi', viewBox: '40 240 320 440', labels: false, extra: RJ.nrcPaceExtra ? RJ.nrcPaceExtra('live', r.km) : '' })}</div>
+        ${statGrid([[r.km, '公里'], [RJ.hm(r.mins), '预计'], [nodes.length, '个节点']])}
         <div style="font:600 15px var(--sys);color:var(--ink2);margin:0 20px 10px">节点（${nodes.length}）</div>
         ${nodes.length ? nodes.map((n, i) => `<div class="§node${n.lat !== null ? ' loc' : ''}"${n.lat !== null ? ` data-rjact="sheet" data-name="node" data-arg="${i}"` : ''} role="button" aria-label="第${i + 1}站 ${esc(n.name)}${n.lat !== null ? '，点击查看位置' : ''}"><span class="§no">${i + 1}</span><div><b>${esc(n.name)}</b><div class="tiny muted">${esc(n.address)}</div><div class="tiny muted">参考停留 ${n.stay}</div></div>${n.img ? `<img src="${n.img}" alt="">` : ''}</div>`).join('') : '<div class="pad small muted">这条线路还没有节点</div>'}
         <div class="spacer"></div><div class="cta"><button class="btn primary" data-push="roam-start" data-params='{"id":"${r.id}"}'>沿这条线路漫游</button></div>`;
@@ -496,9 +546,9 @@
       const bad = { error: ['附近信息获取失败', '重试'], denied: ['当前内容无法查看', ''] }[state];
       const leaderPanel = state === 'leader' || state === 'leader-empty' ? `<div class="small muted" style="margin-bottom:8px">我的队伍 · 外滩夜行 周五场</div><div class="small muted" style="margin-bottom:10px">申请加入(${state === 'leader-empty' ? 0 : 1})</div>${state === 'leader-empty' ? '<div class="small" style="text-align:center;padding:16px 0">暂无申请</div>' : `<div class="row" style="align-items:flex-start;gap:10px"><img src="${RJ.memoji[1]}" alt="" width="44" height="44" style="border-radius:50%;background:#fff"><div style="flex:1"><b>小北</b><div class="small">同场两个人，十九点半到外滩源</div></div></div><div class="row" style="gap:8px;margin-top:10px"><button class="btn secondary small" data-dialog='{"title":"拒绝这条申请？","msg":"拒绝后对方不能再申请加入这支队伍。此操作不可撤销。","ok":"拒绝申请","danger":true,"then":{"toast":"已拒绝申请"}}'>拒绝</button><button class="btn primary small" data-busy data-busy-then='{"toast":"已同意"}'>同意</button></div>`}` : '';
       const panel = state === 'loading' ? ui.skeleton('list') : state === 'empty' ? RJ.empty('附近暂无节点', '换个范围试试，或者自己发起一个局', '发起组队', { push: 'team-create' }, 'people') : bad ? (bad[1] ? RJ.err(bad[0], bad[1]) : RJ.empty(bad[0], '', '返回', { back: '' }, 'lock')) : leaderPanel ? leaderPanel :
-        `${TEAMS.map((t) => `<div class="row card" style="margin:0 0 10px;cursor:pointer" data-rjact="sheet" data-name="team" data-arg="${t.id}"><img src="${RJ.covers[t.id === 'tm1' ? 0 : 1]}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover"><div style="flex:1;min-width:0"><b>${esc(t.name)}</b><div class="tiny muted">${esc(t.sub)}</div></div><span class="chip blue">主题队伍</span></div>`).join('')}
-        <div class="row card" style="margin:0 0 10px;cursor:pointer" data-push="poi-detail" data-params='{"id":"p1"}'><span class="§hex">${I('pin', 16)}</span><div style="flex:1"><b>河畔咖啡</b><div class="tiny muted">地点玩法 · 拍下你到达这里的样子</div></div><span class="chip">地点玩法</span></div>
-        <div class="row card" style="margin:0;cursor:pointer" data-push="activity-detail" data-params='{"id":"a1"}'><span class="§hex gold">${I('ticket', 16)}</span><div style="flex:1"><b>外滩夜行</b><div class="tiny muted">只读活动 · 今晚 19:30</div></div>${I('chev', 14)}</div>`;
+        `${TEAMS.map((t) => `<div class="row card nrc-ncard" style="margin:0 0 10px;cursor:pointer" data-rjact="sheet" data-name="team" data-arg="${t.id}"><img src="${RJ.covers[t.id === 'tm1' ? 0 : 1]}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover"><div style="flex:1;min-width:0"><b>${esc(t.name)}</b><div class="tiny muted">${esc(t.sub)}</div></div><span class="chip blue">主题队伍</span></div>`).join('')}
+        <div class="row card nrc-ncard" style="margin:0 0 10px;cursor:pointer" data-push="poi-detail" data-params='{"id":"p1"}'><span class="§hex">${I('pin', 16)}</span><div style="flex:1"><b>河畔咖啡</b><div class="tiny muted">地点玩法 · 拍下你到达这里的样子</div></div><span class="chip">地点玩法</span></div>
+        <div class="row card nrc-ncard" style="margin:0;cursor:pointer" data-push="activity-detail" data-params='{"id":"a1"}'><span class="§hex gold">${I('ticket', 16)}</span><div style="flex:1"><b>外滩夜行</b><div class="tiny muted">只读活动 · 今晚 19:30</div></div>${I('chev', 14)}</div>`;
       return `<div class="§mapwrap">${RJ.map({ lit: RJ.litBy(['live']), pins: ['p1', 'p2', 'p6'], pinSheet: 'rjpoi', extra: state === 'normal' || state === 'list' ? extra : '', dot: state === 'no-permission' ? null : RJ.geo.V[3][2] })}</div>
         <div style="position:absolute;top:108px;left:0;right:0;z-index:21">${ui.chips(['全部', '主题队伍', '地点玩法'])}</div>
         ${state === 'no-permission' ? `<div style="position:absolute;left:0;right:0;top:156px;z-index:21"><div class="banner">${I('pin', 16)}开启定位后才能看到附近的局<button class="link" style="margin-left:auto" data-dialog='{"title":"允许城瘾使用你的位置？","ok":"允许","then":{"state":"normal"}}'>开启</button></div></div>` : ''}
