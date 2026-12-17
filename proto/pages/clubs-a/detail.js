@@ -10,15 +10,69 @@
 
   const MANAGE_STATES = ['manage-loading', 'manage-empty', 'manage-error', 'manage-offline'];
   A.manageStates = MANAGE_STATES;
+  // ownerStage copy, verbatim from detail/index.js OWNER_STAGE_COPY. review / saleReview have no primary button.
+  const OWNER_STAGE = {
+    publish: { label: '发布主题', hint: '先发布一个俱乐部项目', primary: true, session: false },
+    invite: { label: '邀请商家', hint: '选择一个项目，开始对接商家', primary: true, session: true },
+    pending: { label: '查看邀请进度', hint: '邀请已发出，等待商家回应', primary: true, session: true },
+    accepted: { label: '管理项目', hint: '商家已接受，进入项目主办视图', primary: true, session: true },
+    execution: { label: '活动运营', hint: '已承接项目，可查看全部项目的场次运营', primary: true, session: true },
+    coop: { label: '查看合作邀约', hint: '有 1 条合作邀约待确认', primary: true, session: true },
+    review: { label: '主题审核中', hint: '', primary: false, session: false },
+    // run 的主按钮已经是「开一场」,小程序里 ownerCanOpenSession 在这一档为 false,不再并排一颗同名按钮。
+    run: { label: '开一场', hint: '', primary: true, session: false },
+    recruit: { label: '去招商', hint: '外滩夜行档案', primary: true, session: true },
+    price: { label: '确认终价', hint: '外滩夜行档案', primary: true, session: true },
+    'sale-review': { label: '开售审核中', hint: '', primary: false, session: false },
+    contract: { label: '发邀约', hint: '外白渡桥 还没有合作单，不能开售', primary: true, session: true },
+    loading: { label: '读取管理进度…', hint: '正在确认项目与邀请状态', primary: false, session: false },
+    error: { label: '重试管理进度', hint: '暂时无法确认当前阶段', primary: true, session: false },
+    admin: { label: '带好眼下这一场', hint: '管理员：成员与现场执行', primary: false, session: false },
+  };
+  // Scoped admin presets follow the mini-program gates (scan / 团码 / 核销 / 活动 / 场次 / 角色).
+  const ADMIN_PRESETS = {
+    admin: { scan: 1, code: 1, checkin: 1, activities: 0, events: 1, roles: 0, director: 1, publish: 0, customers: 1, govern: 1 },
+    'admin-scan': { scan: 1 },
+    'admin-code': { code: 1, checkin: 1 },
+    'admin-checkin': { code: 1, checkin: 1 },
+    'admin-activities': { scan: 1, activities: 1, publish: 1, events: 1 },
+    'admin-events': { events: 1 },
+    'admin-roles': { roles: 1, members: 1 },
+  };
+  const OWNER_PERMS = { scan: 1, code: 1, checkin: 1, activities: 1, events: 1, roles: 1, director: 1, publish: 1, finance: 1, customers: 1, govern: 1, merchants: 1, members: 1 };
   function ctxOf(state, params) {
     const reviewStates = ['guest-review', 'pending', 'rejected'];
     const club = Object.assign({}, A.club(params && params.id ? params : (reviewStates.includes(state) ? { id: 'c2' } : params)));
-    // manage-* states are the owner's 管理 tab conditions; admin-removed is a former admin who is now a member.
-    const role = state === 'owner' || MANAGE_STATES.includes(state) ? 'owner' : state === 'admin' ? 'admin'
-      : ['guest', 'guest-review', 'rejected'].includes(state) ? 'guest' : state === 'pending' ? 'pending' : 'member';
-    if (state === 'manage-empty') Object.assign(club, { members: 1, topics: 0, pending: 0 }); // a brand-new club: only the owner
+    // manage-* stay the owner's 管理 tab conditions. admin-removed is a former admin, now a member.
+    let role = 'member';
+    let stage = null;
+    let perms = {};
+    let postAllowed = true;
+    if (state === 'admin-removed') role = 'member';
+    else if (state === 'owner' || MANAGE_STATES.includes(state) || (state && state.indexOf('owner-') === 0)) {
+      role = 'owner';
+      stage = state === 'owner' ? 'invite'
+        : state === 'manage-loading' ? 'loading'
+        : state === 'manage-error' ? 'error'
+        : state === 'manage-empty' || state === 'owner-publish' ? 'publish'
+        : state === 'manage-offline' ? 'invite'
+        : state.slice('owner-'.length);
+      perms = OWNER_PERMS;
+    } else if (state === 'admin' || (state && state.indexOf('admin-') === 0)) {
+      role = 'admin';
+      stage = 'admin';
+      perms = Object.assign({}, ADMIN_PRESETS[state] || ADMIN_PRESETS.admin);
+    } else if (['guest', 'guest-review', 'rejected'].includes(state)) role = 'guest';
+    else if (state === 'pending') role = 'pending';
+    else if (state === 'member-nopost') { role = 'member'; postAllowed = false; }
+    if (state === 'manage-empty') Object.assign(club, { members: 1, topics: 0, pending: 0 });
+    if (state === 'owner-publish') Object.assign(club, { topics: 0 });
     const joined = ['owner', 'admin', 'member'].includes(role);
-    return { club, role, joined, manage: role === 'owner' || role === 'admin', owner: role === 'owner' };
+    const owner = role === 'owner';
+    return { club, role, joined, manage: owner || role === 'admin', owner, stage, perms, postAllowed, state };
+  }
+  function clubParams(c, extra) {
+    return Object.assign({ clubId: c.club.id, id: c.club.id }, extra || {});
   }
 
   /* ---------------- posts ---------------- */
@@ -61,7 +115,9 @@
     return `<div class="clubs-a-cm clubs-a-insert"><b>${esc(n)}：</b><span>${esc(t)}</span>${mine || (c && c.manage) ? '<button data-ca="cm-del">删除</button>' : ''}${mine ? '' : '<button data-ca="cm-report">举报</button>'}</div>`;
   }
   function postsPane(state, c) {
-    const composer = c.joined && P.thread ? P.thread.composeRow({ clubId: c.club.id }) : c.joined ? `<div class="clubs-a-composer" ${at({ push: 'post-compose', params: { clubId: c.club.id } })} role="button" aria-label="发布俱乐部动态">
+    // memberPostAllowed == 0 hides the composer for ordinary members. Owner, admin, and moderators still post.
+    const canPost = c.joined && (c.postAllowed || c.owner || c.role === 'admin');
+    const composer = canPost && P.thread ? P.thread.composeRow({ clubId: c.club.id }) : canPost ? `<div class="clubs-a-composer" ${at({ push: 'post-compose', params: { clubId: c.club.id } })} role="button" aria-label="发布俱乐部动态">
         <img class="avatar" src="assets/avatar.jpg" width="40" height="40" alt=""><div style="flex:1"><b class="small">探索者</b><div class="muted small">有什么新鲜好玩的分享吗？</div>
         <div class="tools">${I('clubs-a-image', 20)}${I('pin', 20)}${I('flag', 20)}</div></div></div>` : '';
     if (state === 'loading') return ui.skeleton('cards');
@@ -74,8 +130,8 @@
   /* ---------------- events ---------------- */
   function eventsPane(state, c) {
     if (state === 'loading') return ui.skeleton('list');
-    const head = c.owner ? `<div class="clubs-a-sechead"><i></i><button data-sheet="publish" aria-label="发布主题">发布${I('plus', 14)}</button></div>` : '';
-    if (state === 'events-empty' || state === 'manage-empty' || c.club.topics === 0) return head + ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.owner ? { label: '发布主题', on: { sheet: 'publish' } } : null });
+    const head = c.perms.publish ? `<div class="clubs-a-sechead"><i></i><button data-sheet="publish" aria-label="发布主题">发布主题${I('plus', 14)}</button><button ${at({ push: 'publish-activity', params: clubParams(c) })} aria-label="发布活动">发布活动${I('plus', 14)}</button></div>` : '';
+    if (state === 'events-empty' || state === 'manage-empty' || c.club.topics === 0) return head + ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.perms.publish ? { label: '发布主题', on: { sheet: 'publish' } } : null });
     return head + A.events.map((e, i) => `<div class="clubs-a-ev ev2" style="animation-delay:${i * 80}ms" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
       <div class="cv" style="background-image:url(${e.img})">
         <span class="st ${e.tone === 'live' ? 'live' : ''}"><i></i>${esc(e.tag)}</span>
@@ -84,7 +140,7 @@
         <div class="cap"><div class="nm">${esc(e.name)}</div><div class="tm">${I('pin', 12)} ${esc(e.addr)} · ${esc(e.cat)}</div></div>
       </div>
       <div class="meta">${e.signup ? `<span><b>${e.signup}</b> 已报名</span>` : ''}${e.stations ? `<span><b>${e.stations}</b> 个节点</span>` : ''}${e.km ? `<span>路线 <b>${e.km}</b></span>` : ''}
-        ${c.manage ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}</div></div>`).join('');
+        ${c.perms.code ? `<button class="clubs-a-mini" ${at({ push: 'club-group-code', params: { clubId: c.club.id, activityId: e.id, name: e.name }, pstate: 'ready' })}>出示团码</button>` : ''}</div></div>`).join('');
   }
 
   /* ---------------- overview ---------------- */
@@ -103,12 +159,14 @@
       ${memberRows ? `<div class="group" style="margin-top:6px">${memberRows}</div>` : ''}
       <div class="clubs-a-sechead" style="margin-top:18px"><span>本团贡献榜 · 本周</span><i></i>${c.joined ? `<button data-ca="sort" aria-label="切换榜单排序">${'<span data-sortlabel>综合</span>'}${I('down', 12)}</button>` : ''}</div>
       ${c.joined ? `<div class="clubs-a-lb">${board}</div>` : lock('贡献榜')}
+      ${c.role === 'member' ? `<div class="group-title">治理与安全</div><div class="group">${ui.cell({ title: '举报俱乐部', destructive: true, on: { push: 'report', params: { kind: 'club', id: cl.id } } })}</div>` : ''}
       ${c.manage ? `<div class="group-title">治理与安全</div><div class="group">${ui.cell({ title: '封禁申诉', on: { push: 'appeal', params: { kind: 'club' } } })}${c.owner ? '' : ui.cell({ title: '举报俱乐部', destructive: true, on: { push: 'report', params: { kind: 'club', id: cl.id } } })}</div>` : ''}
       ${!c.joined && c.role !== 'pending' ? `<div style="height:40px"></div>` : ''}`;
   }
   function memberRow(m, c, managed) {
     const isMe = m.name === '探索者';
-    const acts = managed ? `<div class="acts">${c.owner ? `<button class="clubs-a-mini" ${at({ push: 'club-roles', params: { member: m.name } })}>权限</button>` : ''}${m.role === 'owner' ? '' : `<button class="clubs-a-mini warn" data-ca="ban" data-name="${esc(m.name)}">临时封禁</button><button class="clubs-a-mini red" data-ca="remove" data-name="${esc(m.name)}">移除</button>`}</div>`
+    const canRole = c.perms ? c.perms.roles : c.owner;
+    const acts = managed ? `<div class="acts">${canRole ? `<button class="clubs-a-mini" ${at({ push: 'club-roles', params: { member: m.name } })}>权限</button>` : ''}${m.role === 'owner' ? '' : `<button class="clubs-a-mini warn" data-ca="ban" data-name="${esc(m.name)}">临时封禁</button><button class="clubs-a-mini red" data-ca="remove" data-name="${esc(m.name)}">移除</button>`}</div>`
       : (isMe ? '' : `<button class="clubs-a-mini" data-ca="report-member" data-name="${esc(m.name)}">举报</button>`);
     return `<div class="clubs-a-member" data-member="${esc(m.name)}"><img class="avatar" src="${m.avatar}" width="40" height="40" alt="" ${at({ push: 'friend-profile', params: { name: m.name } })} style="cursor:pointer">
       <div class="tx" ${at({ push: 'friend-profile', params: { name: m.name } })}><b>${esc(m.name)}${m.role === 'owner' ? '<span class="role">主理人</span>' : m.role === 'admin' ? '<span class="role admin">管理员</span>' : ''}</b><span>${m.lv ? 'Lv.' + m.lv + ' · ' : ''}公开资料 · ${esc(m.join)}</span></div>${acts}</div>`;
@@ -132,22 +190,30 @@
     }
     const offBanner = off ? `<div class="banner err" role="status">${I('wifioff', 16)}网络未连接，显示的是上次缓存的数据；扫码核销和开一场需要联网</div>` : '';
     const dis = off ? ' disabled aria-disabled="true" style="opacity:.4"' : '';
+    const p = c.perms;
     const fold = (key, title, body) => `<div class="clubs-a-fold" data-fold="${key}"><button data-ca="fold" aria-expanded="false">${esc(title)}${I('chev', 14)}</button><div class="panel" hidden>${body}</div></div>`;
     const tools = { asheet: { title: '场次工具', items: [{ t: '现场名册与核销', push: 'club-event-ops', params: { clubId: cl.id } }, { t: '分配领队与核销员', push: 'club-roles', params: { clubId: cl.id }, pstate: 'event-scope' }, { t: '通知本场成员', push: 'club-notify', params: { clubId: cl.id, activityId: 'a1' } }] } };
+    const st = OWNER_STAGE[c.stage] || OWNER_STAGE.admin;
+    const leadIdx = { publish: 0, invite: 1, pending: 2, accepted: 3 }[c.stage];
+    const lead = leadIdx == null || c.stage === 'publish' ? '' : `<div class="tiny" style="margin-top:8px">${['发布主题', '邀请商家', '等待商家回应', '商家已接受'].map((n, i) => `<span style="color:${i <= leadIdx ? 'var(--ink)' : 'var(--ink3)'}">${i ? ' → ' : ''}${n}</span>`).join('')}</div>`;
+    const primaryDis = (off || c.stage === 'loading') ? ' disabled aria-disabled="true"' : '';
+    const nowActs = c.owner && st.primary ? `<div class="row" style="gap:10px"><button class="btn primary" style="height:44px" data-ca="owner-primary"${primaryDis}>${esc(st.label)}</button>${st.session ? `<button class="btn secondary" style="height:44px;width:auto;padding:0 18px;white-space:nowrap;flex:0 0 auto" data-ca="open-session"${dis}>开一场</button>` : ''}</div>`
+      : (!c.owner && (p.events || p.activities) ? `<button class="btn secondary" style="height:44px" ${at({ push: 'club-event-ops', params: { clubId: cl.id } })}>现场名册与核销</button>` : '');
+    const hideProjects = c.owner && c.stage === 'publish' && !cl.topics;
+    const quick = (show, html) => (show ? html : '');
     return `${offBanner}<div class="clubs-a-quick">
-        <button data-ca="scan" aria-label="扫码核销"${dis}><span>${I('clubs-a-scan', 22)}</span>扫码</button>
-        <button ${at({ push: 'club-group-code', params: { clubId: cl.id } })} aria-label="出示二维码"><span>${I('qr', 22)}</span>出示二维码</button>
+        ${quick(p.scan, `<button data-ca="scan" aria-label="扫码核销"${dis}><span>${I('clubs-a-scan', 22)}</span>扫码</button>`)}
+        ${quick(p.code, `<button ${at({ push: 'club-group-code', params: { clubId: cl.id } })} aria-label="出示二维码"><span>${I('qr', 22)}</span>出示二维码</button>`)}
         <button data-sheet="share" aria-label="分享俱乐部"><span>${I('share', 22)}</span>分享</button>
-        ${c.owner ? `<button ${at({ push: 'club-settlement', params: { clubId: cl.id } })} aria-label="结算与分润"><span>${I('clubs-a-yuan', 22)}</span>结算</button>` : ''}
+        ${quick(p.finance, `<button ${at({ push: 'club-settlement', params: { clubId: cl.id } })} aria-label="结算与分润"><span>${I('clubs-a-yuan', 22)}</span>结算</button>`)}
         <button data-ca="settings" aria-label="打开俱乐部设置"><span>${I('ellipsis', 22)}</span>设置</button></div>
-      <div class="clubs-a-now"><div class="k"><i></i>现在要做</div><div class="t">${c.owner ? '邀请商家' : '带好眼下这一场'}</div><div class="h">${c.owner ? '选择一个项目，开始对接商家' : '管理员：成员与现场执行'}</div>
-        ${c.owner ? `<div class="row" style="gap:10px"><button class="btn primary" style="height:44px" data-ca="invite-merchant">邀请商家</button><button class="btn secondary" style="height:44px;width:auto;padding:0 18px;white-space:nowrap;flex:0 0 auto" data-ca="open-session"${dis}>开一场</button></div>` : `<button class="btn secondary" style="height:44px" ${at({ push: 'club-event-ops', params: { clubId: cl.id } })}>现场名册与核销</button>`}</div>
-      ${c.owner ? `<div class="group-title" style="margin-top:0">成员与活动概况</div><div class="clubs-a-stats"><div data-push="club-workbench" role="button" aria-label="项目 3 个，打开俱乐部管理"><b>3</b><span>项目</span></div><div data-push="club-customers" role="button" aria-label="游玩人次 128，查看客户"><b>128</b><span>游玩人次</span></div><div data-push="club-customers" role="button" aria-label="完成人次 97，查看客户"><b>97</b><span>完成人次</span></div><div data-push="club-settlement" role="button" aria-label="完成率 75.8%，查看结算"><b>75.8%</b><span>完成率</span></div></div>
-        <div class="group" style="margin-bottom:6px">${A.events.map((e) => ui.cell({ title: e.name, sub: '', value: e.id === 'a1' ? '6 / 8 · 75%' : '12 / 16 · 75%', chev: false, on: { push: 'club-topic-detail', params: { topicId: e.id } } })).join('')}</div>` : ''}
-      <div class="group-title">项目</div>
+      <div class="clubs-a-now" data-stage="${esc(c.stage || '')}"><div class="k"><i></i>现在要做</div><div class="t">${esc(st.label)}</div>${st.hint && c.stage !== 'publish' ? `<div class="h">${esc(st.hint)}</div>` : ''}${lead}${nowActs}</div>
+      ${c.owner && !hideProjects ? `<div class="group-title" style="margin-top:0">成员与活动概况</div><div class="clubs-a-stats"><div data-push="club-workbench" role="button" aria-label="项目 3 个，打开俱乐部管理"><b>3</b><span>项目</span></div><div data-push="club-customers" role="button" aria-label="游玩人次 128，查看客户"><b>128</b><span>游玩人次</span></div><div data-push="club-customers" role="button" aria-label="完成人次 97，查看客户"><b>97</b><span>完成人次</span></div><div data-push="club-settlement" role="button" aria-label="完成率 75.8%，查看结算"><b>75.8%</b><span>完成率</span></div></div>
+        <div class="group" style="margin-bottom:6px">${A.events.map((e) => ui.cell({ title: e.name, sub: '', value: e.id === 'a1' ? '6 / 8 · 75%' : '12 / 16 · 75%', chev: false, on: { push: 'club-topic-detail', params: { topicId: e.id, clubId: cl.id } } })).join('')}</div>` : ''}
+      ${hideProjects ? '' : `<div class="group-title">项目</div>
       <div class="group">${A.events.map((e) => `<div class="clubs-a-proj" ${at({ push: 'club-topic-detail', params: { topicId: e.id, clubId: cl.id } })}><img src="${e.img}" alt=""><div class="mn"><b>${esc(e.name)}</b><span>${esc(e.tag.split(' · ')[0])} · ${e.signup.split('/')[0]} 人报名</span>
-        <div class="tools">${e.id === 'a3' ? `<button class="clubs-a-mini" ${at({ push: 'club-topic-detail', params: { topicId: e.id, director: 1 } })}>活动导演台</button>` : ''}<button class="clubs-a-mini" ${at(tools)}>场次工具</button></div></div>${I('chev', 14)}</div>`).join('')}
-        ${c.owner ? ui.cell({ icon: 'plus', title: '发布主题', on: { sheet: 'publish' } }) : ''}</div>
+        <div class="tools">${p.director && e.game ? `<button class="clubs-a-mini" data-ca="director" data-topic="${e.id}">活动导演台</button>` : ''}${(p.events || p.activities || p.director) ? `<button class="clubs-a-mini" ${at(tools)}>场次工具</button>` : ''}</div></div>${I('chev', 14)}</div>`).join('')}
+        ${p.publish ? ui.cell({ icon: 'plus', title: '发布主题', on: { sheet: 'publish' } }) + ui.cell({ icon: 'calendar', title: '发布活动', on: { push: 'publish-activity', params: clubParams(c) } }) : ''}</div>`}
       ${c.owner ? `<div style="height:14px"></div>
       ${fold('editions', '自由探索期次', `<div class="clubs-a-pool"><div class="top"><b>苏州河胶片计划</b></div><div class="foot"><span>12月20日 · 执行俱乐部期次</span><button class="clubs-a-mini pri" data-sheet="share">带票分享</button></div></div>`)}
       ${fold('merchants', '可对接商家', `<div class="cell" data-ca="coop" style="padding:8px 0"><div class="tx"><b>我的合作</b></div>${I('chev', 14)}</div><div class="searchf" style="margin:6px 0 8px">${I('search', 15)}<input placeholder="搜商家名 / 承接能力 / 地区" aria-label="搜索商家" data-ca-filter="merchant"></div>
@@ -160,31 +226,50 @@
   /* ---------------- settings sheet (cset) ---------------- */
   function settingsSheet(c) {
     const cl = c.club;
+    const p = c.perms;
+    const full = c.owner || c.state === 'admin';
     const toggleCell = (t, on) => ui.cell({ title: t, toggle: on });
+    const toolItems = [];
+    if (p.publish) {
+      toolItems.push({ t: '发布主题', sheet: 'publish' });
+      toolItems.push({ t: '发布活动', push: 'publish-activity', params: clubParams(c) });
+    }
+    if (c.owner) toolItems.push({ t: '开一场', push: 'club-event-ops', params: { clubId: cl.id } });
+    if (full) toolItems.push({ t: 'AI 策划', push: 'club-ai-plan' });
+    if (p.events || p.activities) toolItems.push({ t: '现场名册与核销', push: 'club-event-ops', params: { clubId: cl.id } });
+    const project = [
+      p.customers ? ui.cell({ title: '查看客户', value: '41 人', on: { push: 'club-customers', params: { clubId: cl.id } } }) : '',
+      p.customers ? ui.cell({ title: '报名名册', value: String(cl.topics), on: { push: 'club-enroll', params: { clubId: cl.id } } }) : '',
+      (c.owner || p.activities) ? ui.cell({ title: '活动运营', on: { push: 'club-event-ops', params: { clubId: cl.id } } }) : '',
+      toolItems.length ? ui.cell({ title: '项目工具', on: { asheet: { title: '项目工具', items: toolItems } } }) : '',
+      p.scan && !full ? `<div class="cell" data-cas="do-scan"><div class="tx"><b>扫码核销</b></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>` : '',
+      p.code && !full ? ui.cell({ title: '出示团码', on: { push: 'club-group-code', params: { clubId: cl.id }, pstate: 'ready' } }) : '',
+    ].join('');
+    const members = [
+      (c.owner || full) ? ui.cell({ title: '入会申请', value: cl.pending ? cl.pending + ' 条待处理' : '', on: { push: 'club-join-requests', params: { clubId: cl.id }, pstate: cl.pending ? 'normal' : 'empty' } }) : '',
+      (c.owner || full || p.members || p.roles) ? ui.cell({ title: '成员管理', value: cl.members + ' 人', on: { push: 'club-members', params: { id: cl.id }, pstate: 'manage' } }) : '',
+      p.roles ? ui.cell({ title: '角色与权限', value: '2', on: { push: 'club-roles', params: { clubId: cl.id } } }) : '',
+      (c.owner || p.govern) ? ui.cell({ title: '成员治理', on: { push: 'club-governance', params: { clubId: cl.id } } }) : '',
+      (c.owner || full) ? ui.cell({ title: '通知成员', on: { push: 'club-notify', params: { clubId: cl.id } } }) : '',
+      c.owner ? ui.cell({ title: '俱乐部勋章', on: { push: 'club-badges', params: { clubId: cl.id } } }) : '',
+    ].join('');
     return `<h4>俱乐部设置</h4>
-      <div class="group-title" style="margin-top:4px">客户与项目</div><div class="group">
-        ${ui.cell({ title: '查看客户', value: '41 人', on: { push: 'club-customers', params: { clubId: cl.id } } })}
-        ${ui.cell({ title: '报名名册', value: String(cl.topics), on: { push: 'club-enroll', params: { clubId: cl.id } } })}
-        ${c.owner ? ui.cell({ title: '活动运营', on: { push: 'club-event-ops', params: { clubId: cl.id } } }) : ''}
-        ${ui.cell({ title: '项目工具', on: { asheet: { title: '项目工具', items: c.owner ? [{ t: '发布主题', sheet: 'publish' }, { t: '开一场', toast: '已为「外滩夜行档案」新开一场' }, { t: 'AI 策划', push: 'club-ai-plan' }] : [{ t: 'AI 策划', push: 'club-ai-plan' }] } } })}</div>
-      <div class="group-title">成员与权限</div><div class="group">
-        ${ui.cell({ title: '入会申请', value: cl.pending ? cl.pending + ' 条待处理' : '', on: { push: 'club-join-requests', params: { clubId: cl.id }, pstate: cl.pending ? 'normal' : 'empty' } })}
-        ${ui.cell({ title: '成员管理', value: cl.members + ' 人', on: { push: 'club-members', params: { id: cl.id }, pstate: 'manage' } })}
-        ${c.owner ? ui.cell({ title: '角色与权限', value: '2', on: { push: 'club-roles', params: { clubId: cl.id } } }) : ''}
-        ${ui.cell({ title: '成员治理', on: { push: 'club-governance', params: { clubId: cl.id } } })}
-        ${ui.cell({ title: '通知成员', on: { push: 'club-notify', params: { clubId: cl.id } } })}
-        ${c.owner ? ui.cell({ title: '俱乐部勋章', on: { push: 'club-badges', params: { clubId: cl.id } } }) : ''}</div>
-      ${c.owner ? `<div class="group-title">开放设置</div><div class="group">${toggleCell('俱乐部公开可见', true)}${toggleCell('开放商家承接', true)}${toggleCell('允许成员发帖', true)}
+      ${project ? `<div class="group-title" style="margin-top:4px">客户与项目</div><div class="group">${project}</div>` : ''}
+      ${members ? `<div class="group-title">成员与权限</div><div class="group">${members}</div>` : ''}
+      ${c.owner ? `<div class="group-title">开放设置</div><div class="group">${toggleCell('俱乐部公开可见', true)}${toggleCell('开放商家承接', true)}${toggleCell('允许成员发帖', c.postAllowed !== false)}
         <div class="cell" data-cas="welcome-note"><div class="tx"><b>入会欢迎语</b><span>${esc(cl.welcome || '未设置')}</span></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div></div>
       <div class="group-title">经营</div><div class="group">${ui.cell({ title: '俱乐部分润', value: '¥1,286.00', on: { push: 'club-settlement', params: { clubId: cl.id } } })}</div>` : ''}
-      <div class="group-title">俱乐部资料</div><div class="group">${ui.cell({ title: '编辑资料', on: { push: 'club-edit', params: { id: cl.id } } })}</div><div style="height:12px"></div>`;
+      ${(c.owner || full) ? `<div class="group-title">俱乐部资料</div><div class="group">${ui.cell({ title: '编辑资料', on: { push: 'club-edit', params: { id: cl.id } } })}</div>` : ''}<div style="height:12px"></div>`;
   }
 
   /* ---------------- page ---------------- */
   P.page({
     id: 'club-detail', title: '俱乐部', area: '俱乐部', route: '/pages/club/detail/index',
-    states: ['normal', 'guest', 'guest-review', 'pending', 'rejected', 'owner', 'admin', 'loading', 'error', 'signed-out', 'gone', 'posts-empty', 'posts-error', 'events-empty', 'offline',
-      'manage-loading', 'manage-empty', 'manage-error', 'manage-offline', 'admin-removed'],
+    states: ['normal', 'guest', 'guest-review', 'pending', 'rejected', 'member-nopost', 'owner', 'admin', 'loading', 'error', 'signed-out', 'gone', 'posts-empty', 'posts-error', 'events-empty', 'offline',
+      'manage-loading', 'manage-empty', 'manage-error', 'manage-offline', 'admin-removed',
+      'admin-scan', 'admin-code', 'admin-checkin', 'admin-activities', 'admin-events', 'admin-roles',
+      'owner-publish', 'owner-review', 'owner-sale-review', 'owner-run', 'owner-pending', 'owner-accepted',
+      'owner-recruit', 'owner-price', 'owner-contract', 'owner-coop', 'owner-execution', 'owner-loading', 'owner-error'],
     
     nav: ({ state, params }) => {
       const c = ctxOf(state, params);
@@ -197,7 +282,7 @@
       if (state === 'error') return ui.error({ title: '俱乐部没能打开', detail: '网络开小差了，请稍后重试', label: '返回', on: { back: '' } });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看俱乐部', detail: '' });
       if (state === 'gone') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>分享链接已失效</b><p>俱乐部已解散或分享已过期</p><button class="btn primary" data-back>返回</button></div>`;
-      const defTab = params && params.tab != null ? +params.tab : c.joined || c.role === 'pending' ? (c.manage ? 3 : 0) : 2;
+      const defTab = params && params.tab != null ? +params.tab : c.manage ? 3 : (c.joined ? 0 : 2);
       const tabs = ['帖文', '活动', '概览'].concat(c.manage ? ['管理'] : []);
       const policyText = cl.joinPolicy === 1 ? '需审核' : '公开';
       const joinFloat = c.joined ? '' : `<div class="clubs-a-joinfloat${defTab === 2 ? '' : ' hide'}" data-joinfloat>${c.role === 'pending'
@@ -234,6 +319,7 @@
       }, { passive: true });
       const sortKeys = ['综合', '里程', '完成用时'];
       const settings = () => A.openSheet(settingsSheet(c), {
+        'do-scan': () => { P.closeOverlays(); setTimeout(() => root.querySelector('[data-ca="scan"]').click(), 280); },
         'welcome-note': () => A.openSheet(`<h4>入会欢迎语</h4><div class="field"><textarea data-casf="wn" maxlength="120" placeholder="新成员加入后会先看到这句话">${esc(cl.welcome)}</textarea><div class="hint"><span>只展示给新加入的成员</span><span data-wnc>${cl.welcome.length}/120</span></div></div><div class="pad"><button class="btn primary" data-cas="wn-save">保存</button></div>`, {
           input: (t) => { const n = document.querySelector('[data-wnc]'); if (n) n.textContent = t.value.length + '/120'; },
           'wn-save': (b) => A.busy(b, 700, () => { const v = document.querySelector('[data-casf="wn"]'); cl.welcome = v ? v.value : cl.welcome; P.closeOverlays(); P.toast('欢迎语已保存'); }),
@@ -274,9 +360,46 @@
         fold: (el) => { const f = el.closest('.clubs-a-fold'); const open = !f.classList.contains('open'); root.querySelectorAll('.clubs-a-fold.open').forEach((o) => { if (o !== f) { o.classList.remove('open'); o.querySelector('.panel').hidden = true; } }); f.classList.toggle('open', open); f.querySelector('.panel').hidden = !open; el.setAttribute('aria-expanded', String(open)); },
         'apply-lead': (el) => { if (el.dataset.done) { coopSheet(); return; } el.classList.add('busy'); el.textContent = '提交中…'; setTimeout(() => { el.classList.remove('busy'); el.dataset.done = '1'; el.textContent = '查看申请'; P.toast('已申请带队，等待发布方确认'); }, 900); },
         scan: () => A.confirm({ title: '允许城瘾使用相机？', msg: '用于扫描玩家的核销码', ok: '允许' }, () => setTimeout(() => P.openSheet('clubs-a-scan'), 320)),
-        'invite-merchant': () => { const f = root.querySelector('[data-fold="merchants"]'); if (f && !f.classList.contains('open')) f.querySelector('[data-ca="fold"]').click(); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); P.toast('选一家商家，进主页发起合作'); },
+        'invite-merchant': () => { const f = root.querySelector('[data-fold="merchants"]'); if (f && !f.classList.contains('open')) f.querySelector('[data-ca="fold"]').click(); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); P.haptic('light'); P.toast('选一家商家，进主页发起合作'); },
+        'owner-primary': () => {
+          P.haptic('medium');
+          const stage = c.stage;
+          if (stage === 'loading') return;
+          if (stage === 'error') { P.nav.setState('owner'); return; }
+          if (stage === 'publish') { P.openSheet('publish'); return; }
+          // recruit / contract 在小程序里打开 merchantinfo。原型没有那一页,落到可对接商家。
+          if (stage === 'invite' || stage === 'recruit' || stage === 'contract') {
+            const f = root.querySelector('[data-fold="merchants"]');
+            if (f && !f.classList.contains('open')) f.querySelector('[data-ca="fold"]').click();
+            if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            P.toast('选一家商家，进主页发起合作');
+            return;
+          }
+          // run 的主按钮和旁边的「开一场」都进活动运营 (goEventOps / onOpenClubSession)。
+          if (stage === 'run' || stage === 'execution') { P.nav.push('club-event-ops', { clubId: cl.id }); return; }
+          if (stage === 'accepted') { P.nav.push('club-topic-detail', { topicId: 'a1', clubId: cl.id }); return; }
+          if (stage === 'price') { P.nav.push('topic-pricing', { id: 'a1' }); return; }
+          if (stage === 'pending') {
+            const f = root.querySelector('[data-fold="sent"]');
+            if (f && !f.classList.contains('open')) f.querySelector('[data-ca="fold"]').click();
+            if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+          }
+          if (stage === 'coop') {
+            const f = root.querySelector('[data-fold="received"]');
+            if (f && !f.classList.contains('open')) f.querySelector('[data-ca="fold"]').click();
+            if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+          }
+        },
+        director: (el) => {
+          P.haptic('light');
+          const topicId = el.dataset.topic;
+          const go = (activityId, pstate) => `<div class="cell" data-push="club-director" data-pstate="${pstate}" data-params='${esc(JSON.stringify({ clubId: cl.id, topicId, activityId }))}'><div class="tx"><b>${pstate === 'live' ? '今天 14:00 · 已开始' : '12月20日 19:30 · 未开始'}</b><span>${pstate === 'live' ? '12 人在场' : '还没有人到场'}</span></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
+          A.openSheet(`<h4>选择场次</h4><div class="small muted" style="margin:-6px 20px 12px;text-align:center">这个主题有多场活动，选一场进入导演台</div><div class="group">${go('s1', 'live')}${go('s2', 'not-started')}</div><div style="height:12px"></div>`, {});
+        },
         coop: () => coopSheet(),
-        'open-session': () => A.openSheet(`<h4>开一场</h4><div class="group">${['城市定向 · 顺序探索', '自由探索 · 全点开放'].map((t) => `<div class="cell" data-cas="mode" data-t="${t}"><div class="tx"><b>${t}</b></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`).join('')}</div><div style="height:12px"></div>`, { mode: (b) => { P.closeOverlays(); P.toast('已开场：' + b.dataset.t); } }),
+        'open-session': () => { P.haptic('medium'); P.nav.push('club-event-ops', { clubId: cl.id }); },
         'report-member': (el) => A.confirm({ title: '举报 ' + el.dataset.name + '？', msg: '向平台举报该成员，平台将尽快处理。', ok: '举报' }, () => P.toast('已举报')),
         ban: (el) => A.confirm({ title: '临时封禁 ' + el.dataset.name + '？', msg: '封禁 7 天：期间不能发帖、评论和报名本俱乐部活动。', ok: '封禁', danger: true }, () => P.toast('已封禁 7 天')),
         remove: (el) => A.confirm({ title: '移除 ' + el.dataset.name + '？', msg: '移除后对方需要重新加入，已报名不会自动退款。', ok: '移除', danger: true }, () => { const row = el.closest('.clubs-a-member'); row.classList.add('clubs-a-leaving'); setTimeout(() => row.remove(), 400); P.toast('已移除'); }),
@@ -297,7 +420,15 @@
       // enter = send in comment boxes
       root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('.clubs-a-cbar')) { e.preventDefault(); e.target.closest('.clubs-a-cbar').querySelector('[data-ca="cm-send"]').click(); } });
     },
-    sheets: {},
+    // 发布主题 is the mini-program choice sheet (城市定向 / 自由探索), then fabu with this club locked in.
+    sheets: {
+      publish: ({ state, params }) => {
+        const c = ctxOf(state, params);
+        const id = c.club.id;
+        const row = (t, mode) => `<div class="cell" data-push="publish-topic" data-params='${esc(JSON.stringify({ clubId: id, id, mode }))}'><div class="tx"><b>${t}</b></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
+        return `<h4>发布主题</h4><div class="group">${row('城市定向 · 顺序探索', '1')}${row('自由探索 · 全点开放', '2')}</div><div class="group-foot">发布后归属「${esc(c.club.name)}」</div><div style="height:12px"></div>`;
+      },
+    },
   });
   P.sheets['clubs-a-scan'] = ({ icon }) => `<h4>扫码核销</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:240px;height:240px;border-radius:22px;background:#111 url(assets/fe-night.jpg) center/cover;position:relative;overflow:hidden"><div style="position:absolute;left:20px;right:20px;height:2px;background:var(--green);top:50%;box-shadow:0 0 12px var(--green);animation:clubs-a-pulse 1.2s infinite"></div></div><div class="muted small">对准玩家出示的核销码</div><button class="btn primary" data-busy data-busy-then='{"push":"club-checkin","params":{"registrationId":"1"}}'>模拟识别成功</button><button class="btn secondary" data-close>取消</button></div>`;
 

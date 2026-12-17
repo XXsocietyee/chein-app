@@ -30,7 +30,7 @@
           <div style="display:flex;justify-content:center"><button class="btn secondary small" data-back aria-label="返回俱乐部">${I('back', 16)}返回俱乐部</button></div>`;
       }
       return `${B.pt('俱乐部管理')}${ui.skeleton('list')}<div class="clubs-b-hint" role="status">正在进入俱乐部管理…（站内管理已统一进俱乐部详情）</div>
-        <div class="pad" style="margin-top:16px"><button class="btn secondary" data-push="club-detail" data-params='{"id":"c1","tab":"manage"}'>立即进入俱乐部详情 · 管理</button></div>`;
+        <div class="pad" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><button class="btn primary" data-push="club-director" data-params='{"clubId":"c1","topicId":"a3","activityId":"s1"}' data-pstate="live">活动导演台</button><button class="btn secondary" data-push="club-detail" data-params='{"id":"c1","tab":"manage"}'>立即进入俱乐部详情 · 管理</button></div>`;
     },
     bind: (root, { state }) => {
       if (state !== 'normal') return;
