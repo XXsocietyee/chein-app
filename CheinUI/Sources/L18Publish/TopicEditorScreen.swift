@@ -3,6 +3,7 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 import CheinRoute
+import PhotosUI
 
 enum TopicEditorMode { case publish, edit }
 
@@ -17,6 +18,11 @@ struct TopicEditorScreen: View {
     @State private var form: Draft
     /// Live topic categories (`L18PublishData`); nil keeps the prototype category set.
     @State private var liveCats: [L18PublishOption]?
+    /// Live media: the real photo picker for 竖版 / 横版封面, then the project editor's topic image upload.
+    @State private var mediaPicking = false
+    @State private var mediaItem: PhotosPickerItem?
+    @State private var mediaUse: L18ImageUse = .topicCover
+    @State private var mediaUploading = false
     /// Live reason under 这次还没有保存.
     @State private var liveFail: CheinCopy?
     @State private var soldLocked: Bool
@@ -296,6 +302,12 @@ struct TopicEditorScreen: View {
             undoFloating = false
         }
         .task { await loadLive() }
+        .photosPicker(isPresented: $mediaPicking, selection: $mediaItem, matching: .images)
+        .onChange(of: mediaItem) { _, item in
+            guard let item else { return }
+            mediaItem = nil
+            Task { @MainActor in await uploadLiveMedia(item) }
+        }
         .task(id: live) {
             guard live == "submitting" else { return }
             if let data = CheinData.resolve(L18PublishData.self) {
@@ -1736,7 +1748,7 @@ struct TopicEditorScreen: View {
                 ZStack(alignment: .topLeading) {
                     CheinColor.secondaryFill
                     if !form.coverV.isEmpty {
-                        CheinPicture(form.coverV)
+                        L18LivePicture(path: form.coverV)
                             .id(form.coverV)
                             .transition(.opacity)
                     }
@@ -1787,7 +1799,13 @@ struct TopicEditorScreen: View {
                             .accessibilityLabel(c("删除竖版封面", "Delete portrait cover").text(lang))
                             .transition(.scale(scale: 0.8).combined(with: .opacity))
                         }
-                        addTile(width: 90, height: 120) { openSheet(.covers) }
+                        addTile(width: 90, height: 120) {
+                            if usesLiveMedia {
+                                startLiveMedia(.topicCover)
+                            } else {
+                                openSheet(.covers)
+                            }
+                        }
                             .accessibilityLabel(c(!form.coverV.isEmpty ? "更换竖版封面" : "上传竖版封面", !form.coverV.isEmpty ? "Replace vertical cover" : "Upload vertical cover").text(lang))
                     }
                     .animation(CheinMotion.pop, value: form.coverV)
@@ -1804,6 +1822,14 @@ struct TopicEditorScreen: View {
                                 .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }
                             addTile(width: 160, height: 90) {
+                                if usesLiveMedia {
+                                    guard form.coversH.count < 9 else {
+                                        report(c("横版封面最多 9 张", "Up to 9 landscape covers"))
+                                        return
+                                    }
+                                    startLiveMedia(.topicGallery)
+                                    return
+                                }
                                 form.coversH.append(Self.coverAt(form.coversH.count + 3))
                                 markDirty()
                                 report(c("已上传横版封面", "Landscape cover uploaded"))
@@ -1885,6 +1911,63 @@ struct TopicEditorScreen: View {
         form.cats = form.cats.filter { keys.contains($0) }
     }
 
+    /// 发布主题 with live data: covers are real uploads (the sample cover sheet is the prototype only).
+    private var usesLiveMedia: Bool {
+        mode == .publish && CheinData.resolve(L18PublishData.self) != nil
+    }
+
+    private func startLiveMedia(_ use: L18ImageUse) {
+        guard !mediaUploading else {
+            report(c("正在上传，请稍候", "Uploading. One moment."))
+            return
+        }
+        mediaUse = use
+        mediaPicking = true
+    }
+
+    /// Loads the picked photo and uploads it through `l18UploadImage` (3:4 cover / 16:9 gallery).
+    private func uploadLiveMedia(_ item: PhotosPickerItem) async {
+        guard let data = CheinData.resolve(L18PublishData.self), !mediaUploading else { return }
+        let raw: Data? = try? await item.loadTransferable(type: Data.self)
+        guard let raw, !raw.isEmpty else {
+            buzz.play(.warning)
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            return
+        }
+        let use: L18ImageUse = mediaUse
+        mediaUploading = true
+        report(c("正在上传…", "Uploading…"))
+        let result: L18CoverUploadResult = await data.l18UploadImage(raw, use: use)
+        mediaUploading = false
+        switch result {
+        case .uploaded(let url):
+            if use == .topicCover {
+                withAnimation(CheinMotion.pop) { form.coverV = url }
+                report(c("已上传竖版封面", "Portrait cover uploaded"))
+            } else {
+                withAnimation(CheinMotion.pop) { form.coversH.append(url) }
+                report(c("已上传横版封面", "Landscape cover uploaded"))
+            }
+            markDirty()
+            buzz.play(.selection)
+        case .signedOut:
+            live = "signed-out"
+        case .unavailable:
+            buzz.play(.warning)
+            report(c("当前账号暂不能上传主题封面", "This account can't upload theme covers yet"))
+        case .locked:
+            buzz.play(.warning)
+            report(c("上传结果未确认，请稍后再试", "The upload result isn't confirmed. Try again later."))
+        case .failed(let message):
+            buzz.play(.warning)
+            if let message, !message.isEmpty {
+                report(c(message, message))
+            } else {
+                report(c("封面上传失败，请重试", "Cover upload failed. Try again."))
+            }
+        }
+    }
+
     /// The form in the project editor's wire shape (`L18TopicDraft`).
     private func liveTopicDraft() -> L18TopicDraft {
         let catIDs: [Int] = form.cats.compactMap { Int($0) }
@@ -1902,7 +1985,8 @@ struct TopicEditorScreen: View {
                 stops.append(L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
                                           minutes: stop.visit > 0 ? stop.visit : 30))
             }
-            chapters.append(L18TopicChapter(title: chapter.title, story: story, stops: stops))
+            chapters.append(L18TopicChapter(title: chapter.title, story: story, stops: stops,
+                                            reward: chapter.opening || chapter.ending ? "" : chapter.reward.trimmingCharacters(in: .whitespacesAndNewlines)))
         }
         var tickets: [L18TopicTicket] = []
         for ticket in form.tickets {
@@ -1919,7 +2003,8 @@ struct TopicEditorScreen: View {
             end: form.endDate,
             recruitDeadline: form.recruitDate,
             chapters: chapters,
-            tickets: tickets
+            tickets: tickets,
+            galleryURLs: form.coversH.filter { $0.hasPrefix("http") }
         )
     }
 
@@ -2872,7 +2957,7 @@ struct TopicEditorScreen: View {
                     ZStack(alignment: .bottom) {
                         Group {
                             if !form.coverV.isEmpty {
-                                CheinPicture(form.coverV)
+                                L18LivePicture(path: form.coverV)
                             } else {
                                 CheinColor.secondaryFill
                                     .overlay(Image(systemName: "photo").font(.chein(.largeTitle)).foregroundStyle(CheinColor.textTertiary))
@@ -4456,7 +4541,7 @@ struct TopicEditorScreen: View {
 
     private func coverThumb(_ path: String, wide: Bool, on: Bool, delete: @escaping () -> Void) -> some View {
         Button(action: delete) {
-            CheinPicture(path)
+            L18LivePicture(path: path)
                 .frame(width: wide ? 160 : 90, height: wide ? 90 : 120)
                 .background(CheinColor.secondaryFill)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))

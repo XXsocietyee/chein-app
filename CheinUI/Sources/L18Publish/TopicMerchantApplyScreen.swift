@@ -1,4 +1,5 @@
 import CheinRoute
+import PhotosUI
 import SwiftUI
 import CheinAssets
 import CheinDesign
@@ -46,6 +47,12 @@ struct TopicMerchantApplyScreen: View {
     @State private var pastTitle = false
     @State private var checkShown = false
     @State private var pushed: L18Route?
+    /// Live: the topic / chapter / node this sign-up is for and the merchant's store (`l18MerchantApplyTarget`).
+    @State private var liveTarget: L18MerchantApplyTarget?
+    @State private var photoPicking = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var photoUploading = false
+    private let params: [String: String]
 
     /// `PHOTO_POOL` in topic.js.
     private static let photoPool: [String] = [
@@ -73,13 +80,41 @@ struct TopicMerchantApplyScreen: View {
     private static let chapterTitle = CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower")
     private static let node = CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall")
 
-    init(state: String) {
+    init(state: String, params: [String: String] = [:]) {
         self.state = state
+        self.params = params
         _live = State(initialValue: state)
         let edit = L18TpmApplyEdit.requested
         _editing = State(initialValue: edit)
         if edit { L18TpmApplyEdit.requested = false }
     }
+
+    private var liveData: L18PublishData? { CheinData.resolve(L18PublishData.self) }
+
+    private var topicTitleCopy: CheinCopy {
+        guard let liveTarget else { return Self.topicTitle }
+        return CheinCopy(zh: liveTarget.topicTitle, en: liveTarget.topicTitle)
+    }
+
+    private var chapterTitleCopy: CheinCopy {
+        guard let liveTarget else { return Self.chapterTitle }
+        return CheinCopy(zh: liveTarget.chapterTitle, en: liveTarget.chapterTitle)
+    }
+
+    private var nodeCopy: CheinCopy {
+        guard let liveTarget else { return Self.node }
+        let name: String = liveTarget.nodeName.isEmpty ? "本站" : liveTarget.nodeName
+        return CheinCopy(zh: name, en: liveTarget.nodeName.isEmpty ? "This stop" : name)
+    }
+
+    /// 承接地点 choices: the live store + node address, or the prototype list.
+    private var placeRows: [(CheinCopy, CheinCopy)] {
+        guard let liveTarget else { return Self.places }
+        return liveTarget.places.map { (CheinCopy(zh: $0.name, en: $0.name), CheinCopy(zh: $0.address, en: $0.address)) }
+    }
+
+    /// 可配合时间 rows → wire `cooperateDate` (`HH:mm-HH:mm`; 全天 sends nothing).
+    private static let slotWire: [String] = ["", "10:00-18:00", "14:00-22:00", "18:00-23:00"]
 
     // MARK: validation (maErrors)
 
@@ -144,6 +179,10 @@ struct TopicMerchantApplyScreen: View {
         }
         .task(id: live) {
             guard live == "submitting" else { return }
+            if let data = liveData, let liveTarget {
+                await submitLive(data, target: liveTarget)
+                return
+            }
             try? await Task.sleep(nanoseconds: 1_300_000_000)
             guard !Task.isCancelled, live == "submitting" else { return }
             withAnimation(CheinMotion.pop) { live = editing ? "review" : "success" }
@@ -154,12 +193,17 @@ struct TopicMerchantApplyScreen: View {
         .cheinHaptic(.selection, trigger: pickTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-apply")
         .task {
-            // Live: the page's own gate (L18MerchantGate) instead of the sample topic.
-            guard state == "normal", CheinData.resolve(L18PublishData.self) != nil else { return }
-            live = "loading"
-            if let next = await L18MerchantGate.liveState(page: "topic-merchant-apply", initial: state) { live = next }
+            // Live: the page's own gate (L18MerchantGate), then the sign-up target.
+            guard state == "normal", liveData != nil else { return }
+            await loadLive()
         }
         .l18Push($pushed)
+        .photosPicker(isPresented: $photoPicking, selection: $photoItems, maxSelectionCount: max(1, 9 - photos.count), matching: .images)
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            photoItems = []
+            Task { @MainActor in await uploadLivePhotos(items) }
+        }
     }
 
     private var pageTitle: some View {
@@ -212,7 +256,13 @@ struct TopicMerchantApplyScreen: View {
                 detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
                 action: L18Copy.retry,
                 busyRetry: true,
-                onAction: { withAnimation(CheinMotion.pop) { live = "normal" } }
+                onAction: {
+                    if liveData != nil, state == "normal" {
+                        Task { @MainActor in await loadLive() }
+                    } else {
+                        withAnimation(CheinMotion.pop) { live = "normal" }
+                    }
+                }
             )
         case "signed-out":
             L18TpmStateBox(
@@ -265,10 +315,10 @@ struct TopicMerchantApplyScreen: View {
                 L18Label(copy: edit ? CheinCopy(zh: "修改已保存", en: "Changes saved") : CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), style: .title2, weight: .bold, align: .center)
                 L18Label(copy: edit ? CheinCopy(zh: "已重新提交审核", en: "Resubmitted for review") : CheinCopy(zh: "主理人确认后生效，预计 1–3 天", en: "Takes effect after the club manager confirms, usually 1–3 days"), style: .subhead, color: CheinColor.textSecondary, align: .center)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    L18Label(copy: Self.topicTitle, style: .body, weight: .semibold)
+                    L18Label(copy: topicTitleCopy, style: .body, weight: .semibold)
                     L18TpmWrap(spacing: CheinRadius.s - 2) {
-                        L18Label(copy: Self.chapterTitle, style: .footnote, color: CheinColor.textTertiary)
-                        L18Label(copy: Self.node, style: .footnote, color: CheinColor.textTertiary)
+                        L18Label(copy: chapterTitleCopy, style: .footnote, color: CheinColor.textTertiary)
+                        L18Label(copy: nodeCopy, style: .footnote, color: CheinColor.textTertiary)
                     }
                 }
                 .padding(CheinSpace.side)
@@ -282,7 +332,11 @@ struct TopicMerchantApplyScreen: View {
             .accessibilityElement(children: .combine)
             VStack(spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "查看承接进度", en: "View hosting progress").text(lang)) {
-                    open("topic-merchant-info")
+                    if let liveTarget {
+                        open("topic-merchant-info", params: ["topicId": String(liveTarget.topicID)])
+                    } else {
+                        open("topic-merchant-info")
+                    }
                 }
                 if edit {
                     CheinButton(CheinCopy(zh: "返回商家首页", en: "Back to merchant home").text(lang), kind: .secondary) {
@@ -312,7 +366,7 @@ struct TopicMerchantApplyScreen: View {
                 card {
                     pickRow(
                         CheinCopy(zh: "承接地点", en: "Taker location"),
-                        value: place.map { Self.places[$0].0 },
+                        value: place.flatMap { $0 < placeRows.count ? placeRows[$0].0 : nil },
                         placeholder: CheinCopy(zh: "点击选择承接地点", en: "Tap to choose a hosting location"),
                         error: shown("address"),
                         required: true,
@@ -387,8 +441,8 @@ struct TopicMerchantApplyScreen: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
             L18Label(copy: CheinCopy(zh: "承接标的", en: "Taker subject"), style: .caption, color: CheinColor.warning)
                 .tracking(1)
-            L18Label(copy: Self.node, style: .title3, weight: .bold)
-            L18Label(copy: CheinCopy(zh: "\(Self.topicTitle.zh) · \(Self.chapterTitle.zh)", en: "\(Self.topicTitle.en) · \(Self.chapterTitle.en)"), style: .footnote, color: CheinColor.textSecondary)
+            L18Label(copy: nodeCopy, style: .title3, weight: .bold)
+            L18Label(copy: CheinCopy(zh: "\(topicTitleCopy.zh) · \(chapterTitleCopy.zh)", en: "\(topicTitleCopy.en) · \(chapterTitleCopy.en)"), style: .footnote, color: CheinColor.textSecondary)
         }
         .padding(.vertical, CheinRadius.s + 2)
         .padding(.horizontal, CheinSpace.side)
@@ -402,7 +456,45 @@ struct TopicMerchantApplyScreen: View {
         .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder
     private var shopCard: some View {
+        if let liveTarget {
+            if let shop = liveTarget.shop {
+                liveShopCard(shop, hours: liveTarget.shopHours, cover: liveTarget.shopCoverURL)
+            } else {
+                L18Label(copy: CheinCopy(zh: "还没有门店资料，可在商家中心补充", en: "No store profile yet. Add one in the merchant center."), style: .footnote, color: CheinColor.textTertiary)
+                    .padding(CheinRadius.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                    .padding(.horizontal, CheinSpace.side)
+            }
+        } else {
+            prototypeShopCard
+        }
+    }
+
+    private func liveShopCard(_ shop: L18MerchantPlace, hours: String, cover: String) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            L18LivePicture(path: cover.isEmpty ? "topic-template/covers/topic-fe-tea.jpg" : cover)
+                .frame(width: CheinSpace.rowHeight + 2, height: CheinSpace.rowHeight + 2)
+                .clipShape(CheinRadius.continuous(CheinRadius.s))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                if !hours.isEmpty {
+                    L18Label(copy: CheinCopy(zh: "营业时间 \(hours)", en: "Business hours \(hours)"), style: .caption, color: CheinColor.textTertiary)
+                }
+                L18Label(copy: CheinCopy(zh: shop.name, en: shop.name), style: .subhead)
+                L18Label(copy: CheinCopy(zh: shop.address, en: shop.address), style: .caption, color: CheinColor.accent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(CheinRadius.s)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .padding(.horizontal, CheinSpace.side)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var prototypeShopCard: some View {
         Button {
             open("poi-detail", params: ["name": "大世界茶室"])
         } label: {
@@ -505,7 +597,7 @@ struct TopicMerchantApplyScreen: View {
         return ZStack(alignment: .topTrailing) {
             Color.clear
                 .aspectRatio(5 / 3, contentMode: .fit)
-                .overlay { CheinPicture(photo.path) }
+                .overlay { L18LivePicture(path: photo.path) }
                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
             Button {
                 deletePhoto(photo)
@@ -621,9 +713,9 @@ struct TopicMerchantApplyScreen: View {
         switch kind {
         case .poi:
             sheetFrame(CheinCopy(zh: "选择承接地点", en: "Choose a hosting location")) {
-                ForEach(Self.places.indices, id: \.self) { index in
+                ForEach(placeRows.indices, id: \.self) { index in
                     // The prototype's poi list carries no check mark (only the time list does).
-                    option(icon: "mappin", title: Self.places[index].0, sub: Self.places[index].1, on: false) {
+                    option(icon: "mappin", title: placeRows[index].0, sub: placeRows[index].1, on: false) {
                         pickTick += 1
                         place = index
                         sheet = nil
@@ -789,6 +881,12 @@ struct TopicMerchantApplyScreen: View {
     // MARK: actions
 
     private func addPhoto() {
+        if liveData != nil, liveTarget != nil {
+            // Live: the real photo picker, then the merchant photo upload (MP chooseImage → uploadOSS).
+            guard !photoUploading, photos.count < 9 else { return }
+            photoPicking = true
+            return
+        }
         let next = L18TpmPhoto(id: photoSeed, path: Self.photoPool[photos.count % Self.photoPool.count])
         photoSeed += 1
         withAnimation(CheinMotion.pop) { photos.append(next) }
@@ -809,6 +907,113 @@ struct TopicMerchantApplyScreen: View {
         withAnimation(CheinMotion.pop) { photos.insert(photo, at: min(index, photos.count)) }
         removedPhoto = nil
         removedIndex = nil
+    }
+
+    // MARK: live data (L18PublishData)
+
+    private func loadLive() async {
+        guard let data = liveData else { return }
+        live = "loading"
+        guard let gate = await L18MerchantGate.liveState(page: "topic-merchant-apply", initial: state, params: params) else { return }
+        guard gate == "load" else {
+            live = gate
+            return
+        }
+        let topicID: Int = L18MerchantGate.l18ID(params, "topicId", "topic", "id")
+        let nodeID: Int = L18MerchantGate.l18ID(params, "nodeId", "node")
+        let result: CheinLoad<L18MerchantApplyTarget> = await data.l18MerchantApplyTarget(topicID: topicID, nodeID: nodeID)
+        switch result {
+        case .loaded(let target):
+            liveTarget = target
+            if let place, place >= target.places.count { self.place = nil }
+            // 修改报名 needs the registration's own edit read (`.registration(id:)`), not wired here yet.
+            editing = false
+            withAnimation(CheinMotion.pop) { live = "normal" }
+        case .empty:
+            liveTarget = nil
+            live = "missing-param"
+        case .failed:
+            liveTarget = nil
+            live = "error"
+        default:
+            break
+        }
+    }
+
+    /// Uploads the picked photos in order; each uploaded URL becomes a tile.
+    private func uploadLivePhotos(_ items: [PhotosPickerItem]) async {
+        guard let data = liveData, !photoUploading else { return }
+        photoUploading = true
+        var failed: Int = 0
+        var message: String?
+        for item in items {
+            guard photos.count < 9 else { break }
+            let raw: Data? = try? await item.loadTransferable(type: Data.self)
+            guard let raw, !raw.isEmpty else {
+                failed += 1
+                continue
+            }
+            let result: L18CoverUploadResult = await data.l18UploadImage(raw, use: .merchantPhoto)
+            switch result {
+            case .uploaded(let url):
+                let next = L18TpmPhoto(id: photoSeed, path: url)
+                photoSeed += 1
+                withAnimation(CheinMotion.pop) { photos.append(next) }
+            case .signedOut:
+                photoUploading = false
+                live = "signed-out"
+                return
+            case .failed(let text):
+                failed += 1
+                if message == nil { message = text }
+            case .unavailable, .locked:
+                failed += 1
+            }
+        }
+        photoUploading = false
+        if failed > 0 {
+            let text: String = message ?? "上传失败"
+            report(CheinCopy(zh: text, en: message ?? "Upload failed"))
+        } else {
+            pickTick += 1
+        }
+    }
+
+    private func submitLive(_ data: L18PublishData, target: L18MerchantApplyTarget) async {
+        guard let index = place, index < target.places.count, let startDay, let endDay else {
+            live = "normal"
+            return
+        }
+        let slotIndex: Int = slot ?? 0
+        let draft = L18MerchantApplyDraft(
+            topicID: target.topicID,
+            nodeID: target.nodeID,
+            place: target.places[index],
+            note: rule.trimmingCharacters(in: .whitespacesAndNewlines),
+            photoURLs: photos.map(\.path).filter { $0.hasPrefix("http") },
+            // The prototype's calendar is the December 2026 sheet; its days go out as that month.
+            startDay: String(format: "2026-12-%02d", startDay),
+            endDay: String(format: "2026-12-%02d", endDay),
+            cooperateDate: slotIndex < Self.slotWire.count ? Self.slotWire[slotIndex] : "",
+            limit: limit.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        let result: L18MerchantApplyResult = await data.l18SubmitMerchantApply(draft)
+        guard live == "submitting" else { return }
+        switch result {
+        case .submitted(let message):
+            withAnimation(CheinMotion.pop) { live = "success" }
+            doneTick += 1
+            if let message, !message.isEmpty { report(CheinCopy(zh: message, en: message)) }
+        case .signedOut:
+            live = "signed-out"
+        case .invalid(let message), .failed(let message):
+            withAnimation(CheinMotion.pop) { live = "normal" }
+            let text: String = message ?? "报名没有提交成功，请稍后重试"
+            report(CheinCopy(zh: text, en: message ?? "The sign-up didn't go through. Try again later."))
+        case .unknown:
+            withAnimation(CheinMotion.pop) { live = "normal" }
+            report(CheinCopy(zh: "报名结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The sign-up result isn't confirmed yet. Check hosting progress later instead of resubmitting."))
+        }
     }
 
     private func goBack() {

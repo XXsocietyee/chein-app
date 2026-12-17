@@ -38,6 +38,9 @@ struct TopicMerchantInfoScreen: View {
     @State private var pastHero = false
     @State private var acceptedTick = 0
     @State private var pushed: L18Route?
+    /// Live: the merchant's side of the topic (`L18PublishData.l18MerchantTopic`); nil keeps the sample topic.
+    @State private var liveInfo: L18MerchantTopicInfo?
+    private let params: [String: String]
 
     // v36 --ink3 on the elevated card surface.
     private static let cardDetail = CheinColor.textPrimary.opacity(0.63)
@@ -47,9 +50,28 @@ struct TopicMerchantInfoScreen: View {
     private static let topicTitle = CheinCopy(zh: "老建筑年份线索", en: "Old Building Date Hunt")
     private static let chapterTitle = CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower")
 
-    init(state: String) {
+    init(state: String, params: [String: String] = [:]) {
         self.state = state
+        self.params = params
         _live = State(initialValue: state)
+    }
+
+    private var topicTitleCopy: CheinCopy {
+        guard let liveInfo, !liveInfo.title.isEmpty else { return Self.topicTitle }
+        return CheinCopy(zh: liveInfo.title, en: liveInfo.title)
+    }
+
+    private var chapterTitleCopy: CheinCopy {
+        guard let liveInfo else { return Self.chapterTitle }
+        let text: String = liveInfo.chapterTitle.isEmpty ? liveInfo.nodeName : liveInfo.chapterTitle
+        return text.isEmpty ? CheinCopy(zh: "本站", en: "This stop") : CheinCopy(zh: text, en: text)
+    }
+
+    private var liveDates: CheinCopy {
+        guard let liveInfo else { return CheinCopy(zh: "12月13日 – 12月31日", en: "Dec 13 – Dec 31") }
+        let start: String = liveInfo.start.isEmpty ? "?" : liveInfo.start
+        let end: String = liveInfo.end.isEmpty ? "?" : liveInfo.end
+        return CheinCopy(zh: "\(start) – \(end)", en: "\(start) – \(end)")
     }
 
     private var showsChrome: Bool { ["normal", "done", "closed", "rejected", "loading"].contains(live) }
@@ -61,6 +83,14 @@ struct TopicMerchantInfoScreen: View {
     }
 
     private var statusTitle: CheinCopy {
+        if liveInfo != nil {
+            switch live {
+            case "done": return CheinCopy(zh: "承接中", en: "Being taken")
+            case "closed": return CheinCopy(zh: "已结束", en: "Ended")
+            case "rejected": return CheinCopy(zh: "未通过", en: "Didn't pass")
+            default: return CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation")
+            }
+        }
         switch live {
         case "done": CheinCopy(zh: "承接中", en: "Being taken")
         case "closed": CheinCopy(zh: "已拒绝邀请", en: "Invite declined")
@@ -70,6 +100,16 @@ struct TopicMerchantInfoScreen: View {
     }
 
     private var statusSub: CheinCopy {
+        if let liveInfo {
+            switch live {
+            case "done": return CheinCopy(zh: "玩家可到店核销", en: "Players can redeem in store")
+            case "closed": return CheinCopy(zh: "本期承接已结束", en: "This hosting period has ended")
+            case "rejected":
+                let reason: String = liveInfo.reason.isEmpty ? "主办方未填写原因" : liveInfo.reason
+                return CheinCopy(zh: reason, en: liveInfo.reason.isEmpty ? "The host gave no reason" : reason)
+            default: return CheinCopy(zh: "报名已提交，等待主办方确认", en: "Sign-up sent. Waiting for the host to confirm")
+            }
+        }
         switch live {
         case "done": CheinCopy(zh: "玩家可到店核销", en: "Players can redeem in store")
         case "closed": CheinCopy(zh: "可随时重新申请承接其他章节", en: "You can reapply to take on other chapters anytime")
@@ -117,10 +157,9 @@ struct TopicMerchantInfoScreen: View {
         .cheinHaptic(.success, trigger: acceptedTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-info")
         .task {
-            // Live: the page's own gate (L18MerchantGate) instead of the sample topic.
+            // Live: the page's own gate (L18MerchantGate), then the topic's merchant side.
             guard state == "normal", CheinData.resolve(L18PublishData.self) != nil else { return }
-            live = "loading"
-            if let next = await L18MerchantGate.liveState(page: "topic-merchant-info", initial: state) { live = next }
+            await loadLive()
         }
         .l18Push($pushed)
     }
@@ -139,7 +178,13 @@ struct TopicMerchantInfoScreen: View {
                 detail: CheinCopy(zh: "主题信息暂时没取到，请稍后重试", en: "Couldn't load theme info. Try again in a moment."),
                 action: L18Copy.retry,
                 busyRetry: true,
-                onAction: { withAnimation(CheinMotion.pop) { live = "normal" } }
+                onAction: {
+                    if CheinData.resolve(L18PublishData.self) != nil, state == "normal" {
+                        Task { @MainActor in await loadLive() }
+                    } else {
+                        withAnimation(CheinMotion.pop) { live = "normal" }
+                    }
+                }
             )
             .padding(.top, CheinHit.minimum)
         case "missing-param":
@@ -249,7 +294,7 @@ struct TopicMerchantInfoScreen: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            CheinPicture(Self.topicCover)
+            L18LivePicture(path: liveInfo.map { $0.coverURL.isEmpty ? Self.topicCover : $0.coverURL } ?? Self.topicCover)
             LinearGradient(
                 stops: [
                     .init(color: CheinColor.primaryText.opacity(0.3), location: 0),
@@ -285,14 +330,18 @@ struct TopicMerchantInfoScreen: View {
                 .frame(width: CheinSpace.cta, height: CheinSpace.cta)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
-                L18Label(copy: Self.topicTitle, style: .title3, weight: .bold)
+                L18Label(copy: topicTitleCopy, style: .title3, weight: .bold)
                 L18TpmWrap(spacing: CheinRadius.xs - 2) {
-                    chip(CheinCopy(zh: "12月13日 – 12月31日", en: "Dec 13 – Dec 31"))
+                    chip(liveDates)
                     chip(statusSub, key: true)
                 }
                 L18TpmWrap(spacing: CheinRadius.xs - 2) {
-                    chip(live == "done" ? CheinCopy(zh: "第 3 步 / 共 4 步", en: "Step 3 of 4") : CheinCopy(zh: "第 2 步 / 共 4 步", en: "Step 2 of 4"))
-                    chip(live == "done" ? CheinCopy(zh: "本场 42 人", en: "42 people this session") : CheinCopy(zh: "本场 0 人", en: "0 people this session"))
+                    if let liveInfo {
+                        chip(CheinCopy(zh: "本场 \(liveInfo.total) 人", en: "\(liveInfo.total) people this session"))
+                    } else {
+                        chip(live == "done" ? CheinCopy(zh: "第 3 步 / 共 4 步", en: "Step 3 of 4") : CheinCopy(zh: "第 2 步 / 共 4 步", en: "Step 2 of 4"))
+                        chip(live == "done" ? CheinCopy(zh: "本场 42 人", en: "42 people this session") : CheinCopy(zh: "本场 0 人", en: "0 people this session"))
+                    }
                 }
             }
         }
@@ -408,15 +457,17 @@ struct TopicMerchantInfoScreen: View {
 
     private var supplyBox: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-            L18Label(copy: CheinCopy(zh: "\(Self.chapterTitle.zh) · \(statusTitle.zh)", en: "\(Self.chapterTitle.en) · \(statusTitle.en)"), style: .subhead, weight: .semibold)
+            L18Label(copy: CheinCopy(zh: "\(chapterTitleCopy.zh) · \(statusTitle.zh)", en: "\(chapterTitleCopy.en) · \(statusTitle.en)"), style: .subhead, weight: .semibold)
                 .contentTransition(.opacity)
-            L18Label(copy: CheinCopy(zh: "章节供给 · ¥8/核销人次", en: "Chapter supply · ¥8/redeemed visit"), style: .caption, color: Self.cardDetail)
-                .padding(.vertical, 2)
+            if liveInfo == nil {
+                L18Label(copy: CheinCopy(zh: "章节供给 · ¥8/核销人次", en: "Chapter supply · ¥8/redeemed visit"), style: .caption, color: Self.cardDetail)
+                    .padding(.vertical, 2)
+            }
             if live == "normal" {
                 L18Label(copy: CheinCopy(zh: "票款由主办方收取；店铺如需结算，请联系主办方线下处理", en: "Ticket payments are collected by the organizer; if a shop needs settlement, contact the organizer to handle it offline"), style: .caption, color: Self.cardDetail)
                     .lineSpacing(4)
             }
-            if live == "done" {
+            if live == "done", liveInfo == nil {
                 L18Label(copy: CheinCopy(zh: "实际供给已生效 · 本期剩余 32 人次 · 最近确认 12月10日", en: "Actual supply is in effect · 32 spots left this period · Last confirmed Dec 10"), style: .caption, color: Self.cardDetail)
                     .lineSpacing(4)
             }
@@ -436,7 +487,11 @@ struct TopicMerchantInfoScreen: View {
 
     @ViewBuilder
     private var supplyActions: some View {
-        if live == "normal" {
+        if liveInfo != nil {
+            // Live: accept / decline / pause / leave / resubmit are not wired to the merchant services from
+            // this page yet (see the PR); nothing here pretends to write.
+            EmptyView()
+        } else if live == "normal" {
             L18TpmSmallButton(title: CheinCopy(zh: "接受邀请", en: "Accept invitation"), primary: true) {
                 ask = L18Ask(
                     title: CheinCopy(zh: "接受合作邀请？", en: "Accept collaboration invite?"),
@@ -490,12 +545,15 @@ struct TopicMerchantInfoScreen: View {
 
     private var metrics: some View {
         let done = live == "done"
+        let total: Int = liveInfo?.total ?? (done ? 42 : 0)
+        let verified: Int = liveInfo?.verified ?? (done ? 14 : 0)
+        let waiting: Int = liveInfo.map { max(0, $0.total - $0.verified) } ?? (done ? 6 : 0)
         return HStack(spacing: 0) {
-            metric(done ? 6 : 0, CheinCopy(zh: "待我核销", en: "Awaiting my redemption"))
+            metric(waiting, CheinCopy(zh: "待我核销", en: "Awaiting my redemption"))
             verticalLine
-            metric(done ? 14 : 0, CheinCopy(zh: "我已核销", en: "I've redeemed"))
+            metric(verified, CheinCopy(zh: "我已核销", en: "I've redeemed"))
             verticalLine
-            metric(done ? 42 : 0, CheinCopy(zh: "本场总人数", en: "Total people this session"))
+            metric(total, CheinCopy(zh: "本场总人数", en: "Total people this session"))
         }
         .padding(.vertical, CheinRadius.s + 2)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -533,8 +591,16 @@ struct TopicMerchantInfoScreen: View {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L18Label(copy: CheinCopy(zh: "当前承接章节", en: "Chapter currently taken"), style: .caption, color: CheinColor.textTertiary)
                         .tracking(1)
-                    L18Label(copy: Self.chapterTitle, style: .body, weight: .semibold)
-                    L18Label(copy: CheinCopy(zh: "上海音乐厅 · 延安东路 523 号", en: "Shanghai Concert Hall · 523 Yan'an East Road"), style: .footnote, color: CheinColor.textSecondary)
+                    L18Label(copy: chapterTitleCopy, style: .body, weight: .semibold)
+                    if let liveInfo {
+                        let place: String = [liveInfo.nodeName, liveInfo.nodeAddress].filter { !$0.isEmpty }.joined(separator: " · ")
+                        if !place.isEmpty {
+                            L18Label(copy: CheinCopy(zh: place, en: place), style: .footnote, color: CheinColor.textSecondary)
+                        }
+                    } else {
+                        L18Label(copy: CheinCopy(zh: "上海音乐厅 · 延安东路 523 号", en: "Shanghai Concert Hall · 523 Yan'an East Road"), style: .footnote, color: CheinColor.textSecondary)
+                    }
+                    if liveInfo == nil {
                     HStack {
                         L18Label(copy: CheinCopy(zh: "分润比例", en: "Payout ratio"), style: .footnote, color: CheinColor.textTertiary)
                         Spacer(minLength: CheinSpace.side)
@@ -543,6 +609,7 @@ struct TopicMerchantInfoScreen: View {
                     .padding(.top, CheinRadius.s - 2)
                     .overlay(alignment: .top) { Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5) }
                     .padding(.top, CheinRadius.s - 2)
+                    }
                 }
                 .padding(.vertical, CheinRadius.s)
                 .padding(.horizontal, CheinSpace.side)
@@ -560,10 +627,17 @@ struct TopicMerchantInfoScreen: View {
 
     private var detailPane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            paneHeading(Self.topicTitle)
+            paneHeading(topicTitleCopy)
                 .padding(.top, CheinSpace.side - CheinSpace.titleToContent)
-            L18Label(copy: CheinCopy(zh: "沿着城市年轮，找到建筑细节与街区故事", en: "Read the city's growth rings in building details and street stories"), style: .subhead, color: CheinColor.textSecondary)
-                .lineSpacing(CheinRadius.xs / 2)
+            if let liveInfo {
+                L18Label(copy: CheinCopy(zh: liveInfo.about.isEmpty ? "主办方还没有填写主题介绍" : liveInfo.about,
+                                         en: liveInfo.about.isEmpty ? "The host hasn't written a theme intro yet" : liveInfo.about),
+                         style: .subhead, color: CheinColor.textSecondary)
+                    .lineSpacing(CheinRadius.xs / 2)
+            } else {
+                L18Label(copy: CheinCopy(zh: "沿着城市年轮，找到建筑细节与街区故事", en: "Read the city's growth rings in building details and street stories"), style: .subhead, color: CheinColor.textSecondary)
+                    .lineSpacing(CheinRadius.xs / 2)
+            }
             Rectangle().fill(CheinColor.secondaryFill).frame(height: 0.5).padding(.top, CheinSpace.side + 4)
             paneHeading(CheinCopy(zh: "节点介绍", en: "Stop intro"))
             VStack(spacing: 0) {
@@ -681,6 +755,19 @@ struct TopicMerchantInfoScreen: View {
 
     @ViewBuilder
     private var primaryButton: some View {
+        if liveInfo != nil {
+            // Live: resubmit (registration edit), scan-to-redeem and the progress sheet are not wired from this
+            // page yet; the one live action is reaching the organizer.
+            CheinButton(CheinCopy(zh: "联系主办", en: "Contact organizer").text(lang), haptic: .light) {
+                open("im-chat", params: ["with": "城瘾官方"])
+            }
+        } else {
+            primaryPrototypeButton
+        }
+    }
+
+    @ViewBuilder
+    private var primaryPrototypeButton: some View {
         switch live {
         case "normal":
             CheinButton(CheinCopy(zh: "承接进度", en: "Taker progress").text(lang), haptic: .light) { sheet = .progress }
@@ -727,7 +814,7 @@ struct TopicMerchantInfoScreen: View {
                 onCancel: { sheet = nil }
             )
         case .share:
-            L18ShareSheet(message: CheinCopy(zh: "\(Self.topicTitle.zh) · 城瘾", en: "\(Self.topicTitle.en) · Chein"))
+            L18ShareSheet(message: CheinCopy(zh: "\(topicTitleCopy.zh) · 城瘾", en: "\(topicTitleCopy.en) · Chein"))
                 .l18Sheet(full: false)
         case .rules:
             sheetFrame(CheinCopy(zh: "玩法规则", en: "Gameplay rules")) {
@@ -1007,9 +1094,39 @@ struct TopicMerchantInfoScreen: View {
         }
     }
 
+    /// Live: the page's own gate, then `l18MerchantTopic`. Without a topic id the page shows missing-param.
+    private func loadLive() async {
+        guard let data = CheinData.resolve(L18PublishData.self) else { return }
+        live = "loading"
+        guard let gate = await L18MerchantGate.liveState(page: "topic-merchant-info", initial: state, params: params) else { return }
+        guard gate == "load" else {
+            live = gate
+            return
+        }
+        let topicID: Int = L18MerchantGate.l18ID(params, "topicId", "topic", "id")
+        let result: CheinLoad<L18MerchantTopicInfo> = await data.l18MerchantTopic(topicID: topicID)
+        switch result {
+        case .loaded(let info):
+            liveInfo = info
+            withAnimation(CheinMotion.pop) { live = info.state }
+        case .empty:
+            liveInfo = nil
+            live = "no-permission"
+        case .failed:
+            liveInfo = nil
+            live = "error"
+        default:
+            break
+        }
+    }
+
     private func openApply(edit: Bool, params: [String: String] = [:]) {
         L18TpmApplyEdit.requested = edit
         var all = params
+        if let liveInfo {
+            all["topicId"] = String(liveInfo.topicID)
+            if liveInfo.nodeID > 0 { all["nodeId"] = String(liveInfo.nodeID) }
+        }
         if edit { all["edit"] = "1" }
         open("topic-merchant-apply", params: all)
     }
