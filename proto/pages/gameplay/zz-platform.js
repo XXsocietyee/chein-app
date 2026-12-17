@@ -55,7 +55,12 @@
     openActive() {
       const a = S.active;
       if (!a) { P.nav.push('play-hub'); return; }
-      const st = a.page === 'play-session' ? 'leg' : a.page === 'orienteering' ? (a.paused ? 'paused' : 'running') : a.page === 'fe-play' ? 'dealt' : 'normal';
+      const navPage = a.page === 'play-session' || a.page === 'orienteering';
+      if (navPage && P.gp && P.gp.turnNav) {
+        P.gp.turnNav.key = a.page === 'orienteering' ? 'orient' : 'story';
+        if (P.gp.turnNav.live) P.gp.turnNav._keep = true;
+      }
+      const st = navPage ? (a.paused ? 'nav-paused' : 'nav') : a.page === 'fe-play' ? 'dealt' : 'normal';
       P.nav.push(a.page, a.params || {}, st);
     },
     lastOf(mode) { return S.history.find((h) => h.mode === mode || (mode === 'orient' && h.mode === 'score')); },

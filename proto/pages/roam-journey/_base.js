@@ -131,7 +131,7 @@
     const pins = pinIds.map((id) => { const p = RJ.poi(id); const done = o.done && o.done.has(id); return `<g class="§pin${done ? ' done' : ''}" data-pin="${id}" transform="translate(${p.at[0]},${p.at[1]})" data-rjact="${o.pinAct || 'sheet'}" data-name="${o.pinSheet || 'rjpoi'}" data-arg="${id}" role="button" aria-label="${p.name}"><circle class="§pinhalo" r="17"/><circle r="11" fill="${done ? '#FFD60A' : p.tone}" stroke="#fff" stroke-width="2.5"/>${done ? '<path d="M-4.5 0.5 l3 3 l6-6.5" stroke="#000" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' : '<circle r="3.4" fill="#fff"/>'}${o.pinLabels ? `<text class="§pinl" y="-18">${p.name}</text>` : ''}</g>`; }).join('');
     const dot = o.dot ? `<g class="§dot" transform="translate(${o.dot.join(',')})"><circle class="§dotpulse" r="20"/><circle r="8" fill="#0A84FF" stroke="#fff" stroke-width="3"/></g>` : '';
     return `<svg class="§map ${o.cls || ''}" viewBox="${vb}" preserveAspectRatio="${o.par || 'xMidYMid slice'}" aria-label="城市地图">
-      <defs><pattern id="rjfog" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#2a2d33"/><circle cx="3" cy="4" r="1.1" fill="#3a3e46"/><circle cx="10" cy="10" r="1.4" fill="#33363d"/></pattern></defs>
+      <defs><pattern id="rjfog" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#161b22"/><circle cx="3" cy="4" r="1.1" fill="#3a3e46"/><circle cx="10" cy="10" r="1.4" fill="#33363d"/></pattern></defs>
       <rect x="-50" y="-50" width="${W + 100}" height="${H + 100}" class="§street"/>${blocks}${river}${glows}${fogs}${labels}${route}${routes}${o.extra || ''}${pins}${dot}</svg>`;
   };
   RJ.routeLen = (key) => { const pts = ROUTES[key]; let l = 0; for (let n = 1; n < pts.length; n++) l += Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1]); return l; };
@@ -202,8 +202,8 @@
   /* ---------- lane CSS ---------- */
   const css = `
 .§map{display:block;width:100%;height:100%;touch-action:none}
-.§street{fill:#2b2f36}.§blk{fill:#16181c;stroke:#2b2f36;stroke-width:5;stroke-linejoin:round}
-.§river{fill:none;stroke:#122a40;stroke-width:24}.§river2{fill:none;stroke:#1c3d5c;stroke-width:2;stroke-dasharray:6 8}
+.§street{fill:#0c1014}.§blk{fill:#12161c;stroke:#1a2028;stroke-width:5;stroke-linejoin:round}
+.§river{fill:none;stroke:#071018;stroke-width:24}.§river2{fill:none;stroke:#0c2030;stroke-width:2;stroke-dasharray:6 8}
 .§fog{fill:url(#rjfog);opacity:.92;stroke:#2b2f36;stroke-width:5;transition:opacity .9s var(--ease)}.§fog.lit{opacity:0}
 .§glow{fill:rgba(255,196,77,0);stroke:none;transition:fill .9s}.§glow.lit{fill:rgba(255,196,77,.13)}
 .§glow.flash{animation:rjflash 1.2s ease}@keyframes rjflash{0%{fill:rgba(255,214,10,.55)}100%{fill:rgba(255,196,77,.13)}}
@@ -219,7 +219,7 @@
 .§pinl{font:600 12px var(--sys);fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:3px}
 .§dotpulse{fill:rgba(10,132,255,.25);animation:rjpulse 1.8s ease-out infinite;transform-origin:center}
 @keyframes rjpulse{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.6);opacity:0}}
-.§mapwrap{position:absolute;inset:0;overflow:hidden;background:#2b2f36}
+.§mapwrap{position:absolute;inset:0;overflow:hidden;background:#0c1014}
 .§hud{position:absolute;left:16px;right:16px;top:110px;z-index:21;display:flex;gap:8px}
 .§hudc{flex:1;border-radius:22px;padding:10px 12px;background:var(--glass);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:.5px solid var(--glass-edge);text-align:center}
 .§hudc b{display:block;font:700 20px var(--sysd);font-variant-numeric:tabular-nums}.§hudc span{font-size:12px;color:var(--ink2)}
@@ -251,13 +251,13 @@
 .§tools{display:flex;gap:10px;padding:0 16px 16px}
 .§tool{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:16px;background:rgba(255,255,255,.06);font-size:12px;cursor:pointer;border:0;color:var(--ink)}
 .§tool:active{transform:scale(.96)}
-.§fogmap{position:relative;margin:0 16px 16px;height:230px;border-radius:16px;overflow:hidden;background:#2b2f36}
+.§fogmap{position:relative;margin:0 16px 16px;height:230px;border-radius:16px;overflow:hidden;background:#0c1014}
 .§legend{position:absolute;left:10px;bottom:10px;display:flex;gap:12px;font-size:12px;padding:5px 10px;border-radius:100px;background:rgba(0,0,0,.6)}
 .§legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .§month{display:block;font:700 13px var(--sys);color:var(--ink3);margin:18px 20px 8px}
 .§rc{margin:0 16px 12px;border-radius:16px;background:var(--surface2);overflow:hidden;cursor:pointer;transition:transform .2s var(--spring);animation:rjin .5s var(--spring) both}
 .§rc:active{transform:scale(.97)}@keyframes rjin{from{opacity:0;transform:translateY(16px)}}
-.§rcmap{height:170px;background:#2b2f36;position:relative}
+.§rcmap{height:170px;background:#0c1014;position:relative}
 .§rcb{padding:12px 14px 14px}.§rcst{display:flex;gap:26px;margin-top:10px}.§rcst b{font:800 italic 18px var(--sysd)}.§rcst span{font-size:12px;color:var(--ink3);margin-left:3px}
 .§hex{width:30px;height:34px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#3a3a3c;display:grid;place-items:center;color:#fff}
 .§hex.gold{background:linear-gradient(160deg,#FFE27A,#D4A017);color:#5a3d00}

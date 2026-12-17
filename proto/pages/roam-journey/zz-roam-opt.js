@@ -61,6 +61,7 @@
     d.states = d.states.concat(extra.filter((s) => !d.states.includes(s)));
     const render0 = d.render; const bind0 = d.bind;
     d.render = (ctx) => {
+      if (ctx.state === 'nav' || (ctx.state && String(ctx.state).indexOf('nav-') === 0)) return render0(ctx);
       const base = extra.includes(ctx.state) ? 'normal' : ctx.state;
       let html = render0(Object.assign({}, ctx, { state: base }));
       if (['recap', 'signed-out'].includes(ctx.state)) return html;
