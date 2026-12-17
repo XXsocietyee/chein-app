@@ -297,8 +297,47 @@ struct L17InfoDetail: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Live read (`L17TopicsData.l17GuideDocs`, the same `informationList` the old detail used): phase of the page.
+    @State private var livePhase = "loading"
 
-    private var doc: L17Doc { L17Data.doc(session.docID) }
+    /// The live provider, only for the normal prototype state (other states stay previews).
+    private var provider: L17TopicsData? {
+        session.pageState == "normal" ? L17Live.provider : nil
+    }
+
+    private var phase: String { provider == nil ? session.pageState : livePhase }
+
+    /// A pushed server id (`12`) reads the live doc `info-12`.
+    private var docID: String {
+        let raw = session.docID
+        return Int(raw) != nil ? "info-\(raw)" : raw
+    }
+
+    private var doc: L17Doc { L17Data.doc(provider == nil ? session.docID : docID) }
+
+    private func load() async {
+        guard let provider else { return }
+        if L17LiveCache.docs == nil {
+            livePhase = "loading"
+            switch await provider.l17GuideDocs() {
+            case .loaded(let rows):
+                L17LiveCache.docs = rows.map { L17Live.doc($0) }
+            case .empty:
+                L17LiveCache.docs = []
+            case .failed:
+                livePhase = "error"
+                return
+            case .loading:
+                return
+            }
+        }
+        let docs: [L17Doc] = L17LiveCache.docs ?? []
+        if session.docID.isEmpty {
+            livePhase = "missing-param"
+        } else {
+            livePhase = docs.contains(where: { $0.id == docID }) ? "normal" : "unavailable"
+        }
+    }
 
     var body: some View {
         L17Screen(title: L17Copy("玩法详情", "Gameplay details"), trailing: {
@@ -307,7 +346,7 @@ struct L17InfoDetail: View {
             }
         }) {
             Group {
-                switch session.pageState {
+                switch phase {
                 case "loading":
                     loading
                 case "missing-param":
@@ -330,7 +369,12 @@ struct L17InfoDetail: View {
                     .padding(.top, CheinSpace.rowHeight * 2)
                 case "error":
                     L17ProjStateBox.failure(L17Copy("加载失败", "Couldn't load")) {
-                        withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" }
+                        if provider != nil {
+                            L17LiveCache.docs = nil
+                            Task { await load() }
+                        } else {
+                            withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" }
+                        }
                     }
                 default:
                     content
@@ -340,6 +384,7 @@ struct L17InfoDetail: View {
             }
             .padding(.bottom, L17Metric.section + L17Metric.tight)
         }
+        .task { await load() }
     }
 
     private var loading: some View {
