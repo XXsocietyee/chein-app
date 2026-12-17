@@ -12,6 +12,43 @@ struct L17MyProjects: View {
     @State private var undo: L17ProjUndoItem?
     @State private var deleteTick = 0
     @State private var undoTick = 0
+    /// Live read (`L17TopicsData.l17MyProjects`, `api/project/my` like the old list): phase per tab.
+    @State private var livePhase: [Int: String] = [:]
+
+    /// The live provider, only for the list prototype states (other states stay previews).
+    private var provider: L17TopicsData? {
+        ["normal", "templates", "activities"].contains(session.pageState) ? L17Live.provider : nil
+    }
+
+    /// The page state, or the live phase of the current tab.
+    private var phase: String {
+        guard let provider else { return session.pageState }
+        if !provider.l17SignedIn { return "signed-out" }
+        return livePhase[tab] ?? "loading"
+    }
+
+    private static func kind(_ tab: Int) -> String {
+        tab == 1 ? "activity" : tab == 2 ? "template" : "topic"
+    }
+
+    private func load(_ tab: Int) async {
+        guard let provider, provider.l17SignedIn else { return }
+        let kind = Self.kind(tab)
+        if L17LiveCache.projects[kind] == nil { livePhase[tab] = "loading" }
+        switch await provider.l17MyProjects(kind: kind) {
+        case .loaded(let rows):
+            L17LiveCache.projects[kind] = rows.map { L17Live.project($0) }
+            for row in rows { L17LiveCache.projectRefs["live-\(row.kind)-\(row.id)"] = (row.kind, row.id) }
+            livePhase[tab] = "normal"
+        case .empty:
+            L17LiveCache.projects[kind] = []
+            livePhase[tab] = "normal"
+        case .failed:
+            livePhase[tab] = L17LiveCache.projects[kind] == nil ? "error" : "normal"
+        case .loading:
+            break
+        }
+    }
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -24,7 +61,7 @@ struct L17MyProjects: View {
         L17Screen(title: L17Copy("我的项目", "My projects"), trailing: {
             L17ProjMenu(title: L17Copy("新建", "New"), actions: newActions, symbol: "plus", label: L17Copy("新建", "New"))
         }) {
-            if session.pageState != "signed-out" {
+            if phase != "signed-out" {
                 L17ProjTabStrip(titles: [L17Copy("主题", "Themes"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab)
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.bottom, L17Metric.tight)
@@ -33,6 +70,7 @@ struct L17MyProjects: View {
                 .padding(.bottom, L17Metric.section)
         }
         .refreshable { await refresh() }
+        .task(id: tab) { await load(tab) }
         .overlay(alignment: .bottom) { undoLayer }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         .cheinHaptic(.medium, trigger: deleteTick)
@@ -49,7 +87,7 @@ struct L17MyProjects: View {
 
     @ViewBuilder
     private var bodyForState: some View {
-        switch session.pageState {
+        switch phase {
         case "signed-out":
             L17ProjStateBox(
                 symbol: "person",
@@ -72,7 +110,9 @@ struct L17MyProjects: View {
             L17ProjStateBox.failure(
                 L17Copy("项目加载失败", "Couldn't load project"),
                 detail: L17Copy("网络异常，请重试", "Network error. Please try again")
-            ) { session.pageState = "normal" }
+            ) {
+                if provider != nil { Task { await load(tab) } } else { session.pageState = "normal" }
+            }
         default:
             list(for: tab)
                 .id(tab)
@@ -142,6 +182,8 @@ struct L17MyProjects: View {
     }
 
     private var saved: [L17Project] {
+        // Live: the server's template rows are the whole tab (no sample topic templates, no local copies).
+        if provider != nil { return [] }
         var items = L17Data.topicTemplates.filter { !session.removed.contains($0.id) }
         for id in session.savedTemplateIDs {
             let project = L17Data.project(id)
@@ -217,6 +259,20 @@ struct L17MyProjects: View {
     }
 
     private func swipeDelete(_ project: L17Project) {
+        // A live row is deleted on the server only after the confirm dialog (no local delete + undo).
+        if provider != nil, L17LiveCache.projectRefs[project.id] != nil {
+            session.ask(project.kind == "template"
+                ? L17Dialog(
+                    title: L17Copy("删除节点玩法「\(project.title.zh)」？", "Delete node game “\(project.title.en)”?"),
+                    message: L17Copy("此操作不可撤销。", "This can't be undone."),
+                    confirmTitle: L17Copy("删除玩法", "Delete game"),
+                    cancelTitle: L17Copy("取消", "Cancel"),
+                    destructive: true,
+                    confirmID: "confirm-delete-template-\(project.id)"
+                )
+                : L17ProjOps.deleteDialog(project))
+            return
+        }
         deleteTick += 1
         let token = (undo?.token ?? 0) + 1
         withAnimation(reduceMotion ? nil : CheinMotion.push) {
@@ -244,14 +300,61 @@ struct L17MyProjects: View {
     }
 
     private func refresh() async {
+        if provider != nil {
+            await load(tab)
+            return
+        }
         try? await Task.sleep(for: .milliseconds(900))
         session.report(L17Copy("项目已是最新", "Projects are up to date"))
+    }
+
+    // MARK: live writes
+
+    /// Sends a confirmed card action through the app's my-project writer; the list re-reads after a server "done".
+    /// Returns false when the card is not a live row (the prototype's local behaviour applies).
+    private func liveWrite(_ dialogID: String) -> Bool {
+        guard let provider else { return false }
+        let prefixes = ["live-on-", "live-market-on-", "live-market-review-", "live-market-none-", "confirm-delete-template-", "confirm-withdraw-", "confirm-off-", "confirm-cancel-", "confirm-delete-", "market-off-", "confirm-save-"]
+        guard let prefix = prefixes.first(where: { dialogID.hasPrefix($0) }) else { return false }
+        let projectID = String(dialogID.dropFirst(prefix.count))
+        guard let ref = L17LiveCache.projectRefs[projectID] else { return false }
+        let action: L17LiveProjectAction?
+        switch prefix {
+        case "live-on-": action = .setOnline(kind: ref.kind, id: ref.id, online: true)
+        case "live-market-on-", "live-market-review-": action = .setTemplateLibrary(id: ref.id, published: true)
+        case "live-market-none-": action = .setTemplateLibrary(id: ref.id, published: false)
+        case "confirm-delete-template-": action = .deleteTemplate(id: ref.id)
+        case "confirm-off-": action = .setOnline(kind: ref.kind, id: ref.id, online: false)
+        case "confirm-cancel-": action = ref.kind == "activity" ? .cancelActivity(id: ref.id) : nil
+        case "confirm-delete-": action = ref.kind == "template" ? .deleteTemplate(id: ref.id) : .delete(kind: ref.kind, id: ref.id)
+        case "market-off-": action = .setTemplateLibrary(id: ref.id, published: false)
+        default: action = nil
+        }
+        guard let action else {
+            // 撤回审核 / 取消主题并退款 / 另存为模板 have no my-project writer in Core.
+            session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            return true
+        }
+        Task {
+            let result = await provider.l17ProjectAction(action)
+            switch result {
+            case .done:
+                session.report(L17Copy("操作成功", "Done"))
+                await load(tab)
+            case .failed(let message):
+                session.report(L17Copy(message.isEmpty ? "操作失败，请重试" : message, message.isEmpty ? "Couldn't finish. Please try again" : message))
+            case .unavailable:
+                session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            }
+        }
+        return true
     }
 
     // MARK: dialogs
 
     private func handleDialog() {
         guard let id = session.dialogPick else { return }
+        if liveWrite(id) { return }
         if id.hasPrefix("confirm-save-") {
             let projectID = String(id.dropFirst("confirm-save-".count))
             withAnimation(reduceMotion ? nil : CheinMotion.push) {
@@ -321,6 +424,12 @@ enum L17ProjOps {
             ))
         }
         let on = L17ProjAction(id: "on-\(id)", title: L17Copy("上架", "Publish"), symbol: "arrow.up.circle") {
+            // A live row goes through the page's writer (handleDialog), never a local status flip.
+            if L17LiveCache.projectRefs[id] != nil {
+                session.wrappedValue.dialogPick = "live-on-\(id)"
+                session.wrappedValue.dialogTick += 1
+                return
+            }
             withAnimation(CheinMotion.push) {
                 session.wrappedValue.statusOverride[id] = activity ? "报名中" : "进行中"
             }
@@ -524,11 +633,17 @@ struct L17ProjectCard: View {
         if project.invite {
             session.go("topic-merchant-info")
         } else if project.kind == "activity" {
-            session.go(project.status == "审核中" || project.status == "未通过" ? "publish-activity" : "activity-detail")
+            // A live row carries its server id to the owning lane's page.
+            let params: [String: String] = L17LiveCache.projectRefs[project.id].map { ["id": String($0.id)] } ?? [:]
+            session.go(project.status == "审核中" || project.status == "未通过" ? "publish-activity" : "activity-detail", params: params)
         } else {
             L17ProjHandoff.projectID = project.id
             L17ProjHandoff.status = project.status
-            session.go("project-detail")
+            if L17LiveCache.projectRefs[project.id] != nil {
+                session.go("project-detail", params: ["id": project.id])
+            } else {
+                session.go("project-detail")
+            }
         }
     }
 }
@@ -639,11 +754,22 @@ struct L17TemplateCard: View {
 
     /// projects.js tplCard: push template-detail { id: 'g1', mine: p.id } (normal state, game g1).
     private func open() {
+        // A live template opens its own detail (`live-template-<id>` → `api/template/info`).
+        if L17LiveCache.projectRefs[project.id] != nil {
+            L17TplHandoff.gameID = project.id
+            session.go("template-detail", params: ["id": project.id], state: "mine")
+            return
+        }
         L17TplHandoff.gameID = "g1"
         session.go("template-detail")
     }
 
     private func setMarket(_ next: String, _ outcome: CheinCopy) {
+        if L17LiveCache.projectRefs[project.id] != nil {
+            session.dialogPick = "live-market-\(next)-\(project.id)"
+            session.dialogTick += 1
+            return
+        }
         withAnimation(CheinMotion.push) { session.market[project.id] = next }
         session.report(outcome)
     }

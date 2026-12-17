@@ -579,6 +579,9 @@ func L17StatusCopy(_ status: String) -> CheinCopy {
     case "已取消": return L17Copy("已取消", "Canceled")
     case "招募中": return L17Copy("招募中", "Recruiting")
     case "通过": return L17Copy("通过", "Approved")
+    case "已结束": return L17Copy("已结束", "Ended")
+    case "未开始": return L17Copy("未开始", "Not started")
+    case "未知": return L17Copy("状态未知", "Status unknown")
     default: return L17Copy(status, status)
     }
 }
