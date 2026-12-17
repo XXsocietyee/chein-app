@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // MARK: - Shared helpers for impact-*, safety-share, privacy-nearby and widgets-gallery
@@ -435,6 +436,66 @@ struct ImpactMonthPage: View {
     @ScaledMetric(relativeTo: .largeTitle) private var distanceWhole: CGFloat = 104
     @ScaledMetric(relativeTo: .largeTitle) private var distanceFraction: CGFloat = 56
     @State private var grown = false
+    /// Live monthly recap (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
+    @State private var live: CheinLoad<L01LiveMonth>? = nil
+    @State private var liveSignedIn = true
+    @State private var reloads = 0
+
+    private func load() async {
+        guard let provider = L01Live.provider else {
+            live = nil
+            return
+        }
+        liveSignedIn = provider.l01IsSignedIn
+        guard liveSignedIn else {
+            live = .empty
+            return
+        }
+        if live == nil { live = .loading }
+        let result = await provider.l01Month()
+        guard !Task.isCancelled else { return }
+        live = result
+    }
+
+    private var dateLine: CheinCopy {
+        if case .loaded(let value)? = live {
+            return CheinCopy(zh: "\(value.year) 年 \(value.month) 月", en: "\(L01ImpactMonthLiveBody.monthName(value.month)) \(value.year)")
+        }
+        return CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai")
+    }
+
+    /// Live body: signed-out, loading, failed, empty (the prototype's empty body) or the recap.
+    @ViewBuilder
+    private func liveBody(_ value: CheinLoad<L01LiveMonth>) -> some View {
+        if !liveSignedIn {
+            L01ClubsStateBox(
+                symbol: "person",
+                title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                detail: CheinCopy(zh: "登录后查看你这个月走过的路线", en: "Sign in to see the routes you walked this month"),
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+            ) { session.open("login") }
+            .padding(.top, CheinSpace.sectionTop)
+        } else {
+            switch value {
+            case .loading:
+                L01ClubsSkeleton(kind: .list)
+                    .padding(.top, CheinSpace.titleToContent)
+            case .empty:
+                emptyBody
+            case .failed(let message):
+                let copy = L01Live.failedCopy(message)
+                L01ClubsStateBox(
+                    symbol: "wifi.exclamationmark",
+                    title: CheinCopy(zh: "本月足迹加载失败", en: "Couldn't load this month"),
+                    detail: CheinCopy(zh: copy.zh, en: copy.en),
+                    actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                ) { reloads += 1 }
+                .padding(.top, CheinSpace.sectionTop)
+            case .loaded(let month):
+                if month.isEmpty { emptyBody } else { L01ImpactMonthLiveBody(month: month) }
+            }
+        }
+    }
 
     private var month: L01Fixtures.Month { state == "first-month" ? L01Fixtures.monthFirst : L01Fixtures.monthNormal }
     private var mine: [L01Fixtures.Building] { state == "first-month" ? Array(L01Fixtures.buildings.prefix(2)) : L01Fixtures.buildings }
@@ -447,11 +508,14 @@ struct ImpactMonthPage: View {
                 HStack {
                     CheinBackButton { session.back() }
                     Spacer(minLength: CheinSpace.side)
-                    L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
-                        openCard()
+                    // The share card draws prototype numbers only, so a live page leaves it out.
+                    if live == nil {
+                        L01IconButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享本月足迹卡", en: "Share this month's card")) {
+                            openCard()
+                        }
+                        .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
+                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                     }
-                    .background(CheinColor.textPrimary.opacity(0.06), in: Circle())
-                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
                 }
                 .padding(.horizontal, CheinSpace.side)
                 L01Text(CheinCopy(zh: "本月足迹", en: "This month"))
@@ -459,12 +523,14 @@ struct ImpactMonthPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityAddTraits(.isHeader)
-                L01Text(CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai"))
+                L01Text(dateLine)
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.titleToContent - 6) // prototype: date line sits well under the large title
-                if state == "empty" {
+                if let live {
+                    liveBody(live)
+                } else if state == "empty" {
                     emptyBody
                 } else {
                     filledBody
@@ -474,6 +540,7 @@ struct ImpactMonthPage: View {
         .background(alignment: .top) { L01DAmbient(path: L01Pictures.dMonthBackdrop) }
         .accessibilityHidden(!deck.cards.isEmpty)
         .overlay { L01DeckHost(deck: deck) }
+        .task(id: reloads) { await load() }
         .task(id: state) { await countUp() }
         .onAppear {
             grown = false
