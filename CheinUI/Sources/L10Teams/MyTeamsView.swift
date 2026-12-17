@@ -424,7 +424,10 @@ struct MyTeamsView: View {
                 .padding(.top, CheinSpace.side)
             }
             .buttonStyle(L10Press())
-            .accessibilityLabel(Text(CheinCopy(zh: "需要定位才能看附近的队伍，轻点重试", en: "Location needed to see nearby teams, tap to retry").text(lang)))
+            // Live read failures (not location) say what the banner shows.
+            .accessibilityLabel(Text((nearbyFailed
+                ? CheinCopy(zh: "附近队伍获取失败，轻点重试", en: "Couldn't get nearby teams, tap to retry")
+                : CheinCopy(zh: "需要定位才能看附近的队伍，轻点重试", en: "Location needed to see nearby teams, tap to retry")).text(lang)))
         case "nearby-empty":
             L10Foot(copy: CheinCopy(zh: "附近暂时没有在招募的队伍", en: "No teams recruiting nearby right now"), align: .center)
                 .padding(.top, CheinSpace.sectionTop + CheinRadius.s)
