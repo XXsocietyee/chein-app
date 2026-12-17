@@ -32,6 +32,52 @@ public protocol L18PublishData: AnyObject {
     /// `ProjectEditCoordinator.load` / `prepare` / `confirm`, the old topicadd → fabu path). The coordinator's own
     /// validation, preflight (quota / capability), durable lock and outcome reading apply unchanged.
     func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult
+
+    /// 合作方 (`pages/topic/pricing/partner/index?topicId&toId&toType`): the partner's profile and its terms in the
+    /// topic's live lineup (old `PublisherPartnerView` → `PublisherLifecycleHTTP.partner`). `.empty` when the
+    /// partner has neither a name nor profile rows (缺少合作方信息).
+    func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo>
+}
+
+public struct L18PartnerRow: Sendable, Equatable {
+    public var label: String
+    public var value: String
+    /// The address row opens the map (the profile has coordinates).
+    public var mapLink: Bool
+
+    public init(label: String, value: String, mapLink: Bool = false) {
+        self.label = label
+        self.value = value
+        self.mapLink = mapLink
+    }
+}
+
+public struct L18PartnerInfo: Sendable, Equatable {
+    public var partnerID: Int
+    public var club: Bool
+    public var name: String
+    public var about: String
+    public var rows: [L18PartnerRow]
+    /// 0 引流型 · 1 分成型 · 2 固定型.
+    public var mode: Int
+    /// Percent (mode 1).
+    public var shareRate: Double
+    /// Yuan per person (mode 2).
+    public var fixedFee: Double
+    public var foot: String
+
+    public init(partnerID: Int, club: Bool, name: String, about: String, rows: [L18PartnerRow],
+                mode: Int, shareRate: Double, fixedFee: Double, foot: String) {
+        self.partnerID = partnerID
+        self.club = club
+        self.name = name
+        self.about = about
+        self.rows = rows
+        self.mode = mode
+        self.shareRate = shareRate
+        self.fixedFee = fixedFee
+        self.foot = foot
+    }
 }
 
 public struct L18TopicStop: Sendable, Equatable {

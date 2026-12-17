@@ -11,6 +11,7 @@ import UIKit
 /// - merchant topic pages: `PlayerLaunch.merchantCenterEnabled` and the account's effective role.
 /// - 发布主题 submit: `AppSession.projectEditor(product:)` → `ProjectEditCoordinator` load / prepare / confirm
 ///   (old topicadd → fabu path; validation, preflight, durable lock unchanged).
+/// - 合作方: `publisherLifecycleContext.client.partner` (old `PublisherPartnerView`).
 /// - 活动封面 upload: `AppSession.makeActivityCoverService()` prepare → upload → apply (old `ActivityCoverAuthoringOwner`).
 @MainActor
 final class L18PublishLive: L18PublishData {
@@ -293,6 +294,107 @@ extension L18PublishLive {
         guard let key, !key.isEmpty else { return nil }
         let text: String = NSLocalizedString(key, comment: "")
         return text == key ? nil : text
+    }
+}
+
+extension L18PublishLive {
+    func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo> {
+        guard let session, session.isSignedIn else { return .failed(message: "登录后查看合作信息。") }
+        guard topicID > 0, partnerID > 0, type == "club" || type == "merchant" else { return .empty }
+        guard let context = session.publisherLifecycleContext else { return .failed(message: "") }
+        let inspection: PublisherPartnerInspection
+        do {
+            inspection = try await context.client.partner(topicID: topicID, type: type, id: partnerID)
+        } catch let failure as PublisherLifecycleError {
+            if case .rejected(let message) = failure { return .failed(message: message) }
+            return .failed(message: "")
+        } catch {
+            return .failed(message: "")
+        }
+        let club: Bool = type == "club"
+        let profile: [String: ProjectEditJSON] = inspection.profile.object ?? [:]
+        let name: String = Self.l18Trim(profile["name"]?.text)
+        let about: String = Self.l18Trim(profile["description"]?.text)
+        var rows: [L18PartnerRow] = []
+        func add(_ key: String, _ value: String?) {
+            if let value { rows.append(L18PartnerRow(label: Self.l18Text(key) ?? key, value: value)) }
+        }
+        if club {
+            add("publisherPricing.leader", Self.l18Flat(profile["leaderName"]))
+            add("publisherPricing.city", Self.l18Flat(profile["city"]) ?? Self.l18Flat(profile["address"]))
+            add("publisherPricing.clubType", Self.l18Flat(profile["clubType"]))
+            add("publisherPricing.members", Self.l18Flat(profile["memberCount"]).map { $0 + (Self.l18Text("publisherPricing.people") ?? "人") })
+            add("publisherPricing.level", Self.l18Flat(profile["levelText"]))
+        } else {
+            add("publisherPricing.category", Self.l18Flat(profile["sysCategoryList"]))
+            add("publisherPricing.capacity", Self.l18Flat(profile["capacity"]).map { $0 + (Self.l18Text("publisherPricing.people") ?? "人") })
+            add("publisherPricing.suitableRoutes", Self.l18Flat(profile["suitActivityTypes"]))
+            add("publisherPricing.availableTimes", Self.l18Flat(profile["availableTime"]))
+            if let charge = profile["chargeType"], charge != .null {
+                let paid: Bool = Self.l18Flat(charge) == "1"
+                add("publisherPricing.charging", Self.l18Text(paid ? "publisherPricing.paidHosting" : "publisherPricing.freeHosting"))
+            }
+            add("publisherPricing.partnershipNeeds", Self.l18Flat(profile["demand"]))
+            add("publisherPricing.openingHours", Self.l18Flat(profile["businessTime"]))
+            if let address = Self.l18Flat(profile["address"]) {
+                let lat: Double = Self.l18Number(profile["latitude"]) ?? 0
+                let lng: Double = Self.l18Number(profile["longitude"]) ?? 0
+                rows.append(L18PartnerRow(label: Self.l18Text("publisherPricing.address") ?? "地址", value: address, mapLink: lat != 0 && lng != 0))
+            }
+        }
+        if name.isEmpty && about.isEmpty && rows.isEmpty { return .empty }
+        let terms: PublisherLineup = inspection.terms
+        let share: String = terms.shareRate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let footKey: String
+        switch terms.mode {
+        case 1: footKey = "publisherPricing.termsFreezeWhenSalesOpenSettlement"
+        case 2: footKey = "publisherPricing.termsFreezeWhenSalesOpenSettlement44"
+        default: footKey = "publisherPricing.theLineupFreezesWhenSalesOpen"
+        }
+        let info = L18PartnerInfo(
+            partnerID: partnerID,
+            club: club,
+            name: name,
+            about: about,
+            rows: rows,
+            mode: terms.mode,
+            shareRate: Double(share) ?? 0,
+            fixedFee: Double(terms.fixedFee ?? "") ?? 0,
+            foot: Self.l18Text(footKey) ?? ""
+        )
+        return .loaded(info)
+    }
+
+    static func l18Trim(_ value: String?) -> String {
+        let text: String = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text == "null" ? "" : text
+    }
+
+    /// Profile values may be strings, numbers, arrays or objects (flattened by name/title/label), as the old view.
+    static func l18Flat(_ value: ProjectEditJSON?) -> String? {
+        guard let value else { return nil }
+        if case .number(let number) = value { return NSDecimalNumber(decimal: number).stringValue }
+        if let array = value.array {
+            let parts: [String] = array.compactMap { l18Flat($0) }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
+        if let object = value.object {
+            for key in ["name", "title", "label", "address", "categoryName"] {
+                if let text = object[key]?.text { return text }
+            }
+            return nil
+        }
+        guard let text = value.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text != "null" else { return nil }
+        return text
+    }
+
+    static func l18Number(_ value: ProjectEditJSON?) -> Double? {
+        if case .number(let decimal)? = value {
+            let parsed: Double = NSDecimalNumber(decimal: decimal).doubleValue
+            return parsed.isFinite ? parsed : nil
+        }
+        if let text = value?.text, let parsed = Double(text), parsed.isFinite { return parsed }
+        return nil
     }
 }
 

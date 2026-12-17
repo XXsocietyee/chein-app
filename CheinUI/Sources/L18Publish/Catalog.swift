@@ -98,7 +98,7 @@ public struct L18PublishScreen: View {
         case "topic-pricing":
             TopicPricingScreen(state: state)
         case "topic-pricing-partner":
-            TopicPricingPartnerScreen(state: state)
+            TopicPricingPartnerScreen(state: state, params: params)
         case "topic-merchant-info":
             TopicMerchantInfoScreen(state: state)
         case "topic-merchant-apply":

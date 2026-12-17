@@ -672,18 +672,24 @@ struct TopicPricingPartnerScreen: View {
     @State private var barShown = false
     @State private var scrolled = false
     @State private var pushed: L18Route?
+    /// The live partner (`L18PublishData.l18Partner`); nil keeps the prototype lineup.
+    @State private var livePartner: PriceQuote.Partner?
+    @State private var liveMessage: String?
+    private let params: [String: String]
 
     private static let space = "tp-partner-scroll"
 
-    init(state: String, partnerIndex: Int = 0, price: Int = 49, onClose: (() -> Void)? = nil) {
+    init(state: String, partnerIndex: Int = 0, price: Int = 49, params: [String: String] = [:], onClose: (() -> Void)? = nil) {
         self.state = state
         self.partnerIndex = partnerIndex
         self.price = price
+        self.params = params
         self.onClose = onClose
         _live = State(initialValue: state)
     }
 
     private var partner: PriceQuote.Partner {
+        if let livePartner { return livePartner }
         let list = PriceQuote.lineup
         return list[min(max(0, partnerIndex), list.count - 1)]
     }
@@ -720,8 +726,7 @@ struct TopicPricingPartnerScreen: View {
             // Live, opened as its own page: the page's own gate (L18MerchantGate) instead of the sample partner.
             // Shown inside 确认终价 (`onClose`), it follows that page's data.
             guard onClose == nil, state == "normal", CheinData.resolve(L18PublishData.self) != nil else { return }
-            live = "loading"
-            if let next = await L18MerchantGate.liveState(page: "topic-pricing-partner", initial: state) { live = next }
+            await loadLivePartner()
         }
         .l18Push($pushed)
     }
@@ -740,10 +745,16 @@ struct TopicPricingPartnerScreen: View {
             L18TpmStateBox(
                 icon: "exclamationmark.triangle",
                 title: CheinCopy(zh: "合作信息加载失败", en: "Couldn't load collaboration info"),
-                detail: CheinCopy(zh: "合作条款加载失败，请重试。", en: "Couldn't load collaboration terms. Please try again."),
+                detail: liveMessage.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "合作条款加载失败，请重试。", en: "Couldn't load collaboration terms. Please try again."),
                 action: L18Copy.retry,
                 busyRetry: true
-            ) { withAnimation(CheinMotion.pop) { live = "normal" } }
+            ) {
+                if onClose == nil, state == "normal", CheinData.resolve(L18PublishData.self) != nil {
+                    Task { @MainActor in await loadLivePartner() }
+                } else {
+                    withAnimation(CheinMotion.pop) { live = "normal" }
+                }
+            }
         default:
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -816,7 +827,7 @@ struct TopicPricingPartnerScreen: View {
                 Button {
                     if partner.club {
                         opened = CheinLink.to("club-detail")
-                        pushed = L18Route("club-detail", params: ["id": "c1"])
+                        pushed = L18Route("club-detail", params: ["id": livePartner.map { String($0.id) } ?? "c1"])
                     } else {
                         sheet = .profile
                     }
@@ -863,6 +874,59 @@ struct TopicPricingPartnerScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// Live: `topicId` / `toId` / `toType` (the MP partner page's params) → the partner in the topic's lineup.
+    private func loadLivePartner() async {
+        guard let data = CheinData.resolve(L18PublishData.self) else { return }
+        let topicID: Int = Int(params["topicId"] ?? params["id"] ?? "") ?? 0
+        let partnerID: Int = Int(params["toId"] ?? "") ?? 0
+        let type: String = params["toType"] ?? ""
+        guard topicID > 0, partnerID > 0, type == "club" || type == "merchant" else {
+            live = "missing-param"
+            return
+        }
+        withAnimation(CheinMotion.glass) { live = "loading" }
+        let load: CheinLoad<L18PartnerInfo> = await data.l18Partner(topicID: topicID, type: type, partnerID: partnerID)
+        switch load {
+        case .loaded(let info):
+            livePartner = Self.partner(info)
+            liveMessage = nil
+            withAnimation(CheinMotion.pop) { live = "normal" }
+        case .empty:
+            // MP 缺少合作方信息 · 返回上一页.
+            live = "missing-param"
+        case .failed(let message):
+            liveMessage = message.isEmpty ? nil : message
+            withAnimation(CheinMotion.glass) { live = "error" }
+        case .loading:
+            break
+        }
+    }
+
+    private static func partner(_ info: L18PartnerInfo) -> PriceQuote.Partner {
+        var rows: [PriceQuote.Row] = []
+        for row in info.rows {
+            rows.append(PriceQuote.Row(key: CheinCopy(zh: row.label, en: row.label), value: CheinCopy(zh: row.value, en: row.value), link: row.mapLink))
+        }
+        let terms: String
+        switch info.mode {
+        case 1: terms = "分成型 · \(Int(info.shareRate))%"
+        case 2: terms = "固定型 · \(PriceQuote.yuan(info.fixedFee))/人"
+        default: terms = "引流型"
+        }
+        return PriceQuote.Partner(
+            id: info.partnerID,
+            name: CheinCopy(zh: info.name, en: info.name),
+            terms: CheinCopy(zh: terms, en: terms),
+            club: info.club,
+            shareMode: info.mode,
+            shareRate: info.shareRate,
+            fixedFee: info.fixedFee,
+            blurb: info.about.isEmpty ? nil : CheinCopy(zh: info.about, en: info.about),
+            rows: rows,
+            foot: CheinCopy(zh: info.foot, en: info.foot)
+        )
     }
 
     private var modeName: CheinCopy {
