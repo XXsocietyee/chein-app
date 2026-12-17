@@ -94,7 +94,7 @@ struct CityStampPage: View {
         case "print-empty":
             emptyPrint
         case "print":
-            ticket
+            ticketSlip
         default:
             composer
         }
@@ -456,7 +456,7 @@ struct CityStampPage: View {
         .background(backdrop)
     }
 
-    private var ticket: some View {
+    private var ticketSlip: some View {
         ScrollView {
             VStack(spacing: 0) {
                 stampNav
