@@ -81,6 +81,28 @@ public struct L03LivePast: Identifiable, Equatable, Sendable {
     }
 }
 
+/// One roam place (据点 or 商户) around the roam area, as the old roam map's place layer reads it.
+public struct L03LivePlace: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    /// True for a merchant (商户), false for a city place (据点).
+    public let isShop: Bool
+    public let address: String
+    /// Already found on an earlier walk.
+    public let found: Bool
+    /// Found, but its reward is waiting to be redeemed.
+    public let pendingRedeem: Bool
+
+    public init(id: String, name: String, isShop: Bool, address: String, found: Bool, pendingRedeem: Bool) {
+        self.id = id
+        self.name = name
+        self.isShop = isShop
+        self.address = address
+        self.found = found
+        self.pendingRedeem = pendingRedeem
+    }
+}
+
 /// The local walk journal: is a roam still open on this device?
 public enum L03LiveWalk: Equatable, Sendable {
     case none
@@ -177,6 +199,11 @@ public protocol L03RoamLiveData: AnyObject {
     /// Finished roams in the local history, newest first. `.empty` when none (or signed out).
     func recentRoams() async -> CheinLoad<[L03LivePast]>
     func walkStatus() -> L03LiveWalk
+
+    /// The roam area's name (city picker label); nil when the area is the device fix or unknown.
+    var areaLabel: String? { get }
+    /// Places around the roam area (`/roam/pois`). `.empty` when none; `.failed` without an area or on a read error.
+    func nearbyPlaces(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]>
 
     func nearbyGate() -> L03NearbyGate
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby>
