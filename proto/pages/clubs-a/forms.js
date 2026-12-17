@@ -30,7 +30,7 @@
   }
   function applyCanNext(m) { return m.step === 1 ? !!(m.leaderName.trim() && m.phone.trim()) : m.step === 2 ? !!m.experience : true; }
   function uploadGrid(m) {
-    return `<div class="clubs-a-upload">${m.certs.map((c, i) => `<div style="background-image:url(${c.src})" class="${c.up ? 'up' : ''}" role="img" aria-label="资质图 ${i + 1}">${c.fail ? `<span class="fail" data-ca="cert-retry" data-i="${i}" role="button">上传失败 · 重试</span>` : ''}${c.up ? '<span class="btn busy" style="position:absolute;inset:0;background:none;color:#fff;z-index:2"></span>' : ''}<button class="x" data-ca="cert-del" data-i="${i}" aria-label="删除">${I('xmark', 12)}</button></div>`).join('')}${m.certs.length < 9 ? `<button data-ca="cert-add" aria-label="添加资质图">${I('plus', 26)}</button>` : ''}</div>`;
+    return `<div class="clubs-a-upload">${m.certs.map((c, i) => `<div style="background-image:url(${c.src})" class="${c.up ? 'up' : ''}" role="img" aria-label="资质图 ${i + 1}">${c.fail ? `<span class="fail" data-ca="cert-retry" data-i="${i}" role="button">上传失败<br>点此重试</span>` : ''}${c.up ? '<span class="btn busy" style="position:absolute;inset:0;background:none;color:#fff;z-index:2"></span>' : ''}<button class="x" data-ca="cert-del" data-i="${i}" aria-label="删除">${I('xmark', 12)}</button></div>`).join('')}${m.certs.length < 9 ? `<button data-ca="cert-add" aria-label="添加资质图">${I('plus', 26)}</button>` : ''}</div>`;
   }
   function applyView(m, state) {
     if (m.mode === 'intro') return `<div class="clubs-a-introhero" style="background-image:url(assets/club_apply_hero.jpg)"></div><div class="clubs-a-introbody"><h1>把你带的人，\n变成你的俱乐部</h1><button class="btn primary" data-ca="start">成为主理人</button></div>`;
@@ -55,18 +55,20 @@
     const can = applyCanNext(m);
     const last = m.step === 4;
     return `${A.progress(m.step)}${A.pageTitle(APPLY_TITLES[m.step - 1])}<div class="clubs-a-rise" style="min-height:420px">${body}</div>
-      <div class="clubs-a-bottom"><button class="btn primary${m.submitting ? ' busy' : ''}" data-ca="next" aria-disabled="${!can}">${m.submitting ? '' : last ? '成为俱乐部主理人' : '下一步'}</button></div>`;
+      <div class="clubs-a-bottom"><button class="btn primary${m.submitting ? ' busy' : ''}" data-ca="next" aria-disabled="${!can || m.submitting}">${m.submitting ? '提交中…' : last ? '成为俱乐部主理人' : '下一步'}</button></div>`;
   }
   P.page({
     id: 'club-apply', title: '成为主理人', area: '俱乐部', route: '/pages/club/apply/index',
-    states: ['normal', 'step1', 'step2', 'step3', 'step4', 'submitting', 'failed', 'success', 'loading', 'error', 'signed-out', 'merchant'],
+    states: ['normal', 'step1', 'step2', 'step3', 'step4', 'submitting', 'failed', 'success', 'status-unconfirmed', 'loading', 'error', 'signed-out', 'merchant', 'merchant-inactive'],
     refs: { step1: 'C38-club-apply-init', success: 'C39-club-apply-done' },
     nav: ({ state }) => ({ title: '', clear: state === 'normal', left: backBtn, right: [stepCount(/step|failed|submitting/.test(state) ? +(state.replace(/\D/g, '') || 4) : 0)] }),
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('cards');
-      if (state === 'error') return ui.error({ title: '主理人资格未确认', detail: '网络开小差了，请稍后重试', label: '重新检查' });
+      if (state === 'error') return ui.error({ title: '主理人资格未确认', detail: '暂时无法确认当前账号的主理人资格，请重试', label: '重新检查' });
+      if (state === 'status-unconfirmed') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>主理人状态未确认</b><button class="btn primary" data-state="success">重新确认</button></div>`;
       if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后申请成为主理人</b><button class="btn primary" data-push="login">登录</button></div>`;
       if (state === 'merchant') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>一个账号不能同时是商家和俱乐部主理人，切换到商家端继续经营</p><button class="btn primary" data-push="merchant-intro">切换到商家端</button><button class="btn secondary" data-back>返回</button></div>`;
+      if (state === 'merchant-inactive') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>这个账号已经是商家</b><p>这个账号有商家入驻记录，一个账号不能同时是商家和俱乐部主理人</p><button class="btn primary" data-push="merchant-intro">查看商家入驻</button><button class="btn secondary" data-back>返回</button></div>`;
       return shell();
     },
     bind: (root, ctx) => {
@@ -77,7 +79,7 @@
       const redraw = () => { draw(); syncNav(); root.scrollTop = 0; };
       const go = (step) => { m.step = step; m.errors = {}; redraw(); };
       draw = A.mount(root, '[data-host]', m, (mm) => applyView(mm, ctx.state), {
-        back: () => { if (m.mode === 'form' && m.step > 1) go(m.step - 1); else P.nav.pop(); },
+        back: () => { if (m.mode === 'form' && m.step > 1) go(m.step - 1); else if (m.mode === 'form') { m.mode = 'intro'; redraw(); } else P.nav.pop(); },
         start: () => { m.mode = 'form'; redraw(); },
         exp: (el) => { m.experience = el.dataset.v; m.errors.experience = ''; draw(); },
         cap: (el) => { m.caps[el.dataset.k] = !m.caps[el.dataset.k]; draw(); },
@@ -97,7 +99,8 @@
             draw(); return;
           }
           if (m.step < 4) return go(m.step + 1);
-          if (m.certs.some((c) => c.up)) { P.toast('图片还在上传'); return; }
+          if (m.certs.some((c) => c.up)) return;
+          if (m.leaderName.trim() === '商家') { P.toast('商家账号不能申请主理人'); return; }
           m.submitting = true; m.submitError = ''; draw();
           setTimeout(() => {
             m.submitting = false;
@@ -126,6 +129,7 @@
     if (s > 1) Object.assign(m, { clubType: '兴趣社群', prefs: ['城市定向', '解谜路线'] });
     if (s > 2) Object.assign(m, { name: state === 'name-taken' ? '外滩夜行俱乐部' : '北外滩夜走团', description: '周末夜里一起走一条新路线', cover: 'assets/fe-night.jpg', logo: 'assets/city-camera.jpg' });
     if (state === 'name-taken') Object.assign(m, { city: '上海', failTaken: true });
+    if (state === 'submit-failed') { m.mode = 'form'; m.step = 4; Object.assign(m, { clubType: '兴趣社群', prefs: ['城市定向', '解谜路线'], name: '北外滩夜走团', description: '周末夜里一起走一条新路线', cover: 'assets/fe-night.jpg', logo: 'assets/city-camera.jpg', city: '上海', submitError: '创建没有完成，请稍后重试' }); }
     if (state === 'success' || state === 'review') { m.mode = 'done'; Object.assign(m, { name: '北外滩夜走团', city: '上海' }); }
     return m;
   }
@@ -139,29 +143,32 @@
     else if (m.step === 2) body = `<div class="clubs-a-chips">${DIRS.map(([t, ic]) => `<button class="${m.prefs.includes(t) ? 'on' : ''}" data-ca="dir" data-v="${t}" role="checkbox" aria-checked="${m.prefs.includes(t)}"><img src="${A.img('tags/' + ic + '.svg')}" alt="">${t}</button>`).join('')}</div><div class="clubs-a-count" aria-live="polite">已选 ${m.prefs.length} / 3</div>`;
     else if (m.step === 3) body = `<div class="clubs-a-imgs"><button class="cv${m.cover ? ' has' : ''}" data-ca="pick" data-k="cover" style="${m.cover ? `background-image:url(${m.cover})` : ''}" aria-label="选择俱乐部封面">${I('plus', 20)}封面 · 16:9 横图</button><button class="lg${m.logo ? ' has' : ''}" data-ca="pick" data-k="logo" style="${m.logo ? `background-image:url(${m.logo})` : ''}" aria-label="选择俱乐部Logo">${I('plus', 18)}Logo 1:1</button></div>`
       + fieldBox({ f: 'name', label: '俱乐部名称', req: true, ph: '给你的俱乐部起个名字', v: m.name, err: m.nameError })
-      + fieldBox({ f: 'description', label: '一句话介绍（选填）', ph: '用一句话说清你的俱乐部是做什么的', v: m.description, area: true, max: 60 });
+      + fieldBox({ f: 'description', label: '一句话介绍（选填）', ph: '用一句话说清你的俱乐部是做什么的', v: m.description, area: true, max: 200 });
     else body = fieldBox({ f: 'city', label: '城市', req: true, ph: '如 上海', v: m.city, err: m.cityError, max: 20 })
       + `<div class="chips" style="margin:-4px 0 12px">${['上海', '北京', '杭州', '苏州', '成都'].map((c) => `<button data-ca="city" data-v="${c}">${c}</button>`).join('')}</div>`
       + fieldBox({ f: 'keywords', label: '核心关键词（选填）', ph: '逗号分隔，如 徒步，摄影', v: m.keywords, max: 60 })
       + fieldBox({ f: 'style', label: '风格/调性（选填）', ph: '如 沉浸剧情', v: m.style });
-    return `${A.progress(m.step)}<div class="lt clubs-a-rise" style="font-size:28px;margin-bottom:18px">${CREATE_Q[m.step - 1]}</div><div class="clubs-a-rise" style="min-height:440px">${body}</div>
+    return `${A.progress(m.step)}<div class="lt clubs-a-rise" style="font-size:28px;margin-bottom:18px">${CREATE_Q[m.step - 1]}</div>
       ${m.submitError ? A.inlineErr('创建没有完成', m.submitError, m.nameTaken ? '去改名称' : '重试', 'data-ca="retry"') : ''}
+      <div class="clubs-a-rise" style="min-height:440px">${body}</div>
       <div class="clubs-a-bottom"><button class="btn primary${m.submitting ? ' busy' : ''}" data-ca="next" aria-disabled="${!createCan(m)}">${m.submitting ? '' : m.step < 4 ? '下一步' : '创建俱乐部'}</button></div>`;
   }
   P.page({
     id: 'club-create', title: '创建俱乐部', area: '俱乐部', route: '/pages/club/create/index',
-    states: ['normal', 'step1', 'step2', 'step3', 'step4', 'name-taken', 'success', 'review', 'loading', 'error', 'signed-out', 'no-permission', 'limit'],
+    states: ['normal', 'step1', 'step2', 'step3', 'step4', 'name-taken', 'submit-failed', 'success', 'review', 'loading', 'error', 'redirecting', 'signed-out', 'no-permission', 'limit'],
     refs: { normal: 'C40-club-create-s1', step1: 'C40-club-create-s1', step2: 'C41-club-create-s2' },
     nav: ({ state }) => ({ title: '', left: backBtn, right: [stepCount(/^step/.test(state) ? +state.slice(4) : state === 'name-taken' ? 4 : 0)] }),
     render: ({ state }) => {
       if (state === 'loading') return `<div class="state-box"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在确认创建资格</b></div>`;
-      if (state === 'error') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>创建资格未确认</b><p>网络开小差了，请稍后重试</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重新检查</button><button class="btn secondary" data-back>返回上一页</button></div>`;
+      if (state === 'error') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>创建资格未确认</b><p>暂时无法确认主理人资格，请重新检查</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重新检查</button><button class="btn secondary" data-back>返回上一页</button></div>`;
+      if (state === 'redirecting') return `<div class="state-box" role="status"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在前往主理人申请</b><p>即将打开申请页</p></div>`;
       if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后创建俱乐部</b><button class="btn primary" data-push="login">登录</button></div>`;
       if (state === 'no-permission') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>请先成为俱乐部主理人</b><p>申请通过后即可创建与管理俱乐部</p><button class="btn primary" data-push="club-apply">前往申请</button><button class="btn secondary" data-back>返回上一页</button></div>`;
       if (state === 'limit') return `<div class="state-box"><span class="ico">${I('tray', 26)}</span><b>已达创建上限</b><p>每位主理人最多创建 2 个俱乐部</p><button class="btn primary" ${at({ push: 'club-detail', pstate: 'owner' })}>管理我的俱乐部</button><button class="btn secondary" data-back>返回上一页</button></div>`;
       return shell();
     },
     bind: (root, ctx) => {
+      if (ctx.state === 'redirecting') setTimeout(() => { if (root.isConnected) P.nav.push('club-apply'); }, 900);
       if (!root.querySelector('[data-host]')) { root.addEventListener('click', (e) => { if (e.target.closest('[data-ca="back"]')) P.nav.pop(); }); return; }
       const m = createModel(ctx.state);
       const syncNav = () => { const s = root.querySelector('[data-stepcount]'); if (s) s.textContent = m.mode === 'form' ? m.step + ' / 4' : ''; };
@@ -179,7 +186,7 @@
       draw = A.mount(root, '[data-host]', m, createView, {
         back: () => {
           if (m.mode === 'form' && m.step > 1) { m.step--; return redraw(); }
-          if (m.mode !== 'done' && dirty(m)) return A.confirm({ title: '放弃创建俱乐部？', msg: '已填写的内容不会保存', ok: '放弃', cancel: '继续填写', danger: true }, () => P.nav.pop());
+          if (m.mode !== 'done' && dirty(m)) return A.confirm({ title: '放弃创建俱乐部？', msg: '已填写的信息和上传的图片不会保留。', ok: '放弃', cancel: '继续填写', danger: true }, () => P.nav.pop());
           P.nav.pop();
         },
         start: () => { m.mode = 'form'; redraw(); },
@@ -211,7 +218,7 @@
         const f = t.dataset.f; m[f] = t.value;
         if (f === 'name') { m.nameError = ''; setErr(root, 'name', ''); if (m.nameTaken) { m.nameTaken = false; } }
         if (f === 'city') { m.cityError = ''; setErr(root, 'city', ''); }
-        const c = root.querySelector(`[data-cnt="${f}"]`); if (c) c.textContent = t.value.length + '/60';
+        const c = root.querySelector(`[data-cnt="${f}"]`); if (c) c.textContent = t.value.length + '/' + (f === 'description' ? '200' : '60');
         const b = root.querySelector('[data-ca="next"].btn'); if (b) b.setAttribute('aria-disabled', String(!createCan(m)));
       });
       root.addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('[data-f="name"]')) { checkName(); const b = root.querySelector('[data-ca="next"].btn'); if (b) b.setAttribute('aria-disabled', String(!createCan(m))); } });
@@ -223,15 +230,18 @@
   const DISSOLVE_ITEMS = [['外滩夜行档案 · 12月12日场', '6 笔报名未结束 · ¥408.00', '去退款'], ['老码头咖啡 · 合作分润', '待商家确认 · ¥120.00', '去处理']];
   P.page({
     id: 'club-edit', title: '编辑资料', area: '俱乐部', route: '/pages/club/edit/index',
-    states: ['normal', 'draft', 'save-failed', 'dissolve', 'loading', 'error', 'offline', 'no-permission'],
+    states: ['normal', 'draft', 'save-failed', 'dissolve', 'loading', 'error', 'offline', 'no-permission', 'missing-param', 'gate-login', 'gate-deny'],
     
     nav: { title: '', left: backBtn },
     render: ({ state, params }) => {
       const cl = A.club(params);
-      if (state === 'loading') return A.pageTitle('编辑资料') + ui.skeleton('detail');
-      if (state === 'no-permission') return A.pageTitle('编辑资料') + ui.noPermission({ title: '暂无编辑权限', detail: '只有主理人和管理员可以编辑俱乐部资料', action: { label: '返回', on: { back: '' } } });
-      if (state === 'error') return A.pageTitle('编辑资料') + ui.error({ title: '编辑资料没能打开', label: '重新读取' });
-      if (state === 'offline') return A.pageTitle('编辑资料') + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '检查网络后重新读取', label: '重新读取' });
+      if (state === 'loading') return A.pageTitle('编辑资料') + `<div role="status" aria-label="正在读取俱乐部资料">${ui.skeleton('detail')}</div>`;
+      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
+      if (state === 'gate-login') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后查看</b><p>请登录后查看俱乐部信息</p><button class="btn primary" data-push="login">登录</button></div>`;
+      if (state === 'gate-deny') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>暂时不能查看</b><p>当前身份不能进入该俱乐部</p></div>`;
+      if (state === 'no-permission') return A.pageTitle('编辑资料') + ui.noPermission({ title: '暂无编辑权限', detail: '只有该俱乐部主理人或管理员可以编辑资料，请返回俱乐部页', action: { label: '返回俱乐部', on: { back: '' } } });
+      if (state === 'error') return A.pageTitle('编辑资料') + ui.error({ title: '编辑资料没能打开', detail: '资料加载失败，请重试', label: '重新加载' });
+      if (state === 'offline') return A.pageTitle('编辑资料') + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络异常，请重试', label: '重新加载' });
       const g = (t) => `<div class="group-title">${t}</div>`;
       const row = (f, label, v, ph, req) => `<div class="cell" style="cursor:text"><div class="tx" style="flex:0 0 72px"><b>${label}${req ? '<span class="clubs-a-req">*</span>' : ''}</b></div><input data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${label}" style="flex:1;background:none;border:0;color:var(--ink);font:15px var(--sys);outline:none;text-align:right;min-width:0"></div>`;
       return `${A.pageTitle('编辑资料')}
@@ -247,10 +257,11 @@
         <div class="group-foot">只有主理人能改经营配置</div>
         ${g('危险操作')}<div class="group"><div class="cell destructive" data-ca="dissolve"><div class="tx"><b>解散俱乐部</b><span>成员将失去俱乐部与群聊入口，已报名不会自动退款。</span></div></div></div>
         <div style="height:24px"></div>
-        <div data-saveerr>${state === 'save-failed' ? A.inlineErr('保存失败', '网络异常，修改仍保留在本页，请重试', '重试', 'data-ca="save"') : ''}</div>
+        <div data-saveerr>${state === 'save-failed' ? A.inlineErr('保存失败', '网络异常，请重试', '重新保存', 'data-ca="save"') + '<div class="pad" style="margin-top:8px"><button class="btn secondary" data-ca="save-stay">继续编辑</button></div>' : ''}</div>
         <div class="clubs-a-bottom"><button class="btn primary" data-ca="save" aria-disabled="${state === 'save-failed' ? 'false' : 'true'}">保存修改</button></div>`;
     },
     bind: (root, ctx) => {
+      if (ctx.state === 'gate-deny') setTimeout(() => { if (root.isConnected) P.nav.pop(); }, 2000);
       const st = { dirty: ctx.state === 'save-failed', quota: 4, failOnce: ctx.state === 'save-failed' };
       const cl = A.club(ctx.params);
       const mark = () => { st.dirty = true; const b = root.querySelector('[data-ca="save"].btn'); if (b) b.setAttribute('aria-disabled', 'false'); };
@@ -260,8 +271,15 @@
         <div class="pad gap8" style="margin-top:14px"><button class="btn danger" data-cas="dissolve" aria-disabled="true" style="opacity:.4">解散俱乐部</button><button class="btn secondary" data-cas="transfer">改为转让主理人</button></div>`, {
         handle: (b) => A.busy(b, 800, () => { b.outerHTML = `<span class="chip green">${I('check', 11)}已处理</span>`; const left = document.querySelectorAll('#sheet [data-cas="handle"]').length; const d = document.querySelector('#sheet [data-cas="dissolve"]'); if (!left && d) { d.style.opacity = 1; d.setAttribute('aria-disabled', 'false'); } }),
         dissolve: (b) => {
-          if (b.getAttribute('aria-disabled') === 'true') { P.toast('暂时不能解散：还有待处理的资金'); return; }
-          A.busy(b, 1000, () => { P.closeOverlays(); P.toast('俱乐部已解散'); setTimeout(() => P.nav.switchTab('clubs'), 600); });
+          if (b.getAttribute('aria-disabled') === 'true') {
+            P.openDialog({ title: '暂时不能解散', msg: '解散条件未通过', ok: '返回检查', cancel: false, icon: 'warn' });
+            return;
+          }
+          A.busy(b, 1000, () => {
+            P.closeOverlays();
+            P.toast('俱乐部已解散');
+            P.openDialog({ title: '俱乐部已解散', msg: '成员已收到通知。未结事项仍需在合作中心逐笔处理。', ok: '完成', cancel: false, icon: 'ok', then: { tab: 'clubs' } });
+          });
         },
         transfer: () => { P.closeOverlays(); P.nav.push('club-governance', { clubId: cl.id, tab: 'transfer' }); },
       }, true);
@@ -269,6 +287,7 @@
         back: () => { if (st.dirty) return A.confirm({ title: '放弃本轮修改', ok: '确认放弃', cancel: '继续编辑', danger: true }, () => P.nav.pop()); P.nav.pop(); },
         'draft-restore': () => { root.querySelectorAll('[data-draft]').forEach((d) => d.remove()); const n = root.querySelector('[data-f="name"]'); n.value = '外滩夜行俱乐部 · 冬季'; mark(); P.toast('已恢复草稿'); },
         'draft-drop': () => { root.querySelectorAll('[data-draft]').forEach((d) => d.remove()); P.toast('已读取当前资料'); },
+        'save-stay': () => { const e = root.querySelector('[data-saveerr]'); if (e) e.innerHTML = ''; },
         pick: (el) => A.openSheet(`<h4>${el.dataset.k === 'cover' ? '更换封面' : '更换头像'}</h4><div class="hscroll" style="padding-bottom:12px">${['fe-night', 'city-camera', 'shanghai-slice', 'treasure-hunter', 'flavor-tour'].map((n) => `<button data-cas="img" data-src="assets/${n}.jpg" style="width:110px;height:90px;border-radius:12px;border:0;background:url(assets/${n}.jpg) center/cover;cursor:pointer" aria-label="${n}"></button>`).join('')}</div>`, {
           img: (b) => { el.style.backgroundImage = `url(${b.dataset.src})`; P.closeOverlays(); mark(); },
         }),

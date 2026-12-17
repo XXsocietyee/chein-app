@@ -11,6 +11,9 @@
   Object.assign(P.stateNames, {
     guest: '游客', 'guest-review': '游客·需审核', member: '成员', owner: '主理人', admin: '管理员', rejected: '申请未通过',
     gone: '链接失效', intro: '引导页', step1: '第 1 步', step2: '第 2 步', step3: '第 3 步', step4: '第 4 步', merchant: '商家账号',
+    'merchant-inactive': '商家未生效', 'status-unconfirmed': '状态未确认', 'submit-failed': '创建未完成', redirecting: '前往申请',
+    'missing-param': '链接已失效', 'gate-login': '需登录', 'gate-deny': '不能查看', 'create-unknown': '创建未确认', 'cancel-readback': '取消待刷新',
+    'bind-failed': '绑定失败', 'unbind-failed': '解除失败', 'signed-out': '未登录', 'save-unconfirmed': '保存未确认', 'export-failed': '导出失败',
     limit: '已达上限', 'name-taken': '名称被占用', selecting: '选择场次', invalid: '参数缺失', ready: '已出码', 'posts-empty': '帖文为空',
     'posts-error': '帖文失败', 'events-empty': '活动为空', refreshing: '更新中', stale: '未更新', previewed: '已预览', sending: '投递中',
     delivered: '已送达', 'partial-failed': '部分失败', 'action-failed': '处理失败', 'event-scope': '场次委派', draft: '有草稿',
@@ -112,8 +115,7 @@
   // alert dialog whose OK runs a callback (framework dialogs only take declarative actions)
   A.confirm = function (cfg, fn) {
     P.openDialog(Object.assign({}, cfg, { then: { close: '' } }));
-    const btns = document.querySelectorAll('#dialog .acts .btn');
-    const ok = btns[btns.length - 1];
+    const ok = document.querySelector('#dialog .acts .rv-btn.pri');
     if (ok && fn) ok.addEventListener('click', () => fn(), { once: true });
   };
   A.later = (ms, fn) => setTimeout(fn, ms);

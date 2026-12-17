@@ -50,7 +50,7 @@
   };
   P.page({
     id: 'club-checkin', title: '核销详情', area: '俱乐部 · 主理人', route: '/pages/club/checkin-detail/index',
-    states: ['normal', 'pending', 'contacted', 'refunded', 'reviewed', 'refunding', 'refund-failed', 'refund-unknown', 'loading', 'no-permission', 'expired', 'error'],
+    states: ['normal', 'pending', 'contacted', 'refunded', 'reviewed', 'refunding', 'refund-failed', 'refund-unknown', 'loading', 'no-permission', 'expired', 'error', 'signed-out'],
     refs: { normal: 'F60-club-checkin-verified', refunded: 'F61-club-checkin-refunded', 'no-permission': 'F62-club-checkin-denied' },
     nav: { title: '', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看客户', push: 'club-customer-detail', params: { memberId: 41 } }, { t: '复制单号', toast: '单号已复制' }] } } }] },
     sheets: {
@@ -59,6 +59,7 @@
     render: ({ state }) => {
       const head = B.pt('核销详情');
       if (state === 'loading') return head + B.loading('正在加载核销详情', 'cards');
+      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看', detail: '请登录后查看' });
       if (state === 'no-permission') return head + ui.noPermission({ title: '核销记录不可见', detail: '当前身份不能查看核销记录' });
       if (state === 'expired') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '核销凭证加载失败', detail: '网络不稳定，请检查连接后重试', label: '重新加载' });
@@ -96,7 +97,7 @@
         </div>${foot}<div class="spacer"></div>`;
     },
     bind: (root, { state }) => {
-      if (state === 'refunding') setTimeout(() => { if (root.isConnected) { P.nav.setState('refunded'); P.toast('清退请求已受理 · 请查看订单确认取消及退款进度'); } }, 1300);
+      if (state === 'refunding') setTimeout(() => { if (root.isConnected) { P.nav.setState('refunded'); P.toast('取消请求已受理，请刷新订单查看结果'); } }, 1300);
     },
   });
 
@@ -115,13 +116,14 @@
       ${B.mark(c.name, c.avatar, 43)}<div class="tx"><b>${esc(c.name)}${c.remark ? ' <span class="clubs-b-badge" style="display:inline;margin-left:4px;font-size:12px">备注</span>' : ''}</b><span>${esc(B.custMeta(c))}</span><span>${esc(c.remark || c.phone)}</span></div>${B.chev()}</div>`).join('');
   P.page({
     id: 'club-customers', title: '客户', area: '俱乐部 · 主理人', route: '/pages/club/customers/index',
-    states: ['normal', 'loading', 'empty', 'no-match', 'error', 'offline', 'no-permission', 'missing-param'],
+    states: ['normal', 'loading', 'empty', 'no-match', 'error', 'offline', 'no-permission', 'missing-param', 'signed-out'],
     nav: { title: '' },
     render: ({ state }) => {
       const head = B.pt('客户');
       if (state === 'loading') return head + B.loading('正在加载客户名单');
-      if (state === 'missing-param') return head + B.missing('缺少俱乐部信息');
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看客户', detail: '请联系主理人调整角色权限' });
+      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看', detail: '请登录后查看俱乐部信息' });
+      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
+      if (state === 'no-permission') return head + ui.empty({ icon: 'lock', title: '当前身份不能查看客户', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '客户名单加载失败', detail: '客户名单暂时不可用', label: '重试加载' });
       if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '客户名单加载失败', detail: '检查网络后重新加载客户名单', label: '重试加载' });
       const F = state === 'no-match' ? { filter: 3, kw: '不存在的人' } : CU;
@@ -132,7 +134,7 @@
         <div class="chips" role="tablist" aria-label="筛选客户">${FILTERS.map((f, i) => `<button class="${i === F.filter ? 'sel' : ''}" role="tab" aria-selected="${i === F.filter}"${B.cb('cuFilter', i)} aria-label="按 ${f} 筛选客户">${f}</button>`).join('')}</div>
         <div class="searchf" style="margin:10px 16px 6px">${I('search', 16)}<input id="clubs-b-cu-kw" placeholder="搜索" value="${esc(F.kw)}" aria-label="搜索客户" enterkeyhint="search">${F.kw ? `<button class="link" style="color:var(--ink3)"${B.cb('cuClear')} aria-label="清除">${I('xmark', 14)}</button>` : ''}</div>`;
       let body;
-      if (empty && !F.kw && !F.filter) body = ui.empty({ icon: 'people', title: '还没有客户', detail: '有人在你的俱乐部报名后，会按人汇总在这里' });
+      if (empty && !F.kw && !F.filter) body = ui.empty({ icon: 'people', title: '还没有客户' });
       else if (!list.length) body = ui.empty({ icon: 'search', title: '没有符合条件的客户', action: { label: '查看全部客户', on: {} } }).replace('<button class="btn primary"', `<button class="btn primary"${B.cb('cuClear')}`);
       else body = `<div id="clubs-b-cu-list" style="margin-top:6px">${custRows(list)}</div><div class="clubs-b-hint">没有更多了</div>`;
       return head + top + body + '<div class="spacer"></div>';
@@ -152,17 +154,18 @@
   const cdCustomer = (params) => B.customers.find((c) => String(c.id) === String(params.memberId)) || B.customers[0];
   P.page({
     id: 'club-customer-detail', title: '客户', area: '俱乐部 · 主理人', route: '/pages/club/customer-detail/index',
-    states: ['normal', 'no-amount', 'no-records', 'editing', 'save-failed', 'loading', 'no-permission', 'refused', 'error'],
+    states: ['normal', 'no-amount', 'no-records', 'editing', 'save-failed', 'save-unconfirmed', 'loading', 'no-permission', 'refused', 'error', 'signed-out'],
     nav: { title: '客户' },
     render: ({ state, params }) => {
       if (state === 'loading') return B.loading('正在加载客户详情', 'profile');
-      if (state === 'no-permission') return ui.noPermission({ title: '当前身份不能查看客户', detail: '请联系主理人调整角色权限，或返回客户列表' });
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '请登录后查看俱乐部信息' });
+      if (state === 'no-permission') return ui.empty({ icon: 'lock', title: '当前身份不能查看客户', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'refused') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'error') return ui.error({ title: '客户详情加载失败', detail: '网络异常，稍后再试一次', label: '重试加载' });
       const c = cdCustomer(params);
       if (CD.id !== c.id) { CD.id = c.id; CD.tags = c.tags.slice(); CD.remark = c.remark; CD.editing = false; }
-      if (state === 'editing' || state === 'save-failed') { if (!CD.editing) { CD.editing = true; CD.draftTags = CD.tags.slice(); CD.draftRemark = CD.remark; } }
-      CD.err = state === 'save-failed' ? '标签与备注没保存成功，请重试' : CD.err;
+      if (state === 'editing' || state === 'save-failed' || state === 'save-unconfirmed') { if (!CD.editing) { CD.editing = true; CD.draftTags = CD.tags.slice(); CD.draftRemark = CD.remark; } }
+      CD.err = state === 'save-unconfirmed' ? '网络异常，标签与备注可能没保存成功，请重新打开确认' : state === 'save-failed' ? '标签与备注没保存成功，请重试' : CD.err;
       const amountLocked = state === 'no-amount';
       const records = state === 'no-records' ? [] : [
         { d: '31', m: '8月', t: '外滩夜行 · 霓虹拾光', s: '已核销', tone: 'var(--green)' },
@@ -223,19 +226,21 @@
   const sessionsS = [{ name: '外滩夜行 · 霓虹拾光 · 8月31日场', net: '¥2,816.00', date: '8月31日 14:00', gross: '¥3,072.00', fee: '平台服务费 6%', feeText: '¥184.32', merchant: '¥71.68', payee: '收款人 · 主理人本人' }];
   P.page({
     id: 'club-settlement', title: '俱乐部结算', area: '俱乐部 · 主理人', route: '/pages/club/settlement/index',
-    states: ['normal', 'admin', 'zero-balance', 'empty', 'clubs', 'loading', 'error', 'offline', 'missing-param'],
+    states: ['normal', 'admin', 'zero-balance', 'empty', 'clubs', 'loading', 'error', 'offline', 'missing-param', 'signed-out', 'export-failed'],
     refs: { normal: 'F58-club-settlement-ready' },
     nav: { title: '' },
     sheets: {
       topic: () => `<h4>${esc(topicsS[0].name)} · 主题结算</h4><div class="pad">${[...topicsS[0].lines, topicsS[0].paid, '平台服务费 6%', '入账单号 ST-20260828-0142'].map((l) => `<div class="clubs-b-kv"><span>${esc(l.split(' ')[0])}</span><span>${esc(l.split(' ').slice(1).join(' ') || '—')}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-toast="对账单已复制">复制对账单</button></div>`,
       session: () => `<h4>本场结算明细</h4><div class="pad">${[['日期', sessionsS[0].date], ['销售额', sessionsS[0].gross], [sessionsS[0].fee, sessionsS[0].feeText], ['商家核销费', sessionsS[0].merchant], ['本场净入', sessionsS[0].net], ['收款', '主理人本人 · 微信']].map(([k, v]) => `<div class="clubs-b-kv"><span>${k}</span><span>${v}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-push="club-topic-detail" data-params='{"topicId":"9"}'>查看这场活动</button></div>`,
       ledger: () => `<h4>核销 #20831</h4><div class="pad">${[['记录编号', 'CL-0831-07'], ['凭证', 'CY083101'], ['金额', '¥45.00'], ['状态', '已计酬']].map(([k, v]) => `<div class="clubs-b-kv"><span>${k}</span><span>${v}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn secondary" data-toast="已为你接通客服">有疑问请联系客服</button></div>`,
+      settleRef: () => `<h4>标记已线下结清？</h4><div class="field"><label>转账凭证号（选填）</label><input maxlength="80" placeholder="转账凭证号（选填）" aria-label="转账凭证号（选填）" data-ref-voucher></div><div class="pad"><button class="btn primary"${B.cb('settleRef')}>标记已结清</button></div>`,
       stage: () => `<h4>资金阶段</h4><div class="pad small muted gap8"><span>待结算（活动未结束）：活动结束后进入客诉期。</span><span>客诉处理中：客诉期内的金额暂不可提现。</span><span>可提现：可以联系平台客服发起提现。</span></div><div class="pad" style="margin-top:14px"><button class="btn secondary" data-close>知道了</button></div>`,
     },
     render: ({ state }) => {
       const head = B.pt('俱乐部结算');
       if (state === 'loading') return head + B.loading('正在加载结算数据');
-      if (state === 'missing-param') return head + B.missing('缺少俱乐部信息');
+      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看', detail: '请登录后查看' });
+      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '结算数据暂不可用', detail: '结算数据需要重新加载', label: '重新加载' });
       if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
       if (state === 'clubs') return head + `<div class="group-title" style="margin-top:0">选择要查看结算的俱乐部</div><div class="clubs-b-card">${P.data.clubs.map((c) => B.row({ title: c.name, on: { state: 'normal' } })).join('')}</div>`;
@@ -252,18 +257,28 @@
         <div class="pad" style="margin-top:12px"><button class="btn ${withdraw === 'positive' ? 'primary' : 'secondary'}" style="${withdraw === 'positive' ? '' : 'opacity:.45'}" ${withdraw === 'positive' ? `data-dialog='${esc(JSON.stringify({ title: '联系平台客服提现', msg: '可提现 ¥8,128.00。客服会核对收款信息后为你发起提现。', ok: '联系客服', then: { toast: '已为你接通客服' } }))}'` : `data-toast="${reason}"`} aria-label="联系平台客服提现${withdraw === 'zero' ? '，当前可提现为 0' : withdraw === 'unknown' ? '，可提现余额待确认' : ''}">联系平台客服提现</button></div>${hint}
         ${owner ? `${B.sec('各场次结算')}<div class="clubs-b-card">${sessionsS.map((s) => `<div class="clubs-b-row" data-sheet="session" role="button" tabindex="0" style="align-items:flex-start"><div class="tx"><div class="between"><b style="font:600 15px var(--sysd)">${esc(s.name)}</b><b style="font:700 15px var(--sysd)">${s.net}</b></div><span>${s.date}</span><span>销售额 ${s.gross}</span><span>${s.fee} ${s.feeText}</span><span>商家核销费 ${s.merchant}</span><span>${s.payee}</span></div></div>`).join('')}</div>` : ''}
         ${B.sec('各主题结算')}<div class="gap12">${topicsS.map((t) => `<div class="clubs-b-card" style="padding:16px;cursor:pointer" data-sheet="topic" role="button" aria-label="${esc(t.name)} 主题结算"><div class="between"><b style="font:700 17px var(--sysd)">${esc(t.name)}</b><b style="font:700 15px var(--sysd)">${t.amount}</b></div><div class="between" style="align-items:flex-end;margin-top:8px"><div class="small faint gap8" style="gap:3px">${t.lines.map((l) => `<span>${esc(l)}</span>`).join('')}${t.showPaid ? `<span>${t.paid}</span>` : ''}</div><span class="row small"><span class="clubs-b-badge ${t.ok ? 'ok' : 'warn'}">${t.chip}</span>${I('chev', 13)}</span></div></div>`).join('')}</div>
+        ${owner ? `${B.sec('自由探索结算（参考）')}<div class="clubs-b-card" style="padding:16px"><p class="small muted" style="margin:0">参考金额，平台不代收代付，由主办方与店铺线下结款</p><div class="between" style="margin-top:12px"><b>外滩夜行 · 老码头</b><span class="small">待线下结款</span></div><div class="row" style="gap:8px;margin-top:14px"><button class="btn secondary" data-sheet="settleRef">标记已结清</button><button class="btn secondary" data-dialog='${esc(JSON.stringify({ title: '对账表已生成', ok: '发送到微信', cancel: '取消', then: { toast: '已复制对账表内容' } }))}'>导出</button></div></div>` : ''}
         <div class="clubs-b-hint" style="margin:16px 16px 0">金额以平台入账记录为准，前端不做计算</div><div class="spacer"></div>`;
     },
+    bind: (root, { state }) => {
+      if (state === 'export-failed') setTimeout(() => { if (root.isConnected) P.toast('导出失败，请重试'); }, 280);
+    },
   });
+  B.fn.settleRef = () => {
+    const v = ((document.querySelector('[data-ref-voucher]') || {}).value || '').trim();
+    if (v.length > 64) { P.toast('凭证号最多 64 字'); return; }
+    P.closeOverlays();
+    P.toast('已标记结清');
+  };
 
   /* ======================= club-payout (个人收款) ======================= */
   P.page({
     id: 'club-payout', title: '个人收款', area: '俱乐部 · 主理人', route: '/pages/club/payout-receiver/index',
-    states: ['normal', 'bound', 'paused', 'binding', 'loading', 'error', 'missing-param', 'no-club'],
+    states: ['normal', 'bound', 'paused', 'binding', 'bind-failed', 'unbind-failed', 'loading', 'error', 'missing-param', 'no-club'],
     refs: { 'missing-param': 'F315-club-payout-receiver-missing-param' },
     nav: { title: '' },
     sheets: {
-      unbind: () => B.dangerSheet({ title: '解除个人收款绑定？', rows: [['info', '解除后新的收入不再分账到你本人的微信'], ['ticket', '已经入账的收入不受影响'], ['warn', '需要时可以重新绑定']], confirm: '解除绑定', on: { busy: '', 'busy-then': { state: 'normal', toast: '已解除绑定' } } }),
+      unbind: () => B.dangerSheet({ title: '解除个人收款？', rows: [['warn', '解除后新的俱乐部收入会暂停，重新绑定后继续']], confirm: '解除绑定', on: { busy: '', 'busy-then': { state: 'normal', toast: '已解除绑定' } } }),
     },
     render: ({ state }) => {
       const head = B.pt('个人收款');
@@ -271,19 +286,26 @@
       if (state === 'error') return head + ui.error({ title: '个人收款加载失败', detail: '网络异常，请重试', label: '重新加载' });
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '没有找到这个俱乐部', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'no-club') return head + ui.empty({ icon: 'people', title: '还没有自己的俱乐部', action: { label: '创建俱乐部', on: { push: 'club-create' } } });
-      const s = state === 'bound' ? { t: '已绑定', c: 'ok' } : state === 'paused' ? { t: '已暂停', c: 'warn' } : { t: '未绑定', c: '' };
+      const s = state === 'bound' || state === 'unbind-failed' ? { t: '已绑定', c: 'ok' } : state === 'paused' ? { t: '已暂停', c: 'warn' } : { t: '未绑定', c: '' };
       const rows = [B.row({ title: '状态', value: s.t, tone: s.c })];
       if (state === 'paused') rows.push(B.row({ title: '原因', value: '绑定尚未确认' }));
       rows.push(B.row({ title: '收款', value: '平台开通后开始' }));
       const busy = state === 'binding';
       const bindDlg = { title: '绑定个人收款', msg: '收入将分账到你本人的微信，绑定后可随时解除。', ok: '同意并绑定', then: { state: 'binding' } };
       const act = state === 'bound' ? '' : `<button class="btn primary${busy ? ' busy' : ''}"${busy ? ' disabled' : ` data-dialog='${esc(JSON.stringify(bindDlg))}'`}>${busy ? '' : state === 'paused' ? '重新绑定' : '同意并绑定'}</button>`;
-      const unbind = state === 'bound' || state === 'paused' ? '<button class="btn secondary" data-sheet="unbind">解除绑定</button>' : '';
+      const unbind = state === 'bound' || state === 'paused' || state === 'unbind-failed' ? '<button class="btn secondary" data-sheet="unbind">解除绑定</button>' : '';
       return `${head}<div class="clubs-b-card">${rows.join('')}</div><div class="clubs-b-cta">${act}${unbind}</div>
         <div class="clubs-b-note" style="margin-top:14px">只认服务端给的绑定状态，不在端上推断资金结果。</div>`;
     },
     bind: (root, { state }) => {
       if (state === 'binding') setTimeout(() => { if (root.isConnected) { P.nav.setState('bound'); P.toast('已绑定'); } }, 1100);
+      if (state === 'bind-failed') setTimeout(() => { if (root.isConnected) P.toast('绑定失败，请重试'); }, 300);
+      if (state === 'unbind-failed') setTimeout(() => {
+        if (!root.isConnected) return;
+        P.openDialog({ title: '没能完成', msg: '解除失败，请重试', ok: '重试', cancel: '先不弄了', icon: 'error', then: { close: '' } });
+        const ok = document.querySelector('#dialog .acts .rv-btn.pri');
+        if (ok) ok.addEventListener('click', () => P.toast('网络异常，请重试'), { once: true });
+      }, 300);
     },
   });
 })(window.Proto);

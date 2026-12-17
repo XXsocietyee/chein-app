@@ -155,7 +155,7 @@
           if (!sel.role) { P.toast('先选择角色'); return; }
           A.busy(el, 800, () => { root.querySelector('[data-assigned]').insertAdjacentHTML('beforeend', assignRow(sel.member, sel.role, true)); P.toast('已分配：' + sel.member + ' · ' + sel.role); set('member', ''); set('role', ''); root.querySelector('[data-sel="summary"]').textContent = ''; root.querySelector('[data-phone]').hidden = true; });
         },
-        revoke: (el) => A.confirm({ title: '撤销 ' + el.dataset.n + ' 的 ' + el.dataset.r + '？', msg: '撤销后对方立刻失去这个角色的权限', ok: '撤销', danger: true }, () => { const row = el.closest('.cell'); row.classList.add('clubs-a-leaving'); setTimeout(() => row.remove(), 400); P.toast('已撤销'); }),
+        revoke: (el) => A.confirm({ title: '撤销「' + el.dataset.r + '」？', msg: '撤销后对方立即失去这个范围内的权限。', ok: '撤销角色', danger: true }, () => { const row = el.closest('.cell'); row.classList.add('clubs-a-leaving'); setTimeout(() => row.remove(), 400); P.toast('角色已撤销'); }),
       });
     },
   });
@@ -201,7 +201,7 @@
   const badgeRow = (b, owner, fresh) => `<div class="clubs-a-badge${fresh ? ' clubs-a-insert' : ''}" data-badge="${esc(b.n)}"><span class="md">${I('medal', 22)}</span><div class="mn"><b>${esc(b.n)}</b><span>${esc(b.d || '')}${b.d ? ' · ' : ''}已颁发 <i data-c style="font-style:normal">${b.c}</i> 人</span></div>${owner ? `<button class="clubs-a-mini pri" data-ca="grant" data-n="${esc(b.n)}" aria-label="把 ${esc(b.n)} 颁给成员">颁发</button>` : ''}</div>`;
   P.page({
     id: 'club-badges', title: '俱乐部勋章', area: '俱乐部', route: '/pages/club/badges/index',
-    states: ['normal', 'member', 'empty', 'loading', 'error', 'stale'],
+    states: ['normal', 'member', 'empty', 'loading', 'error', 'stale', 'create-unknown'],
     
     nav: { title: '' },
     render: ({ state, params }) => {
@@ -210,9 +210,11 @@
       const head = A.pageTitle('俱乐部勋章', cl.name);
       if (state === 'loading') return head + ui.skeleton('list');
       if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络开小差了，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button><button class="btn secondary" data-back>返回</button>');
-      const create = owner ? `<div class="pad" style="margin-bottom:14px"><button class="btn secondary" data-ca="create">${I('plus', 18)}创建勋章</button></div>` : '';
+      const unknown = state === 'create-unknown';
+      const create = owner ? `<div class="pad" style="margin-bottom:14px"><button class="btn secondary" data-ca="create"${unknown ? ' aria-disabled="true"' : ''}>${I('plus', 18)}创建勋章</button></div>` : '';
       if (state === 'empty') return head + create + `<div data-blist>${box('medal', '还没有俱乐部勋章', owner ? '创建一枚，颁给为俱乐部出力的成员' : '')}</div>`;
-      return `${head}${state === 'stale' ? `<div data-stale>${A.inlineErr('列表没刷新成功', '显示的是上次读取的勋章', '重试', 'data-ca="stale-retry"')}</div>` : ''}${create}<div class="group-title" data-btitle style="margin-top:0">全部勋章 · ${BADGES.length} 枚</div><div class="group" data-blist>${BADGES.map((b) => badgeRow(b, owner)).join('')}</div>`;
+      const unknownBar = unknown ? `<div data-unknown>${A.inlineErr('创建结果未确认', '网络中断，结果未确认，正在刷新列表，确认前不能再次提交', '我已确认', 'data-ca="ack-unknown"')}</div>` : '';
+      return `${head}${state === 'stale' ? `<div data-stale>${A.inlineErr('列表没刷新成功', '显示的是上次读取的勋章', '重试', 'data-ca="stale-retry"')}</div>` : ''}${unknownBar}${create}<div class="group-title" data-btitle style="margin-top:0">全部勋章 · ${BADGES.length} 枚</div><div class="group" data-blist>${BADGES.map((b) => badgeRow(b, owner)).join('')}</div>`;
     },
     bind: (root, ctx) => {
       let count = ctx.state === 'empty' ? 0 : BADGES.length;
@@ -234,10 +236,17 @@
         },
       });
       A.mount(root, null, {}, () => '', {
-        create: createSheet,
+        create: (el) => { if (el.getAttribute('aria-disabled') === 'true') { P.toast('先核对上次的创建结果'); return; } createSheet(); },
+        'ack-unknown': () => { const u = root.querySelector('[data-unknown]'); if (u) u.remove(); const b = root.querySelector('[data-ca="create"]'); if (b) b.removeAttribute('aria-disabled'); },
         'stale-retry': (el) => A.busy(el, 800, () => { root.querySelector('[data-stale]').remove(); P.toast('已刷新'); }),
         grant: (el) => A.openSheet(`<h4>颁给谁？</h4><div class="small muted" style="margin:-6px 20px 12px;text-align:center">勋章：${esc(el.dataset.n)}</div><div class="group">${A.members.map((m) => `<div class="cell" data-cas="g" data-m="${esc(m.name)}" aria-label="颁给 ${esc(m.name)}"><img class="avatar" src="${m.avatar}" width="32" height="32" alt=""><div class="tx"><b>${esc(m.name)}</b><span>${m.role === 'owner' ? '主理人' : esc(m.join)}</span></div>${chev()}</div>`).join('')}</div><div style="height:12px"></div>`, {
-          g: (b) => A.busy(b, 600, () => { P.closeOverlays(); const c = el.closest('.clubs-a-badge').querySelector('[data-c]'); c.textContent = String(+c.textContent + 1); P.toast('已把「' + el.dataset.n + '」颁给 ' + b.dataset.m); }),
+          g: (b) => {
+            const member = b.dataset.m; const badge = el.dataset.n;
+            P.closeOverlays();
+            setTimeout(() => A.confirm({ title: '把「' + badge + '」颁给 ' + member + '？', msg: '颁发后对方会拿到这枚俱乐部勋章。', ok: '颁发勋章' }, () => {
+              const c = el.closest('.clubs-a-badge').querySelector('[data-c]'); c.textContent = String(+c.textContent + 1); P.toast('勋章已颁发');
+            }), 320);
+          },
         }, true),
       });
     },
@@ -305,6 +314,15 @@
       }, (t) => { const f = t.dataset.f; const c = root.querySelector(`[data-cnt="${f}"]`); if (c) c.textContent = t.value.length + (f === 'title' ? '/80' : '/1000'); root.querySelector(`[data-fbox="${f}"]`).classList.remove('err'); root.querySelector(`[data-ferr="${f}"]`).textContent = ''; invalidate(); });
       if (ctx.state === 'sending' || ctx.state === 'delivered' || ctx.state === 'partial-failed') deliver(ctx.state === 'partial-failed');
       if (!ev) root.querySelectorAll('.clubs-a-aud button[disabled]').forEach((b) => b.addEventListener('click', () => P.toast('仅在场次通知里可选')));
+      const bar = root.querySelector('.nav');
+      if (bar) bar.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-back], [aria-label="返回"]')) return;
+        const title = (root.querySelector('[data-f="title"]') || {}).value || '';
+        const content = (root.querySelector('[data-f="content"]') || {}).value || '';
+        if (!(title.trim() || content.trim()) || ['sending', 'delivered', 'partial-failed'].includes(ctx.state)) return;
+        e.stopPropagation(); e.preventDefault();
+        A.confirm({ title: '放弃未发送的通知？', msg: '已填写的标题和正文不会保留。', ok: '放弃', cancel: '继续编辑', danger: true }, () => P.nav.pop());
+      }, true);
     },
   });
   function previewHtml(n, label) {

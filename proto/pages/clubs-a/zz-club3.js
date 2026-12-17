@@ -13,32 +13,55 @@
     { n: '阿北', a: 'assets/avatar.jpg', note: '', when: '昨天', mutual: '杭州 · 第一次来上海' },
   ];
   P.page({
-    id: 'club-join-requests', title: '入会申请', area: '俱乐部', route: '/pages/club/detail/index (设置 › 入会审核)',
+    id: 'club-join-requests', title: '入会申请', area: '俱乐部', route: '/pages/club/join-requests/index',
     // loading … no-permission were lost when this page replaced the ops.js registration; restored (state gap).
-    states: ['normal', 'empty', 'all-done', 'loading', 'error', 'offline', 'action-failed', 'no-permission'],
+    states: ['normal', 'empty', 'all-done', 'loading', 'error', 'offline', 'action-failed', 'no-permission', 'missing-param'],
     render: ({ state }) => {
       if (state === 'loading') return `<div role="status" aria-label="正在加载入会申请">${ui.skeleton('list')}</div>`;
-      if (state === 'error') return ui.error({ title: '入会申请没能加载', label: '重新加载' });
+      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
+      if (state === 'error') return ui.error({ title: '入会申请加载失败', detail: '入会申请暂时不可用', label: '重新加载' });
+      if (state === 'offline') return ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
       if (state === 'no-permission') return ui.noPermission({ title: '只有主理人和管理员可以审核', detail: '你的管理员身份可能已被调整，回到俱乐部看看', action: { label: '返回俱乐部', on: { back: '' } } });
-      const off = state === 'offline';
-      const top = off ? `<div class="banner err" role="status">${I('wifioff', 16)}网络未连接，联网后才能通过或拒绝</div>`
-        : state === 'action-failed' ? `<div class="banner err" role="alert">${I('warn', 16)}没能通过「小满」的申请，网络不稳定，请再试一次</div>` : '';
-      const dis = off ? ' disabled aria-disabled="true" style="opacity:.4"' : '';
-      const list = ['normal', 'offline', 'action-failed'].includes(state) ? REQS : [];
-      if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '没有待处理的申请', detail: '新的入会申请会出现在这里，也会在频道 #公告 提醒管理员' });
-      return `${top}<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all${dis}>全部通过</button></div>
-        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)}"${dis}>拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)}"${dis}>通过</button></div></div>`).join('')}</div>
-        <div class="group-foot">通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以选择理由。</div>`;
+      const top = state === 'action-failed' ? `<div class="banner err" role="alert">${I('warn', 16)}没能通过「小满」的申请，网络不稳定，请再试一次</div>` : '';
+      const list = ['normal', 'action-failed'].includes(state) ? REQS : [];
+      if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '暂无待审申请', detail: state === 'all-done' ? '新的入会申请会出现在这里，也会在频道 #公告 提醒管理员' : '' });
+      return `${top}<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all>全部通过</button></div>
+        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" data-name="${esc(r.n)}" data-when="${esc(r.when)}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)} 的入会申请">拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)} 的入会申请">通过</button></div></div>`).join('')}</div>
+        <div class="group-foot">通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以填写理由，可不填。</div>`;
     },
     bind: (root) => {
       const left = () => root.querySelectorAll('.jr-row:not(.gone)').length;
       const done = (row, ok) => { row.classList.add('gone', ok ? 'ok' : 'no'); setTimeout(() => { row.remove(); const n = left(); const el = root.querySelector('[data-jr-n]'); if (el) el.textContent = n + ' 条待处理'; if (!n) P.nav.setState('all-done'); }, 360); };
+      const ask = (title, msg, ok, fn) => {
+        P.openDialog({ title, msg, ok, cancel: '取消', then: { close: '' } });
+        const btn = document.querySelector('#dialog .acts .rv-btn.pri');
+        if (btn) btn.addEventListener('click', () => fn(), { once: true });
+      };
       root.addEventListener('click', (e) => {
         if (e.target.closest('[disabled]')) return;
         const row = e.target.closest('.jr-row');
-        if (e.target.closest('[data-jr-ok]')) { done(row, true); P.toast('已通过'); }
-        if (e.target.closest('[data-jr-no]')) P.openActionSheet({ title: '拒绝理由（会告诉对方）', items: ['名额已满', '和俱乐部方向不符', '信息不完整', '不说明理由'].map((t) => ({ t, toast: '已拒绝' })) }), done(row, false);
-        if (e.target.closest('[data-jr-all]')) { root.querySelectorAll('.jr-row').forEach((r) => done(r, true)); P.toast('已全部通过'); }
+        if (e.target.closest('[data-jr-ok]') && row) {
+          const n = row.dataset.name || '城瘾玩家';
+          const when = row.dataset.when || '';
+          const timeLine = (n === '城瘾玩家' || n === '城瘾用户') && when ? '申请于 ' + when + '。' : '';
+          ask('通过「' + n + '」的入会申请', timeLine + '通过后，对方将成为正式成员，可查看成员名单并使用成员功能。', '通过', () => { done(row, true); P.toast('已通过'); });
+        }
+        if (e.target.closest('[data-jr-no]') && row) {
+          const n = row.dataset.name || '城瘾玩家';
+          const when = row.dataset.when || '';
+          const timeLine = (n === '城瘾玩家' || n === '城瘾用户') && when;
+          const label = timeLine ? n + ' · ' + when + ' 申请' : n;
+          P.clubsA.openSheet(`<h4>拒绝「${esc(label)}」的入会申请？</h4><div class="field"><textarea data-casf="rr" maxlength="500" placeholder="会随未通过通知告诉对方，可不填" aria-label="拒绝原因"></textarea></div><div class="pad"><button class="btn danger" data-cas="go">确认拒绝</button></div>`, {
+            go: () => {
+              const v = (document.querySelector('#sheet [data-casf="rr"]') || {}).value || '';
+              if (String(v).trim().length > 500) { P.toast('拒绝原因不能超过500字'); return; }
+              P.closeOverlays(); done(row, false); P.toast('已拒绝');
+            },
+          });
+        }
+        if (e.target.closest('[data-jr-all]')) {
+          ask('通过全部入会申请', '通过后，对方将成为正式成员，可查看成员名单并使用成员功能。', '通过', () => { root.querySelectorAll('.jr-row').forEach((r) => done(r, true)); P.toast('已全部通过'); });
+        }
       });
     },
   });

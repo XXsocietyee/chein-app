@@ -44,19 +44,19 @@
 
   P.page({
     id: 'club-event-ops', title: '活动运营', area: '俱乐部 · 主理人', route: '/pages/club/event-ops/index',
-    states: ['normal', 'hub', 'editing', 'cancelled', 'cancel-failed', 'roster-error', 'series-error', 'topics-error', 'empty', 'loading', 'error', 'offline', 'no-permission', 'missing-param'],
+    states: ['normal', 'hub', 'editing', 'cancelled', 'cancel-failed', 'cancel-readback', 'roster-error', 'series-error', 'topics-error', 'empty', 'loading', 'error', 'offline', 'no-permission', 'missing-param'],
     nav: { title: '', left: `<button class="glass-btn" aria-label="返回" data-dialog='${P.esc(JSON.stringify({ title: '放弃未提交的排期？', msg: '已填写的排期不会保留。', ok: '放弃', cancel: '继续编辑', danger: true, then: { back: '' } }))}'>${P.icon('back', 21)}</button>` },
     sheets: {
       topic: () => B.pickSheet('主题', EO.topics.map((t) => ({ t: `${t.name} · ${t.range} · ${t.src}`, sub: t.facts })), EO.topic, 'eoTopic'),
       lead: () => B.pickSheet('默认负责人', EO.leads.map((t) => ({ t })), EO.lead, 'eoLead'),
       date: () => { const cur = EO.pickIdx < 0 ? EO.startDate : EO.customDates[EO.pickIdx]; return B.wheelSheet('选择日期', [{ items: days, sel: Math.max(0, days.indexOf(cur)) }], 'eoDate'); },
       time: () => { const [h, m] = EO.time.split(':'); return B.wheelSheet('集合时刻', [{ items: hh, sel: hh.indexOf(h) }, { items: mm, sel: Math.max(0, mm.indexOf(m)) }], 'eoTime'); },
-      cancel: () => `<h4>确认取消本场？</h4><p class="pad muted small" style="text-align:center;margin:-6px 0 8px">会下架本场、处理退款并终止候补。已核销的部分不退。</p><textarea class="clubs-b-ta" style="background:rgba(255,255,255,.08);min-height:80px" placeholder="取消原因（2–255 字，会随通知发给已报名的人）" aria-label="取消原因"></textarea><div class="pad row" style="margin-top:14px"><button class="btn secondary" data-close>再想想</button><button class="btn danger"${B.cb('eoCancel')}>取消本场</button></div>`,
+      cancel: () => `<h4>取消本场活动</h4><div class="field"><textarea class="clubs-b-ta" maxlength="255" placeholder="请输入取消原因（至少 2 个字）" aria-label="取消原因"></textarea></div><div class="pad" style="margin-top:14px"><button class="btn primary"${B.cb('eoCancelReason')}>确认取消</button></div>`,
     },
     render: ({ state }) => {
       const head = B.pt('活动运营');
       if (state === 'loading') return head + B.loading('正在加载活动运营');
-      if (state === 'missing-param') return head + B.missing('缺少俱乐部信息');
+      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能运营活动', detail: '当前角色没有活动运营或本场核销权限' });
       if (state === 'error') return head + ui.error({ title: '活动运营暂时不可用', detail: '活动权限暂时不可用，请稍后重试', label: '重新加载' });
       if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
@@ -67,7 +67,8 @@
       if (withActivity) {
         let cancelRow;
         if (state === 'cancelled') cancelRow = `<div class="clubs-b-row static"><div class="tx"><b>本场已取消</b><span>原因：讲解员临时生病</span><span>退款任务已受理；通知已进入队列</span></div><span class="v danger">本场已取消</span></div>`;
-        else if (state === 'cancel-failed') cancelRow = `<div style="padding:4px 0 14px">${B.inlineErr({ title: '本场取消未完成', sub: '退款通道繁忙，请重试' })}<div class="pad" style="margin-top:10px"><button class="btn danger" data-sheet="cancel">重试取消本场</button></div></div>`;
+        else if (state === 'cancel-failed') cancelRow = `<div style="padding:4px 0 14px">${B.inlineErr({ title: '本场取消未完成', sub: '取消失败，请稍后重试' })}<div class="pad" style="margin-top:10px"><button class="btn danger" data-sheet="cancel">重试取消本场</button></div></div>`;
+        else if (state === 'cancel-readback') cancelRow = `<div style="padding:4px 0 14px">${B.inlineErr({ title: '本场取消未完成', sub: '取消状态刷新失败，请重试' })}<div class="pad" style="margin-top:10px"><button class="btn secondary"${B.cb('eoReadback')}>刷新</button></div></div>`;
         else cancelRow = B.row({ title: '取消本场', on: { sheet: 'cancel' }, danger: true });
         html += `${B.sec('本场管理')}<div class="clubs-b-card">${B.row({ title: '主持小费', value: '暂不可开通', on: { toast: '主持小费暂不可开通' } })}${cancelRow}</div>`;
         // roster
@@ -140,12 +141,18 @@
   B.fn.eoRemoveDate = (i) => { if (EO.customDates.length <= 1) return; EO.customDates.splice(i, 1); B.rr(); };
   B.fn.eoCount = (d) => { const n = Math.max(1, Math.min(64, (Number(EO.count) || 0) + d)); EO.count = String(n); B.rr(); };
   B.fn.eoWait = () => { EO.waitlist = !EO.waitlist; B.rr(); };
-  B.fn.eoCancel = () => {
+  B.fn.eoCancelReason = () => {
     const reason = B.sheetText();
-    if (reason.length < 2) { P.toast('取消原因 2–255 字必填'); return; }
-    P.closeOverlays(); P.toast('正在提交取消…');
-    setTimeout(() => B.rr('cancelled'), 700);
+    if (reason.length < 2 || reason.length > 255) { P.toast('取消原因需为 2–255 个字'); return; }
+    EO.cancelReason = reason;
+    P.closeOverlays();
+    setTimeout(() => {
+      P.openDialog({ title: '确认取消本场？', msg: '会下架本场、处理退款并终止候补。已核销的部分不退。', ok: '取消本场', cancel: '再想想', danger: true, then: { close: '' } });
+      const ok = document.querySelector('#dialog .acts .rv-btn.pri');
+      if (ok) ok.addEventListener('click', () => { P.toast('正在提交取消…'); setTimeout(() => B.rr('cancelled'), 700); }, { once: true });
+    }, 320);
   };
+  B.fn.eoReadback = () => B.rr('cancelled');
   B.fn.eoSubmit = (mode, el) => {
     const n = Number(EO.count);
     if (EO.rec === 'WEEKLY' && !(n >= 1 && n <= 64)) { P.toast('每周场次数需为 1–64'); return; }
@@ -188,7 +195,7 @@
       const title = state === 'report' ? '成员举报' : state === 'appeal' || state === 'appeal-none' ? '封禁申诉' : '成员治理';
       const head = B.pt(title);
       if (state === 'loading') return head + B.loading('正在加载治理记录');
-      if (state === 'missing-param') return head + B.missing('缺少俱乐部信息');
+      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能管理成员', detail: '仅主理人与管理员可进行成员治理' });
       if (state === 'error') return head + ui.error({ title: '治理功能暂时不可用', detail: '治理权限暂时不可用', label: '重新加载' });
       if (state === 'offline') return head + ui.offline() + ui.error({ icon: 'wifioff', title: '网络连接失败', detail: '网络没有连上', label: '重新加载' });
