@@ -197,12 +197,10 @@ public struct CheinSnapDrag: ViewModifier {
                 let next: CGFloat = banded(base + component(value.translation))
                 dragPosition = next
                 let hit: Int? = zoneHit(next)
-                if hit != previousZone {
-                    if hit != nil {
-                        ticks += 1
-                    }
-                    zoneIndex = hit
+                if hit != previousZone, hit != nil {
+                    ticks += 1
                 }
+                zoneIndex = hit
             }
             .onEnded { value in
                 let current: CGFloat = dragPosition ?? position(at: Date())
