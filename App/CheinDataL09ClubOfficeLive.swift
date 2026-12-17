@@ -12,7 +12,8 @@ import SwiftUI
 ///   funds stages through `AppSession.clubOwnerFundsContext()`.
 /// Reads only. No write leaves from here; withdrawal stays the platform-support contact.
 @MainActor final class L09ClubOfficeLive: L09ClubOfficeData {
-    private weak var session: AppSession?
+    /// Internal so the wave-2 page extensions (`CheinDataL09ClubOffice*Live.swift`) read through the same session.
+    weak var session: AppSession?
 
     init(session: AppSession) {
         self.session = session
@@ -167,8 +168,40 @@ import SwiftUI
     }
 }
 
+// MARK: - Shared governance read (wave 2 office pages)
+
+extension L09ClubOfficeLive {
+    /// One read through the same `ClubGovernanceAccess` the old 管理 screens (`ClubGovernanceReadView`) used.
+    func l09GovernanceRead(_ operation: ClubGovernanceRead, scope: ClubGovernanceScope,
+                           options: [String: ClubGovernanceValue] = [:]) async throws -> ClubGovernanceSnapshot {
+        guard let session else { throw ClubGovernanceFailure.signedOut }
+        return try await session.clubGovernanceAccess.read(operation, scope: scope, options: options)
+    }
+
+    /// A governance failure as the page's `CheinLoad` message: offline, no-permission, missing-param, or the
+    /// server's own sentence (empty for a generic error).
+    static func l09GovernanceFailure<Value: Sendable>(_ error: Error) -> CheinLoad<Value> {
+        if error is URLError { return .failed(message: L09LoadMessage.offline) }
+        guard let failure = error as? ClubGovernanceFailure else { return .failed(message: "") }
+        switch failure {
+        case .forbidden, .signedOut:
+            return .failed(message: L09LoadMessage.noPermission)
+        case .invalidRequest:
+            return .failed(message: L09LoadMessage.missingParam)
+        default:
+            return .failed(message: failure.message ?? "")
+        }
+    }
+}
+
 @MainActor enum L09ClubOfficeLiveRegistration {
     static func register(_ session: AppSession) {
-        CheinData.register(L09ClubOfficeData.self, L09ClubOfficeLive(session: session))
+        let live: L09ClubOfficeLive = L09ClubOfficeLive(session: session)
+        CheinData.register(L09ClubOfficeData.self, live)
+        CheinData.register(L09CustomersData.self, live)
+        CheinData.register(L09CheckinData.self, live)
+        CheinData.register(L09GovernanceData.self, live)
+        CheinData.register(L09EventOpsData.self, live)
+        CheinData.register(L09PayoutData.self, live)
     }
 }
