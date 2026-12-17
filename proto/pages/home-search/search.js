@@ -178,7 +178,7 @@
   const cityList = (q) => {
     const gs = groups(q);
     if (!gs.length) return P.ui.empty({ icon: 'search', title: '没有找到这个城市', detail: '目前开通了 20 座城市，更多城市即将上线' });
-    return gs.map(([k, cs]) => `<div class="group-title" id="hs-city-${k}">${k}</div><div class="group">${cs.map((c) => `<div class="cell" data-hscity="${c}"><div class="tx"><b>${c}</b></div>${c === hs.city ? `<span style="color:var(--link)">${I('check', 18)}</span>` : ''}</div>`).join('')}</div>`).join('');
+    return gs.map(([k, cs]) => `<div class="group-title" id="hs-city-${k}">${k}</div><div class="group">${cs.map((c) => `<div class="cell" data-hscity="${c}"><div class="tx"><b>${c}</b></div><span class="val">${INITIAL[c] || ''}</span>${c === hs.city ? `<span style="color:var(--ink)">${I('check', 18)}</span>` : ''}</div>`).join('')}</div>`).join('');
   };
   P.page({
     id: 'city-picker', title: '选择城市', area: '首页', route: null,
@@ -189,7 +189,7 @@
         : state === 'no-permission' ? `${I('lock', 18)}<b style="color:var(--ink2)">定位权限未开启</b><button class="btn small secondary" data-dialog='{"title":"需要定位权限","msg":"无法获取位置。请确认已开启手机定位，并在设置中允许城瘾使用位置信息。","ok":"去设置","cancel":"暂不","then":{"state":"normal"}}'>去设置</button>`
           : state === 'error' ? `${I('warn', 18)}<b style="color:#FF6961">暂时无法获取当前位置</b><button class="btn small secondary" data-busy data-busy-then='{"state":"normal"}'>重试定位</button>`
             : `${I('gps', 18)}<b>上海市</b><button class="btn small secondary" data-hscity="上海市">使用</button><button class="btn small secondary" data-state="locating" aria-label="重新定位">重新定位</button>`;
-      return `<div class="searchf" style="margin:4px 16px 16px">${I('search', 16)}<input data-hsc="q" placeholder="搜索城市" aria-label="搜索城市"></div>
+      return `<div class="pick-bar"><div class="searchf">${I('search', 16)}<input data-hsc="q" placeholder="搜索城市" aria-label="搜索城市"></div><button class="sh-x" data-back aria-label="关闭">${I('xmark', 16)}</button></div>
         <div class="group-title">当前定位</div><div class="${K}ccur">${cur}</div>
         ${(hs.recent || ['杭州市', '苏州市']).filter((c) => !hs.hotCities.includes(c)).length ? `<div class="group-title" style="margin-top:18px">最近访问</div><div class="${K}hot">${(hs.recent || ['杭州市', '苏州市']).filter((c) => !hs.hotCities.includes(c)).map((c) => `<button data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>` : ''}<div class="group-title" style="margin-top:18px">热门城市</div><div class="${K}hot">${hs.hotCities.map((c) => `<button class="${c === hs.city ? 'sel' : ''}" data-hscity="${c}">${c.replace(/市$/, '')}</button>`).join('')}</div>
         <div data-hsc="list" style="margin-top:8px;padding-bottom:40px">${cityList('')}</div>

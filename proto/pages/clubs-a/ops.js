@@ -344,7 +344,7 @@
       if (state === 'error') return ui.error({ title: '俱乐部列表加载失败', label: '重新加载' });
       const mine = [Object.assign({ mine: true, owner: true }, A.clubs.c1), Object.assign({ mine: true }, A.clubs.c2)];
       const near = [A.clubs.c3, A.clubs.c4];
-      return `<div class="row" style="margin:0 16px 14px;gap:10px"><button class="btn secondary small" data-push="club-create">创建俱乐部</button><button class="btn secondary small" data-push="club-apply">成为主理人</button><button class="btn secondary small" ${at({ push: 'market' })}>获取通票</button></div>
+      return `<div class="row" style="margin:0 16px 14px;gap:10px"><button class="btn secondary small" data-push="club-create">创建俱乐部</button><button class="btn secondary small" data-push="club-apply">成为主理人</button></div>
         <div class="sec" style="margin-top:6px"><h3>我的</h3></div>${state === 'mine-empty' ? ui.empty({ icon: 'people', title: '还没有俱乐部', detail: '加入一个附近的俱乐部，或者自己建一个', action: { label: '创建俱乐部', on: { push: 'club-create' } } }) : `<div class="group">${mine.map(clubRow).join('')}</div>`}
         <div class="sec"><h3>附近<span>上海</span></h3><button class="link" data-push="city-picker">${I('pin', 14)}切换城市</button></div>${state === 'nearby-empty' ? ui.empty({ icon: 'pin', title: '本城还没有俱乐部', detail: '换个城市看看，或者成为本城第一个主理人', action: { label: '成为主理人', on: { push: 'club-apply' } } }) : `<div class="group">${near.map(clubRow).join('')}</div>`}<div style="height:24px"></div>`;
     },

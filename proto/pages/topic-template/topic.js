@@ -37,7 +37,7 @@
     ],
     merchants: [
       { id: 'm1', name: '思南书局', perk: '到店送一张年份书签', desc: '老洋房里的书店，第一章的线索藏在二楼', place: '思南公馆', gift: '书签', img: C('topic-fe-craft') },
-      { id: 'm2', name: '老码头咖啡', perk: '出示通行证拿铁减 8 元', desc: '外滩边上的烘焙工坊', place: '外滩信号塔', gift: '咖啡券', img: C('topic-fe-coffee') },
+      { id: 'm2', name: '老码头咖啡', perk: '到店出示订单，拿铁减 8 元', desc: '外滩边上的烘焙工坊', place: '外滩信号塔', gift: '咖啡券', img: C('topic-fe-coffee') },
       { id: 'm3', name: '大世界茶室', perk: '免费续一壶茶', desc: '钟声曾经传到的地方', place: '大世界', gift: '', img: C('topic-fe-tea') },
     ],
     chapterImgs: [C('topic-old-movie'), C('topic-time-pollution'), C('topic-life-backup')],
@@ -640,7 +640,7 @@
       const banner = state === 'signed-out' ? `<div class="banner info topic-template-tpd-banner">${I('person', 16)}登录后可购买、收藏和评价 <button class="link" data-push="login" style="margin-left:auto">登录</button></div>`
         : state === 'sold-out' ? `<div class="banner topic-template-tpd-banner">${I('ticket', 16)}本期票已售罄，收藏后加场会第一时间通知你</div>`
           : state === 'ended' ? `<div class="banner err topic-template-tpd-banner">${I('clock', 16)}主题已截止，不再开放购买</div>`
-            : state === 'applied' ? `<div class="banner info topic-template-tpd-banner">${I('ticket', 16)}你已购买此主题，通行证在票夹里 <button class="link" data-push="ticket-wallet" style="margin-left:auto">去票夹</button></div>` : '';
+            : state === 'applied' ? `<div class="banner info topic-template-tpd-banner">${I('ticket', 16)}你已购买此主题，门票在票夹里 <button class="link" data-push="ticket-wallet" style="margin-left:auto">去票夹</button></div>` : '';
       const gallery = [T.cover].concat(TD.gallery.filter((g) => g !== T.cover)).slice(0, 3);
       return `<section class="topic-template-tpd-cover tt-wel" id="tp-s1"><div class="kb" style="background-image:url(${T.cover})"></div>${tt.welcome(T, D.chapters, TD.chapterImgs)}${state === 'offline' ? `<div class="off">${ui.offline()}</div>` : ''}
         <div class="txt tt-wel-txt"><span class="ty">${esc(T.type)}</span><h1>${esc(T.title)}</h1><p>${esc(T.sub)}</p><button class="tt-wel-cta" data-ttact="tp-go-detail" aria-label="查看详情与报名">查看详情与报名${I('chev', 14)}</button></div></section>
@@ -749,14 +749,14 @@
         <div class="tot" data-tp="offrow"${t.off ? '' : ' hidden'}><span class="muted">优惠码</span><span class="minus" data-tp="off">-${yuan(t.off)}</span></div>
         <div class="tot"><span class="muted">截止日期</span><span>购买后 90 天</span></div>
         <div class="tot"><span>总计</span><b data-tp="ctotal">${yuan(t.total)}</b></div></div>
-      <h5>购买须知</h5><div class="grp"><div class="fld" role="button"${at({ dialog: { title: '购买须知与退款规则', msg: '未开始游玩可随时全额退款；已开始游玩不支持退款。通行证有效期 90 天，过期未玩自动退款。', cancel: false, ok: '知道了', then: { toast: '已阅读' } } })}><span style="width:auto;flex:1">购买须知与退款规则</span>${I('chev', 14)}</div></div>
+      <h5>购买须知</h5><div class="grp"><div class="fld" role="button"${at({ dialog: { title: '购买须知与退款规则', msg: '未开始游玩可随时全额退款；已开始游玩不支持退款。门票有效期 90 天，过期未玩自动退款。', cancel: false, ok: '知道了', then: { toast: '已阅读' } } })}><span style="width:auto;flex:1">购买须知与退款规则</span>${I('chev', 14)}</div></div>
       <div class="trust"><div>${I('check', 18)}未玩随时退</div><div>${I('lock', 18)}支付安全</div><div>${I('ticket', 18)}即买即玩</div></div>
       <h5>优惠码</h5><div class="grp"><div class="fld"><span>优惠码</span><input data-ttin="ck-promo" value="${esc(ck.promo)}" placeholder="输入优惠码" maxlength="32" aria-label="优惠码"><button class="pbtn" data-ttact="ck-promo">${ck.promoOk ? '清除' : '使用'}</button></div></div>
       <div class="err" data-tp="promoerr" hidden></div>
-      <div class="topic-template-tpd-consent${ck.consent ? ' on' : ''}" role="checkbox" aria-checked="${ck.consent}" data-ttact="ck-consent"><i>${I('check', 12)}</i><span>同意将姓名、手机号提供给主办方，用于报名核验</span></div>
+      </div><div class="dock-legal"><div class="topic-template-tpd-consent legal-pin${ck.consent ? ' on' : ''}" role="checkbox" aria-checked="${ck.consent}" data-ttact="ck-consent"><i>${I('check', 12)}</i><span>同意将姓名、手机号提供给主办方，用于报名核验</span></div>
       <div class="err" data-tp="consenterr" hidden>请先勾选同意</div>
       <div class="topic-template-tpd-payrow"><div class="sum"><b data-tp="ptotal">${yuan(t.total)}</b><span>${o.people * S.buy.qty} 人</span></div><button class="btn primary" data-ttact="ck-pay">去支付</button></div>
-      <button class="btn secondary small" style="width:100%;margin-top:10px"${at({ push: 'checkout', params: { topic: T.id, sku: o.name, qty: S.buy.qty } })}>在完整结算页打开</button></div>`;
+      <button class="btn line" style="width:100%"${at({ push: 'checkout', params: { topic: T.id, sku: o.name, qty: S.buy.qty } })}>在完整结算页打开</button></div>`;
   }
   function refreshCk() {
     const sh = document.querySelector('#sheet .topic-template-tpd-ck'); if (!sh) return;
@@ -764,7 +764,7 @@
     sh.querySelector('[data-tp="offrow"]').hidden = !t.off;
     sh.querySelector('[data-tp="off"]').textContent = '-' + yuan(t.off);
     sh.querySelector('[data-tp="ctotal"]').textContent = yuan(t.total);
-    sh.querySelector('[data-tp="ptotal"]').textContent = yuan(t.total);
+    const pay = document.querySelector('#sheet [data-tp="ptotal"]'); if (pay) pay.textContent = yuan(t.total);
     sh.querySelector('[data-ttact="ck-promo"]').textContent = S.ck.promoOk ? '清除' : '使用';
   }
 
@@ -955,7 +955,7 @@
       : { title: '' }),
     sheets: {
       pick: () => miSheetChapters(),
-      rules: () => `<h4>玩法规则</h4><div class="topic-template-tpd-sh"><p class="topic-template-tpd-p" style="font-size:13px">玩家到店出示通行证，你在「扫码核销」里扫一下即可完成核销。每核销 1 人次，按合作条款结算。</p><div class="topic-template-tpd-inc"><b>退出与暂停规则</b><div>场次开始前 3 天可申请退出</div><div>开始后不能退出或暂停</div><div>紧急情况请联系客服</div></div><div style="height:14px"></div><button class="btn secondary" data-close>知道了</button></div>`,
+      rules: () => `<h4>玩法规则</h4><div class="topic-template-tpd-sh"><p class="topic-template-tpd-p" style="font-size:13px">玩家到店出示门票，你在「扫码核销」里扫一下即可完成核销。每核销 1 人次，按合作条款结算。</p><div class="topic-template-tpd-inc"><b>退出与暂停规则</b><div>场次开始前 3 天可申请退出</div><div>开始后不能退出或暂停</div><div>紧急情况请联系客服</div></div><div style="height:14px"></div><button class="btn secondary" data-close>知道了</button></div>`,
       qr: () => `<h4>本站打卡码</h4><div class="topic-template-tpd-sh" style="text-align:center"><div class="topic-template-mi-qr">${I('qr', 150)}</div><p class="topic-template-tpd-snote" style="margin:0 0 14px">长期有效，可保存后张贴</p><button class="btn primary" data-toast="已保存到相册">保存到相册</button></div>`,
       progress: ({ state }) => { const rows = state === 'done' ? [['报名已提交', 'done', '12月1日'], ['审核通过', 'done', '12月3日'], ['开始接待', 'now', '12月13日'], ['结束', '', '12月31日']] : state === 'rejected' ? [['报名已提交', 'done', '12月1日'], ['审核未通过', 'bad', '12月2日'], ['开始接待', '', '—']] : [['主办方发出邀请', 'done', '12月9日'], ['等你接受', 'now', '进行中'], ['开始接待', '', '待定'], ['结束', '', '待定']]; return `<h4>承接进度</h4><div class="topic-template-tpd-sh"><div class="topic-template-mi-steps">${rows.map((r) => `<div class="${r[1]}"><i></i><b>${r[0]}</b><span>${r[2]}</span></div>`).join('')}</div><button class="btn secondary" data-close>关闭</button></div>`; },
       chapter: () => { const c = D.chapters[1]; return `<h4>${esc(c.title)}</h4><div class="topic-template-tpd-sh"><div class="topic-template-tpd-sph" style="margin-top:0">本章剧情</div><p class="topic-template-tpd-p" style="font-size:13px">${esc(c.story)}</p><div class="topic-template-tpd-sph">这一站玩什么</div><div class="topic-template-tpd-inc" style="margin-top:0"><b>${esc(c.nodes[0].game)}</b><div>玩家在上海音乐厅门口听一段旋律，说出曲名换线索卡</div><div>玩家可获得：探索值 +20</div></div><div style="height:14px"></div><button class="btn primary"${at({ push: 'template-detail', params: { id: 'g1' } })}>打开剧情与玩法</button></div>`; },

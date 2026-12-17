@@ -232,7 +232,21 @@
     stagger(el); progressive(el); requestAnimationFrame(() => floorText(el));
     initControls(el);
     if (def.bind) { try { def.bind(el, ctx); } catch (e) { console.error(e); } }
+    reserveDock(el);
     return el;
+  }
+  /* Agreement text is position:fixed against #stack (see proto.css), so it stays put while the page scrolls.
+     Leave room under the last field so the dock never covers it. */
+  function reserveDock(el) {
+    const dock = el.querySelector('.dock-legal');
+    if (!dock) { el.style.removeProperty('padding-bottom'); return; }
+    const apply = () => {
+      const h = dock.offsetHeight || 120;
+      const base = el.classList.contains('with-tab') ? 170 : 20;
+      el.style.paddingBottom = (base + h) + 'px';
+    };
+    apply();
+    requestAnimationFrame(apply);
   }
   /* motion: list items rise in with a short stagger (Threads/Discord feel); reduced-motion skips via CSS */
   function floorText(root) {
@@ -515,7 +529,7 @@
   const sheetStack = []; // ghost layers holding the moved DOM of covered sheets
   function closeOverlays() {
     sheetStack.splice(0).forEach((g) => g.remove());
-    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large', 'pop'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
+    scrim.classList.remove('on'); sheetEl.classList.remove('on', 'full', 'cover', 'large', 'pop', 'pick', 'verify', 'has-dock'); sheetEl.style.removeProperty('--ct'); asheetEl.classList.remove('on'); dialogEl.classList.remove('on'); statusPop.classList.remove('on');
   }
   function closeTop() {
     if (dialogEl.classList.contains('on') || asheetEl.classList.contains('on')) { dialogEl.classList.remove('on'); asheetEl.classList.remove('on'); if (!sheetEl.classList.contains('on')) scrim.classList.remove('on'); return; }
@@ -545,10 +559,34 @@
     sheetEl.innerHTML = isCover ? `<button class="glass-btn cover-x" data-close aria-label="关闭">${P.icon('xmark', 18)}</button>${html}` : `<div class="grab" role="button" aria-label="调整高度"></div>${ownClose ? '' : `<button class="sh-x" data-close aria-label="关闭">${P.icon('xmark', 16)}</button>`}${html}`;
     // owner 12-12: a form (or anything taller than the medium detent) is never shown cut off at half height — it opens full screen
     const isPop = !!(pop || (res && res.pop));
-    const formy = !isPop && /<(input|textarea|select)\b/i.test(html);
+    // A search field plus a list (cells / groups) is a picker. Composer rows that only reuse .searchf are not.
+    const isPick = !isCover && !isPop && /class="[^"]*\bsearchf\b/.test(html) && /class="[^"]*\b(?:cell|group|lrow)\b/.test(html);
+    const formy = !isPop && !isPick && /<(input|textarea|select)\b/i.test(html);
+    const isVerify = isCover && !/data-ct\b/.test(html) && !/<(input|textarea|select)\b/i.test(html) && !/pst-wrap/.test(html);
     sheetEl.classList.toggle('full', !!(full || (res && res.full) || formy));
     sheetEl.classList.toggle('cover', isCover);
-    sheetEl.classList.toggle('pop', !!(pop || (res && res.pop)));
+    sheetEl.classList.toggle('pop', isPop);
+    sheetEl.classList.toggle('pick', isPick);
+    sheetEl.classList.toggle('verify', isVerify);
+    if (isPick) {
+      const sf = sheetEl.querySelector('.searchf');
+      if (sf && !sf.closest('.pick-bar')) {
+        const bar = document.createElement('div');
+        bar.className = 'pick-bar';
+        sf.parentNode.insertBefore(bar, sf);
+        bar.appendChild(sf);
+        let x = sheetEl.querySelector(':scope > .sh-x');
+        if (!x) {
+          x = document.createElement('button');
+          x.className = 'sh-x';
+          x.setAttribute('data-close', '');
+          x.setAttribute('aria-label', '关闭');
+          x.innerHTML = P.icon('xmark', 16);
+        }
+        bar.appendChild(x);
+      }
+    }
+    pinSheetDock(sheetEl);
     sheetEl.scrollTop = 0;
     initControls(sheetEl); progressive(sheetEl); bindCreateTheme(sheetEl);
     sheetEl.classList.toggle('fit', !!(res && res.fit));
@@ -583,17 +621,36 @@
   // Revolut-style pop-ups: no blue text buttons — a dark rounded card, bold title, grey explanation, full-width pills (white primary, grey secondary)
   const RV_IC = { ok: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke="#5E9BFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>', error: '<path d="M6 6l12 12M18 6L6 18" stroke="#FF6B6B" stroke-width="2.6" stroke-linecap="round" fill="none"/>', warn: '<path d="M12 4l9 16H3z" stroke="#FFB340" stroke-width="2.2" stroke-linejoin="round" fill="none"/><path d="M12 10v4.5M12 17.2v.3" stroke="#FFB340" stroke-width="2.2" stroke-linecap="round"/>' };
   const rvIcon = (k) => (k && RV_IC[k] ? `<svg class="rv-ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">${RV_IC[k]}</svg>` : '');
+  /* A search+list sheet pins its agreement (if any) and keeps the close control beside the field.
+     A full-height sheet with a .dock-legal keeps that dock at the bottom while the rest scrolls. */
+  function pinSheetDock(sheet) {
+    const dock = sheet.querySelector('.dock-legal');
+    const bar = sheet.querySelector(':scope > .pick-bar');
+    if (!dock && !bar) { sheet.classList.remove('has-dock'); return; }
+    if (dock && dock.parentElement !== sheet) sheet.appendChild(dock);
+    const stay = (ch) => ch.nodeType === 1 && (ch.classList.contains('sh-x') || ch.classList.contains('cover-x') || ch.classList.contains('grab') || ch.classList.contains('pick-bar') || ch.classList.contains('ios-sh') || ch.classList.contains('dock-legal') || ch.tagName === 'H4');
+    const scroll = document.createElement('div');
+    scroll.className = 'dock-scroll';
+    [...sheet.childNodes].forEach((ch) => { if (!stay(ch)) scroll.appendChild(ch); });
+    if (dock) sheet.insertBefore(scroll, dock);
+    else sheet.appendChild(scroll);
+    sheet.classList.add('has-dock');
+  }
   function openActionSheet(cfg) {
-    const items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
-    const solo = items.length === 1;
-    asheetEl.innerHTML = `<div class="rv-card"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${items.map((it) => `<button class="rv-btn ${solo && !it.destructive ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('')}<button class="rv-btn ghost" data-close>${solo && !items.some((x) => x.destructive) && cfg.icon ? '完成' : '取消'}</button></div></div>`;
+    let items = (cfg.items || []).map((it) => typeof it === 'string' ? Object.assign({ t: it }, P.outcomeFor(it)) : it);
+    const info = !!(cfg.icon || cfg.msg) && items.length <= 1 && !items.some((x) => x.destructive);
+    if (info && !items.length) items = [{ t: '知道了' }];
+    const one = info && items.length === 1;
+    const btns = items.map((it) => `<button class="rv-btn ${one || (items.length === 1 && !it.destructive) ? 'pri' : ''} ${it.destructive ? 'danger' : ''}"${attrs(Object.fromEntries(Object.entries(it).filter(([k]) => !['t', 'destructive'].includes(k))))}>${esc(it.t)}</button>`).join('');
+    const cancel = one ? '' : `<button class="rv-btn sec" data-close>取消</button>`;
+    asheetEl.innerHTML = `<div class="rv-card${one ? ' info' : ''}"><span class="rv-grab"></span>${rvIcon(cfg.icon)}${cfg.title ? `<b class="rv-t">${esc(cfg.title)}</b>` : ''}${cfg.msg ? `<p class="rv-p">${esc(cfg.msg)}</p>` : ''}<div class="rv-acts">${btns}${cancel}</div></div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => asheetEl.classList.add('on'));
   }
   function openDialog(cfg) {
     const ok = cfg.ok || '确定';
     const okOn = Object.assign({}, cfg.then || { toast: ok });
     const icon = cfg.icon || (cfg.danger ? 'warn' : '');
-    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
+    dialogEl.innerHTML = `${rvIcon(icon)}<b>${esc(cfg.title || '')}</b>${cfg.msg ? `<p>${esc(cfg.msg)}</p>` : ''}<div class="acts"><button class="rv-btn pri ${cfg.danger ? 'danger' : ''}"${attrs(okOn)}>${esc(ok)}</button>${cfg.cancel === false ? '' : `<button class="rv-btn sec" data-close>${esc(cfg.cancel || '取消')}</button>`}</div>`;
     scrim.classList.add('on'); requestAnimationFrame(() => dialogEl.classList.add('on'));
   }
   let tt;
@@ -876,7 +933,13 @@
     if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
     // QA: ?pop=asheet | dialog | done — show the Revolut-style pop-ups
     const pq = location.search.match(/[?&]pop=(\w+)/);
-    if (pq) setTimeout(() => { if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] }); else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true }); else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。', items: ['查看票夹'] }); }, 1500);
+    if (pq) setTimeout(() => {
+      if (pq[1] === 'asheet') openActionSheet({ title: '这条帖文', items: ['分享到…', '复制链接', '不感兴趣', { t: '举报', destructive: true }] });
+      else if (pq[1] === 'dialog') openDialog({ title: '退出外滩夜行俱乐部？', msg: '退出后你将看不到俱乐部频道，已报名的活动会保留。', ok: '退出俱乐部', cancel: '再想想', danger: true });
+      else if (pq[1] === 'verify') openSheet('__glassVerify', false, true);
+      else openActionSheet({ icon: 'ok', title: '报名成功', msg: '活动开始前 2 小时会提醒你，票已放进票夹。' });
+    }, 1500);
+    P.sheets.__glassVerify = () => ({ cover: true, html: `<div class="verify-body"><span class="verify-ic">${P.icon('check', 36)}</span><b>验证完成</b><p>手机号已验证，可以继续。</p></div><div class="dock-legal"><button class="btn primary" data-close>继续</button><button class="btn line" data-close>返回</button></div>` });
     if (/[?&]offline\b/.test(location.search)) setTimeout(() => P.setOnline(false), 300);
     if (/[?&]expand\b/.test(location.search)) setTimeout(() => setExpanded(true), 300);
     const sh = location.search.match(/[?&]sheet=([\w-]+)/); if (sh) setTimeout(() => openSheet(sh[1], false, /[?&]cover\b/.test(location.search)), 700);

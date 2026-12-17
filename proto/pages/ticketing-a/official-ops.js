@@ -164,7 +164,7 @@
     id: 'official-organizer', title: '主办控制台', area: '票务 · 活动', route: '/pages/activity/official-organizer/index',
     states: ['ready', 'loading', 'missing', 'denied', 'error', 'account', 'blocked', 'unknown', 'paused', 'form-error', 'submitting', 'success', 'recovery'],
     sheets: {
-      privacy: () => `<h4>隐私保护</h4><div class="pad" style="padding-bottom:24px"><div class="small">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:8px">可随时在「设置 · 隐私与定位」中撤回授权</div><div class="tiny muted" style="margin:14px 0">继续即表示同意《用户服务协议》《隐私保护指引》</div><button class="btn primary" data-toast="已同意并继续" data-close>同意并继续</button><button class="btn secondary" style="margin-top:8px" data-close>暂不同意</button></div>`,
+      privacy: () => `<h4>隐私保护</h4><div class="pad"><div class="small">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:8px">可随时在「设置 · 隐私与定位」中撤回授权</div></div><div class="dock-legal"><p class="legal-pin">继续即表示同意 <button class="link" data-push="legal">《用户服务协议》</button> <button class="link" data-push="legal">《隐私保护指引》</button></p><button class="btn primary" data-toast="已同意并继续" data-close>同意并继续</button><button class="btn secondary" data-close>暂不同意</button></div>`,
     },
     render: ({ state }) => {
       if (state === 'loading') return ui.empty({ icon: 'clock', title: '正在确认主办身份' });

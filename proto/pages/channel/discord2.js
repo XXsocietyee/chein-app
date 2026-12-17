@@ -555,9 +555,7 @@
       if (state === 'step2' || state === 'saving') return `<div class="subtitle" style="text-align:center;margin:0 16px 10px">你的服务器是你和朋友们一起玩的地方。创建一个，开始聊天吧。</div>
         <div class="dcx-up" data-toast="打开相册" role="button" aria-label="上传图标">${I('camera', 28)}<span class="pl">${I('plus', 16)}</span></div>
         <div class="field"><label>服务器名称</label><input data-dc-req value="${esc(P.data.me.name)}的${esc(t === '从零开始创建' ? '服务器' : t)}" maxlength="30"></div>
-        <div class="group-foot" style="margin-top:-4px">创建即表示你同意城瘾的 <button class="link tiny" data-push="legal">社区准则</button>。</div>
-        <div style="height:120px"></div>
-        <div class="cta"><button class="btn primary${state === 'saving' ? ' busy' : ''}" ${CH.act('dcxServerSave', '')}>${state === 'saving' ? '' : '创建服务器'}</button></div>`;
+        <div class="dock-legal"><p class="legal-pin">创建即表示你同意城瘾的 <button class="link" data-push="legal">社区准则</button>。</p><button class="btn primary${state === 'saving' ? ' busy' : ''}" ${CH.act('dcxServerSave', '')}>${state === 'saving' ? '' : '创建服务器'}</button></div>`;
       if (state === 'step3') { setTimeout(() => P.openSheet('dc-setup'), 350); return `<div class="state-box"><span class="ico" style="background:var(--green);color:#000">${I('check', 26)}</span><b>服务器已创建</b><p>完成几个小步骤，让朋友们更快加入。</p><button class="btn primary" data-sheet="dc-setup">继续设置</button></div>`; }
       return `<div class="subtitle">每个俱乐部都是一个服务器。选一个模板开始，之后都能改。</div>
         ${TPL.map(([e, col, name], i) => `<div class="dcx-tpl${i === 0 ? '' : ''}" data-push="dc-server-create" data-pstate="step2" data-params='${J({ tpl: name })}' role="button"><span class="ic" style="background:${col}">${e}</span><b>${name}</b>${I('chev', 14)}</div>`).join('')}

@@ -1291,8 +1291,7 @@
       <div style="display:flex;justify-content:center;margin:0 16px 18px"><button class="btn secondary small"${act('actkadd')}>${I('plus', 14)} 添加票单</button></div>
       <div class="${C}sec" style="margin-top:6px"><b>发布者实名</b></div>
       ${AC.registered ? `<p class="small muted" style="margin:0 20px 14px">已登记。如需变更实名信息，请联系平台客服。</p>` : paF('realName', '真实姓名', `<div class="topic-template-pa-c"><input data-ptf="ac.realName" data-errk="realName" maxlength="20" value="${esc(AC.realName)}" placeholder="与身份证一致" aria-label="真实姓名，必填"></div>`, e.realName)
-        + paF('idCard', '身份证号', `<div class="topic-template-pa-c"><input data-ptf="ac.idCard" data-errk="idCard" maxlength="18" value="${esc(AC.idCard)}" placeholder="18 位" aria-label="身份证号，必填"></div>`, e.idCard)
-        + `<button class="topic-template-pa-consent${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${e.consent ? `<div style="margin:-8px 16px 14px">${errMsg(e.consent)}</div>` : ''}`}
+        + paF('idCard', '身份证号', `<div class="topic-template-pa-c"><input data-ptf="ac.idCard" data-errk="idCard" maxlength="18" value="${esc(AC.idCard)}" placeholder="18 位" aria-label="身份证号，必填"></div>`, e.idCard)}
       ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>活动尚未发布</b>发布失败，请重试<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}
       ${state === 'net-fail' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>保存失败，请重试</b>还没确认是否保存成功，再提交一次即可，不会重复保存<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
   }
@@ -1312,12 +1311,14 @@
     }
     const step = state === 'step2' ? 1 : state === 'step3' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
     const busy = state === 'submitting';
-    const canGo = !Object.keys(stepErrors(step)).length;
+    const stepErr = stepErrors(step);
+    const canGo = !Object.keys(stepErr).length;
+    const legal = step === 2 && !AC.registered ? `<button class="topic-template-pa-consent legal-pin${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${stepErr.consent ? errMsg(stepErr.consent) : ''}` : '';
     return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">发布活动</div>
       <div class="topic-template-pa-dots" role="tablist">${STEPS.map((s, i) => `<button class="topic-template-pa-dot ${i === step ? 'cur' : i < step ? 'done' : ''}" role="tab" aria-selected="${i === step}"${act('acgo', { i })}><i></i>${s.title}</button>`).join('')}</div>
       <div style="${busy ? 'opacity:.5;pointer-events:none' : ''}">${activityForm(step, state)}</div>
-      <div class="topic-template-bar topic-template-pa-bar">${step === 0 ? `<button class="btn secondary"${act('accancel')}>取消</button>` : `<button class="btn secondary"${busy ? ' disabled' : ''}${act('acgo', { i: step - 1 })}>上一步</button>`}
-        ${step < 2 ? `<button class="btn primary${canGo ? '' : ' is-off'}"${act('acgo', { i: step + 1 })}>下一步</button>` : `<button class="btn primary${busy ? ' busy' : ''}${canGo ? '' : ' is-off'}"${act('acsubmit')}>发布</button>`}</div></div>`;
+      <div class="${step === 2 ? 'dock-legal topic-template-pa-bar' : 'topic-template-bar topic-template-pa-bar'}">${legal}<div style="display:flex;gap:10px;width:100%">${step === 0 ? `<button class="btn secondary"${act('accancel')}>取消</button>` : `<button class="btn secondary"${busy ? ' disabled' : ''}${act('acgo', { i: step - 1 })}>上一步</button>`}
+        ${step < 2 ? `<button class="btn primary${canGo ? '' : ' is-off'}"${act('acgo', { i: step + 1 })}>下一步</button>` : `<button class="btn primary${busy ? ' busy' : ''}${canGo ? '' : ' is-off'}"${act('acsubmit')}>发布</button>`}</div></div></div>`;
   }
   const curStep = () => { const s = screenOf('publish-activity'); const st = s ? s.dataset.ptState : 'normal'; return st === 'step2' ? 1 : (st === 'step3' || st === 'failed' || st === 'submitting') ? 2 : 0; };
   function refreshBar() {

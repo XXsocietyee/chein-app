@@ -24,7 +24,7 @@ img{max-width:100%}
 .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:22px;background:#000;z-index:90}
 .status{position:absolute;inset:0 0 auto;height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 34px 0 44px;font:600 17px var(--sysd);z-index:89;pointer-events:none}
 .status .r{display:flex;gap:6px;align-items:center}
-.stack{position:absolute;inset:0}
+.stack{position:absolute;inset:0;transform:translateZ(0)}
 .screen{position:absolute;inset:0;background:#0A0A0B;isolation:isolate;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;transition:transform .42s var(--ease),opacity .3s,filter .42s}
 .screen::-webkit-scrollbar{display:none}
 .screen.enter{transform:translateX(100%)}
@@ -1014,3 +1014,81 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 .cell:not([data-push]):not([data-sheet]):not([data-asheet]):not([data-dialog]):not([data-toast]):not([data-state]):not([role="button"]):not(:has(.toggle,button,[data-push])):active{background:none!important;transform:none!important;filter:none!important}
 /* pressed state for everything with an action, including plain links */
 :is(.link,[data-toast],[data-state],.more,.th2-more):active{opacity:.6}
+
+/* ===================== Pop-ups v2 — glass (owner 2026-12-17) =====================
+   Centred dialog and the bottom card are translucent glass. The page stays visible through a light scrim.
+   Agreement copy is a fixed dock (containing block is #stack). Form cards, search pickers and verify covers
+   share one look so every page inherits it. */
+.phone:has(.dialog.on) .scrim,.phone:has(.asheet.on) .scrim{background:rgba(0,0,0,.28)!important}
+.dialog,.asheet .rv-card{
+  background:rgba(30,30,32,.55)!important;
+  backdrop-filter:blur(30px) saturate(180%)!important;
+  -webkit-backdrop-filter:blur(30px) saturate(180%)!important;
+  border:1px solid rgba(255,255,255,.08)!important;
+  border-radius:36px!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 24px 60px rgba(0,0,0,.35)!important;
+}
+.dialog .acts{flex-direction:column}
+.dialog b{font-weight:700}
+.dialog p,.asheet .rv-p{color:#8E8E93!important}
+.asheet .rv-btn+.rv-btn{border-top:0!important}
+.dialog .rv-btn.sec,.asheet .rv-btn.sec,.asheet button.rv-btn.sec{background:#5A5A5C!important;color:#fff!important}
+.dialog .rv-btn.pri,.asheet .rv-btn.pri,.asheet button.rv-btn.pri{background:#fff!important;color:#000!important}
+.dialog .rv-btn.danger,.asheet .rv-btn.danger,.asheet button.rv-btn.danger{background:rgba(255,69,58,.18)!important;color:#FF5A5F!important}
+.asheet .rv-card.info .rv-t,.dialog b{text-align:center}
+.asheet .rv-acts{gap:10px}
+
+/* full-screen verify / result: × top-left, centred icon and title, actions pinned */
+.sheet.cover.verify{display:flex;flex-direction:column;text-align:center;background:#0A0A0B;padding:0 0 20px}
+.sheet.cover.verify .cover-x{left:16px;right:auto;top:56px}
+.sheet.cover.verify .dock-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex}
+.sheet.cover.verify .verify-body{margin:auto;display:flex;flex-direction:column;align-items:center;padding:88px 28px 24px}
+.sheet.cover.verify .verify-ic{width:88px;height:88px;border-radius:44px;display:grid;place-items:center;background:rgba(255,255,255,.08);margin-bottom:22px;color:#fff}
+.sheet.cover.verify .verify-body b{font:700 28px/1.2 var(--sysd)}
+.sheet.cover.verify .verify-body p{color:#8E8E93;font-size:15px;line-height:1.45;margin:10px 0 0}
+.btn.line{background:transparent;color:#fff;border:1px solid #3A3A3C;height:52px;width:100%;border-radius:999px}
+
+/* search + list picker: round dark field, round × beside it, 62px rows, no rules, first row lit */
+.pick-bar{display:flex;align-items:center;gap:10px;margin:6px 16px 12px}
+.pick-bar .searchf{flex:1;margin:0!important;height:44px;min-height:44px;border-radius:22px!important;background:#1C1C1E!important}
+.pick-bar .sh-x{position:relative!important;top:auto!important;left:auto!important;right:auto!important;flex:0 0 40px}
+.sheet.pick .cell,.screen[data-page="city-picker"] .cell{min-height:62px!important}
+.sheet.pick .cell+.cell::before,.screen[data-page="city-picker"] .cell+.cell::before{display:none!important}
+.sheet.pick .group:first-of-type .cell:first-child,.screen[data-page="city-picker"] [data-hsc="list"] .group:first-of-type .cell:first-child{background:rgba(255,255,255,.08)}
+.sheet.pick .cell .val,.sheet.pick .cell .tx span,.screen[data-page="city-picker"] .cell .val{color:#8E8E93}
+.sheet.pick .ios-sh .ios-x{visibility:hidden;pointer-events:none}
+.screen[data-page="city-picker"] .pick-bar{position:sticky;top:100px;z-index:6;background:#0A0A0B;padding-bottom:6px}
+
+/* form fields: dark card, label inside, hint under the card, red field + ⓘ line when invalid */
+.field>label+input,.field>label+textarea,.field>label+select,.field>label+.row input,.field>input,.field>textarea,.field>select{background:#1C1C1E!important;border-radius:22px!important}
+.field>label+input:focus,.field>label+textarea:focus,.field>input:focus,.field>textarea:focus{background:#2A2A2C!important}
+.field .hint{color:#8E8E93!important;font-size:12px!important;justify-content:flex-start!important;gap:4px}
+.field.err input,.field.err textarea,.field.err select{background:#3A1212!important}
+.field.err .hint{color:#FF453A!important}
+.field.err .hint::before{content:"ⓘ"}
+.field>.field-act{position:absolute;right:10px;top:16px;z-index:2;height:36px}
+.field:has(.field-act)>input{padding-right:118px!important}
+
+/* terms sit in a dock pinned to the phone, above the action pills, and do not scroll */
+.screen .dock-legal{
+  position:fixed;left:16px;right:16px;bottom:12px;z-index:30;
+  display:flex;flex-direction:column;gap:8px;
+  padding:16px 0 8px;
+  background:#0A0A0B;
+  box-shadow:0 -28px 28px rgba(10,10,11,.92);
+}
+.screen.with-tab .dock-legal{bottom:162px}
+.screen.under .dock-legal,.screen.out .dock-legal,.screen.leave .dock-legal{visibility:hidden;pointer-events:none}
+.legal-pin{margin:0;font-size:12px;line-height:1.45;color:#8E8E93;text-align:center;font-weight:400}
+.legal-pin .link,.dock-legal .link,.screen .dock-legal button.link{color:#8E8E93!important;text-decoration:underline;font-size:inherit}
+.dock-legal .member-cbox,.dock-legal .mi-consent,.dock-legal .ticketing-a-consent,.dock-legal .topic-template-tpd-consent,.dock-legal .topic-template-pa-consent{margin:0!important;color:#8E8E93!important;font-size:12px!important;font-weight:400!important;line-height:1.45;justify-content:flex-start;text-align:left;align-items:flex-start;white-space:normal}
+.dock-legal .member-cbox>span,.dock-legal .mi-consent>span,.dock-legal .topic-template-tpd-consent>span,.dock-legal .topic-template-pa-consent>span{flex:1;min-width:0;white-space:normal}
+.dock-legal .ticketing-a-radio{flex:0 0 22px;width:22px;height:22px}
+.dock-legal>.btn{width:100%}
+.sheet.has-dock{display:flex;flex-direction:column;overflow:hidden}
+.sheet.has-dock>.dock-scroll{flex:1 1 auto;min-height:0;overflow-y:auto}
+.sheet.has-dock>.dock-legal{position:relative;left:auto;right:auto;bottom:auto;flex:0 0 auto;margin:0 16px 4px;padding:8px 0 0;background:none}
+
+@media (prefers-reduced-transparency:reduce){
+  .dialog,.asheet .rv-card{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#1C1C1E!important}
+}

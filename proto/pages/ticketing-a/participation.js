@@ -20,9 +20,8 @@
     refs: { normal: 'D08-mycanyu-card-fix', empty: 'D09-mycanyu-empty', privacy: 'D10-mycanyu-fail' },
     nav: { title: '' },
     sheets: {
-      privacy: () => `<h4>${I('lock', 16)} 隐私保护</h4><div class="ticketing-a-sheet"><div class="card gap8" style="background:rgba(255,255,255,.06);font-size:13px;color:var(--ink2);display:flex;flex-direction:column"><span>• 仅在你使用对应功能时收集必要信息</span><span>• 可随时在「设置 · 隐私与定位」中撤回授权</span></div>
-        <div class="tiny faint" style="margin:12px 4px">继续即表示同意 <button class="link tiny"${on({ push: 'legal' })}>《用户服务协议》</button><button class="link tiny"${on({ push: 'privacy' })}>《隐私保护指引》</button></div>
-        <button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary" style="margin-top:10px"${on({ back: '' })}>暂不同意</button></div>`,
+      privacy: () => `<h4>${I('lock', 16)} 隐私保护</h4><div class="ticketing-a-sheet"><div class="card gap8" style="background:rgba(255,255,255,.06);font-size:13px;color:var(--ink2);display:flex;flex-direction:column"><span>• 仅在你使用对应功能时收集必要信息</span><span>• 可随时在「设置 · 隐私与定位」中撤回授权</span></div></div>
+        <div class="dock-legal"><p class="legal-pin">继续即表示同意 <button class="link"${on({ push: 'legal' })}>《用户服务协议》</button> <button class="link"${on({ push: 'privacy' })}>《隐私保护指引》</button></p><button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary"${on({ back: '' })}>暂不同意</button></div>`,
     },
     render: ({ state }) => {
       const head = `<div class="lt">我的参与</div>`;

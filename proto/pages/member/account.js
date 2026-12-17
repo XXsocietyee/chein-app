@@ -17,7 +17,7 @@
        failure → 「没能完成」 card with 重试 / 先不弄了, staying on the page. Copy verbatim from danger-actions.js. */
   M.DANGER = {
     'address.delete': { irreversible: true, title: '删除这条参与人信息？', content: '姓名和手机号只用于报名联系与到场核验，删除只影响之后报名时选用。', consequences: ['此操作不可撤销，删除后需要重新填写参与人资料', '已经产生的报名不会因此取消，历史报名记录仍然有效'], confirmText: '删除参与人信息', done: { title: '参与人信息已删除', text: '历史报名记录不受影响。' } },
-    'account.logout': { irreversible: false, title: '退出当前账号？', content: '', consequences: ['本机登录态清除，下次进入需要重新登录', '已购通行证、订单和券都保留在账号里，不会丢'], confirmText: '退出登录', done: { title: '已退出', text: '' } },
+    'account.logout': { irreversible: false, title: '退出当前账号？', content: '', consequences: ['本机登录态清除，下次进入需要重新登录', '已购门票、订单和券都保留在账号里，不会丢'], confirmText: '退出登录', done: { title: '已退出', text: '' } },
     'account.deregister.cancel': { irreversible: false, title: '撤销注销申请？', content: '撤销后账号立即恢复正常使用。', consequences: ['账号恢复正常，登录与购买不受影响', '之后需要注销可以再次申请'], confirmText: '撤销申请', done: { title: '已撤销注销申请', text: '账号已恢复正常使用。' } },
     'ai.npc.chatData.delete': { irreversible: true, title: '清除我的对话记录？', content: '会删除你与 AI 向导、店铺形象的全部对话记录，立即生效。', consequences: ['范围是你账号下所有 AI 对话(漫游向导和店铺形象)，不只是当前这一段', '不影响你的漫游足迹、邮票、订单等其他数据', '此操作不可撤销，删除后无法恢复这些对话'], confirmText: '清除对话记录', done: { title: '对话记录已清除', text: 'AI 对话记录已从你的账号删除，当前对话也已清空。' } },
   };
