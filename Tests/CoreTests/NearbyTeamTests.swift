@@ -188,7 +188,7 @@ import XCTest
         XCTAssertEqual(NearbyTeamBridge.markerDestination("124"), .team(.init(12)))
         XCTAssertNil(NearbyTeamBridge.markerDestination("121")); XCTAssertNil(NearbyTeamBridge.markerDestination("123"))
         XCTAssertEqual(NearbyTeamBridge.purchaseDestination(team), .activity(98)); XCTAssertFalse(team.viewerHasTicket)
-        XCTAssertEqual(NearbyTeamBridge.roamQuery(latitude: 0, longitude: 0).radius, 1000)
+        XCTAssertEqual(NearbyTeamBridge.roamQuery(latitude: 0, longitude: 0).radius, 20000) // 85b25a733: nearby opens at 20 km
     }
     func testJoinedRowsWinAndRejectedDoesNotCount() throws {
         let joined: [OwnedTeam] = try decode("[{\"id\":12,\"status\":0,\"ownerType\":2,\"ownerId\":91},{\"id\":13,\"status\":3}]")
