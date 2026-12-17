@@ -80,3 +80,46 @@ The real result is the `pull_request` run of "CheinUI compile check" (jobs `chei
 **Queue (06:25Z):** macOS runners are limited (~4 at once) and 24 lanes share them; the check is now one job (`app`).
 Do not wait for it longer than 20 minutes in total. If it hasn't finished by then, finish your work, write
 "compile: pending" in the PR body, and end. The owner's session compiles the merged batch and sends errors back.
+
+---
+
+# Wave 2 (12-17) — no old screen left behind a signed-in page
+
+State after wave 1 (all 24 PRs merged into `swift/cheinui-only`, app builds green):
+- `App/CheinDataLiveRegistry.swift` registers every lane's provider for a signed-in session (already wired).
+- `CheinSessionPage.nativeWhenLive` (CheinRoute.swift) lists the 89 ids whose native page reads live data;
+  the central router `CheinRoutedPage` skips the old screen for them via `pathUnlessNative(for:)`.
+  You may now **add your lane's ids to `nativeWhenLive`** (only that set; nothing else in CheinRoute.swift).
+- Lanes still call `sessionPage(...)` / `CheinSessionPage.path(for:)` from inside their own catalogs, often with
+  a *borrowed* id (e.g. L17 `topic-detail` → `topic-list`'s old screen, L16 `badge-3d` → `badges`,
+  L08 `club-detail` / `club-members` / … → `pages/talent/list/index` or `pages/club/workbench/index`).
+
+Your job, for your lane (same rules 1–8 as wave 1: lane protocol + live impl in `App/CheinData<Lane>Live.swift`,
+register in your existing `<Lane>LiveRegistration`, no production writes, keep fixtures when nothing registered,
+compile until green — but don't wait more than 20 minutes on the macOS queue, see the CI note above):
+
+1. Find every path in your lane that still shows an old screen **when signed in with live data registered**
+   (grep your lane for `sessionPage(` and `CheinSessionPage.path`). For each page reached that way, make the
+   native page read live data and stop bridging, or write down why it can't be done yet.
+2. The leftover ids below. Where a Core service already does it (uploads, editors, redeem codes), call it from
+   your live provider; never invent endpoints.
+3. PR body: a table `page id | now native? | Core path | what's not wired + why`.
+
+| lane | leftover work |
+|---|---|
+| L01Frame | anything still bridged; `impact-memory`, `onb-stamp` — do NOT build, list only (owner decision) |
+| L02Discover | `notifications` (+ any bridged page) |
+| L03RoamLive | `roam-map`, `roam-start` live (walk start / map read paths the old roam screen uses) |
+| L04Passport | `city-stamp` |
+| L05Journey | anything still bridged |
+| L08Clubs | `club-detail`, `club-members`, `club-mine`, `club-badges`, `club-edit`, `club-join-requests`, `club-roles`, `club-group-code`, `club-notify`, `club-transfer`, `club-ai-plan`, `club-topic-detail`, `club-topic-story` — whatever still opens the host club screens. Split into commits per page. Keep the states-clubs gap states (they are merged). |
+| L09ClubOffice | `club-checkin`, `club-customers`, `club-customer-detail`, `club-event-ops`, `club-governance`, `club-payout` |
+| L13Orders | `coupon-detail` redeem code (port `CouponCodeCoordinator` usage: permits, confirm, polling, QR) |
+| L15Account | `crop` + avatar / photo uploads (the Core upload pipeline `ProfileAvatarDependencies`), profile-edit uploads |
+| L16Growth | `video-bounty` with campaign params, `appeal` on bounty entries, borrowed ids (`badge-3d`, `collection-book`, `orient-score`, `character`) |
+| L17Topics | `topic-detail`, `topic-tickets`, `template-detail`, `topic-preview`, `topic-template-detail`, `project-detail`, `info-detail`, `my-projects` |
+| L18Publish | `publish-activity` cover upload, `publish-topic` submit via `ProjectEditCoordinator`, `topic-merchant-info`, `topic-merchant-apply`, `topic-pricing-partner` (pass ids through params) |
+| L19Games | anything still bridged |
+| L20Play | `play-session` and anything still bridged |
+
+Branch `cloud/data2-<Lane>` from `origin/swift/cheinui-only`, draft PR into `swift/cheinui-only`.
