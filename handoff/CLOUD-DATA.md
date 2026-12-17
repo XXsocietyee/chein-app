@@ -128,3 +128,21 @@ Branch `cloud/data2-<Lane>` from `origin/swift/cheinui-only`, draft PR into `swi
 `CheinSessionPage.pathUnlessNative(for:)` — it returns nil for ids in `nativeWhenLive` while live data is
 registered, so the native page renders. Keep `path(for:)` only for borrowed ids. Found on the simulator: the
 Posts/Clubs/Roam root tabs still showed the old Square screen because L01 used `path(for:)` (fixed in L01 Catalog).
+
+---
+
+# Wave 3 (12-17) — the pages wave 2 left
+
+Wave 2 is merged (app builds green). Same rules as waves 1–2 (lane protocol, live impl in `App/`, fixtures
+when nothing registered, add finished ids to `CheinSessionPage.nativeWhenLive`, use `pathUnlessNative` for a
+page's own id, no production writes, don't wait >20 min on CI). Branch `cloud/data3-<name>`, draft PR into
+`swift/cheinui-only`, table `page id | now native? | Core path | not wired + why`.
+
+| routine | pages |
+|---|---|
+| L08-admin-a | `club-roles` (governance `.roles` + assignRole / revokeRole), `club-notify` (notificationPreview / sendNotification / retryNotification), `club-badges` (`clubBadgeHost` → ClubBadgeManagementFlow, keep its approval gate + request journal) |
+| L08-admin-b | `club-edit` (ClubOperations `.club(id)` + `AppSession+ClubProfileMedia` logo/cover uploads; **dissolve stays behind the existing governance confirm, no new money paths**), `club-ai-plan` (ClubAIDesignFlow), `club-group-code` (pass `activityId` through params from the events page) |
+| L03-walk | `roam-session`: the live walk on `RoamLiveSessionController` (start/pulse/pause/finish, consent, GPS track, presence, place visits, settlement, Live Activity). Port in steps; keep the old screen reachable behind a flag until each step compiles. |
+| L18-merchant | `publish-topic` full submit through `ProjectEditCoordinator` (media, rewards, chapters), `topic-merchant-info` (`MerchantContentService.load(.project(topicID:))`), `topic-merchant-apply` (`MerchantContentCoordinator` review/confirm + photo uploads) |
+
+Not in scope (owner decisions pending): `club-transfer` 48 h accept/withdraw flow, `impact-memory`, `onb-stamp`.
