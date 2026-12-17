@@ -279,8 +279,9 @@ import FoundationNetworking
     }
     func testSafeDatesPreserveZonelessTextAndRejectInvalidOrUnboundedValues() throws {
         let raw = "2026-10-28 21:10:00", zoneA = TimeZone(secondsFromGMT: 0)!, zoneB = TimeZone(secondsFromGMT: 8 * 3600)!
-        XCTAssertEqual(MemberReportProgressTime.text(raw).display(timeZone: zoneA), raw)
-        XCTAssertEqual(MemberReportProgressTime.text(raw).display(timeZone: zoneB), raw)
+        // PR #131 (我的举报 = live report-mine list): an unzoned time keeps its date, hour and minute, no zone applied.
+        XCTAssertEqual(MemberReportProgressTime.text(raw).display(timeZone: zoneA), "2026-10-28 21:10")
+        XCTAssertEqual(MemberReportProgressTime.text(raw).display(timeZone: zoneB), "2026-10-28 21:10")
         for value in [Int64.min, -1, 0, 253_402_300_800_000, Int64.max] { XCTAssertNil(MemberReportProgressTime.milliseconds(value).display()) }
         for text in ["not time", "2026-02-30 12:00:00", "2026-02-30T12:00:00Z", "0000-01-01 00:00:00"] { XCTAssertNil(MemberReportProgressTime.text(text).display()) }
         let instant = MemberReportProgressTime.text("2026-10-28T13:10:00+00:00")
