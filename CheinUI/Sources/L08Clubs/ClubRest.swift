@@ -1303,7 +1303,8 @@ struct ClubEnrollPage: View {
     init(state: String, clubID: String? = nil) {
         self.state = state
         self.clubID = clubID
-        _phase = State(initialValue: state)
+        // Live: start on the skeleton (not an empty list) until the roster board has been read.
+        _phase = State(initialValue: CheinData.resolve(L08ClubsData.self) != nil ? "loading" : state)
         _refreshing = State(initialValue: state == "refreshing")
         _stale = State(initialValue: state == "stale")
     }
@@ -1601,7 +1602,7 @@ struct ClubEnrollPage: View {
             }
             ForEach(Array(item.regs.enumerated()), id: \.element.id) { index, reg in
                 HStack(spacing: CheinRadius.s) {
-                    Button { checkin(registration: String(index + 1), redeemed: true) } label: {
+                    Button { checkin(registration: registrationID(reg), redeemed: true) } label: {
                         HStack(spacing: CheinRadius.s) {
                             L08RsAvatar(name: reg.name, size: CheinHit.minimum - CheinRadius.m + CheinRadius.xs / 4, path: avatar(reg))
                             L08Text(copy: reg.name, style: .body)
@@ -1612,7 +1613,7 @@ struct ClubEnrollPage: View {
                     }
                     .buttonStyle(L08PressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "查看 \(reg.name.zh) 的报名与退款", en: "View \(reg.name.en) sign-up and refund").text(lang)))
-                    Button { checkin(registration: String(index + 1), redeemed: reg.redeemed) } label: {
+                    Button { checkin(registration: registrationID(reg), redeemed: reg.redeemed) } label: {
                         Text((reg.redeemed ? CheinCopy(zh: "已核销", en: "Redeemed") : CheinCopy(zh: "待核销", en: "Awaiting redemption")).text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(reg.redeemed ? CheinColor.success : CheinColor.warning)
@@ -1671,8 +1672,12 @@ struct ClubEnrollPage: View {
             phase = "empty"
         case .loading:
             break
-        case .failed:
-            phase = "error"
+        case .failed(let message):
+            switch message {
+            case L08LiveFail.offline: phase = "offline"
+            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            default: phase = "error"
+            }
         }
     }
 
