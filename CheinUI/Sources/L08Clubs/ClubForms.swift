@@ -1271,6 +1271,13 @@ struct ClubApplyPage: View {
     @State private var localized = false
     @State private var successTicks = 0
     @State private var failTicks = 0
+    /// Live mode only: the page state the host status decided (overrides the prototype `state`).
+    @State private var live: String?
+    @State private var liveStarted = false
+    @State private var allowance: Int?
+
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+    private var shown: String { live ?? state }
 
     init(state: String) {
         self.state = state
@@ -1310,12 +1317,12 @@ struct ClubApplyPage: View {
 
     var body: some View {
         Group {
-            if !recovered && state == "loading" {
+            if !recovered && shown == "loading" {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     header(showsStep: false)
                     L08FmSkeleton(rows: 3)
                 }
-            } else if !recovered && state == "error" {
+            } else if !recovered && shown == "error" {
                 VStack(alignment: .leading, spacing: 0) {
                     header(showsStep: false)
                     L08FmStateBox(
@@ -1327,7 +1334,7 @@ struct ClubApplyPage: View {
                         onPrimary: recheck
                     )
                 }
-            } else if state == "signed-out" {
+            } else if shown == "signed-out" {
                 VStack(alignment: .leading, spacing: 0) {
                     header(showsStep: false)
                     L08FmStateBox(
@@ -1337,7 +1344,7 @@ struct ClubApplyPage: View {
                         onPrimary: { session.leaveForm(to: CheinLink.to("login")) }
                     )
                 }
-            } else if state == "merchant" {
+            } else if shown == "merchant" {
                 VStack(alignment: .leading, spacing: 0) {
                     header(showsStep: false)
                     L08FmStateBox(
@@ -1362,10 +1369,15 @@ struct ClubApplyPage: View {
         }
         .onAppear {
             localize()
-            if state == "submitting", !seededSubmit {
+            if state == "submitting", !seededSubmit, data == nil {
                 seededSubmit = true
                 finishSubmit()
             }
+        }
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadStatus(first: true)
         }
         .l08FmLeave {
             token = UUID()
@@ -1498,8 +1510,10 @@ struct ClubApplyPage: View {
                 .padding(.horizontal, CheinRadius.s)
                 .frame(minHeight: CheinSpace.titleToContent)
                 .background(CheinColor.success.opacity(0.16), in: Capsule())
-                kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
-                kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 2 个", en: "Up to 2"))
+                if data == nil || !leaderName.isEmpty {
+                    kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
+                }
+                kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 \(allowance ?? 2) 个", en: "Up to \(allowance ?? 2)"))
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1596,6 +1610,16 @@ struct ClubApplyPage: View {
         } else {
             certToggle
                 .l08FmRise(1)
+            if data == nil {
+                certGrid
+            }
+        }
+    }
+
+    /// Credential photos. Live mode hides it: the native page has no photo picker / OSS upload yet,
+    /// so the application is sent with `certImages` empty (as the old screen does with no photos).
+    @ViewBuilder private var certGrid: some View {
+        Group {
             L08Text(copy: CheinCopy(zh: "资质 / 案例图", en: "Credentials / case photos"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.bottom, -CheinRadius.xs)
@@ -1709,6 +1733,13 @@ struct ClubApplyPage: View {
     private func recheck() {
         guard !checking else { return }
         checking = true
+        if data != nil {
+            Task { @MainActor in
+                await loadStatus(first: false)
+                checking = false
+            }
+            return
+        }
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
@@ -1772,6 +1803,26 @@ struct ClubApplyPage: View {
 
     private func finishSubmit() {
         let ticket = token
+        if let data {
+            let application = L08HostApplication(
+                leaderName: leaderName.trimmingCharacters(in: .whitespacesAndNewlines),
+                phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
+                identity: identity.trimmingCharacters(in: .whitespacesAndNewlines),
+                coFounders: coFounders.trimmingCharacters(in: .whitespacesAndNewlines),
+                experience: experience,
+                maxEventSize: maxSize.trimmingCharacters(in: .whitespacesAndNewlines),
+                avgEventSize: avgSize.trimmingCharacters(in: .whitespacesAndNewlines),
+                capabilities: L08ClubCopy.capabilities.map { $0.0 }.filter { caps.contains($0) },
+                hasGuideCert: hasCert
+            )
+            Task { @MainActor in
+                let result = await data.applyHost(application)
+                guard ticket == token else { return }
+                submitting = false
+                applyResult(result)
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1200))
             guard ticket == token else { return }
@@ -1787,6 +1838,70 @@ struct ClubApplyPage: View {
             successTicks += 1
             withAnimation(CheinMotion.push) { mode = "done" }
             say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
+        }
+    }
+
+    // MARK: live data
+
+    /// Reads the host status (`api/publisher/identity/status`) and picks the page state the prototype defines for it.
+    private func loadStatus(first: Bool) async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            live = "signed-out"
+            return
+        }
+        if first { live = "loading" }
+        let result = await data.hostStatus()
+        switch result {
+        case .loaded(let status):
+            allowance = status.allowance
+            switch status.role {
+            case .player:
+                withAnimation(CheinMotion.push) {
+                    live = "normal"
+                    if mode != "form" { mode = "intro" }
+                }
+            case .host:
+                withAnimation(CheinMotion.push) {
+                    live = "normal"
+                    mode = "done"
+                }
+            case .merchant:
+                live = "merchant"
+            case .signedOut:
+                live = "signed-out"
+            }
+            if !first { successTicks += 1 }
+        case .loading:
+            break
+        case .empty, .failed:
+            if !first { failTicks += 1 }
+            live = "error"
+        }
+    }
+
+    private func applyResult(_ result: L08HostApplyResult) {
+        switch result {
+        case .accepted(let granted):
+            if let granted { allowance = granted }
+            successTicks += 1
+            withAnimation(CheinMotion.push) { mode = "done" }
+            say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
+        case .signedOut:
+            failTicks += 1
+            live = "signed-out"
+        case .rejected(let message), .notSent(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) {
+                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                    ?? CheinCopy(zh: "网络异常，请检查连接后重试", en: "Network error. Check your connection and try again")
+            }
+        case .unknown(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) {
+                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                    ?? CheinCopy(zh: "提交结果还没确认，请稍后回到这里查看", en: "We couldn't confirm the result yet. Check back here in a moment")
+            }
         }
     }
 
