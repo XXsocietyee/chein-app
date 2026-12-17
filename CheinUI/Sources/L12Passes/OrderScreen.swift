@@ -14,11 +14,42 @@ struct MarketPassOrderScreen: View {
     @State private var retrying = false
     @State private var warnTick = 0
     @State private var settled = 0
+    let orderNo: String?
+    /// Live order; nil keeps the sample order (previews, CheinHost, tests).
+    @State private var feed: L12LivePassOrder?
 
-    init(state: String, showsBack: Bool) {
+    init(state: String, showsBack: Bool, orderNo: String? = nil) {
         self.state = state
         self.showsBack = showsBack
+        self.orderNo = orderNo
         _live = State(initialValue: state)
+    }
+
+    private func loadLive(quiet: Bool) async {
+        guard let data = L12Live.data else { return }
+        guard let orderNo, !orderNo.isEmpty else {
+            live = "missing-param"
+            return
+        }
+        guard data.isSignedIn else {
+            data.requestSignIn()
+            live = "error"
+            return
+        }
+        if !quiet && feed == nil { live = "loading" }
+        let result = await data.passOrder(orderNo: orderNo)
+        switch result {
+        case .loaded(let value):
+            feed = value
+            live = value.pageState
+        case .empty:
+            live = "missing-param"
+        case .failed:
+            // Keep an order already on screen; only a first load turns into the error state.
+            if feed == nil { live = "error" }
+        case .loading:
+            break
+        }
     }
 
     var body: some View {
@@ -53,6 +84,7 @@ struct MarketPassOrderScreen: View {
         }
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: settled)
+        .task { await loadLive(quiet: false) }
         .overlay {
             if dialog {
                 L12DialogCover(
@@ -73,6 +105,7 @@ struct MarketPassOrderScreen: View {
     }
 
     private var statusLine: CheinCopy {
+        if let feed { return L12Live.copy(feed.stateText) }
         switch live {
         case "pending": L12Copy.duePay
         case "refunded": L12Copy.refunded
@@ -82,6 +115,7 @@ struct MarketPassOrderScreen: View {
     }
 
     private var refundLine: CheinCopy? {
+        if let feed { return feed.refundText.map(L12Live.copy) }
         switch live {
         case "refunding": L12Copy.refundReview
         case "refunded": L12Copy.refunded
@@ -94,16 +128,16 @@ struct MarketPassOrderScreen: View {
         L12Group(radius: CheinRadius.m) {
             HStack(alignment: .center, spacing: CheinSpace.side) {
                 VStack(alignment: .leading, spacing: L12Metric.hair) {
-                    Text(L12Copy.memberName.text(lang))
+                    Text(feed.map { L12Live.copy($0.name) }?.text(lang) ?? L12Copy.memberName.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(L12Copy.monthLine.text(lang))
+                    Text(feed.map { L12Live.copy($0.sub) }?.text(lang) ?? L12Copy.monthLine.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
                 }
                 Spacer(minLength: CheinSpace.side)
-                Text(L12Data.priceMonth)
+                Text(feed?.amount ?? L12Data.priceMonth)
                     .font(.chein(.subhead))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
@@ -115,11 +149,11 @@ struct MarketPassOrderScreen: View {
                 line(L12Copy.refundProgress, refundLine)
             }
             if live == "refunded" {
-                line(L12Copy.refundAmount, CheinCopy(zh: L12Data.priceMonth, en: L12Data.priceMonth))
-                line(L12Copy.refundTime, L12Copy.refundWhen)
+                line(L12Copy.refundAmount, L12Live.copy(feed.map { $0.refundAmount ?? "—" } ?? L12Data.priceMonth))
+                line(L12Copy.refundTime, feed.map { L12Live.copy($0.refundTime ?? "—") } ?? L12Copy.refundWhen)
             }
             if live == "refund-rejected" {
-                line(L12Copy.rejectReason, L12Copy.alreadyPlayed)
+                line(L12Copy.rejectReason, feed.map { L12Live.copy($0.rejectReason ?? "—") } ?? L12Copy.alreadyPlayed)
                 Divider().padding(.leading, CheinSpace.side)
                 Button {
                     session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
@@ -145,12 +179,12 @@ struct MarketPassOrderScreen: View {
                 .buttonStyle(L12PressStyle())
             }
             if live != "pending" {
-                line(L12Copy.validThrough, L12Copy.validDate)
-                line(L12Copy.paidAt, L12Copy.paidWhen)
+                line(L12Copy.validThrough, feed.map { L12Live.copy($0.validTo ?? "—") } ?? L12Copy.validDate)
+                line(L12Copy.paidAt, feed.map { L12Live.copy($0.paidAt ?? "—") } ?? L12Copy.paidWhen)
             }
             Divider().padding(.leading, CheinSpace.side)
             Button {
-                session.clipboard = L12Data.orderNumber
+                session.clipboard = feed?.orderNo ?? L12Data.orderNumber
                 session.report(L12Copy.orderCopied, lang: lang, haptic: .success)
             } label: {
                 HStack {
@@ -196,6 +230,26 @@ struct MarketPassOrderScreen: View {
 
     @ViewBuilder
     private var actions: some View {
+        if feed != nil {
+            liveActions
+        } else {
+            sampleActions
+        }
+    }
+
+    /// Live: the pass order is read only in this release (pay, cancel and refund have no app write; money stays off).
+    @ViewBuilder
+    private var liveActions: some View {
+        if live == "refunding" {
+            CheinButton(L12Copy.assistant.text(lang), kind: .secondary) {
+                session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+    }
+
+    @ViewBuilder
+    private var sampleActions: some View {
         if live == "pending" {
             VStack(spacing: CheinSpace.side) {
                 L12Banner(text: L12Copy.closes.text(lang))
@@ -325,6 +379,15 @@ struct MarketPassOrderScreen: View {
 
     private func retryLoad() {
         guard !retrying else { return }
+        if L12Live.data != nil {
+            retrying = true
+            Task { @MainActor in
+                await loadLive(quiet: true)
+                retrying = false
+                if live != "error" { settled += 1 }
+            }
+            return
+        }
         retrying = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
