@@ -88,6 +88,14 @@ extension L14Session {
         guard let live, !isPeek else { return }
         let token = route.token
         let page = route.pageID
+        // withdraw-apply has no live read (support handles withdrawals offline), but a guest still gets the
+        // prototype's 登录后查看收益 state instead of the earnings layer.
+        if page == "withdraw-apply" {
+            if !live.l14SignedIn, route.state == "normal" || route.state == "cs" {
+                l14ForceState("signed-out")
+            }
+            return
+        }
         guard Self.l14LivePages.contains(page), Self.l14Settleable.contains(route.state) else { return }
         guard live.l14SignedIn else {
             l14Settle("signed-out")
