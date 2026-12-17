@@ -1,0 +1,635 @@
+import CheinAssets
+import SwiftUI
+import CheinDesign
+
+// MARK: - my-templates (proto pages/topic-template/my-templates.js)
+
+/// The three lists of 我的模板 (proto `TABS`: normal → mine, favorites → fav, imported → imported).
+enum L17MyTplList: Int, CaseIterable, Hashable {
+    case mine, fav, imported
+
+    var title: CheinCopy {
+        switch self {
+        case .mine: L17Copy("我发布的", "Mine")
+        case .fav: L17Copy("收藏", "Saved")
+        case .imported: L17Copy("导入的", "Imported")
+        }
+    }
+
+    /// Prototype page state that selects this list.
+    var state: String {
+        switch self {
+        case .mine: "normal"
+        case .fav: "favorites"
+        case .imported: "imported"
+        }
+    }
+
+    init(state: String) {
+        switch state {
+        case "favorites": self = .fav
+        case "imported": self = .imported
+        default: self = .mine
+        }
+    }
+}
+
+/// Proto `CHIP`: 已上架 green · 审核中 orange · 草稿 grey · 未通过 red.
+enum L17MyTplStatus: String, Equatable {
+    case live, review, draft, rejected
+
+    var label: CheinCopy {
+        switch self {
+        case .live: L17Copy("已上架", "Listed")
+        case .review: L17Copy("审核中", "Under review")
+        case .draft: L17Copy("草稿", "Drafts")
+        case .rejected: L17Copy("未通过", "Didn't pass")
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .live: CheinColor.success
+        case .review: CheinColor.warning
+        case .draft: CheinColor.textSecondary
+        case .rejected: CheinColor.destructive
+        }
+    }
+}
+
+struct L17MyTplRow: Identifiable, Equatable {
+    let id: String
+    /// template-detail id (mine / fav rows).
+    var gameID: String?
+    var title: CheinCopy
+    var cover: String?
+    var symbol: String
+    var status: L17MyTplStatus?
+    var note: CheinCopy
+    /// A row read from the server (`l17MyProjects(kind: "template")`): management writes stay off.
+    var live: Bool = false
+}
+
+/// Proto `S`: kept for the session so a pushed page and back shows the same lists (like the module-level `S`).
+enum L17MyTplStore {
+    static var mine: [L17MyTplRow] = L17MyTplFixtures.mine
+    static var fav: [L17MyTplRow] = L17MyTplFixtures.fav
+    static var imported: [L17MyTplRow] = L17MyTplFixtures.imported
+}
+
+enum L17MyTplFixtures {
+    private static func game(_ id: String) -> L17Game {
+        L17Data.games.first { $0.id == id } ?? L17Data.games[0]
+    }
+
+    private static func mineRow(_ id: String, _ status: L17MyTplStatus, _ note: CheinCopy) -> L17MyTplRow {
+        let g = game(id)
+        return L17MyTplRow(id: "mine-\(id)", gameID: id, title: g.title, cover: g.cover, symbol: g.symbol, status: status, note: note)
+    }
+
+    /// `_common.js` D.games[].cat for the favourites' meta line (`${cat} · ${sub}`).
+    private static func category(_ id: String) -> CheinCopy {
+        switch id {
+        case "g1": L17Copy("城市探索", "City exploration")
+        case "g3": L17Copy("互动", "Social")
+        case "g7": L17Copy("团队", "Team")
+        case "g2", "g4": L17Copy("解谜", "Puzzle")
+        case "g5": L17Copy("拍照", "Photo")
+        case "g6": L17Copy("美食", "Food")
+        default: L17Copy("剧情", "Story")
+        }
+    }
+
+    private static func favRow(_ id: String) -> L17MyTplRow {
+        let g = game(id)
+        let cat = category(id)
+        return L17MyTplRow(
+            id: "fav-\(id)", gameID: id, title: g.title, cover: g.cover, symbol: g.symbol, status: nil,
+            note: L17Copy("\(cat.zh) · \(g.short.zh)", "\(cat.en) · \(g.short.en)")
+        )
+    }
+
+    static let mine: [L17MyTplRow] = [
+        mineRow("g2", .live, L17Copy("128 次采用", "Used 128 times")),
+        mineRow("g4", .review, L17Copy("提交于今天 10:24", "Submitted today 10:24")),
+        mineRow("g8", .draft, L17Copy("上次编辑 昨天", "Last edited yesterday")),
+        mineRow("g5", .rejected, L17Copy("封面包含第三方商标，请替换后重新提交", "The cover shows a third-party trademark. Replace it and resubmit"))
+    ]
+
+    static let fav: [L17MyTplRow] = [favRow("g1"), favRow("g3"), favRow("g7")]
+
+    static let imported: [L17MyTplRow] = [
+        L17MyTplRow(
+            id: "imp-1", title: L17Copy("夜行外滩", "Bund by Night"), cover: "fe-night.jpg", symbol: "gamecontroller",
+            status: .review, note: L17Copy("解谜 · 网页游戏 · 4.2 MB", "Puzzle · Web game · 4.2 MB")
+        ),
+        L17MyTplRow(
+            id: "imp-2", title: L17Copy("弄堂寻钟", "Lane Bell Hunt"), cover: "shanghai-slice.jpg", symbol: "gamecontroller",
+            status: .live, note: L17Copy("寻宝 · 已用在 1 个玩法模板", "Treasure hunt · Used in 1 gameplay template")
+        ),
+        L17MyTplRow(
+            id: "imp-3", title: L17Copy("霓虹答题夜", "Neon Quiz Night"), cover: "city-camera.jpg", symbol: "gamecontroller",
+            status: .rejected, note: L17Copy("答题 · 游戏里有外部付费入口，去掉后重新导入", "Answer · The game has an outside payment link. Remove it and import again")
+        )
+    ]
+}
+
+/// Prototype CSS: `.mt-row img` 56 / r14, `.mt-more` 36, `.mt-row` padding 12 · 14 · 12 · 16.
+private enum L17MyTplMetric {
+    static var cover: CGFloat { CheinRadius.l * 2 }
+    static var coverRadius: CGFloat { CheinRadius.s + CheinRadius.xs / 4 }
+    static var more: CGFloat { CheinRadius.l + CheinRadius.xs }
+    static var rowGap: CGFloat { CheinRadius.s + CheinRadius.xs / 4 }
+    static var divider: CGFloat { CheinRadius.xs / 16 }
+}
+
+private struct L17MyTplTarget: Identifiable, Equatable {
+    let list: L17MyTplList
+    let row: L17MyTplRow
+    var id: String { "\(list.rawValue)-\(row.id)" }
+}
+
+private struct L17MyTplUndo: Equatable {
+    let row: L17MyTplRow
+    let index: Int
+    let token: Int
+}
+
+struct L17MyTemplates: View {
+    @Binding var session: L17Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var list: L17MyTplList
+    @State private var mine = L17MyTplStore.mine
+    @State private var fav = L17MyTplStore.fav
+    @State private var imported = L17MyTplStore.imported
+    @State private var menu: L17MyTplTarget?
+    @State private var confirm: L17MyTplTarget?
+    @State private var undo: L17MyTplUndo?
+    @State private var menuTick = 0
+    @State private var destructiveTick = 0
+    @State private var undoTick = 0
+    /// Live read of the user's own templates (`L17TopicsData.l17MyProjects(kind: "template")`).
+    @State private var liveMine: [L17MyTplRow]?
+    @State private var livePhase = "loading"
+
+    init(session: Binding<L17Session>) {
+        _session = session
+        _list = State(initialValue: L17MyTplList(state: session.wrappedValue.pageState))
+    }
+
+    /// The live provider, only for the list prototype states (the other states stay previews).
+    private var provider: L17TopicsData? {
+        ["normal", "favorites", "imported"].contains(session.pageState) ? L17Live.provider : nil
+    }
+
+    /// The page state, or the live phase (signed out / my list loading or failed).
+    private var phase: String {
+        guard let provider else { return session.pageState }
+        if !provider.l17SignedIn { return "signed-out" }
+        if list == .mine, livePhase != "normal" { return livePhase }
+        return "normal"
+    }
+
+    private var mineRows: [L17MyTplRow] { provider != nil ? (liveMine ?? []) : mine }
+
+    private func rows(_ list: L17MyTplList) -> [L17MyTplRow] {
+        if session.pageState == "empty" { return [] }
+        switch list {
+        case .mine: return mineRows
+        case .fav: return fav
+        case .imported: return imported
+        }
+    }
+
+    var body: some View {
+        L17Screen(title: L17Copy("我的模板", "My templates")) {
+            content
+                .padding(.horizontal, L17Metric.inset)
+                .padding(.bottom, L17Metric.section * 4)
+        }
+        .overlay(alignment: .bottom) { undoLayer }
+        .task { await loadMine() }
+        .confirmationDialog(
+            menu?.row.title.text(lang) ?? "",
+            isPresented: Binding(get: { menu != nil }, set: { if !$0 { menu = nil } }),
+            titleVisibility: .visible,
+            presenting: menu
+        ) { target in
+            menuButtons(target)
+        }
+        .alert(
+            confirm.map { L17Copy("删除「\($0.row.title.zh)」？", "Delete “\($0.row.title.en)”?").text(lang) } ?? "",
+            isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+            presenting: confirm
+        ) { target in
+            Button(L17Copy("删除", "Delete").text(lang), role: .destructive) { delete(target) }
+            Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
+        } message: { target in
+            Text(deleteMessage(target.list).text(lang))
+        }
+        .cheinHaptic(.light, trigger: menuTick)
+        .cheinHaptic(.warning, trigger: destructiveTick)
+        .cheinHaptic(.light, trigger: undoTick)
+    }
+
+    // MARK: states
+
+    @ViewBuilder
+    private var content: some View {
+        switch phase {
+        case "signed-out":
+            L17ProjStateBox(
+                symbol: "person",
+                title: L17Copy("登录后查看", "Log in to view"),
+                detail: L17Copy("登录后管理你发布、收藏和导入的模板", "Sign in to manage templates you published, saved or imported"),
+                actionTitle: L17Copy("登录", "Log in"),
+                bordered: false
+            ) { session.go("login") }
+            .padding(.top, L17Metric.block)
+        case "error":
+            L17ProjStateBox(
+                symbol: "exclamationmark.triangle",
+                title: L17Copy("我的模板没有加载出来", "My templates didn't load"),
+                detail: L17Copy("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                actionTitle: L17Copy("重新加载", "Reload"),
+                bordered: false
+            ) { retry() }
+        case "loading":
+            VStack(alignment: .leading, spacing: L17Metric.inset) {
+                segment
+                skeleton
+            }
+        default:
+            VStack(alignment: .leading, spacing: L17Metric.inset) {
+                segment
+                listBody(list)
+                    .id(list)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var segment: some View {
+        let selection = Binding<L17MyTplList>(
+            get: { session.pageState == "loading" ? .mine : list },
+            set: { next in
+                guard next != list else { return }
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { list = next }
+            }
+        )
+        return Picker(selection: selection) {
+            ForEach(L17MyTplList.allCases, id: \.self) { item in
+                Text("\(item.title.text(lang)) \(rows(item).count)").tag(item)
+            }
+        } label: {
+            Text(L17Copy("我的模板", "My templates").text(lang))
+        }
+        .pickerStyle(.segmented)
+        .cheinHaptic(.selection, trigger: list)
+    }
+
+    @ViewBuilder
+    private func listBody(_ list: L17MyTplList) -> some View {
+        let items = rows(list)
+        if items.isEmpty {
+            emptyBox(list)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(CheinColor.secondaryFill)
+                            .frame(height: L17MyTplMetric.divider)
+                            .padding(.leading, L17Metric.inset + L17MyTplMetric.cover + L17MyTplMetric.rowGap)
+                    }
+                    rowView(row, in: list)
+                        .transition(.opacity)
+                }
+            }
+            .padding(.vertical, CheinRadius.xs / 2)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            footer(list)
+        }
+    }
+
+    @ViewBuilder
+    private func footer(_ list: L17MyTplList) -> some View {
+        switch list {
+        case .mine:
+            footButton(L17Copy("发布玩法模板", "Publish game")) { session.go("publish-template") }
+        case .imported:
+            footButton(L17Copy("导入游戏", "Import game")) { session.go("game-import") }
+        case .fav:
+            EmptyView()
+        }
+    }
+
+    private func footButton(_ title: CheinCopy, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: CheinRadius.xs / 2) {
+                L17Icon(name: "plus", style: .subhead)
+                L17Text(title, style: .body, weight: .semibold)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            .background(CheinColor.secondaryFill, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(L17PressStyle())
+    }
+
+    private func emptyBox(_ list: L17MyTplList) -> some View {
+        switch list {
+        case .mine:
+            return L17ProjStateBox(
+                symbol: "sparkles",
+                title: L17Copy("还没有发布过玩法模板", "No gameplay templates yet"),
+                detail: L17Copy("发布后会出现在这里，也能在发布主题时直接选用", "Published templates show up here, and you can pick them when publishing a topic"),
+                actionTitle: L17Copy("发布玩法模板", "Publish game"),
+                bordered: false
+            ) { session.go("publish-template") }
+        case .fav:
+            return L17ProjStateBox(
+                symbol: "heart",
+                title: L17Copy("还没有收藏的模板", "No favourites yet"),
+                detail: L17Copy("在模板详情里点收藏，就会放到这里", "Tap favourite on a template to keep it here"),
+                actionTitle: L17Copy("去逛逛", "Browse"),
+                bordered: false
+            ) { session.back() }
+        case .imported:
+            return L17ProjStateBox(
+                symbol: "play",
+                title: L17Copy("还没有导入的游戏", "No imported games yet"),
+                detail: L17Copy("把你做好的网页小游戏放进城瘾，审核通过后可以做成玩法模板", "Bring a web game you made into Chein. Once approved, turn it into a gameplay template"),
+                actionTitle: L17Copy("导入游戏", "Import game"),
+                bordered: false
+            ) { session.go("game-import") }
+        }
+    }
+
+    private var skeleton: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<4, id: \.self) { _ in
+                HStack(spacing: L17MyTplMetric.rowGap) {
+                    CheinColor.secondaryFill
+                        .frame(width: L17MyTplMetric.cover, height: L17MyTplMetric.cover)
+                        .clipShape(CheinRadius.continuous(L17MyTplMetric.coverRadius))
+                    GeometryReader { geo in
+                        VStack(alignment: .leading, spacing: L17Metric.tight) {
+                            Capsule().fill(CheinColor.secondaryFill)
+                                .frame(width: geo.size.width * 0.6, height: CheinSpace.side)
+                            Capsule().fill(CheinColor.secondaryFill)
+                                .frame(width: geo.size.width * 0.4, height: CheinRadius.s)
+                        }
+                        .frame(maxHeight: .infinity, alignment: .center)
+                    }
+                    .frame(height: L17MyTplMetric.cover)
+                }
+                .padding(.vertical, CheinRadius.s)
+                .padding(.leading, L17Metric.inset)
+                .padding(.trailing, L17MyTplMetric.rowGap)
+            }
+        }
+        .padding(.vertical, CheinRadius.xs / 2)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L17Copy("加载中", "Loading").text(lang)))
+    }
+
+    // MARK: row
+
+    private func rowView(_ row: L17MyTplRow, in list: L17MyTplList) -> some View {
+        HStack(spacing: L17MyTplMetric.rowGap) {
+            Button { open(row, in: list) } label: {
+                HStack(spacing: L17MyTplMetric.rowGap) {
+                    L17Mark(symbol: row.symbol, picture: row.cover)
+                        .frame(width: L17MyTplMetric.cover, height: L17MyTplMetric.cover)
+                        .clipShape(CheinRadius.continuous(L17MyTplMetric.coverRadius))
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                        Text(row.title.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75) {
+                            if let status = row.status { chip(status) }
+                            Text(row.note.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L17PressStyle())
+            .accessibilityElement(children: .combine)
+
+            Button { showMenu(row, in: list) } label: {
+                Image(systemName: "ellipsis")
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: L17MyTplMetric.more, height: L17MyTplMetric.more)
+                    .background(CheinColor.secondaryFill, in: Circle())
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(L17PressStyle())
+            .accessibilityLabel(Text(L17Copy("管理", "Manage").text(lang)))
+        }
+        .padding(.vertical, CheinRadius.s)
+        .padding(.leading, L17Metric.inset)
+        .padding(.trailing, CheinRadius.xs)
+        .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    private func chip(_ status: L17MyTplStatus) -> some View {
+        Text(status.label.text(lang))
+            .font(.chein(.caption, weight: .semibold))
+            .foregroundStyle(status.tint)
+            .lineLimit(1)
+            .padding(.horizontal, CheinRadius.xs - 1)
+            .padding(.vertical, CheinRadius.xs / 4)
+            .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.xs))
+            .fixedSize()
+    }
+
+    // MARK: actions
+
+    /// Row tap: mine / fav → template-detail; imported → the action sheet (proto `data-mtopen`).
+    private func open(_ row: L17MyTplRow, in list: L17MyTplList) {
+        if list == .imported {
+            showMenu(row, in: list)
+        } else {
+            openDetail(row)
+        }
+    }
+
+    private func openDetail(_ row: L17MyTplRow) {
+        guard let id = row.gameID else { return }
+        L17TplHandoff.gameID = id
+        session.go("template-detail", params: ["id": id], state: row.live ? "mine" : "normal")
+    }
+
+    private func showMenu(_ row: L17MyTplRow, in list: L17MyTplList) {
+        menuTick += 1
+        menu = L17MyTplTarget(list: list, row: row)
+    }
+
+    /// Proto `menu(kind, i)`.
+    @ViewBuilder
+    private func menuButtons(_ target: L17MyTplTarget) -> some View {
+        let row = target.row
+        switch target.list {
+        case .mine:
+            Button(L17Copy("编辑", "Edit").text(lang)) {
+                session.go("template-editor", params: row.live ? ["id": row.gameID ?? "", "scope": "my"] : ["from": row.gameID ?? ""])
+            }
+            Button(L17Copy("查看", "View").text(lang)) { openDetail(row) }
+            if row.status == .live, !row.live {
+                Button(L17Copy("下架", "Unpublish").text(lang)) { takeDown(row) }
+            }
+            if !row.live {
+                Button(L17Copy("删除", "Delete").text(lang), role: .destructive) { askDelete(target) }
+            }
+        case .fav:
+            Button(L17Copy("查看", "View").text(lang)) { openDetail(row) }
+            Button(L17Copy("用它发布主题", "Publish a topic with it").text(lang)) { session.go("publish-topic") }
+            Button(L17Copy("取消收藏", "Remove from favorites").text(lang), role: .destructive) { unfavourite(row) }
+        case .imported:
+            if row.status == .live {
+                Button(L17Copy("用它做玩法模板", "Make a gameplay template with it").text(lang)) {
+                    session.go("template-editor", params: ["game": "import"])
+                }
+            }
+            Button(L17Copy("试玩", "Try it").text(lang)) { session.report(L17Copy("打开试玩", "Opening the trial")) }
+            Button(L17Copy("编辑信息", "Edit details").text(lang)) { session.go("game-import", params: [:], state: "filled") }
+            Button(L17Copy("删除", "Delete").text(lang), role: .destructive) { askDelete(target) }
+        }
+        Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
+    }
+
+    private func deleteMessage(_ list: L17MyTplList) -> CheinCopy {
+        list == .imported
+            ? L17Copy("已经用了它的玩法模板会停用这一关", "Gameplay templates using it will turn this step off")
+            : L17Copy("删除后不能恢复，已经用了它的主题不受影响", "This can't be undone. Topics already using it aren't affected")
+    }
+
+    private func askDelete(_ target: L17MyTplTarget) {
+        destructiveTick += 1
+        confirm = target
+    }
+
+    private func delete(_ target: L17MyTplTarget) {
+        withAnimation(reduceMotion ? nil : CheinMotion.push) {
+            switch target.list {
+            case .mine: mine.removeAll { $0.id == target.row.id }
+            case .imported: imported.removeAll { $0.id == target.row.id }
+            case .fav: fav.removeAll { $0.id == target.row.id }
+            }
+        }
+        persist()
+        session.report(L17Copy("已删除", "Deleted"))
+    }
+
+    private func takeDown(_ row: L17MyTplRow) {
+        guard let index = mine.firstIndex(where: { $0.id == row.id }) else { return }
+        withAnimation(reduceMotion ? nil : CheinMotion.push) {
+            mine[index].status = .draft
+            mine[index].note = L17Copy("已下架 · 可以重新发布", "Taken down · You can publish again")
+        }
+        persist()
+        session.report(L17Copy("已下架", "Unlisted"))
+    }
+
+    private func unfavourite(_ row: L17MyTplRow) {
+        guard let index = fav.firstIndex(where: { $0.id == row.id }) else { return }
+        destructiveTick += 1
+        withAnimation(reduceMotion ? nil : CheinMotion.push) {
+            fav.remove(at: index)
+        }
+        persist()
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) {
+            undo = L17MyTplUndo(row: row, index: index, token: (undo?.token ?? 0) + 1)
+        }
+    }
+
+    private func restore(_ item: L17MyTplUndo) {
+        undoTick += 1
+        withAnimation(reduceMotion ? nil : CheinMotion.push) {
+            fav.insert(item.row, at: min(item.index, fav.count))
+            undo = nil
+        }
+        persist()
+    }
+
+    @ViewBuilder
+    private var undoLayer: some View {
+        if let undo {
+            L17ProjUndoBar(label: L17Copy("已取消收藏", "Removed from saved")) { restore(undo) }
+                .padding(.horizontal, L17Metric.inset)
+                .padding(.bottom, L17Metric.section)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                .task(id: undo.token) {
+                    try? await Task.sleep(for: .seconds(CheinUndo.window))
+                    guard self.undo?.token == undo.token else { return }
+                    withAnimation(reduceMotion ? nil : CheinMotion.pop) { self.undo = nil }
+                }
+        }
+    }
+
+    private func persist() {
+        L17MyTplStore.mine = mine
+        L17MyTplStore.fav = fav
+        L17MyTplStore.imported = imported
+    }
+
+    // MARK: live
+
+    private func retry() {
+        if provider != nil {
+            Task { await loadMine() }
+        } else {
+            session.pageState = "normal"
+        }
+    }
+
+    /// The signed-in user's own templates; favourites and imported games have no live read yet (fixtures).
+    private func loadMine() async {
+        guard let provider, provider.l17SignedIn else { return }
+        if liveMine == nil { livePhase = "loading" }
+        switch await provider.l17MyProjects(kind: "template") {
+        case .loaded(let rows):
+            liveMine = rows.map { live in
+                let laneID = "live-\(live.kind)-\(live.id)"
+                L17LiveCache.projectRefs[laneID] = (live.kind, live.id)
+                return L17MyTplRow(
+                    id: laneID, gameID: laneID, title: L17Live.copy(live.title), cover: nil, symbol: "sparkles",
+                    status: Self.status(live),
+                    note: live.state == "offline" ? L17Copy("已下架 · 可以重新发布", "Taken down · You can publish again") : L17Live.copy(live.when),
+                    live: true
+                )
+            }
+            livePhase = "normal"
+        case .empty:
+            liveMine = []
+            livePhase = "normal"
+        case .failed:
+            livePhase = liveMine == nil ? "error" : "normal"
+        case .loading:
+            break
+        }
+    }
+
+    private static func status(_ live: L17LiveProject) -> L17MyTplStatus? {
+        switch live.state {
+        case "running", "notStarted": .live
+        case "pending": .review
+        case "draft", "offline": .draft
+        case "rejected": .rejected
+        default: nil
+        }
+    }
+}

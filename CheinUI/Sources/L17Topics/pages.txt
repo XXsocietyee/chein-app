@@ -11,3 +11,4 @@ topic-template-detail
 template-shelf
 topic-detail
 topic-tickets
+my-templates

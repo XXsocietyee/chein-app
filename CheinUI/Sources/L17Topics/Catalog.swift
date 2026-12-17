@@ -16,7 +16,8 @@ public enum L17Topics {
         CheinPageSpec(id: "topic-template-detail", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "template-shelf", title: "模板货架", states: ["normal", "loading", "empty", "error"]),
         CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline"]),
-        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "loading", "error", "empty"])
+        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "loading", "error", "empty"]),
+        CheinPageSpec(id: "my-templates", title: "我的模板", states: ["normal", "favorites", "imported", "empty", "loading", "error", "signed-out"])
     ]
 }
 
@@ -186,6 +187,8 @@ struct L17TopicsPage: View {
             L17TopicDetail(session: $session)
         case "topic-tickets":
             L17TopicTickets(session: $session)
+        case "my-templates":
+            L17MyTemplates(session: $session)
         default:
             CheinRoutedPage(id: pageID, state: session.pageState, params: params) { L17EmptyState(symbol: "info.circle", title: L17Copy("这一页不在主题这条线里", "This page is outside the topics lane")) }
         }

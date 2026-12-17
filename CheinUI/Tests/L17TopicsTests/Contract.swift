@@ -15,7 +15,8 @@ enum L17TopicsContract {
         "topic-template-detail",
         "template-shelf",
         "topic-detail",
-        "topic-tickets"
+        "topic-tickets",
+        "my-templates"
     ]
 }
 
@@ -41,4 +42,5 @@ enum L17TopicsContract {
         #expect(L17Topics.sessionEntry(for: id) == "topic-list")
     }
     #expect(L17Topics.sessionEntry(for: "topic-detail?id=3") == nil)
+    #expect(L17Topics.sessionEntry(for: "my-templates") == nil)
 }

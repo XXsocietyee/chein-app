@@ -80,6 +80,8 @@ struct TemplateRoot: View {
         L01Scroll {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "模板", en: "Templates")) {
+                    L01IconButton(system: "tray", label: CheinCopy(zh: "我的模板", en: "My templates")) { session.open("my-templates") }
+                        .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                         .background(.ultraThinMaterial, in: Circle())
                 }
