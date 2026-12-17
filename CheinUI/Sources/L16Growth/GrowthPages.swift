@@ -23,19 +23,34 @@ struct GrowthCenterPage: View {
     @State private var sheet: GrowthSheet?
     @State private var burst = 0
     @State private var barShown = false
+    /// Live growth record (L16GrowthData); nil keeps the prototype sample.
+    @State private var live: L16LiveGrowth?
+    @State private var liveTick = 0
 
     /// P.data.me: lv 6, exp 1280, expNext 1500, streak 5.
-    private let level = 6
-    private let exp = 1280
-    private let expNext = 1500
-    private let streak = 5
+    private var level: Int { live.map { max(1, $0.level ?? 1) } ?? 6 }
+    private var exp: Int { live.map { max(0, $0.experience ?? 0) } ?? 1280 }
+    /// The live record has no next-level threshold; the bar and hint are left out then.
+    private var expNext: Int? { live == nil ? 1500 : nil }
+    private var streak: Int { live.map { max(0, $0.streakDays ?? 0) } ?? 5 }
 
-    private let stats: [(String, CheinCopy, String, String)] = [
-        ("探索值", CheinCopy(zh: "探索值", en: "Exploration points"), "1,280", ""),
-        ("徽章", CheinCopy(zh: "徽章", en: "Badges"), "6", "枚"),
-        ("完成路线", CheinCopy(zh: "完成路线", en: "Completed routes"), "3", "条"),
-        ("探索距离", CheinCopy(zh: "探索距离", en: "Exploration distance"), "42.6", "km"),
-    ]
+    private var stats: [(String, CheinCopy, String, String)] {
+        guard let live else {
+            return [
+                ("探索值", CheinCopy(zh: "探索值", en: "Exploration points"), "1,280", ""),
+                ("徽章", CheinCopy(zh: "徽章", en: "Badges"), "6", "枚"),
+                ("完成路线", CheinCopy(zh: "完成路线", en: "Completed routes"), "3", "条"),
+                ("探索距离", CheinCopy(zh: "探索距离", en: "Exploration distance"), "42.6", "km"),
+            ]
+        }
+        let km: String = live.mileageKm.map { String(format: "%.1f", $0) } ?? "—"
+        return [
+            ("探索值", CheinCopy(zh: "探索值", en: "Exploration points"), live.experience.map { L16Format.grouped($0) } ?? "—", ""),
+            ("徽章", CheinCopy(zh: "徽章", en: "Badges"), live.badgeCount.map { String($0) } ?? "—", "枚"),
+            ("完成路线", CheinCopy(zh: "完成路线", en: "Completed routes"), live.completedTopics.map { String($0) } ?? "—", "条"),
+            ("探索距离", CheinCopy(zh: "探索距离", en: "Exploration distance"), km, "km"),
+        ]
+    }
 
     init(state: String) {
         self.state = state
@@ -45,7 +60,10 @@ struct GrowthCenterPage: View {
     private var title: CheinCopy { CheinCopy(zh: "成长中心", en: "Growth") }
     private var showsLevel: Bool { !["signed-out", "no-permission", "loading", "error"].contains(phase) }
     private var empty: Bool { phase == "empty" }
-    private var featured: [L16Badge] { L16Library.badges[0].items.filter { !$0.locked } }
+    private var featured: [L16Badge] {
+        if let live { return live.badges.enumerated().map { L16LiveMap.badge($0.element, index: $0.offset) }.filter { !$0.locked } }
+        return L16Library.badges[0].items.filter { !$0.locked }
+    }
     private var levelName: CheinCopy { CheinCopy(zh: "Lv.\(level) 城市探索者", en: "Lv.\(level) City Explorer") }
 
     var body: some View {
@@ -56,6 +74,10 @@ struct GrowthCenterPage: View {
             .id(phase)
         }
         .overlay { L16GrowConfetti(token: burst) }
+        .task(id: liveTick) { await loadLive() }
+        .onChange(of: phase) { _, next in
+            if next == "normal", live == nil, L16Live.data != nil { liveTick += 1 }
+        }
         .task(id: phase) {
             guard phase == "celebrate" else { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -116,11 +138,43 @@ struct GrowthCenterPage: View {
         }
     }
 
+    // MARK: live data
+
+    private var liveNickname: String? {
+        guard let name = live?.nickname, !name.isEmpty else { return nil }
+        return name
+    }
+
+    private var livePoints: String {
+        guard let live else { return "450" }
+        guard let points = live.points else { return "—" }
+        return L16Format.grouped(points)
+    }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard data.isSignedIn else { phase = "signed-out"; return }
+        phase = "loading"
+        let result = await data.growth()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            live = value
+            phase = value.badges.isEmpty && (value.experience ?? 0) == 0 && (value.completedTopics ?? 0) == 0 ? "empty" : "normal"
+        case .empty:
+            phase = "empty"
+        case .failed(let message):
+            phase = message == "no-permission" ? "no-permission" : (message == "signed-out" ? "signed-out" : "error")
+        case .loading:
+            break
+        }
+    }
+
     // MARK: level card (zz-opt.js levelCard)
 
     private var levelCard: some View {
         let days = lang == .en ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"]
-        let fraction = (Double(exp) / Double(expNext) * 100).rounded() / 100
+        let fraction = expNext.map { (Double(exp) / Double(max(1, $0)) * 100).rounded() / 100 } ?? 0
         // zz-opt.js levelCard writes the literal `EXP` in both languages (no dictionary entry translates it).
         let unit = "EXP"
         // `.om-lv { gap: 10px }`
@@ -136,6 +190,7 @@ struct GrowthCenterPage: View {
                     levelHint
                 }
             }
+            if expNext != nil {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.14))
@@ -148,7 +203,8 @@ struct GrowthCenterPage: View {
             .onAppear {
                 withAnimation(reduceMotion ? nil : CheinMotion.push.delay(0.15)) { barShown = true }
             }
-            Text("\(L16Format.grouped(exp)) / \(L16Format.grouped(expNext)) \(unit)")
+            }
+            Text(expNext.map { "\(L16Format.grouped(exp)) / \(L16Format.grouped($0)) \(unit)" } ?? "\(L16Format.grouped(exp)) \(unit)")
                 .font(.chein(.caption).monospacedDigit())
                 .foregroundStyle(CheinColor.textSecondary)
             HStack(spacing: CheinRadius.xs - 2) {
@@ -192,8 +248,8 @@ struct GrowthCenterPage: View {
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(
-            zh: "等级 \(level)，\(exp) / \(expNext) 经验，连续探索 \(streak) 天，本周已探索 \(min(7, streak)) 天",
-            en: "Level \(level), \(exp) / \(expNext) XP, \(streak)-day streak, explored \(min(7, streak)) days this week"
+            zh: "等级 \(level)，\(exp) / \(expNext ?? exp) 经验，连续探索 \(streak) 天，本周已探索 \(min(7, streak)) 天",
+            en: "Level \(level), \(exp) / \(expNext ?? exp) XP, \(streak)-day streak, explored \(min(7, streak)) days this week"
         ).text(lang)))
     }
 
@@ -205,7 +261,8 @@ struct GrowthCenterPage: View {
     }
 
     private var levelHint: some View {
-        Text(CheinCopy(zh: "再 \(expNext - exp) 经验升级", en: "\(expNext - exp) XP to next level").text(lang))
+        let left = max(0, (expNext ?? exp) - exp)
+        return Text(expNext == nil ? "" : CheinCopy(zh: "再 \(left) 经验升级", en: "\(left) XP to next level").text(lang))
             .font(.chein(.footnote))
             .foregroundStyle(CheinColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -222,7 +279,7 @@ struct GrowthCenterPage: View {
                     .background(CheinColor.warning)
                     .clipShape(Circle())
                     .accessibilityHidden(true)
-                Text(CheinCopy(zh: "城瘾玩家", en: "Chein player").text(lang))
+                Text(liveNickname ?? CheinCopy(zh: "城瘾玩家", en: "Chein player").text(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -232,7 +289,7 @@ struct GrowthCenterPage: View {
                         L16GrowBone(height: CheinSpace.sectionTop, corner: CheinRadius.s)
                             .frame(width: CheinSpace.rowHeight + CheinSpace.side + 2)
                     } else {
-                        Text(empty ? "0" : "450")
+                        Text(empty ? "0" : livePoints)
                             .font(.chein(.largeTitle, weight: .heavy).monospacedDigit())
                             .foregroundStyle(CheinColor.textPrimary)
                     }
@@ -245,9 +302,9 @@ struct GrowthCenterPage: View {
             .accessibilityElement(children: .combine)
             L16Group {
                 L16LinkRow(
-                    title: empty
+                    title: (empty || (live != nil && live?.pointsRank == nil))
                         ? CheinCopy(zh: "总积分榜", en: "Points leaderboard").text(lang)
-                        : CheinCopy(zh: "总积分榜 · 第 2 名", en: "#2 on the points leaderboard").text(lang),
+                        : CheinCopy(zh: "总积分榜 · 第 \(live?.pointsRank ?? 2) 名", en: "#\(live?.pointsRank ?? 2) on the points leaderboard").text(lang),
                     value: CheinCopy(zh: "查看榜单", en: "View leaderboard").text(lang)
                 ) { bus.push(CheinLink.to("leaderboard"), lang: lang) }
             }
@@ -507,11 +564,41 @@ struct LeaderboardPage: View {
     /// edge while its place in the list is below the screen.
     @State private var pageBottom: CGFloat = 0
     @State private var meBottom: CGFloat = 0
+    /// Live boards by "<total>-<growth>" (L16GrowthData); empty keeps the prototype sample.
+    @State private var liveBoards: [String: L16LiveBoard] = [:]
+    /// loading / empty / error while a live board read is not shown yet.
+    @State private var liveStatus: String?
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
         _growth = State(initialValue: false)
+    }
+
+    private var liveKey: String { "\(total)-\(growth)" }
+    private var liveBoard: L16LiveBoard? { liveBoards[liveKey] }
+    private var shown: String { liveStatus ?? phase }
+
+    private func loadLive() async {
+        guard state == "normal" || state == "total", showsBoard, let data = L16Live.data else { return }
+        guard liveBoards[liveKey] == nil else { liveStatus = nil; return }
+        guard data.isSignedIn else { liveStatus = "no-permission"; return }
+        let key = liveKey
+        liveStatus = "loading"
+        let result = await data.leaderboard(total: total, experience: growth)
+        guard !Task.isCancelled, key == liveKey else { return }
+        switch result {
+        case .loaded(let value):
+            liveBoards[key] = value
+            liveStatus = value.rows.isEmpty ? "empty" : nil
+        case .empty:
+            liveStatus = "empty"
+        case .failed(let message):
+            liveStatus = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
+        case .loading:
+            break
+        }
     }
 
     private var meStuck: Bool {
@@ -520,15 +607,21 @@ struct LeaderboardPage: View {
 
     private var title: CheinCopy { CheinCopy(zh: "完整排行榜", en: "Leaderboard") }
     private var total: Bool { phase == "total" }
-    private var rows: [L16BoardRow] { total ? L16Library.totalBoard : L16Library.weekBoard }
-    private var me: (rank: Int, points: Int) { total ? L16Library.totalMe : L16Library.weekMe }
+    private var rows: [L16BoardRow] {
+        if let liveBoard { return L16LiveMap.boardRows(liveBoard) }
+        return total ? L16Library.totalBoard : L16Library.weekBoard
+    }
+    private var me: (rank: Int, points: Int) {
+        if let liveBoard { return (rank: liveBoard.myRank ?? 0, points: liveBoard.myPoints ?? 0) }
+        return total ? L16Library.totalMe : L16Library.weekMe
+    }
     private var unit: String {
         // growth.js: `unit = M.lbExp ? 'EXP' : '积分'` — `EXP` stays as-is in English mode.
         if growth { return "EXP" }
         return CheinCopy(zh: "积分", en: "pts").text(lang)
     }
     private var showsBoard: Bool { phase == "normal" || phase == "total" }
-    private func score(_ points: Int) -> Int { growth ? L16Format.growthPoints(points) : points }
+    private func score(_ points: Int) -> Int { growth && liveBoard == nil ? L16Format.growthPoints(points) : points }
 
     var body: some View {
         L16Page(title: title) {
@@ -536,8 +629,9 @@ struct LeaderboardPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 stateContent
             }
-            .id("\(phase)-\(growth)")
+            .id("\(shown)-\(phase)-\(growth)")
         }
+        .task(id: "\(phase)-\(growth)-\(liveTick)") { await loadLive() }
         .overlay(alignment: .bottom) {
             if meStuck {
                 meRow
@@ -559,7 +653,7 @@ struct LeaderboardPage: View {
 
     @ViewBuilder
     private var stateContent: some View {
-        switch phase {
+        switch shown {
         case "loading":
             VStack(spacing: CheinSpace.side) {
                 L16GrowBone(height: CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + 2)
@@ -582,7 +676,9 @@ struct LeaderboardPage: View {
                 detail: L16Network.detail,
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: true,
-                action: { phase = "normal" }
+                action: {
+                    if liveStatus != nil { liveStatus = nil; liveTick += 1 } else { phase = "normal" }
+                }
             )
         case "no-permission":
             L16GrowStateBox(
@@ -634,9 +730,12 @@ struct LeaderboardPage: View {
     }
 
     private var board: some View {
-        let podium = [rows[1], rows[0], rows[2]]
+        let all = rows
+        let hasPodium = all.count >= 3
+        let podium = hasPodium ? [all[1], all[0], all[2]] : []
         let ranks = [2, 1, 3]
         return VStack(spacing: 0) {
+            if hasPodium {
             HStack(alignment: .bottom, spacing: CheinRadius.m - 2) {
                 ForEach(podium.indices, id: \.self) { i in
                     podiumColumn(podium[i], rank: ranks[i])
@@ -647,8 +746,9 @@ struct LeaderboardPage: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinRadius.xs)
-            ForEach(Array(rows.dropFirst(3).enumerated()), id: \.offset) { offset, row in
-                rankRow(place: offset + 4, row: row)
+            }
+            ForEach(Array(all.dropFirst(hasPodium ? 3 : 0).enumerated()), id: \.offset) { offset, row in
+                rankRow(place: offset + (hasPodium ? 4 : 1), row: row)
                     .l16GrowSettle(delay: Double(offset) * L16GrowMotion.rankStep)
             }
             // In-flow place of the sticky row (`margin: 8px 16px`); hidden while the pinned copy shows.
