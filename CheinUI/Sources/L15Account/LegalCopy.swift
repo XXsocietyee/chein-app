@@ -1,18 +1,21 @@
 import CheinDesign
 
-struct LegalSection {
+struct LegalSection: Sendable {
     let heading: CheinCopy
     let body: CheinCopy
 }
 
-struct LegalDocument {
+struct LegalDocument: Sendable {
     let title: CheinCopy
     let intro: CheinCopy
     let version: String
     let updated: String
     let sections: [LegalSection]
+    /// Live documents print their own version line.
+    var liveMeta: CheinCopy? = nil
 
     var meta: CheinCopy {
+        if let liveMeta { return liveMeta }
         if version == "v2.2" {
             return CheinCopy(zh: "版本 v2.2 · 生效日期：2026-08-12", en: "Version v2.2 · Effective date: 2026-08-12")
         }
@@ -53,4 +56,18 @@ enum LegalLibrary {
             LegalSection(heading: CheinCopy(zh: "四、依法保留的数据", en: "4. Data retained as required by law"), body: CheinCopy(zh: "对于法律法规要求留存，或为处理交易、退款、对账、安全审计和争议所必需的记录，我们将在法定或必要期限内隔离保存，并限制其用途和访问权限；保存期限届满后依法删除或匿名化。", en: "For records that laws and regulations require us to retain, or that are necessary to process transactions, refunds, reconciliation, security audits and disputes, we will store them in isolation for the legally required or necessary period, restrict their use and access, and delete or anonymize them as required by law once that period ends.")),
             LegalSection(heading: CheinCopy(zh: "五、撤销与申诉", en: "5. Revocation and appeals"), body: CheinCopy(zh: "七日冷静期内可从注销页面撤销申请。若注销校验、资金处理或个人信息处理存在疑问，请联系西安吾令文化传媒有限公司，客服电话：15229020419。", en: "During the 7-day cooling-off period you can withdraw your request from the deletion page. If you have questions about deletion checks, funds handling or personal information handling, contact Xi'an Wuling Culture & Media Co., Ltd., customer service: 15229020419.")),
         ])
+}
+
+extension LegalDocument {
+    /// A live document is single-language source text; both languages show it as it is.
+    init(live doc: L15SettingsLegalDocument) {
+        self.init(
+            title: CheinCopy(zh: doc.title, en: doc.title),
+            intro: CheinCopy(zh: doc.intro, en: doc.intro),
+            version: doc.version,
+            updated: doc.effectiveDate,
+            sections: doc.sections.map { LegalSection(heading: CheinCopy(zh: $0.heading, en: $0.heading), body: CheinCopy(zh: $0.body, en: $0.body)) },
+            liveMeta: CheinCopy(zh: "版本 \(doc.version) · 生效日期：\(doc.effectiveDate)", en: "Version \(doc.version) · Effective date: \(doc.effectiveDate)")
+        )
+    }
 }

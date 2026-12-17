@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -6,23 +7,56 @@ struct LegalScreen: View {
     let state: String
     let params: [String: String]
     @State private var closed: Set<Int> = []
+    /// nil = no live data registered (prototype document); otherwise the live read.
+    @State private var live: CheinLoad<LegalDocument>?
     // A 15 pt subheadline already contributes 3 pt of leading toward v36’s 26 pt line height.
     @ScaledMetric(relativeTo: .subheadline) private var paragraphSpacing = AccountMetrics.docLeading - 3
 
+    private var kind: L15SettingsLegalKind {
+        if state == "deregister" || params["type"] == "deregister" { return .deregister }
+        if params["type"] == "privacy" { return .privacy }
+        return .service
+    }
+
     private var document: LegalDocument {
-        if state == "deregister" || params["type"] == "deregister" {
+        if case .loaded(let value)? = live { return value }
+        if kind == .deregister {
             return LegalLibrary.deregister
         }
         return LegalLibrary.service
+    }
+
+    private var phase: String {
+        switch live {
+        case nil: return state
+        case .loading?: return "loading"
+        case .loaded?: return "normal"
+        case .empty?: return "missing"
+        case .failed?: return "error"
+        }
     }
 
     var body: some View {
         AccountScreen(ground: .settings) {
             AccountNav(trailing: AnyView(AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }))
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
-            if state == "loading" {
+            if phase == "loading" {
                 legalSkeleton
-            } else if state == "normal" || state == "deregister" {
+            } else if phase == "missing" {
+                AccountStatus(
+                    systemImage: "doc.text",
+                    title: C("协议文本暂未提供", "This document isn’t available yet")
+                )
+            } else if phase == "error" {
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("协议加载失败", "Couldn’t load this document"),
+                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    actionTitle: C("重试", "Retry")
+                ) {
+                    Task { @MainActor in await loadLive() }
+                }
+            } else if phase == "normal" || phase == "deregister" {
                 ScrollView {
                     AccountLargeTitle(title: document.title, style: .title1)
                         .padding(.bottom, -2)
@@ -51,6 +85,19 @@ struct LegalScreen: View {
                         .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s - 2)
                 }
             }
+        }
+        .task { await loadLive() }
+    }
+
+    private func loadLive() async {
+        guard let data = L15SettingsSource.data else { return }
+        live = .loading
+        let result: CheinLoad<L15SettingsLegalDocument> = await data.settingsLegal(kind)
+        switch result {
+        case .loading: live = .loading
+        case .empty: live = .empty
+        case .failed(let message): live = .failed(message: message)
+        case .loaded(let doc): live = .loaded(LegalDocument(live: doc))
         }
     }
 

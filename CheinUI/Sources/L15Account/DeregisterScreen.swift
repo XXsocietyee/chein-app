@@ -21,6 +21,11 @@ struct DeregisterScreen: View {
     @State private var showingTickets = false
     @State private var cancelling = false
     @State private var meter: CGFloat = 0
+    /// Live facts; all nil / false while no live data is registered (prototype values).
+    @State private var liveApple = false
+    @State private var liveBlockers: [String]?
+    @State private var liveExecuteAfter: String?
+    @State private var liveError: String?
 
     init(state: String) {
         self.state = state
@@ -73,7 +78,7 @@ struct DeregisterScreen: View {
                                 hub.pulse(.warning)
                             }
                         } label: {
-                            Text(hub.text(wechat ? C("微信确认并申请注销", "Confirm with WeChat and request account deletion") : C("确认申请注销", "Confirm account deletion request")))
+                            Text(hub.text(wechat ? (liveApple ? C("通过 Apple 确认并申请注销", "Confirm with Apple and request account deletion") : C("微信确认并申请注销", "Confirm with WeChat and request account deletion")) : C("确认申请注销", "Confirm account deletion request")))
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinColor.destructive)
                                 .multilineTextAlignment(.center)
@@ -112,8 +117,31 @@ struct DeregisterScreen: View {
             refreshing = false
             rechecking = false
         }
+        .task {
+            await loadLive()
+        }
         .task(id: sending) {
             guard sending else { return }
+            if let data = L15SettingsSource.data {
+                let result: L15SettingsCodeResult = await data.deregisterSendCode()
+                sending = false
+                switch result {
+                case .sent(let hint):
+                    sent = true
+                    smsHint = hint.map { C($0, $0) } ?? C("验证码已发送至绑定的手机号", "Verification code sent to your linked phone")
+                    cooldown = 60
+                    hub.pulse(.success)
+                case .noPhone:
+                    formNote = hub.text(C("此账号未绑定手机号，请先绑定手机号", "This account has no linked phone number. Link one first"))
+                    hub.pulse(.warning)
+                case .moved(let stage):
+                    apply(stage)
+                case .failed(let message):
+                    formNote = message
+                    hub.pulse(.warning)
+                }
+                return
+            }
             try? await Task.sleep(for: .seconds(0.7))
             guard !Task.isCancelled, sending else { return }
             sending = false
@@ -124,6 +152,22 @@ struct DeregisterScreen: View {
         }
         .task(id: cancelling) {
             guard cancelling else { return }
+            if let data = L15SettingsSource.data {
+                let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
+                cancelling = false
+                if case .form = stage {
+                    agreed = false
+                    code = ""
+                    sent = false
+                    smsHint = nil
+                    hub.say(C("已撤销注销申请，账号已恢复", "Account deletion canceled; your account is restored"))
+                } else if case .failed(let message) = stage {
+                    hub.say(C(message, message), haptic: .warning)
+                    return
+                }
+                apply(stage)
+                return
+            }
             try? await Task.sleep(for: .seconds(0.6))
             guard !Task.isCancelled, cancelling else { return }
             cancelling = false
@@ -138,6 +182,23 @@ struct DeregisterScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
+            if let data = L15SettingsSource.data {
+                let stage: L15SettingsDeregisterStage = await data.deregisterSubmit(code: code)
+                guard phase == "submitting" else { return }
+                switch stage {
+                case .pending, .signInAgain, .completed:
+                    hub.say(C("注销申请已提交", "Account deletion request submitted"))
+                    apply(stage)
+                case .failed(let message):
+                    // The form stays; the server's reason sits under the button.
+                    withAnimation(CheinMotion.pop) { phase = formPhase }
+                    formNote = message
+                    hub.pulse(.warning)
+                default:
+                    apply(stage)
+                }
+                return
+            }
             // proto deregister bind: submitting → pending after 1.2 s.
             try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled, phase == "submitting" else { return }
@@ -146,6 +207,11 @@ struct DeregisterScreen: View {
         }
         .task(id: retrying) {
             guard retrying else { return }
+            if L15SettingsSource.data != nil {
+                await loadLive()
+                retrying = false
+                return
+            }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard !Task.isCancelled, retrying else { return }
             retrying = false
@@ -154,6 +220,11 @@ struct DeregisterScreen: View {
         }
         .task(id: refreshing) {
             guard refreshing else { return }
+            if L15SettingsSource.data != nil {
+                await loadLive()
+                refreshing = false
+                return
+            }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard !Task.isCancelled, refreshing else { return }
             refreshing = false
@@ -162,6 +233,11 @@ struct DeregisterScreen: View {
         }
         .task(id: rechecking) {
             guard rechecking else { return }
+            if L15SettingsSource.data != nil {
+                await loadLive()
+                rechecking = false
+                return
+            }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard !Task.isCancelled, rechecking else { return }
             rechecking = false
@@ -196,7 +272,7 @@ struct DeregisterScreen: View {
                 requirementStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("注销条件核验失败", "Deletion condition check failed"),
-                    detail: C("网络超时，请重试", "Network timed out. Please try again"),
+                    detail: liveError.map { C($0, $0) } ?? C("网络超时，请重试", "Network timed out. Please try again"),
                     actionTitle: retrying ? nil : C("重试", "Retry")
                 ) {
                     if !retrying { retrying = true }
@@ -233,6 +309,12 @@ struct DeregisterScreen: View {
             blocked
         case "normal", "wechat", "submitting":
             form
+        case "completed":
+            requirementStatus(
+                systemImage: "checkmark.circle",
+                title: C("账号已注销", "Account deleted"),
+                actionTitle: nil
+            ) {}
         default:
             EmptyView()
         }
@@ -260,7 +342,7 @@ struct DeregisterScreen: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: AccountMetrics.tight)
-                Text(ended ? "2026-12-11 00:00" : "2026-12-18 03:00")
+                Text(liveExecuteAfter ?? (ended ? "2026-12-11 00:00" : "2026-12-18 03:00"))
                     .font(.chein(.subhead, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
@@ -272,7 +354,7 @@ struct DeregisterScreen: View {
                     .frame(height: AccountMetrics.rule / 2)
             }
             .padding(.top, AccountMetrics.hair)
-            if !ended {
+            if !ended && liveExecuteAfter == nil {
                 Capsule()
                     .fill(CheinColor.secondaryFill)
                     .frame(height: AccountMetrics.hair)
@@ -392,9 +474,18 @@ struct DeregisterScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
+                if let liveBlockers {
+                    ForEach(liveBlockers.indices, id: \.self) { index in
+                        blockedRow(title: C(liveBlockers[index], liveBlockers[index]), subtitle: nil, action: {
+                            guard !rechecking else { return }
+                            rechecking = true
+                        })
+                    }
+                } else {
                 blockedRow(title: C("账户还有 ¥36.50 余额", "You still have ¥36.50 in your account"), subtitle: C("提现后再申请", "Request after withdrawal"), action: { hub.go(CheinLink.to("withdraw-history")) })
                 blockedRow(title: C("1 张未核销的报名", "1 unredeemed sign-up"), subtitle: C("外滩夜行 · 12月12日", "Bund Night Walk · Dec 12"), action: openTickets)
                 blockedRow(title: C("你仍是「外滩夜行俱乐部」主理人", "You're still the manager of “Bund Night Walk Club”"), subtitle: C("先转让或解散俱乐部", "Transfer or disband the club first"), action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
+                }
             }
             .padding(.horizontal, CheinSpace.side * 2)
             .padding(.top, CheinSpace.side)
@@ -425,16 +516,18 @@ struct DeregisterScreen: View {
         .accountRise(0)
     }
 
-    private func blockedRow(title: CheinCopy, subtitle: CheinCopy, action: @escaping () -> Void) -> some View {
+    private func blockedRow(title: CheinCopy, subtitle: CheinCopy?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: AccountMetrics.tight) {
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     Text(hub.text(title))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(subtitle))
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
+                    if let subtitle {
+                        Text(hub.text(subtitle))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
                 }
                 .lineSpacing(2)
                 .multilineTextAlignment(.leading)
@@ -500,7 +593,9 @@ struct DeregisterScreen: View {
             .accessibilityAddTraits(agreed ? .isSelected : [])
             .padding(.horizontal, CheinSpace.side)
             if wechat {
-                Text(hub.text(C("此账号未绑定手机号，提交时将通过微信重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity through WeChat on submit.")))
+                Text(hub.text(liveApple
+                    ? C("此账号未绑定手机号，提交时将通过 Apple 重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity with Apple on submit.")
+                    : C("此账号未绑定手机号，提交时将通过微信重新确认本人。", "This account has no linked phone number. We'll reconfirm your identity through WeChat on submit.")))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -566,7 +661,57 @@ struct DeregisterScreen: View {
 
     private func sendCode() {
         guard cooldown == 0, !sending else { return }
+        if L15SettingsSource.data != nil && !agreed {
+            // The live precheck runs only after 我已阅读并理解注销后果.
+            formNote = hub.text(missing)
+            hub.pulse(.warning)
+            return
+        }
         sending = true
         hub.pulse(.light)
+    }
+}
+
+extension DeregisterScreen {
+    fileprivate func loadLive() async {
+        guard let data = L15SettingsSource.data else { return }
+        guard data.isSignedIn else {
+            withAnimation(CheinMotion.pop) { phase = "signed-out" }
+            return
+        }
+        if !["blocked", "pending", "cooling-ended"].contains(phase) { phase = "loading" }
+        let stage: L15SettingsDeregisterStage = await data.deregisterStatus()
+        apply(stage)
+    }
+
+    fileprivate func apply(_ stage: L15SettingsDeregisterStage) {
+        var next = phase
+        liveError = nil
+        switch stage {
+        case .form(let viaApple):
+            liveApple = viaApple
+            liveBlockers = nil
+            liveExecuteAfter = nil
+            next = viaApple ? "wechat" : "normal"
+        case .blocked(let reasons):
+            liveBlockers = reasons
+            next = "blocked"
+        case .pending(let executeAfter, let ended):
+            liveExecuteAfter = executeAfter
+            next = ended ? "cooling-ended" : "pending"
+        case .completed:
+            next = "completed"
+        case .signInAgain, .signedOut:
+            next = "signed-out"
+        case .noPermission:
+            next = "no-permission"
+        case .verificationUnavailable:
+            liveError = hub.text(C("当前设备暂不支持该账号的身份验证方式，请稍后重试", "This device can’t complete this account’s verification method yet. Try again later"))
+            next = "error"
+        case .failed(let message):
+            liveError = message
+            next = "error"
+        }
+        withAnimation(CheinMotion.pop) { phase = next }
     }
 }

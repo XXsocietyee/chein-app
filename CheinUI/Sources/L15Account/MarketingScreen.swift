@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinDesign
 import SwiftUI
 
@@ -7,6 +8,9 @@ struct MarketingScreen: View {
     let state: String
     @State private var phase: String
     @State private var retrying = false
+    /// Live merchant consents; nil keeps the prototype merchants.
+    @State private var liveRows: [L15SettingsMerchant]?
+    @State private var writing: String?
 
     init(state: String) {
         self.state = state
@@ -14,7 +18,13 @@ struct MarketingScreen: View {
     }
 
     private var merchants: [(id: String, name: CheinCopy, mark: String)] {
-        [
+        if let liveRows {
+            return liveRows.map { row in
+                let mark = row.name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0) } ?? "·"
+                return (id: row.id, name: C(row.name, row.name), mark: mark)
+            }
+        }
+        return [
             ("m0", C("外滩老码头咖啡", "Bund Old Dock Coffee"), "咖"),
             ("m1", C("寻味弄堂小馆", "Taste Seeker Alley Diner"), "寻"),
             ("m2", C("苏州河胶片冲印", "Suzhou Creek film lab"), "胶")
@@ -35,8 +45,16 @@ struct MarketingScreen: View {
                 content
             }
         }
+        .task {
+            await loadLive()
+        }
         .task(id: retrying) {
             guard retrying else { return }
+            if L15SettingsSource.data != nil {
+                await loadLive()
+                retrying = false
+                return
+            }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard retrying else { return }
             retrying = false
@@ -125,10 +143,19 @@ struct MarketingScreen: View {
     }
 
     private func toggle(_ title: CheinCopy, key: String, name: CheinCopy, coupon: Bool) -> some View {
-        let binding = Binding(
-            get: { hub.marketing[key] ?? false },
-            set: { hub.marketing[key] = $0 }
-        )
+        let binding: Binding<Bool>
+        if liveRows != nil {
+            let merchantID = String(key.dropLast(coupon ? "-coupon".count : "-event".count))
+            binding = Binding(
+                get: { liveValue(merchantID, coupon: coupon) },
+                set: { write(merchantID, coupon: coupon, on: $0, name: name) }
+            )
+        } else {
+            binding = Binding(
+                get: { hub.marketing[key] ?? false },
+                set: { hub.marketing[key] = $0 }
+            )
+        }
         let onText = merchantReceipt(name, coupon: coupon, on: true)
         let offText = merchantReceipt(name, coupon: coupon, on: false)
         return AccountToggleRow(title: title, isOn: binding, onText: onText, offText: offText)
@@ -143,4 +170,60 @@ private func merchantReceipt(_ name: CheinCopy, coupon: Bool, on: Bool) -> Chein
     return on
         ? C("已接收 \(name.zh) 的\(zhKind)", "You'll get \(enKind) from \(name.en)")
         : C("不再接收 \(name.zh) 的\(zhKind)", "You'll no longer get \(enKind) from \(name.en)")
+}
+
+extension MarketingScreen {
+    fileprivate func loadLive() async {
+        guard let data = L15SettingsSource.data else { return }
+        guard data.isSignedIn else {
+            withAnimation(CheinMotion.pop) { phase = "signed-out" }
+            return
+        }
+        if liveRows == nil { phase = "loading" }
+        let result: CheinLoad<[L15SettingsMerchant]> = await data.settingsMarketing()
+        withAnimation(CheinMotion.pop) {
+            switch result {
+            case .loading:
+                phase = "loading"
+            case .loaded(let rows):
+                liveRows = rows
+                phase = rows.isEmpty ? "empty" : "normal"
+            case .empty:
+                liveRows = []
+                phase = "empty"
+            case .failed:
+                phase = "error"
+            }
+        }
+    }
+
+    fileprivate func liveValue(_ merchantID: String, coupon: Bool) -> Bool {
+        guard let row = liveRows?.first(where: { $0.id == merchantID }) else { return false }
+        return coupon ? row.couponOn : row.eventOn
+    }
+
+    /// The switch moves only once the server confirms; a failure restores it and shows the 未更新 banner.
+    fileprivate func write(_ merchantID: String, coupon: Bool, on: Bool, name: CheinCopy) {
+        guard let data = L15SettingsSource.data, writing == nil else { return }
+        guard let row = liveRows?.first(where: { $0.id == merchantID }), row.editable else {
+            hub.say(C("上一次修改还在确认中，请稍后再试", "Your last change is still being confirmed. Try again shortly"), haptic: .warning)
+            return
+        }
+        writing = merchantID
+        hub.pulse(.selection)
+        Task { @MainActor in
+            let result: L15SettingsMarketingWrite = await data.settingsSetMarketing(merchantID: merchantID, coupon: coupon, on: on)
+            writing = nil
+            switch result {
+            case .saved(let rows):
+                withAnimation(CheinMotion.pop) {
+                    liveRows = rows
+                    phase = rows.isEmpty ? "empty" : "normal"
+                }
+            case .failed:
+                withAnimation(CheinMotion.pop) { phase = "failed" }
+                hub.pulse(.warning)
+            }
+        }
+    }
 }
