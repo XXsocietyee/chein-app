@@ -2260,9 +2260,25 @@ struct ClubAIPlanPage: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             guard ticket == token else { return }
-            session.open(CheinLink.to("publish-topic"))
+            session.open(CheinLink.to("publish-topic"), params: seedParams(name: trimmed))
             session.say(CheinCopy(zh: "已创建「\(trimmed)」", en: "Created “\(trimmed)”"))
         }
+    }
+}
+
+extension ClubAIPlanPage {
+    /// publish-topic seed: the theme name, and in live mode the generated plan as the theme description
+    /// (title, meta and route stops) so the editor does not start blank. Previews keep the name only.
+    fileprivate func seedParams(name: String) -> [String: String] {
+        var params: [String: String] = ["name": name]
+        guard let plan: L08OpPlan = livePlans?.first else { return params }
+        var lines: [String] = [plan.title.zh]
+        let meta: [String] = plan.meta.map { (copy: CheinCopy) -> String in copy.zh }
+        if !meta.isEmpty { lines.append(meta.joined(separator: " · ")) }
+        let steps: [String] = plan.steps.map { (copy: CheinCopy) -> String in copy.zh }
+        if !steps.isEmpty { lines.append(steps.joined(separator: " → ")) }
+        params["desc"] = lines.joined(separator: "\n")
+        return params
     }
 }
 

@@ -7,11 +7,14 @@ struct L08Route: Hashable {
     let pageID: String
     let state: String
     let clubID: String?
+    /// Push params for another lane's page (`L08ExternalPage` → `CheinRoutedPage(params:)`).
+    let params: [String: String]
 
-    init(pageID: String, state: String = "normal", clubID: String? = nil) {
+    init(pageID: String, state: String = "normal", clubID: String? = nil, params: [String: String] = [:]) {
         self.pageID = CheinLink.to(pageID)
         self.state = state
         self.clubID = clubID
+        self.params = params
     }
 }
 
@@ -41,8 +44,8 @@ final class L08Session: ObservableObject {
     @Published var undo: L08UndoOffer?
     @Published var undoToken = 0
 
-    func open(_ pageID: String, state: String = "normal", clubID: String? = nil) {
-        path.append(L08Route(pageID: pageID, state: state, clubID: clubID))
+    func open(_ pageID: String, state: String = "normal", clubID: String? = nil, params: [String: String] = [:]) {
+        path.append(L08Route(pageID: pageID, state: state, clubID: clubID, params: params))
     }
 
     func back(fromForm: Bool = false) {
@@ -504,7 +507,7 @@ public struct L08Screen: View {
             }
             .navigationDestination(for: L08Route.self) { route in
                 L08SwipeBack {
-                    L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID)
+                    L08PageBody(pageID: route.pageID, state: route.state, clubID: route.clubID ?? clubID, params: route.params)
                 }
                 .environment(\.l08Root, false)
             }
@@ -544,6 +547,7 @@ struct L08PageBody: View {
     let pageID: String
     let state: String
     var clubID: String? = nil
+    var params: [String: String] = [:]
     @Environment(\.cheinSessionPage) private var sessionPage
 
     var body: some View {
@@ -592,7 +596,7 @@ struct L08PageBody: View {
             } else {
                 ClubAIPlanPage(state: state)
             }
-        default: L08ExternalPage(pageID: pageID)
+        default: L08ExternalPage(pageID: pageID, params: params)
         }
     }
 }
@@ -600,9 +604,10 @@ struct L08PageBody: View {
 struct L08ExternalPage: View {
     @EnvironmentObject private var session: L08Session
     let pageID: String
+    var params: [String: String] = [:]
 
     var body: some View {
-        CheinRoutedPage(id: pageID) { laneFallback }
+        CheinRoutedPage(id: pageID, params: params) { laneFallback }
     }
 
     @ViewBuilder private var laneFallback: some View {

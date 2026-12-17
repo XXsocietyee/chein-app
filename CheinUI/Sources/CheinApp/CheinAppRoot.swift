@@ -100,7 +100,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
             AnyView(L18PublishScreen(
                 pageID: id,
                 state: state,
-                params: id == "publish-topic" ? params.filter { $0.key == "name" || $0.key == "color" } : [:]
+                params: L18RootParams.filter(id, params)
             ))
         case .games:
             AnyView(L19GamesRoot(
@@ -113,6 +113,21 @@ public enum CheinLane: String, CaseIterable, Sendable {
                 params: id == "play-merchant" ? params.filter { $0.key == "id" } : [:]
             ))
         }
+    }
+}
+
+/// Which push params reach an L18 page from the root router: publish-topic's seed (name / color / club-ai-plan
+/// desc), and the topic / node / partner ids the live merchant and pricing pages need (wave 3 L18-merchant).
+enum L18RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: Set<String>
+        switch id {
+        case "publish-topic": keys = ["name", "color", "desc"]
+        case "topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner":
+            keys = ["topicId", "topic", "id", "nodeId", "node", "toId", "toType", "registrationId"]
+        default: keys = []
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
     }
 }
 

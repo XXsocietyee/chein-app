@@ -36,8 +36,14 @@ struct TopicMerchantApplyScreen: View {
     @State private var toast: L18TpmToastItem?
     @State private var opened: String?
     @State private var sheet: L18TpmApplySheet?
+    /// Range ends keyed `yyyymmdd` (`L18TpmMonth`), so a live range may span months.
     @State private var calA: Int?
     @State private var calB: Int?
+    /// The month the calendar sheet shows, and the first selectable day (prototype: 2026-12-11; live: today).
+    @State private var calMonth: L18TpmMonth = .prototype
+    @State private var calMin: Int = L18TpmMonth.prototypeMin
+    @State private var calFirst: L18TpmMonth = .prototype
+    @State private var calLive = false
     @State private var editing: Bool
     @State private var removedIndex: Int?
     @State private var removedPhoto: L18TpmPhoto?
@@ -619,8 +625,8 @@ struct TopicMerchantApplyScreen: View {
 
     private var dateValue: CheinCopy? {
         guard let startDay, let endDay else { return nil }
-        let start = String(format: "2026-12-%02d", startDay)
-        let end = String(format: "2026-12-%02d", endDay)
+        let start: String = L18TpmMonth.wire(startDay)
+        let end: String = L18TpmMonth.wire(endDay)
         return CheinCopy(zh: "\(start)  至  \(end)", en: "\(start)  to  \(end)")
     }
 
@@ -784,10 +790,13 @@ struct TopicMerchantApplyScreen: View {
 
     private var calSummary: CheinCopy {
         if let calA, let calB {
-            return CheinCopy(zh: "12月\(calA)日 至 12月\(calB)日", en: "Dec \(calA) to Dec \(calB)")
+            let a = L18TpmMonth.short(calA)
+            let b = L18TpmMonth.short(calB)
+            return CheinCopy(zh: "\(a.zh) 至 \(b.zh)", en: "\(a.en) to \(b.en)")
         }
         if let calA {
-            return CheinCopy(zh: "12月\(calA)日 起", en: "From Dec \(calA)")
+            let a = L18TpmMonth.short(calA)
+            return CheinCopy(zh: "\(a.zh) 起", en: "From \(a.en)")
         }
         return CheinCopy(zh: "先选开始日期", en: "Pick a start date first")
     }
@@ -797,7 +806,13 @@ struct TopicMerchantApplyScreen: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs / 2), count: 7)
         return VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack {
-                L18Label(copy: CheinCopy(zh: "2026年12月", en: "December 2026"), style: .body, weight: .semibold)
+                if calMonth != calFirst {
+                    monthStep("chevron.left", -1)
+                }
+                L18Label(copy: CheinCopy(zh: calMonth.title.zh, en: calMonth.title.en), style: .body, weight: .semibold)
+                if liveTarget != nil, calFirst.distance(to: calMonth) < L18TpmMonth.liveSpan {
+                    monthStep("chevron.right", 1)
+                }
                 Spacer(minLength: CheinSpace.side)
                 L18Label(copy: calSummary, style: .footnote, color: CheinColor.textTertiary, align: .trailing)
                     .contentTransition(.opacity)
@@ -813,11 +828,11 @@ struct TopicMerchantApplyScreen: View {
                         .padding(.vertical, CheinRadius.xs / 2)
                         .accessibilityHidden(true)
                 }
-                ForEach(0..<2, id: \.self) { _ in
+                ForEach(0..<calMonth.leading, id: \.self) { _ in
                     Color.clear.frame(height: 1)
                 }
-                ForEach(1...31, id: \.self) { day in
-                    dayCell(day)
+                ForEach(1...calMonth.count, id: \.self) { day in
+                    dayCell(calMonth.key(day))
                 }
             }
             L18GateButton(
@@ -837,15 +852,33 @@ struct TopicMerchantApplyScreen: View {
         .animation(CheinMotion.glass, value: calB)
     }
 
+    /// Live: page the calendar one month (not before the current month, at most `liveSpan` ahead).
+    private func monthStep(_ symbol: String, _ delta: Int) -> some View {
+        Button {
+            pickTick += 1
+            withAnimation(CheinMotion.glass) { calMonth = calMonth.shifted(delta) }
+        } label: {
+            Image(systemName: symbol)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L18PressStyle(scale: 0.9))
+        .accessibilityLabel(Text(delta < 0 ? (lang == .en ? "Previous month" : "上个月") : (lang == .en ? "Next month" : "下个月")))
+    }
+
+    /// `day` is a `yyyymmdd` key (`L18TpmMonth.key`).
     private func dayCell(_ day: Int) -> some View {
-        let disabled = day < 11
+        let disabled = day < calMin
+        let label = L18TpmMonth.short(day)
         let edge = day == calA || day == calB
         var inside = false
         if let calA, let calB { inside = day > calA && day < calB }
         return Button {
             tapDay(day)
         } label: {
-            Text("\(day)")
+            Text("\(day % 100)")
                 .font(.chein(.subhead, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(edge ? CheinColor.primaryText : CheinColor.textPrimary)
@@ -862,7 +895,7 @@ struct TopicMerchantApplyScreen: View {
         .buttonStyle(L18PressStyle(scale: 0.9))
         .disabled(disabled)
         .opacity(disabled ? 0.35 : 1)
-        .accessibilityLabel(Text(lang == .en ? "December \(day)" : "12月\(day)日"))
+        .accessibilityLabel(Text(lang == .en ? label.en : label.zh))
         .accessibilityAddTraits(edge ? .isSelected : [])
     }
 
@@ -925,6 +958,14 @@ struct TopicMerchantApplyScreen: View {
         switch result {
         case .loaded(let target):
             liveTarget = target
+            // Live dates are real: the calendar opens on today's month and nothing before today is selectable.
+            if !calLive {
+                calLive = true
+                calFirst = L18TpmMonth.current()
+                calMonth = calFirst
+                calMin = L18TpmMonth.todayKey()
+                if let startDay, startDay < calMin { self.startDay = nil; endDay = nil }
+            }
             if let place, place >= target.places.count { self.place = nil }
             // 修改报名 needs the registration's own edit read (`.registration(id:)`), not wired here yet.
             editing = false
@@ -991,9 +1032,8 @@ struct TopicMerchantApplyScreen: View {
             place: target.places[index],
             note: rule.trimmingCharacters(in: .whitespacesAndNewlines),
             photoURLs: photos.map(\.path).filter { $0.hasPrefix("http") },
-            // The prototype's calendar is the December 2026 sheet; its days go out as that month.
-            startDay: String(format: "2026-12-%02d", startDay),
-            endDay: String(format: "2026-12-%02d", endDay),
+            startDay: L18TpmMonth.wire(startDay),
+            endDay: L18TpmMonth.wire(endDay),
             cooperateDate: slotIndex < Self.slotWire.count ? Self.slotWire[slotIndex] : "",
             limit: limit.trimmingCharacters(in: .whitespacesAndNewlines)
         )

@@ -82,7 +82,7 @@ struct TopicEditorScreen: View {
     /// zz-opt.js `DT` (tto-date): picked day/time and the visible month.
     @State private var wheel = WheelDate()
 
-    init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "") {
+    init(mode: TopicEditorMode, state: String, initialName: String = "", initialColor: String = "", initialDesc: String = "") {
         self.mode = mode
         self.state = state
         _live = State(initialValue: state)
@@ -96,6 +96,9 @@ struct TopicEditorScreen: View {
             if mode == .publish, state == "normal", !name.isEmpty {
                 draft.name = String(name.prefix(16))
                 draft.color = initialColor
+                // club-ai-plan seed: the generated plan becomes the starting description (200-char field).
+                let seed: String = initialDesc.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !seed.isEmpty { draft.desc = String(seed.prefix(200)) }
                 _toast = State(initialValue: CheinCopy(zh: "已创建「\(draft.name)」", en: "Created “\(draft.name)”"))
             }
             _form = State(initialValue: draft)
