@@ -490,7 +490,7 @@ public struct L08Screen: View {
     }
 
     public var body: some View {
-        if let sessionPage {
+        if let sessionPage, !L08Clubs.isLiveNative(pageID) {
             sessionPage(L08Clubs.sessionPath(for: pageID))
         } else {
             preview
@@ -544,8 +544,18 @@ struct L08PageBody: View {
     let pageID: String
     let state: String
     var clubID: String? = nil
+    @Environment(\.cheinSessionPage) private var sessionPage
 
     var body: some View {
+        // A live page pushed inside this stack keeps the host's screen for every page that is not live yet.
+        if let sessionPage, L08Clubs.ownsPage(pageID), !L08Clubs.isLiveNative(pageID) {
+            sessionPage(L08Clubs.sessionPath(for: pageID))
+        } else {
+            page
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         switch pageID {
         case "club-detail": ClubDetailPage(state: state, clubID: clubID).id(clubID)
         case "club-members": ClubMembersPage(state: state)
@@ -554,7 +564,7 @@ struct L08PageBody: View {
         case "club-apply": ClubApplyPage(state: state)
         case "club-create": ClubCreatePage(state: state)
         case "club-edit": ClubEditPage(state: state)
-        case "club-enroll": ClubEnrollPage(state: state)
+        case "club-enroll": ClubEnrollPage(state: state, clubID: clubID)
         case "club-join-requests": ClubJoinRequestsPage(state: state)
         case "club-roles": ClubRolesPage(state: state)
         case "club-group-code": ClubGroupCodePage(state: state)

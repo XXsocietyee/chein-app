@@ -1271,6 +1271,13 @@ struct ClubApplyPage: View {
     @State private var localized = false
     @State private var successTicks = 0
     @State private var failTicks = 0
+    /// Live mode only: the page state the host status decided (overrides the prototype `state`).
+    @State private var live: String?
+    @State private var liveStarted = false
+    @State private var allowance: Int?
+
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+    private var shown: String { live ?? state }
 
     init(state: String) {
         self.state = state
@@ -1310,12 +1317,12 @@ struct ClubApplyPage: View {
 
     var body: some View {
         Group {
-            if !recovered && state == "loading" {
+            if !recovered && shown == "loading" {
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     header(showsStep: false)
                     L08FmSkeleton(rows: 3)
                 }
-            } else if !recovered && state == "error" {
+            } else if !recovered && shown == "error" {
                 VStack(alignment: .leading, spacing: 0) {
                     header(showsStep: false)
                     L08FmStateBox(
@@ -1327,7 +1334,7 @@ struct ClubApplyPage: View {
                         onPrimary: recheck
                     )
                 }
-            } else if state == "signed-out" {
+            } else if shown == "signed-out" {
                 VStack(alignment: .leading, spacing: 0) {
                     header(showsStep: false)
                     L08FmStateBox(
@@ -1337,7 +1344,7 @@ struct ClubApplyPage: View {
                         onPrimary: { session.leaveForm(to: CheinLink.to("login")) }
                     )
                 }
-            } else if state == "merchant" {
+            } else if shown == "merchant" {
                 VStack(alignment: .leading, spacing: 0) {
                     header(showsStep: false)
                     L08FmStateBox(
@@ -1362,10 +1369,15 @@ struct ClubApplyPage: View {
         }
         .onAppear {
             localize()
-            if state == "submitting", !seededSubmit {
+            if state == "submitting", !seededSubmit, data == nil {
                 seededSubmit = true
                 finishSubmit()
             }
+        }
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadStatus(first: true)
         }
         .l08FmLeave {
             token = UUID()
@@ -1498,8 +1510,10 @@ struct ClubApplyPage: View {
                 .padding(.horizontal, CheinRadius.s)
                 .frame(minHeight: CheinSpace.titleToContent)
                 .background(CheinColor.success.opacity(0.16), in: Capsule())
-                kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
-                kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 2 个", en: "Up to 2"))
+                if data == nil || !leaderName.isEmpty {
+                    kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
+                }
+                kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 \(allowance ?? 2) 个", en: "Up to \(allowance ?? 2)"))
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1596,6 +1610,16 @@ struct ClubApplyPage: View {
         } else {
             certToggle
                 .l08FmRise(1)
+            if data == nil {
+                certGrid
+            }
+        }
+    }
+
+    /// Credential photos. Live mode hides it: the native page has no photo picker / OSS upload yet,
+    /// so the application is sent with `certImages` empty (as the old screen does with no photos).
+    @ViewBuilder private var certGrid: some View {
+        Group {
             L08Text(copy: CheinCopy(zh: "资质 / 案例图", en: "Credentials / case photos"), style: .footnote, weight: .medium, color: CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.bottom, -CheinRadius.xs)
@@ -1709,6 +1733,13 @@ struct ClubApplyPage: View {
     private func recheck() {
         guard !checking else { return }
         checking = true
+        if data != nil {
+            Task { @MainActor in
+                await loadStatus(first: false)
+                checking = false
+            }
+            return
+        }
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
@@ -1772,6 +1803,26 @@ struct ClubApplyPage: View {
 
     private func finishSubmit() {
         let ticket = token
+        if let data {
+            let application = L08HostApplication(
+                leaderName: leaderName.trimmingCharacters(in: .whitespacesAndNewlines),
+                phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
+                identity: identity.trimmingCharacters(in: .whitespacesAndNewlines),
+                coFounders: coFounders.trimmingCharacters(in: .whitespacesAndNewlines),
+                experience: experience,
+                maxEventSize: maxSize.trimmingCharacters(in: .whitespacesAndNewlines),
+                avgEventSize: avgSize.trimmingCharacters(in: .whitespacesAndNewlines),
+                capabilities: L08ClubCopy.capabilities.map { $0.0 }.filter { caps.contains($0) },
+                hasGuideCert: hasCert
+            )
+            Task { @MainActor in
+                let result = await data.applyHost(application)
+                guard ticket == token else { return }
+                submitting = false
+                applyResult(result)
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1200))
             guard ticket == token else { return }
@@ -1787,6 +1838,70 @@ struct ClubApplyPage: View {
             successTicks += 1
             withAnimation(CheinMotion.push) { mode = "done" }
             say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
+        }
+    }
+
+    // MARK: live data
+
+    /// Reads the host status (`api/publisher/identity/status`) and picks the page state the prototype defines for it.
+    private func loadStatus(first: Bool) async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            live = "signed-out"
+            return
+        }
+        if first { live = "loading" }
+        let result = await data.hostStatus()
+        switch result {
+        case .loaded(let status):
+            allowance = status.allowance
+            switch status.role {
+            case .player:
+                withAnimation(CheinMotion.push) {
+                    live = "normal"
+                    if mode != "form" { mode = "intro" }
+                }
+            case .host:
+                withAnimation(CheinMotion.push) {
+                    live = "normal"
+                    mode = "done"
+                }
+            case .merchant:
+                live = "merchant"
+            case .signedOut:
+                live = "signed-out"
+            }
+            if !first { successTicks += 1 }
+        case .loading:
+            break
+        case .empty, .failed:
+            if !first { failTicks += 1 }
+            live = "error"
+        }
+    }
+
+    private func applyResult(_ result: L08HostApplyResult) {
+        switch result {
+        case .accepted(let granted):
+            if let granted { allowance = granted }
+            successTicks += 1
+            withAnimation(CheinMotion.push) { mode = "done" }
+            say(CheinCopy(zh: "已成为俱乐部主理人", en: "Became a club manager"))
+        case .signedOut:
+            failTicks += 1
+            live = "signed-out"
+        case .rejected(let message), .notSent(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) {
+                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                    ?? CheinCopy(zh: "网络异常，请检查连接后重试", en: "Network error. Check your connection and try again")
+            }
+        case .unknown(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) {
+                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                    ?? CheinCopy(zh: "提交结果还没确认，请稍后回到这里查看", en: "We couldn't confirm the result yet. Check back here in a moment")
+            }
         }
     }
 
@@ -1872,6 +1987,13 @@ struct ClubCreatePage: View {
     @State private var successTicks = 0
     @State private var failTicks = 0
     @FocusState private var nameFocused: Bool
+    /// Live mode only: the page state the create eligibility decided (overrides the prototype `state`).
+    @State private var live: String?
+    @State private var liveStarted = false
+    @State private var createdClubID: String?
+
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+    private var shown: String { live ?? state }
 
     init(state: String) {
         self.state = state
@@ -1918,9 +2040,9 @@ struct ClubCreatePage: View {
 
     var body: some View {
         Group {
-            if !recovered && state == "loading" {
+            if !recovered && shown == "loading" {
                 blocked(L08FmStateBox(spinner: true, title: CheinCopy(zh: "正在确认创建资格", en: "Confirming creation eligibility")))
-            } else if !recovered && state == "error" {
+            } else if !recovered && shown == "error" {
                 blocked(
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
@@ -1933,7 +2055,7 @@ struct ClubCreatePage: View {
                         onSecondary: { session.leaveForm() }
                     )
                 )
-            } else if state == "signed-out" {
+            } else if shown == "signed-out" {
                 blocked(
                     L08FmStateBox(
                         symbol: "person",
@@ -1942,7 +2064,7 @@ struct ClubCreatePage: View {
                         onPrimary: { session.leaveForm(to: CheinLink.to("login")) }
                     )
                 )
-            } else if state == "no-permission" {
+            } else if shown == "no-permission" {
                 blocked(
                     L08FmStateBox(
                         symbol: "lock",
@@ -1954,7 +2076,7 @@ struct ClubCreatePage: View {
                         onSecondary: { session.leaveForm() }
                     )
                 )
-            } else if state == "limit" {
+            } else if shown == "limit" {
                 blocked(
                     L08FmStateBox(
                         symbol: "tray",
@@ -1975,6 +2097,11 @@ struct ClubCreatePage: View {
             if mode == "form" { CheinAmbientGround() } else { CheinColor.ground }
         }
         .onAppear(perform: localize)
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadEligibility(first: true)
+        }
         .l08FmLeave {
             token = UUID()
             submitting = false
@@ -2135,7 +2262,14 @@ struct ClubCreatePage: View {
                 : CheinCopy(zh: "俱乐部已创建", en: "Club created"),
             detail: CheinCopy(zh: "\(name) · \(city)", en: "\(name) · \(city)"),
             primary: CheinCopy(zh: "进入俱乐部管理", en: "Open club management"),
-            onPrimary: { session.leaveForm(to: CheinLink.to("club-detail"), state: "owner") }
+            onPrimary: {
+                if data != nil {
+                    session.toast = nil
+                    session.open(CheinLink.to("club-detail"), state: "owner", clubID: createdClubID)
+                } else {
+                    session.leaveForm(to: CheinLink.to("club-detail"), state: "owner")
+                }
+            }
         )
         .padding(.horizontal, -CheinSpace.side)
         .padding(.top, 120 - 28 - CheinHit.minimum)
@@ -2192,11 +2326,15 @@ struct ClubCreatePage: View {
                 .padding(.top, -4)
                 .accessibilityLabel(Text(CheinCopy(zh: "已选 \(prefs.count) / 3", en: "Selected \(prefs.count) of 3").text(lang)))
         } else if step == 3 {
-            HStack(alignment: .top, spacing: CheinRadius.s - 2) {
-                imageButton(CheinCopy(zh: "封面 · 16:9 横图", en: "Cover · 16:9 landscape"), access: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover"), value: cover, square: false) { openSheet("cover") }
-                imageButton(CheinCopy(zh: "Logo 1:1", en: "Logo 1:1"), access: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo"), value: logo, square: true) { openSheet("logo") }
+            // Live mode hides the cover / logo pickers: their pictures are prototype art and the native page has no
+            // reviewed media upload yet (`ClubCreatePageModel.mediaUploadVisible == false`); set them later in 编辑资料.
+            if data == nil {
+                HStack(alignment: .top, spacing: CheinRadius.s - 2) {
+                    imageButton(CheinCopy(zh: "封面 · 16:9 横图", en: "Cover · 16:9 landscape"), access: CheinCopy(zh: "选择俱乐部封面", en: "Choose a club cover"), value: cover, square: false) { openSheet("cover") }
+                    imageButton(CheinCopy(zh: "Logo 1:1", en: "Logo 1:1"), access: CheinCopy(zh: "选择俱乐部Logo", en: "Choose a club logo"), value: logo, square: true) { openSheet("logo") }
+                }
+                .l08FmRise(1)
             }
-            .l08FmRise(1)
             L08FmLabeled(label: CheinCopy(zh: "俱乐部名称", en: "Club name"), text: $name, placeholder: CheinCopy(zh: "给你的俱乐部起个名字", en: "Name your club"), required: true, error: nameError, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
                 .focused($nameFocused)
@@ -2365,6 +2503,13 @@ struct ClubCreatePage: View {
     private func recheck() {
         guard !checking else { return }
         checking = true
+        if data != nil {
+            Task { @MainActor in
+                await loadEligibility(first: false)
+                checking = false
+            }
+            return
+        }
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
@@ -2400,6 +2545,8 @@ struct ClubCreatePage: View {
     }
 
     private func checkName() {
+        // Live mode asks the server (`api/club/name-check`) when the step advances; the sample list is prototype-only.
+        if data != nil { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let taken = L08ClubCopy.taken.contains { $0.compare(trimmed, options: .caseInsensitive) == .orderedSame }
         nameError = taken ? CheinCopy(zh: "俱乐部名称已被使用，请换一个", en: "That club name is taken. Please choose another") : nil
@@ -2418,6 +2565,24 @@ struct ClubCreatePage: View {
             }
             return
         }
+        if step == 3, let data {
+            nameFocused = false
+            submitting = true
+            let ticket = token
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { @MainActor in
+                let result = await data.checkClubName(trimmed)
+                guard ticket == token else { return }
+                submitting = false
+                if case .taken(let message) = result {
+                    failTicks += 1
+                    withAnimation(CheinMotion.pop) { nameError = CheinCopy(zh: message, en: message) }
+                    return
+                }
+                withAnimation(CheinMotion.push) { step = 4 }
+            }
+            return
+        }
         if step < 4 {
             nameFocused = false
             withAnimation(CheinMotion.push) { step += 1 }
@@ -2431,6 +2596,19 @@ struct ClubCreatePage: View {
         withAnimation(CheinMotion.pop) { submitError = nil }
         let ticket = token
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let data {
+            let draft = L08ClubDraft(clubType: clubType, prefs: prefs, name: trimmed, about: about.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     city: city.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     keywords: keywords.trimmingCharacters(in: .whitespacesAndNewlines),
+                                     style: style.trimmingCharacters(in: .whitespacesAndNewlines))
+            Task { @MainActor in
+                let result = await data.createClub(draft)
+                guard ticket == token else { return }
+                submitting = false
+                createResult(result)
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1100))
             guard ticket == token else { return }
@@ -2447,6 +2625,76 @@ struct ClubCreatePage: View {
             }
             successTicks += 1
             withAnimation(CheinMotion.push) { mode = "done" }
+        }
+    }
+
+    // MARK: live data
+
+    /// `ClubOperationsSnapshot` for `.create`: host role and owned clubs decide intro / 前往申请 / 上限.
+    private func loadEligibility(first: Bool) async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            live = "signed-out"
+            return
+        }
+        if first { live = "loading" }
+        let result = await data.createEligibility()
+        switch result {
+        case .loaded(let eligibility):
+            switch eligibility {
+            case .allowed:
+                withAnimation(CheinMotion.push) {
+                    live = "normal"
+                    if mode != "form" { mode = "intro" }
+                }
+                if !first { successTicks += 1 }
+            case .notHost:
+                live = "no-permission"
+            case .limit:
+                live = "limit"
+            case .signedOut:
+                live = "signed-out"
+            case .closed:
+                if !first { failTicks += 1 }
+                live = "error"
+            }
+        case .loading:
+            break
+        case .empty, .failed:
+            if !first { failTicks += 1 }
+            live = "error"
+        }
+    }
+
+    private func createResult(_ result: L08CreateResult) {
+        let taken = CheinCopy(zh: "俱乐部名称已被使用，请换一个", en: "That club name is taken. Please choose another")
+        switch result {
+        case .created(let clubID), .pendingReview(let clubID):
+            createdClubID = clubID
+            if case .pendingReview = result { review = true }
+            successTicks += 1
+            withAnimation(CheinMotion.push) { mode = "done" }
+        case .nameTaken(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) {
+                nameError = message.map { CheinCopy(zh: $0, en: $0) } ?? taken
+                submitError = nameError
+                nameTaken = true
+            }
+        case .signedOut:
+            failTicks += 1
+            live = "signed-out"
+        case .rejected(let message), .notSent(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) {
+                submitError = message.map { CheinCopy(zh: $0, en: $0) } ?? L08ClubCopy.hiccup
+            }
+        case .unknown(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) {
+                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                    ?? CheinCopy(zh: "创建结果还没确认，请稍后在我的俱乐部查看", en: "We couldn't confirm the result yet. Check My clubs in a moment")
+            }
         }
     }
 }
