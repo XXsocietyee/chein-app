@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import CheinDesign
 
 struct L13CouponWalletView: View {
@@ -345,6 +346,10 @@ struct L13CouponDetailView: View {
     @State private var retrying = false
     @State private var live: String
     @State private var covers: [L13Cover] = []
+    @Environment(\.scenePhase) private var scenePhase
+    /// Live: the app's redeem-code session for this coupon (nil in previews / CheinHost / tests).
+    @State private var codeSession: L13CouponCodeSession?
+    @State private var code: L13CouponCodeSnapshot = .loading
 
     /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
     let ref: String?
@@ -368,6 +373,64 @@ struct L13CouponDetailView: View {
         }
         live = "loading"
         live = await session.l13LoadCoupon(data, id: id)
+        // Only a usable coupon of the owner asks for a code (used / expired / void / not-mine stay results).
+        guard live == "normal" else { return }
+        guard let made = data.couponCode(id: id) else {
+            code = .off
+            return
+        }
+        codeSession = made
+        code = .loading
+        await made.start()
+        apply(made.snapshot)
+    }
+
+    /// Live: map the redeem-code session into the page's own states.
+    private func apply(_ next: L13CouponCodeSnapshot) {
+        code = next
+        if let seconds = next.seconds { left = seconds }
+        switch next.phase {
+        case .used: live = "used"
+        case .expired: live = "expired"
+        case .void: live = "unavailable"
+        case .notMine: live = "not-mine"
+        case .waiting: live = "not-started"
+        case .needsSignIn: live = "live-login"
+        case .failed, .serviceDisabled: live = "error"
+        case .ready: live = next.pollDelayed ? "poll-error" : "normal"
+        case .loading, .paused, .off: live = "normal"
+        }
+    }
+
+    /// Live: 1 s ticks while the page is active (countdown, re-issue at expiry, redemption polling every 5 s).
+    /// Runs in every phase, so a not-started coupon wakes at its start time.
+    private var liveLoopKey: String {
+        (codeSession == nil ? "none" : "code") + (scenePhase == .active ? "-active" : "-inactive")
+    }
+
+    private func liveLoop() async {
+        guard let running = codeSession else { return }
+        guard scenePhase == .active else {
+            running.pause()
+            apply(running.snapshot)
+            return
+        }
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            await running.tick()
+            guard !Task.isCancelled else { return }
+            apply(running.snapshot)
+        }
+    }
+
+    private func liveRetry() {
+        guard let running = codeSession else { return }
+        session.pulse(.light)
+        Task { @MainActor in
+            await running.retry()
+            apply(running.snapshot)
+        }
     }
     private var counting: Bool { live == "normal" || live == "landscape" || live == "poll-error" }
 
@@ -383,8 +446,16 @@ struct L13CouponDetailView: View {
                     session.back()
                 }
             case "not-started":
-                L13BusyStatus(title: L13Copy.notYet, detail: L13Copy.notYetDetail, symbol: "clock", actionTitle: L13Copy.fetchAgain) {
-                    session.toast(L13Copy.notYet, haptic: .warning)
+                L13BusyStatus(title: L13Copy.notYet, detail: notYetLine, symbol: "clock", actionTitle: L13Copy.fetchAgain, waits: codeSession == nil) {
+                    if codeSession != nil {
+                        liveRetry()
+                    } else {
+                        session.toast(L13Copy.notYet, haptic: .warning)
+                    }
+                }
+            case "live-login":
+                L13BusyStatus(title: L13LiveCopy.couponLogin, symbol: "person.crop.circle", actionTitle: L13LiveCopy.signIn, waits: false) {
+                    session.go("login")
                 }
             case "loading":
                 RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
@@ -447,10 +518,29 @@ struct L13CouponDetailView: View {
         .overlay { L13CoverHost(stack: $covers) }
         .task(id: live) { await tick() }
         .task { await reloadLive() }
+        .task(id: liveLoopKey) { await liveLoop() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let running = codeSession else { return }
+            Task { @MainActor in
+                await running.resume()
+                apply(running.snapshot)
+            }
+        }
+        .onDisappear {
+            codeSession?.end()
+            codeSession = nil
+        }
+    }
+
+    private var notYetLine: CheinCopy {
+        if session.data == nil { return L13Copy.notYetDetail }
+        if let day = code.startsAt { return L13LiveCopy.couponFrom(day) }
+        return coupon.date
     }
 
     private var usedLine: CheinCopy {
-        let used = coupon.used ?? L13Copy.usedOnDec11
+        let liveUsed: CheinCopy? = code.usedAt.map { L13LiveCopy.couponUsedAt($0) }
+        let used = liveUsed ?? coupon.used ?? L13Copy.usedOnDec11
         return CheinCopy(zh: "\(used.zh) · \(coupon.merchant.zh)", en: "\(used.en) · \(coupon.merchant.en)")
     }
 
@@ -464,8 +554,12 @@ struct L13CouponDetailView: View {
                     .accessibilityAddTraits(.isHeader)
                 if live == "poll-error" {
                     L13ErrBanner(copy: L13Copy.pollError, actionTitle: L13Copy.retry) {
-                        live = "normal"
-                        session.pulse(.success)
+                        if codeSession != nil {
+                            liveRetry()
+                        } else {
+                            live = "normal"
+                            session.pulse(.success)
+                        }
                     }
                     .padding(.bottom, CheinRadius.s - CheinSpace.side)
                 }
@@ -570,13 +664,7 @@ struct L13CouponDetailView: View {
                 retryPrompt
             } else {
                 if session.data != nil {
-                    // Live: the coupon redeem-code mint is not wired here yet; never show a fake code.
-                    L13QRCode(seed: "e", dimmed: true, couponMark: true)
-                        .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
-                        .blur(radius: CheinRadius.s / 2)
-                        .accessibilityHidden(true)
-                    L13Text(copy: L13LiveCopy.couponCodeLater, style: .footnote, color: CheinColor.primaryText, alignment: .center)
-                        .padding(CheinSpace.side)
+                    liveCode
                 } else {
                     Button(action: refresh) {
                         L13QRCode(seed: coupon.id + "\(seed)", couponMark: true)
@@ -595,9 +683,53 @@ struct L13CouponDetailView: View {
         .clipShape(CheinRadius.continuous(CheinRadius.m))
     }
 
+    /// Live: only a server-issued code is ever drawn; otherwise a blurred placeholder with one line.
+    @ViewBuilder
+    private var liveCode: some View {
+        if code.phase == .ready, let token = code.token {
+            Button(action: refresh) {
+                L13LiveQR(text: token)
+                    .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                    .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
+            }
+            .buttonStyle(L13PressStyle())
+            .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
+        } else if code.phase == .ready, let bytes = code.image, let picture = UIImage(data: bytes) {
+            Image(uiImage: picture)
+                .resizable()
+                .interpolation(.none)
+                .aspectRatio(1, contentMode: .fit)
+                .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
+                .accessibilityLabel(Text(L13Copy.showCoupon.text(lang)))
+        } else {
+            L13QRCode(seed: "e", dimmed: true, couponMark: true)
+                .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                .blur(radius: CheinRadius.s / 2)
+                .accessibilityHidden(true)
+            L13Text(copy: liveCodeLine, style: .footnote, color: CheinColor.primaryText, alignment: .center)
+                .padding(CheinSpace.side)
+        }
+    }
+
+    private var liveCodeLine: CheinCopy {
+        switch code.phase {
+        case .off: return L13LiveCopy.couponCodeLater
+        case .paused: return L13LiveCopy.couponCodePaused
+        case .serviceDisabled: return L13LiveCopy.couponServiceOff
+        default: return L13LiveCopy.couponCodeLoading
+        }
+    }
+
+    /// Live countdown: an em dash while no code is shown.
+    private var leftText: String {
+        if session.data == nil { return "\(left)" }
+        return code.phase == .ready ? "\(code.seconds ?? left)" : "—"
+    }
+
     private var retryPrompt: some View {
         VStack(spacing: CheinRadius.xs) {
-            Text(L13Copy.codeMissing.text(lang))
+            Text((code.phase == .serviceDisabled && session.data != nil ? L13LiveCopy.couponServiceOff : L13Copy.codeMissing).text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.primaryText)
                 .multilineTextAlignment(.center)
@@ -625,7 +757,7 @@ struct L13CouponDetailView: View {
             if live != "error" {
                 (
                     Text(lang == .en ? "QR code refreshes in " : "二维码 ")
-                    + Text("\(left)").fontWeight(.bold)
+                    + Text(leftText).fontWeight(.bold)
                     + Text(lang == .en ? " s" : "s 后自动刷新")
                 )
                 .font(.chein(.caption))
@@ -703,12 +835,22 @@ struct L13CouponDetailView: View {
     }
 
     private func refresh() {
+        if session.data != nil {
+            guard codeSession != nil else { return }
+            liveRetry()
+            session.toast(L13Copy.codeRefreshed, haptic: .light)
+            return
+        }
         seed += 1
         left = 60
         session.toast(L13Copy.codeRefreshed, haptic: .light)
     }
 
     private func retry() {
+        if codeSession != nil {
+            liveRetry()
+            return
+        }
         guard !retrying else { return }
         retrying = true
         session.pulse(.light)
@@ -722,7 +864,8 @@ struct L13CouponDetailView: View {
     }
 
     private func tick() async {
-        guard counting else { return }
+        // Live codes count down from the session (`liveLoop`), never from the sample timer.
+        guard counting, session.data == nil else { return }
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled else { return }
