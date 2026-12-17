@@ -1,6 +1,7 @@
 name: CheinUI compile check
 # Pre-build for the cloud lanes: they cannot compile on Linux, so every PR into the native-UI
 # integration branch is compiled here (cached DerivedData), and the lane fixes errors until green.
+# One job only: the app build compiles the CheinUI package too (macOS runners are scarce).
 on:
   pull_request:
     branches: [swift/cheinui-only]
@@ -12,29 +13,6 @@ concurrency:
   group: cheinui-compile-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 jobs:
-  cheinui:
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { persist-credentials: false }
-      - uses: actions/cache@v4
-        with:
-          path: DerivedData-CheinUI
-          key: cheinui-dd-${{ runner.os }}-${{ hashFiles('CheinUI/Package.swift') }}-${{ github.sha }}
-          restore-keys: cheinui-dd-${{ runner.os }}-${{ hashFiles('CheinUI/Package.swift') }}-
-      - name: Build CheinUI (iOS Simulator)
-        working-directory: CheinUI
-        run: |
-          set -o pipefail
-          xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -scheme CheinUI-Package \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../DerivedData-CheinUI build 2>&1 \
-            | tee ../cheinui.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" ../cheinui.log
-      - name: Errors (one per line, for the lane to fix)
-        if: failure()
-        run: |
-          grep -oE "Sources/[^ ]*: error: .*" cheinui.log | sort -u | head -200 || true
   app:
     runs-on: macos-26
     timeout-minutes: 90
