@@ -2759,23 +2759,51 @@ struct ClubEditPage: View {
     @State private var limitTicks = 0
     @State private var handledTicks = 0
     @State private var quotaTicks = 0
+    /// Live data (L08ClubAdminData): the club's profile, uploads, save and dissolve. Nil → prototype samples.
+    private let live: L08EditLive?
+    /// Live read failed: 重新读取 asks the host to read again.
+    private let onReload: (() -> Void)?
+    @State private var uploading: String?
+    @State private var liveBlockers: [L08DissolveBlocker]?
+    @State private var blockersLoading = false
+    @State private var blockersFailed = false
 
-    init(state: String) {
+    init(state: String, live: L08EditLive? = nil, onReload: (() -> Void)? = nil) {
         self.state = state
+        self.live = live
+        self.onReload = onReload
         let club = L08Data.bund
-        _name = State(initialValue: club.name.zh)
-        _city = State(initialValue: club.city.zh)
-        _keywords = State(initialValue: "城市探索、解谜")
-        _styleName = State(initialValue: "轻松")
-        _intro = State(initialValue: L08ClubCopy.profileIntro.zh)
-        _clubType = State(initialValue: club.type.zh)
-        _prefs = State(initialValue: ["城市定向", "解谜路线"])
-        _needsReview = State(initialValue: club.joinPolicy == 1)
+        if let profile = live?.profile {
+            _name = State(initialValue: profile.name)
+            _city = State(initialValue: profile.city)
+            _keywords = State(initialValue: profile.keywords)
+            _styleName = State(initialValue: profile.style)
+            _intro = State(initialValue: profile.intro)
+            _clubType = State(initialValue: profile.clubType)
+            _prefs = State(initialValue: profile.prefs)
+            _needsReview = State(initialValue: profile.needsReview)
+            _memberFirst = State(initialValue: profile.memberFirst)
+            _quota = State(initialValue: profile.quota)
+            _logo = State(initialValue: profile.logoURL)
+            _cover = State(initialValue: profile.coverURL)
+        } else {
+            _name = State(initialValue: club.name.zh)
+            _city = State(initialValue: club.city.zh)
+            _keywords = State(initialValue: "城市探索、解谜")
+            _styleName = State(initialValue: "轻松")
+            _intro = State(initialValue: L08ClubCopy.profileIntro.zh)
+            _clubType = State(initialValue: club.type.zh)
+            _prefs = State(initialValue: ["城市定向", "解谜路线"])
+            _needsReview = State(initialValue: club.joinPolicy == 1)
+        }
         _forcedDirty = State(initialValue: state == "save-failed")
         _showDraft = State(initialValue: state == "draft")
         _saveError = State(initialValue: state == "save-failed")
         _failOnce = State(initialValue: state == "save-failed")
     }
+
+    /// Live: only the owner may change 会员经营配置 (an admin edits display fields only).
+    private var operationsLocked: Bool { live != nil && live?.profile.owner != true }
 
     private var snapshot: L08FmEditSnap {
         L08FmEditSnap(
@@ -2804,7 +2832,8 @@ struct ClubEditPage: View {
     }
 
     private var clubName: CheinCopy {
-        L08Data.bund.name
+        if let profile = live?.profile { return CheinCopy(zh: profile.name, en: profile.name) }
+        return L08Data.bund.name
     }
 
     var body: some View {
@@ -2991,7 +3020,7 @@ struct ClubEditPage: View {
         L08Group {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    L08Text(copy: CheinCopy(zh: "当前：公开加入 · 成员保留 4 个名额", en: "Current: Open to join · 4 spots reserved for members"), style: .body, weight: .medium)
+                    L08Text(copy: currentOperations, style: .body, weight: .medium)
                     L08Text(copy: CheinCopy(zh: "仅主理人可设置", en: "Only the club manager can set this"), style: .footnote, color: CheinColor.textTertiary)
                 }
                 .padding(.horizontal, 18)
@@ -3000,16 +3029,22 @@ struct ClubEditPage: View {
                 .accessibilityElement(children: .combine)
                 divider
                 toggleRow(CheinCopy(zh: "成员优先报名", en: "Member priority sign-up"), isOn: $memberFirst)
+                    .disabled(operationsLocked)
                 divider
                 toggleRow(CheinCopy(zh: "入会需要审批", en: "Joining requires approval"), isOn: $needsReview)
+                    .disabled(operationsLocked || (live != nil && live?.profile.joinPolicySupported != true))
                 divider
                 quotaRow
+                    .disabled(operationsLocked)
+                    .opacity(operationsLocked ? 0.5 : 1)
             }
             .padding(.vertical, 6)
         }
         L08Text(copy: CheinCopy(zh: "只有主理人能改经营配置", en: "Only the club manager can change business settings"), style: .footnote, color: CheinColor.textTertiary)
             .padding(.horizontal, 20)
             .padding(.top, CheinSpace.cardGap)
+        // Live: dissolve is owner-only and needs the governance context (ClubEditDissolveAccess).
+        if live == nil || live?.profile.canDissolve == true {
         L08FmGroupTitle(copy: CheinCopy(zh: "危险操作", en: "Dangerous action"))
         L08Group {
             Button(action: askDissolve) {
@@ -3025,6 +3060,7 @@ struct ClubEditPage: View {
             }
             .buttonStyle(L08PressStyle())
             .padding(.vertical, 6)
+        }
         }
         if saveError {
             L08FmInlineErr(
@@ -3044,6 +3080,18 @@ struct ClubEditPage: View {
             .fill(CheinColor.textPrimary.opacity(0.1))
             .frame(height: 0.5)
             .padding(.leading, 18)
+    }
+
+    /// 当前：… — the saved operation settings (live: the server's values, not the unsaved toggles).
+    private var currentOperations: CheinCopy {
+        guard let profile = live?.profile else {
+            return CheinCopy(zh: "当前：公开加入 · 成员保留 4 个名额", en: "Current: Open to join · 4 spots reserved for members")
+        }
+        let join: CheinCopy = profile.needsReview
+            ? CheinCopy(zh: "审批加入", en: "Approval to join")
+            : CheinCopy(zh: "公开加入", en: "Open to join")
+        return CheinCopy(zh: "当前：\(join.zh) · 成员保留 \(profile.quota) 个名额",
+                         en: "Current: \(join.en) · \(profile.quota) spots reserved for members")
     }
 
     /// `.banner.info` (blue-tinted note with the info glyph) and the two small grey pills under it.
@@ -3235,6 +3283,11 @@ struct ClubEditPage: View {
 
     /// `data-busy` 重新读取 → `{state:'normal'}`: the pill spins 0.9 s, then the form loads.
     private func reload() {
+        if let onReload {
+            checking = true
+            onReload()
+            return
+        }
         guard !checking else { return }
         checking = true
         let ticket = token
@@ -3282,6 +3335,10 @@ struct ClubEditPage: View {
         }
         saving = true
         let ticket = token
+        if let live {
+            Task { @MainActor in await liveSave(live, ticket: ticket) }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             guard ticket == token else { return }
@@ -3300,6 +3357,115 @@ struct ClubEditPage: View {
         }
     }
 
+    // MARK: live (L08ClubAdminData)
+
+    /// 保存修改 through the operations coordinator; the page re-reads the club afterwards (new baseline).
+    private func liveSave(_ live: L08EditLive, ticket: UUID) async {
+        let form = L08EditForm(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            city: city.trimmingCharacters(in: .whitespacesAndNewlines),
+            keywords: keywords, style: styleName, intro: intro, clubType: clubType, prefs: prefs,
+            memberFirst: memberFirst, quota: quota, needsReview: needsReview
+        )
+        let result: L08WriteResult = await live.data.saveProfile(clubID: live.profile.clubID, form: form)
+        guard ticket == token else { return }
+        saving = false
+        switch result {
+        case .done:
+            withAnimation(CheinMotion.pop) { saveError = false }
+            forcedDirty = false
+            baseline = snapshot
+            savedTicks += 1
+            say(CheinCopy(zh: "已保存", en: "Saved"))
+            live.reload()
+        case .signedOut:
+            failTicks += 1
+            say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+        case .rejected(let message):
+            failTicks += 1
+            withAnimation(CheinMotion.pop) { saveError = true }
+            if let message, !message.isEmpty { say(CheinCopy(zh: message, en: message)) }
+        case .notSent:
+            failTicks += 1
+            withAnimation(CheinMotion.pop) { saveError = true }
+            say(CheinCopy(zh: "资料已被更新或暂时无法保存，请重新读取后再改", en: "The profile changed or can't be saved right now. Reload and try again"))
+        case .unknown:
+            // It may have been saved: never offer a blind resend; re-read the club instead.
+            failTicks += 1
+            say(CheinCopy(zh: "保存结果未确认，正在重新读取", en: "Save not confirmed — reloading"))
+            live.reload()
+        }
+    }
+
+    /// A picked photo → cropped upload → staged for the next save (the preview switches to the uploaded image).
+    private func liveUpload(_ live: L08EditLive, kind: String, bytes: Data?) async {
+        guard uploading == nil else { return }
+        guard let bytes, !bytes.isEmpty else {
+            failTicks += 1
+            say(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one."))
+            return
+        }
+        uploading = kind
+        let field: L08ImageField = kind == "cover" ? .cover : .logo
+        let result: L08ImageUploadResult = await live.data.uploadClubImage(clubID: live.profile.clubID, field: field, image: bytes)
+        uploading = nil
+        switch result {
+        case .staged(let url):
+            withAnimation(CheinMotion.pop) {
+                if kind == "cover" { cover = url } else { logo = url }
+            }
+            sheet = nil
+            say(CheinCopy(zh: "已上传，保存后生效", en: "Uploaded — takes effect after you save"))
+        case .underReview:
+            sheet = nil
+            say(CheinCopy(zh: "图片审核中，通过后才能使用", en: "The image is under review and can be used once approved"))
+        case .signedOut:
+            failTicks += 1
+            say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+        case .unreadable:
+            failTicks += 1
+            say(CheinCopy(zh: "这张照片无法使用，请换一张", en: "This photo can't be used. Try another one."))
+        case .rejected:
+            failTicks += 1
+            say(CheinCopy(zh: "图片未通过检查，请换一张", en: "The image didn't pass the check. Try another one."))
+        case .notSent:
+            failTicks += 1
+            say(CheinCopy(zh: "没有上传成功，请重试", en: "Upload didn't go through. Please retry"))
+        case .unknown:
+            failTicks += 1
+            say(CheinCopy(zh: "上传结果未确认，请稍后重新打开编辑资料", en: "Upload not confirmed — reopen Edit profile later"))
+        }
+    }
+
+    /// 解散前待处理: the server's open deposits and settlements.
+    private func liveLoadBlockers(_ live: L08EditLive) async {
+        blockersLoading = true
+        blockersFailed = false
+        let load: CheinLoad<[L08DissolveBlocker]> = await live.data.dissolveBlockers(clubID: live.profile.clubID)
+        blockersLoading = false
+        switch load {
+        case .loaded(let rows): liveBlockers = rows
+        case .empty: liveBlockers = []
+        case .loading: liveBlockers = nil
+        case .failed:
+            liveBlockers = nil
+            blockersFailed = true
+        }
+    }
+
+    /// 去退款 / 去处理: the existing club pages that own the money (no money action happens here).
+    private func liveHandle(_ row: L08DissolveBlocker) {
+        guard let live else { return }
+        sheet = nil
+        let page: String = row.settlement ? "club-settlement" : "club-workbench"
+        let ticket = token
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(340))
+            guard ticket == token else { return }
+            session.open(CheinLink.to(page), clubID: live.profile.clubID)
+        }
+    }
+
     private func askDissolve() {
         pop = L08Dialog(
             title: CheinCopy(zh: "解散「\(clubName.zh)」？", en: "Disband “\(clubName.en)”?"),
@@ -3309,6 +3475,10 @@ struct ClubEditPage: View {
             destructive: true,
             onConfirm: {
                 let ticket = token
+                if let live {
+                    liveBlockers = nil
+                    Task { @MainActor in await liveLoadBlockers(live) }
+                }
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(320))
                     guard ticket == token else { return }
@@ -3325,11 +3495,31 @@ struct ClubEditPage: View {
                 L08Text(copy: kind == "cover" ? CheinCopy(zh: "更换封面", en: "Change cover") : CheinCopy(zh: "更换头像", en: "Change avatar"), style: .body, weight: .semibold)
                     .frame(maxWidth: .infinity)
                     .padding(.top, CheinRadius.xs / 2)
+                if let live {
+                    // Live: the owner's own photo, cropped to 1:1 / 16:9 and uploaded (the sample pool is prototype art).
+                    if live.profile.canUpload {
+                        L08AdminPhotoPick(title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"), busy: uploading == kind) { bytes in
+                            Task { @MainActor in await liveUpload(live, kind: kind, bytes: bytes) }
+                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        L08Text(copy: kind == "cover"
+                                    ? CheinCopy(zh: "封面会裁成 16:9，保存修改后生效", en: "The cover is cropped to 16:9 and takes effect after you save")
+                                    : CheinCopy(zh: "头像会裁成正方形，保存修改后生效", en: "The avatar is cropped square and takes effect after you save"),
+                                style: .footnote, color: CheinColor.textTertiary)
+                            .padding(.horizontal, CheinSpace.side)
+                    } else {
+                        L08Text(copy: CheinCopy(zh: "当前账号暂不能上传图片", en: "Image upload isn't available for this account yet"),
+                                style: .footnote, color: CheinColor.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, CheinSpace.side)
+                    }
+                } else {
                 L08FmPhotoStrip(tileWidth: 110, selected: kind == "cover" ? cover : logo) { path in
                     withAnimation(CheinMotion.pop) {
                         if kind == "cover" { cover = path } else { logo = path }
                     }
                     sheet = nil
+                }
                 }
             }
             .padding(.vertical, CheinSpace.side)
@@ -3413,7 +3603,7 @@ struct ClubEditPage: View {
     }
 
     private var dissolveSheet: some View {
-        let items: [(CheinCopy, CheinCopy, CheinCopy)] = [
+        let fixtureItems: [(CheinCopy, CheinCopy, CheinCopy)] = [
             (
                 CheinCopy(zh: "外滩夜行档案 · 12月12日场", en: "Bund Night Walk archive · Dec 12 session"),
                 CheinCopy(zh: "6 笔报名未结束 · ¥408.00", en: "6 sign-ups still open · ¥408.00"),
@@ -3425,7 +3615,18 @@ struct ClubEditPage: View {
                 CheinCopy(zh: "去处理", en: "Handle")
             )
         ]
-        let ready = handled.count == items.count
+        // Live: the server's blockers; dissolving is offered only once the read says nothing is open.
+        let liveRows: [L08DissolveBlocker] = liveBlockers ?? []
+        let items: [(CheinCopy, CheinCopy, CheinCopy)] = live == nil ? fixtureItems : liveRows.map { (row: L08DissolveBlocker) -> (CheinCopy, CheinCopy, CheinCopy) in
+            (
+                CheinCopy(zh: row.title, en: row.title),
+                CheinCopy(zh: row.detail, en: row.detail),
+                row.settlement ? CheinCopy(zh: "去处理", en: "Handle") : CheinCopy(zh: "去退款", en: "Request refund")
+            )
+        }
+        let ready: Bool = live == nil
+            ? handled.count == items.count
+            : (liveBlockers != nil && liveRows.isEmpty && !blockersLoading)
         let row = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
             : AnyLayout(HStackLayout(alignment: .center, spacing: CheinSpace.side))
@@ -3437,6 +3638,9 @@ struct ClubEditPage: View {
                 .padding(.horizontal, CheinSpace.side + 10)
                 .padding(.bottom, CheinRadius.s + 1)
             VStack(spacing: 0) {
+                if live != nil && items.isEmpty {
+                    liveBlockerStatus
+                }
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     row {
                         VStack(alignment: .leading, spacing: 3) {
@@ -3479,7 +3683,11 @@ struct ClubEditPage: View {
                 Button {
                     guard ready else {
                         limitTicks += 1
-                        say(CheinCopy(zh: "暂时不能解散：还有待处理的资金", en: "Can't disband yet: funds are still pending"))
+                        if live != nil && (blockersFailed || blockersLoading) {
+                            say(CheinCopy(zh: "还没确认待处理的资金，请稍后再试", en: "Pending funds aren't confirmed yet. Try again shortly"))
+                        } else {
+                            say(CheinCopy(zh: "暂时不能解散：还有待处理的资金", en: "Can't disband yet: funds are still pending"))
+                        }
                         return
                     }
                     dissolve()
@@ -3509,8 +3717,45 @@ struct ClubEditPage: View {
         }
     }
 
+    /// Live 解散前待处理 while reading / after a failed read / when nothing blocks.
+    @ViewBuilder private var liveBlockerStatus: some View {
+        HStack(spacing: CheinRadius.s) {
+            if blockersLoading {
+                ProgressView().controlSize(.small)
+                L08Text(copy: CheinCopy(zh: "正在读取待处理的资金…", en: "Reading pending funds…"), style: .subhead, color: CheinColor.textSecondary)
+            } else if blockersFailed {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(CheinColor.textSecondary)
+                L08Text(copy: CheinCopy(zh: "没能读取待处理的资金", en: "Couldn't read pending funds"), style: .subhead, color: CheinColor.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let live {
+                    Button {
+                        Task { @MainActor in await liveLoadBlockers(live) }
+                    } label: {
+                        Text(L08Strings.retry.text(lang))
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(minHeight: CheinHit.minimum)
+                    }
+                    .buttonStyle(L08ClubFormsPressStyle())
+                }
+            } else {
+                Image(systemName: "checkmark.circle")
+                    .foregroundStyle(CheinColor.success)
+                L08Text(copy: CheinCopy(zh: "没有待处理的资金", en: "No pending funds"), style: .subhead, color: CheinColor.textSecondary)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+        .padding(.horizontal, 19)
+        .accessibilityElement(children: .combine)
+    }
+
     private func handleButton(index: Int, title: CheinCopy, row: CheinCopy) -> some View {
         Button {
+            if live != nil {
+                if let rows = liveBlockers, index < rows.count { liveHandle(rows[index]) }
+                return
+            }
             guard !handling.contains(index) else { return }
             handling.insert(index)
             let ticket = token
@@ -3563,7 +3808,40 @@ struct ClubEditPage: View {
         dissolving = true
         let ticket = token
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1000))
+            if let live {
+                // api/club/dissolve through the governance review + confirm (blockers re-read before the write).
+                let result: L08WriteResult = await live.data.dissolveClub(clubID: live.profile.clubID)
+                guard ticket == token else { return }
+                switch result {
+                case .done:
+                    break
+                case .signedOut:
+                    dissolving = false
+                    failTicks += 1
+                    say(CheinCopy(zh: "登录状态已变化，请重新登录", en: "Your sign-in changed. Please sign in again"))
+                    return
+                case .unknown:
+                    dissolving = false
+                    failTicks += 1
+                    say(CheinCopy(zh: "解散结果未确认，请稍后刷新俱乐部", en: "Disband not confirmed — refresh the club later"))
+                    return
+                case .rejected(let message):
+                    dissolving = false
+                    failTicks += 1
+                    let text: String = (message == nil || message == L08LiveFail.forbidden || message?.isEmpty == true) ? "暂时不能解散" : (message ?? "")
+                    say(CheinCopy(zh: text, en: message == nil || message == L08LiveFail.forbidden ? "Can't disband right now" : text))
+                    await liveLoadBlockers(live)
+                    return
+                case .notSent:
+                    dissolving = false
+                    failTicks += 1
+                    say(CheinCopy(zh: "暂时不能解散：还有待处理的资金或资料已变化", en: "Can't disband yet: funds are pending or the club changed"))
+                    await liveLoadBlockers(live)
+                    return
+                }
+            } else {
+                try? await Task.sleep(for: .milliseconds(1000))
+            }
             guard ticket == token else { return }
             dissolving = false
             sheet = nil

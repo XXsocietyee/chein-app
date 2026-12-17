@@ -1,0 +1,447 @@
+import Foundation
+import UIKit
+import CheinRoute
+import L08Clubs
+
+/// Live data for the wave-3 club owner tools (club-edit, club-ai-plan, club-group-code). Built from the same Core
+/// services the retired host screens behind `pages/club/workbench/index` used:
+/// - club-edit: `ClubOperationsSessionAccess.snapshot(.club(id))` and `.update(draft, original:)` through
+///   `ClubOperationsCoordinator.prepare/confirm` (was `ClubOperationsWorkspaceView(target: .club(id))`); logo / cover
+///   through `ClubOperationsAccess.profileMedia` (`AppSession+ClubProfileMedia`, `api/common/uploadOSS`), staged into
+///   the draft with `stageMedia` exactly like `ClubProfileMediaSection`. Dissolve: `.dissolutionBlockers` read and the
+///   `.dissolve` command through `ClubGovernanceCoordinator.prepare/confirm` (the coordinator re-reads the blockers and
+///   refuses while any deposit or settlement is open) — no new money paths; the blocker rows only link to the
+///   existing settlement / workbench pages.
+/// - club-ai-plan: `ClubAIDesignFlow` with `ClubAIDesignGenerator(makePublishingAuxiliaryService(.publishingAIClub))`
+///   (was `SessionClubAIDesignView`).
+/// - club-group-code: `.topicOverview` (`api/topic/info-to-user` activityList) for the sessions and `.issueGroupCode`
+///   (`api/verify/groupcode/issue`) through the governance coordinator, decoded by `ClubGovernanceGroupCode`
+///   (was `ClubGovernanceCommandForm(.issueGroupCode)`).
+@MainActor
+final class L08ClubAdminLive: L08ClubAdminData {
+    private weak var session: AppSession?
+    /// Owner of this provider's operations reviews and media scopes.
+    private let ownerID = UUID()
+    /// The snapshot each edit page loaded (the save's `original`, and the media scope's source).
+    private var editSnapshots: [Int: ClubOperationsSnapshot] = [:]
+    /// Uploaded images waiting for the next save, per club.
+    private var stagedMedia: [Int: [ClubProfileMediaField: ClubProfileMediaReceipt]] = [:]
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    // MARK: club-edit
+
+    private static func operationsFailure(_ error: Error) -> String {
+        if let block = error as? ClubOperationsBlock {
+            switch block {
+            case .signedOut: return L08LiveFail.signedOut
+            case .forbidden: return L08LiveFail.forbidden
+            default: return "club.ops.readFailed"
+            }
+        }
+        if let failure = error as? ClubReadFailure {
+            switch failure {
+            case .unauthorized: return L08LiveFail.signedOut
+            case .forbidden, .membershipRequired: return L08LiveFail.forbidden
+            case .httpStatus(let status, _) where status == 404: return L08LiveFail.gone
+            default: return "club.ops.readFailed"
+            }
+        }
+        if error is URLError { return L08LiveFail.offline }
+        return "club.ops.readFailed"
+    }
+
+    func editProfile(clubID: String?) async -> CheinLoad<L08EditProfile> {
+        guard let session else { return .failed(message: "club.ops.readFailed") }
+        guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }
+        let access = session.clubOperationsAccess
+        guard access.identity != nil else { return .failed(message: L08LiveFail.signedOut) }
+        guard access.isConfigured else { return .failed(message: "club.ops.readFailed") }
+        var target: Int? = clubID.flatMap { (text: String) -> Int? in Int(text) }.flatMap { (value: Int) -> Int? in value > 0 ? value : nil }
+        if target == nil {
+            do {
+                let owned: [ClubRecord] = try await session.clubOwned()
+                guard let first = owned.first else { return .empty }
+                target = first.id
+            } catch {
+                return .failed(message: Self.operationsFailure(error))
+            }
+        }
+        guard let id = target else { return .empty }
+        do {
+            let snapshot: ClubOperationsSnapshot = try await access.snapshot(target: .club(id))
+            guard snapshot.target == .club(id), let profile = snapshot.profile, profile.club.id == id else {
+                return .failed(message: "club.ops.readFailed")
+            }
+            guard profile.club.canGovern, profile.club.isOwner || profile.club.viewerIsAdmin else {
+                return .failed(message: L08LiveFail.forbidden)
+            }
+            if editSnapshots[id] != snapshot { stagedMedia[id] = nil }
+            editSnapshots[id] = snapshot
+            let club: ClubRecord = profile.club
+            let draft = ClubOperationsDraft(profile: profile)
+            var canUpload = false
+            if let service = access.profileMedia, let identity = access.identity,
+               let scope = service.scope(snapshot: snapshot, identity: identity, ownerID: ownerID) {
+                canUpload = service.permitsAlbum(scope)
+            }
+            let canDissolve: Bool = ClubEditDissolveAccess.isAvailable(snapshot: snapshot) && session.clubGovernanceAccess.isConfigured
+            return .loaded(L08EditProfile(
+                clubID: String(id), name: draft.name, city: draft.city, keywords: draft.keywords, style: draft.style,
+                intro: draft.description, clubType: draft.clubType, prefs: draft.activityPrefs,
+                logoURL: club.logo ?? "", coverURL: club.cover ?? "",
+                memberFirst: profile.prioritySignupEnabled, quota: profile.memberReservedQuota,
+                needsReview: club.joinPolicy == 1, joinPolicySupported: club.joinPolicySupported,
+                owner: club.isOwner, admin: club.viewerIsAdmin && !club.isOwner,
+                canDissolve: canDissolve, canUpload: canUpload
+            ))
+        } catch {
+            return .failed(message: Self.operationsFailure(error))
+        }
+    }
+
+    func uploadClubImage(clubID: String, field: L08ImageField, image: Data) async -> L08ImageUploadResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        guard let id = Int(clubID), id > 0, let snapshot = editSnapshots[id] else { return .notSent }
+        let access = session.clubOperationsAccess
+        guard let identity = access.identity else { return .signedOut }
+        guard let service = access.profileMedia,
+              let scope = service.scope(snapshot: snapshot, identity: identity, ownerID: ownerID),
+              service.permitsAlbum(scope) else { return .unreadable }
+        let mediaField: ClubProfileMediaField = field == .logo ? .logo : .cover
+        guard let selected = Self.l08Crop(image, square: field == .logo), mediaField.accepts(selected) else { return .unreadable }
+        do {
+            let receipt: ClubProfileMediaReceipt = try await service.upload(selected, field: mediaField, scope: scope, ownerCurrent: { [weak self] in
+                guard let self, let live = self.session else { return false }
+                return live.clubOperationsAccess.identity == identity && self.editSnapshots[id] == snapshot
+            })
+            var staged: [ClubProfileMediaField: ClubProfileMediaReceipt] = stagedMedia[id] ?? [:]
+            staged[mediaField] = receipt
+            stagedMedia[id] = staged
+            return .staged(url: receipt.reference)
+        } catch let failure as ClubProfileMediaFailure {
+            switch failure {
+            case .notSent, .disabled, .stale, .invalid: return .notSent
+            case .rejected: return .rejected
+            case .revoked: return .signedOut
+            case .reviewPending: return .underReview
+            case .locked, .unknown: return .unknown
+            }
+        } catch {
+            return .unknown
+        }
+    }
+
+    func saveProfile(clubID: String, form: L08EditForm) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        guard let id = Int(clubID), id > 0, let snapshot = editSnapshots[id], let original = snapshot.profile else { return .notSent(message: nil) }
+        let coordinator: ClubOperationsCoordinator = session.clubOperationsCoordinator
+        guard let identity = coordinator.identity else { return .signedOut }
+        var draft = ClubOperationsDraft(profile: original)
+        draft.name = form.name
+        draft.city = form.city
+        draft.keywords = form.keywords
+        draft.style = form.style
+        draft.description = form.intro
+        draft.clubType = form.clubType
+        draft.activityPrefs = form.prefs
+        if original.club.isOwner {
+            // Owner-only operation settings; an admin's draft keeps the server values (validate refuses otherwise).
+            draft.prioritySignupEnabled = form.memberFirst
+            draft.memberReservedQuota = form.quota > 0 ? String(form.quota) : ""
+            if original.club.joinPolicySupported { draft.joinPolicy = form.needsReview ? 1 : 0 }
+        }
+        for receipt in (stagedMedia[id] ?? [:]).values {
+            do {
+                try draft.stageMedia(receipt)
+            } catch {
+                stagedMedia[id] = nil
+                return .notSent(message: nil)
+            }
+        }
+        let target: ClubOperationsTarget = .club(id)
+        let review: ClubOperationsReview
+        do {
+            review = try await coordinator.prepare(.update(draft, original: original), target: target, expectedIdentity: identity, ownerID: ownerID)
+        } catch let block as ClubOperationsBlock {
+            switch block {
+            case .signedOut: return .signedOut
+            case .pending: return .unknown(message: nil)
+            case .forbidden: return .rejected(message: nil)
+            default: return .notSent(message: nil)
+            }
+        } catch {
+            return .notSent(message: nil)
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target) {
+        case .acknowledged:
+            stagedMedia[id] = nil
+            // The next read is the new baseline; a later save must not reuse the pre-save original.
+            editSnapshots[id] = nil
+            return .done
+        case .rejected(let failure):
+            return failure.isUnauthorized ? .signedOut : .rejected(message: failure.message)
+        case .notSent:
+            return .notSent(message: nil)
+        default:
+            return .unknown(message: nil)
+        }
+    }
+
+    func dissolveBlockers(clubID: String) async -> CheinLoad<[L08DissolveBlocker]> {
+        guard let session else { return .failed(message: "club.gov.unavailable") }
+        guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        let access = session.clubGovernanceAccess
+        guard access.isConfigured else { return .failed(message: "club.gov.unavailable") }
+        let scope = ClubGovernanceScope(clubID: id)
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await access.read(.dissolutionBlockers, scope: scope, options: [:])
+            guard snapshot.operation == .dissolutionBlockers, snapshot.scope == scope else { return .failed(message: "club.gov.changed") }
+            let value: ClubGovernanceValue = snapshot.value
+            guard let deposits = value["deposits"].array, let settlements = value["settlements"].array else {
+                return .failed(message: "club.gov.malformed")
+            }
+            var rows: [L08DissolveBlocker] = []
+            for (index, row) in deposits.enumerated() {
+                rows.append(Self.blocker(row, index: index, settlement: false))
+            }
+            for (index, row) in settlements.enumerated() {
+                rows.append(Self.blocker(row, index: index, settlement: true))
+            }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch let failure as ClubGovernanceFailure {
+            if failure == .signedOut { return .failed(message: L08LiveFail.signedOut) }
+            if failure == .forbidden { return .failed(message: L08LiveFail.forbidden) }
+            return .failed(message: failure.message ?? failure.localizationKey)
+        } catch {
+            if error is URLError { return .failed(message: L08LiveFail.offline) }
+            return .failed(message: "club.gov.unknown")
+        }
+    }
+
+    private static func blocker(_ row: ClubGovernanceValue, index: Int, settlement: Bool) -> L08DissolveBlocker {
+        let titleKeys: [String] = ["topicName", "title", "name", "merchantName", "displayName"]
+        let detailKeys: [String] = ["statusText", "amountText", "netAmountText", "settledAmountText", "paidAmountText", "status", "amount"]
+        var title = ""
+        for key in titleKeys {
+            if let text = row[key].text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { title = text; break }
+        }
+        var details: [String] = []
+        for key in detailKeys {
+            if let text = row[key].text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !details.contains(text) {
+                details.append(text)
+            }
+            if details.count >= 2 { break }
+        }
+        let rowID: String = row["id"].text ?? String(index)
+        return L08DissolveBlocker(id: (settlement ? "s-" : "d-") + rowID, title: title.isEmpty ? "—" : title,
+                                  detail: details.joined(separator: " · "), settlement: settlement)
+    }
+
+    func dissolveClub(clubID: String) async -> L08WriteResult {
+        guard let id = Int(clubID), id > 0 else { return .notSent(message: nil) }
+        // Same command the old 解散前待处理 form sent: both confirmations true, after the page's own confirm dialog.
+        var draft = ClubGovernanceFormDraft(operation: .dissolve, scope: ClubGovernanceScope(clubID: id))
+        draft.flags["dissolveConfirmed"] = true
+        draft.flags["memberConsequencesConfirmed"] = true
+        let outcome: (L08WriteResult, ClubGovernanceValue?) = await adminGovernanceSend(draft)
+        if case .done = outcome.0 {
+            editSnapshots[id] = nil
+            stagedMedia[id] = nil
+        }
+        return outcome.0
+    }
+
+    /// One governance write: build the command, review it against a fresh read, then confirm (as the old forms did).
+    private func adminGovernanceSend(_ draft: ClubGovernanceFormDraft) async -> (L08WriteResult, ClubGovernanceValue?) {
+        guard let session else { return (.notSent(message: nil), nil) }
+        guard session.account != nil else { return (.signedOut, nil) }
+        let command: ClubGovernanceCommand
+        do {
+            command = try draft.command()
+        } catch {
+            return (.notSent(message: nil), nil)
+        }
+        let coordinator = session.clubGovernanceCoordinator
+        guard coordinator.canDispatch(command) else { return (.notSent(message: nil), nil) }
+        coordinator.cancelReview()
+        var dispatched = false
+        do {
+            let review = try await coordinator.prepare(command)
+            dispatched = true
+            let value: ClubGovernanceValue = try await coordinator.confirm(review)
+            return (.done, value)
+        } catch let failure as ClubGovernanceFailure {
+            switch failure {
+            case .signedOut:
+                return (.signedOut, nil)
+            case .forbidden:
+                return (.rejected(message: L08LiveFail.forbidden), nil)
+            case .rejected(let code, let message):
+                if ClubGroupCodePort.classify(code: code, message: message) == .noPermission {
+                    return (.rejected(message: L08LiveFail.forbidden), nil)
+                }
+                return (.rejected(message: message), nil)
+            case .conflict(let message):
+                return (.rejected(message: message), nil)
+            case .unknown(let message):
+                return (.unknown(message: message), nil)
+            case .outcomeLocked:
+                return (.unknown(message: nil), nil)
+            default:
+                return (.notSent(message: failure.message), nil)
+            }
+        } catch {
+            return (dispatched ? .unknown(message: nil) : .notSent(message: nil), nil)
+        }
+    }
+
+    /// Centre-crops to 1:1 (logo) or 16:9 (cover) — the upload service takes exact ratios only — at most 1920 px wide,
+    /// re-encoded as JPEG without metadata.
+    static func l08Crop(_ data: Data, square: Bool) -> RetainedSelectedImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        let size: CGSize = image.size
+        let ratioW: CGFloat = square ? 1 : 16
+        let ratioH: CGFloat = square ? 1 : 9
+        guard size.width >= ratioW, size.height >= ratioH else { return nil }
+        var crop = CGRect(origin: .zero, size: size)
+        if size.width * ratioH > size.height * ratioW {
+            let width: CGFloat = size.height * ratioW / ratioH
+            crop = CGRect(x: (size.width - width) / 2, y: 0, width: width, height: size.height)
+        } else {
+            let height: CGFloat = size.width * ratioH / ratioW
+            crop = CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height)
+        }
+        let step: Int = square ? 1 : 16
+        let units: Int = max(1, min(square ? 1080 : 120, Int(crop.width) / step))
+        let width: Int = units * step
+        let height: Int = square ? width : units * 9
+        let target = CGSize(width: width, height: height)
+        let scale: CGFloat = target.width / crop.width
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let output: UIImage = UIGraphicsImageRenderer(size: target, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: target))
+            image.draw(in: CGRect(x: -crop.minX * scale, y: -crop.minY * scale,
+                                  width: size.width * scale, height: size.height * scale))
+        }
+        for quality in [0.9, 0.75, 0.55] {
+            if let bytes = output.jpegData(compressionQuality: quality), bytes.count <= RetainedSelectedImage.maximumBytes {
+                return try? RetainedSelectedImage(jpeg: bytes, width: width, height: height)
+            }
+        }
+        return nil
+    }
+
+    // MARK: club-ai-plan
+
+    func aiPlan(clubID: String?, idea: String, people: Int?) async -> L08AIPlanResult {
+        guard let session else { return .unavailable }
+        guard session.account != nil, session.publishingSession != nil else { return .signedOut }
+        guard let service = session.makePublishingAuxiliaryService(feature: .publishingAIClub) else { return .unavailable }
+        // The old screen's idea field carried head count in the text; the native page has a separate 预计人数 field.
+        var text: String = idea.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let people, people > 0 { text += "（预计 \(people) 人）" }
+        let input: ClubAIDesignInput
+        do {
+            input = try ClubAIDesignInput(idea: text)
+        } catch {
+            return .failed
+        }
+        let flow = ClubAIDesignFlow(generator: ClubAIDesignGenerator(service: service), current: { [weak session] in session?.publishingSession })
+        guard flow.canGenerate else { return .unavailable }
+        await flow.generate(input)
+        if let result = flow.result {
+            var meta: [String] = []
+            if let minutes = result.minutes, minutes > 0 {
+                meta.append(minutes % 60 == 0 ? "\(minutes / 60) 小时" : "\(minutes) 分钟")
+            }
+            meta.append(contentsOf: result.tags.prefix(3))
+            var steps: [String] = result.nodes.map { (node: ClubAIDesignResult.Node) -> String in
+                let parts: [String] = [node.name, node.task].filter { (part: String) -> Bool in !part.isEmpty }
+                return parts.joined(separator: "：")
+            }.filter { (line: String) -> Bool in !line.isEmpty }
+            if steps.isEmpty, !result.storyline.isEmpty { steps = [result.storyline] }
+            let title: String = result.title.isEmpty ? result.subtitle : result.title
+            return .plans([L08AIPlanCard(title: title.isEmpty ? "—" : title, meta: meta, steps: steps)])
+        }
+        switch flow.failure {
+        case .quota?: return .quota
+        case .identity?: return .signedOut
+        case .unavailable?: return .unavailable
+        default: return .failed
+        }
+    }
+
+    // MARK: club-group-code
+
+    func codeSessions(clubID: String?, topicID: String) async -> CheinLoad<[L08CodeSession]> {
+        guard let session else { return .failed(message: "club.gov.unavailable") }
+        guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }
+        guard let topic = Int(topicID), topic > 0 else { return .failed(message: L08LiveFail.gone) }
+        let access = session.clubGovernanceAccess
+        guard access.isConfigured else { return .failed(message: "club.gov.unavailable") }
+        let club: Int? = clubID.flatMap { (text: String) -> Int? in Int(text) }.flatMap { (value: Int) -> Int? in value > 0 ? value : nil }
+        let scope = ClubGovernanceScope(clubID: club, topicID: topic)
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await access.read(.topicOverview, scope: scope, options: [:])
+            guard snapshot.operation == .topicOverview else { return .failed(message: "club.gov.changed") }
+            let rows: [ClubGovernanceValue] = snapshot.value["activityList"].array ?? []
+            var sessions: [L08CodeSession] = []
+            for row in rows {
+                guard let id = row["id"].int, id > 0 else { continue }
+                let label: String = ClubGroupCodePort.sessionLabel(id: id, name: row["name"].string,
+                                                                   startDate: row["startDate"].string, startTime: row["startTime"].string)
+                sessions.append(L08CodeSession(id: String(id), label: label))
+            }
+            return sessions.isEmpty ? .empty : .loaded(sessions)
+        } catch let failure as ClubGovernanceFailure {
+            if failure == .signedOut { return .failed(message: L08LiveFail.signedOut) }
+            if ClubGroupCodePort.classify(failure) == .noPermission { return .failed(message: L08LiveFail.forbidden) }
+            return .failed(message: failure.message ?? failure.localizationKey)
+        } catch {
+            if error is URLError { return .failed(message: L08LiveFail.offline) }
+            return .failed(message: "club.gov.unknown")
+        }
+    }
+
+    func issueGroupCode(clubID: String?, topicID: String, activityID: String) async -> L08GroupCodeResult {
+        guard let topic = Int(topicID), topic > 0, let activity = Int(activityID), activity > 0 else { return .failed }
+        let club: Int? = clubID.flatMap { (text: String) -> Int? in Int(text) }.flatMap { (value: Int) -> Int? in value > 0 ? value : nil }
+        let draft = ClubGovernanceFormDraft(operation: .issueGroupCode, scope: ClubGovernanceScope(clubID: club, topicID: topic, activityID: activity))
+        let outcome: (L08WriteResult, ClubGovernanceValue?) = await adminGovernanceSend(draft)
+        switch outcome.0 {
+        case .done:
+            guard let value = outcome.1 else { return .failed }
+            let received = Date()
+            // Checked by activityId only: the issue body has no clubId (CLB-group-code-06).
+            guard let code = try? ClubGovernanceGroupCode(receipt: value, receivedAt: received, expectedClubID: nil, expectedActivityID: activity) else {
+                return .failed
+            }
+            let seconds: Int = max(1, Int(code.expiresAt.timeIntervalSince(received).rounded(.down)))
+            return .issued(L08GroupCodeTicket(code: code.code, imagePNG: code.inlinePNG,
+                                              imageURL: code.inlinePNG == nil ? code.imageURL.absoluteString : "", seconds: seconds))
+        case .signedOut:
+            return .signedOut
+        case .rejected(let message):
+            return message == L08LiveFail.forbidden ? .noPermission : .failed
+        default:
+            return .failed
+        }
+    }
+}
+
+@MainActor
+enum L08ClubAdminLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L08ClubAdminData.self, L08ClubAdminLive(session: session))
+    }
+}

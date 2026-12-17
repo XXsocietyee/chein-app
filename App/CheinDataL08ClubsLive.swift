@@ -572,5 +572,7 @@ final class L08ClubsLive: L08ClubsData {
 enum L08ClubsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L08ClubsData.self, L08ClubsLive(session: session))
+        // Wave 3 (L08-admin-b): club-edit, club-ai-plan, club-group-code.
+        L08ClubAdminLiveRegistration.register(session)
     }
 }

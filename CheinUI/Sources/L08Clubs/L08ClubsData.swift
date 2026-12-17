@@ -698,6 +698,6 @@ extension L08Clubs {
     }
 
     @MainActor static func isLiveNative(_ pageID: String) -> Bool {
-        livePages.contains(pageID) && CheinData.resolve(L08ClubsData.self) != nil
+        (livePages.contains(pageID) && CheinData.resolve(L08ClubsData.self) != nil) || isAdminLiveNative(pageID)
     }
 }
