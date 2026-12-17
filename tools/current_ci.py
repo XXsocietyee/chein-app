@@ -449,6 +449,13 @@ def refresh(root, base, required_since=None):
     prior_raw = subprocess.run(['git','-C',str(root),'show',base+':'+MANIFEST], capture_output=True)
     if prior_raw.returncode == 0:
         prior = json.loads(prior_raw.stdout, object_pairs_hook=unique)['snapshot']
+        # A ledger committed at the base that no longer declares the base tree's own tests
+        # (b5040145e deleted 1,732 test methods without a refresh) cannot be the audit prior:
+        # the daily plan audits the actual base..HEAD diff. Use the base tree's declarations,
+        # exactly as the bootstrap path below does. Old reasons stay in RETIREMENTS.
+        actual_prior = snapshot(root, base)
+        if (set(prior['native_methods']) | set(prior['portable_methods'])) != (set(actual_prior['native_methods']) | set(actual_prior['portable_methods'])):
+            prior = actual_prior
     else:
         # Bootstrap compares declarations once against the immediate base. It
         # never imports/replays that version, and is not called by daily CI.
