@@ -43,6 +43,8 @@ enum L20EN {
         "已返回": "Went back",
         "已记在你的收藏里": "Saved to your collection",
         "先选一个选项": "Pick an option first",
+        // play-proof pass seal title (`P.sealHold` title; not in proto/i18n.js).
+        "门牌上的年份": "The year on the door plate",
         "先写下答案": "Write an answer first",
         "先写一句": "Write a line first",
         "先输入 6 位现场编号": "Enter the 6-digit site code first",
