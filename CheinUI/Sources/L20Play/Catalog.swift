@@ -21,8 +21,10 @@ public enum L20Play {
     ]
 
     /// L20 has prototype shop indexes, not authenticated activity, team or order IDs.
-    static func entry(for pageID: String, hosted: Bool) -> String? {
+    /// `live`: the app registered `L20PlayData`, so play-circle and poi-challenge render natively with real data.
+    static func entry(for pageID: String, hosted: Bool, live: Bool = false) -> String? {
         guard hosted else { return nil }
+        if live, pageID == "play-circle" || pageID == "poi-challenge" { return nil }
         switch pageID {
         case "play-arrive", "play-scan", "play-proof", "play-merchant": return "participation-list"
         case "play-lead": return "my-teams"
@@ -54,7 +56,7 @@ public struct L20PlayHost: View {
     @ViewBuilder public var body: some View {
         Group {
             // Gate the entire router: a direct broadcast link also seeds a sheet.
-            if let entry = L20Play.entry(for: session.pageID, hosted: sessionPage != nil) {
+            if let entry = L20Play.entry(for: session.pageID, hosted: sessionPage != nil, live: CheinData.resolve(L20PlayData.self) != nil) {
                 if let sessionPage, let path = CheinSessionPage.path(for: entry) {
                     sessionPage(path)
                         .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// play-circle — the old 商圈探索 entry. Prototype (`gameplay/play-merchant.js`):
 /// - missing-param: `ui.empty` 120 pt down — hairline 22 pt box, 56 pt raised icon disc, 20 pt bold title, auto-width white pill 返回首页;
@@ -36,7 +37,7 @@ struct PlayCirclePage: View {
                 VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
                     Banner(zh: "旧版商圈探索已合并到「自由探索」，正在跳转…", role: .warning, system: "info.circle")
                         .padding(.horizontal, CheinSpace.side)
-                    PButton("打开自由探索") { session.open(CheinLink.to("play-session"), state: "free") }
+                    PButton("打开自由探索") { session.open(CheinLink.to("play-session"), state: "free", params: L20Fid5CircleLink.forward(session.params)) }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .transition(.opacity)
@@ -45,14 +46,41 @@ struct PlayCirclePage: View {
             }
         }
         .animation(CheinMotion.push, value: session.state)
+        .onAppear {
+            // Live: the retired link only carries `topicId` (MP circle onLoad); without a positive id it is
+            // 探索链接不完整, never a redirect into a made-up session.
+            guard CheinData.resolve(L20PlayData.self) != nil, session.pageID == "play-circle", session.state != "missing-param" else { return }
+            if L20Fid5CircleLink.topicID(session.params) == nil { session.setState("missing-param") }
+        }
         .task(id: session.state) {
             guard session.pageID == "play-circle", session.state == "normal" else { return }
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             if Task.isCancelled { return }
             // `GP.top() === root`: only redirect while this page is still the top screen.
             guard session.pageID == "play-circle", session.state == "normal", session.sheet == nil, session.dialog == nil else { return }
-            session.open(CheinLink.to("play-session"), state: "free")
+            session.open(CheinLink.to("play-session"), state: "free", params: L20Fid5CircleLink.forward(session.params))
         }
+    }
+}
+
+/// `PlayCircleLegacyLink.resolve`: a positive `topicId`, an optional safe `inviteCode` and a positive `registrationId`.
+enum L20Fid5CircleLink {
+    static func topicID(_ query: [String: String]) -> Int? {
+        guard let raw = query["topicId"]?.trimmingCharacters(in: .whitespacesAndNewlines), let id = Int(raw), id > 0 else { return nil }
+        return id
+    }
+
+    static func forward(_ query: [String: String]) -> [String: String] {
+        guard let topic = topicID(query) else { return [:] }
+        var out: [String: String] = ["topicId": String(topic)]
+        if let invite = query["inviteCode"]?.trimmingCharacters(in: .whitespacesAndNewlines), !invite.isEmpty, invite.count <= 64,
+           invite.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) {
+            out["inviteCode"] = invite
+        }
+        if let raw = query["registrationId"]?.trimmingCharacters(in: .whitespacesAndNewlines), let id = Int(raw), id > 0 {
+            out["registrationId"] = String(id)
+        }
+        return out
     }
 }
 

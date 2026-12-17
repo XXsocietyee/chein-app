@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // poi-challenge: official place challenge — photo proof → quiz → medal, one screen at a time.
@@ -6,9 +7,15 @@ import SwiftUI
 
 struct PoiChallengePage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.openURL) private var openURL
     @EnvironmentObject private var session: L20Session
+    @StateObject private var live = L20PoiLiveModel()
     @State private var retryTask: Task<Void, Never>?
     @State private var retried = 0
+    @State private var finished = 0
+
+    /// Live data when the app registered it; nil keeps the prototype sample (previews, CheinHost, tests).
+    private var data: L20PlayData? { CheinData.resolve(L20PlayData.self) }
 
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: "") {
@@ -26,27 +33,20 @@ struct PoiChallengePage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, PlayMeasure.tile + CheinRadius.xs)
                 case "error":
-                    failure(system: "exclamationmark.triangle", detail: "这个地点的挑战暂未开放")
+                    failure(system: "exclamationmark.triangle", detail: live.loadMessage ?? "这个地点的挑战暂未开放",
+                            retry: data == nil || live.loadRetryable)
                 case "offline":
-                    failure(system: "wifi.slash", detail: "网络异常，请重试")
+                    failure(system: "wifi.slash", detail: "网络异常，请重试", retry: true)
                 case "done", "repeat":
                     medal
                 case "quiz":
-                    QuizKit(
-                        lead: "官方地点挑战",
-                        title: "抬头看看步高里牌楼正上方，这座里弄建成于哪一年？",
-                        options: [
-                            ("1925", false, "早了几年。"),
-                            ("1930", true, "1930 年的红瓦牌楼至今稳稳立在梧桐树影里。"),
-                            ("1937", false, "晚了几年。"),
-                            ("1943", false, "这是永嘉路改名那年。")
-                        ],
-                        hints: ["牌楼正中上方刻着四位数字。"],
-                        onContinue: { session.setState("done") }
-                    )
-                    .padding(.horizontal, CheinSpace.side)
+                    quizStep
                 default:
-                    photo
+                    if let node = live.node, live.step == "quiz", node.hasQuiz {
+                        quizStep
+                    } else {
+                        photo
+                    }
                 }
             }
             .id(session.state)
@@ -59,10 +59,173 @@ struct PoiChallengePage: View {
             }
         }
         .animation(CheinMotion.glass, value: session.state)
+        .cheinHaptic(.success, trigger: finished)
+        .task(id: session.params["poiId"] ?? "") {
+            guard session.pageID == "poi-challenge", let data else { return }
+            await load(data)
+        }
+    }
+
+    // MARK: - Live
+
+    private var poiID: Int? {
+        guard let raw = session.params["poiId"]?.trimmingCharacters(in: .whitespaces), let id = Int(raw), id > 0 else { return nil }
+        return id
+    }
+
+    /// MP `_load`: no poiId → 没有找到这个地点; completed → 已收藏; status ≠ 1 → 暂未开放; photo step first, then quiz.
+    private func load(_ data: L20PlayData) async {
+        guard let id = poiID else {
+            live.loadedID = nil
+            session.setState("missing-param")
+            return
+        }
+        live.loadedID = id
+        live.note = nil
+        // Guests: the place read and the complete both need a player account (the old screen was signed-in only).
+        guard data.l20SignedIn else {
+            live.loadMessage = "登录后才能完成挑战"
+            live.loadRetryable = false
+            session.setState("error")
+            return
+        }
+        session.setState("loading")
+        let result: CheinLoad<L20PoiNode> = await data.l20PoiNode(id: id)
+        guard !Task.isCancelled, session.pageID == "poi-challenge", live.loadedID == id else { return }
+        switch result {
+        case .loaded(let node):
+            live.node = node
+            live.medalName = node.name
+            enter(node)
+        case .empty:
+            live.node = nil
+            session.setState("missing-param")
+        case .failed(let message):
+            live.loadMessage = message
+            live.loadRetryable = true
+            session.setState("offline")
+        case .loading:
+            break
+        }
+    }
+
+    private func enter(_ node: L20PoiNode) {
+        if node.completed {
+            session.setState("repeat")
+            return
+        }
+        switch node.availability {
+        case .notOpen:
+            live.loadMessage = "这个地点的挑战暂未开放"
+            live.loadRetryable = false
+            session.setState("error")
+        case .notConfigured:
+            live.loadMessage = "还没有配置挑战"
+            live.loadRetryable = false
+            session.setState("error")
+        case .open:
+            let first: String = node.photoRequired || !node.hasQuiz ? "photo" : "quiz"
+            live.step = first
+            session.setState(first)
+        }
+    }
+
+    private func upload(_ jpeg: Data, width: Int, height: Int) {
+        guard let data, let node = live.node, !live.uploading else { return }
+        live.photoJPEG = jpeg
+        live.photoURL = nil
+        live.note = nil
+        live.uploading = true
+        Task { @MainActor in
+            let result: L20PoiPhotoResult = await data.l20PoiUploadPhoto(id: node.id, jpeg: jpeg, width: width, height: height)
+            live.uploading = false
+            guard live.photoJPEG == jpeg else { return }
+            switch result {
+            case .uploaded(let url):
+                live.photoURL = url
+            case .failed(let message):
+                live.note = message
+            case .unavailable:
+                live.note = L20Copy.s("登录后才能完成挑战").text(lang)
+            }
+        }
+    }
+
+    /// 提交 on the photo step: with a quiz it opens the quiz (the answer and photo go up together, as MP `onPick`).
+    private func photoSubmit() {
+        guard let node = live.node, live.photoURL != nil else { return }
+        if node.hasQuiz {
+            live.note = nil
+            live.step = "quiz"
+            session.setState("quiz")
+        } else {
+            submit(optionIndex: nil)
+        }
+    }
+
+    private func submit(optionIndex: Int?) {
+        guard let data, let node = live.node, !live.submitting else { return }
+        live.submitting = true
+        live.note = nil
+        let current: String = session.state == "too-far" ? live.step : session.state
+        Task { @MainActor in
+            let result: L20PoiSubmitResult = await data.l20PoiSubmit(node: node, photoURL: live.photoURL, optionIndex: optionIndex)
+            live.submitting = false
+            guard session.pageID == "poi-challenge", live.loadedID == node.id else { return }
+            switch result {
+            case .done(let medalName, let alreadyClaimed):
+                live.medalName = medalName.isEmpty ? node.name : medalName
+                live.gapMeters = nil
+                finished += 1
+                session.setState(alreadyClaimed ? "repeat" : "done")
+            case .rejected(let message):
+                live.note = message
+                if session.state == "too-far" { session.setState(current) }
+            case .retakePhoto(let message):
+                live.photoURL = nil
+                live.photoJPEG = nil
+                live.step = "photo"
+                live.note = message
+                session.setState("photo")
+            case .tooFar(let gap, let message):
+                live.gapMeters = gap
+                live.step = current
+                if gap == nil { live.note = message }
+                session.setState("too-far")
+            case .failed(let message):
+                live.note = message
+            case .unavailable:
+                live.note = L20Copy.s("登录后才能完成挑战").text(lang)
+            }
+        }
+    }
+
+    // MARK: - Steps
+
+    @ViewBuilder private var quizStep: some View {
+        if let node = live.node, data != nil {
+            L20PoiLiveQuiz(live: live, node: node) { index in submit(optionIndex: index) }
+                .padding(.horizontal, CheinSpace.side)
+        } else {
+            QuizKit(
+                lead: "官方地点挑战",
+                title: "抬头看看步高里牌楼正上方，这座里弄建成于哪一年？",
+                options: [
+                    ("1925", false, "早了几年。"),
+                    ("1930", true, "1930 年的红瓦牌楼至今稳稳立在梧桐树影里。"),
+                    ("1937", false, "晚了几年。"),
+                    ("1943", false, "这是永嘉路改名那年。")
+                ],
+                hints: ["牌楼正中上方刻着四位数字。"],
+                onContinue: { session.setState("done") }
+            )
+            .padding(.horizontal, CheinSpace.side)
+        }
     }
 
     /// `ui.error` box: 重试 runs busy for 0.9 s, plays success, then reopens the photo step.
-    private func failure(system: String, detail: String) -> some View {
+    /// Live: 重试 reloads the place; a non-retryable reason offers only 返回地图.
+    private func failure(system: String, detail: String, retry: Bool) -> some View {
         VStack(spacing: CheinSpace.cardGap / 2) {
             Image(systemName: system)
                 .font(.chein(.title2, weight: .semibold))
@@ -72,19 +235,29 @@ struct PoiChallengePage: View {
                 .frame(maxWidth: .infinity)
             Txt(detail, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
-            FidABusyButton(title: "重试", busy: retryTask != nil) {
-                guard retryTask == nil else { return }
-                let failedState = session.state
-                retryTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 900_000_000)
-                    guard !Task.isCancelled else { return }
-                    retryTask = nil
-                    guard session.pageID == "poi-challenge", session.state == failedState else { return }
-                    retried += 1
-                    session.setState("photo")
+            if retry {
+                FidABusyButton(title: "重试", busy: retryTask != nil) {
+                    guard retryTask == nil else { return }
+                    let failedState = session.state
+                    if let data {
+                        retryTask = Task { @MainActor in
+                            await load(data)
+                            retryTask = nil
+                            if session.state != "offline" { retried += 1 }
+                        }
+                        return
+                    }
+                    retryTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        guard !Task.isCancelled else { return }
+                        retryTask = nil
+                        guard session.pageID == "poi-challenge", session.state == failedState else { return }
+                        retried += 1
+                        session.setState("photo")
+                    }
                 }
+                .padding(.top, CheinSpace.cardGap / 2)
             }
-            .padding(.top, CheinSpace.cardGap / 2)
             mapBack
         }
         .padding(.horizontal, CheinSpace.side)
@@ -110,24 +283,39 @@ struct PoiChallengePage: View {
         }
     }
 
-    private var photo: some View {
-        VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            Txt("建国西路 170 弄", style: .footnote, weight: .semibold, role: .tertiary)
-            PhotoKit(
-                title: "步高里牌楼",
-                note: "拍下你到达这里的样子",
-                requirement: "画面包含牌楼或「步高里」三个字",
-                onContinue: { session.setState("quiz") }
-            )
+    @ViewBuilder private var photo: some View {
+        if let node = live.node, data != nil {
+            L20PoiLivePhoto(live: live, node: node, onShot: { jpeg, width, height in
+                upload(jpeg, width: width, height: height)
+            }, onSubmit: { photoSubmit() })
+            .padding(.horizontal, CheinSpace.side)
+        } else {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
+                Txt("建国西路 170 弄", style: .footnote, weight: .semibold, role: .tertiary)
+                PhotoKit(
+                    title: "步高里牌楼",
+                    note: "拍下你到达这里的样子",
+                    requirement: "画面包含牌楼或「步高里」三个字",
+                    onContinue: { session.setState("quiz") }
+                )
+            }
+            .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     /// Sticky pill 30 pt above the bottom: 还差 230 米 + 导航.
     private var tooFar: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
-            Txt("还差 230 米", style: .subhead, weight: .semibold)
-            Tap(action: { session.report("已在地图打开步行导航") }, haptic: .light) {
+            if data != nil {
+                if let gap = live.gapMeters {
+                    Txt("还差 \(gap) 米", en: "\(gap) m to go", style: .subhead, weight: .semibold)
+                } else {
+                    Txt("还没到这里", en: "Not there yet", style: .subhead, weight: .semibold)
+                }
+            } else {
+                Txt("还差 230 米", style: .subhead, weight: .semibold)
+            }
+            Tap(action: { navigate() }, haptic: .light) {
                 Text(L20Copy.s("导航").text(lang))
                     .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -143,9 +331,28 @@ struct PoiChallengePage: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// Live: walking directions to the place in Maps; the sample only reports.
+    private func navigate() {
+        guard data != nil, let node = live.node, let lat = node.latitude, let lng = node.longitude else {
+            session.report("已在地图打开步行导航")
+            return
+        }
+        var parts = URLComponents(string: "https://maps.apple.com/")
+        parts?.queryItems = [
+            URLQueryItem(name: "daddr", value: "\(lat),\(lng)"),
+            URLQueryItem(name: "dirflg", value: "w"),
+            URLQueryItem(name: "q", value: node.name)
+        ]
+        if let url = parts?.url {
+            openURL(url)
+            session.report("已在地图打开步行导航")
+        }
+    }
+
     private var medal: some View {
         let again = session.state == "repeat"
         let amber = Color(red: 219 / 255, green: 140 / 255, blue: 26 / 255)
+        let liveNode: L20PoiNode? = data == nil ? nil : live.node
         return VStack(spacing: 0) {
             ZStack {
                 Circle()
@@ -173,8 +380,14 @@ struct PoiChallengePage: View {
             .padding(.vertical, 20)
             .fidARise()
             .accessibilityHidden(true)
-            Txt("步高里 · 1930", style: .caption, weight: .semibold, role: .tertiary, align: .center)
-                .frame(maxWidth: .infinity)
+            if let liveNode {
+                let caption: String = live.medalName.isEmpty || live.medalName == liveNode.name ? liveNode.name : "\(liveNode.name) · \(live.medalName)"
+                Txt(caption, en: caption, style: .caption, weight: .semibold, role: .tertiary, align: .center)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Txt("步高里 · 1930", style: .caption, weight: .semibold, role: .tertiary, align: .center)
+                    .frame(maxWidth: .infinity)
+            }
             Txt(again ? "这枚勋章已经收藏过" : "地点挑战完成", style: .title1, weight: .bold, align: .center)
                 .frame(maxWidth: .infinity)
                 .tracking(0.56)
@@ -184,9 +397,21 @@ struct PoiChallengePage: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinRadius.xs)
             Color.clear.frame(height: 58)
-            PButton("写一张城市签") { session.open(CheinLink.to("city-stamp")) }
-            PButton("查看徽章墙", kind: .secondary) { session.open(CheinLink.to("badges")) }
-                .padding(.top, 10)
+            PButton("写一张城市签") {
+                if let liveNode {
+                    session.open(CheinLink.to("city-stamp"), params: ["kind": "sign", "place": liveNode.name])
+                } else {
+                    session.open(CheinLink.to("city-stamp"))
+                }
+            }
+            PButton("查看徽章墙", kind: .secondary) {
+                if let code = liveNode?.badgeCode, !code.isEmpty {
+                    session.open(CheinLink.to("badges"), params: ["badgeCode": code])
+                } else {
+                    session.open(CheinLink.to("badges"))
+                }
+            }
+            .padding(.top, 10)
         }
         .padding(.horizontal, CheinSpace.side)
     }
