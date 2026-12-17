@@ -748,7 +748,8 @@ final class L01Session: ObservableObject {
             message: CheinCopy(zh: "选择你要发布的内容", en: "What would you like to publish?"),
             items: [
                 L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
-                L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") }
+                L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") },
+                L01MenuItem(title: CheinCopy(zh: "导入游戏", en: "Import game")) { [weak self] in self?.open("game-import") }
             ]
         )
     }

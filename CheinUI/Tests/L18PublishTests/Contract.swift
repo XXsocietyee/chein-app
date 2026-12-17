@@ -12,7 +12,8 @@ enum L18PublishContract {
         "topic-pricing",
         "topic-pricing-partner",
         "topic-merchant-info",
-        "topic-merchant-apply"
+        "topic-merchant-apply",
+        "game-import"
     ]
 }
 
