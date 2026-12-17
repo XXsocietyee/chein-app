@@ -49,6 +49,8 @@ struct L02SearchMap: View {
     // Live data (nil: prototype sample data).
     @State private var livePoints: [L02MapPoint]?
     @State private var liveToken = 0
+    /// The keyword the current live pins were read for.
+    @State private var liveWord: String?
 
     private var mapPoints: [L02MapPoint] { livePoints ?? L02Map.points }
     private var isLive: Bool { L02Live.data != nil }
@@ -68,14 +70,20 @@ struct L02SearchMap: View {
                 mode = "no-permission"
             } else {
                 livePoints = L02Live.mapPoints(value)
+                liveWord = word
                 mode = (livePoints ?? []).isEmpty ? "empty" : "normal"
             }
         case .empty:
             livePoints = []
             mode = "empty"
         case .failed:
-            livePoints = []
-            mode = "error"
+            // search-map `offline`: a failed re-read keeps the last pins under the 重试连接 banner.
+            if let kept = livePoints, !kept.isEmpty, liveWord == word {
+                mode = "offline"
+            } else {
+                livePoints = []
+                mode = "error"
+            }
         case .loading:
             mode = "loading"
         }
