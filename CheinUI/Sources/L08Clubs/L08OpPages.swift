@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // club-roles, club-group-code, club-notify, club-transfer (proto ops.js + zz-club3.js) and club-ai-plan (zz-fix.js).
 // Moved out of ClubRest.swift so the owner-tool pages live in one file.
@@ -11,6 +12,8 @@ struct L08OpAssigned: Identifiable, Equatable {
     let id = UUID()
     let name: CheinCopy
     let role: CheinCopy
+    /// Live mode: the server assignment id (revoke target).
+    var liveID: String? = nil
 }
 
 struct ClubRolesPage: View {
@@ -31,15 +34,31 @@ struct ClubRolesPage: View {
     @State private var token = UUID()
     @State private var picks = 0
     @State private var successes = 0
+    /// Live mode only (`L08ClubsData`): the club, the optional session (`params.activityId`) and the server roster.
+    let clubID: String?
+    @State private var liveActivity: String?
+    @State private var liveBoard: L08LiveRoleBoard?
+    @State private var liveRoster: [L08Person] = []
+    @State private var liveStarted = false
+    @State private var preName: String
+    @State private var revoking: String?
 
-    init(state: String) {
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+
+    init(state: String, clubID: String? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
+        self.clubID = clubID
+        let live = CheinData.resolve(L08ClubsData.self) != nil
+        _phase = State(initialValue: live ? "loading" : state)
+        _liveActivity = State(initialValue: L08OpLaunch.activityID)
         // `params.member` from club-members › 权限 preselects 选择成员.
         let pre = L08OpLaunch.member
-        let preID = L08Data.people.first { $0.name.zh == pre && $0.role != "owner" }?.id ?? ""
+        _preName = State(initialValue: pre)
+        let preID = live ? "" : (L08Data.people.first { $0.name.zh == pre && $0.role != "owner" }?.id ?? "")
         _memberID = State(initialValue: preID)
-        if state == "event-scope" {
+        if live {
+            _assigned = State(initialValue: [])
+        } else if state == "event-scope" {
             _assigned = State(initialValue: [
                 L08OpAssigned(name: CheinCopy(zh: "Kiki", en: "Kiki"), role: CheinCopy(zh: "活动领队", en: "Event leader"))
             ])
@@ -51,8 +70,67 @@ struct ClubRolesPage: View {
         }
     }
 
-    private var eventScope: Bool { state == "event-scope" }
-    private var roster: [L08Person] { L08Data.people.filter { $0.role != "owner" } }
+    private var eventScope: Bool { data == nil ? state == "event-scope" : liveActivity != nil }
+    private var roster: [L08Person] { data == nil ? L08Data.people.filter { $0.role != "owner" } : liveRoster }
+
+    /// Live roles: `api/club/roles/list` + member names, mapped onto the prototype's states.
+    private func loadLive() async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            phase = "no-permission"
+            return
+        }
+        reloading = true
+        let result: CheinLoad<L08LiveRoleBoard> = await data.clubRoles(clubID: clubID, activityID: liveActivity)
+        reloading = false
+        switch result {
+        case .loaded(let board):
+            liveBoard = board
+            liveRoster = board.members.map { (member: L08LiveRoleMember) -> L08Person in
+                L08Person(id: member.id, name: L08LiveMap.copy(member.name), role: "member", level: 0,
+                          joined: CheinCopy(zh: "成员", en: "Member"), avatar: "")
+            }
+            assigned = board.assignments.map { (row: L08LiveRoleAssignment) -> L08OpAssigned in
+                L08OpAssigned(name: L08LiveMap.copy(row.memberName ?? "—"), role: liveRoleTitle(row), liveID: row.id)
+            }
+            if !preName.isEmpty, let match = liveRoster.first(where: { (person: L08Person) -> Bool in person.name.zh == preName }) {
+                memberID = match.id
+            }
+            preName = ""
+            if board.membersKnown && board.members.isEmpty {
+                phase = "empty"
+            } else {
+                phase = eventScope ? "event-scope" : "normal"
+            }
+        case .empty:
+            phase = "no-permission"
+        case .failed(let message):
+            switch message {
+            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.offline: phase = "offline"
+            case L08LiveFail.gone: phase = "expired"
+            default: phase = "error"
+            }
+        case .loading:
+            phase = "loading"
+        }
+    }
+
+    /// Server role name (or the prototype's), plus 可见客户手机号 / 至 MM-DD as the old roles page showed them.
+    private func liveRoleTitle(_ row: L08LiveRoleAssignment) -> CheinCopy {
+        let base: CheinCopy = row.roleName.map { (name: String) -> CheinCopy in L08LiveMap.copy(name) } ?? roleTitle(row.roleCode)
+        var zh = base.zh
+        var en = base.en
+        if row.phoneVisible {
+            zh += " · 可见客户手机号"
+            en += " · Customer phones visible"
+        }
+        if let until = row.until {
+            zh += " · 至 \(until)"
+            en += " · until \(until)"
+        }
+        return CheinCopy(zh: zh, en: en)
+    }
     private var member: L08Person? { roster.first { $0.id == memberID } }
     private var complete: Bool { member != nil && !role.isEmpty }
 
@@ -64,7 +142,7 @@ struct ClubRolesPage: View {
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, lang == .en ? CheinSpace.side + CheinSpace.titleToContent : CheinSpace.side)
                 .padding(.top, -CheinSpace.side)
-            if eventScope {
+            if eventScope && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs / 2)
@@ -72,7 +150,15 @@ struct ClubRolesPage: View {
             content
         }
         .animation(CheinMotion.push, value: phase)
-        .onAppear { L08OpLaunch.member = "" }
+        .onAppear {
+            L08OpLaunch.member = ""
+            L08OpLaunch.activityID = nil
+        }
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
         .onDisappear { token = UUID() }
         .l08EdgeBack()
         .l08Pop($pop)
@@ -132,9 +218,9 @@ struct ClubRolesPage: View {
             .padding(.top, CheinSpace.side + 2)
         L08Group {
             HStack(spacing: CheinRadius.s) {
-                L08OpAvatar(name: CheinCopy(zh: "阿柚", en: "Ayou"))
+                L08OpAvatar(name: ownerName)
                 VStack(alignment: .leading, spacing: 0) {
-                    L08Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .medium)
+                    L08Text(copy: ownerName, style: .body, weight: .medium)
                     L08Text(copy: L08Strings.host, style: .subhead, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
@@ -185,6 +271,11 @@ struct ClubRolesPage: View {
             .padding(.top, CheinRadius.xs)
     }
 
+    private var ownerName: CheinCopy {
+        guard data != nil else { return CheinCopy(zh: "阿柚", en: "Ayou") }
+        return liveBoard?.ownerName.map { (name: String) -> CheinCopy in L08LiveMap.copy(name) } ?? L08Strings.host
+    }
+
     private func assignedRow(_ item: L08OpAssigned) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             L08OpAvatar(name: item.name)
@@ -208,6 +299,10 @@ struct ClubRolesPage: View {
             cancelTitle: L08Strings.cancel,
             destructive: true,
             onConfirm: {
+                if let liveID = item.liveID {
+                    liveRevoke(item, assignmentID: liveID)
+                    return
+                }
                 withAnimation(CheinMotion.push) {
                     assigned.removeAll { $0.id == item.id }
                 }
@@ -216,8 +311,32 @@ struct ClubRolesPage: View {
         )
     }
 
+    /// Live revoke through the governance coordinator; the row leaves only once the server accepted it.
+    private func liveRevoke(_ item: L08OpAssigned, assignmentID: String) {
+        guard let data, let board = liveBoard, revoking == nil else { return }
+        revoking = assignmentID
+        Task { @MainActor in
+            let result: L08WriteResult = await data.revokeRole(clubID: board.clubID, activityID: board.activityID, assignmentID: assignmentID)
+            revoking = nil
+            if result == .done {
+                withAnimation(CheinMotion.push) {
+                    assigned.removeAll { $0.id == item.id }
+                }
+                successes += 1
+                session.say(CheinCopy(zh: "已撤销", en: "Revoked"))
+            } else {
+                session.say(L08MembersCopy.writeFailed(result))
+                if case .unknown = result { await loadLive() }
+            }
+        }
+    }
+
     private func reload() {
         guard !reloading else { return }
+        if data != nil {
+            Task { @MainActor in await loadLive() }
+            return
+        }
         reloading = true
         let ticket = token
         Task { @MainActor in
@@ -229,6 +348,33 @@ struct ClubRolesPage: View {
         }
     }
 
+    /// Live assign (`api/club/roles/assign` after a fresh roles + member review), then a fresh read of the list.
+    private func liveAssign(_ person: L08Person) {
+        guard let data, let board = liveBoard else { return }
+        assigning = true
+        let code = role
+        let title = roleTitle(code)
+        let phone = phoneVisible
+        Task { @MainActor in
+            let result: L08WriteResult = await data.assignRole(clubID: board.clubID, activityID: board.activityID,
+                                                               memberID: person.id, roleCode: code, phoneVisible: phone)
+            assigning = false
+            if result == .done {
+                successes += 1
+                withAnimation(CheinMotion.push) {
+                    memberID = ""
+                    role = ""
+                    phoneVisible = false
+                }
+                session.say(CheinCopy(zh: "已分配：\(person.name.zh) · \(title.zh)", en: "Assigned: \(person.name.en) · \(title.en)"))
+                await loadLive()
+            } else {
+                session.say(L08MembersCopy.writeFailed(result))
+                if case .unknown = result { await loadLive() }
+            }
+        }
+    }
+
     private func assign() {
         if assigning { return }
         guard let person = member else {
@@ -237,6 +383,10 @@ struct ClubRolesPage: View {
         }
         if role.isEmpty {
             session.say(CheinCopy(zh: "先选择角色", en: "Select a role first"))
+            return
+        }
+        if data != nil {
+            liveAssign(person)
             return
         }
         assigning = true
@@ -640,6 +790,20 @@ struct ClubNotifyPage: View {
     @State private var eventMode: Bool
     /// The notice went out; 发送 stays dim until the content or audience changes.
     @State private var sent = false
+    /// Total shown on the delivery card (the campaign's own total in live mode).
+    @State private var deliveryTotal = 0
+    /// Live mode only (`L08ClubsData`): club, optional session, audience counts, preview count and the sent campaign.
+    let clubID: String?
+    @State private var liveActivity: String?
+    @State private var liveBoard: L08NotifyBoard?
+    @State private var liveStarted = false
+    @State private var liveRecipients: Int?
+    @State private var liveCampaign: String?
+
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+
+    /// Wire ids in the prototype's chip order.
+    private static let audienceIDs: [String] = ["ALL_MEMBERS", "ADMINS", "REGISTERED", "WAITLIST", "NO_SHOW", "INACTIVE"]
 
     private static let sampleTitle = "周五集合点改到老码头东门"
     private static let sampleBody = "本周五 19:30 老码头东门集合，记得带充电宝和一件外套，江边风大。"
@@ -653,18 +817,140 @@ struct ClubNotifyPage: View {
         (CheinCopy(zh: "近 90 天未活跃", en: "Inactive for 90 days"), false, 9)
     ]
 
-    init(state: String) {
+    init(state: String, clubID: String? = nil) {
         self.state = state
+        self.clubID = clubID
+        let live = CheinData.resolve(L08ClubsData.self) != nil
         let blocked = ["loading", "error", "offline", "no-permission"].contains(state)
-        let filled = state != "normal" && !blocked
+        let filled = !live && state != "normal" && !blocked
         _titleText = State(initialValue: filled ? ClubNotifyPage.sampleTitle : "")
         _bodyText = State(initialValue: filled ? ClubNotifyPage.sampleBody : "")
         _previewed = State(initialValue: filled)
-        _phase = State(initialValue: state)
-        _eventMode = State(initialValue: L08OpLaunch.activity)
+        _phase = State(initialValue: live ? "loading" : state)
+        let activity: String? = L08OpLaunch.activityID
+        _liveActivity = State(initialValue: activity)
+        _eventMode = State(initialValue: live ? activity != nil : L08OpLaunch.activity)
     }
 
-    private var count: Int { audiences[audience].2 }
+    private var count: Int {
+        guard data != nil else { return audiences[audience].2 }
+        if previewed, let recipients = liveRecipients { return recipients }
+        let id = ClubNotifyPage.audienceIDs[audience]
+        return liveBoard?.audiences.first(where: { (row: L08NotifyAudience) -> Bool in row.id == id })?.count ?? 0
+    }
+
+    /// Live: audience counts + `club:notify:send` for the club (and session when opened from 场次工具).
+    private func loadLive() async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            phase = "no-permission"
+            return
+        }
+        reloading = true
+        let result: CheinLoad<L08NotifyBoard> = await data.notifyBoard(clubID: clubID, activityID: liveActivity)
+        reloading = false
+        switch result {
+        case .loaded(let board):
+            liveBoard = board
+            phase = "normal"
+        case .empty:
+            phase = "no-permission"
+        case .failed(let message):
+            switch message {
+            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.offline: phase = "offline"
+            default: phase = "error"
+            }
+        case .loading:
+            phase = "loading"
+        }
+    }
+
+    /// Paints the server campaign on the delivery card; keeps reading the status while it is still delivering.
+    private func applyCampaign(_ campaign: L08NotifyCampaign, announce: Bool) {
+        liveCampaign = campaign.id
+        deliveryTotal = campaign.total
+        delivered = campaign.delivered
+        failedCount = campaign.failed
+        sent = true
+        if !campaign.finished {
+            sending = true
+            deliveryStatus = CheinCopy(zh: "投递中", en: "Delivering")
+            phase = "sending"
+            pollCampaign(campaign.id)
+            return
+        }
+        sending = false
+        deliveryStatus = campaign.failed > 0 ? CheinCopy(zh: "部分失败", en: "Partly failed") : CheinCopy(zh: "已送达", en: "Delivered")
+        phase = campaign.failed > 0 ? "partial-failed" : "delivered"
+        if campaign.failed == 0 {
+            successes += 1
+            if announce { session.say(CheinCopy(zh: "已送达 \(campaign.total) 人", en: "Delivered to \(campaign.total) people")) }
+        }
+    }
+
+    private func pollCampaign(_ id: String) {
+        guard let data, let board = liveBoard else { return }
+        let ticket = UUID()
+        token = ticket
+        Task { @MainActor in
+            for _ in 0..<15 {
+                try? await Task.sleep(for: .seconds(2))
+                guard ticket == token else { return }
+                if case .loaded(let campaign) = await data.notifyStatus(clubID: board.clubID, activityID: board.activityID, campaignID: id) {
+                    guard ticket == token else { return }
+                    deliveryTotal = campaign.total
+                    delivered = campaign.delivered
+                    failedCount = campaign.failed
+                    if campaign.finished {
+                        applyCampaign(campaign, announce: true)
+                        return
+                    }
+                }
+            }
+            guard ticket == token else { return }
+            // Still delivering in the background: stop polling, keep the numbers shown.
+            sending = false
+            deliveryStatus = CheinCopy(zh: "后台投递中", en: "Delivering in the background")
+        }
+    }
+
+    private func liveSendResult(_ result: L08NotifySendResult, retry: Bool) {
+        switch result {
+        case .sent(let campaign):
+            applyCampaign(campaign, announce: !retry)
+            if retry && campaign.finished && campaign.failed == 0 {
+                session.say(CheinCopy(zh: "失败项已重新送达", en: "Failed items were redelivered"))
+            }
+        case .sentUnread:
+            sending = false
+            sent = true
+            deliveryStatus = CheinCopy(zh: "已提交，投递状态没读到", en: "Submitted; delivery status unavailable")
+            phase = "delivered"
+            successes += 1
+        case .signedOut:
+            sending = false
+            session.say(L08MembersCopy.writeFailed(.signedOut))
+        case .rejected(let message):
+            sending = false
+            if !retry { phase = "normal" }
+            session.say(L08MembersCopy.writeFailed(.rejected(message: message)))
+        case .notSent(let message):
+            sending = false
+            if !retry {
+                phase = "normal"
+                invalidatePreview()
+            }
+            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                ?? CheinCopy(zh: "没有发送，请重新预览受众后再发", en: "Not sent. Preview the audience again, then send."))
+        case .unknown:
+            // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
+            sending = false
+            sent = true
+            deliveryStatus = CheinCopy(zh: "结果未确认", en: "Result not confirmed")
+            session.say(L08MembersCopy.writeFailed(.unknown(message: nil)))
+        }
+    }
     private var canSend: Bool { previewed && count > 0 && !sending && !sent }
     private var showsForm: Bool { ["normal", "previewed", "sending", "delivered", "partial-failed"].contains(phase) }
 
@@ -686,10 +972,16 @@ struct ClubNotifyPage: View {
         }
         .onAppear {
             L08OpLaunch.activity = false
+            L08OpLaunch.activityID = nil
             localize()
-            if state == "sending" || state == "delivered" || state == "partial-failed" {
+            if data == nil && (state == "sending" || state == "delivered" || state == "partial-failed") {
                 beginDelivery(fail: state == "partial-failed", announce: false)
             }
+        }
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
         }
         .onDisappear {
             token = UUID()
@@ -853,7 +1145,7 @@ struct ClubNotifyPage: View {
                 Spacer(minLength: CheinSpace.side)
                 L08Text(copy: count == 0 ? CheinCopy(zh: "该分群暂无成员", en: "This segment has no members yet") : CheinCopy(zh: "\(count) 人", en: "\(count) people"), weight: .bold)
             }
-            if count > 0 {
+            if count > 0 && data == nil {
                 HStack(spacing: -CheinRadius.xs + 2) {
                     ForEach(Array(L08Data.people.prefix(min(count, 6)).enumerated()), id: \.offset) { _, person in
                         L08OpAvatar(name: person.name, size: CheinSpace.titleToContent + 2)
@@ -869,7 +1161,7 @@ struct ClubNotifyPage: View {
     }
 
     private var delivery: some View {
-        let total = count
+        let total = deliveryTotal
         let pending = max(0, total - delivered - failedCount)
         let fraction: CGFloat = total == 0 ? 1 : CGFloat(delivered) / CGFloat(total)
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
@@ -944,6 +1236,10 @@ struct ClubNotifyPage: View {
 
     private func reload() {
         guard !reloading else { return }
+        if data != nil {
+            Task { @MainActor in await loadLive() }
+            return
+        }
         reloading = true
         let ticket = token
         Task { @MainActor in
@@ -956,6 +1252,7 @@ struct ClubNotifyPage: View {
     }
 
     private func invalidatePreview() {
+        liveRecipients = nil
         previewed = false
         sent = false
         previewNote = nil
@@ -983,6 +1280,28 @@ struct ClubNotifyPage: View {
         previewed = false
         previewing = true
         let ticket = previewToken
+        if let data, let board = liveBoard {
+            let audienceID = ClubNotifyPage.audienceIDs[audience]
+            let title = titleText
+            let content = bodyText
+            Task { @MainActor in
+                let result: L08NotifyPreview = await data.notifyPreview(clubID: board.clubID, activityID: board.activityID,
+                                                                        audience: audienceID, title: title, content: content)
+                guard ticket == previewToken else { return }
+                previewing = false
+                switch result {
+                case .ready(let recipients):
+                    liveRecipients = recipients
+                    previewed = true
+                case .signedOut:
+                    session.say(L08MembersCopy.writeFailed(.signedOut))
+                case .failed(let message):
+                    previewNote = message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                        ?? CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
+                }
+            }
+            return
+        }
         let fail = previewFail && state == "normal" && audience == 5
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(700))
@@ -1020,13 +1339,39 @@ struct ClubNotifyPage: View {
             confirmTitle: CheinCopy(zh: "发送", en: "Send"),
             cancelTitle: L08Strings.cancel,
             destructive: false,
-            onConfirm: { beginDelivery(fail: state == "partial-failed", announce: true) }
+            onConfirm: {
+                if data != nil {
+                    liveSend()
+                } else {
+                    beginDelivery(fail: state == "partial-failed", announce: true)
+                }
+            }
         )
+    }
+
+    /// Live send: confirms exactly the previewed notice (`api/club/event-notification/send`).
+    private func liveSend() {
+        guard let data, let board = liveBoard, !sending else { return }
+        sending = true
+        delivered = 0
+        failedCount = 0
+        deliveryTotal = count
+        deliveryStatus = CheinCopy(zh: "投递中", en: "Delivering")
+        phase = "sending"
+        let audienceID = ClubNotifyPage.audienceIDs[audience]
+        let title = titleText
+        let content = bodyText
+        Task { @MainActor in
+            let result: L08NotifySendResult = await data.notifySend(clubID: board.clubID, activityID: board.activityID,
+                                                                    audience: audienceID, title: title, content: content)
+            liveSendResult(result, retry: false)
+        }
     }
 
     /// Prototype `deliver()`: 350 ms ticks of ceil(total / 6) until everyone but the failures is reached.
     private func beginDelivery(fail: Bool, announce: Bool) {
         let total = count
+        deliveryTotal = total
         let bad = fail ? min(3, total) : 0
         let target = max(0, total - bad)
         let step = max(1, Int((Double(total) / 6).rounded(.up)))
@@ -1058,13 +1403,23 @@ struct ClubNotifyPage: View {
 
     private func retryFailed() {
         guard !retrying else { return }
+        if let data, let board = liveBoard {
+            guard let campaign = liveCampaign else { return }
+            retrying = true
+            Task { @MainActor in
+                let result: L08NotifySendResult = await data.notifyRetry(clubID: board.clubID, activityID: board.activityID, campaignID: campaign)
+                retrying = false
+                liveSendResult(result, retry: true)
+            }
+            return
+        }
         retrying = true
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             guard ticket == token else { return }
             retrying = false
-            delivered = count
+            delivered = deliveryTotal
             failedCount = 0
             deliveryStatus = CheinCopy(zh: "已送达", en: "Delivered")
             phase = "delivered"

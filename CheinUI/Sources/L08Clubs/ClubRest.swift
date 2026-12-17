@@ -323,7 +323,8 @@ struct ClubMembersPage: View {
         L08RsWrap(spacing: CheinRadius.xs * 0.75) {
             L08RsMini(title: CheinCopy(zh: "权限", en: "Permissions"), haptic: .selection, label: CheinCopy(zh: "\(person.name.zh) 的权限", en: "Permissions for \(person.name.en)")) {
                 L08OpLaunch.member = person.name.zh
-                session.open("club-roles")
+                L08OpLaunch.activityID = nil
+                session.open("club-roles", clubID: liveClub?.id ?? clubID)
             }
             if person.role != "owner" {
                 L08RsMini(
@@ -743,15 +744,93 @@ struct ClubBadgesPage: View {
     @State private var granting: String?
     @State private var created = 0
     @State private var sheet: L08BadgeSheet?
+    /// Live mode only (`L08ClubsData`): the club, its badge board, the grant roster and the pending second confirmation.
+    let clubID: String?
+    @State private var liveBoard: L08LiveBadgeBoard?
+    @State private var liveStarted = false
+    @State private var liveNotice: String?
+    @State private var liveMembers: [L08Person] = []
+    @State private var membersPhase = "loading"
+    @State private var confirming: L08Person?
+    @State private var confirmBadge: String?
 
-    init(state: String) {
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+
+    init(state: String, clubID: String? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
-        _badges = State(initialValue: state == "empty" ? [] : L08Badge.samples)
-        _stale = State(initialValue: state == "stale")
+        self.clubID = clubID
+        let live = CheinData.resolve(L08ClubsData.self) != nil
+        _phase = State(initialValue: live ? "loading" : state)
+        _badges = State(initialValue: live || state == "empty" ? [] : L08Badge.samples)
+        _stale = State(initialValue: !live && state == "stale")
     }
 
-    private var owner: Bool { state != "member" }
+    /// Live: create / grant only when the flow says the viewer owns the club and writes are open.
+    private var owner: Bool { data == nil ? state != "member" : liveBoard?.canManage == true }
+
+    private func loadLive() async {
+        guard let data else { return }
+        guard data.isSignedIn, let clubID, !clubID.isEmpty else {
+            phase = "error"
+            return
+        }
+        if liveBoard == nil { phase = "loading" }
+        switch await data.clubBadges(clubID: clubID) {
+        case .loaded(let board):
+            liveBoard = board
+            badges = board.badges.map { (badge: L08LiveBadge) -> L08Badge in
+                L08Badge(id: badge.id, name: L08LiveMap.copy(badge.name),
+                         detail: L08LiveMap.copy(badge.detail.isEmpty ? "" : badge.detail + " · "), count: 0, counted: false)
+            }
+            liveNotice = board.notice
+            stale = board.notice != nil
+            phase = "normal"
+        case .empty:
+            badges = []
+            phase = "normal"
+        case .failed(let message):
+            liveNotice = message == L08LiveFail.unavailable ? nil : message
+            phase = "error"
+        case .loading:
+            phase = "loading"
+        }
+    }
+
+    /// Live grant sheet: fresh owner check + roster from the badge flow.
+    private func loadMembers(_ badgeID: String) {
+        guard let data, let board = liveBoard else { return }
+        membersPhase = "loading"
+        liveMembers = []
+        Task { @MainActor in
+            switch await data.badgeMembers(clubID: board.clubID, badgeID: badgeID) {
+            case .loaded(let rows):
+                liveMembers = rows.map { (row: L08LiveBadgeMember) -> L08Person in
+                    L08Person(id: row.id, name: L08LiveMap.copy(row.name), role: row.owner ? "owner" : "member", level: 0,
+                              joined: CheinCopy(zh: "成员", en: "Member"), avatar: "")
+                }
+                membersPhase = "normal"
+            case .empty:
+                membersPhase = "empty"
+            case .failed, .loading:
+                membersPhase = "error"
+            }
+        }
+    }
+
+    private func liveWriteNote(_ result: L08BadgeWriteResult) -> CheinCopy {
+        switch result {
+        case .done(let message):
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? CheinCopy(zh: "已完成", en: "Done")
+        case .signedOut:
+            return CheinCopy(zh: "请先登录", en: "Please log in first")
+        case .needsReview(let message), .notSent(let message):
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                ?? CheinCopy(zh: "没有完成，请刷新后重试", en: "Not completed. Refresh and try again.")
+        case .unknown(let message):
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                ?? CheinCopy(zh: "结果未确认，不会自动重复提交", en: "Result not confirmed. It won't be resubmitted automatically.")
+        }
+    }
 
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: L08Data.bund.name) {
@@ -761,10 +840,14 @@ struct ClubBadgesPage: View {
                 L08RsRetryBox(
                     symbol: "exclamationmark.triangle",
                     title: CheinCopy(zh: "勋章列表没加载成功", en: "Couldn't load badges"),
-                    detail: L08RsCopy.hiccup,
+                    detail: liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? L08RsCopy.hiccup,
                     showsBack: true
                 ) {
-                    phase = "normal"
+                    if data != nil {
+                        Task { @MainActor in await loadLive() }
+                    } else {
+                        phase = "normal"
+                    }
                 }
             } else {
                 list
@@ -773,6 +856,11 @@ struct ClubBadgesPage: View {
         .animation(CheinMotion.push, value: stale)
         .animation(CheinMotion.push, value: badges.map(\.id))
         .cheinHaptic(.success, trigger: created)
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
         .sheet(item: $sheet) { item in
             badgeSheet(item)
                 .presentationDetents(item.id == "create" ? Set([PresentationDetent.medium, PresentationDetent.large]) : Set([PresentationDetent.large]))
@@ -787,9 +875,14 @@ struct ClubBadgesPage: View {
         if stale {
             L08RsErrorNote(
                 title: CheinCopy(zh: "列表没刷新成功", en: "List didn't refresh"),
-                detail: CheinCopy(zh: "显示的是上次读取的勋章", en: "Showing badges from last load"),
+                detail: liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                    ?? CheinCopy(zh: "显示的是上次读取的勋章", en: "Showing badges from last load"),
                 action: L08Strings.retry
             ) {
+                if data != nil {
+                    Task { @MainActor in await loadLive() }
+                    return
+                }
                 stale = false
                 session.say(CheinCopy(zh: "已刷新", en: "Refreshed"))
             }
@@ -844,7 +937,9 @@ struct ClubBadgesPage: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L08Text(copy: badge.name, style: .body, weight: .semibold)
-                Text(CheinCopy(zh: "\(badge.detail.zh)已颁发 \(badge.count) 人", en: "\(badge.detail.en)Awarded to \(badge.count)").text(lang))
+                Text(badge.counted
+                    ? CheinCopy(zh: "\(badge.detail.zh)已颁发 \(badge.count) 人", en: "\(badge.detail.en)Awarded to \(badge.count)").text(lang)
+                    : CheinCopy(zh: String(badge.detail.zh.dropLast(3)), en: String(badge.detail.en.dropLast(3))).text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -859,6 +954,7 @@ struct ClubBadgesPage: View {
                     label: CheinCopy(zh: "把 \(badge.name.zh) 颁给成员", en: "Award \(badge.name.en) to a member")
                 ) {
                     sheet = .grant(badge.id)
+                    if data != nil { loadMembers(badge.id) }
                 }
             }
         }
@@ -959,8 +1055,11 @@ struct ClubBadgesPage: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, -CheinRadius.xs)
                     }
+                    if data != nil && membersPhase != "normal" {
+                        grantState(id)
+                    }
                     VStack(spacing: 0) {
-                        ForEach(Array(L08Data.people.enumerated()), id: \.element.id) { index, person in
+                        ForEach(Array(grantPeople.enumerated()), id: \.element.id) { index, person in
                             if index > 0 {
                                 Divider().overlay(CheinColor.secondaryFill).padding(.leading, CheinSpace.side * 2 + CheinHit.minimum - CheinRadius.s)
                             }
@@ -976,6 +1075,52 @@ struct ClubBadgesPage: View {
             }
         }
         .background(CheinColor.ground)
+        .alert(
+            CheinCopy(zh: "颁给 \(confirming?.name.zh ?? "")？", en: "Award to \(confirming?.name.en ?? "")?").text(lang),
+            isPresented: Binding<Bool>(get: { confirming != nil }, set: { (shown: Bool) in if !shown { confirming = nil } })
+        ) {
+            Button(CheinCopy(zh: "颁发", en: "Award").text(lang)) {
+                if let person = confirming, let badgeID = confirmBadge { liveGrant(badgeID, to: person) }
+                confirming = nil
+            }
+            Button(L08Strings.cancel.text(lang), role: .cancel) { confirming = nil }
+        } message: {
+            Text(CheinCopy(zh: "勋章会记在对方名下，不能撤回", en: "The badge is recorded on their profile and can't be withdrawn").text(lang))
+        }
+    }
+
+    private var grantPeople: [L08Person] { data == nil ? L08Data.people : liveMembers }
+
+    @ViewBuilder private func grantState(_ id: String) -> some View {
+        if membersPhase == "loading" {
+            ProgressView()
+                .tint(CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+        } else if membersPhase == "empty" {
+            L08Text(copy: CheinCopy(zh: "还没有可以颁发的成员", en: "No members to award yet"), style: .subhead, color: CheinColor.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+        } else {
+            L08RsErrorNote(
+                title: CheinCopy(zh: "成员列表没加载成功", en: "Couldn't load members"),
+                detail: L08RsCopy.hiccup,
+                action: L08Strings.retry
+            ) { loadMembers(id) }
+            .padding(.horizontal, -CheinSpace.side)
+        }
+    }
+
+    /// Live grant after the second confirmation; the journalled original request decides the outcome.
+    private func liveGrant(_ badgeID: String, to person: L08Person) {
+        guard let data, let board = liveBoard, granting == nil else { return }
+        granting = person.id
+        Task { @MainActor in
+            let result: L08BadgeWriteResult = await data.grantBadge(clubID: board.clubID, badgeID: badgeID, memberID: person.id)
+            granting = nil
+            sheet = nil
+            if case .done = result { created += 1 }
+            session.say(liveWriteNote(result))
+            await loadLive()
+        }
     }
 
     private func grantRow(_ id: String, person: L08Person) -> some View {
@@ -1006,6 +1151,12 @@ struct ClubBadgesPage: View {
     }
 
     private func grant(_ id: String, to person: L08Person) {
+        if data != nil {
+            guard granting == nil else { return }
+            confirmBadge = id
+            confirming = person
+            return
+        }
         guard granting == nil, let badge = badges.first(where: { $0.id == id }) else { return }
         granting = person.id
         Task { @MainActor in
@@ -1035,6 +1186,25 @@ struct ClubBadgesPage: View {
         }
         createError = false
         creating = true
+        if let data, let board = liveBoard {
+            Task { @MainActor in
+                let result: L08BadgeWriteResult = await data.createBadge(clubID: board.clubID, name: trimmed, about: detail)
+                creating = false
+                if case .done = result {
+                    sheet = nil
+                    created += 1
+                    session.say(CheinCopy(zh: "勋章已创建", en: "Badge created"))
+                    await loadLive()
+                } else {
+                    session.say(liveWriteNote(result))
+                    if case .unknown = result {
+                        sheet = nil
+                        await loadLive()
+                    }
+                }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             creating = false
@@ -1059,6 +1229,8 @@ struct L08Badge: Identifiable {
     var name: CheinCopy
     var detail: CheinCopy
     var count: Int
+    /// False for live badges: the server sends no award count, so the row shows only the description.
+    var counted: Bool = true
     static let samples: [L08Badge] = [
         L08Badge(id: "b1", name: CheinCopy(zh: "开荒元老", en: "Pioneer"), detail: CheinCopy(zh: "俱乐部最早的 10 位成员 · ", en: "The club's first 10 members · "), count: 8),
         L08Badge(id: "b2", name: CheinCopy(zh: "夜行十次", en: "Ten Night Walks"), detail: CheinCopy(zh: "参加满 10 次外滩夜行 · ", en: "Join the Bund Night Walk 10 times · "), count: 3),

@@ -13,7 +13,9 @@ import L08Clubs
 ///   decoded by `ClubEnrollmentTeam` / `ClubEnrollmentRoster` (was `ClubEnrollmentView` + `ClubEnrollmentReader`).
 @MainActor
 final class L08ClubsLive: L08ClubsData {
-    private weak var session: AppSession?
+    weak var session: AppSession?
+    /// Wave 3 (club-roles / club-notify / club-badges) state: revoke anchors, the pending notice review, badge flows.
+    let adminState = L08AdminLiveState()
     /// Owner of this lane's create reviews in the retained operations coordinator.
     private let ownerID = UUID()
     private static let rosterPermission = "club:member:list:read"
@@ -295,7 +297,7 @@ final class L08ClubsLive: L08ClubsData {
         )
     }
 
-    private static func readFailure(_ error: Error) -> String {
+    static func readFailure(_ error: Error) -> String {
         if let failure = error as? ClubReadFailure {
             switch failure {
             case .unauthorized: return L08LiveFail.signedOut

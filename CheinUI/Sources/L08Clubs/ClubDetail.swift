@@ -122,6 +122,11 @@ struct ClubDetailPage: View {
         let id = CheinLink.to(page)
         if L08DtLane.pages.contains(id) {
             if id == "club-notify" { L08OpLaunch.activity = params["activityId"] != nil }
+            if id == "club-notify" || id == "club-roles" {
+                // Only a real (numeric) session id scopes the live page; prototype ids like "a1" stay club-wide.
+                L08OpLaunch.activityID = params["activityId"].flatMap { (raw: String) -> Int? in Int(raw) }
+                    .flatMap { (value: Int) -> String? in value > 0 ? String(value) : nil }
+            }
             if id == "club-group-code" && params["name"] == nil { L08OpLaunch.codeName = nil }
             // Live pages need the club they belong to; previews ignore it.
             session.open(id, state: state, clubID: live == nil ? nil : (params["id"] ?? params["clubId"] ?? club.id))
