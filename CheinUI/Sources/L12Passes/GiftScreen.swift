@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct MarketGiftScreen: View {
@@ -13,11 +14,15 @@ struct MarketGiftScreen: View {
     @State private var busy = false
     @State private var glow = false
     @State private var popped = false
+    let token: String?
+    /// Live: the server's sentence for this result; nil keeps the lane copy.
+    @State private var liveHeadline: CheinCopy?
 
-    init(state: String, showsBack: Bool, mode: String?) {
+    init(state: String, showsBack: Bool, mode: String?, token: String? = nil) {
         self.state = state
         self.showsBack = showsBack
         self.mode = mode
+        self.token = token
         #if DEBUG
         _live = State(initialValue: state)
         #else
@@ -97,6 +102,74 @@ struct MarketGiftScreen: View {
             }
         }
         .l12EdgeBack(enabled: showsBack) { session.back() }
+        .task { await loadLive() }
+    }
+
+    private static let codeClosed = CheinCopy(zh: "兑换暂不可用", en: "Code redemption isn't available right now")
+    private static let signInFirst = CheinCopy(zh: "登录后即可领取", en: "Sign in to claim")
+
+    private func loadLive() async {
+        guard let data = L12Live.data else { return }
+        if codeMode {
+            live = "code"
+            if await data.redeemEnabled() == false {
+                live = "failed"
+                liveHeadline = Self.codeClosed
+            }
+            return
+        }
+        guard let token, !token.isEmpty else {
+            live = "missing-param"
+            return
+        }
+        live = "normal"
+    }
+
+    private func applyLive(_ result: L12LiveClaim) {
+        busy = false
+        liveHeadline = nil
+        switch result {
+        case .claimed:
+            live = "claimed"
+            session.report(codeMode ? L12Copy.redeemedOk : L12Copy.claimedOk, lang: lang, haptic: .success)
+        case .missing:
+            live = "missing-param"
+        case .failed(let reason):
+            live = "failed"
+            if let reason, !reason.isEmpty { liveHeadline = L12Live.copy(reason) }
+            session.report(liveHeadline ?? (codeMode ? L12Copy.codeInvalid : L12Copy.giftExpired), lang: lang, haptic: .error)
+        case .unknown:
+            live = codeMode ? "code" : "unknown"
+            liveHeadline = L12Copy.stillChecking
+            session.report(L12Copy.stillChecking, lang: lang, haptic: .warning)
+        case .signIn:
+            session.report(Self.signInFirst, lang: lang, haptic: .warning)
+        case .unavailable:
+            live = "failed"
+            liveHeadline = Self.codeClosed
+        }
+    }
+
+    private func claimCode() {
+        guard let data = L12Live.data else { sampleClaimCode(); return }
+        guard !busy else { return }
+        let value = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        busy = true
+        Task { @MainActor in
+            let result = await data.redeemCode(value)
+            applyLive(result)
+        }
+    }
+
+    private func claimGift() {
+        guard let data = L12Live.data else { sampleClaimGift(); return }
+        guard !busy, let token, !token.isEmpty else { return }
+        busy = true
+        Task { @MainActor in
+            let result = await data.claimGift(token: token)
+            applyLive(result)
+        }
     }
 
     private var pageTitle: String {
@@ -104,6 +177,7 @@ struct MarketGiftScreen: View {
     }
 
     private var headline: String {
+        if let liveHeadline { return liveHeadline.text(lang) }
         if codeMode {
             if claimed { return L12Copy.redeemedOk.text(lang) }
             if failed { return L12Copy.codeBad.text(lang) }
@@ -183,6 +257,7 @@ struct MarketGiftScreen: View {
                 CheinButton(codeMode ? L12Copy.reenter.text(lang) : L12Copy.back.text(lang), kind: .secondary) {
                     if codeMode {
                         code = ""
+                        liveHeadline = nil
                         live = "code"
                     } else {
                         session.back()
@@ -192,6 +267,9 @@ struct MarketGiftScreen: View {
                 CheinButton(codeMode ? L12Copy.play.text(lang) : L12Copy.view.text(lang)) {
                     if codeMode {
                         session.open(CheinLink.to("market-library"))
+                    } else if L12Live.data != nil {
+                        // A claimed gift is a registration: it shows in 我的参与.
+                        session.open(CheinLink.to("participation-list"))
                     } else {
                         session.open(CheinLink.to("market-pass-order"), params: ["no": "gift"])
                     }
@@ -240,7 +318,7 @@ struct MarketGiftScreen: View {
     }
 
     #if DEBUG
-    private func claimCode() {
+    private func sampleClaimCode() {
         let value = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         busy = true
         Task { @MainActor in
@@ -256,7 +334,7 @@ struct MarketGiftScreen: View {
         }
     }
 
-    private func claimGift() {
+    private func sampleClaimGift() {
         busy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
@@ -266,11 +344,11 @@ struct MarketGiftScreen: View {
         }
     }
     #else
-    private func claimCode() {
+    private func sampleClaimCode() {
         session.report(CheinCopy(zh: "兑换服务尚未接入", en: "Code redemption is not available yet."), lang: lang, haptic: .error)
     }
 
-    private func claimGift() {
+    private func sampleClaimGift() {
         session.report(CheinCopy(zh: "礼品领取服务尚未接入", en: "Gift claiming is not available yet."), lang: lang, haptic: .error)
     }
     #endif

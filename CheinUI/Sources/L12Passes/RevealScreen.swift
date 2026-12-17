@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct PassRevealScreen: View {
@@ -16,8 +17,21 @@ struct PassRevealScreen: View {
     @State private var showButton: Bool
     @State private var keyMode: L12KeyArt.Mode
     @State private var skipTaps = 0
+    /// Live: the viewer is a merchant account (the pass is for players only).
+    @State private var liveMerchant = false
+    /// Live: the active pass's end date.
+    @State private var liveUntil: String?
 
     private var active: Bool { state == "active" }
+    private var merchant: Bool { state == "merchant" || liveMerchant }
+
+    private func loadLive() async {
+        guard let data = L12Live.data else { return }
+        if case .loaded(let value) = await data.membership() {
+            liveMerchant = value.pageState == "merchant"
+            liveUntil = value.validTo
+        }
+    }
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -32,8 +46,8 @@ struct PassRevealScreen: View {
     }
 
     var body: some View {
-        L12Nav(title: "", showsBack: showsBack, clear: state != "merchant") {
-            if state == "merchant" {
+        L12Nav(title: "", showsBack: showsBack, clear: !merchant) {
+            if merchant {
                 L12Status(symbol: "lock", title: L12Copy.merchantNone.text(lang))
                     .padding(.top, CheinSpace.side)
             } else if state == "normal" || state == "active" {
@@ -41,6 +55,7 @@ struct PassRevealScreen: View {
             }
         }
         .task { await play() }
+        .task { await loadLive() }
     }
 
     private var stage: some View {
@@ -147,7 +162,7 @@ struct PassRevealScreen: View {
                     .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .rise(showHeadline, distance: L12Metric.tight + 1, reduce: reduceMotion)
-                Text(active ? L12Copy.untilDec29.text(lang) : L12Copy.holdPass.text(lang))
+                Text(active ? (liveUntil.map { CheinCopy(zh: "到 \($0)", en: "Until \($0)") } ?? L12Copy.untilDec29).text(lang) : L12Copy.holdPass.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.78))
                     .rise(showParagraph, distance: L12Metric.tight + 1, reduce: reduceMotion)

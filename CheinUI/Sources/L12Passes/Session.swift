@@ -35,6 +35,15 @@ final class L12Session: ObservableObject {
         }
     }
 
+    /// Live: the app's deferred sign-in. Previews keep the prototype's login page.
+    @MainActor func signIn() {
+        if let data = L12Live.data {
+            data.requestSignIn()
+        } else {
+            open(CheinLink.to("login"))
+        }
+    }
+
     func back() {
         guard !path.isEmpty else { CheinRoute.exitRoute(); return }
         path.removeLast()

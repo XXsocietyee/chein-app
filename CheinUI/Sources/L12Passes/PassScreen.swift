@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct MarketPassScreen: View {
@@ -16,6 +17,8 @@ struct MarketPassScreen: View {
     @State private var giftOn: Bool
     @State private var successTick = 0
     @State private var segPick: Int?
+    /// Live product; nil keeps the sample product (previews, CheinHost, tests).
+    @State private var feed: L12LivePassDetail?
 
     init(state: String, showsBack: Bool, productID: String?) {
         self.state = state
@@ -25,7 +28,53 @@ struct MarketPassScreen: View {
         _giftOn = State(initialValue: state == "gift")
     }
 
-    private var product: L12Product { L12Data.product(productID) }
+    private var product: L12Product {
+        if let feed { return L12Live.product(feed.product) }
+        return L12Data.product(productID)
+    }
+
+    /// Live: why the pay bar cannot buy (purchases are off in this release, or the server's reason).
+    private var unavailableLine: CheinCopy {
+        guard let feed else { return L12Copy.deviceBlock }
+        if case let .unavailable(reason) = feed.buy, let reason, !reason.isEmpty { return L12Live.copy(reason) }
+        return L12Copy.deviceBlock
+    }
+
+    private func loadLive() async {
+        guard let data = L12Live.data else { return }
+        guard let id = productID, !id.isEmpty else {
+            live = "missing-param"
+            return
+        }
+        live = "loading"
+        let result = await data.passDetail(productID: id)
+        switch result {
+        case .loaded(let value):
+            feed = value
+            if value.product.giftOnly {
+                giftOn = true
+                session.forGift = true
+            }
+            switch value.buy {
+            case .signIn: live = "signed-out"
+            case .purchasesOff, .unavailable: live = "unavailable"
+            }
+        case .empty, .failed:
+            live = "missing-param"
+        case .loading:
+            break
+        }
+    }
+
+    private func openTopic(_ index: Int) {
+        if let feed {
+            guard index < feed.product.topicIDs.count else { return }
+            session.open(CheinLink.to("topic-detail"), params: ["id": feed.product.topicIDs[index]])
+            return
+        }
+        let topicID = "t\((index % 6) + 1)"
+        session.open(CheinLink.to("topic-detail"), params: ["id": topicID])
+    }
     private var gift: Bool { live == "gift" || giftOn }
 
     var body: some View {
@@ -83,6 +132,7 @@ struct MarketPassScreen: View {
         }
         .cheinHaptic(.success, trigger: successTick)
         .onAppear { session.forGift = giftOn }
+        .task { await loadLive() }
         .overlay {
             if sheet == .giftDone {
                 L12DragSheet(recessed: shareFromGift, showsScrim: !shareFromGift, onDismiss: {
@@ -128,7 +178,10 @@ struct MarketPassScreen: View {
                 withAnimation(CheinMotion.push) {
                     giftOn = next
                     session.forGift = next
-                    live = next ? "gift" : "normal"
+                    // Live: the pay bar keeps the server's state (purchases stay off); only 使用人 changes.
+                    if feed == nil {
+                        live = next ? "gift" : "normal"
+                    }
                 }
                 segPick = nil
             }
@@ -180,8 +233,7 @@ struct MarketPassScreen: View {
                 ForEach(Array(product.topics.enumerated()), id: \.offset) { index, topic in
                     if index > 0 { Divider().padding(.leading, CheinSpace.side) }
                     Button {
-                        let topicID = "t\((index % 6) + 1)"
-                        session.open(CheinLink.to("topic-detail"), params: ["id": topicID])
+                        openTopic(index)
                     } label: {
                         HStack(spacing: CheinSpace.side) {
                             Text(topic.text(lang))
@@ -227,11 +279,11 @@ struct MarketPassScreen: View {
         L12PayDock {
             switch live {
             case "signed-out":
-                CheinButton(L12Copy.buy.text(lang)) { session.open(CheinLink.to("login")) }
+                CheinButton(L12Copy.buy.text(lang)) { session.signIn() }
             case "unavailable":
                 CheinButton(L12Copy.cantBuy.text(lang), enabled: false) {}
                     .opacity(0.38)
-                Text(L12Copy.deviceBlock.text(lang))
+                Text(unavailableLine.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .multilineTextAlignment(.center)

@@ -80,13 +80,13 @@ struct L12Page: View {
         case "market-pass":
             MarketPassScreen(state: state, showsBack: showsBack, productID: params["id"])
         case "market-pass-order":
-            MarketPassOrderScreen(state: state, showsBack: showsBack)
+            MarketPassOrderScreen(state: state, showsBack: showsBack, orderNo: params["no"] ?? params["orderNo"])
         case "market-membership":
             MarketMembershipScreen(state: state, showsBack: showsBack)
         case "market-library":
             MarketLibraryScreen(state: state, showsBack: showsBack)
         case "market-gift":
-            MarketGiftScreen(state: state, showsBack: showsBack, mode: params["mode"])
+            MarketGiftScreen(state: state, showsBack: showsBack, mode: params["mode"], token: params["token"])
         case "pass-reveal":
             PassRevealScreen(state: state, showsBack: showsBack)
         case "participation-list":

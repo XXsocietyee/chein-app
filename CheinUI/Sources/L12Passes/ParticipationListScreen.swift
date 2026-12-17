@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct ParticipationListScreen: View {
@@ -11,6 +12,8 @@ struct ParticipationListScreen: View {
     @State private var live: String
     @State private var tab = 0
     @State private var sheet: L12Sheet?
+    /// Live participations; nil keeps the sample records (previews, CheinHost, tests).
+    @State private var feed: [L12Record]?
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -26,8 +29,33 @@ struct ParticipationListScreen: View {
 
     private var records: [L12Record] {
         guard live != "empty" else { return [] }
-        if tab == 0 { return L12Data.records }
-        return L12Data.records.filter { $0.tab == tab }
+        let all = feed ?? L12Data.records
+        if tab == 0 { return all }
+        return all.filter { $0.tab == tab }
+    }
+
+    private func loadLive(quiet: Bool) async {
+        guard let data = L12Live.data else { return }
+        guard data.isSignedIn else {
+            feed = nil
+            live = "signed-out"
+            return
+        }
+        if !quiet || feed == nil { live = "loading" }
+        let result = await data.participations()
+        switch result {
+        case .loaded(let values):
+            feed = values.map(L12Live.record)
+            live = values.isEmpty ? "empty" : "normal"
+        case .empty:
+            feed = []
+            live = "empty"
+        case .failed:
+            // mycanyu keeps an existing snapshot silently when a refresh fails.
+            if feed == nil { live = "error" }
+        case .loading:
+            break
+        }
     }
 
     var body: some View {
@@ -44,7 +72,7 @@ struct ParticipationListScreen: View {
                             title: logInTitle.text(lang),
                             detail: logInDetail.text(lang),
                             actionTitle: logIn.text(lang)
-                        ) { session.open(CheinLink.to("login")) }
+                        ) { session.signIn() }
                     } else {
                         L12FillTabs(
                             titles: [
@@ -85,6 +113,7 @@ struct ParticipationListScreen: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
+        .task { await loadLive(quiet: false) }
     }
 
     @ViewBuilder
@@ -97,7 +126,13 @@ struct ParticipationListScreen: View {
                 title: L12Copy.historyFailed.text(lang),
                 detail: L12Copy.networkLater.text(lang),
                 retryTitle: L12Copy.retry.text(lang)
-            ) { live = "normal" }
+            ) {
+                if L12Live.data != nil {
+                    Task { @MainActor in await loadLive(quiet: true) }
+                } else {
+                    live = "normal"
+                }
+            }
         } else if live == "empty" || records.isEmpty {
             L12Status(
                 symbol: "flag",
@@ -147,7 +182,7 @@ struct ParticipationListScreen: View {
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)
                     Button {
-                        session.open(CheinLink.to("ticket-detail"), params: ["id": "k1"])
+                        session.open(CheinLink.to("ticket-detail"), params: ["id": feed == nil ? "k1" : record.id])
                     } label: {
                         Text(L12Copy.viewReceipt.text(lang))
                             .font(.chein(.footnote, weight: .semibold))
@@ -181,7 +216,7 @@ struct ParticipationListScreen: View {
     private func thumb(_ record: L12Record) -> some View {
         ZStack {
             CheinColor.secondaryFill
-            CheinPicture(record.img)
+            L12Cover(path: record.img)
         }
         .frame(width: L12PassMetric.thumb, height: L12PassMetric.thumb)
         .clipShape(CheinRadius.continuous(CheinRadius.s))

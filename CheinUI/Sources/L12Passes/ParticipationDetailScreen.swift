@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct ParticipationDetailScreen: View {
@@ -19,6 +20,8 @@ struct ParticipationDetailScreen: View {
     @State private var zooming = false
     @State private var zoomFull = false
     @State private var cardFrame: CGRect = .zero
+    /// Live participation; nil keeps the sample record (previews, CheinHost, tests).
+    @State private var feed: L12LiveRecord?
 
     init(state: String, showsBack: Bool, recordID: String?) {
         self.state = state
@@ -27,7 +30,53 @@ struct ParticipationDetailScreen: View {
         _live = State(initialValue: state)
     }
 
-    private var record: L12Record { L12Data.record(recordID) }
+    private var record: L12Record {
+        if let feed { return L12Live.record(feed) }
+        return L12Data.record(recordID)
+    }
+
+    /// Ticket / order ids for the linked pages: the registration id when live, the sample ids otherwise.
+    private var ticketID: String { feed?.id ?? "k1" }
+    private var orderID: String { feed?.id ?? "o1" }
+
+    /// Live: cancelling goes through the order's lifecycle page (the reviewed cancel / cancel-refund writes).
+    private var cancelAllowed: Bool { feed?.canCancel ?? true }
+
+    private func loadLive() async {
+        guard let data = L12Live.data else { return }
+        guard let id = recordID, !id.isEmpty else {
+            live = "missing-param"
+            return
+        }
+        guard data.isSignedIn else {
+            data.requestSignIn()
+            live = "error"
+            return
+        }
+        if feed == nil { live = "loading" }
+        let result = await data.participation(id: id)
+        switch result {
+        case .loaded(let value):
+            feed = value
+            live = value.tab == 3 ? "completed" : "normal"
+        case .empty:
+            live = "missing-param"
+        case .failed:
+            if feed == nil { live = "error" }
+        case .loading:
+            break
+        }
+    }
+
+    private func openSource() {
+        if let feed, feed.isTopic {
+            guard !feed.sourceID.isEmpty else { return }
+            session.open(CheinLink.to("topic-detail"), params: ["id": feed.sourceID])
+        } else {
+            guard !record.activityID.isEmpty else { return }
+            session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
+        }
+    }
     private var done: Bool { live == "completed" }
 
     @ViewBuilder
@@ -51,7 +100,13 @@ struct ParticipationDetailScreen: View {
                             title: L12Copy.detailFailed.text(lang),
                             detail: L12Copy.networkBlip.text(lang),
                             retryTitle: L12Copy.retry.text(lang)
-                        ) { live = "normal" }
+                        ) {
+                            if L12Live.data != nil {
+                                Task { @MainActor in await loadLive() }
+                            } else {
+                                live = "normal"
+                            }
+                        }
                     }
                 } else if live == "cancelled" {
                     issue(
@@ -59,13 +114,14 @@ struct ParticipationDetailScreen: View {
                         detail: L12Copy.refundSoon.text(lang),
                         symbol: "checkmark",
                         action: L12Copy.viewOrder.text(lang)
-                    ) { session.open(CheinLink.to("order-detail"), params: ["id": "o1"]) }
+                    ) { session.open(CheinLink.to("order-detail"), params: ["id": orderID]) }
                 } else if live == "normal" || live == "completed" || live == "cancel-confirm" {
                     detail
                 }
             }
         }
         .onAppear { grow() }
+        .task { await loadLive() }
         .task {
             guard live == "cancel-confirm", !askedCancel else { return }
             askedCancel = true
@@ -92,7 +148,11 @@ struct ParticipationDetailScreen: View {
                 L12CancelSignupDialog(
                     onConfirm: {
                         confirmCancel = false
-                        live = "cancelled"
+                        if feed != nil {
+                            session.open(CheinLink.to("order-detail"), params: ["id": orderID])
+                        } else {
+                            live = "cancelled"
+                        }
                     },
                     onCancel: { confirmCancel = false }
                 )
@@ -221,11 +281,11 @@ struct ParticipationDetailScreen: View {
                     }
                     .frame(minHeight: 72)
                     L12Cell(title: L12Copy.receipt.text(lang), subtitle: L12Copy.standardTicket.text(lang), symbol: "ticket", chevron: true) {
-                        session.open(CheinLink.to("ticket-detail"), params: ["id": "k1"])
+                        session.open(CheinLink.to("ticket-detail"), params: ["id": ticketID])
                     }
                     .frame(minHeight: 72)
                     L12Cell(title: L12Copy.orderDetail.text(lang), symbol: "bag", chevron: true) {
-                        session.open(CheinLink.to("order-detail"), params: ["id": "o1"])
+                        session.open(CheinLink.to("order-detail"), params: ["id": orderID])
                     }
                     .frame(minHeight: 72)
                     if done {
@@ -296,14 +356,14 @@ struct ParticipationDetailScreen: View {
     private func openActivity() {
         guard !zooming else { return }
         guard cardFrame.width > 1 else {
-            session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
+            openSource()
             return
         }
         zooming = true
         Task { @MainActor in
             withAnimation(reduceMotion ? nil : CheinMotion.push) { zoomFull = true }
             if !reduceMotion { try? await Task.sleep(nanoseconds: 420_000_000) }
-            session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
+            openSource()
             zooming = false
             zoomFull = false
         }
@@ -355,7 +415,7 @@ struct ParticipationDetailScreen: View {
                 tile(symbol: "pencil", title: L12Copy.editSignup, subtitle: L12Copy.editFields) { sheet = .editSignup }
             }
             tile(symbol: "bubble.left", title: L12Copy.support, subtitle: L12Copy.hours) { sheet = .support }
-            if !done {
+            if !done && cancelAllowed {
                 tile(symbol: "trash", title: L12Copy.cancelSignup, subtitle: L12Copy.fullRefund, danger: true) {
                     dangerTaps += 1
                     confirmCancel = true
@@ -395,7 +455,7 @@ struct ParticipationDetailScreen: View {
         HStack(spacing: L12PassMetric.gap) {
             if done {
                 CheinButton(L12Copy.writeReview.text(lang), kind: .secondary) {
-                    session.open(CheinLink.to("activity-detail"), params: ["id": record.activityID])
+                    openSource()
                 }
                 CheinButton(L12Copy.shareScore.text(lang)) { sheet = .share }
             } else {

@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct MarketScreen: View {
@@ -12,6 +13,8 @@ struct MarketScreen: View {
     @State private var dialog: MarketDialog?
     @State private var retrying = false
     @State private var settled = 0
+    /// Live market snapshot; nil keeps the sample data (previews, CheinHost, tests).
+    @State private var feed: L12LiveMarket?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(state: String, showsBack: Bool) {
@@ -37,7 +40,7 @@ struct MarketScreen: View {
                             title: L12Copy.signInTitle.text(lang),
                             detail: L12Copy.marketSigned.text(lang),
                             actionTitle: L12Copy.login.text(lang)
-                        ) { session.open(CheinLink.to("login")) }
+                        ) { session.signIn() }
                     } else {
                         if live != "loading" && live != "error" {
                             balance
@@ -56,6 +59,7 @@ struct MarketScreen: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
+        .task { await loadLive(quiet: false) }
         .overlay {
             if sheet == .giftMenu || sheet == .share {
                 L12MenuLayer(recessed: sheet == .share, showsScrim: sheet != .share, onDismiss: { sheet = nil }) {
@@ -96,6 +100,50 @@ struct MarketScreen: View {
             .padding(.horizontal, CheinSpace.side)
     }
 
+    private var pointsText: String {
+        guard let feed else { return "\(session.points)" }
+        return feed.points.map { "\($0)" } ?? "—"
+    }
+
+    private var products: [L12Product] {
+        guard let feed else { return L12Data.products }
+        return feed.purchasesEnabled ? feed.products.map(L12Live.product) : []
+    }
+
+    private var memberActive: Bool { feed?.memberActive ?? session.membershipActive }
+
+    /// Live: the current tab has nothing to list.
+    private var liveTabEmpty: Bool {
+        guard let feed else { return false }
+        if tab == 1 { return feed.orders.isEmpty }
+        if tab == 2 { return feed.giftsSent.isEmpty && feed.giftsReceived.isEmpty }
+        return false
+    }
+
+    private func loadLive(quiet: Bool) async {
+        guard let data = L12Live.data else { return }
+        guard data.isSignedIn else {
+            feed = nil
+            live = "signed-out"
+            return
+        }
+        if !quiet { live = "loading" }
+        let result = await data.market()
+        switch result {
+        case .loaded(let value):
+            feed = value
+            session.points = value.points ?? session.points
+            session.membershipActive = value.memberActive
+            live = "normal"
+        case .empty:
+            live = "empty"
+        case .failed:
+            if !(quiet && feed != nil) { live = "error" }
+        case .loading:
+            break
+        }
+    }
+
     private func openCode() {
         session.open(CheinLink.to("market-gift"), state: "code", params: ["mode": "code"])
     }
@@ -109,7 +157,7 @@ struct MarketScreen: View {
                     Text(L12Copy.points.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textTertiary)
-                    Text("\(session.points)")
+                    Text(pointsText)
                         .font(.chein(.title1, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
@@ -137,7 +185,7 @@ struct MarketScreen: View {
         }
         .buttonStyle(L12PressStyle())
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(session.points == 320 ? L12Copy.pointsAria.text(lang) : L12Copy.pointsAccess(session.points).text(lang))
+        .accessibilityLabel(feed == nil && session.points == 320 ? L12Copy.pointsAria.text(lang) : L12Copy.pointsAccess(feed?.points ?? session.points).text(lang))
     }
 
     @ViewBuilder
@@ -153,6 +201,8 @@ struct MarketScreen: View {
                 busy: retrying
             ) { retry() }
         } else if live == "empty" {
+            L12Status(symbol: emptySymbol, title: emptyTitle)
+        } else if liveTabEmpty {
             L12Status(symbol: emptySymbol, title: emptyTitle)
         } else if live == "normal" {
             listed
@@ -192,7 +242,7 @@ struct MarketScreen: View {
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: true, vertical: true)
-                    Text(session.membershipActive ? L12Copy.memberLeft.text(lang) : L12Copy.memberPitch.text(lang))
+                    Text(memberActive ? (feed?.memberLine.map(L12Live.copy) ?? L12Copy.memberLeft).text(lang) : L12Copy.memberPitch.text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.warning)
                         .fixedSize(horizontal: false, vertical: true)
@@ -216,7 +266,7 @@ struct MarketScreen: View {
             }
             .buttonStyle(L12PressStyle())
             .padding(.horizontal, CheinSpace.side)
-            ForEach(Array(L12Data.products.enumerated()), id: \.element.id) { index, product in
+            ForEach(Array(products.enumerated()), id: \.element.id) { index, product in
                 Button {
                     session.open(CheinLink.to("market-pass"), params: ["id": product.id])
                 } label: {
@@ -231,8 +281,10 @@ struct MarketScreen: View {
                     session.open(CheinLink.to("market-library"))
                 }
                 Divider().padding(.leading, CheinSpace.side)
-                L12Cell(title: L12Copy.redeemCode.text(lang), chevron: true) {
-                    session.open(CheinLink.to("market-gift"), state: "code", params: ["mode": "code"])
+                if feed?.redeemEnabled ?? true {
+                    L12Cell(title: L12Copy.redeemCode.text(lang), chevron: true) {
+                        session.open(CheinLink.to("market-gift"), state: "code", params: ["mode": "code"])
+                    }
                 }
             }
         }
@@ -273,7 +325,64 @@ struct MarketScreen: View {
         .accessibilityLabel(product.name.text(lang))
     }
 
+    @ViewBuilder
     private var orderList: some View {
+        if let feed {
+            liveOrderList(feed.orders)
+        } else {
+            sampleOrderList
+        }
+    }
+
+    private func liveOrderList(_ orders: [L12LiveOrder]) -> some View {
+        L12Group {
+            ForEach(Array(orders.enumerated()), id: \.element.orderNo) { index, order in
+                if index > 0 {
+                    Divider().padding(.leading, CheinSpace.side)
+                }
+                Button {
+                    if order.opensPassOrder {
+                        session.open(CheinLink.to("market-pass-order"), params: ["no": order.orderNo])
+                    } else {
+                        session.report(L12Live.copy(order.status), lang: lang, haptic: .selection)
+                    }
+                } label: {
+                    orderRow(name: order.name, status: order.status, amount: order.amount, date: order.date)
+                }
+                .buttonStyle(L12PressStyle())
+            }
+        }
+    }
+
+    private func orderRow(name: String, status: String, amount: String, date: String) -> some View {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: L12Metric.hair) {
+                Text(name)
+                    .font(.chein(.body, weight: .medium))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(status)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: CheinSpace.side)
+            VStack(alignment: .trailing, spacing: L12Metric.hair) {
+                Text(amount)
+                    .font(.chein(.body))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary)
+                Text(date)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(minHeight: CheinSpace.rowHeight)
+        .contentShape(Rectangle())
+    }
+
+    private var sampleOrderList: some View {
         L12Group {
             ForEach(Array(L12Data.orders.enumerated()), id: \.element.id) { index, order in
                 if index > 0 {
@@ -313,7 +422,42 @@ struct MarketScreen: View {
         }
     }
 
+    @ViewBuilder
     private var giftList: some View {
+        if let feed {
+            liveGiftList(feed)
+        } else {
+            sampleGiftList
+        }
+    }
+
+    /// Live gifts are read only: resend / revoke have no app write yet.
+    private func liveGiftList(_ feed: L12LiveMarket) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
+            if !feed.giftsSent.isEmpty {
+                L12Group(title: L12Copy.sentTitle.text(lang)) {
+                    ForEach(Array(feed.giftsSent.enumerated()), id: \.element.id) { index, gift in
+                        if index > 0 { Divider().padding(.leading, CheinSpace.side) }
+                        L12Cell(title: gift.name, subtitle: gift.status, value: gift.date, chevron: false) {
+                            session.report(L12Live.copy(gift.status), lang: lang, haptic: .selection)
+                        }
+                    }
+                }
+            }
+            if !feed.giftsReceived.isEmpty {
+                L12Group(title: L12Copy.receivedTitle.text(lang)) {
+                    ForEach(Array(feed.giftsReceived.enumerated()), id: \.element.id) { index, gift in
+                        if index > 0 { Divider().padding(.leading, CheinSpace.side) }
+                        L12Cell(title: gift.name, subtitle: gift.status, value: gift.date, chevron: true) {
+                            session.open(CheinLink.to("market-library"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var sampleGiftList: some View {
         VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
             L12Group(title: L12Copy.sentTitle.text(lang)) {
                 L12Cell(
@@ -378,6 +522,15 @@ struct MarketScreen: View {
 
     private func retry() {
         guard !retrying else { return }
+        if L12Live.data != nil {
+            retrying = true
+            Task { @MainActor in
+                await loadLive(quiet: true)
+                retrying = false
+                if live == "normal" { settled += 1 }
+            }
+            return
+        }
         retrying = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
