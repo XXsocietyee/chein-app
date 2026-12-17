@@ -1,0 +1,34 @@
+# N3 report — wave-3 pages left unfinished
+
+Branch `cloud/native-n3` (cloud lane, no Mac) → draft PR #480 into `swift/cheinui-only`.
+Sources: `handoff/CLOUD-DATA.md` Wave 3 section, PR bodies #470 (L08-admin-a), #471 (L08-admin-b),
+#472 (L03-walk), #473 (L18-merchant), `CheinSessionPage.nativeWhenLive`.
+
+**Starting point.** All nine wave-3 ids were already in `nativeWhenLive` when this lane started:
+`club-roles`, `club-notify`, `club-badges`, `club-edit`, `club-ai-plan`, `club-group-code`, `publish-topic`,
+`topic-merchant-info`, `topic-merchant-apply`. `roam-session` borrows `roam-start` through `L03Entry`, which is in
+the set. So N3 added no new ids. It closes gaps inside pages that were already native. `impact-memory` and
+`onb-stamp` were skipped (owner decision pending), and so was `club-transfer` (out of scope in wave 3).
+
+## Table
+
+| page | now native? | what N3 changed | still missing + why |
+|---|---|---|---|
+| `topic-merchant-apply` | yes | **Calendar is real in live mode.** Before, the prototype's fixed December 2026 grid was sent as `2026-12-dd`. Now days are `yyyymmdd` keys (`L18TpmCalendar.swift`). Live opens on the current month, days before today are disabled, it pages forward up to 6 months, and a range may span months. Previews keep the prototype's December sheet. **修改报名:** `params.registrationId` loads `.registration(id:)` through a `MerchantContentCoordinator`, gated by `MerchantRegistrationEditEligibility`. It prefills place, note, photos and limit, and 保存修改 sends `.updateRegistration` (same prepare/confirm/lock handling as `.register`). Success shows the prototype's `review` state. The gate no longer needs `nodeId` when `registrationId` is set. | In an edit, dates and availability stay as the server has them. The old editor's `MerchantRegistrationAvailabilityPicker` is not ported, so tapping the date row in an edit shows a toast telling the user to contact the organizer. The 每日可接待时段 picker still offers the prototype's fixed slots, not shop hours. |
+| `topic-merchant-info` | yes | **修改并重新提交** (rejected + editable) opens apply with `registrationId`, which was the old screen's primary action. `L18MerchantTopicInfo` gains `registrationID` and `canResubmit`. **Ids now arrive:** `CheinAppRoot` passes `topicId/topic/id/nodeId/node/toId/toType/registrationId` to `topic-merchant-info`, `-apply` and `topic-pricing-partner`, and `name/color/desc` to `publish-topic`. Before, the root dropped them all, as #473 flagged. The L17 callers now pass the live `topicId`, plus `nodeId` from the topic's server node: topic detail brand/merchant cards, the 招商 sheets (both copies), the project row's 收到的申请, and invite rows. Sample rows still send nothing. | Accept / decline invite (`respondChapterInvitation`), pause new sales, leave supply (`cancelRegistration` for a confirmed one) and scan-to-redeem stay hidden in live mode. The old merchantinfo screen had no native equivalent for pause, and leave/cancel on a confirmed station needs the owner to confirm the money consequences (refund of sold tickets). The invite needs the `applicationID`/`chapterID` pair from `chapterInvitations`, which `project/home` does not carry. |
+| `publish-topic` | yes | Accepts a `desc` seed (≤200 chars), so `club-ai-plan` → 发布主题 opens the editor with the theme name **and** the generated plan (title, meta, route stops) as the description. Before, it opened blank, as #471 flagged. | Still from #473: stop coordinates (the native stop picker has no lat/lng), stop/story images, audio, eggs, cast, team, real-name. Each needs a picker or uploader the native editor doesn't have yet. AI-plan stops are not turned into editor stops, because they have no coordinates or games. |
+| `club-ai-plan` | yes | 发布主题 passes `name` plus the live plan as `desc` (`seedParams`). `L08Route`/`L08Session.open` now carry `params` to another lane's page (`L08ExternalPage` → `CheinRoutedPage(params:)`). | 存草稿 is still hidden in live mode (no plan-draft store in Core). |
+| `club-group-code` | yes | Opened without a theme (管理 tab › 出示二维码), live now reads the club's themes (`L08ClubsData.clubEvents`, not ended). With one theme it goes straight to that theme's sessions; with several it shows a new 选择主题 list. Only when there are none does it show 缺少路线或场次信息, as before. | 保存到相册 is still hidden in live mode (no save path). |
+| `club-roles` / `club-notify` | yes | — | Event scope: 场次工具 › 分配领队 / 通知本场成员 is a club-level sheet with no session, so it still sends the prototype id `a1`. Live correctly falls back to club-wide. A real per-session entry needs a session picker; `codeSessions` could be reused, but that is a UI addition the owner should see first. |
+| `club-badges` | yes | — | Award counts: the server sends none (unchanged). |
+| `club-edit` | yes | — | Welcome note and open-settings rows (the native page has no rows for them); local-draft banner; camera capture. These are prototype layout gaps, not data gaps. |
+| `roam-session` | yes (rollback `L03WalkSwitch.useAppRecorder`) | **Registered shops step ported:** `RoamLiveSessionController.registeredShops` now appear in the walk's places (as shops, `reg-<id>`) with gap, confirmed and unresolved state. Visiting one calls `visitRegisteredShop` (shop source type 2, same out-of-range / unresolved handling). | Still on the old screen only (each needs App-only environment objects or a new native surface): Mist v2 (`MistSessionModel`, flag off), nearby runners rail + teammate tracking, official-event hand-off, first-shop discovery card, place-memory card, city check-in after a visit, footprint-edge/demo pins, roam guide/topic sheet, `RoamFinishReportView` share + reward celebration queue, pause-and-browse, sync-status tracker. `RoamLiveSessionView` must stay until these land. |
+
+## Shared / out-of-lane edits (minimal)
+- `CheinUI/Sources/CheinApp/CheinAppRoot.swift`: the `.publish` case uses the new `L18RootParams.filter(_:_:)` (param allow-list per L18 page). GROK-NATIVE does not freeze CheinApp. The wave-1 rule against editing it was about lanes, and #473 asked the integrator for exactly this change.
+- L17 (`L17TopicsData.swift`, `Data.swift`, `Projects.swift`, `Sheets.swift`, `ProjectsFidSheets.swift`, `Topics.swift`, `App/CheinDataL17TopicsLive.swift`): `L17LiveStop.nodeID` / `L17Node.serverNodeID` (defaulted, so sample initialisers are unchanged), and `L17LiveCache.merchantParams(topicLaneID:node:)`.
+- L08 `Chrome.swift`: `L08Route.params` (defaulted).
+- No CheinDesign / CheinRoute edits. No new endpoints. Every write goes through existing coordinators (`MerchantContentCoordinator`, `RoamLiveSessionController`). No production writes were made from this session.
+
+## Compile
+Linux cloud lane: no local build. Type-explicit code. The result of the `CheinUI compile check` run on PR #480 is recorded in the PR body (`compile: …`).
