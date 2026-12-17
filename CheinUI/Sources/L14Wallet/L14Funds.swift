@@ -75,9 +75,9 @@ struct L14PointsHistory: View {
                                 L14FundsRow(
                                     title: session.t(L14FundsCopy.reason(row)),
                                     subtitle: session.t(row.time),
-                                    value: session.deltaText(row.delta),
+                                    value: session.pointDeltaText(row),
                                     valueColor: row.delta > 0 ? CheinColor.success : CheinColor.textPrimary,
-                                    meta: session.balanceLabel(row.after)
+                                    meta: session.pointBalanceLabel(row)
                                 ) {
                                     session.pickedPointID = row.id
                                     session.present(.point)
@@ -176,7 +176,7 @@ struct L14WithdrawHistory: View {
                         L14FundsRow(
                             title: session.t(L14Copy.withdraw),
                             subtitle: item.time,
-                            value: L14Money.full(item.amount),
+                            value: session.withdrawAmountText(item),
                             valueColor: CheinColor.textPrimary,
                             meta: session.t(status.0),
                             metaColor: toneColor(status.1)
