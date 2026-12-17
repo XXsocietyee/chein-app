@@ -25,7 +25,12 @@ public enum L08Clubs {
                 "normal", "guest", "guest-review", "pending", "rejected", "owner", "admin",
                 "loading", "error", "signed-out", "gone", "posts-empty", "posts-error",
                 "events-empty", "offline", "dissolved",
-                "manage-loading", "manage-empty", "manage-error", "manage-offline", "admin-removed"
+                "manage-loading", "manage-empty", "manage-error", "manage-offline", "admin-removed",
+                // N2 (12-17): role × state from the club-roles HTML (owner review pending).
+                "member-nopost",
+                "admin-scan", "admin-code", "admin-checkin", "admin-activities", "admin-events", "admin-roles",
+                "owner-publish", "owner-review", "owner-sale-review", "owner-run", "owner-pending", "owner-accepted",
+                "owner-recruit", "owner-price", "owner-contract", "owner-coop", "owner-execution", "owner-loading", "owner-error"
             ]
         ),
         CheinPageSpec(

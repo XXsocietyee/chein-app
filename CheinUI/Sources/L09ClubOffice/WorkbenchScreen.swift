@@ -184,6 +184,16 @@ struct WorkbenchScreen: View {
                 withAnimation(CheinMotion.glass.delay(0.3)) { skeletonShown = true }
             }
             .accessibilityAddTraits(.updatesFrequently)
+            if live == nil {
+                // club-ops.js: the primary 活动导演台 (club-director, live session) above the club-detail shortcut.
+                // Fixtures only — the console has no live provider yet, and a live read redirects on its own.
+                CheinButton(CheinCopy(zh: "活动导演台", en: "Event director desk").text(lang)) {
+                    redirected = true
+                    office.open(CheinLink.to("club-director") + "?clubId=c1&topicId=a3&activityId=s1&state=live")
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinSpace.side)
+            }
             CheinButton(CheinCopy(zh: "立即进入俱乐部详情 · 管理", en: "Go to club details now · Manage").text(lang), kind: .secondary) {
                 redirected = true
                 enterClub()

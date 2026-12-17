@@ -6,3 +6,4 @@ club-settlement
 club-payout
 club-event-ops
 club-governance
+club-director

@@ -1,0 +1,159 @@
+import CheinDesign
+import SwiftUI
+
+// MARK: - Club roles (N2, owner review pending)
+//
+// `proto/pages/clubs-a/detail.js` `managePane`: the 现在要做 card follows the owner stage machine
+// (`L08OwnerStage`), admins get 带好眼下这一场 with 现场名册与核销 when they hold events / activities.
+// Kept as small structs so the owner can move or drop a piece without touching the club page.
+
+/// The 现在要做 card: pulse dot, stage label, hint, the one-line timeline, then the stage's buttons.
+struct L08StageCard: View {
+    let stage: L08OwnerStage
+    let owner: Bool
+    /// Admin card: 现场名册与核销 when the preset holds events or activities.
+    let rosterButton: Bool
+    let offline: Bool
+    let onPrimary: () -> Void
+    let onSession: () -> Void
+    let onRoster: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            HStack(spacing: 6) {
+                L08DtPulseDot()
+                L08Text(copy: CheinCopy(zh: "现在要做", en: "To do now"), style: .caption, color: CheinColor.textSecondary)
+            }
+            L08Text(copy: stage.label, style: .title3, weight: .bold)
+            if let hint = stage.hint, stage != .publish {
+                L08Text(copy: hint, style: .footnote, color: CheinColor.textSecondary)
+            }
+            if let lead = stage.lead {
+                L08StageLine(reached: lead)
+            }
+            buttons
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [CheinColor.accent.opacity(0.35), CheinColor.accent.opacity(0.18)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: CheinRadius.continuous(CheinRadius.m)
+        )
+        .overlay {
+            CheinRadius.continuous(CheinRadius.m)
+                .stroke(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5)
+        }
+        .animation(CheinMotion.push, value: stage.rawValue)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        let needsNetwork = CheinCopy(zh: "需要联网", en: "Needs a connection")
+        if owner && stage.primary {
+            HStack(alignment: .top, spacing: 10) {
+                CheinButton(stage.label.text(lang), enabled: !offline, disabledReason: offline ? needsNetwork.text(lang) : nil) {
+                    onPrimary()
+                }
+                if stage.session {
+                    CheinButton(
+                        CheinCopy(zh: "开一场", en: "Host one").text(lang),
+                        kind: .secondary,
+                        enabled: !offline,
+                        disabledReason: needsNetwork.text(lang)
+                    ) {
+                        onSession()
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+        } else if owner && stage == .loading {
+            // 读取管理进度… — the primary shows but stays disabled until the stage is known.
+            CheinButton(stage.label.text(lang), enabled: false) {}
+        } else if !owner && rosterButton {
+            CheinButton(CheinCopy(zh: "现场名册与核销", en: "On-site roster and redemption").text(lang), kind: .secondary) {
+                onRoster()
+            }
+        }
+    }
+}
+
+/// `cy-timeline` as one line: 发布主题 → 邀请商家 → 等待商家回应 → 商家已接受, reached steps in full ink.
+struct L08StageLine: View {
+    let reached: Int
+    @Environment(\.cheinLang) private var lang
+
+    private static let steps: [CheinCopy] = [
+        CheinCopy(zh: "发布主题", en: "Publish theme"),
+        CheinCopy(zh: "邀请商家", en: "Invite merchants"),
+        CheinCopy(zh: "等待商家回应", en: "Waiting for the merchant"),
+        CheinCopy(zh: "商家已接受", en: "Merchant accepted")
+    ]
+
+    var body: some View {
+        Self.steps.enumerated().reduce(Text(verbatim: "")) { (line: Text, item: (offset: Int, element: CheinCopy)) -> Text in
+            let piece = Text(verbatim: (item.offset > 0 ? " → " : "") + item.element.text(lang))
+                .foregroundColor(item.offset <= reached ? CheinColor.textPrimary : CheinColor.textTertiary)
+            return line + piece
+        }
+        .font(.chein(.caption))
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, CheinRadius.xs / 2)
+    }
+}
+
+/// Sheet 选择场次 (`data-ca="director"`): a game topic with several sessions; each opens `club-director`.
+struct L08DirectorPick: View {
+    let onPick: (_ activityID: String, _ state: String) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L08Text(copy: CheinCopy(zh: "选择场次", en: "Choose a session"), style: .title3, weight: .bold)
+                .frame(maxWidth: .infinity)
+            L08Text(
+                copy: CheinCopy(zh: "这个主题有多场活动，选一场进入导演台", en: "This theme has several sessions. Pick one to open the director desk"),
+                style: .footnote,
+                color: CheinColor.textSecondary
+            )
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            L08Group {
+                CheinRow(
+                    CheinCopy(zh: "今天 14:00 · 已开始", en: "Today 14:00 · Started").text(lang),
+                    subtitle: CheinCopy(zh: "12 人在场", en: "12 people on site").text(lang)
+                ) {
+                    onPick("s1", "live")
+                }
+                CheinRow(
+                    CheinCopy(zh: "12月20日 19:30 · 未开始", en: "Dec 20 19:30 · Not started").text(lang),
+                    subtitle: CheinCopy(zh: "还没有人到场", en: "No one has arrived yet").text(lang)
+                ) {
+                    onPick("s2", "not-started")
+                }
+            }
+        }
+    }
+}
+
+/// Sheet 发布主题 (`sheets.publish`): the mini-program's mode choice, then `publish-topic` with this club locked.
+struct L08PublishModes: View {
+    let clubName: CheinCopy
+    let onPick: (_ mode: String) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L08Text(copy: CheinCopy(zh: "发布主题", en: "Publish theme"), style: .title3, weight: .bold)
+                .padding(.horizontal, CheinSpace.side)
+            L08Group {
+                CheinRow(CheinCopy(zh: "城市定向 · 顺序探索", en: "City Orienteering · Ordered exploration").text(lang)) { onPick("1") }
+                CheinRow(CheinCopy(zh: "自由探索 · 全点开放", en: "Free Explore · all stops open").text(lang)) { onPick("2") }
+            }
+            L08Foot(copy: CheinCopy(zh: "发布后归属「\(clubName.zh)」", en: "Published under “\(clubName.en)”"))
+        }
+    }
+}
