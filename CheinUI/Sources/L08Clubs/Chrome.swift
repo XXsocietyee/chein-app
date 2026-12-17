@@ -570,7 +570,7 @@ struct L08PageBody: View {
         case "club-create": ClubCreatePage(state: state)
         case "club-edit": ClubEditPage(state: state)
         case "club-enroll": ClubEnrollPage(state: state, clubID: clubID)
-        case "club-join-requests": ClubJoinRequestsPage(state: state)
+        case "club-join-requests": ClubJoinRequestsPage(state: state, clubID: clubID)
         case "club-roles": ClubRolesPage(state: state)
         case "club-group-code": ClubGroupCodePage(state: state)
         case "club-notify": ClubNotifyPage(state: state)

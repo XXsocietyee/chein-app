@@ -486,6 +486,84 @@ final class L08ClubsLive: L08ClubsData {
             return dispatched ? .unknown(message: nil) : .notSent(message: nil)
         }
     }
+
+    // MARK: club management (remove member, join requests) — `ClubManagementSessionAccess` / `ClubManagementCoordinator`
+    // (was `ClubManagementView` / `ClubMembersView` behind `pages/club/workbench/index`).
+
+    func removeMember(clubID: String, memberID: String) async -> L08WriteResult {
+        guard let club = Int(clubID), club > 0, let member = Int(memberID), member > 0 else { return .notSent(message: nil) }
+        return await managementSend(.remove, clubID: club, memberID: member, reason: nil)
+    }
+
+    func joinRequests(clubID: String?) async -> CheinLoad<L08LiveJoinBoard> {
+        guard let session else { return .failed(message: "club.read.failed") }
+        guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }
+        let access = session.clubManagementAccess
+        guard access.isConfigured else { return .failed(message: "club.read.failed") }
+        var target: Int? = clubID.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+        if target == nil {
+            do {
+                let owned: [ClubRecord] = try await session.clubOwned()
+                guard let first = owned.first else { return .empty }
+                target = first.id
+            } catch {
+                return .failed(message: Self.readFailure(error))
+            }
+        }
+        guard let club = target else { return .empty }
+        do {
+            let snapshot: ClubManagementSnapshot = try await access.snapshot(clubID: club)
+            guard snapshot.club.id == club else { return .failed(message: "club.read.failed") }
+            let rows: [L08LiveJoinRequest] = snapshot.requests.map { (request: ClubManagementRequest) -> L08LiveJoinRequest in
+                let name: String = request.nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let note: String = request.joinMessage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return L08LiveJoinRequest(id: String(request.memberId), name: name.isEmpty ? "—" : name,
+                                          avatarURL: request.avatar ?? "", when: request.requestTimeText ?? "", note: note)
+            }
+            return .loaded(L08LiveJoinBoard(clubID: String(club), canReview: snapshot.club.canGovern, requests: rows))
+        } catch {
+            return .failed(message: Self.readFailure(error))
+        }
+    }
+
+    func reviewJoin(clubID: String, memberID: String, approve: Bool, reason: String?) async -> L08WriteResult {
+        guard let club = Int(clubID), club > 0, let member = Int(memberID), member > 0 else { return .notSent(message: nil) }
+        return await managementSend(approve ? .approve : .reject, clubID: club, memberID: member, reason: reason)
+    }
+
+    /// One management write: fresh snapshot check (`prepare`), then the write (`confirm`), outcome from the coordinator.
+    private func managementSend(_ action: ClubManagementAction, clubID: Int, memberID: Int, reason: String?) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        let coordinator: ClubManagementCoordinator = session.clubManagementCoordinator
+        guard coordinator.isConfigured else { return .notSent(message: nil) }
+        guard let identity: ClubReadIdentity = coordinator.identity else { return .signedOut }
+        var confirmation: ClubManagementConfirmation
+        do {
+            confirmation = try await coordinator.prepare(clubID: clubID, action: action, memberID: memberID,
+                                                         expectedIdentity: identity, ownerID: ownerID)
+        } catch let block as ClubActionBlock {
+            return block == .signedOut ? .signedOut : .notSent(message: nil)
+        } catch {
+            return .notSent(message: nil)
+        }
+        if action == .reject, let reason {
+            confirmation = confirmation.reviewing(reason: reason)
+        }
+        let result: ClubActionResult = await coordinator.confirm(confirmation)
+        if case .blocked(let block) = result {
+            return block == .signedOut || block == .accountChanged ? .signedOut : .notSent(message: nil)
+        }
+        switch coordinator.state(clubID: clubID) {
+        case .acknowledged:
+            return .done
+        case .rejected(let failure):
+            return failure.isUnauthorized ? .signedOut : .rejected(message: failure.message)
+        case .notSent:
+            return .notSent(message: nil)
+        default:
+            return .unknown(message: nil)
+        }
+    }
 }
 
 @MainActor

@@ -38,6 +38,8 @@ struct ClubMembersPage: View {
         return liveClub.map { (club: L08LiveClub) -> Bool in club.owner || club.admin } ?? false
     }
 
+    private var canRemove: Bool { data == nil || liveClub?.owner == true }
+
     private var memberCount: Int { data == nil ? L08Data.bund.members : (liveClub?.members ?? people.count) }
     private var joinPolicy: Int { data == nil ? L08Data.bund.joinPolicy : (liveClub?.joinPolicy ?? 0) }
 
@@ -220,7 +222,7 @@ struct ClubMembersPage: View {
                         .listRowSeparatorTint(CheinColor.secondaryFill)
                         .listRowInsets(EdgeInsets(top: 0, leading: CheinSpace.side, bottom: 0, trailing: CheinSpace.side))
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            if manage && person.role != "owner" && data == nil {
+                            if manage && person.role != "owner" && canRemove {
                                 Button(role: .destructive) {
                                     remove(person, undo: true)
                                 } label: {
@@ -331,8 +333,8 @@ struct ClubMembersPage: View {
                     haptic: .selection,
                     label: CheinCopy(zh: "临时封禁 \(person.name.zh)", en: "Temporarily ban \(person.name.en)")
                 ) { ban(person) }
-                // Live: no Core service removes a member yet (see PR), so the remove action stays prototype-only.
-                if data == nil {
+                // Live: `api/club/remove-member` is owner-only (ClubManagementSnapshot.allows(.remove)).
+                if canRemove {
                 L08RsMini(title: CheinCopy(zh: "移除", en: "Remove"), tone: .red, haptic: .selection, label: CheinCopy(zh: "移除 \(person.name.zh)", en: "Remove \(person.name.en)")) {
                     session.ask(L08Dialog(
                         title: CheinCopy(zh: "移除 \(person.name.zh)？", en: "Remove \(person.name.en)?"),
@@ -407,6 +409,24 @@ struct ClubMembersPage: View {
     private func remove(_ person: L08Person, undo: Bool) {
         guard let index = people.firstIndex(where: { $0.id == person.id }) else { return }
         let snapshot = people[index]
+        if let data, let clubID {
+            // Live: the write goes first (no undo window for a real removal); the row leaves once it is done.
+            Task { @MainActor in
+                let result: L08WriteResult = await data.removeMember(clubID: clubID, memberID: person.id)
+                guard result == .done else {
+                    session.say(L08MembersCopy.writeFailed(result))
+                    return
+                }
+                withAnimation(CheinMotion.push) { _ = leaving.insert(person.id) }
+                session.say(L08Strings.removed)
+                try? await Task.sleep(for: .milliseconds(400))
+                withAnimation(CheinMotion.push) {
+                    people.removeAll { $0.id == person.id }
+                    leaving.remove(person.id)
+                }
+            }
+            return
+        }
         if undo {
             withAnimation(CheinMotion.push) { _ = people.remove(at: index) }
             session.offerUndo(L08Strings.removed) {
@@ -1529,11 +1549,78 @@ struct ClubJoinRequestsPage: View {
     @State private var phase: String
     @State private var leaving: [String: CGFloat] = [:]
     @State private var rejecting: L08JoinRequest?
+    /// Live mode only (`L08ClubsData`): the club whose requests are listed.
+    let clubID: String?
+    @State private var liveClubID: String?
+    @State private var liveStarted = false
+    @State private var failedName: String?
 
-    init(state: String) {
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+
+    init(state: String, clubID: String? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
-        _rows = State(initialValue: ["normal", "offline", "action-failed"].contains(state) ? L08JoinRequest.samples : [])
+        self.clubID = clubID
+        let live = CheinData.resolve(L08ClubsData.self) != nil
+        _phase = State(initialValue: live ? "loading" : state)
+        _rows = State(initialValue: !live && ["normal", "offline", "action-failed"].contains(state) ? L08JoinRequest.samples : [])
+    }
+
+    private func loadLive() async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            phase = "no-permission"
+            return
+        }
+        phase = "loading"
+        switch await data.joinRequests(clubID: clubID) {
+        case .loaded(let board):
+            liveClubID = board.clubID
+            guard board.canReview else {
+                rows = []
+                phase = "no-permission"
+                return
+            }
+            rows = board.requests.map { (request: L08LiveJoinRequest) -> L08JoinRequest in
+                L08JoinRequest(id: request.id, name: L08LiveMap.copy(request.name), when: L08LiveMap.copy(request.when),
+                               note: L08LiveMap.copy(request.note), mutual: L08LiveMap.copy(""), avatar: request.avatarURL)
+            }
+            phase = "normal"
+        case .empty:
+            rows = []
+            phase = "no-permission"
+        case .failed(let message):
+            rows = []
+            phase = message == L08LiveFail.forbidden || message == L08LiveFail.signedOut ? "no-permission" : "error"
+        case .loading:
+            phase = "loading"
+        }
+    }
+
+    /// Live review of one or more rows, one write at a time; rows leave only once the server accepted them.
+    private func liveReview(_ ids: [String], approve: Bool, reason: String?) {
+        guard let data, let club = liveClubID else { return }
+        let dx: CGFloat = approve ? CheinSpace.sectionTop + CheinRadius.s - 2 : -(CheinSpace.sectionTop + CheinRadius.s - 2)
+        Task { @MainActor in
+            var done: [String] = []
+            for id in ids {
+                let result: L08WriteResult = await data.reviewJoin(clubID: club, memberID: id, approve: approve, reason: reason)
+                if result == .done {
+                    done.append(id)
+                } else {
+                    failedName = rows.first(where: { $0.id == id })?.name.zh
+                    withAnimation(CheinMotion.push) { phase = "action-failed" }
+                    session.say(L08MembersCopy.writeFailed(result))
+                    break
+                }
+            }
+            if !done.isEmpty {
+                if done.count == ids.count, phase == "action-failed" { phase = "normal" }
+                leave(done, dx: dx)
+                session.say(approve
+                    ? (ids.count > 1 && done.count == ids.count ? CheinCopy(zh: "已全部通过", en: "All approved") : CheinCopy(zh: "已通过", en: "Approved"))
+                    : CheinCopy(zh: "已拒绝", en: "Declined"))
+            }
+        }
     }
 
     private var pending: Int { rows.filter { leaving[$0.id] == nil }.count }
@@ -1541,6 +1628,10 @@ struct ClubJoinRequestsPage: View {
     private var offline: Bool { phase == "offline" }
 
     private func reload() {
+        if data != nil {
+            Task { @MainActor in await loadLive() }
+            return
+        }
         phase = "loading"
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
@@ -1584,7 +1675,9 @@ struct ClubJoinRequestsPage: View {
                     L08GapBanner(copy: CheinCopy(zh: "网络未连接，联网后才能通过或拒绝", en: "You're offline. Connect to approve or decline."), symbol: "wifi.slash")
                         .padding(.horizontal, CheinSpace.side)
                 } else if phase == "action-failed" {
-                    L08GapBanner(copy: CheinCopy(zh: "没能通过「小满」的申请，网络不稳定，请再试一次", en: "Couldn't approve Xiao Man's request. The connection is unstable, try again."), symbol: "exclamationmark.triangle")
+                    L08GapBanner(copy: data != nil
+                        ? CheinCopy(zh: "没能处理「\(failedName ?? "—")」的申请，请再试一次", en: "Couldn't process \(failedName ?? "—")'s request. Try again.")
+                        : CheinCopy(zh: "没能通过「小满」的申请，网络不稳定，请再试一次", en: "Couldn't approve Xiao Man's request. The connection is unstable, try again."), symbol: "exclamationmark.triangle")
                         .padding(.horizontal, CheinSpace.side)
                 }
                 head
@@ -1608,6 +1701,11 @@ struct ClubJoinRequestsPage: View {
             }
         }
         .animation(CheinMotion.push, value: rows.map(\.id))
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
         .overlay {
             L08RsActionCard(
                 presented: rejecting != nil,
@@ -1678,6 +1776,10 @@ struct ClubJoinRequestsPage: View {
 
     private func approve(_ row: L08JoinRequest) {
         guard leaving[row.id] == nil else { return }
+        if data != nil {
+            liveReview([row.id], approve: true, reason: nil)
+            return
+        }
         leave([row.id], dx: CheinSpace.sectionTop + CheinRadius.s - 2)
         session.say(CheinCopy(zh: "已通过", en: "Approved"))
     }
@@ -1685,6 +1787,10 @@ struct ClubJoinRequestsPage: View {
     private func approveAll() {
         let ids = rows.map(\.id).filter { leaving[$0] == nil }
         guard !ids.isEmpty else { return }
+        if data != nil {
+            liveReview(ids, approve: true, reason: nil)
+            return
+        }
         leave(ids, dx: CheinSpace.sectionTop + CheinRadius.s - 2)
         session.say(CheinCopy(zh: "已全部通过", en: "All approved"))
     }
@@ -1692,6 +1798,12 @@ struct ClubJoinRequestsPage: View {
     private func decline(_ reason: CheinCopy) {
         guard let row = rejecting else { return }
         rejecting = nil
+        if data != nil {
+            // 不说明理由 sends no reason (MP join-requests: the reason is optional).
+            let text: String? = reason.zh == "不说明理由" ? nil : reason.zh
+            liveReview([row.id], approve: false, reason: text)
+            return
+        }
         leave([row.id], dx: -(CheinSpace.sectionTop + CheinRadius.s - 2))
         session.say(CheinCopy(zh: "已拒绝", en: "Declined"))
     }

@@ -383,6 +383,37 @@ public struct L08LiveEvent: Sendable, Equatable, Identifiable {
     }
 }
 
+public struct L08LiveJoinRequest: Sendable, Equatable, Identifiable {
+    /// The applicant's member id.
+    public let id: String
+    public let name: String
+    public let avatarURL: String
+    /// "yyyy-MM-dd HH:mm", empty when unknown.
+    public let when: String
+    public let note: String
+
+    public init(id: String, name: String, avatarURL: String, when: String, note: String) {
+        self.id = id
+        self.name = name
+        self.avatarURL = avatarURL
+        self.when = when
+        self.note = note
+    }
+}
+
+public struct L08LiveJoinBoard: Sendable, Equatable {
+    public let clubID: String
+    /// The viewer governs this club (owner / admin); false → no-permission state.
+    public let canReview: Bool
+    public let requests: [L08LiveJoinRequest]
+
+    public init(clubID: String, canReview: Bool, requests: [L08LiveJoinRequest]) {
+        self.clubID = clubID
+        self.canReview = canReview
+        self.requests = requests
+    }
+}
+
 public enum L08ClubActionKind: String, Sendable, Equatable {
     case join, apply, leave
 }
@@ -436,12 +467,21 @@ public protocol L08ClubsData: AnyObject {
     func banMember(clubID: String, memberID: String, days: Int) async -> L08WriteResult
     /// Report a member (`api/club/governance/cases/report`, target MEMBER).
     func reportMember(clubID: String, memberID: String) async -> L08WriteResult
+    /// Remove a member (`api/club/remove-member`, owner only) through the club management coordinator.
+    func removeMember(clubID: String, memberID: String) async -> L08WriteResult
+
+    // club-join-requests
+    /// `clubID` nil → the viewer's first owned club. `.empty` = the viewer owns no club.
+    func joinRequests(clubID: String?) async -> CheinLoad<L08LiveJoinBoard>
+    /// Approve or decline one request (`api/club/join-request/approve|reject`); `reason` only for a decline.
+    func reviewJoin(clubID: String, memberID: String, approve: Bool, reason: String?) async -> L08WriteResult
 }
 
 extension L08Clubs {
     /// Pages of this lane that render natively with live data once the app registers `L08ClubsData`.
     static let livePages: Set<String> = [
-        "club-apply", "club-create", "club-enroll", "club-mine", "club-detail", "club-members"
+        "club-apply", "club-create", "club-enroll", "club-mine", "club-detail", "club-members",
+        "club-join-requests"
     ]
 
     static func ownsPage(_ pageID: String) -> Bool {
