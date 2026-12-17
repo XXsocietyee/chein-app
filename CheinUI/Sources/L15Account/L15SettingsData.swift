@@ -1,0 +1,245 @@
+import CheinRoute
+import Foundation
+
+// L15Account part b — live data for 设置 · 关于 · 营销消息与优惠券 · 隐私保护 · 用户服务协议 · 账号注销.
+// The app registers `L15SettingsData` (App/CheinDataL15SettingsLive.swift). When nothing is registered
+// (previews, CheinHost, tests) every page keeps its prototype sample data and states.
+// Strings coming from the server are shown as they are in both languages.
+
+// MARK: 设置
+
+public enum L15SettingsAccess: Sendable, Equatable {
+    case signedOut
+    /// 403 on the account read: 当前身份不能查看账号信息.
+    case denied
+    /// The account read failed (network); the page shows its offline banner.
+    case failed
+    case ready(isClubLeader: Bool)
+}
+
+public enum L15SettingsClubRoute: Sendable, Equatable {
+    case apply
+    case create
+    case manage(clubID: String)
+    case failed(message: String)
+}
+
+// MARK: 关于
+
+public struct L15SettingsAbout: Sendable, Equatable {
+    public let version: String?
+    public let build: String?
+    /// `/api/config/features → aigcFilingNo`; nil hides the line.
+    public let filingNumber: String?
+    /// CN service number; nil in other markets.
+    public let contactPhone: String?
+
+    public init(version: String?, build: String?, filingNumber: String?, contactPhone: String?) {
+        self.version = version
+        self.build = build
+        self.filingNumber = filingNumber
+        self.contactPhone = contactPhone
+    }
+}
+
+// MARK: 协议
+
+public enum L15SettingsLegalKind: String, Sendable, Equatable {
+    case service
+    case privacy
+    case deregister
+}
+
+public struct L15SettingsLegalSection: Sendable, Equatable {
+    public let heading: String
+    public let body: String
+
+    public init(heading: String, body: String) {
+        self.heading = heading
+        self.body = body
+    }
+}
+
+public struct L15SettingsLegalDocument: Sendable, Equatable {
+    public let title: String
+    public let intro: String
+    public let version: String
+    public let effectiveDate: String
+    public let sections: [L15SettingsLegalSection]
+
+    public init(title: String, intro: String, version: String, effectiveDate: String, sections: [L15SettingsLegalSection]) {
+        self.title = title
+        self.intro = intro
+        self.version = version
+        self.effectiveDate = effectiveDate
+        self.sections = sections
+    }
+}
+
+// MARK: 营销消息与优惠券
+
+public struct L15SettingsMerchant: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let eventOn: Bool
+    public let couponOn: Bool
+    /// False while a write for this merchant is still unresolved on the server.
+    public let editable: Bool
+
+    public init(id: String, name: String, eventOn: Bool, couponOn: Bool, editable: Bool) {
+        self.id = id
+        self.name = name
+        self.eventOn = eventOn
+        self.couponOn = couponOn
+        self.editable = editable
+    }
+}
+
+public enum L15SettingsMarketingWrite: Sendable, Equatable {
+    case saved([L15SettingsMerchant])
+    case failed(message: String)
+}
+
+// MARK: 隐私保护
+
+public enum L15SettingsRoamConsent: Sendable, Equatable {
+    case unknown
+    case agreed
+    case withdrawn
+}
+
+public struct L15SettingsPrivacy: Sendable, Equatable {
+    /// nil when the server state could not be read.
+    public let homeCity: Bool?
+    /// nil when there is no roam session to read.
+    public let nearby: Bool?
+    public let roam: L15SettingsRoamConsent
+
+    public init(homeCity: Bool?, nearby: Bool?, roam: L15SettingsRoamConsent) {
+        self.homeCity = homeCity
+        self.nearby = nearby
+        self.roam = roam
+    }
+}
+
+public enum L15SettingsMediaStatus: Sendable, Equatable {
+    case reviewing
+    case rejected
+    case approved
+    case unavailable
+}
+
+public enum L15SettingsMediaKind: Sendable, Equatable {
+    case image
+    case audio
+    case model
+    case other
+}
+
+public struct L15SettingsMedia: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let kind: L15SettingsMediaKind
+    /// `yyyy-MM-dd`, empty when unknown.
+    public let date: String
+    public let status: L15SettingsMediaStatus
+    public let reason: String?
+
+    public init(id: String, kind: L15SettingsMediaKind, date: String, status: L15SettingsMediaStatus, reason: String?) {
+        self.id = id
+        self.kind = kind
+        self.date = date
+        self.status = status
+        self.reason = reason
+    }
+}
+
+public struct L15SettingsMediaPage: Sendable, Equatable {
+    public let items: [L15SettingsMedia]
+    /// Pass back to read older rows; nil when there are none.
+    public let nextCursor: String?
+
+    public init(items: [L15SettingsMedia], nextCursor: String?) {
+        self.items = items
+        self.nextCursor = nextCursor
+    }
+}
+
+// MARK: 账号注销
+
+public enum L15SettingsDeregisterStage: Sendable, Equatable {
+    /// Eligible: the form. `viaApple` = no bound phone, the account reconfirms with Sign in with Apple.
+    case form(viaApple: Bool)
+    case blocked(reasons: [String])
+    /// Seven-day cooling-off. `executeAfter` is the server time text.
+    case pending(executeAfter: String, ended: Bool)
+    case completed
+    /// The application was accepted and this session was signed out; sign in again to see it.
+    case signInAgain
+    case signedOut
+    case noPermission
+    /// This device cannot complete the server's verification method.
+    case verificationUnavailable
+    /// The result of an earlier request is still unconfirmed, or the read failed.
+    case failed(message: String)
+}
+
+public enum L15SettingsCodeResult: Sendable, Equatable {
+    /// `hint` is the server's "sent to the number ending …" line when it has one.
+    case sent(hint: String?)
+    case noPhone
+    /// The precheck found blockers or another stage; the page moves to it.
+    case moved(L15SettingsDeregisterStage)
+    case failed(message: String)
+}
+
+// MARK: Protocol
+
+@MainActor public protocol L15SettingsData: AnyObject {
+    var isSignedIn: Bool { get }
+
+    // 设置
+    func settingsAccess() async -> L15SettingsAccess
+    func settingsClubRoute(isClubLeader: Bool) async -> L15SettingsClubRoute
+    /// Bytes held by the app's download cache.
+    func settingsCacheBytes() async -> Int64
+    func settingsClearCache() async
+    /// True when this device is signed out afterwards.
+    func settingsSignOut() async -> Bool
+
+    // 关于
+    func settingsAbout() async -> L15SettingsAbout
+
+    // 协议
+    func settingsLegal(_ kind: L15SettingsLegalKind) async -> CheinLoad<L15SettingsLegalDocument>
+
+    // 营销消息与优惠券
+    func settingsMarketing() async -> CheinLoad<[L15SettingsMerchant]>
+    func settingsSetMarketing(merchantID: String, coupon: Bool, on: Bool) async -> L15SettingsMarketingWrite
+
+    // 隐私保护
+    /// The usage consent recorded on this device (隐私保护 pending vs settled).
+    var privacyConsentGranted: Bool { get }
+    /// Records 同意并继续; true when consent is now granted.
+    func privacyAgree() -> Bool
+    func privacyDecline()
+    func privacySettings() async -> L15SettingsPrivacy
+    /// Returns the confirmed value, or nil when the write failed.
+    func privacySetHomeCity(_ on: Bool) async -> Bool?
+    /// Turns 附近的人位置分享 off; true when the server confirmed.
+    func privacyDisableNearby() async -> Bool
+    /// 撤回漫游定位授权; true when the server confirmed and tracking stopped.
+    func privacyWithdrawRoam() async -> Bool
+    func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage>
+
+    // 账号注销
+    func deregisterStatus() async -> L15SettingsDeregisterStage
+    /// Runs the precheck (after 我已阅读并理解注销后果), then sends the code to the bound phone.
+    func deregisterSendCode() async -> L15SettingsCodeResult
+    /// Submits with the SMS code (or Sign in with Apple when the stage is `.form(viaApple: true)`).
+    func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage
+    func deregisterCancel() async -> L15SettingsDeregisterStage
+}
+
+@MainActor enum L15SettingsLive {
+    static var data: L15SettingsData? { CheinData.resolve(L15SettingsData.self) }
+}

@@ -8,6 +8,9 @@ struct SettingsScreen: View {
     let state: String
     @State private var phase: String
     @State private var refreshingPermission = false
+    /// Live download-cache size; nil keeps the prototype figure.
+    @State private var liveCacheBytes: Int64?
+    @State private var signingOut = false
 
     init(state: String) {
         self.state = state
@@ -58,7 +61,7 @@ struct SettingsScreen: View {
                     AccountRow(title: C("外观", "Appearance"), value: C("深色", "Dark"), systemImage: "moon", action: {
                         hub.say(C("城瘾玩家端仅提供深色外观", "The player app is dark-only"), haptic: .light)
                     })
-                    AccountRow(title: C("清除缓存", "Clear cache"), value: hub.cacheCleared ? C("0 KB", "0 KB") : C("23.4 MB", "23.4 MB"), systemImage: "trash", action: clearCache)
+                    AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash", action: clearCache)
                 }
                 AccountGroup(rise: 4) {
                     AccountRow(title: C("小组件", "Widgets"), subtitle: C("主屏幕、锁屏和待机显示", "Home Screen, Lock Screen and StandBy"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
@@ -86,8 +89,7 @@ struct SettingsScreen: View {
                             message: C("退出后可以随时重新登录，票夹和记录都会保留", "You can sign back in any time"),
                             confirm: C("退出", "Sign out")
                         ) {
-                            if let rootTab { rootTab("me", "signed-out", nil) }
-                            else { hub.go(CheinLink.to("me"), state: "signed-out") }
+                            signOut()
                         }
                     } label: {
                         HStack(spacing: AccountMetrics.stackGap) {
@@ -109,8 +111,17 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .task {
+            await loadLive()
+        }
         .task(id: refreshingPermission) {
             guard refreshingPermission else { return }
+            if let live = L15SettingsLive.data {
+                await readAccess(live)
+                refreshingPermission = false
+                if phase != "no-permission" { hub.say(C("已刷新", "Refreshed")) }
+                return
+            }
             // proto data-busy: 900 ms spinner, success haptic, then the busy-then state + toast.
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard refreshingPermission else { return }
@@ -145,7 +156,7 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var identity: some View {
         if phase == "club" {
-            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag", action: { hub.go(CheinLink.to("club-detail"), params: ["id": "c1"]) })
+            AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag", action: openClub)
         } else {
             AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag", action: { hub.go(CheinLink.to("club-apply")) })
             AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront", action: { hub.go(CheinLink.to("merchant-intro")) })
@@ -171,15 +182,106 @@ struct SettingsScreen: View {
         ])
     }
 
+    private var cacheValue: CheinCopy {
+        if let liveCacheBytes {
+            let text = L15SettingsFormat.bytes(liveCacheBytes)
+            return C(text, text)
+        }
+        return hub.cacheCleared ? C("0 KB", "0 KB") : C("23.4 MB", "23.4 MB")
+    }
+
     private func clearCache() {
         deck.dialog(
             C("清除缓存？", "Clear cache?"),
             message: C("会清除已下载的图片和地图，不影响账号数据", "Downloaded images and maps will be removed"),
             confirm: C("清除", "Clear")
         ) {
+            if let live = L15SettingsLive.data {
+                let before = liveCacheBytes ?? 0
+                Task { @MainActor in
+                    await live.settingsClearCache()
+                    let after: Int64 = await live.settingsCacheBytes()
+                    withAnimation(CheinMotion.pop) { liveCacheBytes = after }
+                    let freed = L15SettingsFormat.bytes(max(before - after, 0))
+                    hub.say(C("已清除 \(freed)", "Cleared \(freed)"))
+                }
+                return
+            }
             withAnimation(CheinMotion.pop) { hub.cacheCleared = true }
             hub.say(C("已清除 23.4 MB", "Cleared 23.4 MB"))
         }
+    }
+
+    // MARK: Live data
+
+    private func loadLive() async {
+        guard let live = L15SettingsLive.data else { return }
+        liveCacheBytes = await live.settingsCacheBytes()
+        await readAccess(live)
+    }
+
+    private func readAccess(_ live: L15SettingsData) async {
+        guard live.isSignedIn else {
+            withAnimation(CheinMotion.pop) { phase = "signed-out" }
+            return
+        }
+        let access: L15SettingsAccess = await live.settingsAccess()
+        let next: String
+        switch access {
+        case .signedOut: next = "signed-out"
+        case .denied: next = "no-permission"
+        case .failed: next = "offline"
+        case .ready(let isClubLeader): next = isClubLeader ? "club" : "normal"
+        }
+        withAnimation(CheinMotion.pop) { phase = next }
+    }
+
+    private func openClub() {
+        guard let live = L15SettingsLive.data else {
+            hub.go(CheinLink.to("club-detail"), params: ["id": "c1"])
+            return
+        }
+        hub.pulse(.light)
+        Task { @MainActor in
+            let route: L15SettingsClubRoute = await live.settingsClubRoute(isClubLeader: phase == "club")
+            switch route {
+            case .manage(let clubID): hub.go(CheinLink.to("club-detail"), params: ["id": clubID])
+            case .create: hub.go(CheinLink.to("club-create"))
+            case .apply: hub.go(CheinLink.to("club-apply"))
+            case .failed(let message): hub.say(C(message, message), haptic: .warning)
+            }
+        }
+    }
+
+    private func signOut() {
+        guard let live = L15SettingsLive.data else {
+            leaveSignedOut()
+            return
+        }
+        guard !signingOut else { return }
+        signingOut = true
+        Task { @MainActor in
+            let done: Bool = await live.settingsSignOut()
+            signingOut = false
+            if done {
+                leaveSignedOut()
+            } else {
+                hub.say(C("退出失败，请稍后重试", "Couldn’t sign out. Try again later"), haptic: .warning)
+            }
+        }
+    }
+
+    private func leaveSignedOut() {
+        if let rootTab { rootTab("me", "signed-out", nil) }
+        else { hub.go(CheinLink.to("me"), state: "signed-out") }
+    }
+}
+
+enum L15SettingsFormat {
+    static func bytes(_ value: Int64) -> String {
+        let kb = Double(max(value, 0)) / 1024
+        if kb < 1024 { return String(format: "%.0f KB", kb) }
+        return String(format: "%.1f MB", kb / 1024)
     }
 }
 
