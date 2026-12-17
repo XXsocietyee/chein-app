@@ -199,5 +199,9 @@ extension L09ClubOfficeLive {
         let live: L09ClubOfficeLive = L09ClubOfficeLive(session: session)
         CheinData.register(L09ClubOfficeData.self, live)
         CheinData.register(L09CustomersData.self, live)
+        CheinData.register(L09CheckinData.self, live)
+        CheinData.register(L09GovernanceData.self, live)
+        CheinData.register(L09EventOpsData.self, live)
+        CheinData.register(L09PayoutData.self, live)
     }
 }

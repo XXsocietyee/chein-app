@@ -1,8 +1,11 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// `club-payout` (个人收款): binding status card, the bind consent pop-up (Revolut card), the 1.1 s binding
 /// spinner, and the unbind danger sheet with its busy confirm.
+/// With a registered `L09PayoutData` (signed in) it reads the server's binding status for the link's `clubId` (or the
+/// first club of `/api/club/settlement/mine`, as the old route), and bind / unbind go through the same Core service.
 struct PayoutScreen: View {
     @State private var mode: String
     @State private var askBind = false
@@ -11,12 +14,21 @@ struct PayoutScreen: View {
     @State private var unbound = 0
     @State private var retrying = false
     @State private var reloaded = 0
+    @State private var liveClubID: Int?
+    @State private var liveStatus: L09PayoutStatus?
+    @State private var liveRun = 0
+    @State private var signingIn = false
+    @State private var liveNotice: String?
     @Environment(\.office) private var office
+    @Environment(\.officeParams) private var params
     @Environment(\.cheinLang) private var lang
 
     init(state: String) {
         _mode = State(initialValue: state)
     }
+
+    @MainActor private var live: L09PayoutData? { L09PayoutLive.data }
+    @MainActor private var office09: L09ClubOfficeData? { L09Live.data }
 
     var body: some View {
         OfficePage(title: CheinCopy(zh: "个人收款", en: "Personal payments")) {
@@ -35,6 +47,11 @@ struct PayoutScreen: View {
                         guard !retrying else { return }
                         retrying = true
                     }
+                )
+            case "signed-out":
+                L09SignedOutStatus(
+                    detail: CheinCopy(zh: "登录后查看个人收款", en: "Sign in to view personal payments"),
+                    onSignIn: { signingIn = true }
                 )
             case "missing-param":
                 OfficeStatus(
@@ -63,7 +80,10 @@ struct PayoutScreen: View {
                     title: CheinCopy(zh: "绑定个人收款", en: "Link personal payout"),
                     message: CheinCopy(zh: "收入将分账到你本人的微信，绑定后可随时解除。", en: "Income is split to your own WeChat. You can unlink it anytime after linking."),
                     confirm: CheinCopy(zh: "同意并绑定", en: "Agree and link"),
-                    onConfirm: { mode = "binding" },
+                    onConfirm: {
+                        mode = "binding"
+                        if live != nil { Task { await liveBind() } }
+                    },
                     onDismiss: { askBind = false }
                 )
             } else if askUnbind {
@@ -75,8 +95,12 @@ struct PayoutScreen: View {
                 }
             }
         }
+        .task(id: liveRun) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            if let office09 { office09.l09SignInView() }
+        }
         .task(id: mode) {
-            guard mode == "binding" else { return }
+            guard live == nil, mode == "binding" else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.bind)
             guard !Task.isCancelled, mode == "binding" else { return }
             mode = "bound"
@@ -84,6 +108,10 @@ struct PayoutScreen: View {
         }
         .task(id: unbinding) {
             guard unbinding else { return }
+            if live != nil {
+                await liveUnbind()
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, unbinding else { return }
             unbinding = false
@@ -93,6 +121,11 @@ struct PayoutScreen: View {
         }
         .task(id: retrying) {
             guard retrying else { return }
+            if live != nil {
+                retrying = false
+                liveRun += 1
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, retrying else { return }
             retrying = false
@@ -100,6 +133,84 @@ struct PayoutScreen: View {
             mode = "normal"
         }
         .cheinHaptic(.success, trigger: reloaded)
+    }
+
+    // MARK: live
+
+    @MainActor private func loadLive() async {
+        guard let live, let office09 else { return }
+        guard office09.l09SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if liveStatus == nil { mode = "loading" }
+        var club: Int? = liveClubID ?? L09Params.clubID(params)
+        if club == nil {
+            let fallback: CheinLoad<Int> = await live.l09PayoutDefaultClub()
+            guard !Task.isCancelled else { return }
+            switch fallback {
+            case .loading:
+                return
+            case .empty:
+                mode = "no-club"
+                return
+            case .failed(let message):
+                mode = message == L09LoadMessage.missingParam ? "missing-param" : "error"
+                return
+            case .loaded(let id):
+                club = id
+            }
+        }
+        guard let clubID = club else { return }
+        liveClubID = clubID
+        let result: CheinLoad<L09PayoutStatus> = await live.l09PayoutStatus(clubID: clubID)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            mode = "error"
+        case .failed(let message):
+            mode = message == L09LoadMessage.missingParam ? "missing-param" : "error"
+        case .loaded(let status):
+            liveStatus = status
+            mode = status.state
+        }
+    }
+
+    @MainActor private func liveBind() async {
+        guard let live, let clubID = liveClubID else { return }
+        liveNotice = nil
+        let result: L09PayoutWrite = await live.l09PayoutBind(clubID: clubID)
+        switch result {
+        case .done:
+            office.report(CheinCopy(zh: "已绑定", en: "Linked"), .success)
+        case .failed(let message):
+            liveNotice = message.isEmpty ? CheinCopy(zh: "绑定失败，请重试", en: "Couldn't link. Please try again").text(lang) : message
+            office.report(CheinCopy(zh: "绑定失败", en: "Couldn't link"), .warning)
+        }
+        mode = liveStatus?.state ?? "normal"
+        liveRun += 1
+    }
+
+    @MainActor private func liveUnbind() async {
+        guard let live, let clubID = liveClubID else {
+            unbinding = false
+            return
+        }
+        liveNotice = nil
+        let result: L09PayoutWrite = await live.l09PayoutUnbind(clubID: clubID)
+        unbinding = false
+        switch result {
+        case .done:
+            unbound += 1
+            office.report(CheinCopy(zh: "已解除绑定", en: "Unlinked"), .success)
+            liveRun += 1
+        case .failed(let message):
+            unbound += 1
+            liveNotice = message.isEmpty ? CheinCopy(zh: "解除失败，请重试", en: "Couldn't unlink. Please try again").text(lang) : message
+            office.report(CheinCopy(zh: "解除失败", en: "Couldn't unlink"), .warning)
+        }
     }
 
     private var statusCopy: CheinCopy {
@@ -132,16 +243,28 @@ struct PayoutScreen: View {
                         valueColor: CheinColor.textTertiary
                     )
                 }
+                if liveStatus == nil || liveStatus?.payoutPending == true {
                 Divider().padding(.leading, CheinSpace.side)
                 OfficeLine(
                     title: CheinCopy(zh: "收款", en: "Collect payment").text(lang),
                     value: CheinCopy(zh: "平台开通后开始", en: "Starts once the platform is activated").text(lang),
                     valueColor: CheinColor.textTertiary
                 )
+                }
             }
-            actions
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.titleToContent)
+            if liveStatus == nil || live?.l09PayoutWritesOpen == true {
+                actions
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.titleToContent)
+            }
+            if let liveNotice {
+                Text(liveNotice)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.xsSpace)
+            }
             OfficeText(
                 copy: CheinCopy(zh: "只认服务端给的绑定状态，不在端上推断资金结果。", en: "Uses only the binding status from the server. Fund results aren't inferred on the device."),
                 style: .caption,
@@ -172,7 +295,7 @@ struct PayoutScreen: View {
                 ) { askBind = true }
                 .transition(.opacity)
             }
-            if mode == "bound" || mode == "paused" {
+            if mode == "bound" || mode == "paused", liveStatus?.canUnbind ?? true {
                 CheinButton(CheinCopy(zh: "解除绑定", en: "Unlink").text(lang), kind: .secondary, haptic: .light) {
                     askUnbind = true
                 }

@@ -330,6 +330,15 @@ struct SettlementScreen: View {
                 }
                 // MP settlement wxml:13: the funds stages show for the owner or the personal view (always personal here).
                 funds
+                // WP-01 (old `ClubPayoutReceiverLink`): the owner's 个人收款 for this real club; its status is read there.
+                if owner, let club = liveClub {
+                    L09SettlementCard {
+                        L09SettlementRow(title: CheinCopy(zh: "个人收款", en: "Personal payments")) {
+                            office.open(CheinLink.to("club-payout") + "?clubId=\(club.id)")
+                        }
+                    }
+                    .padding(.top, CheinRadius.s)
+                }
             } else if owner {
                 directPay
                 funds
