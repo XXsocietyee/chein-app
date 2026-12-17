@@ -35,4 +35,10 @@ enum L03RoamLiveContract {
     for id in L03RoamLiveContract.ids {
         #expect(L03Entry.resolve(id, hosted: false) == .local)
     }
+    // Signed in with live data: only the walk itself stays on the app's walk recorder.
+    for id in ["roam-map", "roam-start", "official-routes", "official-route", "roam-nearby"] {
+        #expect(L03Entry.resolve(id, hosted: true, live: true) == .local)
+    }
+    #expect(L03Entry.resolve("roam-session", hosted: true, live: true) == .session("roam-start"))
+    #expect(L03Entry.resolve("poi-detail", hosted: true, live: true) == .missingPOI)
 }

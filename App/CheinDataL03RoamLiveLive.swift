@@ -11,7 +11,8 @@ import QuestifyCore
 /// - roam-nearby: `makeNearbyTeamCoordinator()` + `nearbyTeamSession` around `roamArea` / one GCJ-02 fix
 ///   (SessionRoamNearbyTeamsView, AppSession.topicNearbyTeams), apply through the coordinator's review → confirm
 /// - roam-start / roam-map: `roamExperienceReader` local history + local walk journal (RoamExperienceHubView,
-///   RoamLiveSessionView recovery), `RoamDeviceFixGCJ` for the permission check.
+///   RoamLiveSessionView recovery), `RoamDeviceFixGCJ` for the permission check, `roamReader.roamPlaces`
+///   around `roamArea` (RoamBrowserView place layer) for the map's place list.
 @MainActor final class L03RoamLiveLive: L03RoamLiveData {
     private weak var session: AppSession?
     /// The nearby coordinator that read the shown teams: `apply` must review against the same rows.
@@ -127,6 +128,42 @@ import QuestifyCore
         }
         let km: Double = (record.distance ?? 0).isFinite ? max(0, record.distance ?? 0) : 0
         return L03LivePast(id: String(record.ts), title: title, when: when, km: String(format: "%.1f", km))
+    }
+
+    // MARK: roam places (old RoamBrowserView place layer)
+
+    var areaLabel: String? {
+        guard let label = session?.roamArea?.label, !label.isEmpty else { return nil }
+        return label
+    }
+
+    func nearbyPlaces(radiusMeters: Int) async -> CheinLoad<[L03LivePlace]> {
+        guard let session, session.account != nil else { return .empty }
+        if session.roamArea == nil {
+            _ = try? await session.locateRoamArea()
+        }
+        let reader: RoamSessionReader = session.roamReader
+        guard reader.isConfigured, reader.identity != nil, reader.searchArea != nil else { return .failed(message: "") }
+        // Core caps `/api/roam/pois` at 20 km (RoamService.validate).
+        let radius: Int = min(max(radiusMeters, 100), 20_000)
+        do {
+            let rows: [RoamPlace] = try await reader.roamPlaces(radiusM: radius)
+            let places: [L03LivePlace] = rows.filter { $0.isSupported && !$0.isDemoBrowse }.map { place in
+                L03LivePlace(
+                    id: String(place.id),
+                    name: place.name,
+                    isShop: place.type == 2,
+                    address: place.address ?? "",
+                    found: place.found == true,
+                    pendingRedeem: place.pendingRedeem == true
+                )
+            }
+            return places.isEmpty ? .empty : .loaded(places)
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: "")
+        }
     }
 
     // MARK: nearby teams

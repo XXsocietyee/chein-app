@@ -395,13 +395,16 @@ struct L03GlassIn: ViewModifier {
 enum L03Entry: Equatable {
     case local, session(String), missingPOI, missingRoute
 
-    static func resolve(_ id: String, hosted: Bool) -> Self {
+    /// `live`: the app registered `L03RoamLiveData` (signed in). The native start / map / route pages then read
+    /// live data themselves; only the walk itself (`roam-session`) still opens the app's walk recorder
+    /// (`RoamLiveSessionController`: consent, GPS track, presence, settlement).
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false) -> Self {
         guard hosted else { return .local }
         switch id {
-        case "roam-map", "roam-start", "official-routes": return .session(id)
+        case "roam-map", "roam-start", "official-routes": return live ? .local : .session(id)
         case "roam-session": return .session("roam-start")
         case "poi-detail": return .missingPOI
-        case "official-route": return .missingRoute
+        case "official-route": return live ? .local : .missingRoute
         default: return .local
         }
     }
@@ -457,7 +460,7 @@ struct L03Root: View {
 
     @ViewBuilder
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
-        switch L03Entry.resolve(id, hosted: sessionPage != nil) {
+        switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil) {
         case .local:
             NavigationStack {
                 L03Page(pageID: id, state: state, params: params, isRoot: root)

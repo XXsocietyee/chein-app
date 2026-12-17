@@ -40,6 +40,9 @@ struct RoamMapPage: View {
     @State private var liveTopics: Set<String> = []
     @State private var livePast: [L03Past]?
     @State private var liveStarted = false
+    /// Live places around the roam area for the 地图内容 list (nil = not read yet).
+    @State private var livePlaces: CheinLoad<[L03LivePlace]>?
+    @State private var liveArea: String?
 
     private var isLive: Bool { L03Wire.data != nil }
     private var routes: [L03Official] { liveRoutes ?? (isLive ? [] : L03Data.officials) }
@@ -145,6 +148,7 @@ struct RoamMapPage: View {
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
         if !data.locationAllowed { mode = "no-permission" }
+        liveArea = data.areaLabel
         let routeResult: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
         let pastResult: CheinLoad<[L03LivePast]> = await data.recentRoams()
         switch routeResult {
@@ -231,7 +235,7 @@ struct RoamMapPage: View {
     private var cityPills: some View {
         HStack(spacing: L03Measure.tight) {
             Button { chrome.go(CheinLink.to("city-picker")) } label: {
-                pill(L03Text.shanghai.text(lang), symbol: "mappin", trailing: "chevron.down")
+                pill(cityName, symbol: "mappin", trailing: "chevron.down")
             }
             if !isLive {
                 Button { chrome.go(CheinLink.to("roam-passport")) } label: {
@@ -240,6 +244,13 @@ struct RoamMapPage: View {
             }
         }
         .buttonStyle(L03L03MapPressStyle())
+    }
+
+    /// Live: the roam area's own name, or 当前位置 for a device fix (never the sample city).
+    private var cityName: String {
+        guard isLive else { return L03Text.shanghai.text(lang) }
+        if let liveArea, !liveArea.isEmpty { return liveArea }
+        return L03RoamMapLive.here.text(lang)
     }
 
     private var mapPills: some View {
@@ -533,14 +544,18 @@ struct RoamMapPage: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     L03SheetHeader(title: L03Text.mapContent.text(lang)) { popTop() }
                         .l03HeaderDrag()
-                    L03MapList(
-                        pois: L03Data.livePOIs.map(L03Data.poi),
-                        status: { _ in L03Text.notArrived.text(lang) },
-                        done: [],
-                        runners: L03Data.runners,
-                        lit: []
-                    ) { poi in
-                        cover = .place(poi.id)
+                    if isLive {
+                        livePlaceList
+                    } else {
+                        L03MapList(
+                            pois: L03Data.livePOIs.map(L03Data.poi),
+                            status: { _ in L03Text.notArrived.text(lang) },
+                            done: [],
+                            runners: L03Data.runners,
+                            lit: []
+                        ) { poi in
+                            cover = .place(poi.id)
+                        }
                     }
                 }
                 .padding(CheinSpace.side)
@@ -549,6 +564,74 @@ struct RoamMapPage: View {
         case .layers:
             layersSheet
         }
+    }
+
+    /// Live 地图内容: the roam places around the area (old roam map place layer). Rows are read-only here;
+    /// arriving at a place happens on the walk.
+    @ViewBuilder private var livePlaceList: some View {
+        Text(L03Text.pins.text(lang))
+            .font(.chein(.footnote, weight: .semibold))
+            .foregroundStyle(CheinColor.textSecondary)
+            .l03Fit()
+        switch livePlaces {
+        case nil, .loading?:
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                .accessibilityLabel(L03Text.loading.text(lang))
+                .task { await loadPlaces() }
+        case .empty?:
+            liveEmptyRow(L03RoamMapLive.noPlaces.text(lang))
+        case .failed?:
+            VStack(alignment: .leading, spacing: L03Measure.tight) {
+                liveEmptyRow(L03RoamMapLive.placesFail.text(lang))
+                CheinButton(L03Text.retry.text(lang), kind: .secondary) {
+                    livePlaces = .loading
+                }
+            }
+        case .loaded(let rows)?:
+            ForEach(rows) { place in
+                livePlaceRow(place)
+            }
+        }
+    }
+
+    private func loadPlaces() async {
+        guard let data = L03Wire.data else { return }
+        let result: CheinLoad<[L03LivePlace]> = await data.nearbyPlaces(radiusMeters: 3_000)
+        if case .loading = result { return }
+        livePlaces = result
+        if liveArea == nil { liveArea = data.areaLabel }
+    }
+
+    private func livePlaceRow(_ place: L03LivePlace) -> some View {
+        let kind: CheinCopy = place.isShop ? L03RoamMapLive.shop : L03Text.pins
+        let status: CheinCopy = place.pendingRedeem ? L03RoamMapLive.redeem : (place.found ? L03RoamMapLive.found : L03Text.notArrived)
+        var line: String = kind.text(lang) + " · " + status.text(lang)
+        if !place.address.isEmpty { line += " · " + place.address }
+        return HStack(alignment: .center, spacing: CheinSpace.cardGap) {
+            Circle()
+                .fill(place.isShop ? CheinColor.accent : CheinColor.success)
+                .frame(width: CheinRadius.s, height: CheinRadius.s)
+            VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                Text(place.name)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l03Fit()
+                Text(line)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l03Fit()
+            }
+            Spacer(minLength: L03Measure.tight)
+            if place.found {
+                Image(systemName: "checkmark")
+                    .foregroundStyle(CheinColor.success)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: CheinSpace.rowHeight)
+        .accessibilityElement(children: .combine)
     }
 
     private func placeSheet(_ poi: L03POI) -> some View {
@@ -653,4 +736,10 @@ struct RoamMapPage: View {
 
 enum L03RoamMapLive {
     static let noPast = CheinCopy(zh: "还没有漫游记录，走一圈就会出现在这里", en: "No roams yet. Take a walk and it will show up here")
+    static let here = CheinCopy(zh: "当前位置", en: "Current area")
+    static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No places around here yet")
+    static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load places. Check your network or location")
+    static let shop = CheinCopy(zh: "商户", en: "Shop")
+    static let found = CheinCopy(zh: "已发现", en: "Found")
+    static let redeem = CheinCopy(zh: "待兑换", en: "To redeem")
 }
