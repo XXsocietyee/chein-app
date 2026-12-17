@@ -40,6 +40,10 @@ struct L13RefundView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L13LargeTitle(copy: L13Copy.refundTitle)
                     L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                        if session.data != nil {
+                            Task { await reloadLive() }
+                            return
+                        }
                         live = "normal"
                         session.pulse(.success)
                     }
@@ -114,7 +118,8 @@ struct L13RefundView: View {
         if !session.orders.contains(where: { $0.id == id }) {
             live = "loading"
             let next = await session.l13LoadOrder(data, id: id)
-            live = next == "normal" ? "normal" : "failed"
+            // A read that fails is 退款信息加载失败 (`error`), not the submit failure (`failed`).
+            live = next == "normal" || next == "signed-out" ? next : "error"
             primed = false
             prime()
         }

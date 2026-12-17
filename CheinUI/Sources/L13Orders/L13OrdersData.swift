@@ -169,7 +169,8 @@ extension L13Session {
         }
     }
 
-    /// Reads one order (fresh `info`) and puts it into the list; returns the detail page's state.
+    /// Reads one order (fresh `info`) and puts it into the list; returns the detail page's state
+    /// (`normal` / `missing-param` / `error` / `signed-out`).
     func l13LoadOrder(_ data: L13OrdersData, id: String) async -> String {
         if data.access == .signedOut { return "signed-out" }
         switch await data.order(id: id) {
@@ -180,7 +181,10 @@ extension L13Session {
                 orders.insert(row, at: 0)
             }
             return "normal"
-        case .empty, .failed, .loading:
+        case .empty:
+            // No such order for this account: the prototype's 找不到这笔订单 block.
+            return "missing-param"
+        case .failed, .loading:
             return "error"
         }
     }
@@ -287,10 +291,15 @@ struct L13LiveQR: View {
 struct L13TicketDetailLoading: View {
     @EnvironmentObject private var session: L13Session
     @State private var failed = false
+    @State private var signedOut = false
 
     var body: some View {
         Group {
-            if failed {
+            if signedOut {
+                L13StatusBlock(title: L13Copy.ticketSignedOutTitle, detail: L13Copy.ticketSignedOutDetail, symbol: "person", actionTitle: L13Copy.logIn) {
+                    session.go(CheinLink.to("login"))
+                }
+            } else if failed {
                 L13StatusBlock(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                     failed = false
                     Task { await load() }
@@ -307,6 +316,6 @@ struct L13TicketDetailLoading: View {
         guard let data = session.data else { return }
         let next = await session.l13LoadTickets(data)
         if next == "error" { failed = true }
-        if next == "signed-out" { session.liveTickets = [] }
+        if next == "signed-out" { signedOut = true }
     }
 }
