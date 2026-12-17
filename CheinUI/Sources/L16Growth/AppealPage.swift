@@ -10,13 +10,39 @@ struct AppealPage: View {
     @State private var showRep = false
     @State private var repClose = 0
     @State private var repTaps = 0
+    /// Live appeals (L16GrowthData); nil keeps the prototype sample.
+    @State private var liveItems: [L16AppealItem]?
+    @State private var liveRestricted: Bool?
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
     }
 
-    private var restricted: Bool { phase == "restricted" }
+    private var restricted: Bool { liveRestricted ?? (phase == "restricted") }
+    private var items: [L16AppealItem] { liveItems ?? L16Library.appeals }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard data.isSignedIn else { phase = "signed-out"; return }
+        phase = "loading"
+        let result = await data.appeals()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            liveItems = value.items.map(L16LiveMap.appeal)
+            liveRestricted = value.restricted
+            phase = value.items.isEmpty ? "empty" : (value.restricted == true ? "restricted" : "normal")
+        case .empty:
+            liveItems = []
+            phase = "empty"
+        case .failed(let message):
+            phase = message == "signed-out" ? "signed-out" : "error"
+        case .loading:
+            break
+        }
+    }
 
     var body: some View {
         L16Page(title: CheinCopy(zh: "我的申诉", en: "My appeals"), trail: { EmptyView() }) {
@@ -32,7 +58,7 @@ struct AppealPage: View {
                     L16ComplSkeleton(kind: .list)
                 case "error":
                     L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "申诉记录加载失败", en: "Couldn’t load appeal records"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                        phase = "normal"
+                        if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                     }
                 case "empty":
                     L16ComplStateBox(symbol: "shield", title: CheinCopy(zh: "还没有申诉记录", en: "No appeal records yet"), detail: CheinCopy(zh: "对计分或成绩有异议时，可以在本局计分页申诉", en: "If you dispute scoring or results, you can appeal on this round's scoring page"))
@@ -52,6 +78,7 @@ struct AppealPage: View {
             }
         }
         .animation(CheinMotion.push, value: phase)
+        .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.selection, trigger: repTaps)
         .l16EdgeBack(enabled: !showRep)
         .overlay {
@@ -121,9 +148,9 @@ struct AppealPage: View {
 
     private var filtered: [L16AppealItem] {
         switch tab {
-        case 1: return L16Library.appeals.filter { !$0.decided }
-        case 2: return L16Library.appeals.filter { $0.decided }
-        default: return L16Library.appeals
+        case 1: return items.filter { !$0.decided }
+        case 2: return items.filter { $0.decided }
+        default: return items
         }
     }
 

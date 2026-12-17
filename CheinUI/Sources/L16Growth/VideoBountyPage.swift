@@ -102,12 +102,92 @@ struct VideoBountyPage: View {
         BountyPlatform(id: "youtube", name: "YouTube", pattern: #"(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]+"#),
     ]
 
+    /// Live accruals (L16GrowthData); nil keeps the prototype sample.
+    @State private var liveAccruals: [L16LiveAccrual]?
+    @State private var live = false
+    @State private var liveTick = 0
+
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
     }
 
     private var title: CheinCopy { CheinCopy(zh: "视频悬赏", en: "Video bounty") }
+
+    private static func statusCopy(_ key: String) -> CheinCopy {
+        switch key {
+        case "SUBMITTED": return CheinCopy(zh: "已提交", en: "Submitted")
+        case "UNDER_REVIEW": return CheinCopy(zh: "审核中", en: "Under review")
+        case "APPROVED": return CheinCopy(zh: "已通过", en: "Approved")
+        case "REJECTED": return CheinCopy(zh: "未通过", en: "Didn't pass")
+        case "REVOKED": return CheinCopy(zh: "已撤销", en: "Revoked")
+        case "APPEALING": return CheinCopy(zh: "申诉中", en: "Appeal in progress")
+        case "CANCELLED": return CheinCopy(zh: "已取消", en: "Canceled")
+        default: return CheinCopy(zh: "状态未知", en: "Unknown status")
+        }
+    }
+
+    private static func sub(_ item: L16LiveBounty) -> BountySub {
+        BountySub(
+            id: item.id,
+            platform: item.platform.isEmpty ? "—" : item.platform,
+            status: statusCopy(item.statusKey),
+            url: item.url,
+            win: item.windowEnd.map { CheinCopy(zh: "统计窗口至 \($0)", en: "Stats window until \($0)") },
+            note: item.note.map(L16LiveMap.same),
+            // The app's appeal needs a written note (VideoBountyAppealSheet); this page's confirm dialog has no
+            // note field, so the live row does not offer 申诉 (listed in the PR as not wired).
+            canAppeal: false,
+            canCancel: item.canCancel
+        )
+    }
+
+    /// The native route carries no campaign link (campaignKey + topicId), so the live page is the list only
+    /// (`missing-param`, as the app page opened without a campaign).
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        live = true
+        guard data.isSignedIn else { phase = "signed-out"; return }
+        phase = "loading"
+        let result = await data.bounties()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            guard let rows = value.submissions else { phase = "error"; return }
+            subs = rows.map(Self.sub)
+            liveAccruals = value.accruals ?? []
+            phase = rows.isEmpty && (value.accruals ?? []).isEmpty ? "empty" : "missing-param"
+        case .empty:
+            subs = []
+            liveAccruals = []
+            phase = "empty"
+        case .failed(let message):
+            phase = message == "signed-out" ? "signed-out" : "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func writeLive(_ id: String, done: CheinCopy, change: @escaping @MainActor (inout BountySub) -> Void) {
+        guard let data = L16Live.data else { return }
+        Task { @MainActor in
+            let result: L16LiveWrite = await data.cancelBounty(id: id)
+            switch result {
+            case .done:
+                update(id, change)
+                bus.say(done, lang: lang)
+                liveTick += 1
+            case .rejected(let message):
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "操作没有完成", en: "That didn't go through")), lang: lang)
+            case .pending(let message):
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result pending; refresh later")), lang: lang)
+            case .signedOut:
+                phase = "signed-out"
+            case .unavailable:
+                bus.say(CheinCopy(zh: "暂时无法操作", en: "Not available right now"), lang: lang)
+            }
+        }
+    }
     private var check: BountyCheck { evaluate(url) }
     private var listPhase: Bool { ["normal", "submitting", "missing-param"].contains(phase) }
 
@@ -160,6 +240,7 @@ struct VideoBountyPage: View {
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang)) { rules = false }
             }
         }
+        .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.success, trigger: submitted)
         .cheinHaptic(.light, trigger: linkCopied)
         .task(id: phase) {
@@ -326,7 +407,9 @@ struct VideoBountyPage: View {
             detail: L16Network.detail,
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
             busy: true,
-            action: { phase = "normal" }
+            action: {
+                if live { liveTick += 1 } else { phase = "normal" }
+            }
         )
     }
 
@@ -424,6 +507,13 @@ struct VideoBountyPage: View {
             confirm: CheinCopy(zh: "取消投稿", en: "Withdraw submission"),
             destructive: true,
             onConfirm: {
+                if live {
+                    writeLive(id, done: CheinCopy(zh: "已取消投稿", en: "Submission canceled")) { sub in
+                        sub.status = CheinCopy(zh: "已取消", en: "Canceled")
+                        sub.canCancel = false
+                    }
+                    return
+                }
                 update(id) { sub in
                     sub.status = CheinCopy(zh: "已取消", en: "Canceled")
                     sub.canCancel = false
@@ -454,9 +544,23 @@ struct VideoBountyPage: View {
         case "empty":
             L16GrowStateBox(symbol: "tray", title: CheinCopy(zh: "还没有应计记录", en: "No accrual records yet"))
         case "normal", "submitting", "missing-param":
-            L16Group {
-                accrual("¥96.00", "12,040", "12,040", CheinCopy(zh: "已入账", en: "Credited"), index: 0)
-                accrual("¥18.40", "2,300", "5,120", CheinCopy(zh: "统计中", en: "Calculating"), index: 1)
+            if let liveAccruals {
+                if liveAccruals.isEmpty {
+                    L16GrowStateBox(symbol: "tray", title: CheinCopy(zh: "还没有应计记录", en: "No accrual records yet"))
+                } else {
+                    L16Group {
+                        ForEach(Array(liveAccruals.enumerated()), id: \.offset) { index, row in
+                            accrual(row.amount ?? "—", row.views.map { L16Format.grouped($0) } ?? "—",
+                                    row.groupViews.map { L16Format.grouped($0) } ?? "—",
+                                    CheinCopy(zh: "应计", en: "Accrued"), index: index)
+                        }
+                    }
+                }
+            } else {
+                L16Group {
+                    accrual("¥96.00", "12,040", "12,040", CheinCopy(zh: "已入账", en: "Credited"), index: 0)
+                    accrual("¥18.40", "2,300", "5,120", CheinCopy(zh: "统计中", en: "Calculating"), index: 1)
+                }
             }
         default:
             EmptyView()

@@ -1,0 +1,260 @@
+import Foundation
+import CheinRoute
+
+// Live data for the L16Growth pages (badges, growth, leaderboard, video-bounty, report-list, report-detail,
+// complaint, appeal, invite). The app registers `L16GrowthLive` (App/CheinDataL16GrowthLive.swift); previews,
+// CheinHost and tests resolve nothing and keep the prototype sample data.
+//
+// Value types carry plain strings and raw keys only (no CheinCopy, no Core types); the pages map them to copy.
+
+/// Write outcome for submit / cancel / appeal.
+public enum L16LiveWrite: Sendable, Equatable {
+    case done
+    /// The server or the form refused it; `message` is already player-facing (may be empty → page copy).
+    case rejected(message: String)
+    /// Sent, but the result is not known (network loss after send). The page must not say it failed.
+    case pending(message: String)
+    case signedOut
+    /// The route is not available for this account / build.
+    case unavailable
+}
+
+// MARK: growth + leaderboard
+
+public struct L16LiveBadge: Sendable, Equatable {
+    public let code: String
+    public let name: String
+    public let nameEn: String?
+    public let iconURL: String?
+    /// `yyyy.MM.dd` (China wall-clock as supplied) or nil while locked.
+    public let earnedAt: String?
+    public let about: String?
+    public let condition: String?
+    /// Group title as supplied by the server (identity category, or "medal" for activity medals).
+    public let group: String
+    public init(code: String, name: String, nameEn: String?, iconURL: String?, earnedAt: String?,
+                about: String?, condition: String?, group: String) {
+        self.code = code; self.name = name; self.nameEn = nameEn; self.iconURL = iconURL; self.earnedAt = earnedAt
+        self.about = about; self.condition = condition; self.group = group
+    }
+}
+
+public struct L16LiveBadgeWall: Sendable, Equatable {
+    public let badges: [L16LiveBadge]
+    /// Medal read failed while identity badges loaded (page `partial` state).
+    public let partial: Bool
+    public init(badges: [L16LiveBadge], partial: Bool) { self.badges = badges; self.partial = partial }
+}
+
+public struct L16LiveGrowth: Sendable, Equatable {
+    public let nickname: String?
+    public let avatarURL: String?
+    public let level: Int?
+    public let experience: Int?
+    public let points: Int?
+    public let badgeCount: Int?
+    public let completedTopics: Int?
+    public let mileageKm: Double?
+    public let streakDays: Int?
+    /// Own rank on the total points board, nil when the rank read failed.
+    public let pointsRank: Int?
+    public let badges: [L16LiveBadge]
+    public init(nickname: String?, avatarURL: String?, level: Int?, experience: Int?, points: Int?, badgeCount: Int?,
+                completedTopics: Int?, mileageKm: Double?, streakDays: Int?, pointsRank: Int?, badges: [L16LiveBadge]) {
+        self.nickname = nickname; self.avatarURL = avatarURL; self.level = level; self.experience = experience
+        self.points = points; self.badgeCount = badgeCount; self.completedTopics = completedTopics
+        self.mileageKm = mileageKm; self.streakDays = streakDays; self.pointsRank = pointsRank; self.badges = badges
+    }
+}
+
+public struct L16LiveBoardRow: Sendable, Equatable {
+    public let rank: Int
+    public let name: String
+    public let avatarURL: String?
+    public let points: Int
+    public init(rank: Int, name: String, avatarURL: String?, points: Int) {
+        self.rank = rank; self.name = name; self.avatarURL = avatarURL; self.points = points
+    }
+}
+
+public struct L16LiveBoard: Sendable, Equatable {
+    public let rows: [L16LiveBoardRow]
+    public let myRank: Int?
+    public let myPoints: Int?
+    public init(rows: [L16LiveBoardRow], myRank: Int?, myPoints: Int?) {
+        self.rows = rows; self.myRank = myRank; self.myPoints = myPoints
+    }
+}
+
+// MARK: invite
+
+public enum L16LiveInviteReward: Sendable, Equatable {
+    /// Points already formatted (e.g. "120").
+    case earned(points: String)
+    case pendingFirstPurchase
+    case notSynced
+}
+
+public struct L16LiveInvitee: Sendable, Equatable {
+    public let id: String
+    public let name: String?
+    public let avatarURL: String?
+    /// `yyyy-MM-dd HH:mm:ss` as supplied, or nil.
+    public let joinedAt: String?
+    public let reward: L16LiveInviteReward
+    public init(id: String, name: String?, avatarURL: String?, joinedAt: String?, reward: L16LiveInviteReward) {
+        self.id = id; self.name = name; self.avatarURL = avatarURL; self.joinedAt = joinedAt; self.reward = reward
+    }
+}
+
+public struct L16LiveInvitePage: Sendable, Equatable {
+    public let invitees: [L16LiveInvitee]
+    public let total: Int?
+    public let hasMore: Bool
+    /// False while the reward ledger could not be fully read (page `pending-sync`).
+    public let rewardsReady: Bool
+    public init(invitees: [L16LiveInvitee], total: Int?, hasMore: Bool, rewardsReady: Bool) {
+        self.invitees = invitees; self.total = total; self.hasMore = hasMore; self.rewardsReady = rewardsReady
+    }
+}
+
+// MARK: reports
+
+public struct L16LiveReportEvent: Sendable, Equatable {
+    /// Server stage after this event (SUBMITTED / TRIAGED / INVESTIGATING / RESOLVED / CLOSED / APPEALED) or nil.
+    public let stageKey: String?
+    public let note: String?
+    public let time: String?
+    public init(stageKey: String?, note: String?, time: String?) { self.stageKey = stageKey; self.note = note; self.time = time }
+}
+
+public struct L16LiveReport: Sendable, Equatable {
+    public let id: String
+    /// MEMBER / MERCHANT / CLUB / ACTIVITY / CONTENT / COMMENT / SAFETY_RATING / UNKNOWN
+    public let targetKey: String
+    /// Server reason label (taxonomy) or nil.
+    public let reason: String?
+    /// SUBMITTED / TRIAGED / INVESTIGATING / RESOLVED / CLOSED / APPEALED / UNKNOWN
+    public let stageKey: String
+    public let created: String?
+    public let eta: String?
+    public let decided: Bool
+    public let decision: String?
+    public let description: String?
+    public let timeline: [L16LiveReportEvent]
+    public init(id: String, targetKey: String, reason: String?, stageKey: String, created: String?, eta: String?,
+                decided: Bool, decision: String?, description: String?, timeline: [L16LiveReportEvent]) {
+        self.id = id; self.targetKey = targetKey; self.reason = reason; self.stageKey = stageKey; self.created = created
+        self.eta = eta; self.decided = decided; self.decision = decision; self.description = description; self.timeline = timeline
+    }
+}
+
+// MARK: appeals
+
+public struct L16LiveAppeal: Sendable, Equatable {
+    public let id: String
+    /// "appeal" or "dispute"
+    public let kindKey: String
+    public let node: Int?
+    /// "open", "accepted" or "rejected"
+    public let statusKey: String
+    public let topicName: String?
+    public let created: String?
+    public let sessionID: String?
+    public init(id: String, kindKey: String, node: Int?, statusKey: String, topicName: String?, created: String?, sessionID: String?) {
+        self.id = id; self.kindKey = kindKey; self.node = node; self.statusKey = statusKey
+        self.topicName = topicName; self.created = created; self.sessionID = sessionID
+    }
+}
+
+public struct L16LiveAppeals: Sendable, Equatable {
+    public let items: [L16LiveAppeal]
+    /// nil when the reputation read is unavailable.
+    public let restricted: Bool?
+    public init(items: [L16LiveAppeal], restricted: Bool?) { self.items = items; self.restricted = restricted }
+}
+
+// MARK: complaint
+
+public struct L16LiveComplaintTopic: Sendable, Equatable {
+    public let id: String
+    public let name: String
+    public init(id: String, name: String) { self.id = id; self.name = name }
+}
+
+public struct L16LiveComplaint: Sendable, Equatable {
+    public let id: String
+    public let topic: String?
+    public let status: String?
+    public let reason: String?
+    public let note: String?
+    public init(id: String, topic: String?, status: String?, reason: String?, note: String?) {
+        self.id = id; self.topic = topic; self.status = status; self.reason = reason; self.note = note
+    }
+}
+
+// MARK: video bounty
+
+public struct L16LiveBounty: Sendable, Equatable {
+    public let id: String
+    /// Brand name (TikTok / Instagram Reels / YouTube) or empty.
+    public let platform: String
+    /// SUBMITTED / UNDER_REVIEW / APPROVED / REJECTED / REVOKED / APPEALING / CANCELLED / UNKNOWN
+    public let statusKey: String
+    public let url: String
+    public let windowEnd: String?
+    public let note: String?
+    public let canAppeal: Bool
+    public let canCancel: Bool
+    public init(id: String, platform: String, statusKey: String, url: String, windowEnd: String?, note: String?,
+                canAppeal: Bool, canCancel: Bool) {
+        self.id = id; self.platform = platform; self.statusKey = statusKey; self.url = url; self.windowEnd = windowEnd
+        self.note = note; self.canAppeal = canAppeal; self.canCancel = canCancel
+    }
+}
+
+/// Reads return `CheinLoad`; `.failed(message:)` uses the sentinel messages "signed-out" and "no-permission" for
+/// those page states, anything else is the error state (message is player-facing or empty).
+public struct L16LiveAccrual: Sendable, Equatable {
+    public let id: String
+    /// Formatted payable amount ("¥12.30"); nil renders an em dash, never 0. Record only, never withdrawable.
+    public let amount: String?
+    public let views: Int?
+    public let groupViews: Int?
+    public init(id: String, amount: String?, views: Int?, groupViews: Int?) {
+        self.id = id; self.amount = amount; self.views = views; self.groupViews = groupViews
+    }
+}
+
+public struct L16LiveBounties: Sendable, Equatable {
+    /// nil when that half failed to read.
+    public let submissions: [L16LiveBounty]?
+    public let accruals: [L16LiveAccrual]?
+    public init(submissions: [L16LiveBounty]?, accruals: [L16LiveAccrual]?) {
+        self.submissions = submissions; self.accruals = accruals
+    }
+}
+
+@MainActor public protocol L16GrowthData: AnyObject {
+    /// False → pages show their prototype `signed-out` state and the deferred sign-in.
+    var isSignedIn: Bool { get }
+
+    func growth() async -> CheinLoad<L16LiveGrowth>
+    /// `total`: all-time board (else weekly). `experience`: growth (EXP) board (else points).
+    func leaderboard(total: Bool, experience: Bool) async -> CheinLoad<L16LiveBoard>
+    func badgeWall() async -> CheinLoad<L16LiveBadgeWall>
+    func invites(page: Int) async -> CheinLoad<L16LiveInvitePage>
+    func reports() async -> CheinLoad<[L16LiveReport]>
+    func report(id: String) async -> CheinLoad<L16LiveReport>
+    func appeals() async -> CheinLoad<L16LiveAppeals>
+    func complaintTopics() async -> CheinLoad<[L16LiveComplaintTopic]>
+    func complaintHistory() async -> CheinLoad<[L16LiveComplaint]>
+    /// `kind`: "service" / "fees" / "safety" / "advertising" / "other" or nil (optional complaint type).
+    func submitComplaint(topicID: String, kind: String?, reason: String, contact: String) async -> L16LiveWrite
+    func bounties() async -> CheinLoad<L16LiveBounties>
+    func cancelBounty(id: String) async -> L16LiveWrite
+}
+
+@MainActor enum L16Live {
+    static var data: (any L16GrowthData)? { CheinData.resolve((any L16GrowthData).self) }
+}

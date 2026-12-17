@@ -108,6 +108,9 @@ struct BadgesPage: View {
     @State private var medalTaps = 0
     @State private var cardTaps = 0
     @State private var reloaded = 0
+    /// Live badge wall (L16GrowthData); nil keeps the prototype sample.
+    @State private var liveGroups: [L16BadgeGroup]?
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
@@ -115,7 +118,30 @@ struct BadgesPage: View {
     }
 
     private var title: CheinCopy { CheinCopy(zh: "收集册", en: "Collection") }
-    private var all: [L16Badge] { L16Library.allBadges }
+    private var groups: [L16BadgeGroup] { liveGroups ?? L16Library.badges }
+    private var all: [L16Badge] { groups.flatMap(\.items) }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard data.isSignedIn else { phase = "signed-out"; return }
+        phase = "loading"
+        let result = await data.badgeWall()
+        guard !Task.isCancelled else { return }
+        retrying = false
+        switch result {
+        case .loaded(let wall):
+            liveGroups = L16LiveMap.badgeGroups(wall.badges)
+            if wall.partial { phase = "partial" } else { phase = wall.badges.isEmpty ? "empty" : "normal" }
+            reloaded += 1
+        case .empty:
+            liveGroups = []
+            phase = "empty"
+        case .failed(let message):
+            phase = message == "signed-out" ? "signed-out" : "error"
+        case .loading:
+            break
+        }
+    }
     private var lit: Int { all.filter { !$0.locked }.count }
 
     var body: some View {
@@ -160,6 +186,7 @@ struct BadgesPage: View {
         .l16Sheet(item: $selected, full: true) { badge in
             L16BadgeDetail(badge: badge) { selected = nil }
         }
+        .task(id: liveTick) { await loadLive() }
     }
 
     @ViewBuilder
@@ -188,6 +215,7 @@ struct BadgesPage: View {
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: retrying
             ) { reload() }
+            if liveGroups?.isEmpty == false { wall }
         case "empty":
             L16BadgeWallRing(lit: 0, total: 0)
             L16BadgeWallStateBox(
@@ -197,9 +225,17 @@ struct BadgesPage: View {
                 actionTitle: CheinCopy(zh: "去探索", en: "Explore")
             ) { bus.push(CheinLink.to("roam"), lang: lang) }
         case "normal":
+            wall
+        default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private var wall: some View {
             L16BadgeWallRing(lit: lit, total: all.count)
             // `.member-gtitle { margin: 22px 16px 12px }` and `.member-bgrid { gap: 16px 10px }`.
-            ForEach(Array(L16Library.badges.enumerated()), id: \.element.id) { groupIndex, group in
+            ForEach(Array(groups.enumerated()), id: \.element.id) { groupIndex, group in
                 VStack(alignment: .leading, spacing: CheinRadius.s) {
                     Text(group.title.text(lang))
                         .font(.chein(.subhead, weight: .bold))
@@ -219,19 +255,20 @@ struct BadgesPage: View {
                 .padding(.top, CheinRadius.xs - 2)
             }
             Color.clear.frame(height: CheinSpace.titleToContent)
-        default:
-            EmptyView()
-        }
     }
 
     /// Stagger runs across the whole wall (`animation-delay: idx * 40ms`), not per group.
     private func start(of groupIndex: Int) -> Int {
-        L16Library.badges.prefix(groupIndex).reduce(0) { $0 + $1.items.count }
+        groups.prefix(groupIndex).reduce(0) { $0 + $1.items.count }
     }
 
     private func reload() {
         guard !retrying else { return }
         retrying = true
+        if L16Live.data != nil, state == "normal" {
+            liveTick += 1
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             retrying = false
