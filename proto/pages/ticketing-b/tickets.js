@@ -185,6 +185,7 @@
   });
   B.act('pr-wallet', () => P.openActionSheet({ title: '添加到钱包后，到场时锁屏也能出示', items: [{ t: '添加到 Apple 钱包', toast: '已添加到 Apple 钱包' }, { t: '保存到相册（截图码不可用）', toast: '动态码截图无效，请现场出示' }] }));
 
+  if (P.stateNames) Object.assign(P.stateNames, { void: '已作废' });
   P.page({
     id: 'ticket-detail', title: '入场码', area: '票夹与券', route: null,
     states: ['normal', 'loading', 'error', 'offline', 'used', 'expired', 'landscape', 'void', 'signed-out'],
