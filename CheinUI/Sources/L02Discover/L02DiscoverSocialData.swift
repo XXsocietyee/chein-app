@@ -167,6 +167,11 @@ public enum L02LiveScan {
     func unsave(kind: String, id: String) async -> L02LiveWrite
 
     func notices() async -> CheinLoad<[L02LiveNotice]>
+    /// Inbox row writes (`param` is the row's `param`, a conversation id), through the same IM coordinators the
+    /// old inbox used: 标已读, 免打扰 and 删除 (hide). Never claims success without the server's receipt.
+    func noticeRead(param: String) async -> L02LiveWrite
+    func noticeMute(param: String) async -> L02LiveWrite
+    func noticeHide(param: String) async -> L02LiveWrite
 
     func pushStatus() async -> L02LivePushStatus
     /// Asks iOS when the player has not chosen yet; otherwise opens the app's notification settings.
