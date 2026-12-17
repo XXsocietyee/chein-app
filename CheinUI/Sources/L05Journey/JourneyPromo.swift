@@ -95,12 +95,23 @@ struct JourneyPromoPage: View {
             if !value.buckets.isEmpty || value.heldOrders != nil {
                 L05Group {
                     ForEach(value.buckets) { bucket in
-                        L05Cell(
-                            title: Self.bucketTitle(bucket.kind),
-                            subtitle: bucket.count.map { CheinCopy(zh: "\($0) 笔", en: $0 == 1 ? "1 payout" : "\($0) payouts") },
-                            value: Self.amount(bucket),
-                            strong: bucket.kind == "paid" || bucket.kind == "confirmed"
-                        )
+                        if bucket.kind == "paid" {
+                            // Prototype: 已到账 row pushes withdraw-history (navigation only, no payout action).
+                            L05Cell(
+                                title: Self.bucketTitle(bucket.kind),
+                                subtitle: bucket.count.map { CheinCopy(zh: "\($0) 笔", en: $0 == 1 ? "1 payout" : "\($0) payouts") },
+                                value: Self.amount(bucket),
+                                strong: true,
+                                chevron: true
+                            ) { l05.open(CheinLink.to("withdraw-history")) }
+                        } else {
+                            L05Cell(
+                                title: Self.bucketTitle(bucket.kind),
+                                subtitle: bucket.count.map { CheinCopy(zh: "\($0) 笔", en: $0 == 1 ? "1 payout" : "\($0) payouts") },
+                                value: Self.amount(bucket),
+                                strong: bucket.kind == "confirmed"
+                            )
+                        }
                     }
                     if let held = value.heldOrders {
                         L05Cell(
@@ -128,11 +139,21 @@ struct JourneyPromoPage: View {
                 L05InvGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
                 L05Group {
                     ForEach(value.links) { link in
-                        L05Cell(
-                            title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
-                            subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
-                            value: link.active ? CheinCopy(zh: "有效", en: "Valid") : CheinCopy(zh: "已失效", en: "Expired")
-                        )
+                        if link.active {
+                            // Prototype: an active invite link opens the share sheet.
+                            L05Cell(
+                                title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
+                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                value: CheinCopy(zh: "有效", en: "Valid"),
+                                chevron: true
+                            ) { covers.append(L05Cover(kind: "share", full: false, title: CheinCopy(zh: "分享", en: "Share"))) }
+                        } else {
+                            L05Cell(
+                                title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
+                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                value: CheinCopy(zh: "已失效", en: "Expired")
+                            )
+                        }
                     }
                 }
             }
