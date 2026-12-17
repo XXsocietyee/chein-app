@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct MonthlyPage: View {
     let state: String
@@ -12,21 +13,93 @@ struct MonthlyPage: View {
     @State private var selectedWeek: Int?
     @State private var extra = false
     @State private var readingMore = false
+    /// Live months ("yyyy-MM", newest first) and the read page when the app registered `L04PassportData`.
+    @State private var liveMonths: [String] = []
+    @State private var liveRecap: L04LiveRecap?
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
     }
 
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveMonth: String? {
+        let index = 12 - month
+        guard index >= 0, index < liveMonths.count else { return nil }
+        return liveMonths[index]
+    }
+    private var oldestMonth: Int {
+        if liveMonths.isEmpty { return 10 }
+        return 12 - (liveMonths.count - 1)
+    }
+
     private var kinds: [CheinCopy] { [L04Copy.routeKind, L04Copy.firstPlace, L04Copy.fortune] }
     private var counts: [Int] {
-        if mode == "empty" || month <= 10 { return [0, 0, 0] }
+        if mode == "empty" { return [0, 0, 0] }
+        if let liveRecap { return liveRecap.counts.count == 3 ? liveRecap.counts : [0, 0, 0] }
+        if liveData != nil { return [0, 0, 0] }
+        if month <= 10 { return [0, 0, 0] }
         return month == 11 ? L04Data.countsNovember : L04Data.countsDecember
     }
     private var zero: Bool { mode == "empty" || counts.allSatisfy { $0 == 0 } }
     private var weeks: [Int] {
+        if let liveRecap { return liveRecap.weeks }
         let table = month == 11 ? L04Data.novemberWeeks : L04Data.decemberWeeks
         return table.map { $0[kind] }
+    }
+
+    private func loadLive() async {
+        guard let data = liveData else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if liveMonths.isEmpty { liveMonths = data.l04RecapMonths() }
+        guard let key = liveMonth, let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
+        liveRecap = nil
+        mode = "loading"
+        let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: nil)
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            liveRecap = value
+            extra = value.nextBeforeID == nil
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        case .empty:
+            extra = true
+            mode = "empty"
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func loadMoreLive(_ data: L04PassportData) {
+        guard let current = liveRecap, let before = current.nextBeforeID, let key = liveMonth,
+              let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
+        readingMore = true
+        Task { @MainActor in
+            let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: before)
+            readingMore = false
+            switch result {
+            case .loaded(let next):
+                guard liveMonth == key, kind == recapKind.rawValue else { return }
+                var merged = current
+                merged.rows = current.rows + next.rows.filter { row in current.rows.contains { $0.id == row.id } == false }
+                merged.nextBeforeID = next.nextBeforeID
+                liveRecap = merged
+                extra = next.nextBeforeID == nil
+            case .empty:
+                extra = true
+            case .failed:
+                session.warn()
+                session.say(L04Copy.readFailed)
+            case .loading:
+                break
+            }
+        }
     }
 
     var body: some View {
@@ -36,7 +109,9 @@ struct MonthlyPage: View {
                 L04Header(title: L04Copy.monthly)
                 monthBar
                 if mode == "error" {
-                    L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry, busy: true) {
+                        if liveData != nil { liveTick += 1 } else { mode = "normal" }
+                    }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginToUse, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -49,7 +124,7 @@ struct MonthlyPage: View {
                 }
                 if zero == false && mode != "loading" && mode != "signed-out" { hero }
                 chips
-                if zero == false && mode == "normal" { chart }
+                if zero == false && mode == "normal" && weeks.isEmpty == false { chart }
                 if mode == "normal" && zero == false { rows }
                 if (mode == "normal" || mode == "empty") && (zero || items.isEmpty) {
                     Text(L04Copy.noneThisKind.text(lang))
@@ -64,12 +139,13 @@ struct MonthlyPage: View {
         }
         .l04Fill(CheinColor.ground)
         .l04SwipeBack { session.pop() }
+        .task(id: "\(month)-\(kind)-\(liveTick)") { await loadLive() }
     }
 
     private var monthBar: some View {
         HStack {
-            arrow("chevron.left", L04Copy.lastMonth, enabled: month > 10) {
-                month = max(10, month - 1)
+            arrow("chevron.left", L04Copy.lastMonth, enabled: month > oldestMonth) {
+                month = max(oldestMonth, month - 1)
                 selectedWeek = nil
                 extra = false
             }
@@ -212,6 +288,12 @@ struct MonthlyPage: View {
 
     private var items: [(String, CheinCopy)] {
         if zero { return [] }
+        if let liveRecap {
+            let kindCopy = kinds[max(0, min(2, kind))]
+            return liveRecap.rows.map { row in
+                (row.title, L04Copy.c("\(row.day) · \(kindCopy.zh)", "\(row.day) · \(kindCopy.en)"))
+            }
+        }
         switch kind {
         case 1:
             return [
@@ -235,7 +317,7 @@ struct MonthlyPage: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 recordRow(item.0, item.1.text(lang))
             }
-            if extra {
+            if extra && liveRecap == nil {
                 recordRow(L04Copy.wukang.text(lang), recordLine(month: month, day: "01", kind: kind).text(lang))
             }
         }
@@ -272,6 +354,10 @@ struct MonthlyPage: View {
     }
 
     private func loadMore() {
+        if let data = liveData {
+            if readingMore == false { loadMoreLive(data) }
+            return
+        }
         readingMore = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
@@ -281,6 +367,15 @@ struct MonthlyPage: View {
     }
 
     private func monthLabel(_ month: Int) -> CheinCopy {
+        let index = 12 - month
+        if index >= 0, index < liveMonths.count {
+            let parts = liveMonths[index].split(separator: "-")
+            if parts.count == 2, let year = Int(parts[0]), let value = Int(parts[1]), value >= 1, value <= 12 {
+                let names: [String] = ["January", "February", "March", "April", "May", "June", "July",
+                                       "August", "September", "October", "November", "December"]
+                return L04Copy.c("\(year) 年 \(value) 月", "\(names[value - 1]) \(year)")
+            }
+        }
         switch month {
         case 10: return L04Copy.c("2026 年 10 月", "October 2026")
         case 11: return L04Copy.c("2026 年 11 月", "November 2026")
@@ -364,6 +459,11 @@ struct GoalsPage: View {
     @State private var dateField: L04DateField?
     @State private var askCancel = false
     @State private var creating = false
+    /// Live goals when the app registered `L04PassportData`; nil keeps the prototype goals.
+    @State private var liveGoals: [L04LiveGoal]?
+    @State private var livePeriods: [L04LiveRange] = []
+    @State private var selectedGoalID: String?
+    @State private var liveTick = 0
     @Namespace private var metricThumb
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var goalSize: CGFloat = 64
@@ -371,6 +471,73 @@ struct GoalsPage: View {
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
+    }
+
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+
+    private var periods: [(CheinCopy, String, String)] {
+        let sample = L04Data.goalPeriods
+        guard livePeriods.count == sample.count else { return sample }
+        var result: [(CheinCopy, String, String)] = []
+        for index in sample.indices {
+            result.append((sample[index].0, livePeriods[index].start, livePeriods[index].endExclusive))
+        }
+        return result
+    }
+
+    private var selectedGoal: L04Goal? {
+        if let selectedGoalID, let goal = goals.first(where: { $0.id == selectedGoalID }) { return goal }
+        return goals.first
+    }
+
+    private var selectedCancellable: Bool {
+        guard let liveGoals else { return true }
+        guard let goal = selectedGoal else { return false }
+        return liveGoals.first(where: { $0.id == goal.id })?.cancellable ?? false
+    }
+
+    private func loadLive() async {
+        guard let data = liveData else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        livePeriods = data.l04GoalPeriods()
+        if liveGoals == nil { mode = "loading" }
+        let result: CheinLoad<[L04LiveGoal]> = await data.l04Goals()
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            liveGoals = value
+            goals = value.map { L04GoalsLive.goal($0) }
+            mode = data.l04GoalPending ? "pending" : "normal"
+        case .empty:
+            liveGoals = []
+            goals = []
+            mode = data.l04GoalPending ? "pending" : "empty"
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func liveWrite(_ result: L04LiveWrite, done: CheinCopy) {
+        switch result {
+        case .done:
+            session.succeed()
+            session.say(done)
+            liveTick += 1
+        case .pending:
+            session.warn()
+            mode = "pending"
+        case .signedOut:
+            mode = "signed-out"
+        case .failed(let message):
+            session.warn()
+            session.say(CheinCopy(zh: message, en: message))
+            if mode == "detail" { mode = "normal" }
+        }
     }
 
     private var listed: [L04Goal] {
@@ -384,19 +551,29 @@ struct GoalsPage: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L04Header(title: L04Copy.goals, titleSpacing: mode == "creating" ? 0 : CheinSpace.side)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) {
+                        if liveData != nil { liveTick += 1 } else { mode = "normal" }
+                    }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "pending" {
                     L04SpinButton(title: L04Copy.retryOriginal) {
-                        mode = "normal"
-                        session.say(L04Copy.retriedOriginal)
+                        if let data = liveData {
+                            Task { @MainActor in
+                                let result: L04LiveWrite = await data.l04RetryGoal()
+                                if result == .done { mode = "normal" }
+                                liveWrite(result, done: L04Copy.retriedOriginal)
+                            }
+                        } else {
+                            mode = "normal"
+                            session.say(L04Copy.retriedOriginal)
+                        }
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
-                if mode == "detail", let goal = goals.first { detail(goal) }
+                if mode == "detail", let goal = selectedGoal { detail(goal) }
                 if mode == "creating" { form.padding(.top, CheinRadius.xs) }
                 header
                     .padding(.top, CheinRadius.s)
@@ -431,6 +608,7 @@ struct GoalsPage: View {
         .overlay { goalDateLayer }
         .animation(CheinMotion.pop, value: askCancel)
         .l04SwipeBack { session.pop() }
+        .task(id: liveTick) { await loadLive() }
     }
 
     @ViewBuilder private var cancelLayer: some View {
@@ -487,13 +665,15 @@ struct GoalsPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                L04Hit(haptic: .warning) { askCancel = true } label: {
-                    Text(L04Copy.c("取消此目标", "Cancel this goal").text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.destructive)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                if selectedCancellable {
+                    L04Hit(haptic: .warning) { askCancel = true } label: {
+                        Text(L04Copy.c("取消此目标", "Cancel this goal").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.destructive)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
                 }
             }
         }
@@ -535,8 +715,8 @@ struct GoalsPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
             HStack(spacing: CheinRadius.xs) {
-                ForEach(L04Data.goalPeriods.indices, id: \.self) { index in
-                    let item = L04Data.goalPeriods[index]
+                ForEach(periods.indices, id: \.self) { index in
+                    let item = periods[index]
                     L04Chip(title: item.0.text(lang), isOn: period == index) {
                         period = index
                         startDate = item.1
@@ -647,7 +827,10 @@ struct GoalsPage: View {
     }
 
     private func goalCard(_ goal: L04Goal) -> some View {
-        L04Hit(haptic: .selection) { mode = "detail" } label: {
+        L04Hit(haptic: .selection) {
+            selectedGoalID = goal.id
+            mode = "detail"
+        } label: {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 HStack {
                     Text(goalTitle(goal).text(lang))
@@ -682,8 +865,8 @@ struct GoalsPage: View {
             routesMetric = true
             target = 5
             period = 1
-            startDate = L04Data.goalPeriods[1].1
-            endDate = L04Data.goalPeriods[1].2
+            startDate = periods[1].1
+            endDate = periods[1].2
             mode = "creating"
         } label: {
             Image(systemName: "plus")
@@ -710,6 +893,15 @@ struct GoalsPage: View {
                 .l04Wrap()
             L04Hit(haptic: .warning) {
                 askCancel = false
+                if let data = liveData, let goal = selectedGoal {
+                    let id = goal.id
+                    Task { @MainActor in
+                        let result: L04LiveWrite = await data.l04CancelGoal(id: id)
+                        if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
+                        liveWrite(result, done: L04Copy.goalCancelled)
+                    }
+                    return
+                }
                 withAnimation(CheinMotion.push) { mode = "normal" }
                 session.say(L04Copy.goalCancelled)
             } label: {
@@ -733,6 +925,19 @@ struct GoalsPage: View {
             return
         }
         creating = true
+        if let data = liveData {
+            let routes = routesMetric
+            let goalTarget = target
+            let start = startDate
+            let end = endDate
+            Task { @MainActor in
+                let result: L04LiveWrite = await data.l04CreateGoal(routes: routes, target: goalTarget, start: start, endExclusive: end)
+                creating = false
+                if result == .done { mode = "normal" }
+                liveWrite(result, done: L04Copy.goalCreated)
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
             session.succeed()
@@ -746,6 +951,42 @@ struct GoalsPage: View {
     }
 }
 
+/// Maps live goals onto the prototype goal cards.
+enum L04GoalsLive {
+    static func goal(_ value: L04LiveGoal) -> L04Goal {
+        let status: CheinCopy
+        let tone: L04Badge
+        switch value.state {
+        case .active:
+            status = L04Copy.inProgress
+            tone = .progress
+        case .achieved:
+            status = L04Copy.completed
+            tone = .done
+        case .scheduled:
+            status = L04Copy.notStarted
+            tone = .off
+        case .ended:
+            status = L04Copy.c("已结束", "Ended")
+            tone = .off
+        case .cancelled:
+            status = L04Copy.c("已取消", "Cancelled")
+            tone = .off
+        }
+        return L04Goal(
+            id: value.id,
+            progress: value.progress ?? 0,
+            target: value.target,
+            unit: value.routes ? L04Copy.routeUnit : L04Copy.exploreDays,
+            metric: value.routes ? L04Copy.distinctRoutes : L04Copy.daysExplored,
+            status: status,
+            tone: tone,
+            start: value.start,
+            end: value.endExclusive
+        )
+    }
+}
+
 struct AnniversaryPage: View {
     let state: String
     @Environment(\.cheinLang) private var lang
@@ -753,10 +994,80 @@ struct AnniversaryPage: View {
     @State private var mode: String
     @State private var day = "2026-12-11"
     @State private var picking = false
+    /// Live memories when the app registered `L04PassportData`; nil keeps the prototype cards.
+    @State private var liveItems: [L04LiveMemory]?
+    @State private var liveCursor: String?
+    @State private var livePicked = false
+    @State private var liveTick = 0
+    @State private var liveReadingMore = false
 
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
+    }
+
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+
+    private func loadLive() async {
+        guard let data = liveData else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        let pair = monthDay
+        mode = "loading"
+        let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
+            month: livePicked ? pair.0 : nil, day: livePicked ? pair.1 : nil, cursor: nil)
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            day = String(format: "%04d-%02d-%02d", value.referenceYear, value.month, value.day)
+            liveItems = value.items
+            liveCursor = value.nextCursor
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        case .empty:
+            liveItems = []
+            liveCursor = nil
+            mode = "empty"
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func loadMoreLive(_ data: L04PassportData) {
+        guard let cursor = liveCursor else {
+            session.say(L04Copy.noMore)
+            return
+        }
+        guard liveReadingMore == false else { return }
+        liveReadingMore = true
+        let pair = monthDay
+        let picked = livePicked
+        Task { @MainActor in
+            let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
+                month: picked ? pair.0 : nil, day: picked ? pair.1 : nil, cursor: cursor)
+            liveReadingMore = false
+            switch result {
+            case .loaded(let value):
+                let current = liveItems ?? []
+                liveItems = current + value.items.filter { item in current.contains { $0.id == item.id } == false }
+                liveCursor = value.nextCursor
+            case .empty:
+                liveCursor = nil
+                session.say(L04Copy.noMore)
+            case .failed:
+                session.warn()
+                session.say(L04Copy.memoryUnread)
+            case .loading:
+                break
+            }
+        }
+    }
+
+    private func liveLine(_ item: L04LiveMemory) -> CheinCopy {
+        L04Copy.c("\(item.completedAt) \(L04Copy.completedWord.zh)", "\(item.completedAt) \(L04Copy.completedWord.en)")
     }
 
     private var monthDay: (Int, Int) {
@@ -786,7 +1097,9 @@ struct AnniversaryPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry, busy: true) {
+                        if liveData != nil { liveTick += 1 } else { mode = "normal" }
+                    }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -803,7 +1116,25 @@ struct AnniversaryPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .l04Shimmer()
                 }
-                if mode == "normal" {
+                if mode == "normal", let liveItems {
+                    ForEach(Array(liveItems.enumerated()), id: \.element.id) { index, item in
+                        memory(
+                            item.yearsAgo,
+                            item.title.map { CheinCopy(zh: $0, en: $0) } ?? L04Copy.c("这条路线", "This route"),
+                            "",
+                            index % 2 == 0 ? "fe-night.jpg" : "shanghai-slice.jpg",
+                            line: liveLine(item),
+                            topicID: item.topicID,
+                            rise: index
+                        )
+                    }
+                    L04Hit(haptic: .selection) { if let data = liveData { loadMoreLive(data) } } label: {
+                        Text((liveReadingMore ? L04Copy.loading : L04Copy.loadMore).text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                } else if mode == "normal" {
                     memory(1, L04Copy.bundNight, "14:00", "fe-night.jpg")
                     memory(2, L04Copy.filmPlan, "10:20", "shanghai-slice.jpg")
                     L04Hit(haptic: .selection) { session.say(L04Copy.noMore) } label: {
@@ -831,6 +1162,12 @@ struct AnniversaryPage: View {
                 L04MotionSheet(onDismiss: { picking = false }) {
                     L04DateSheet(title: L04Copy.pickDay, initial: day) { next in
                         day = next
+                        if liveData != nil {
+                            livePicked = true
+                            liveTick += 1
+                            session.say(switched(next))
+                            return
+                        }
                         let christmas = next.hasSuffix("12-25")
                         if christmas {
                             mode = "empty"
@@ -843,6 +1180,7 @@ struct AnniversaryPage: View {
             }
         }
         .l04SwipeBack { session.pop() }
+        .task(id: liveTick) { await loadLive() }
     }
 
     private var heading: String {
@@ -852,7 +1190,10 @@ struct AnniversaryPage: View {
 
     /// `.§ancv`: the memory's own cover (外滩夜行 → fe-night.jpg, 苏州河胶片计划 → shanghai-slice.jpg), centre/cover,
     /// under the prototype's 135° warm-brown wash (rgba(90,70,50,.85) → rgba(30,25,21,.95)).
-    private func memory(_ years: Int, _ title: CheinCopy, _ time: String, _ cover: String) -> some View {
+    private func memory(
+        _ years: Int, _ title: CheinCopy, _ time: String, _ cover: String,
+        line: CheinCopy? = nil, topicID: String? = nil, rise: Int? = nil
+    ) -> some View {
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             ZStack(alignment: .bottomLeading) {
                 CheinPicture(cover)
@@ -882,12 +1223,18 @@ struct AnniversaryPage: View {
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
-                Text(finishedLine(years, time).text(lang))
+                Text((line ?? finishedLine(years, time)).text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l04Wrap()
                     .padding(.top, CheinRadius.xs / 2)
-                L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
+                L04Hit(haptic: .selection) {
+                    if let topicID {
+                        session.open(CheinLink.to("topic-detail"), params: ["id": topicID])
+                    } else {
+                        session.open(CheinLink.to("official-route"), params: ["id": "r1"])
+                    }
+                } label: {
                     L04AnnPill(title: L04Copy.viewRoute.text(lang))
                 }
                 .padding(.top, CheinRadius.xs / 4)
@@ -900,7 +1247,7 @@ struct AnniversaryPage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
-        .l04Rise(years - 1)
+        .l04Rise(rise ?? (years - 1))
     }
 
     private func yearsLabel(_ years: Int) -> CheinCopy {
@@ -939,6 +1286,10 @@ struct ExportPage: View {
     @State private var read = 0
     @State private var dateField: L04DateField?
     @State private var shareOpen = false
+    /// Live export when the app registered `L04PassportData`; nil keeps the prototype's 128 rows.
+    @State private var liveTotal: Int?
+    @State private var liveFile: L04LiveExportFile?
+    @State private var liveRanges: [L04LiveRange] = []
 
     init(state: String) {
         self.state = state
@@ -948,7 +1299,82 @@ struct ExportPage: View {
         if state == "no-records" { _read = State(initialValue: 0) }
     }
 
-    private var total: Int { mode == "no-records" ? 0 : 128 }
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var total: Int {
+        if mode == "no-records" { return 0 }
+        if liveData != nil { return liveTotal ?? 0 }
+        return 128
+    }
+    private var ranges: [(CheinCopy, String, String)] {
+        let sample = L04Data.exportRanges
+        guard liveRanges.count == sample.count else { return sample }
+        var result: [(CheinCopy, String, String)] = []
+        for index in sample.indices {
+            result.append((sample[index].0, liveRanges[index].start, liveRanges[index].endExclusive))
+        }
+        return result
+    }
+
+    private func setUpLive() {
+        guard let data = liveData else { return }
+        if data.l04SignedIn == false {
+            mode = "signed-out"
+            return
+        }
+        if liveRanges.isEmpty {
+            liveRanges = data.l04ExportRanges()
+            if let first = liveRanges.first, mode == "normal" {
+                startDate = first.start
+                endDate = first.endExclusive
+            }
+        }
+    }
+
+    private func apply(_ step: L04LiveExportStep) {
+        switch step {
+        case .prepared(let done, let expected):
+            read = done
+            liveTotal = expected
+            if mode != "reading" { mode = "prepared" }
+        case .ready(let file):
+            liveFile = file
+            liveTotal = file.rows
+            read = file.rows
+            session.succeed()
+            mode = "ready"
+        case .noRecords:
+            liveFile = nil
+            liveTotal = 0
+            read = 0
+            mode = "no-records"
+        case .signedOut:
+            mode = "signed-out"
+        case .restart:
+            liveFile = nil
+            session.warn()
+            session.say(L04Copy.c("记录有变化，请重新选择范围", "Your records changed. Choose the range again"))
+            mode = "normal"
+        case .failed:
+            mode = "error"
+        }
+    }
+
+    private func prepareLive(_ data: L04PassportData) {
+        if endDate <= startDate {
+            session.warn()
+            session.say(L04Copy.endAfterStart)
+            return
+        }
+        read = 0
+        liveTotal = nil
+        liveFile = nil
+        let start = startDate
+        let end = endDate
+        Task { @MainActor in
+            let step: L04LiveExportStep = await data.l04PrepareExport(start: start, endExclusive: end)
+            apply(step)
+        }
+    }
     private var percent: Int {
         if total == 0 { return 100 }
         return Int((Double(read) / Double(total) * 100).rounded())
@@ -975,6 +1401,10 @@ struct ExportPage: View {
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
                     L04SpinButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst) {
+                        if let data = liveData {
+                            prepareLive(data)
+                            return
+                        }
                         read = 0
                         mode = "prepared"
                     }
@@ -1003,6 +1433,7 @@ struct ExportPage: View {
         .overlay { shareLayer }
         .l04SwipeBack { session.pop() }
         .task(id: mode) { await readForward() }
+        .task { setUpLive() }
         .animation(CheinMotion.push, value: mode)
     }
 
@@ -1030,11 +1461,11 @@ struct ExportPage: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CheinRadius.xs) {
-                ForEach(L04Data.exportRanges.indices, id: \.self) { index in
-                    L04Chip(title: L04Data.exportRanges[index].0.text(lang), isOn: range == index) {
+                ForEach(ranges.indices, id: \.self) { index in
+                    L04Chip(title: ranges[index].0.text(lang), isOn: range == index) {
                         range = index
-                        startDate = L04Data.exportRanges[index].1
-                        endDate = L04Data.exportRanges[index].2
+                        startDate = ranges[index].1
+                        endDate = ranges[index].2
                     }
                 }
             }
@@ -1093,7 +1524,22 @@ struct ExportPage: View {
 
     @ViewBuilder private var actions: some View {
         VStack(spacing: CheinSpace.side) {
-            if mode == "ready" {
+            if mode == "ready", let url = liveFile?.url {
+                ShareLink(item: url) {
+                    Text(L04Copy.share.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                ShareLink(item: url) {
+                    Text(L04Copy.savePhone.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+            } else if mode == "ready" {
                 CheinButton(L04Copy.share.text(lang)) { shareOpen = true }
                 L04SpinButton(title: L04Copy.savePhone, kind: .secondary) {
                     session.say(L04Copy.fileShared)
@@ -1106,7 +1552,7 @@ struct ExportPage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else if mode == "prepared" {
                 CheinButton(L04Copy.startReading.text(lang)) {
-                    read = 64
+                    if liveData == nil { read = 64 }
                     mode = "reading"
                 }
             }
@@ -1117,6 +1563,20 @@ struct ExportPage: View {
 
     private func readForward() async {
         guard mode == "reading" else { return }
+        if let data = liveData {
+            // Read chunk after chunk until the snapshot is complete or a step needs the player.
+            while mode == "reading" {
+                let step: L04LiveExportStep = await data.l04ReadExport()
+                if Task.isCancelled { return }
+                if case .prepared = step {
+                    apply(step)
+                    continue
+                }
+                apply(step)
+                return
+            }
+            return
+        }
         var count = read
         while count < 128 {
             try? await Task.sleep(for: .milliseconds(450))
