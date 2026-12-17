@@ -32,7 +32,7 @@ public enum L14Wallet {
         CheinPageSpec(
             id: "invoice-list",
             title: "我的发票",
-            states: ["normal", "loading", "empty", "error", "signed-out", "unavailable", "unknown"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "unavailable", "unknown", "notfound"]
         ),
         CheinPageSpec(
             id: "invoice-apply",

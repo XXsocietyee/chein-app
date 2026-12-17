@@ -129,7 +129,7 @@ struct GovernanceScreen: View {
             case "loading":
                 OfficeLoading(label: CheinCopy(zh: "正在加载治理记录", en: "Loading moderation records"))
             case "missing-param":
-                OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "缺少俱乐部信息", en: "Club info is missing"), detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
+                OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
             case "no-permission":
                 OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能管理成员", en: "Your current role can't manage members"), detail: CheinCopy(zh: "仅主理人与管理员可进行成员治理", en: "Only the club host and admins can manage members"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
             case "error":

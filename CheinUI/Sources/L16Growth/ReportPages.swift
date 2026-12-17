@@ -1798,13 +1798,15 @@ struct ReportListPage: View {
 // MARK: - report-detail
 
 private enum AppealSheet: Identifiable, Equatable {
-    case form, confirm, busy, ok
+    case form, confirm, busy, ok, fail, unknown
     var id: String {
         switch self {
         case .form: "form"
         case .confirm: "confirm"
         case .busy: "busy"
         case .ok: "ok"
+        case .fail: "fail"
+        case .unknown: "unknown"
         }
     }
 }
@@ -1883,7 +1885,7 @@ struct ReportDetailPage: View {
                         if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
-                case "normal", "appealing", "investigating":
+                case "normal", "appealing", "investigating", "no-timeline", "appeal-fail", "appeal-unknown":
                     detail
                 default:
                     EmptyView()
@@ -1892,6 +1894,7 @@ struct ReportDetailPage: View {
             .id(phase == "appealing" ? "normal" : phase)
             .transition(.opacity)
         }
+        .onAppear(perform: openEntrySheet)
         .l16EdgeBack(enabled: covers.isEmpty)
         .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.warning, trigger: warn)
@@ -1975,8 +1978,9 @@ struct ReportDetailPage: View {
             }
         case .busy:
             L16RepSheet(title: CheinCopy(zh: "提交申诉", en: "Submit appeal"), close: closeTop) {
-                L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…"))
-                    .padding(.bottom, CheinSpace.side + CheinRadius.xs / 2)
+                L16RepResult(kind: .wait, title: CheinCopy(zh: "正在提交申诉…", en: "Submitting appeal…")) {
+                    L16RepPill(CheinCopy(zh: "提交中", en: "Submitting").text(lang), enabled: false) {}
+                }
             }
         case .ok:
             L16RepSheet(title: CheinCopy(zh: "申诉已受理", en: "Appeal accepted"), close: closeTop, ok: acknowledgeAppeal, okHaptic: .light) {
@@ -1984,6 +1988,34 @@ struct ReportDetailPage: View {
                     L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: acknowledgeAppeal)
                 }
             }
+        case .fail:
+            L16RepSheet(title: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted"), close: closeTop) {
+                Text(CheinCopy(zh: "申诉没有提交成功，请稍后再试", en: "The appeal wasn't submitted. Try again later").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                L16RepPill(CheinCopy(zh: "知道了", en: "Got it").text(lang), haptic: .light, action: closeTop)
+            }
+        case .unknown:
+            L16RepSheet(title: CheinCopy(zh: "还没确认申诉是否提交", en: "Not sure the appeal went through"), close: closeTop) {
+                Text(CheinCopy(zh: "网络异常，暂时没读到申诉记录。再试一次不会重复提交。", en: "Network error. The appeal record isn't available yet. Trying again won't submit a duplicate.").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: CheinRadius.s) {
+                    L16RepPill(CheinCopy(zh: "稍后再看", en: "Later").text(lang), kind: .secondary, haptic: .selection, action: closeTop)
+                    L16RepPill(CheinCopy(zh: "再试一次", en: "Try again").text(lang), action: retryAppeal)
+                }
+            }
+        }
+    }
+
+    private func openEntrySheet() {
+        guard covers.isEmpty else { return }
+        if state == "appeal-fail" {
+            covers = [.fail]
+        } else if state == "appeal-unknown" {
+            covers = [.unknown]
         }
     }
 
@@ -2018,7 +2050,23 @@ struct ReportDetailPage: View {
         covers.append(.busy)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_100_000_000)
-            if covers.last == .busy { covers.append(.ok) }
+            guard covers.last == .busy else { return }
+            if state == "appeal-fail" {
+                covers = [.fail]
+            } else if state == "appeal-unknown" {
+                covers = [.unknown]
+            } else {
+                covers.append(.ok)
+            }
+        }
+    }
+
+    private func retryAppeal() {
+        covers = [.busy]
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            guard covers.last == .busy else { return }
+            covers.append(.ok)
         }
     }
 
@@ -2119,7 +2167,14 @@ struct ReportDetailPage: View {
             groupTitle(CheinCopy(zh: "处理进度", en: "Progress"))
             L16Arrive(index: 3) {
                 card {
-                    L16RepTimeline(nodes: nodes)
+                    if phase == "no-timeline" {
+                        Text(CheinCopy(zh: "暂时还没有进度记录", en: "No progress yet").text(lang))
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        L16RepTimeline(nodes: nodes)
+                    }
                 }
             }
             Group {

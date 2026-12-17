@@ -18,6 +18,7 @@ struct MarketPassScreen: View {
     @State private var successTick = 0
     @State private var segPick: Int?
     @State private var retrying = false
+    @State private var confirmLeave = false
     /// Live product; nil keeps the sample product (previews, CheinHost, tests).
     @State private var feed: L12LivePassDetail?
 
@@ -108,7 +109,7 @@ struct MarketPassScreen: View {
                         actionTitle: L12Copy.retry.text(lang),
                         busy: retrying
                     ) { retryLoad() }
-                case "normal", "gift", "signed-out", "unavailable", "requote":
+                case "normal", "gift", "signed-out", "unavailable", "requote", "checkout":
                     ScrollView {
                         VStack(alignment: .leading, spacing: CheinSpace.side) {
                             L12LargeTitle(text: product.name.text(lang), style: .title1)
@@ -177,7 +178,26 @@ struct MarketPassScreen: View {
                     onCancel: { dialog = nil }
                 )
             }
+            if confirmLeave {
+                L12DialogCover(
+                    title: L12Copy.giftUnsent.text(lang),
+                    message: L12Copy.giftLeaveDetail.text(lang),
+                    confirm: L12Copy.leaveAnyway.text(lang),
+                    cancel: L12Copy.sendIt.text(lang),
+                    onConfirm: {
+                        confirmLeave = false
+                        leaveGift()
+                    },
+                    onCancel: { confirmLeave = false }
+                )
+            }
         }
+    }
+
+    private func leaveGift() {
+        shareFromGift = false
+        sheet = nil
+        session.open(CheinLink.to("market"))
     }
 
     private var giftBinding: Binding<Int> {
@@ -311,6 +331,16 @@ struct MarketPassScreen: View {
                 } else {
                     CheinButton(L12Copy.retry.text(lang)) { retryQuote() }
                 }
+            case "checkout":
+                CheinButton(L12Copy.signUpActivity.text(lang)) {
+                    session.open(CheinLink.to("activity-detail"), params: ["id": product.id])
+                }
+                Text(L12Copy.buyDuringSignup.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
             case "normal", "gift":
                 if busy == "cash" {
                     L12BusyButton()
@@ -365,8 +395,7 @@ struct MarketPassScreen: View {
                 shareFromGift = true
             }
             CheinButton(L12Copy.sendLater.text(lang), kind: .secondary) {
-                dismiss()
-                session.open(CheinLink.to("market"))
+                confirmLeave = true
             }
         }
         .padding(CheinSpace.side)
@@ -375,6 +404,10 @@ struct MarketPassScreen: View {
 
     private func retryLoad() {
         guard !retrying else { return }
+        guard L12Live.data != nil else {
+            live = "normal"
+            return
+        }
         retrying = true
         Task { @MainActor in
             await loadLive()

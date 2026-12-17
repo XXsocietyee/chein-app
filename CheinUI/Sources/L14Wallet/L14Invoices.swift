@@ -26,13 +26,13 @@ struct L14InvoiceList: View {
                     CheinButton(session.t(L14Copy.manageTitlesShort), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
                         .padding(.horizontal, CheinSpace.side)
                 }
-            case "normal", "unknown":
+            case "normal", "unknown", "notfound":
                 populated(state)
             default:
                 populated(state)
             }
         } footer: {
-            if state == "normal" || state == "unknown" {
+            if state == "normal" || state == "unknown" || state == "notfound" {
                 L14Footer(bottomPadding: 0) {
                     HStack(alignment: .top, spacing: 10) {
                         CheinButton(session.t(L14Copy.manageTitlesShort), kind: .secondary) { session.go(CheinLink.to("invoice-titles")) }
@@ -48,6 +48,10 @@ struct L14InvoiceList: View {
             filter(selected: session.invoiceTab, locked: false)
             if state == "unknown" {
                 L14Banner(title: session.t(L14Copy.unconfirmedLast), detail: session.t(L14Copy.dontSubmitAgain), actionTitle: session.t(L14Copy.queryResult), busy: session.busyKey == "list-query", compact: true, action: { session.confirmList() })
+                    .padding(.bottom, CheinSpace.side)
+            }
+            if state == "notfound" {
+                L14Banner(title: session.t(L14Copy.requestNotFound), detail: session.t(L14Copy.requestNotFoundDetail), actionTitle: session.t(L14Copy.checkAgain), busy: session.busyKey == "notfound", compact: true, action: { session.recheckMissingInvoice() })
                     .padding(.bottom, CheinSpace.side)
             }
             list

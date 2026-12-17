@@ -19,6 +19,7 @@ struct PayoutScreen: View {
     @State private var liveRun = 0
     @State private var signingIn = false
     @State private var liveNotice: String?
+    @State private var askUnbindFailed = false
     @Environment(\.office) private var office
     @Environment(\.officeParams) private var params
     @Environment(\.cheinLang) private var lang
@@ -93,11 +94,34 @@ struct PayoutScreen: View {
                         unbinding = true
                     }
                 }
+            } else if askUnbindFailed {
+                L09PayoutDialog(
+                    title: CheinCopy(zh: "没能完成", en: "That didn't finish"),
+                    message: CheinCopy(zh: "解除失败，请重试", en: "Couldn't unbind. Try again."),
+                    confirm: CheinCopy(zh: "重试", en: "Retry"),
+                    cancel: CheinCopy(zh: "先不弄了", en: "Leave it"),
+                    onConfirm: {
+                        office.report(CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"), .warning)
+                    },
+                    onDismiss: { askUnbindFailed = false }
+                )
             }
         }
         .task(id: liveRun) { await loadLive() }
         .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }
+        }
+        .task(id: mode) {
+            guard live == nil else { return }
+            if mode == "bind-failed" {
+                try? await Task.sleep(nanoseconds: OfficeWait.search)
+                guard !Task.isCancelled, mode == "bind-failed" else { return }
+                office.report(CheinCopy(zh: "绑定失败，请重试", en: "Couldn't bind. Try again."), .warning)
+            } else if mode == "unbind-failed" {
+                try? await Task.sleep(nanoseconds: OfficeWait.search)
+                guard !Task.isCancelled, mode == "unbind-failed" else { return }
+                askUnbindFailed = true
+            }
         }
         .task(id: mode) {
             guard live == nil, mode == "binding" else { return }
@@ -215,7 +239,7 @@ struct PayoutScreen: View {
 
     private var statusCopy: CheinCopy {
         switch mode {
-        case "bound": CheinCopy(zh: "已绑定", en: "Linked")
+        case "bound", "unbind-failed": CheinCopy(zh: "已绑定", en: "Linked")
         case "paused": CheinCopy(zh: "已暂停", en: "Paused")
         default: CheinCopy(zh: "未绑定", en: "Not linked")
         }
@@ -224,7 +248,7 @@ struct PayoutScreen: View {
     /// `B.row` tones: ok = green, warn = orange, none = the faint ink.
     private var statusTint: Color {
         switch mode {
-        case "bound": CheinColor.success
+        case "bound", "unbind-failed": CheinColor.success
         case "paused": CheinColor.warning
         default: CheinColor.textTertiary
         }
@@ -287,7 +311,7 @@ struct PayoutScreen: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(CheinCopy(zh: "正在绑定", en: "Linking").text(lang)))
                     .transition(.opacity)
-            } else if mode != "bound" {
+            } else if mode != "bound" && mode != "unbind-failed" {
                 CheinButton(
                     mode == "paused"
                         ? CheinCopy(zh: "重新绑定", en: "Link again").text(lang)
@@ -295,7 +319,7 @@ struct PayoutScreen: View {
                 ) { askBind = true }
                 .transition(.opacity)
             }
-            if mode == "bound" || mode == "paused", liveStatus?.canUnbind ?? true {
+            if mode == "bound" || mode == "paused" || mode == "unbind-failed", liveStatus?.canUnbind ?? true {
                 CheinButton(CheinCopy(zh: "解除绑定", en: "Unlink").text(lang), kind: .secondary, haptic: .light) {
                     askUnbind = true
                 }
@@ -312,6 +336,7 @@ fileprivate struct L09PayoutDialog: View {
     let title: CheinCopy
     let message: CheinCopy
     let confirm: CheinCopy
+    var cancel: CheinCopy = CheinCopy(zh: "取消", en: "Cancel")
     let onConfirm: () -> Void
     let onDismiss: () -> Void
     @State private var shown = false
@@ -341,7 +366,7 @@ fileprivate struct L09PayoutDialog: View {
                         onConfirm()
                         close()
                     }
-                    CheinButton(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .light) {
+                    CheinButton(cancel.text(lang), kind: .secondary, haptic: .light) {
                         close()
                     }
                 }
@@ -388,12 +413,12 @@ fileprivate struct L09PayoutUnbindSheet: View {
                 .frame(width: CheinHit.minimum - CheinRadius.xs, height: CheinRadius.xs / 2)
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
-            OfficeText(copy: CheinCopy(zh: "解除个人收款绑定？", en: "Unlink personal payouts?"), style: .body, weight: .semibold, alignment: .center)
+            OfficeText(copy: CheinCopy(zh: "解除个人收款？", en: "Unlink personal payouts?"), style: .body, weight: .semibold, alignment: .center)
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinSpace.side)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                row(symbol: "info.circle", tint: CheinColor.textTertiary, copy: CheinCopy(zh: "解除后新的收入不再分账到你本人的微信", en: "New income will no longer be split to your personal WeChat"))
+                row(symbol: "info.circle", tint: CheinColor.textTertiary, copy: CheinCopy(zh: "解除后新的俱乐部收入会暂停，重新绑定后继续", en: "New club income will pause after unlinking. It resumes once you link again."))
                 row(symbol: "ticket", tint: CheinColor.textTertiary, copy: CheinCopy(zh: "已经入账的收入不受影响", en: "Income already credited is not affected"))
                 row(symbol: "exclamationmark.triangle", tint: CheinColor.destructive, copy: CheinCopy(zh: "需要时可以重新绑定", en: "You can link again when needed"))
             }
@@ -423,7 +448,7 @@ fileprivate struct L09PayoutUnbindSheet: View {
 }
 
 #Preview("club-payout") {
-    OfficeStateGallery(states: ["normal", "bound", "paused", "binding", "loading", "error", "missing-param", "no-club"]) {
+    OfficeStateGallery(states: ["normal", "bound", "paused", "binding", "loading", "error", "missing-param", "no-club", "bind-failed", "unbind-failed"]) {
         PayoutScreen(state: $0)
     }
 }

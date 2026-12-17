@@ -264,10 +264,10 @@ enum AccountSample {
             return C("昵称至少 2 个字", "Nickname must be at least 2 characters")
         }
         if value.contains(where: { "<>{}\\".contains($0) }) {
-            return C("昵称不能包含特殊符号", "Nicknames can't contain special characters")
+            return C("昵称只能用文字、数字和 _ # - . · 空格", "Nicknames can only use letters, numbers, _ # - . · and spaces")
         }
         if takenNicknames.contains(value), value != current {
-            return C("这个昵称已被使用", "This nickname is already taken")
+            return C("这个昵称已被占用，换一个试试", "That nickname is taken, try another")
         }
         return nil
     }
@@ -1028,6 +1028,8 @@ struct AccountBanner: View {
     @EnvironmentObject private var hub: AccountHub
     var tone: Tone = .info
     let text: CheinCopy
+    /// Second line under the banner title (audit states that name a title and a detail).
+    var detail: CheinCopy?
     var actionTitle: CheinCopy?
     /// proto .member-spin inside the banner while a save is in flight.
     var busy: Bool = false
@@ -1044,11 +1046,19 @@ struct AccountBanner: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(color)
             }
-            Text(hub.text(text))
-                .font(.chein(.footnote))
-                .foregroundStyle(color)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(hub.text(text))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(color)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail, !hub.text(detail).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(hub.text(detail))
+                        .font(.chein(.caption))
+                        .foregroundStyle(color.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
                 Button(action: action) {
                     Text(hub.text(actionTitle))
@@ -1284,6 +1294,8 @@ struct AccountToggleRow: View {
     @Binding var isOn: Bool
     let onText: CheinCopy
     let offText: CheinCopy
+    /// When set, turning the switch on asks first and does not flip until that call does.
+    var requestEnable: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: AccountMetrics.tight) {
@@ -1348,6 +1360,10 @@ struct AccountToggleRow: View {
 
     private func setPreference(_ next: Bool) {
         guard next != isOn else { return }
+        if next, let requestEnable {
+            requestEnable()
+            return
+        }
         withAnimation(CheinMotion.pop) { isOn = next }
         hub.say(next ? onText : offText, haptic: .selection)
     }

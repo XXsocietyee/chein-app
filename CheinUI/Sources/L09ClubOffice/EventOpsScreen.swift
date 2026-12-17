@@ -106,6 +106,7 @@ struct EventOpsScreen: View {
     @State private var editingID: String?
     @State private var sheet: ActiveSheet?
     @State private var cancelOpen = false
+    @State private var askCancelConfirm = false
     @State private var cancelReason = ""
     @State private var cancelNote = false
     @State private var cancelling = false
@@ -212,7 +213,7 @@ struct EventOpsScreen: View {
             case "loading":
                 OfficeLoading(label: CheinCopy(zh: "正在加载活动运营", en: "Loading event operations"))
             case "missing-param":
-                OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "缺少俱乐部信息", en: "Club info is missing"), detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
+                OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
             case "no-permission":
                 OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能运营活动", en: "Your current role can't run events"), detail: CheinCopy(zh: "当前角色没有活动运营或本场核销权限", en: "Your current role has no event operations or redemption permission for this session"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
             case "error":
@@ -265,6 +266,20 @@ struct EventOpsScreen: View {
         .sheet(isPresented: $cancelOpen) {
             cancelSheet
                 .officeFullSheet()
+        }
+        .clubPop(isPresented: $askCancelConfirm) {
+            OfficeDialog(
+                title: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?"),
+                message: CheinCopy(zh: "会下架本场、处理退款并终止候补。已核销的部分不退。", en: "This unpublishes the session, processes refunds and ends the waitlist. Redeemed portions aren't refunded."),
+                confirm: CheinCopy(zh: "取消本场", en: "Cancel this session"),
+                destructive: true,
+                cancelTitle: CheinCopy(zh: "再想想", en: "Not now"),
+                onConfirm: {
+                    askCancelConfirm = false
+                    confirmCancel()
+                },
+                onCancel: { askCancelConfirm = false }
+            )
         }
         .onChange(of: count) { _, new in
             let digits = new.filter(\.isNumber)
@@ -566,11 +581,21 @@ struct EventOpsScreen: View {
                         valueColor: CheinColor.destructive
                     )
                     .transition(L09EventOpsMotion.appear)
+                } else if mode == "cancel-readback" {
+                    OfficeInlineError(
+                        title: CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
+                        detail: CheinCopy(zh: "取消状态刷新失败，请重试", en: "Couldn't refresh the cancel status. Try again."),
+                        actionTitle: CheinCopy(zh: "刷新", en: "Refresh"),
+                        inset: false
+                    ) {
+                        withAnimation(CheinMotion.push) { mode = "cancelled" }
+                    }
+                    .padding(CheinSpace.side)
                 } else if mode == "cancel-failed" {
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         OfficeInlineError(
                             title: CheinCopy(zh: "本场取消未完成", en: "This session's cancellation not completed"),
-                            detail: CheinCopy(zh: "退款通道繁忙，请重试", en: "Refund channel busy. Try again"),
+                            detail: CheinCopy(zh: "取消失败，请稍后重试", en: "Couldn't cancel. Try again shortly."),
                             inset: false
                         )
                         OfficeDangerButton(title: CheinCopy(zh: "重试取消本场", en: "Retry canceling this session").text(lang)) { openCancel() }
@@ -1514,9 +1539,7 @@ struct EventOpsScreen: View {
     /// The prototype's cancel sheet holds a textarea, so it opens full height (owner 12-12).
     private var cancelSheet: some View {
         let missing = CheinCopy(zh: "取消原因 2–255 字必填", en: "Cancellation reason required, 2–255 characters")
-        return OfficeSheet(title: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?"), onClose: { cancelOpen = false }) {
-            OfficeText(copy: CheinCopy(zh: "会下架本场、处理退款并终止候补。已核销的部分不退。", en: "This unpublishes the session, processes refunds and ends the waitlist. Redeemed portions aren't refunded."), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                .frame(maxWidth: .infinity)
+        return OfficeSheet(title: CheinCopy(zh: "取消本场活动", en: "Cancel this session"), onClose: { cancelOpen = false }) {
             VStack(alignment: .trailing, spacing: CheinRadius.xs) {
                 TextField(CheinCopy(zh: "取消原因（2–255 字，会随通知发给已报名的人）", en: "Cancellation reason (2–255 characters, sent with the notice to people who signed up)").text(lang), text: $cancelReason, axis: .vertical)
                     .lineLimit(3...8)
@@ -1536,7 +1559,14 @@ struct EventOpsScreen: View {
             }
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { cancelOpen = false }
-                OfficeDangerButton(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang)) { confirmCancel(missing) }
+                OfficeDangerButton(title: CheinCopy(zh: "确认取消", en: "Confirm cancellation").text(lang)) {
+                    guard cancelReady else {
+                        cancelNote = true
+                        office.report(missing, .warning)
+                        return
+                    }
+                    askCancelConfirm = true
+                }
                     .opacity(cancelReady ? 1 : 0.5)
             }
         }
@@ -1558,12 +1588,8 @@ struct EventOpsScreen: View {
         cancelOpen = true
     }
 
-    private func confirmCancel(_ missing: CheinCopy) {
-        guard cancelReady else {
-            cancelNote = true
-            office.report(missing, .warning)
-            return
-        }
+    private func confirmCancel() {
+        guard cancelReady else { return }
         cancelOpen = false
         if live != nil {
             reportLiveWriteClosed()
@@ -1575,7 +1601,7 @@ struct EventOpsScreen: View {
 }
 
 #Preview("club-event-ops") {
-    OfficeStateGallery(states: ["normal", "hub", "editing", "cancelled", "cancel-failed", "roster-error", "series-error", "topics-error", "empty", "loading", "error", "offline", "no-permission", "missing-param"]) {
+    OfficeStateGallery(states: ["normal", "hub", "editing", "cancelled", "cancel-failed", "roster-error", "series-error", "topics-error", "empty", "loading", "error", "offline", "no-permission", "missing-param", "cancel-readback"]) {
         EventOpsScreen(state: $0)
     }
 }

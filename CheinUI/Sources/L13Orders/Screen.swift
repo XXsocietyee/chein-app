@@ -95,6 +95,8 @@ struct L13Page: View {
             L13CouponWalletView(state: state)
         case CheinLink.to("coupon-detail"):
             L13CouponDetailView(state: state, ref: ref)
+        case CheinLink.to("published-coupons"):
+            L13PublishedCouponsView(state: state)
         default:
             CheinRoutedPage(id: id, state: state, params: params) {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")

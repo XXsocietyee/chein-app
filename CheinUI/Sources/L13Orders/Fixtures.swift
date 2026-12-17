@@ -294,7 +294,7 @@ enum L13Fixtures {
         switch state {
         case "pending": return .pendingPayment
         case "in-progress": return .inProgress
-        case "done": return .completed
+        case "done", "expired": return .completed
         case "refunding": return .refunding
         case "refunded": return .refunded
         case "closed": return .cancelled

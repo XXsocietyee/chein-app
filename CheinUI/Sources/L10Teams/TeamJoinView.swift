@@ -69,6 +69,26 @@ struct TeamJoinView: View {
                 CheinCopy(zh: "请让队长重新分享", en: "Ask the captain to share again"),
                 "clock"
             )
+        case "invite-expired":
+            gate(
+                CheinCopy(zh: "邀请已过期", en: "Invite expired"),
+                CheinCopy(zh: "请让队长重新分享", en: "Ask the captain to share again"),
+                "clock"
+            )
+        case "legacy-link":
+            gate(
+                CheinCopy(zh: "邀请链接已升级", en: "Invite link has been upgraded"),
+                CheinCopy(zh: "请从队长分享的邀请重新进入", en: "Re-enter from the invite your captain shared"),
+                "exclamationmark.triangle"
+            )
+        case "denied":
+            L10Status(
+                title: CheinCopy(zh: "当前邀请无法查看", en: "This invite can't be viewed"),
+                systemImage: "lock",
+                primary: L10Word.backPrevious,
+                boxed: true,
+                onPrimary: { router.back() }
+            )
         case "error":
             L10Status(
                 title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
@@ -284,6 +304,17 @@ struct TeamJoinView: View {
             }
             .padding(.top, CheinSpace.side)
 
+            if phase == "stale" {
+                L10InlineError(
+                    title: CheinCopy(zh: "邀请状态暂未更新", en: "Invite status not updated"),
+                    detail: CheinCopy(zh: "已保留上次确认的邀请信息", en: "Showing the last confirmed invite"),
+                    action: L10Word.retry
+                ) { phase = "normal" }
+                .padding(.top, CheinSpace.side)
+            }
+            if let blocker = joinBlocker {
+                L10Foot(copy: blocker, tone: .warn, align: .center)
+            }
             if phase == "join-error" {
                 L10InlineError(
                     title: CheinCopy(zh: "暂时不能加入这支队伍", en: "Can't join this team right now"),
@@ -354,6 +385,13 @@ struct TeamJoinView: View {
                 enabled: false,
                 disabledReason: joinFailureCopy.text(lang)
             ) {}
+        case "under-review", "not-public", "applied":
+            CheinButton(
+                (joinBlocker ?? CheinCopy(zh: "暂时不能加入", en: "Can't join right now")).text(lang),
+                kind: .secondary,
+                enabled: false,
+                disabledReason: (joinBlocker ?? CheinCopy(zh: "暂时不能加入", en: "Can't join right now")).text(lang)
+            ) {}
         default:
             CheinButton(CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang)) {
                 phase = "joining"
@@ -371,6 +409,15 @@ struct TeamJoinView: View {
             boxed: true,
             onPrimary: { router.back() }
         )
+    }
+
+    private var joinBlocker: CheinCopy? {
+        switch phase {
+        case "under-review": CheinCopy(zh: "队伍审核中", en: "Team under review")
+        case "not-public": CheinCopy(zh: "队伍不公开招募", en: "Team isn't recruiting publicly")
+        case "applied": CheinCopy(zh: "申请审核中", en: "Application under review")
+        default: nil
+        }
     }
 
     private var joinFailureCopy: CheinCopy {

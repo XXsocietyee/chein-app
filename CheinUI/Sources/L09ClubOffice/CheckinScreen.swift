@@ -144,7 +144,7 @@ struct CheckinScreen: View {
             switch state {
             case "signed-out":
                 L09SignedOutStatus(
-                    detail: CheinCopy(zh: "登录后查看核销详情", en: "Sign in to view redemption details"),
+                    detail: CheinCopy(zh: "请登录后查看", en: "Log in to view"),
                     onSignIn: { signingIn = true }
                 )
             case "loading":
@@ -205,8 +205,8 @@ struct CheckinScreen: View {
             guard !Task.isCancelled, state == "refunding" else { return }
             withAnimation(CheinMotion.glass) { state = "refunded" }
             office.report(CheinCopy(
-                zh: "清退请求已受理 · 请查看订单确认取消及退款进度",
-                en: "Removal request received · check the order for cancellation and refund progress"
+                zh: "取消请求已受理，请刷新订单查看结果",
+                en: "Cancellation accepted. Refresh the order to see the result."
             ), .success)
         }
         .task(id: checkingRefund) {
@@ -599,7 +599,7 @@ private struct OfficeRailDash: Shape {
 }
 
 #Preview("club-checkin") {
-    OfficeStateGallery(states: ["normal", "pending", "contacted", "refunded", "reviewed", "refunding", "refund-failed", "refund-unknown", "loading", "no-permission", "expired", "error"]) {
+    OfficeStateGallery(states: ["normal", "pending", "contacted", "refunded", "reviewed", "refunding", "refund-failed", "refund-unknown", "loading", "no-permission", "expired", "error", "signed-out"]) {
         CheckinScreen(state: $0)
     }
 }

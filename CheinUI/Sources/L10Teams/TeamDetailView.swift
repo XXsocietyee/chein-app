@@ -163,7 +163,7 @@ struct TeamDetailView: View {
     }
 
     private var isLeader: Bool {
-        ["normal", "full", "running", "refreshing", "applicants-error", "board-error", "ended"].contains(phase)
+        ["normal", "full", "running", "refreshing", "applicants-error", "board-error", "ended", "stale", "board-empty"].contains(phase)
     }
 
     private var joined: Bool { phase != "visitor" }
@@ -171,7 +171,7 @@ struct TeamDetailView: View {
     private var status: Int {
         switch phase {
         case "full": return 1
-        case "running", "board-error": return 2
+        case "running", "board-error", "board-empty": return 2
         case "ended": return 3
         default: return 0
         }
@@ -190,6 +190,14 @@ struct TeamDetailView: View {
 
     private var live: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if phase == "stale" {
+                L10InlineError(
+                    title: CheinCopy(zh: "队伍状态暂未更新", en: "Team status not updated"),
+                    detail: CheinCopy(zh: "已保留上次确认的队伍信息", en: "Showing the last confirmed team info"),
+                    action: L10Word.retry
+                ) { phase = "normal" }
+                .padding(.top, CheinRadius.s)
+            }
             if phase == "refreshing" {
                 L10Foot(copy: CheinCopy(zh: "正在确认队伍状态…", en: "Confirming team status…"))
             }
@@ -498,7 +506,19 @@ struct TeamDetailView: View {
     @ViewBuilder
     private var board: some View {
         L10SectionTitle(title: CheinCopy(zh: "队伍进度", en: "Team progress"), compact: true)
-        if phase == "board-error" {
+        if phase == "board-empty" {
+            L10Card(radius: CheinRadius.m) {
+                L10Text(copy: CheinCopy(zh: "暂无节点", en: "No checkpoints"), style: .footnote, color: CheinColor.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CheinSpace.side)
+            }
+            L10SectionTitle(title: CheinCopy(zh: "本场队伍排名", en: "This session's team rankings"), compact: true)
+            L10Card(radius: CheinRadius.m) {
+                L10Text(copy: CheinCopy(zh: "暂无队伍排名", en: "No team ranking yet"), style: .footnote, color: CheinColor.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CheinSpace.side)
+            }
+        } else if phase == "board-error" {
             L10InlineError(
                 title: CheinCopy(zh: "队伍进度加载失败", en: "Couldn't load team progress"),
                 action: L10Word.retry

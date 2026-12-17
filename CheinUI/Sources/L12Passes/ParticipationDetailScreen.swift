@@ -106,7 +106,7 @@ struct ParticipationDetailScreen: View {
                         L12RetryStatus(
                             symbol: "exclamationmark.triangle",
                             title: L12Copy.detailFailed.text(lang),
-                            detail: L12Copy.networkBlip.text(lang),
+                            detail: L12Copy.networkLater.text(lang),
                             retryTitle: L12Copy.retry.text(lang)
                         ) {
                             if L12Live.data != nil {
@@ -123,7 +123,7 @@ struct ParticipationDetailScreen: View {
                         symbol: "checkmark",
                         action: L12Copy.viewOrder.text(lang)
                     ) { session.open(CheinLink.to("order-detail"), params: ["id": orderID]) }
-                } else if live == "normal" || live == "completed" || live == "cancel-confirm" {
+                } else if showsRecord {
                     detail
                 }
             }
@@ -191,6 +191,9 @@ struct ParticipationDetailScreen: View {
         case .support:
             L12SheetTitle(title: L12Copy.support.text(lang), dismiss: dismiss)
             supportSheet
+        case .contactNote:
+            L12SheetTitle(title: L12Copy.support.text(lang), dismiss: dismiss)
+            contactNote(dismiss: dismiss)
         default: EmptyView()
         }
     }
@@ -217,6 +220,15 @@ struct ParticipationDetailScreen: View {
         }
     }
 
+    private var showsRecord: Bool {
+        switch live {
+        case "normal", "completed", "cancel-confirm", "soon", "modify", "contact", "host", "links", "entry-error":
+            true
+        default:
+            false
+        }
+    }
+
     private var pageTitle: some View {
         L12LargeTitle(text: L12Copy.detailTitle.text(lang))
             .padding(.horizontal, CheinSpace.side)
@@ -227,6 +239,14 @@ struct ParticipationDetailScreen: View {
         VStack(alignment: .leading, spacing: L12Metric.none) {
             pageTitle
                 .padding(.bottom, CheinSpace.titleToContent)
+            Text(L12Copy.detailLoading.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+                .accessibilityAddTraits(.isHeader)
             Rectangle()
                 .fill(CheinColor.surface)
                 .frame(height: CheinSpace.cta * 5)
@@ -272,7 +292,7 @@ struct ParticipationDetailScreen: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: CheinSpace.side)
-                    Text(record.date.text(lang))
+                    Text((live == "soon" ? L12Copy.soonLeft : record.date).text(lang))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -283,6 +303,18 @@ struct ParticipationDetailScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
                 progressCard
+                if live == "soon" {
+                    soonNote
+                }
+                if live == "host" {
+                    hostStats
+                }
+                if live == "links" {
+                    scoreLinks
+                } else if live == "entry-error" {
+                    L12Status(symbol: "exclamationmark.triangle", title: L12Copy.entryUnavailable.text(lang))
+                        .padding(.top, CheinSpace.side)
+                }
                 L12Group {
                     L12Cell(title: L12Copy.clues.text(lang), subtitle: (done ? L12Copy.cluesAll : L12Copy.cluesSome).text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", chevron: true) {
                         session.open(CheinLink.to("roam-session"))
@@ -355,6 +387,17 @@ struct ParticipationDetailScreen: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, L12Metric.tight - L12Metric.hair / 2)
+                if live == "soon" {
+                    Text(L12Copy.finalNode.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, L12Metric.tight)
+                    Text(L12Copy.receptionHours.text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -459,6 +502,72 @@ struct ParticipationDetailScreen: View {
         .modifier(L12SpokenLabel(text: label?.text(lang)))
     }
 
+    private var soonNote: some View {
+        Text(L12Copy.leaveRules.text(lang))
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.side)
+    }
+
+    private var hostStats: some View {
+        HStack(spacing: CheinSpace.side) {
+            hostStat(L12Copy.awaitingRedeem, "3")
+            hostStat(L12Copy.redeemedTotal, "12/15")
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+
+    private func hostStat(_ title: CheinCopy, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: L12Metric.tight) {
+            Text(title.text(lang))
+                .font(.chein(.caption))
+                .foregroundStyle(CheinColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(value)
+                .font(.chein(.title2, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private var scoreLinks: some View {
+        L12Group {
+            L12Cell(title: L12Copy.myCharacter.text(lang), symbol: "person.crop.rectangle", chevron: true) {
+                session.open(CheinLink.to("character"))
+            }
+            L12Cell(title: L12Copy.orientScoreLink.text(lang), symbol: "flag", chevron: true) {
+                session.open(CheinLink.to("orient-score"))
+            }
+        }
+        .padding(.top, CheinSpace.side)
+    }
+
+    private var startGame: some View {
+        CheinButton(L12Copy.startGame.text(lang)) {
+            session.open(CheinLink.to("play-session"), params: ["id": record.id])
+        }
+    }
+
+    private func contactNote(dismiss: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            Text(L12Copy.contactFixture.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            CheinButton(L12Copy.closeSheet.text(lang), kind: .secondary, action: dismiss)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinRadius.sheet)
+    }
+
     private var bar: some View {
         HStack(spacing: L12PassMetric.gap) {
             if done {
@@ -466,10 +575,27 @@ struct ParticipationDetailScreen: View {
                     openSource()
                 }
                 CheinButton(L12Copy.shareScore.text(lang)) { sheet = .share }
-            } else {
-                CheinButton(L12Copy.startGame.text(lang)) {
-                    session.open(CheinLink.to("play-session"), params: ["id": record.id])
+            } else if live == "modify" {
+                CheinButton(L12Copy.goEdit.text(lang)) {
+                    session.open(CheinLink.to("address-edit"))
                 }
+            } else if live == "soon" {
+                CheinButton(L12Copy.cancelParticipation.text(lang), kind: .secondary) {
+                    confirmCancel = true
+                }
+                startGame
+            } else if live == "contact" {
+                CheinButton(L12Copy.support.text(lang), kind: .secondary) {
+                    sheet = .contactNote
+                }
+                startGame
+            } else if live == "host" {
+                CheinButton(L12Copy.scanRedeem.text(lang), kind: .secondary) {
+                    session.report(L12Copy.redeemedOne, lang: lang, haptic: .success)
+                }
+                startGame
+            } else {
+                startGame
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -692,7 +818,7 @@ private struct L12CancelSignupDialog: View {
                 .padding(.horizontal, 4)
                 .padding(.bottom, 22)
             VStack(spacing: 10) {
-                action(L12Copy.cancelSignup.text(lang), destructive: true, perform: onConfirm)
+                action(L12Copy.cancelAndRefund.text(lang), destructive: true, perform: onConfirm)
                 action(L12Copy.cancel.text(lang), destructive: false, perform: onCancel)
             }
         }
