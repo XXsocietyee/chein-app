@@ -299,7 +299,7 @@ public protocol L12PassesData: AnyObject {
     func passDetail(productID: String) async -> CheinLoad<L12LivePassDetail>
     func passOrder(orderNo: String) async -> CheinLoad<L12LivePassOrder>
     func membership() async -> CheinLoad<L12LiveMembership>
-    /// kind: "all", "orient", "explore" (the library tabs).
+    /// kind: "all", "city" (城市定向), "free" (自由探索): the library tabs.
     func library(kind: String) async -> CheinLoad<[L12LiveTheme]>
     /// `POST /api/marketing/product/gifts/claim`; the request id is kept per token so a retry is idempotent.
     func claimGift(token: String) async -> L12LiveClaim

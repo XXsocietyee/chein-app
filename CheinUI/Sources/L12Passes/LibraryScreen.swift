@@ -12,6 +12,8 @@ struct MarketLibraryScreen: View {
     @State private var live: String
     @State private var tab = 0
     @State private var filterTaps = 0
+    /// Live themes for the current tab; nil keeps the sample themes (previews, CheinHost, tests).
+    @State private var feed: [L12Theme]?
 
     init(state: String, showsBack: Bool) {
         self.state = state
@@ -21,6 +23,7 @@ struct MarketLibraryScreen: View {
 
     private var themes: [L12Theme] {
         guard live != "empty" else { return [] }
+        if let feed { return feed }
         if tab == 0 { return L12Data.themes }
         return L12Data.themes.filter { $0.kind == tab }
     }
@@ -56,6 +59,27 @@ struct MarketLibraryScreen: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .l12EdgeBack(enabled: showsBack) { session.back() }
+        .task(id: tab) { await loadLive() }
+    }
+
+    private func loadLive() async {
+        guard let data = L12Live.data else { return }
+        let kind = tab == 1 ? "city" : tab == 2 ? "free" : "all"
+        live = "loading"
+        let result = await data.library(kind: kind)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let values):
+            feed = values.map(L12Live.theme)
+            live = values.isEmpty ? "empty" : "normal"
+        case .empty:
+            feed = []
+            live = "empty"
+        case .failed:
+            live = "error"
+        case .loading:
+            break
+        }
     }
 
     // Keep the long English middle label on one line and scroll when it cannot fit.
@@ -96,7 +120,13 @@ struct MarketLibraryScreen: View {
                 title: L12Copy.libraryFailed.text(lang),
                 detail: L12Copy.networkRetry.text(lang),
                 retryTitle: L12Copy.retry.text(lang)
-            ) { live = "normal" }
+            ) {
+                if L12Live.data != nil {
+                    Task { @MainActor in await loadLive() }
+                } else {
+                    live = "normal"
+                }
+            }
         } else if live == "empty" || themes.isEmpty {
             L12Status(symbol: "flag", title: L12Copy.emptyKind.text(lang))
         } else if live == "normal" {
