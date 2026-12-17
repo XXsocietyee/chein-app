@@ -464,7 +464,25 @@ struct ImpactMonthPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.titleToContent - 6) // prototype: date line sits well under the large title
-                if state == "empty" {
+                if state == "loading" {
+                    // State gap (create area): the month is the player's own data; it loads, can fail, needs sign-in.
+                    L01ClubsSkeleton(kind: .cards)
+                        .padding(.top, CheinSpace.titleToContent)
+                } else if state == "error" {
+                    L01ClubsStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        detail: CheinCopy(zh: "本月足迹没有加载出来，检查网络后重试", en: "This month didn't load. Check your connection and try again."),
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) { session.setState("impact-month", "normal") }
+                } else if state == "signed-out" {
+                    L01ClubsStateBox(
+                        symbol: "person",
+                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                        detail: CheinCopy(zh: "登录后查看你这个月走过的路、光顾的小店", en: "Sign in to see the walks and shops of your month"),
+                        actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                    ) { session.open("login") }
+                } else if state == "empty" {
                     emptyBody
                 } else {
                     filledBody
@@ -1194,6 +1212,33 @@ struct ImpactMemoryPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.titleToContent - 2) // prototype: intro a section gap under the large title
                     .padding(.bottom, CheinRadius.s + 4)
+                if state == "loading" {
+                    // State gap (create area): the community map is fetched; a first open waits, a dropped network fails.
+                    L01ClubsSkeleton(kind: .cards)
+                } else if state == "error" {
+                    L01ClubsStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        detail: CheinCopy(zh: "老城记忆地图没有加载出来，检查网络后重试", en: "The Old City Memory map didn't load. Check your connection and try again."),
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) { session.setState("impact-memory", "normal") }
+                } else {
+                    memoryBody
+                }
+            }
+        }
+        .background(alignment: .top) { L01DAmbient(path: L01Pictures.darkMap) }
+        .overlay { L01DeckHost(deck: deck) }
+        .cheinHaptic(.light, trigger: showTicks)
+        .task(id: state) { await pointAtNewest() }
+        .onAppear {
+            grown = false
+            Task { @MainActor in grown = true }
+        }
+    }
+
+    @ViewBuilder
+    private var memoryBody: some View {
                 map
                 legend.padding(.top, CheinRadius.s)
                 L01ImpactSegmented(
@@ -1214,16 +1259,6 @@ struct ImpactMemoryPage: View {
                 contributions
                 how
                 credits
-            }
-        }
-        .background(alignment: .top) { L01DAmbient(path: L01Pictures.darkMap) }
-        .overlay { L01DeckHost(deck: deck) }
-        .cheinHaptic(.light, trigger: showTicks)
-        .task(id: state) { await pointAtNewest() }
-        .onAppear {
-            grown = false
-            Task { @MainActor in grown = true }
-        }
     }
 
     private func pointAtNewest() async {
