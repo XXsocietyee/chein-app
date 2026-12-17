@@ -561,6 +561,11 @@ struct PlaySensorPage: View {
                 switch state {
                 case "list": list
                 case "done": done
+                case "denied":
+                    // State-gap lane (play): Motion & Fitness access is off — one forward action to the manual controls.
+                    StateBox(system: "lock", title: "动作与健身权限未开启", detail: "指南针、摇一摇和数步数要读手机的传感器。可以去设置里打开，也可以先用手动操作玩", action: "改用手动操作") {
+                        session.setState("list")
+                    }
                 case "compass": CompassTask()
                 case "shake": ShakeTask()
                 case "quiet": QuietTask()
@@ -575,7 +580,7 @@ struct PlaySensorPage: View {
     }
 
     private var nav: String {
-        if state == "list" { return "体感小游戏" }
+        if state == "list" || state == "denied" { return "体感小游戏" }
         return Sensors.kits.first { $0.id == state }?.title ?? "完成"
     }
 

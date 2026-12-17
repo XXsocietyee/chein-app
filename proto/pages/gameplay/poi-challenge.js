@@ -7,13 +7,15 @@
   const back = `<button class="btn" style="background:none;color:var(--ink2);height:44px;width:100%" data-back>返回地图</button>`;
   P.page({
     id: 'poi-challenge', title: '地点挑战', area: '玩法', route: '/pages/play/poi-challenge/index',
-    states: ['photo', 'quiz', 'done', 'repeat', 'too-far', 'loading', 'error', 'missing-param', 'offline'],
+    // signed-out: owner review pending (state-gap lane, play) — the medal lands on the player's badge wall, so a guest is asked to log in first
+    states: ['photo', 'quiz', 'done', 'repeat', 'too-far', 'loading', 'error', 'missing-param', 'offline', 'signed-out'],
     refs: { 'missing-param': 'F200-poi-challenge-missing' },
     nav: { title: '' },
     render: ({ state }) => {
       if (state === 'loading') return `<div style="padding-top:110px">${ui.skeleton('detail')}</div>`;
       if (state === 'missing-param') return `<div style="padding-top:200px;text-align:center"><b style="font-size:17px">挑战暂时打不开</b><p class="gameplay-sub">没有找到这个地点</p>${back}</div>`;
       if (state === 'error') return `<div style="padding-top:160px">${ui.error({ title: '挑战暂时打不开', detail: '这个地点的挑战暂未开放', on: { busy: '', 'busy-then': { state: 'photo' } } })}${back}</div>`;
+      if (state === 'signed-out') return `<div style="padding-top:120px">${ui.signedOut({ title: '登录后开始挑战', detail: '完成挑战的勋章会放进你的徽章墙' })}${back}</div>`;
       if (state === 'offline') return `<div style="padding-top:160px">${ui.error({ title: '挑战暂时打不开', detail: '网络异常，请重试', on: { busy: '', 'busy-then': { state: 'photo' } } })}${back}</div>`;
       if (state === 'done' || state === 'repeat') {
         const rep = state === 'repeat';

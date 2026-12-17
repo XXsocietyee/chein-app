@@ -91,9 +91,11 @@
   const kitDone = (k, title) => { KS.done.add(k); buzz([20, 40, 30]); const go = () => P.nav.setState('done'); if (P.seal) P.seal({ glyph: '感', title, sub: '体感小游戏 · 完成' }).then(go); else go(); };
   P.page({
     id: 'play-sensor', title: '体感小游戏', area: '玩法', route: '/pages/playkit/components/*', large: false,
-    states: ['list', 'compass', 'shake', 'quiet', 'steps', 'facedown', 'tilt', 'done'],
-    nav: ({ state }) => ({ title: state === 'list' ? '体感小游戏' : (KITS.find((k) => k[0] === state) || ['', '完成'])[1] }),
+    // denied: owner review pending (state-gap lane, play) — Motion & Fitness access is off; the kit falls back to manual controls
+    states: ['list', 'compass', 'shake', 'quiet', 'steps', 'facedown', 'tilt', 'done', 'denied'],
+    nav: ({ state }) => ({ title: state === 'list' || state === 'denied' ? '体感小游戏' : (KITS.find((k) => k[0] === state) || ['', '完成'])[1] }),
     render: ({ state }) => {
+      if (state === 'denied') return `<div style="padding-top:60px">${ui.empty({ icon: 'lock', title: '动作与健身权限未开启', detail: '指南针、摇一摇和数步数要读手机的传感器。可以去设置里打开，也可以先用手动操作玩', action: { label: '改用手动操作', on: { state: 'list' } } })}</div>`;
       if (state === 'list') return `<div class="pad gap12"><p class="op-p">有的站要用手机本身来解：方向、晃动、声音、步数。原生 App 会读真实的传感器，这里用按钮和拖动模拟。</p><div class="sk-kits">${KITS.map(([k, t, d]) => `<button class="${KS.done.has(k) ? 'done' : ''}" data-state="${k}">${t}<small>${d}</small></button>`).join('')}</div></div>`;
       if (state === 'done') return `<div class="pad gap12" style="text-align:center;padding-top:60px"><div style="font-size:64px" aria-hidden="true">✓</div><div class="op-h">这一关过了</div><p class="op-p">线索已放进本局线索。</p><div class="op-bar"><button class="btn primary" data-state="list">再玩一个</button><button class="btn secondary" data-push="play-session" data-pstate="story">回到故事</button></div></div>`;
       const kit = KITS.find((k) => k[0] === state);

@@ -16,7 +16,8 @@
   /* ======================= roam-start ======================= */
   RJ.page({
     id: 'roam-start', title: '开始漫游', route: null,
-    states: ['normal', 'loading', 'no-permission', 'in-progress', 'signed-out'],
+    // offline: owner review pending (state-gap lane, play) — starting without a connection; same local-track rule as roam-session offline
+    states: ['normal', 'loading', 'no-permission', 'in-progress', 'signed-out', 'offline'],
     render: ({ state, params }) => {
       if (state === 'signed-out') return RJ.lt('开始漫游') + ui.signedOut({ detail: '登录后开始漫游，点亮你走过的街区' });
       if (state === 'loading') return RJ.lt('开始漫游') + ui.skeleton('detail');
@@ -24,6 +25,7 @@
       const routes = [['live', t ? t.title : '外滩源一小圈', '3.2 km · 约 1 小时 · 4 个据点', 0], ['free', '自由漫游', '不设路线，走到哪亮到哪', 1], ['r1', '老城慢行', '官方线路 · 4 km · 1 小时 30 分', 2]];
       const noperm = state === 'no-permission';
       return `${RJ.lt('开始漫游', '上海 · 今天 12月11日 · 多云 9°')}
+        ${state === 'offline' ? ui.offline().replace('显示的是上次缓存的内容', '可以先出发，轨迹先存在本机，联网后同步') : ''}
         ${state === 'in-progress' ? `<div class="banner info">${I('route', 16)}<span>有一次漫游还没结束（已走 1.4 km）</span></div><div class="pad row" style="margin-bottom:16px"><button class="btn secondary" style="height:44px" data-dialog='{"title":"结束上一次漫游？","msg":"会保存已走的 1.4 km 和点亮的街区","ok":"结束并保存","then":{"state":"normal"}}'>结束并保存</button><button class="btn primary" style="height:44px" data-push="roam-session">继续漫游</button></div>` : ''}
         <div style="position:relative;height:220px;margin:0 16px 16px;border-radius:22px;overflow:hidden;background:#2b2f36">${RJ.map({ route: 'live', walked: 0, pins: ['p1', 'p2', 'p3', 'p4'], pinSheet: 'rjpoi', lit: RJ.litBy(['c']), viewBox: '40 230 320 470' })}<span class="chip" style="position:absolute;left:12px;top:12px;background:rgba(0,0,0,.6)">${I('pin', 12)}点地图上的据点看看</span></div>
         <div class="group-title" style="margin-top:4px">选一条路线</div>

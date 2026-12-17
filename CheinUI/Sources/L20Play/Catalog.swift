@@ -10,14 +10,14 @@ public enum L20Play {
         CheinPageSpec(id: "play-scan", title: "扫码到达", states: ["normal", "torch", "manual", "success", "invalid", "denied"]),
         CheinPageSpec(id: "play-proof", title: "拍照证明", states: ["consent", "capture", "scoring", "pass", "fail", "pending"]),
         CheinPageSpec(id: "play-lead", title: "领队台", states: ["leader", "not-started", "member", "broadcast", "verify", "settle", "settled"]),
-        CheinPageSpec(id: "play-sensor", title: "体感小游戏", states: ["list", "compass", "shake", "quiet", "steps", "facedown", "tilt", "done"]),
+        CheinPageSpec(id: "play-sensor", title: "体感小游戏", states: ["list", "compass", "shake", "quiet", "steps", "facedown", "tilt", "done", "denied"]),
         CheinPageSpec(id: "play-merchant", title: "商家", states: ["normal", "loading", "arrived", "photo", "done", "receipt-unknown", "supply-exited", "empty", "signed-out"]),
         CheinPageSpec(id: "play-circle", title: "自由探索", states: ["missing-param", "loading", "normal"]),
         CheinPageSpec(id: "play-hub", title: "开始漫游", states: ["normal", "active", "no-active", "loading", "signed-out"]),
         CheinPageSpec(id: "play-recap", title: "本局回顾", states: ["normal", "explore", "orient", "score", "monopoly"]),
         CheinPageSpec(id: "fe-play", title: "自由探索", states: ["pack", "dealt", "station", "station-done", "all-done", "empty", "expired", "loading", "offline", "signed-out"]),
         CheinPageSpec(id: "free-explore", title: "自由探索权益", states: ["normal", "loading", "catalog", "reserve", "pending", "empty", "error", "signed-out", "missing-param"]),
-        CheinPageSpec(id: "poi-challenge", title: "地点挑战", states: ["photo", "quiz", "done", "repeat", "too-far", "loading", "error", "missing-param", "offline"])
+        CheinPageSpec(id: "poi-challenge", title: "地点挑战", states: ["photo", "quiz", "done", "repeat", "too-far", "loading", "error", "missing-param", "offline", "signed-out"])
     ]
 
     /// L20 has prototype shop indexes, not authenticated activity, team or order IDs.

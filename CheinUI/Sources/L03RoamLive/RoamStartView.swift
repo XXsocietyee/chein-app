@@ -97,6 +97,10 @@ struct RoamStartPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinSpace.side)
+                if shown == "offline" {
+                    L03Banner(text: L03Text.offlineStart.text(lang), symbol: "wifi.slash", tone: .error)
+                        .padding(.top, CheinSpace.side)
+                }
                 if shown == "in-progress" {
                     L03Banner(text: L03Text.unfinished.text(lang), symbol: "point.topleft.down.to.point.bottomright.curvepath", tone: .info)
                         .padding(.top, CheinSpace.side)
