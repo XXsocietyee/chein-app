@@ -13,11 +13,32 @@ struct CropScreen: View {
     @State private var base: CGSize = .zero
     @State private var scale: CGFloat = AccountMetrics.cropMin
     @State private var pinchBase: CGFloat = AccountMetrics.cropMin
+    /// Live: the crop window's side on screen, so 选取 can map the window onto the picked photo's pixels.
+    @State private var windowSide: CGFloat = AccountMetrics.cropSide
+    /// Live upload failure text for the failed banner (nil = prototype copy).
+    @State private var liveFailure: CheinCopy?
 
     init(state: String, params: [String: String]) {
         self.state = state
         self.params = params
         _phase = State(initialValue: state)
+    }
+
+    /// Live avatar crop: the photo 个人资料 picked. Without one (or without a provider) the page uses its sample.
+    private var livePhoto: L15APickedPhoto? {
+        guard L15ALive.data != nil, !hero, let id = params["photo"] else { return nil }
+        return L15APhotoCache.picked[id]
+    }
+
+    /// Live, but nothing was picked for this crop (opened by link or after the photo was dropped).
+    private var liveMissing: Bool { L15ALive.data != nil && !hero && livePhoto == nil }
+
+    /// Drawn height of the source at 520 pt wide, keeping its own aspect.
+    private var drawnHeight: CGFloat {
+        if let photo = livePhoto, photo.width > 0 {
+            return AccountMetrics.cropImage * CGFloat(photo.height) / CGFloat(photo.width)
+        }
+        return hero ? AccountMetrics.cropImage * 386 / 520 : AccountMetrics.cropImage
     }
 
     private var hero: Bool { params["from"] == "hero" }
@@ -41,8 +62,15 @@ struct CropScreen: View {
                 bar
             }
         }
+        .onAppear {
+            if liveMissing, phase == "normal" { phase = "missing-param" }
+        }
         .task(id: phase) {
             guard phase == "submitting" else { return }
+            if livePhoto != nil {
+                await liveUpload(crop: liveCrop)
+                return
+            }
             let revision = CheinRoute.exitRevision
             let stack = hub.stack
             // proto crop bind: the 处理中 pass finishes after one second.
@@ -91,9 +119,9 @@ struct CropScreen: View {
             let side = min(AccountMetrics.cropSide, min(geo.size.width, geo.size.height) - CheinSpace.side * 2)
             ZStack {
                 // proto crop src: 背景 home-bg.jpg, 头像 avatar.jpg, drawn 520 pt wide under the frame.
-                CheinPicture(source)
+                cropSource
                     // home-bg.jpg is 520 × 386, avatar.jpg is square: keep each source's own aspect at 520 pt wide.
-                    .frame(width: AccountMetrics.cropImage, height: hero ? AccountMetrics.cropImage * 386 / 520 : AccountMetrics.cropImage)
+                    .frame(width: AccountMetrics.cropImage, height: drawnHeight)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(hub.text(C("待裁剪图片", "Image to crop"))))
                     .allowsHitTesting(false)
@@ -106,9 +134,15 @@ struct CropScreen: View {
                 if phase == "failed" {
                     AccountBanner(
                         tone: .failure,
-                        text: C("裁剪没有完成", "Cropping wasn’t completed"),
-                        actionTitle: C("使用原图", "Use original")
-                    ) { finish() }
+                        text: liveFailure.map { C("头像没有上传：" + $0.zh, "Avatar not uploaded: " + $0.en) } ?? C("裁剪没有完成", "Cropping wasn’t completed"),
+                        actionTitle: livePhoto != nil ? C("重试上传", "Retry upload") : C("使用原图", "Use original")
+                    ) {
+                        if livePhoto != nil {
+                            withAnimation(CheinMotion.glass) { phase = "submitting" }
+                        } else {
+                            finish()
+                        }
+                    }
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, CheinSpace.cta + CheinSpace.side)
                 }
@@ -117,6 +151,8 @@ struct CropScreen: View {
                     .padding(.bottom, CheinSpace.side)
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .onAppear { windowSide = side }
+            .onChange(of: side) { _, value in windowSide = value }
             .contentShape(Rectangle())
             .gesture(drag.simultaneously(with: pinch))
             .clipped()
@@ -241,6 +277,7 @@ struct CropScreen: View {
         return layout {
             Button {
                 if phase == "submitting" { phase = "normal" }
+                dropLivePhoto()
                 hub.back()
             } label: {
                 Text(hub.text(phase == "missing-param" ? C("返回上一页", "Back to previous page") : C("取消", "Cancel")))
@@ -274,7 +311,14 @@ struct CropScreen: View {
                 if !stacked { Spacer(minLength: 0) }
             }
             if phase == "error" {
-                confirm(C("使用原图", "Use original")) { finish() }
+                confirm(C("使用原图", "Use original")) {
+                    if livePhoto != nil {
+                        resetCrop()
+                        withAnimation(CheinMotion.glass) { phase = "submitting" }
+                    } else {
+                        finish()
+                    }
+                }
             } else if phase != "missing-param" && phase != "loading" {
                 confirm(rightTitle) {
                     withAnimation(CheinMotion.glass) { phase = "submitting" }
@@ -309,6 +353,74 @@ struct CropScreen: View {
         }
         .buttonStyle(AccountPressStyle())
         .disabled(phase == "submitting")
+    }
+
+    @ViewBuilder private var cropSource: some View {
+        if let photo = livePhoto {
+            L15APhotoView(jpeg: photo.jpeg)
+        } else {
+            CheinPicture(source)
+        }
+    }
+
+    private func resetCrop() {
+        offset = .zero
+        base = .zero
+        scale = AccountMetrics.cropMin
+        pinchBase = AccountMetrics.cropMin
+    }
+
+    /// Maps the on-screen window (centred, `windowSide` wide) onto the picked photo: the largest centred square is
+    /// zoom 1; panning moves the window across the photo; zoom in shrinks the window in photo pixels.
+    private var liveCrop: L15ACrop {
+        guard let photo = livePhoto, photo.width > 0, photo.height > 0 else { return .centred }
+        let drawnWidth: Double = Double(AccountMetrics.cropImage * scale)
+        let drawnTall: Double = Double(drawnHeight * scale)
+        guard drawnWidth > 0, drawnTall > 0 else { return .centred }
+        let perPoint: Double = Double(photo.width) / drawnWidth
+        let shortest: Double = Double(min(photo.width, photo.height))
+        let sidePixels: Double = min(shortest, max(1, Double(windowSide) * perPoint))
+        let zoom: Double = min(4, max(1, shortest / sidePixels))
+        let units: Double = (shortest / zoom).rounded(.down)
+        // Window centre in photo pixels: the photo is centred under the window, then moved by `offset`.
+        let centreX: Double = Double(photo.width) / 2 - Double(offset.width) * perPoint
+        let centreY: Double = Double(photo.height) / 2 - Double(offset.height) * perPoint
+        let travelX: Double = Double(photo.width) - units
+        let travelY: Double = Double(photo.height) - units
+        let horizontal: Double = travelX > 0 ? min(1, max(0, (centreX - units / 2) / travelX)) : 0.5
+        let vertical: Double = travelY > 0 ? min(1, max(0, (centreY - units / 2) / travelY)) : 0.5
+        return L15ACrop(horizontal: horizontal, vertical: vertical, zoom: zoom)
+    }
+
+    @MainActor private func liveUpload(crop: L15ACrop) async {
+        guard let data = L15ALive.data, let photo = livePhoto else { return }
+        liveFailure = nil
+        let result: L15AWriteResult = await data.uploadPhoto(id: photo.id, crop: crop)
+        guard phase == "submitting" else { return }
+        switch result {
+        case .done:
+            L15APhotoCache.picked[photo.id] = nil
+            let staged: L15AStagedPhotos = data.stagedPhotos()
+            hub.pulse(.success)
+            hub.profile.stagedAvatar = staged.avatar ?? photo.jpeg
+            hub.say(L15APhotoCache.staged)
+            hub.back()
+        case .notSent, .rejected:
+            liveFailure = L15ALive.copy(result)
+            withAnimation(CheinMotion.pop) { phase = "failed" }
+            hub.pulse(.warning)
+        case .signedOut, .unknown:
+            // The provider dropped this photo; it cannot be sent again from here.
+            L15APhotoCache.picked[photo.id] = nil
+            hub.say(L15ALive.copy(result), haptic: .warning)
+            hub.back()
+        }
+    }
+
+    private func dropLivePhoto() {
+        guard let data = L15ALive.data, let id = params["photo"] else { return }
+        data.cancelPhoto(id: id)
+        L15APhotoCache.picked[id] = nil
     }
 
     private func finish() {

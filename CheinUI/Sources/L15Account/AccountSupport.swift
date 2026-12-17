@@ -185,6 +185,10 @@ struct AccountProfile {
     /// proto 00-base store.profile: avatar 'assets/avatar.jpg', hero img('profile-hero.jpg').
     var avatar: String = "avatar.jpg"
     var hero: String = "member/profile-hero.jpg"
+    /// Live only: uploads staged for the next 保存 (the avatar's JPEG preview, the number of new 探索作品, a new QR).
+    var stagedAvatar: Data? = nil
+    var stagedWorkCount: Int = 0
+    var stagedQR: Bool = false
 
     static let sample = AccountProfile(
         name: "城瘾玩家",
