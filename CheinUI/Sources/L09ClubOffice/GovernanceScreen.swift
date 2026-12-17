@@ -20,6 +20,8 @@ struct GovernanceScreen: View {
         var canUnban: Bool
         var platform: Bool
         var note: CheinCopy?
+        /// Live: the unban review's version anchor (an ACTIVE CLUB ban only).
+        var version: Int? = nil
     }
 
     private struct Ticket: Identifiable {
@@ -68,8 +70,22 @@ struct GovernanceScreen: View {
     @State private var draft = ""
     @State private var pendingKind: PendingKind?
     @State private var pendingText = ""
+    /// Live (`L09GovernanceData` registered): the last read, the club it was read for, and a reload counter.
+    @State private var snapshot: L09GovernanceSnapshot?
+    @State private var liveClubID: Int?
+    @State private var liveRun = 0
+    @State private var signingIn = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
+    @Environment(\.officeParams) private var params
+
+    @MainActor private var live: L09GovernanceData? { L09GovernanceLiveMap.data }
+
+    /// Live pages never flash the sample records before the first read lands.
+    @MainActor private var shownMode: String {
+        if live != nil, snapshot == nil, mode == "normal" { return "loading" }
+        return mode
+    }
 
     init(state: String) {
         _mode = State(initialValue: state)
@@ -103,7 +119,12 @@ struct GovernanceScreen: View {
 
     var body: some View {
         OfficePage(title: pageTitle) {
-            switch mode {
+            switch shownMode {
+            case "signed-out":
+                L09SignedOutStatus(
+                    detail: CheinCopy(zh: "登录后管理俱乐部成员", en: "Sign in to manage club members"),
+                    onSignIn: { signingIn = true }
+                )
             case "loading":
                 OfficeLoading(label: CheinCopy(zh: "正在加载治理记录", en: "Loading moderation records"))
             case "missing-param":
@@ -111,11 +132,11 @@ struct GovernanceScreen: View {
             case "no-permission":
                 OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能管理成员", en: "Your current role can't manage members"), detail: CheinCopy(zh: "仅主理人与管理员可进行成员治理", en: "Only the club host and admins can manage members"), actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
             case "error":
-                OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "治理功能暂时不可用", en: "Moderation is temporarily unavailable"), detail: CheinCopy(zh: "治理权限暂时不可用", en: "Moderation permissions are temporarily unavailable"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { withAnimation(CheinMotion.push) { mode = "normal" } })
+                OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "治理功能暂时不可用", en: "Moderation is temporarily unavailable"), detail: CheinCopy(zh: "治理权限暂时不可用", en: "Moderation permissions are temporarily unavailable"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
             case "offline":
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
-                    OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { withAnimation(CheinMotion.push) { mode = "normal" } })
+                    OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
                 }
             case "empty":
                 OfficeStatus(symbol: "person.2", title: CheinCopy(zh: "暂无可治理成员", en: "No members to moderate"), detail: CheinCopy(zh: "俱乐部有成员加入后，可以在这里处理封禁与转让", en: "Once members join the club, you can handle bans and transfers here"))
@@ -131,9 +152,20 @@ struct GovernanceScreen: View {
         .clubSheet(item: $pick) { sheetBody($0) }
         .l09GovernanceFormSheet(item: $form) { sheetBody($0) }
         .cheinHaptic(.selection, trigger: pickTick)
+        .task(id: liveRun) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            if let officeData = L09Live.data {
+                officeData.l09SignInView()
+            }
+        }
         .task(id: pendingKind) {
             guard let kind = pendingKind else { return }
             let text = pendingText
+            if let live, let clubID = liveClubID {
+                await sendLive(kind, text: text, data: live, clubID: clubID)
+                pendingKind = nil
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.settle)
             guard !Task.isCancelled else { return }
             switch kind {
@@ -210,7 +242,8 @@ struct GovernanceScreen: View {
                 }
                 L09GovernanceHairline()
                 L09GovernanceRow(title: CheinCopy(zh: "对封禁提出申诉", en: "Appeal the ban")) {
-                    withAnimation(CheinMotion.push) { mode = "appeal" }
+                    let next: String = (snapshot != nil && snapshot?.activeBan == nil) ? "appeal-none" : "appeal"
+                    withAnimation(CheinMotion.push) { mode = next }
                 }
             }
         }
@@ -276,7 +309,7 @@ struct GovernanceScreen: View {
             OfficeCard {
                 L09GovernanceRow(
                     title: CheinCopy(zh: "举报目标", en: "Report target"),
-                    subtitle: CheinCopy(zh: "成员「夜猫子」", en: "Member “Night Owl”")
+                    subtitle: reportTarget
                 ) { pick = .member }
             }
             CheinButton(CheinCopy(zh: "填写事实并提交平台", en: "Fill in the facts and submit to the platform").text(lang)) {
@@ -305,12 +338,12 @@ struct GovernanceScreen: View {
                 OfficeCard {
                     VStack(alignment: .leading, spacing: CheinSpace.xsSpace / 4) {
                         OfficeText(copy: CheinCopy(zh: "封禁中的这条", en: "This active ban"), style: .body, weight: .medium)
-                        OfficeText(copy: CheinCopy(zh: "俱乐部治理 · 11月20日 · 至 12月20日", en: "Club governance · Nov 20 · to Dec 20"), style: .footnote, color: CheinColor.textTertiary)
+                        OfficeText(copy: appealLine, style: .footnote, color: CheinColor.textTertiary)
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    OfficeText(copy: CheinCopy(zh: "封禁原因：活动中多次无故缺席", en: "Ban reason: Repeatedly no-showed at events without cause"), style: .footnote, color: CheinColor.textTertiary)
+                    OfficeText(copy: appealReason, style: .footnote, color: CheinColor.textTertiary)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.top, CheinSpace.xsSpace)
                         .padding(.bottom, CheinRadius.s)
@@ -539,6 +572,174 @@ struct GovernanceScreen: View {
                 }
             }
             .padding(.top, CheinSpace.xsSpace / 2)
+        }
+    }
+
+    // MARK: live
+
+    private var reportTarget: CheinCopy {
+        guard snapshot != nil else { return CheinCopy(zh: "成员「夜猫子」", en: "Member “Night Owl”") }
+        guard members.indices.contains(member) else { return CheinCopy(zh: "未选择", en: "Not selected") }
+        return memberTitle(members[member].name)
+    }
+
+    private var appealLine: CheinCopy {
+        guard let ban = snapshot?.activeBan else {
+            return CheinCopy(zh: "俱乐部治理 · 11月20日 · 至 12月20日", en: "Club governance · Nov 20 · to Dec 20")
+        }
+        let source: CheinCopy = L09GovernanceLiveMap.source(ban.platform)
+        let end: CheinCopy = L09GovernanceLiveMap.expiry(until: ban.until, platformPermanent: ban.platformPermanent)
+        return CheinCopy(zh: "\(source.zh) · \(ban.bannedAt) · \(end.zh)", en: "\(source.en) · \(ban.bannedAt) · \(end.en)")
+    }
+
+    private var appealReason: CheinCopy {
+        guard let snapshot else {
+            return CheinCopy(zh: "封禁原因：活动中多次无故缺席", en: "Ban reason: Repeatedly no-showed at events without cause")
+        }
+        let reason: String = snapshot.activeBan?.reason ?? "—"
+        return CheinCopy(zh: "封禁原因：\(reason)", en: "Ban reason: \(reason)")
+    }
+
+    private func reload() {
+        if live != nil {
+            liveRun += 1
+        } else {
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        }
+    }
+
+    /// Live: signed out → the deferred sign-in; the club from `clubId` (or the single owned club); then the
+    /// members / bans / cases reads. A viewer who can't govern members sees the appeal view.
+    @MainActor private func loadLive() async {
+        guard let live, let officeData = L09Live.data else { return }
+        guard officeData.l09SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if snapshot == nil { mode = "loading" }
+        let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: officeData)
+        guard !Task.isCancelled else { return }
+        let clubID: Int
+        switch club {
+        case .loaded(let id):
+            clubID = id
+        case .failed(let message):
+            mode = L09ClubResolve.state(for: message)
+            return
+        case .loading, .empty:
+            mode = "missing-param"
+            return
+        }
+        liveClubID = clubID
+        let result: CheinLoad<L09GovernanceSnapshot> = await live.l09Governance(clubID: clubID)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            apply(value)
+        case .failed(let message):
+            mode = L09ClubResolve.state(for: message)
+        case .empty:
+            mode = "empty"
+        case .loading:
+            return
+        }
+    }
+
+    private func apply(_ value: L09GovernanceSnapshot) {
+        let wasLoaded: Bool = snapshot != nil
+        snapshot = value
+        members = value.members.map { (person: L09GovMember) -> Member in
+            Member(id: person.id, name: L09Live.server(person.name))
+        }
+        bans = value.bans.map { (row: L09GovBan) -> Ban in
+            Ban(
+                id: row.id,
+                name: L09Live.server(row.name),
+                source: L09GovernanceLiveMap.source(row.platform),
+                at: L09Live.server(row.bannedAt),
+                exp: L09GovernanceLiveMap.expiry(until: row.until, platformPermanent: row.platformPermanent),
+                status: row.status,
+                canUnban: row.status == "active" && row.unbanVersion != nil,
+                platform: row.platform,
+                note: row.note.map { (text: String) -> CheinCopy in L09Live.server(text) },
+                version: row.unbanVersion
+            )
+        }
+        cases = value.cases.map { (row: L09GovCase) -> Ticket in
+            Ticket(
+                id: String(row.id),
+                type: L09GovernanceLiveMap.caseType(row.kind),
+                reason: row.reason,
+                reasonEn: row.reason,
+                at: L09Live.server(row.submittedAt),
+                status: row.status,
+                decision: row.decision.map { (text: String) -> CheinCopy in L09Live.server(text) }
+            )
+        }
+        if !members.indices.contains(member) { member = -1 }
+        if !members.indices.contains(transferTo) { transferTo = -1 }
+        let next: String
+        if !value.canManage {
+            next = value.activeBan == nil ? "appeal-none" : "appeal"
+        } else if value.members.isEmpty && value.bans.isEmpty {
+            next = "empty"
+        } else {
+            next = value.isOwner ? "normal" : "admin"
+        }
+        // A reload keeps the report / appeal sub-view the owner is on.
+        if wasLoaded, mode == "report" || mode == "appeal" || mode == "appeal-none", value.canManage {
+            if mode != "report" { mode = value.activeBan == nil ? "appeal-none" : "appeal" }
+            return
+        }
+        withAnimation(CheinMotion.push) { mode = next }
+    }
+
+    /// Sends one write through the app's existing review + confirm, then re-reads the club.
+    @MainActor private func sendLive(_ kind: PendingKind, text: String, data: L09GovernanceData, clubID: Int) async {
+        let write: L09GovernanceWrite
+        switch kind {
+        case .ban:
+            guard members.indices.contains(member), L09GovernanceLiveMap.days.indices.contains(duration) else { return }
+            write = .ban(memberID: members[member].id, days: L09GovernanceLiveMap.days[duration], reason: text)
+        case .unban:
+            guard let ban = bans.first(where: { (row: Ban) -> Bool in row.id == unbanID }), let version = ban.version else { return }
+            write = .unban(banID: ban.id, version: version, note: text)
+        case .transfer:
+            guard members.indices.contains(transferTo) else { return }
+            write = .transfer(memberID: members[transferTo].id, reason: text)
+        case .report:
+            guard members.indices.contains(member) else {
+                office.report(CheinCopy(zh: "先选择一位成员", en: "Select a member first"), .warning)
+                return
+            }
+            write = .report(memberID: members[member].id, reason: text)
+        case .appeal:
+            write = .appeal(reason: text)
+        }
+        let transferName: CheinCopy = members.indices.contains(transferTo) ? members[transferTo].name : CheinCopy(zh: "这位成员", en: "This member")
+        let result: L09GovernanceWriteResult = await data.l09GovernanceSend(write, clubID: clubID)
+        switch result {
+        case .done:
+            switch kind {
+            case .ban:
+                member = -1
+                office.report(CheinCopy(zh: "已封禁并移出俱乐部", en: "Banned and removed from the club"), .success)
+            case .unban:
+                office.report(CheinCopy(zh: "已解除封禁", en: "Ban lifted"), .success)
+            case .transfer:
+                transferTo = -1
+                office.report(transferToast(transferName), .success)
+            case .report, .appeal:
+                office.report(CheinCopy(zh: "已提交平台处理", en: "Submitted to the platform"), .success)
+            }
+            liveRun += 1
+        case .unavailable:
+            office.report(CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"), .warning)
+        case .failed(let message):
+            office.report(
+                message.isEmpty ? CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later") : L09Live.server(message),
+                .warning
+            )
         }
     }
 
