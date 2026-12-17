@@ -120,7 +120,7 @@
 
   P.page({
     id: 'order-detail', title: '订单详情', area: '订单与退款', route: '/subpackageMember/orderinfo/orderinfo',
-    states: ['normal', 'pending', 'in-progress', 'done', 'refunding', 'refunded', 'closed', 'non-refundable', 'manual', 'loading', 'error', 'signed-out'],
+    states: ['normal', 'pending', 'in-progress', 'done', 'refunding', 'refunded', 'closed', 'non-refundable', 'manual', 'loading', 'error', 'signed-out', 'missing-param'],
     nav: (ctx) => { const o = B.order(ctx.params.id); return { title: '', clear: true, right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '复制订单号', tb: 'copy', text: o.no, label: '订单号已复制' }, { t: '查看票夹', push: 'ticket-wallet' }, { t: '联系客服', sheet: 'cs' }] } } }] }; },
     sheets: {
       cs: B.csSheet,
@@ -133,6 +133,8 @@
       if (state === 'loading') return `<div style="margin-top:-106px">${ui.skeleton('detail')}</div>`;
       if (state === 'error') return ui.error({ title: '订单暂不可查看', detail: '网络异常，请稍后重试', label: '重试' });
       if (state === 'signed-out') return ui.signedOut({ title: '订单暂不可查看', detail: '登录后查看这笔订单' });
+      /* State gap (account area): a stale link, a deleted order, or an order that belongs to another account. */
+      if (state === 'missing-param') return ui.empty({ icon: 'search', title: '找不到这笔订单', detail: '链接已失效，或这笔订单不属于当前账号', action: { label: '查看我的订单', on: { push: 'order-list' } } });
       const st = STATE_TO_STATUS[state] || o.status;
       const s = S[st];
       const paid = !['pending_payment', 'cancelled'].includes(st);
@@ -218,7 +220,7 @@
   }
   P.page({
     id: 'refund', title: '取消并退款', area: '订单与退款', route: '/subpackageMember/orderinfo/orderinfo',
-    states: ['normal', 'submitting', 'success', 'failed', 'closed', 'loading'],
+    states: ['normal', 'submitting', 'success', 'failed', 'closed', 'loading', 'error', 'signed-out'],
     nav: { title: '取消并退款' },
     sheets: { cs: B.csSheet, rules: () => `<h4>退款规则</h4><div class="pad gap12 small muted"><p style="margin:0">· 开场前 24 小时前申请：全额退款，无手续费。</p><p style="margin:0">· 开场前 24 小时内：不可自助退款，可申请人工售后。</p><p style="margin:0">· 积分抵扣部分按比例返还积分账户；现金原路退回，1–3 个工作日到账。</p><p style="margin:0">· 已领取同行席位的同伴会同时失去游玩资格。</p><button class="btn primary" data-close>知道了</button></div>` },
     render: ({ state, params }) => {
@@ -227,6 +229,9 @@
       const c = refundCalc(o, RF.qty);
       const summary = `<div class="lrow"${A({ push: 'order-detail', params: { id: o.id } })}><img src="${o.img}" alt=""><div class="tx"><b>${esc(o.title)}</b><div class="s">${esc(o.ticket)} × ${o.qty} · ${esc(o.when)}</div><div class="m">实付 ${B.money(B.paid(o) - o.pointYuan)}${o.points ? ` + ${o.points} 积分` : ''}</div></div></div>`;
       if (state === 'loading') return ui.skeleton('list');
+      /* State gaps (account area): the refund quote did not load; the session expired before the form opened. */
+      if (state === 'error') return ui.error({ title: '退款信息加载失败', detail: '没拿到这笔订单的可退金额，钱没有变动，请稍后重试' });
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后申请退款', detail: '登录下单的账号，才能为这笔订单申请退款' });
       if (state === 'success') {
         return `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>退款申请已提交</b><p>预计退回 ${B.money(c.cash)}${c.pointsBack ? ` 和 ${c.pointsBack} 积分` : ''}，平台审核通过后 1–3 个工作日原路到账</p></div>
           <div class="ticketing-b-tl"><div class="st done"><span class="dot"></span><div><div class="tt">提交退款申请</div><div class="tm">刚刚 · ${esc(REASONS[Math.max(RF.reason, 0)])}</div></div></div><div class="st current"><span class="dot"></span><div><div class="tt">平台审核</div><div class="tm">通常 2 小时内</div></div></div><div class="st todo"><span class="dot"></span><div><div class="tt">原路退回微信</div></div></div></div>

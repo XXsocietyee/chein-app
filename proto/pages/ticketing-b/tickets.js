@@ -187,7 +187,7 @@
 
   P.page({
     id: 'ticket-detail', title: '入场码', area: '票夹与券', route: null,
-    states: ['normal', 'loading', 'error', 'offline', 'used', 'expired', 'landscape'],
+    states: ['normal', 'loading', 'error', 'offline', 'used', 'expired', 'landscape', 'void', 'signed-out'],
     nav: (ctx) => ({ title: '入场码', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看订单', push: 'order-detail', params: { id: (B.tickets.find((t) => t.id === ctx.params.id) || B.tickets[0]).order } }, { t: '申请退票', push: 'refund', params: { id: (B.tickets.find((t) => t.id === ctx.params.id) || B.tickets[0]).order } }, { t: '联系客服', sheet: 'cs' }] } } }] }),
     sheets: { cs: B.csSheet },
     render: ({ state, params }) => {
@@ -198,6 +198,13 @@
         return `<div class="ticketing-b-result"><span class="ring">${I('check', 44)}</span><b>已核销</b><p>12月12日 19:31 · 外滩老码头 入口 A<br>${esc(t.title)} · ${esc(o.ticket)} × ${o.qty}</p></div>
           <div class="pad gap12"><button class="btn primary"${A({ push: 'play-session', params: { id: t.id, title: t.title } })}>${I('play', 15)}开始游戏</button><button class="btn secondary" data-back>返回票夹</button></div>`;
       }
+      /* State gaps (account area): the order was refunded or cancelled after the ticket was saved (widget, push, recent page);
+         the session expired while the ticket stayed on screen. */
+      if (state === 'void') {
+        return `<div class="ticketing-b-result"><span class="ring mute">${I('xmark', 36)}</span><b>这张票已作废</b><p>订单已退款或取消，入场码不再有效</p></div>
+          <div class="pad gap12"><button class="btn primary"${A({ push: 'order-detail', params: { id: t.order } })}>查看订单</button></div>`;
+      }
+      if (state === 'signed-out') return ui.signedOut({ title: '入场码暂不可出示', detail: '登录购票的账号后出示入场码' });
       if (state === 'expired') {
         return `<div class="ticketing-b-result"><span class="ring mute">${I('clock', 40)}</span><b>这张票已过期</b><p>过期的票不再出现在票夹里，订单记录仍可在「我的订单」查看</p></div>
           <div class="pad gap12"><button class="btn primary" data-push="activity-list">看看其他场次</button><button class="btn secondary"${A({ push: 'order-detail', params: { id: t.order } })}>查看订单</button></div>`;
