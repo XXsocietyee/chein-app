@@ -459,6 +459,11 @@ struct GoalsPage: View {
     @State private var dateField: L04DateField?
     @State private var askCancel = false
     @State private var creating = false
+    /// Live goals when the app registered `L04PassportData`; nil keeps the prototype goals.
+    @State private var liveGoals: [L04LiveGoal]?
+    @State private var livePeriods: [L04LiveRange] = []
+    @State private var selectedGoalID: String?
+    @State private var liveTick = 0
     @Namespace private var metricThumb
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var goalSize: CGFloat = 64
@@ -466,6 +471,73 @@ struct GoalsPage: View {
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
+    }
+
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+
+    private var periods: [(CheinCopy, String, String)] {
+        let sample = L04Data.goalPeriods
+        guard livePeriods.count == sample.count else { return sample }
+        var result: [(CheinCopy, String, String)] = []
+        for index in sample.indices {
+            result.append((sample[index].0, livePeriods[index].start, livePeriods[index].endExclusive))
+        }
+        return result
+    }
+
+    private var selectedGoal: L04Goal? {
+        if let selectedGoalID, let goal = goals.first(where: { $0.id == selectedGoalID }) { return goal }
+        return goals.first
+    }
+
+    private var selectedCancellable: Bool {
+        guard let liveGoals else { return true }
+        guard let goal = selectedGoal else { return false }
+        return liveGoals.first(where: { $0.id == goal.id })?.cancellable ?? false
+    }
+
+    private func loadLive() async {
+        guard let data = liveData else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        livePeriods = data.l04GoalPeriods()
+        if liveGoals == nil { mode = "loading" }
+        let result: CheinLoad<[L04LiveGoal]> = await data.l04Goals()
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            liveGoals = value
+            goals = value.map { L04GoalsLive.goal($0) }
+            mode = data.l04GoalPending ? "pending" : "normal"
+        case .empty:
+            liveGoals = []
+            goals = []
+            mode = data.l04GoalPending ? "pending" : "empty"
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func liveWrite(_ result: L04LiveWrite, done: CheinCopy) {
+        switch result {
+        case .done:
+            session.succeed()
+            session.say(done)
+            liveTick += 1
+        case .pending:
+            session.warn()
+            mode = "pending"
+        case .signedOut:
+            mode = "signed-out"
+        case .failed(let message):
+            session.warn()
+            session.say(CheinCopy(zh: message, en: message))
+            if mode == "detail" { mode = "normal" }
+        }
     }
 
     private var listed: [L04Goal] {
@@ -479,19 +551,29 @@ struct GoalsPage: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L04Header(title: L04Copy.goals, titleSpacing: mode == "creating" ? 0 : CheinSpace.side)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.goalUnread, actionTitle: L04Copy.retry, busy: true) {
+                        if liveData != nil { liveTick += 1 } else { mode = "normal" }
+                    }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
                 }
                 if mode == "pending" {
                     L04SpinButton(title: L04Copy.retryOriginal) {
-                        mode = "normal"
-                        session.say(L04Copy.retriedOriginal)
+                        if let data = liveData {
+                            Task { @MainActor in
+                                let result: L04LiveWrite = await data.l04RetryGoal()
+                                if result == .done { mode = "normal" }
+                                liveWrite(result, done: L04Copy.retriedOriginal)
+                            }
+                        } else {
+                            mode = "normal"
+                            session.say(L04Copy.retriedOriginal)
+                        }
                     }
                     .padding(.horizontal, CheinSpace.side)
                 }
-                if mode == "detail", let goal = goals.first { detail(goal) }
+                if mode == "detail", let goal = selectedGoal { detail(goal) }
                 if mode == "creating" { form.padding(.top, CheinRadius.xs) }
                 header
                     .padding(.top, CheinRadius.s)
@@ -526,6 +608,7 @@ struct GoalsPage: View {
         .overlay { goalDateLayer }
         .animation(CheinMotion.pop, value: askCancel)
         .l04SwipeBack { session.pop() }
+        .task(id: liveTick) { await loadLive() }
     }
 
     @ViewBuilder private var cancelLayer: some View {
@@ -582,13 +665,15 @@ struct GoalsPage: View {
                         .frame(minHeight: CheinHit.minimum)
                         .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                L04Hit(haptic: .warning) { askCancel = true } label: {
-                    Text(L04Copy.c("取消此目标", "Cancel this goal").text(lang))
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.destructive)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(CheinColor.secondaryFill, in: Capsule())
+                if selectedCancellable {
+                    L04Hit(haptic: .warning) { askCancel = true } label: {
+                        Text(L04Copy.c("取消此目标", "Cancel this goal").text(lang))
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.destructive)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(minHeight: CheinHit.minimum)
+                            .background(CheinColor.secondaryFill, in: Capsule())
+                    }
                 }
             }
         }
@@ -630,8 +715,8 @@ struct GoalsPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
             HStack(spacing: CheinRadius.xs) {
-                ForEach(L04Data.goalPeriods.indices, id: \.self) { index in
-                    let item = L04Data.goalPeriods[index]
+                ForEach(periods.indices, id: \.self) { index in
+                    let item = periods[index]
                     L04Chip(title: item.0.text(lang), isOn: period == index) {
                         period = index
                         startDate = item.1
@@ -742,7 +827,10 @@ struct GoalsPage: View {
     }
 
     private func goalCard(_ goal: L04Goal) -> some View {
-        L04Hit(haptic: .selection) { mode = "detail" } label: {
+        L04Hit(haptic: .selection) {
+            selectedGoalID = goal.id
+            mode = "detail"
+        } label: {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 HStack {
                     Text(goalTitle(goal).text(lang))
@@ -777,8 +865,8 @@ struct GoalsPage: View {
             routesMetric = true
             target = 5
             period = 1
-            startDate = L04Data.goalPeriods[1].1
-            endDate = L04Data.goalPeriods[1].2
+            startDate = periods[1].1
+            endDate = periods[1].2
             mode = "creating"
         } label: {
             Image(systemName: "plus")
@@ -805,6 +893,15 @@ struct GoalsPage: View {
                 .l04Wrap()
             L04Hit(haptic: .warning) {
                 askCancel = false
+                if let data = liveData, let goal = selectedGoal {
+                    let id = goal.id
+                    Task { @MainActor in
+                        let result: L04LiveWrite = await data.l04CancelGoal(id: id)
+                        if result == .done { withAnimation(CheinMotion.push) { mode = "normal" } }
+                        liveWrite(result, done: L04Copy.goalCancelled)
+                    }
+                    return
+                }
                 withAnimation(CheinMotion.push) { mode = "normal" }
                 session.say(L04Copy.goalCancelled)
             } label: {
@@ -828,6 +925,19 @@ struct GoalsPage: View {
             return
         }
         creating = true
+        if let data = liveData {
+            let routes = routesMetric
+            let goalTarget = target
+            let start = startDate
+            let end = endDate
+            Task { @MainActor in
+                let result: L04LiveWrite = await data.l04CreateGoal(routes: routes, target: goalTarget, start: start, endExclusive: end)
+                creating = false
+                if result == .done { mode = "normal" }
+                liveWrite(result, done: L04Copy.goalCreated)
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
             session.succeed()
@@ -838,6 +948,42 @@ struct GoalsPage: View {
             mode = "normal"
             session.say(L04Copy.goalCreated)
         }
+    }
+}
+
+/// Maps live goals onto the prototype goal cards.
+enum L04GoalsLive {
+    static func goal(_ value: L04LiveGoal) -> L04Goal {
+        let status: CheinCopy
+        let tone: L04Badge
+        switch value.state {
+        case .active:
+            status = L04Copy.inProgress
+            tone = .progress
+        case .achieved:
+            status = L04Copy.completed
+            tone = .done
+        case .scheduled:
+            status = L04Copy.notStarted
+            tone = .off
+        case .ended:
+            status = L04Copy.c("已结束", "Ended")
+            tone = .off
+        case .cancelled:
+            status = L04Copy.c("已取消", "Cancelled")
+            tone = .off
+        }
+        return L04Goal(
+            id: value.id,
+            progress: value.progress ?? 0,
+            target: value.target,
+            unit: value.routes ? L04Copy.routeUnit : L04Copy.exploreDays,
+            metric: value.routes ? L04Copy.distinctRoutes : L04Copy.daysExplored,
+            status: status,
+            tone: tone,
+            start: value.start,
+            end: value.endExclusive
+        )
     }
 }
 
