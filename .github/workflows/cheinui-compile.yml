@@ -1,0 +1,60 @@
+name: CheinUI compile check
+# Pre-build for the cloud lanes: they cannot compile on Linux, so every PR into the native-UI
+# integration branch is compiled here (cached DerivedData), and the lane fixes errors until green.
+on:
+  pull_request:
+    branches: [swift/cheinui-only]
+    paths: ['CheinUI/**', 'App/**', 'Core/**', 'tools/generate_project.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cheinui-compile-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  cheinui:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: actions/cache@v4
+        with:
+          path: DerivedData-CheinUI
+          key: cheinui-dd-${{ runner.os }}-${{ hashFiles('CheinUI/Package.swift') }}-${{ github.sha }}
+          restore-keys: cheinui-dd-${{ runner.os }}-${{ hashFiles('CheinUI/Package.swift') }}-
+      - name: Build CheinUI (iOS Simulator)
+        working-directory: CheinUI
+        run: |
+          set -o pipefail
+          xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -scheme CheinUI-Package \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../DerivedData-CheinUI build 2>&1 \
+            | tee ../cheinui.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" ../cheinui.log
+      - name: Errors (one per line, for the lane to fix)
+        if: failure()
+        run: grep -oE "Sources/[^ ]*: error: .*" cheinui.log | sort -u | head -200
+  app:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: actions/cache@v4
+        with:
+          path: DerivedData-App
+          key: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-${{ github.sha }}
+          restore-keys: app-dd-${{ runner.os }}-${{ hashFiles('tools/generate_project.py') }}-
+      - name: Generate project
+        run: python3 tools/generate_project.py
+      - name: Build app (iOS Simulator, no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -IDEBuildingContinueBuildingAfterErrors=YES -project Questify.xcodeproj -scheme Questify \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-App \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 build 2>&1 \
+            | tee app.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" app.log
+      - name: Errors (one per line, for the lane to fix)
+        if: failure()
+        run: grep -oE "(App|CheinUI|Core)/[^ ]*: error: .*" app.log | sort -u | head -200

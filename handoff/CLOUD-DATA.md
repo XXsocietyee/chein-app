@@ -1,0 +1,73 @@
+# Cloud data lanes (12-16) — wire every native page to real data, retire the old screens
+
+The owner approved retiring the old Questify screens. The native UI (CheinUI) is now the app's only root
+(branch `swift/cheinui-only`). But 103 page ids still open an **old screen** when signed in: CheinUI calls
+`CheinSessionPage.path(for:)` (CheinUI/Sources/CheinRoute/CheinRoute.swift), the app answers with
+`NativeSessionDestination` / `MPParityRoute.nativeEntry` / `MPReviewedPageScreen` / `Session…View` in
+`App/QuestifyApp.swift`. Your job: make each of your lane's bridged pages show **its own native page with
+real data**, so the bridge entry and the old screen can be deleted.
+
+## Setup
+- `git fetch origin '+refs/heads/swift/cheinui-only:refs/remotes/origin/swift/cheinui-only'`
+- Branch `cloud/data-<LANE>[-<part>]` from `origin/swift/cheinui-only`. Draft PR into `swift/cheinui-only`. Never merge, never push to `swift/*`.
+- You cannot compile (Linux). Keep every change type-checkable: explicit types, no clever generics, lane-prefixed names.
+
+## Pattern (do exactly this)
+1. **Find the old path.** For each bridged page id, find what the app opens today: follow `CheinSessionPage.path(for:)` → `NativeSessionDestination` / `MPParityRoute` in `App/QuestifyApp.swift` → the old view → which `AppSession` methods and `Core` readers/services it calls (tokens, request types, response types, error handling, paging, writes).
+2. **Lane protocol** (in your lane module, file `Sources/<Lane>/<Lane>Data.swift`): `@MainActor public protocol <Lane>Data: AnyObject` with async methods returning **your lane's own value types** (reuse or extend your existing fixture structs; no Core types — Core is compiled into the app target, not visible to CheinUI). Use `CheinLoad<T>` (CheinRoute) for loading / empty / failed. Writes (submit, cancel, follow, pay intent…) are async methods returning a result enum.
+3. **Page reads live data**: `CheinData.resolve(<Lane>Data.self)`; when `nil` (previews, CheinHost, tests) keep today's sample data, so every prototype state still renders. Map `CheinLoad` to the page's existing loading / empty / error states. Keep all prototype layout, motion, gestures, haptics, copy (zh + en).
+4. **Live implementation in the app**: new file `App/CheinData<Lane>Live.swift` (top level of `App/`, so the project generator picks it up). `@MainActor final class <Lane>Live: <Lane>Data` built from `AppSession` and the same Core readers the old screen used, mapping Core responses into your lane types. Add `@MainActor enum <Lane>LiveRegistration { static func register(_ session: AppSession) { CheinData.register(<Lane>Data.self, <Lane>Live(session: session)) } }`. Do **not** edit QuestifyApp.swift — the integrator wires all registrations.
+5. **Do not** edit `CheinRoute.swift`, `CheinDesign`, `CheinAssets`, `CheinApp`, or delete old App views. In the PR description list: page ids now fully native (to remove from `CheinSessionPage`), old views that are no longer needed, and anything you could not wire (with the reason).
+6. Never touch production data. Writes go only through existing Core services; no new endpoints. Keep guest (signed-out) behaviour: pages that need sign-in show the prototype's signed-out state and the deferred sign-in, as today.
+7. Commit per page: `data <LANE> <page-id>: <what is live now>`; push often.
+8. **Compile until green (pre-build).** Open the draft PR early. Every push runs the `CheinUI compile check` workflow
+   on a macOS runner (jobs `cheinui` and `app`). Read its result with
+   `gh pr checks <PR>` and the errors with `gh run view <run-id> --log-failed | grep "error:"`; fix and push until both
+   jobs pass. A PR is done only when the check is green.
+
+## Assignments
+- L01Frame (7): roam clubs post-feed template onb-stamp impact-month impact-memory 
+- L02Discover (11): home-feed topic-list activity-list search search-results search-map square my-likes notifications notify-settings scan-entry 
+- L03RoamLive (4): roam-start roam-map roam-nearby official-routes 
+- L04Passport (7): roam-passport roam-history city-stamp tools-monthly-recap tools-goals tools-anniversary tools-export 
+- L05Journey (6): journey-promo journey-xmas p3-badge-wall p3-stamp-album p3-stamp-camera p3-object-cards 
+- L06Messages (3): im-list post-detail post-compose 
+- L08Clubs (3): club-apply club-create club-enroll 
+- L09ClubOffice (2): club-workbench club-settlement 
+- L10Teams (2): team-join my-teams 
+- L12Passes (9): market market-pass market-pass-order market-membership market-library market-gift pass-reveal participation-list participation-detail 
+- L13Orders (7): order-list order-detail refund ticket-wallet ticket-detail coupon-wallet coupon-detail 
+- L14Wallet (7): invoice-list invoice-apply invoice-detail invoice-titles invoice-title-edit points-history withdraw-history 
+- L15Account (13): follow-list-followers user-profile-self profile-edit crop follow-list address-list address-edit settings about marketing privacy legal deregister 
+- L16Growth (9): badges growth leaderboard video-bounty report-list report-detail complaint appeal invite 
+- L17Topics (5): info-guide earnings income-detail earnings-analysis template-shelf 
+- L18Publish (6): publish-template publish-activity publish-topic topic-pricing-partner topic-merchant-info topic-merchant-apply 
+- L20Play (2): play-circle poi-challenge 
+
+Split lanes (each part does only its pages; shared lane files: keep edits minimal and list them in the PR):
+- **L02Discover-a**: home-feed topic-list activity-list search search-results search-map
+- **L02Discover-b**: square my-likes notifications notify-settings scan-entry
+- **L15Account-a**: follow-list-followers user-profile-self profile-edit crop follow-list address-list address-edit
+- **L15Account-b**: settings about marketing privacy legal deregister
+
+## Core tests lane (`cloud/data-core-tests`)
+CI run 49552162858 on `02e942ee9` failed in `native (core)`: MistEngineTests (148, 265, 287), NearbyTeamTests 191,
+OwnerDecisionGuardTests 168, MemberReportProgressC6ReadTests 282–283. (The `forge_*` / `raw_mutate` compile errors are
+intended compile-failure checks — leave them.) `swift test` runs on Linux for the `QuestifyCore` package: reproduce,
+fix the code or the outdated test (say which, and why), and keep the owner decisions in `handoff`/docs intact.
+
+## State-gap lanes (`cloud/states-<area>`)
+Some player-facing pages do not cover all their conditions even in the prototype. Example from the owner: the club
+director console — 俱乐部管理 (`club-workbench`, only `normal`/`error`) and the club page's 管理 tab
+(`proto/pages/clubs-a/detail.js` `managePane`, owner/admin only) have no loading / empty (no projects, no members,
+no events) / offline / no-permission / signed-out / removed-admin conditions.
+For your area: list every page and state the player can actually reach (roles, sign-in, network, empty data, failure,
+permission, expired/removed objects, first use) and compare with the states the prototype defines
+(`Proto.page({ states })` and the native `CheinPageSpec`). For each missing condition:
+1. add it to the HTML prototype (`proto/pages/**`, same patterns as existing pages: `ui.skeleton`, `ui.empty`,
+   `ui.offline`, `ui.noPermission`, state boxes with one forward action, owner rules in `handoff/docs/03-Owner-Decisions.md`);
+2. add the same state to the native page (lane `pages`/`CheinPageSpec` + view);
+3. list each added state in the PR with a one-line reason so the owner can approve the design.
+Areas: **clubs** (L08 + L09 + L10: club detail incl. 管理 tab, workbench, members, office pages, teams);
+**play** (L03, L05, L19, L20: roam, journey, games, play); **account** (L06, L11–L15: messages, checkout, passes,
+orders, wallet, account); **create** (L16–L18 + L01/L02 roots: growth, topics, publish, home, discover).
