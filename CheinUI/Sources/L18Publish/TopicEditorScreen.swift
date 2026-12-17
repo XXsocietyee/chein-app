@@ -298,12 +298,18 @@ struct TopicEditorScreen: View {
         .task { await loadLive() }
         .task(id: live) {
             guard live == "submitting" else { return }
-            if CheinData.resolve(L18PublishData.self) != nil {
-                // The topic submit (ProjectEditCoordinator draft → review) is not wired to this form yet:
-                // never report 已提交审核 for a theme that was not sent.
-                liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
-                buzz.play(.warning)
-                live = "failed"
+            if let data = CheinData.resolve(L18PublishData.self) {
+                guard mode == .publish else {
+                    // 编辑主题 needs the topic's own edit-detail baseline (a topic id), which this entry
+                    // does not carry: never report 已提交审核 for changes that were not sent.
+                    liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
+                    buzz.play(.warning)
+                    live = "failed"
+                    return
+                }
+                let result: L18TopicSubmitResult = await data.l18SubmitTopic(liveTopicDraft())
+                guard live == "submitting" else { return }
+                applyTopicSubmit(result)
                 return
             }
             try? await Task.sleep(nanoseconds: 1_600_000_000)
@@ -1877,6 +1883,77 @@ struct TopicEditorScreen: View {
         liveCats = rows
         let keys: [String] = rows.map { String($0.id) }
         form.cats = form.cats.filter { keys.contains($0) }
+    }
+
+    /// The form in the project editor's wire shape (`L18TopicDraft`).
+    private func liveTopicDraft() -> L18TopicDraft {
+        let catIDs: [Int] = form.cats.compactMap { Int($0) }
+        let cover: String = form.coverV
+        let coverURL: String? = cover.hasPrefix("http") ? cover : nil
+        var chapters: [L18TopicChapter] = []
+        for chapter in form.chapters {
+            var story: String = chapter.story.trimmingCharacters(in: .whitespacesAndNewlines)
+            if story.isEmpty {
+                let texts: [String] = chapter.blocks.filter { $0.type == "text" }.map(\.text)
+                story = texts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            var stops: [L18TopicStop] = []
+            for stop in chapter.nodes {
+                stops.append(L18TopicStop(name: stop.name, address: stop.addr, about: stop.desc,
+                                          minutes: stop.visit > 0 ? stop.visit : 30))
+            }
+            chapters.append(L18TopicChapter(title: chapter.title, story: story, stops: stops))
+        }
+        var tickets: [L18TopicTicket] = []
+        for ticket in form.tickets {
+            tickets.append(L18TopicTicket(name: ticket.name, price: String(ticket.price), stock: String(ticket.stock),
+                                          saleStart: ticket.saleStart, saleEnd: ticket.saleEnd, note: ticket.note))
+        }
+        return L18TopicDraft(
+            name: form.name.trimmingCharacters(in: .whitespacesAndNewlines),
+            about: form.desc.trimmingCharacters(in: .whitespacesAndNewlines),
+            categoryIDs: catIDs,
+            coverURL: coverURL,
+            freeExplore: form.playMode == 2,
+            start: form.startDate,
+            end: form.endDate,
+            recruitDeadline: form.recruitDate,
+            chapters: chapters,
+            tickets: tickets
+        )
+    }
+
+    private func applyTopicSubmit(_ result: L18TopicSubmitResult) {
+        switch result {
+        case .review:
+            form.saved = "saved"
+            live = "review"
+            buzz.play(.success)
+            report(c("已提交审核", "Submitted for review"))
+            return
+        case .signedOut:
+            live = "signed-out"
+            return
+        case .invalid(let missing):
+            let list: String = missing.isEmpty ? "主题信息" : missing.joined(separator: "、")
+            liveFail = c("还需要补全：\(list)。已填写的内容会保留。", "Some fields still need work: \(list). What you've entered is kept.")
+        case .blocked(let message):
+            if let message, !message.isEmpty {
+                liveFail = c(message, message)
+            } else {
+                liveFail = c("当前账号暂时不能发布主题。", "This account can't publish themes right now.")
+            }
+        case .failed(let message):
+            if let message, !message.isEmpty {
+                liveFail = c(message, message)
+            } else {
+                liveFail = c("主题没有提交成功，已填写的内容会保留。", "The theme wasn't submitted. What you've entered is kept.")
+            }
+        case .unknown:
+            liveFail = c("提交结果暂未确认，请稍后在我的项目查看，不要重复提交。", "We couldn't confirm the result yet. Check My projects shortly; don't submit again.")
+        }
+        buzz.play(.warning)
+        live = "failed"
     }
 
     private func catChip(_ key: String) -> some View {

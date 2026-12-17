@@ -27,6 +27,102 @@ public protocol L18PublishData: AnyObject {
     /// 活动封面: centre-crops the picked photo to 16:9 and uploads it through the existing activity cover
     /// service (old `ActivityCoverAuthoringOwner`: prepare → upload → apply). `image` is the picked file's bytes.
     func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult
+
+    /// 发布主题 submit through the existing project editor (`AppSession.projectEditor(product:)` →
+    /// `ProjectEditCoordinator.load` / `prepare` / `confirm`, the old topicadd → fabu path). The coordinator's own
+    /// validation, preflight (quota / capability), durable lock and outcome reading apply unchanged.
+    func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult
+}
+
+public struct L18TopicStop: Sendable, Equatable {
+    public var name: String
+    public var address: String
+    public var about: String
+    /// Minutes at this stop (`nodeTime`).
+    public var minutes: Int
+
+    public init(name: String, address: String, about: String, minutes: Int) {
+        self.name = name
+        self.address = address
+        self.about = about
+        self.minutes = minutes
+    }
+}
+
+public struct L18TopicChapter: Sendable, Equatable {
+    public var title: String
+    public var story: String
+    public var stops: [L18TopicStop]
+
+    public init(title: String, story: String, stops: [L18TopicStop]) {
+        self.title = title
+        self.story = story
+        self.stops = stops
+    }
+}
+
+public struct L18TopicTicket: Sendable, Equatable {
+    public var name: String
+    public var price: String
+    public var stock: String
+    /// `yyyy-MM-dd HH:mm`, or empty.
+    public var saleStart: String
+    public var saleEnd: String
+    public var note: String
+
+    public init(name: String, price: String, stock: String, saleStart: String, saleEnd: String, note: String) {
+        self.name = name
+        self.price = price
+        self.stock = stock
+        self.saleStart = saleStart
+        self.saleEnd = saleEnd
+        self.note = note
+    }
+}
+
+/// The 发布主题 form in wire shape. Dates are `yyyy-MM-dd HH:mm` (deadline `yyyy-MM-dd`), empty when unset.
+public struct L18TopicDraft: Sendable, Equatable {
+    public var name: String
+    public var about: String
+    public var categoryIDs: [Int]
+    /// An uploaded cover URL; `nil` while the cover is still a local / sample picture.
+    public var coverURL: String?
+    /// 自由探索 (`productType` 2) instead of 城市路线 (1).
+    public var freeExplore: Bool
+    public var start: String
+    public var end: String
+    public var recruitDeadline: String
+    public var chapters: [L18TopicChapter]
+    public var tickets: [L18TopicTicket]
+
+    public init(name: String, about: String, categoryIDs: [Int], coverURL: String?, freeExplore: Bool,
+                start: String, end: String, recruitDeadline: String,
+                chapters: [L18TopicChapter], tickets: [L18TopicTicket]) {
+        self.name = name
+        self.about = about
+        self.categoryIDs = categoryIDs
+        self.coverURL = coverURL
+        self.freeExplore = freeExplore
+        self.start = start
+        self.end = end
+        self.recruitDeadline = recruitDeadline
+        self.chapters = chapters
+        self.tickets = tickets
+    }
+}
+
+public enum L18TopicSubmitResult: Sendable, Equatable {
+    /// The server took the theme into review.
+    case review
+    case signedOut
+    /// The project editor's own validation stopped it; each line names a missing / invalid field (zh).
+    case invalid(missing: [String])
+    /// Preflight refused (no publish capability, shelf full, editor not configured); `message` is the reason.
+    case blocked(message: String?)
+    /// Rejected by the server or not sent; nothing was created.
+    case failed(message: String?)
+    /// Sent but the outcome is unknown; the editor keeps its durable lock (check 我的项目 later).
+    case unknown
 }
 
 public enum L18CoverUploadResult: Sendable, Equatable {

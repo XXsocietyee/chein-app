@@ -9,6 +9,8 @@ import UIKit
 ///   `ActivityTemplateSelectionView`, the topic editor's categories).
 /// - 发布活动 submit: `PublishingService.prepareActivity` + `submit` (old `ActivityPublishingSubmissionOwner`).
 /// - merchant topic pages: `PlayerLaunch.merchantCenterEnabled` and the account's effective role.
+/// - 发布主题 submit: `AppSession.projectEditor(product:)` → `ProjectEditCoordinator` load / prepare / confirm
+///   (old topicadd → fabu path; validation, preflight, durable lock unchanged).
 /// - 活动封面 upload: `AppSession.makeActivityCoverService()` prepare → upload → apply (old `ActivityCoverAuthoringOwner`).
 @MainActor
 final class L18PublishLive: L18PublishData {
@@ -202,6 +204,95 @@ extension L18PublishLive {
             }
         }
         return nil
+    }
+}
+
+extension L18PublishLive {
+    func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult {
+        guard let session, session.isSignedIn else { return .signedOut }
+        guard session.projectEditorIsConfigured else {
+            return .blocked(message: Self.l18Text("projectEdit.unconfigured"))
+        }
+        let product: ProjectEditProduct = draft.freeExplore ? .freeExplore : .city
+        let coordinator: ProjectEditCoordinator = session.projectEditor(product: product)
+        if coordinator.snapshot == nil {
+            await coordinator.load()
+        }
+        // An earlier send whose outcome is unknown keeps the editor locked: never send a second create.
+        if coordinator.isLocked { return .unknown }
+        guard let baseline = coordinator.snapshot else { return .failed(message: Self.l18Text(coordinator.messageKey)) }
+        var wire: ProjectEditDraft = baseline.draft
+        wire.name = draft.name
+        wire.description = draft.about
+        wire.imgUrl = draft.coverURL ?? ""
+        wire.categoryIDs = draft.categoryIDs
+        wire.startDate = draft.start
+        wire.endDate = draft.end
+        wire.recruitDeadline = draft.freeExplore ? draft.recruitDeadline : ""
+        var chapters: [ProjectEditChapter] = []
+        for row in draft.chapters {
+            var chapter = ProjectEditChapter()
+            chapter.name = row.title
+            chapter.description = row.story
+            var nodes: [ProjectEditNode] = []
+            for stop in row.stops {
+                var node = ProjectEditNode()
+                node.name = stop.name
+                node.address = stop.address
+                node.description = stop.about
+                node.nodeTime = stop.minutes
+                // The native stop picker has no map coordinates yet; the editor's own check reports them.
+                nodes.append(node)
+            }
+            chapter.nodes = nodes
+            chapters.append(chapter)
+        }
+        wire.chapters = chapters
+        var tickets: [ProjectEditTicket] = []
+        for row in draft.tickets {
+            var ticket = ProjectEditTicket()
+            ticket.name = row.name
+            ticket.price = row.price
+            ticket.totalStock = row.stock
+            ticket.saleStartTime = row.saleStart
+            ticket.saleEndTime = row.saleEnd
+            ticket.description = row.note
+            tickets.append(ticket)
+        }
+        wire.tickets = tickets
+        coordinator.prepare(wire)
+        if !coordinator.issues.isEmpty {
+            var labels: [String] = []
+            for issue in coordinator.issues {
+                let label: String = Self.l18Text(issue.key) ?? issue.id
+                if !labels.contains(label) { labels.append(label) }
+            }
+            return .invalid(missing: labels)
+        }
+        guard let confirmation = coordinator.confirmation else {
+            return .blocked(message: Self.l18Text(coordinator.messageKey))
+        }
+        await coordinator.confirm(confirmation)
+        switch coordinator.state {
+        case .acknowledged:
+            return .review
+        case .blocked:
+            return .blocked(message: Self.l18Text(coordinator.messageKey))
+        case .rejected, .notSent:
+            return .failed(message: Self.l18Text(coordinator.messageKey))
+        case .simulated:
+            // Fixture service only (debug synthetic authority): nothing reached the server.
+            return .failed(message: Self.l18Text(coordinator.messageKey))
+        case .unknown, .submitting, .reviewing, .loading, .idle:
+            return .unknown
+        }
+    }
+
+    /// The editor's message / validation keys resolve from the app's Localizable catalogue.
+    static func l18Text(_ key: String?) -> String? {
+        guard let key, !key.isEmpty else { return nil }
+        let text: String = NSLocalizedString(key, comment: "")
+        return text == key ? nil : text
     }
 }
 
