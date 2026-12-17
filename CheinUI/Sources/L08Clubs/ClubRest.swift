@@ -1338,7 +1338,8 @@ struct ClubEnrollPage: View {
     }
 }
 
-/// 入会申请 — the winning registration is `proto/pages/clubs-a/zz-club3.js` (normal / empty / all-done).
+/// 入会申请 — the winning registration is `proto/pages/clubs-a/zz-club3.js` (normal / empty / all-done), plus the
+/// restored state-gap conditions loading / error / offline / action-failed / no-permission.
 struct ClubJoinRequestsPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
@@ -1351,14 +1352,44 @@ struct ClubJoinRequestsPage: View {
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
-        _rows = State(initialValue: state == "normal" ? L08JoinRequest.samples : [])
+        _rows = State(initialValue: ["normal", "offline", "action-failed"].contains(state) ? L08JoinRequest.samples : [])
     }
 
     private var pending: Int { rows.filter { leaving[$0.id] == nil }.count }
+    /// Offline: the cached list stays readable, but approve / decline need a connection.
+    private var offline: Bool { phase == "offline" }
+
+    private func reload() {
+        phase = "loading"
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            withAnimation(CheinMotion.push) {
+                rows = L08JoinRequest.samples
+                phase = "normal"
+            }
+        }
+    }
 
     var body: some View {
         L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join request")) {
-            if rows.isEmpty {
+            if phase == "loading" {
+                L08RsSkeleton()
+                    .accessibilityLabel(Text(CheinCopy(zh: "正在加载入会申请", en: "Loading join requests").text(lang)))
+            } else if phase == "error" {
+                L08RsBox(
+                    symbol: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "入会申请没能加载", en: "Couldn't load join requests"),
+                    detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                    actions: [L08RsBoxAction(title: CheinCopy(zh: "重新加载", en: "Reload"), run: { reload() })]
+                )
+            } else if phase == "no-permission" {
+                L08RsBox(
+                    symbol: "lock",
+                    title: CheinCopy(zh: "只有主理人和管理员可以审核", en: "Only hosts and admins can review requests"),
+                    detail: CheinCopy(zh: "你的管理员身份可能已被调整，回到俱乐部看看", en: "Your admin role may have changed. Head back to the club to check."),
+                    actions: [L08RsBoxAction(title: CheinCopy(zh: "返回俱乐部", en: "Back to the club"), run: { session.back() })]
+                )
+            } else if rows.isEmpty {
                 L08RsBox(
                     symbol: "person.2",
                     title: phase == "all-done"
@@ -1368,6 +1399,13 @@ struct ClubJoinRequestsPage: View {
                 )
                 .transition(.opacity)
             } else {
+                if offline {
+                    L08GapBanner(copy: CheinCopy(zh: "网络未连接，联网后才能通过或拒绝", en: "You're offline. Connect to approve or decline."), symbol: "wifi.slash")
+                        .padding(.horizontal, CheinSpace.side)
+                } else if phase == "action-failed" {
+                    L08GapBanner(copy: CheinCopy(zh: "没能通过「小满」的申请，网络不稳定，请再试一次", en: "Couldn't approve Xiao Man's request. The connection is unstable, try again."), symbol: "exclamationmark.triangle")
+                        .padding(.horizontal, CheinSpace.side)
+                }
                 head
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
@@ -1410,14 +1448,14 @@ struct ClubJoinRequestsPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .animation(CheinMotion.push, value: pending)
             Spacer(minLength: CheinSpace.side)
-            L08RsSmall(title: CheinCopy(zh: "全部通过", en: "Approve all"), enabled: pending > 0, haptic: .success) { approveAll() }
+            L08RsSmall(title: CheinCopy(zh: "全部通过", en: "Approve all"), enabled: pending > 0 && !offline, haptic: .success) { approveAll() }
         }
         .padding(.horizontal, CheinSpace.side)
     }
 
     /// `.cell.jr-row`: 44 pt avatar, name + time, quoted note or 没有留言, mutual line, and a column of 拒绝 / 通过.
     private func requestRow(_ row: L08JoinRequest) -> some View {
-        let busy = leaving[row.id] != nil
+        let busy = leaving[row.id] != nil || offline
         return HStack(alignment: .top, spacing: CheinRadius.s) {
             L08RsAvatar(name: row.name, size: CheinHit.minimum, path: row.avatar)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -1490,6 +1528,27 @@ struct ClubJoinRequestsPage: View {
                 if rows.isEmpty { phase = "all-done" }
             }
         }
+    }
+}
+
+/// State-gap notice: red glyph and copy on a red 14 % wash (`.banner.err`), e.g. offline or a failed action.
+struct L08GapBanner: View {
+    let copy: CheinCopy
+    var symbol: String = "wifi.slash"
+
+    var body: some View {
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
+            Image(systemName: symbol)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.destructive)
+                .accessibilityHidden(true)
+            L08Text(copy: copy, style: .footnote, color: CheinColor.destructive)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, CheinRadius.s)
+        .padding(.horizontal, CheinRadius.s + CheinRadius.xs / 4)
+        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .accessibilityElement(children: .combine)
     }
 }
 

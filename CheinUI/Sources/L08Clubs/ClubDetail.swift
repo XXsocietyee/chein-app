@@ -200,6 +200,10 @@ struct ClubDetailPage: View {
     @State private var pushToken = 0
     @State private var busyKey: String?
     @State private var postsRetrying = false
+    /// 管理 tab state gap: `manage-error` retries into the loaded pane; `admin-removed` notice can be dismissed.
+    @State private var manageRetrying = false
+    @State private var manageRecovered = false
+    @State private var removedAcked = false
 
     private let club: L08Club
 
@@ -212,7 +216,7 @@ struct ClubDetailPage: View {
         _tab = State(initialValue: role.defaultTab)
         _posts = State(initialValue: L08Data.posts())
         _postsFailed = State(initialValue: state == "posts-error")
-        _eventsHidden = State(initialValue: state == "events-empty")
+        _eventsHidden = State(initialValue: state == "events-empty" || state == "manage-empty")
         _sortIndex = State(initialValue: 0)
     }
 
@@ -248,7 +252,8 @@ struct ClubDetailPage: View {
                 )
             case "dissolved":
                 dissolved
-            case "normal", "guest", "guest-review", "pending", "rejected", "owner", "admin", "posts-empty", "posts-error", "events-empty", "offline":
+            case "normal", "guest", "guest-review", "pending", "rejected", "owner", "admin", "posts-empty", "posts-error", "events-empty", "offline",
+                 "manage-loading", "manage-empty", "manage-error", "manage-offline", "admin-removed":
                 content
             default:
                 content
@@ -588,8 +593,8 @@ struct ClubDetailPage: View {
                     .foregroundStyle(CheinColor.textSecondary)
                 L08Text(
                     copy: CheinCopy(
-                        zh: "\(club.type.zh) · \(club.members) 名成员",
-                        en: "\(club.type.en) · \(club.members) members"
+                        zh: "\(club.type.zh) · \(memberCount) 名成员",
+                        en: "\(club.type.en) · \(memberCount) members"
                     ),
                     style: .footnote,
                     color: CheinColor.textSecondary
@@ -620,6 +625,9 @@ struct ClubDetailPage: View {
                 }
                 .buttonStyle(L08PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "进入\(club.name.zh)频道", en: "Open the \(club.name.en) channel").text(lang)))
+            }
+            if state == "admin-removed" && !removedAcked {
+                adminRemovedNotice
             }
             if state == "rejected" {
                 L08Text(
@@ -658,7 +666,7 @@ struct ClubDetailPage: View {
 
     private var managerBar: some View {
         HStack(spacing: CheinRadius.xs) {
-            managerLink(CheinCopy(zh: "入会申请", en: "Join request"), symbol: "person.badge.plus", badge: "3", page: CheinLink.to("club-join-requests"))
+            managerLink(CheinCopy(zh: "入会申请", en: "Join request"), symbol: "person.badge.plus", badge: state == "manage-empty" ? nil : "3", page: CheinLink.to("club-join-requests"))
             managerLink(CheinCopy(zh: "频道管理", en: "Channel management"), symbol: "number", badge: nil, page: CheinLink.to("channel"))
             if role.owner {
                 managerLink(CheinCopy(zh: "转让", en: "Transfer"), symbol: "door.left.hand.open", badge: nil, page: CheinLink.to("club-transfer"))
@@ -730,7 +738,7 @@ struct ClubDetailPage: View {
             )
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinColor.ground)
-        } else if state == "posts-empty" || club.id == L08Data.taste.id {
+        } else if state == "posts-empty" || state == "manage-empty" || club.id == L08Data.taste.id {
             if role.joined { composerRow }
             L08StateBox(
                 symbol: "bubble.left",
@@ -1611,10 +1619,169 @@ struct ClubDetailPage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
     }
 
-    private var managePane: some View {
+    /// A brand-new club (`manage-empty`) has only its owner.
+    private var memberCount: Int { state == "manage-empty" ? 1 : club.members }
+
+    /// `admin-removed`: a former admin opens the club as a member; one forward action dismisses the notice.
+    private var adminRemovedNotice: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            Image(systemName: "info.circle")
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            L08Text(
+                copy: CheinCopy(
+                    zh: "你已不是这个俱乐部的管理员，管理入口已收起。成员功能照常可用。",
+                    en: "You're no longer an admin of this club, so Manage is hidden. Member features still work."
+                ),
+                style: .footnote
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                withAnimation(CheinMotion.push) { removedAcked = true }
+            } label: {
+                Text(CheinCopy(zh: "知道了", en: "Got it").text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(CheinColor.secondaryFill, in: Capsule())
+            }
+            .buttonStyle(L08PressStyle())
+            .fixedSize()
+        }
+        .padding(.vertical, CheinRadius.xs)
+        .padding(.horizontal, 14)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
+        .padding(.top, CheinRadius.s)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// 管理 tab conditions (state gap): loading, first use with nothing yet, failed with retry, offline cache.
+    @ViewBuilder private var managePane: some View {
+        if state == "manage-loading" || manageRetrying {
+            manageSkeleton
+        } else if state == "manage-error" && !manageRecovered {
+            L08StateBox(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "管理数据没能加载", en: "Couldn't load club management"),
+                detail: CheinCopy(zh: "项目、成员和活动数据暂时取不到，请重试", en: "Projects, members and events can't be loaded right now. Try again."),
+                primary: CheinCopy(zh: "重新加载", en: "Reload"),
+                onPrimary: { retryManage() }
+            )
+        } else if state == "manage-empty" {
+            manageFirstUse
+        } else {
+            manageReady(offline: state == "manage-offline")
+        }
+    }
+
+    private func retryManage() {
+        guard !manageRetrying else { return }
+        manageRetrying = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            withAnimation(CheinMotion.push) {
+                manageRetrying = false
+                manageRecovered = true
+            }
+        }
+    }
+
+    private var manageSkeleton: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            ForEach(0..<4, id: \.self) { index in
+                CheinRadius.continuous(CheinRadius.s)
+                    .fill(CheinColor.surface)
+                    .frame(height: index == 0 ? CheinSpace.rowHeight : CheinSpace.rowHeight + CheinSpace.side)
+            }
+        }
+        .phaseAnimator([1.0, 0.55]) { view, phase in
+            view.opacity(phase)
+        } animation: { _ in
+            CheinMotion.sheet.speed(0.35)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载管理数据", en: "Loading club management").text(lang)))
+    }
+
+    /// `manage-empty`: a new club with no projects, no other members and no events yet.
+    private var manageFirstUse: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: 0) {
-                quick("qrcode.viewfinder", CheinCopy(zh: "扫码", en: "Scan")) { askCamera() }
+                quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare() }
+                quick("ellipsis", L08Strings.settings, access: CheinCopy(zh: "打开俱乐部设置", en: "Open club settings")) { sheet = .settings }
+            }
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                HStack(spacing: 6) {
+                    L08DtPulseDot()
+                    L08Text(copy: CheinCopy(zh: "现在要做", en: "To do now"), style: .caption, color: CheinColor.textSecondary)
+                }
+                L08Text(copy: CheinCopy(zh: "发布第一个主题", en: "Publish your first theme"), style: .title3, weight: .bold)
+                L08Text(
+                    copy: CheinCopy(zh: "有了主题，成员才能报名；游玩和完成数据会出现在这里", en: "Members can sign up once there's a theme; plays and completions will show here"),
+                    style: .footnote,
+                    color: CheinColor.textSecondary
+                )
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                LinearGradient(
+                    colors: [CheinColor.accent.opacity(0.35), CheinColor.accent.opacity(0.18)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: CheinRadius.continuous(CheinRadius.m)
+            )
+            L08Text(copy: CheinCopy(zh: "项目", en: "Project"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            L08StateBox(
+                symbol: "calendar",
+                title: CheinCopy(zh: "还没有项目", en: "No projects yet"),
+                detail: CheinCopy(zh: "发布第一个主题后，成员就能报名", en: "Once you publish a theme, members can sign up"),
+                primary: CheinCopy(zh: "发布主题", en: "Publish theme"),
+                onPrimary: { sheet = .publish }
+            )
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            L08Text(copy: CheinCopy(zh: "成员", en: "Members"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            L08StateBox(
+                symbol: "person.2",
+                title: CheinCopy(zh: "还没有其他成员", en: "No other members yet"),
+                detail: CheinCopy(zh: "把俱乐部分享给朋友，邀请他们加入", en: "Share the club with friends and invite them to join"),
+                primary: CheinCopy(zh: "邀请成员", en: "Invite members"),
+                onPrimary: { session.showShare() }
+            )
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        }
+    }
+
+    private var manageOfflineBanner: some View {
+        HStack(alignment: .center, spacing: CheinRadius.xs) {
+            Image(systemName: "wifi.slash")
+                .font(.chein(.subhead, weight: .semibold))
+            L08Text(
+                copy: CheinCopy(
+                    zh: "网络未连接，显示的是上次缓存的数据；扫码核销和开一场需要联网",
+                    en: "No connection; showing cached data. Scanning and hosting a round need a connection"
+                ),
+                style: .footnote,
+                color: CheinColor.destructive
+            )
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(CheinColor.destructive)
+        .padding(.vertical, CheinRadius.s)
+        .padding(.horizontal, 14)
+        .background(CheinColor.sealInk.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func manageReady(offline: Bool) -> some View {
+        let needsNetwork = CheinCopy(zh: "需要联网", en: "Needs a connection")
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            if offline { manageOfflineBanner }
+            HStack(alignment: .top, spacing: 0) {
+                quick("qrcode.viewfinder", CheinCopy(zh: "扫码", en: "Scan"), enabled: !offline) { askCamera() }
                 quick("qrcode", CheinCopy(zh: "出示二维码", en: "Show QR code")) { go("club-group-code", params: clubParams) }
                 quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare() }
                 if role.owner {
@@ -1648,7 +1815,12 @@ struct ClubDetailPage: View {
                             scrollTarget = "fold-merchants"
                             session.say(CheinCopy(zh: "选一家商家，进主页发起合作", en: "Pick a merchant, then open their page to propose a collaboration"))
                         }
-                        CheinButton(CheinCopy(zh: "开一场", en: "Host one").text(lang), kind: .secondary) {
+                        CheinButton(
+                            CheinCopy(zh: "开一场", en: "Host one").text(lang),
+                            kind: .secondary,
+                            enabled: !offline,
+                            disabledReason: needsNetwork.text(lang)
+                        ) {
                             sheet = .openSession
                         }
                     }
@@ -1908,7 +2080,7 @@ struct ClubDetailPage: View {
         ]
     }
 
-    private func quick(_ symbol: String, _ title: CheinCopy, access: CheinCopy? = nil, action: @escaping () -> Void) -> some View {
+    private func quick(_ symbol: String, _ title: CheinCopy, access: CheinCopy? = nil, enabled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: symbol)
@@ -1926,6 +2098,8 @@ struct ClubDetailPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(Text((access ?? title).text(lang)))
     }
 

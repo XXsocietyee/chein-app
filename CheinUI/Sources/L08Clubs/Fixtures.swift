@@ -5,11 +5,11 @@ struct L08Role {
 
     var kind: String {
         switch state {
-        case "owner": return "owner"
+        case "owner", "manage-loading", "manage-empty", "manage-error", "manage-offline": return "owner"
         case "admin": return "admin"
         case "guest", "guest-review", "rejected": return "guest"
         case "pending": return "pending"
-        case "normal", "posts-empty", "posts-error", "events-empty", "offline": return "member"
+        case "normal", "posts-empty", "posts-error", "events-empty", "offline", "admin-removed": return "member"
         default: return "member"
         }
     }

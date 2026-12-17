@@ -9,7 +9,7 @@ public enum L09ClubOffice {
         CheinPageSpec(
             id: "club-workbench",
             title: "俱乐部管理",
-            states: ["normal", "error"]
+            states: ["normal", "error", "signed-out", "no-permission", "pick-club", "offline", "gone", "admin-removed"]
         ),
         CheinPageSpec(
             id: "club-checkin",

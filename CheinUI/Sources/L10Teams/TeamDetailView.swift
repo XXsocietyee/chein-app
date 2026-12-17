@@ -97,7 +97,7 @@ struct TeamDetailView: View {
     }
 
     private var showsShare: Bool {
-        !["loading", "error", "missing-param", "no-permission"].contains(phase)
+        !["loading", "error", "missing-param", "no-permission", "removed", "disbanded"].contains(phase)
     }
 
     @ViewBuilder
@@ -134,6 +134,26 @@ struct TeamDetailView: View {
                 boxed: true,
                 busy: reloading,
                 onPrimary: reload
+            )
+        case "removed":
+            // State gap: the captain removed this player; one forward action back to 我的队伍.
+            L10Status(
+                title: CheinCopy(zh: "你已被移出这支队伍", en: "You were removed from this team"),
+                detail: CheinCopy(zh: "队长把你移出了队伍。你的票仍然有效，可以加入别的队伍或自己发起组队。", en: "The captain removed you from the team. Your ticket is still valid, so you can join another team or start your own."),
+                systemImage: "person",
+                primary: CheinCopy(zh: "回到我的队伍", en: "Back to My teams"),
+                boxed: true,
+                onPrimary: { router.to(CheinLink.to("my-teams")) }
+            )
+        case "disbanded":
+            // State gap: the captain disbanded the team while this player still had it open or linked.
+            L10Status(
+                title: CheinCopy(zh: "队伍已解散", en: "This team was disbanded"),
+                detail: CheinCopy(zh: "队长解散了这支队伍，队伍群聊已关闭。你的票仍然有效，需要自己去核销。", en: "The captain disbanded this team and closed its chat. Your ticket is still valid; redeem it yourself."),
+                systemImage: "person.2",
+                primary: CheinCopy(zh: "回到我的队伍", en: "Back to My teams"),
+                boxed: true,
+                onPrimary: { router.to(CheinLink.to("my-teams")) }
             )
         case "member":
             live

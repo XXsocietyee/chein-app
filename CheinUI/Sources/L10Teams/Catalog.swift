@@ -12,7 +12,7 @@ public enum L10Teams {
         CheinPageSpec(
             id: "team-detail",
             title: "队伍详情",
-            states: ["normal", "member", "visitor", "full", "running", "ended", "refreshing", "applicants-error", "board-error", "loading", "error", "no-permission", "missing-param"]
+            states: ["normal", "member", "visitor", "full", "running", "ended", "refreshing", "applicants-error", "board-error", "loading", "error", "no-permission", "missing-param", "removed", "disbanded"]
         ),
         CheinPageSpec(
             id: "team-join",

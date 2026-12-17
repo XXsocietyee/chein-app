@@ -24,7 +24,8 @@ public enum L08Clubs {
             states: [
                 "normal", "guest", "guest-review", "pending", "rejected", "owner", "admin",
                 "loading", "error", "signed-out", "gone", "posts-empty", "posts-error",
-                "events-empty", "offline", "dissolved"
+                "events-empty", "offline", "dissolved",
+                "manage-loading", "manage-empty", "manage-error", "manage-offline", "admin-removed"
             ]
         ),
         CheinPageSpec(
@@ -65,7 +66,7 @@ public enum L08Clubs {
         CheinPageSpec(
             id: "club-join-requests",
             title: "入会申请",
-            states: ["normal", "empty", "all-done"]
+            states: ["normal", "empty", "all-done", "loading", "error", "offline", "action-failed", "no-permission"]
         ),
         CheinPageSpec(
             id: "club-roles",
@@ -85,7 +86,7 @@ public enum L08Clubs {
         CheinPageSpec(
             id: "club-transfer",
             title: "转让主理人",
-            states: ["normal", "confirm", "done"]
+            states: ["normal", "confirm", "done", "loading", "error", "empty", "failed", "pending", "no-permission"]
         ),
         CheinPageSpec(
             id: "club-ai-plan",
