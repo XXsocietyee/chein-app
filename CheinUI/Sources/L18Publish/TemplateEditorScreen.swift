@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinAssets
 import CheinDesign
+import CheinRoute
 
 struct TemplateEditorScreen: View {
     var state: String
@@ -43,6 +44,8 @@ struct TemplateEditorScreen: View {
     @State private var reloaded = 0
     @State private var reveal: String?
     @State private var pushed: L18Route?
+    /// Live: why the last publish did not go through (shown in the failed banner instead of the sample copy).
+    @State private var liveFail: CheinCopy?
     @FocusState private var focus: String?
     @GestureState private var holding = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -131,6 +134,7 @@ struct TemplateEditorScreen: View {
         .task(id: saveToken) { await finishSave() }
         .onDisappear { pendingDraft = nil }
         .task(id: undoToken) { await expireUndo() }
+        .task { liveGate() }
         .accessibilityIdentifier(opened ?? "template-editor")
         .l18Push($pushed)
     }
@@ -963,7 +967,7 @@ struct TemplateEditorScreen: View {
         banner(
             "wifi.slash",
             CheinCopy(zh: "玩法没有发布成功", en: "Gameplay wasn’t published"),
-            CheinCopy(zh: "网络暂时不可用，内容已保留，请重试", en: "Network is temporarily unavailable; your content is saved. Please retry"),
+            liveFail ?? CheinCopy(zh: "网络暂时不可用，内容已保留，请重试", en: "Network is temporarily unavailable; your content is saved. Please retry"),
             CheinColor.destructive,
             action: (L18Copy.retry, publish)
         )
@@ -2051,6 +2055,15 @@ struct TemplateEditorScreen: View {
         guard flow, live == "submitting" else { return }
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         guard !Task.isCancelled, flow, live == "submitting" else { return }
+        if CheinData.resolve(L18PublishData.self) != nil {
+            // Live: L18PublishData has no template publish write yet; never report 已提交审核 for a template
+            // that was not sent. The form stays as filled.
+            flow = false
+            liveFail = CheinCopy(zh: "这个版本暂时还不能在这里发布玩法模板，已填写的内容会保留。", en: "This version can't publish gameplay templates from here yet. What you've entered is kept.")
+            warnTick += 1
+            live = "failed"
+            return
+        }
         flow = false
         dirty = false
         live = "review"
@@ -2142,8 +2155,16 @@ struct TemplateEditorScreen: View {
         report(CheinCopy(zh: "移除成功", en: "Removed"))
     }
 
+    /// Live entry gate: a signed-out viewer opening the editor directly gets the prototype's signed-out
+    /// state (deferred sign-in), as `publish-template` does when it pushes the editor.
+    private func liveGate() {
+        guard state == "normal", live == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
+        if !data.l18SignedIn { live = "signed-out" }
+    }
+
     private func reseed(_ new: String) {
         live = new
+        liveFail = nil
         draft = EditorDraft.seeded(new)
         dirty = false
         errors = [:]
