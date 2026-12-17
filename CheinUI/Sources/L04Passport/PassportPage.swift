@@ -154,7 +154,7 @@ struct PassportPage: View {
     private var tiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: tileGap) {
-                ForEach(PassportTile.deck(guest: guest)) { tile in
+                ForEach(PassportTile.deck(guest: guest, trips: live?.trips)) { tile in
                     tileButton(tile)
                 }
             }
@@ -541,10 +541,12 @@ struct PassportTile: Identifiable {
     /// `.rpp-box img.ic` is 74% of the tile; `img.ic.goals` is 58%.
     var iconScale: CGFloat { key == "goals" ? 0.58 : 0.74 }
 
-    static func deck(guest: Bool) -> [PassportTile] {
+    /// `trips` is the live server count; nil keeps the prototype's 4 journeys.
+    static func deck(guest: Bool, trips: Int? = nil) -> [PassportTile] {
         let blank = CheinCopy(zh: "", en: "")
+        let journeys: CheinCopy = trips.map { L04Copy.journeysDone($0) } ?? L04Copy.journeys4
         return [
-            PassportTile(key: "history", title: L04Copy.historyTrips, value: guest ? blank : L04Copy.journeys4, icon: "roam-journey/passport/history.png", page: CheinLink.to("roam-history")),
+            PassportTile(key: "history", title: L04Copy.historyTrips, value: guest ? blank : journeys, icon: "roam-journey/passport/history.png", page: CheinLink.to("roam-history")),
             PassportTile(key: "stamp", title: L04Copy.stampAlbum, value: guest ? blank : L04Copy.deviceStamps(7), icon: "roam-journey/passport/stamp.png", page: CheinLink.to("p3-stamp-album")),
             PassportTile(key: "goals", title: L04Copy.goals, value: guest ? blank : L04Copy.setSmallGoal, icon: "roam-journey/passport/goals.png", page: CheinLink.to("tools-goals"))
         ]
