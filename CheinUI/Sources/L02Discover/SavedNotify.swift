@@ -464,7 +464,12 @@ struct L02MyLikes: View {
 
     private func pullRefresh() async {
         if L02SocialLive.data != nil {
+            // my-likes `refreshing`: the 正在更新收藏… pill over the saved rows while they are read again.
+            if live == "normal" || live == "partial" {
+                withAnimation(CheinMotion.push) { phase = "refreshing" }
+            }
             await loadLive(first: false)
+            if live == "refreshing" { withAnimation(CheinMotion.push) { phase = "normal" } }
             if live == "normal" {
                 successTaps += 1
                 session.say(L02SNCopy.refreshed, lang)

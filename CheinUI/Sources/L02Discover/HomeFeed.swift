@@ -40,6 +40,9 @@ struct L02HomeFeed: View {
     @State private var liveStream: [[L02FeedCard]] = [[], []]
     @State private var liveNext: [Int] = [1, 1]
     @State private var liveMore: [Bool] = [false, false]
+    /// Live reads that failed on the last load: 0 推荐主题, 1 附近活动, 2 即将开始, 3 主题 stream, 4 活动 stream.
+    /// With the page otherwise loaded, a failed or empty section shows its own state box instead of a blank rail.
+    @State private var liveFailed: Set<Int> = []
 
     private var live: String { mode.isEmpty ? state : mode }
     private var isLive: Bool { L02Live.data != nil }
@@ -135,6 +138,14 @@ struct L02HomeFeed: View {
                 liveMore[kind] = page?.hasMore ?? false
             }
             moreFailed = []
+            var failed: Set<Int> = []
+            for index in 0..<loads.count {
+                if case .failed = loads[index] { failed.insert(index) }
+            }
+            for index in 0..<pages.count {
+                if case .failed = pages[index] { failed.insert(3 + index) }
+            }
+            liveFailed = failed
             if failures == loads.count + pages.count {
                 mode = "error"
             } else if rows == 0 {
@@ -670,7 +681,7 @@ struct L02HomeFeed: View {
                     refreshPill(CheinCopy(zh: "正在更新推荐主题…", en: "Updating recommended themes…"), height: height)
                 }
                 band(height, top: 0.34, bottom: 0.14) { recoBody }
-                if live != "loading" && live != "error" {
+                if live != "loading" && live != "error" && !(isLive && recoTopics.isEmpty) {
                     atBottom(height, 0.11) { progress }
                 }
                 chevron(proxy, 1, height: height)
@@ -703,6 +714,8 @@ struct L02HomeFeed: View {
             ) { retry() }
             .padding(.horizontal, L02HFMetric.gutter)
             .frame(maxHeight: .infinity)
+        } else if isLive && recoTopics.isEmpty {
+            liveRecoGap
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: L02HFMetric.railGap) {
@@ -783,6 +796,31 @@ struct L02HomeFeed: View {
     }
 
     /// `.bar`: a 1/n thumb translated by scrollLeft / max × (n − 1) widths — it follows the finger, not the snap.
+    /// Live, page loaded but this rail has no rows: the section's own error or empty box (feed.js reco states).
+    @ViewBuilder
+    private var liveRecoGap: some View {
+        if liveFailed.contains(0) {
+            L02HFStateCard(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load recommended themes").text(lang),
+                detail: L02Copy.net.text(lang),
+                actionTitle: L02Copy.retry.text(lang),
+                busy: retrying
+            ) { retry() }
+            .padding(.horizontal, L02HFMetric.gutter)
+            .frame(maxHeight: .infinity)
+        } else {
+            L02HFStateCard(
+                symbol: "point.topleft.down.curvedto.point.bottomright.up",
+                title: CheinCopy(zh: "这个城市还没有推荐主题", en: "No recommended themes in this city yet").text(lang),
+                detail: CheinCopy(zh: "换个城市看看，或者去搜索", en: "Try another city, or search").text(lang),
+                actionTitle: L02Copy.switchCity.text(lang)
+            ) { citySheet = true }
+            .padding(.horizontal, L02HFMetric.gutter)
+            .frame(maxHeight: .infinity)
+        }
+    }
+
     private var progress: some View {
         GeometryReader { geo in
             let count = CGFloat(max(recoTopics.count, 1))
@@ -852,6 +890,26 @@ struct L02HomeFeed: View {
             .padding(.horizontal, L02HFMetric.gutter)
             .frame(maxHeight: .infinity)
         } else if live == "empty" {
+            L02HFStateCard(
+                symbol: "mappin.and.ellipse",
+                title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang),
+                detail: CheinCopy(zh: "换个城市看看，或者去搜索", en: "Try another city, or search").text(lang),
+                actionTitle: L02Copy.switchCity.text(lang)
+            ) { citySheet = true }
+            .padding(.horizontal, L02HFMetric.gutter)
+            .frame(maxHeight: .infinity)
+        } else if isLive && nearbyTopics.isEmpty && upcomingItems.isEmpty && (liveFailed.contains(1) || liveFailed.contains(2)) {
+            // Live: both nearby reads came back with nothing and at least one failed.
+            L02HFStateCard(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "附近活动加载失败", en: "Couldn't load nearby events").text(lang),
+                detail: L02Copy.net.text(lang),
+                actionTitle: L02Copy.retry.text(lang),
+                busy: retrying
+            ) { retry() }
+            .padding(.horizontal, L02HFMetric.gutter)
+            .frame(maxHeight: .infinity)
+        } else if isLive && nearbyTopics.isEmpty && upcomingItems.isEmpty {
             L02HFStateCard(
                 symbol: "mappin.and.ellipse",
                 title: CheinCopy(zh: "附近暂时没有主题", en: "No themes nearby right now").text(lang),
@@ -1250,7 +1308,18 @@ struct L02HomeFeed: View {
         } else {
             let cards = isLive ? liveStream[kind] : (kind == 0 ? L02Feed.topics + extra : L02Feed.activities)
             LazyVStack(alignment: .leading, spacing: 0) {
-                if isLive && cards.isEmpty {
+                if isLive && cards.isEmpty && liveFailed.contains(3 + kind) {
+                    L02HFStateCard(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "\(noun.zh)列表加载失败", en: kind == 0 ? "Couldn't load themes" : "Couldn't load events").text(lang),
+                        detail: L02Copy.net.text(lang),
+                        actionTitle: L02Copy.retry.text(lang),
+                        busy: retrying,
+                        veil: false
+                    ) { retry() }
+                    .padding(.horizontal, L02HFMetric.boxMargin)
+                    .padding(.vertical, L02HFMetric.boxGap)
+                } else if isLive && cards.isEmpty {
                     L02HFStateCard(
                         symbol: kind == 0 ? "point.topleft.down.curvedto.point.bottomright.up" : "calendar",
                         title: CheinCopy(zh: "暂时没有\(noun.zh)", en: kind == 0 ? "No themes right now" : "No events right now").text(lang),

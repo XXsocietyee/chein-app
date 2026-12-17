@@ -137,8 +137,25 @@ struct TemplateRoot: View {
         }
     }
 
-    /// A failed live read: one forward action, retry.
+    @ViewBuilder
     private var failed: some View {
+        if live == nil {
+            // Prototype error state: 加载失败 + the template detail; 重试 settles back to normal.
+            L01TplStateBox(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                detail: CheinCopy(zh: "模板没有加载出来，检查网络后重试", en: "Templates didn't load. Check your connection and try again."),
+                actionTitle: CheinCopy(zh: "重试", en: "Retry")
+            ) {
+                session.setState("template", "normal")
+            }
+        } else {
+            liveFailed
+        }
+    }
+
+    /// A failed live read: one forward action, retry.
+    private var liveFailed: some View {
         let message: String
         if case .failed(let text)? = live { message = text } else { message = "" }
         let copy = L01Live.failedCopy(message)

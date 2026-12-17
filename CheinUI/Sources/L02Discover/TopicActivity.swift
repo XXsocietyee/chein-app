@@ -77,7 +77,12 @@ struct L02TopicList: View {
                 if reset { liveTopics = []; liveState = "empty" }
                 liveMore = false
             case .failed:
-                if reset || liveTopics == nil { liveState = "error" }
+                // A failed pull-to-refresh keeps the rows on screen under the offline banner (topic-list `offline`).
+                if reset, let rows = liveTopics, !rows.isEmpty {
+                    liveState = "offline"
+                } else if reset || liveTopics == nil {
+                    liveState = "error"
+                }
                 liveMore = false
             case .loading:
                 liveState = "loading"
@@ -103,6 +108,8 @@ struct L02TopicList: View {
                 }
             }
         )
+        // Only the list scrolls to refresh (not the city sheet overlay below).
+        .refreshable { await refreshLive() }
         .padding(.top, -12)
         .background(CheinAmbientGround().ignoresSafeArea())
         .overlay {
@@ -113,6 +120,19 @@ struct L02TopicList: View {
         }
         .l02Screen()
         .task { await loadLive(reset: true) }
+    }
+
+    /// Live pull-to-refresh: the 正在更新推荐主题… pill while the first page is read again.
+    private func refreshLive() async {
+        guard L02Live.data != nil else { return }
+        if current == "normal" || current == "offline" {
+            withAnimation(CheinMotion.push) { liveState = "refreshing" }
+        }
+        await loadLive(reset: true)
+        // loadLive skips while another page read is in flight; never leave the pill up.
+        if liveState == "refreshing" {
+            withAnimation(CheinMotion.push) { liveState = "normal" }
+        }
     }
 
     private var head: some View {
@@ -352,6 +372,18 @@ struct L02ActivityList: View {
         }
     }
 
+    /// Live pull-to-refresh: the 正在更新活动列表… pill while the list is read again.
+    private func refreshLive() async {
+        guard L02Live.data != nil else { return }
+        if current == "normal" {
+            withAnimation(CheinMotion.push) { liveState = "refreshing" }
+        }
+        await loadLive()
+        if liveState == "refreshing" {
+            withAnimation(CheinMotion.push) { liveState = "normal" }
+        }
+    }
+
     /// Live: 我的 needs sign-in (P.ui.signedOut), as on the old official list.
     private var mineSignedOut: Bool { liveEvents != nil && tab == 3 && !liveSignedIn }
 
@@ -414,7 +446,7 @@ struct L02ActivityList: View {
         .l02Screen()
         .onAppear { if state == "signed-out" && L02Live.data == nil { tab = 3 } }
         .task { await loadLive() }
-        .refreshable { await loadLive() }
+        .refreshable { await refreshLive() }
         .onChange(of: state) { _, next in
             tab = next == "signed-out" ? 3 : 0
             query = ""
