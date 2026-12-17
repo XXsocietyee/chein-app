@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 /// 消息 — ONE continuous list (owner decision 12-12, proto/pages/channel/zz-messages.js):
 /// DMs (incl. 城瘾小助手 / 城瘾官方), system notices, interactions, invitations received and everything you sent
@@ -24,11 +25,16 @@ struct IMListView: View {
     @State private var appeared = false
     @State private var refreshing = false
     @State private var spotlight = false
+    /// True when the app registered live data and the page opened in its normal state:
+    /// the list shows the player's real conversations instead of the prototype seed.
+    @State private var live: Bool
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
-        _items = State(initialValue: L06IMListSeed.items())
+        let liveData = state == "normal" && L06Live.data != nil
+        _live = State(initialValue: liveData)
+        _phase = State(initialValue: liveData ? "loading" : state)
+        _items = State(initialValue: liveData ? [] : L06IMListSeed.items())
         _spotlight = State(initialValue: state == "outbox")
     }
 
@@ -48,6 +54,87 @@ struct IMListView: View {
         }
         .overlay { sheets }
         .accessibilityHint(Text(CheinCopy(zh: "频道与消息", en: "Channels and messages").text(lang)))
+        .task {
+            guard live else { return }
+            _ = await loadLive()
+        }
+    }
+
+    // MARK: live data
+
+    /// Reads the player's conversations. Returns true when the list is now current.
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard let data = L06Live.data else { return false }
+        L06IMListClock.live = true
+        guard data.isSignedIn else {
+            withAnimation(CheinMotion.push) {
+                items = []
+                phase = "signed-out"
+            }
+            return false
+        }
+        let result: CheinLoad<[L06LiveConversation]> = await data.conversations()
+        switch result {
+        case .loading:
+            return false
+        case .empty:
+            withAnimation(CheinMotion.push) {
+                items = []
+                gone = []
+                phase = "normal"
+            }
+            return true
+        case .loaded(let list):
+            let next: [L06IMListItem] = list.map { Self.liveItem($0) }
+            withAnimation(CheinMotion.push) {
+                items = next
+                gone = []
+                phase = "normal"
+            }
+            return true
+        case .failed:
+            withAnimation(CheinMotion.push) {
+                phase = items.isEmpty ? "error" : "refresh-error"
+            }
+            return false
+        }
+    }
+
+    private static func liveItem(_ conversation: L06LiveConversation) -> L06IMListItem {
+        let fallback: CheinCopy
+        let preview: CheinCopy
+        switch conversation.kind {
+        case .system:
+            fallback = CheinCopy(zh: "城瘾小助手", en: "Chein Assistant")
+            preview = CheinCopy(zh: "系统通知", en: "System notice")
+        case .merchant:
+            fallback = CheinCopy(zh: "商家", en: "Merchant")
+            preview = CheinCopy(zh: "商家消息", en: "Merchant message")
+        case .group:
+            fallback = CheinCopy(zh: "群聊", en: "Group chat")
+            preview = CheinCopy(zh: "群聊", en: "Group chat")
+        case .direct:
+            fallback = CheinCopy(zh: "城瘾玩家", en: "Chein player")
+            preview = CheinCopy(zh: "私信", en: "Direct message")
+        case .other:
+            fallback = CheinCopy(zh: "会话", en: "Conversation")
+            preview = CheinCopy(zh: "会话", en: "Conversation")
+        }
+        let name: String = conversation.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title: CheinCopy = name.isEmpty ? fallback : CheinCopy(zh: name, en: name)
+        let face: L06IMListFace
+        if conversation.kind == .system {
+            face = .symbol("bell", CheinColor.secondaryFill)
+        } else {
+            face = .letter(String(title.zh.prefix(1)), CheinColor.accent)
+        }
+        let peer: String = conversation.peerID.map { "u\($0)" } ?? ""
+        let context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]
+        return L06IMListItem(id: "live:\(conversation.id)", kind: .conv, at: conversation.lastAt ?? Date.distantPast,
+                             title: title, preview: preview, face: face, unread: conversation.unread, muted: conversation.muted,
+                             system: conversation.kind == .system, person: peer,
+                             route: L06IMListRoute(page: "im-chat", context: context))
     }
 
     // MARK: states
@@ -283,7 +370,7 @@ struct IMListView: View {
         switch item.kind {
         case .conv:
             setUnread(key, 0)
-            session.go(CheinLink.to("im-chat"), context: ["peer": item.person])
+            session.go(CheinLink.to("im-chat"), context: item.route?.context ?? ["peer": item.person])
         case .note:
             setUnread(key, 0)
             if let route = item.route {
@@ -480,6 +567,10 @@ struct IMListView: View {
     }
 
     private func pullRefresh() async {
+        if live {
+            if await loadLive() { session.toast("已是最新", "Up to date") }
+            return
+        }
         try? await Task.sleep(for: .milliseconds(900))
         if phase == "offline" {
             session.toast("网络未连接，显示的是缓存内容", "No connection; showing cached content", haptic: .warning)
@@ -493,6 +584,14 @@ struct IMListView: View {
 
     private func retryRefresh() {
         withAnimation(CheinMotion.push) { refreshing = true }
+        if live {
+            Task { @MainActor in
+                let fresh = await loadLive()
+                withAnimation(CheinMotion.push) { refreshing = false }
+                if fresh { session.toast("已是最新", "Up to date") }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             withAnimation(CheinMotion.push) {
@@ -506,6 +605,13 @@ struct IMListView: View {
     private func reload() {
         withAnimation(CheinMotion.push) { phase = "loading" }
         appeared = false
+        if live {
+            Task { @MainActor in
+                _ = await loadLive()
+                appeared = true
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(700))
             withAnimation(CheinMotion.push) { phase = "normal" }

@@ -151,12 +151,16 @@ enum L06IMListClock {
         return pinned.addingTimeInterval(-minutes * 60)
     }
 
-    static func now() -> Date {
+    /// Set once live data is on screen: labels are then relative to the real clock, not the fixture day.
+    @MainActor static var live = false
+
+    @MainActor static func now() -> Date {
+        if live { return Date() }
         return pinned.addingTimeInterval(Date().timeIntervalSince(launch))
     }
 
     /// The prototype's `tl()`: 刚刚 / N 分钟前 / HH:mm / 昨天 / 周X / M月D日.
-    static func label(_ date: Date) -> CheinCopy {
+    @MainActor static func label(_ date: Date) -> CheinCopy {
         let current = now()
         let diff = current.timeIntervalSince(date)
         if diff < 60 { return CheinCopy(zh: "刚刚", en: "Just now") }
