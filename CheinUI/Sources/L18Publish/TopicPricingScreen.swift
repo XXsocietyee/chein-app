@@ -890,7 +890,7 @@ struct TopicPricingPartnerScreen: View {
         let load: CheinLoad<L18PartnerInfo> = await data.l18Partner(topicID: topicID, type: type, partnerID: partnerID)
         switch load {
         case .loaded(let info):
-            livePartner = Self.partner(info)
+            livePartner = Self.liveModel(info)
             liveMessage = nil
             withAnimation(CheinMotion.pop) { live = "normal" }
         case .empty:
@@ -904,7 +904,7 @@ struct TopicPricingPartnerScreen: View {
         }
     }
 
-    private static func partner(_ info: L18PartnerInfo) -> PriceQuote.Partner {
+    private static func liveModel(_ info: L18PartnerInfo) -> PriceQuote.Partner {
         var rows: [PriceQuote.Row] = []
         for row in info.rows {
             rows.append(PriceQuote.Row(key: CheinCopy(zh: row.label, en: row.label), value: CheinCopy(zh: row.value, en: row.value), link: row.mapLink))
