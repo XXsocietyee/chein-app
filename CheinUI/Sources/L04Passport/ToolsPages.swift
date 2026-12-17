@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct MonthlyPage: View {
     let state: String
@@ -12,21 +13,93 @@ struct MonthlyPage: View {
     @State private var selectedWeek: Int?
     @State private var extra = false
     @State private var readingMore = false
+    /// Live months ("yyyy-MM", newest first) and the read page when the app registered `L04PassportData`.
+    @State private var liveMonths: [String] = []
+    @State private var liveRecap: L04LiveRecap?
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
     }
 
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveMonth: String? {
+        let index = 12 - month
+        guard index >= 0, index < liveMonths.count else { return nil }
+        return liveMonths[index]
+    }
+    private var oldestMonth: Int {
+        if liveMonths.isEmpty { return 10 }
+        return 12 - (liveMonths.count - 1)
+    }
+
     private var kinds: [CheinCopy] { [L04Copy.routeKind, L04Copy.firstPlace, L04Copy.fortune] }
     private var counts: [Int] {
-        if mode == "empty" || month <= 10 { return [0, 0, 0] }
+        if mode == "empty" { return [0, 0, 0] }
+        if let liveRecap { return liveRecap.counts.count == 3 ? liveRecap.counts : [0, 0, 0] }
+        if liveData != nil { return [0, 0, 0] }
+        if month <= 10 { return [0, 0, 0] }
         return month == 11 ? L04Data.countsNovember : L04Data.countsDecember
     }
     private var zero: Bool { mode == "empty" || counts.allSatisfy { $0 == 0 } }
     private var weeks: [Int] {
+        if let liveRecap { return liveRecap.weeks }
         let table = month == 11 ? L04Data.novemberWeeks : L04Data.decemberWeeks
         return table.map { $0[kind] }
+    }
+
+    private func loadLive() async {
+        guard let data = liveData else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if liveMonths.isEmpty { liveMonths = data.l04RecapMonths() }
+        guard let key = liveMonth, let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
+        liveRecap = nil
+        mode = "loading"
+        let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: nil)
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            liveRecap = value
+            extra = value.nextBeforeID == nil
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        case .empty:
+            extra = true
+            mode = "empty"
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func loadMoreLive(_ data: L04PassportData) {
+        guard let current = liveRecap, let before = current.nextBeforeID, let key = liveMonth,
+              let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
+        readingMore = true
+        Task { @MainActor in
+            let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: before)
+            readingMore = false
+            switch result {
+            case .loaded(let next):
+                guard liveMonth == key, kind == recapKind.rawValue else { return }
+                var merged = current
+                merged.rows = current.rows + next.rows.filter { row in current.rows.contains { $0.id == row.id } == false }
+                merged.nextBeforeID = next.nextBeforeID
+                liveRecap = merged
+                extra = next.nextBeforeID == nil
+            case .empty:
+                extra = true
+            case .failed:
+                session.warn()
+                session.say(L04Copy.readFailed)
+            case .loading:
+                break
+            }
+        }
     }
 
     var body: some View {
@@ -36,7 +109,9 @@ struct MonthlyPage: View {
                 L04Header(title: L04Copy.monthly)
                 monthBar
                 if mode == "error" {
-                    L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.readFailed, actionTitle: L04Copy.retry, busy: true) {
+                        if liveData != nil { liveTick += 1 } else { mode = "normal" }
+                    }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginToUse, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -49,7 +124,7 @@ struct MonthlyPage: View {
                 }
                 if zero == false && mode != "loading" && mode != "signed-out" { hero }
                 chips
-                if zero == false && mode == "normal" { chart }
+                if zero == false && mode == "normal" && weeks.isEmpty == false { chart }
                 if mode == "normal" && zero == false { rows }
                 if (mode == "normal" || mode == "empty") && (zero || items.isEmpty) {
                     Text(L04Copy.noneThisKind.text(lang))
@@ -64,12 +139,13 @@ struct MonthlyPage: View {
         }
         .l04Fill(CheinColor.ground)
         .l04SwipeBack { session.pop() }
+        .task(id: "\(month)-\(kind)-\(liveTick)") { await loadLive() }
     }
 
     private var monthBar: some View {
         HStack {
-            arrow("chevron.left", L04Copy.lastMonth, enabled: month > 10) {
-                month = max(10, month - 1)
+            arrow("chevron.left", L04Copy.lastMonth, enabled: month > oldestMonth) {
+                month = max(oldestMonth, month - 1)
                 selectedWeek = nil
                 extra = false
             }
@@ -212,6 +288,12 @@ struct MonthlyPage: View {
 
     private var items: [(String, CheinCopy)] {
         if zero { return [] }
+        if let liveRecap {
+            let kindCopy = kinds[max(0, min(2, kind))]
+            return liveRecap.rows.map { row in
+                (row.title, L04Copy.c("\(row.day) · \(kindCopy.zh)", "\(row.day) · \(kindCopy.en)"))
+            }
+        }
         switch kind {
         case 1:
             return [
@@ -235,7 +317,7 @@ struct MonthlyPage: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 recordRow(item.0, item.1.text(lang))
             }
-            if extra {
+            if extra && liveRecap == nil {
                 recordRow(L04Copy.wukang.text(lang), recordLine(month: month, day: "01", kind: kind).text(lang))
             }
         }
@@ -272,6 +354,10 @@ struct MonthlyPage: View {
     }
 
     private func loadMore() {
+        if let data = liveData {
+            if readingMore == false { loadMoreLive(data) }
+            return
+        }
         readingMore = true
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
@@ -281,6 +367,15 @@ struct MonthlyPage: View {
     }
 
     private func monthLabel(_ month: Int) -> CheinCopy {
+        let index = 12 - month
+        if index >= 0, index < liveMonths.count {
+            let parts = liveMonths[index].split(separator: "-")
+            if parts.count == 2, let year = Int(parts[0]), let value = Int(parts[1]), value >= 1, value <= 12 {
+                let names: [String] = ["January", "February", "March", "April", "May", "June", "July",
+                                       "August", "September", "October", "November", "December"]
+                return L04Copy.c("\(year) 年 \(value) 月", "\(names[value - 1]) \(year)")
+            }
+        }
         switch month {
         case 10: return L04Copy.c("2026 年 10 月", "October 2026")
         case 11: return L04Copy.c("2026 年 11 月", "November 2026")
