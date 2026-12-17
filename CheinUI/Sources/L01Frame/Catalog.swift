@@ -90,7 +90,7 @@ struct L01Screen: View {
     let state: String
 
     var body: some View {
-        if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.path(for: id) {
+        if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.pathUnlessNative(for: id) {
             sessionPage(path).id(path)
         } else {
             localPage
