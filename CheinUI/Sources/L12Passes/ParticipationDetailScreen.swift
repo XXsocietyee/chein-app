@@ -49,8 +49,9 @@ struct ParticipationDetailScreen: View {
             return
         }
         guard data.isSignedIn else {
-            data.requestSignIn()
-            live = "error"
+            // A reminder or shared link opened while signed out: show the signed-out state.
+            feed = nil
+            live = "signed-out"
             return
         }
         if feed == nil { live = "loading" }
@@ -95,7 +96,7 @@ struct ParticipationDetailScreen: View {
                         detail: L12Copy.recordSignedOutDetail.text(lang),
                         symbol: "person",
                         action: L12Copy.login.text(lang)
-                    ) { session.open(CheinLink.to("login")) }
+                    ) { session.signIn() }
                 } else if live == "loading" {
                     loading
                 } else if live == "error" {
