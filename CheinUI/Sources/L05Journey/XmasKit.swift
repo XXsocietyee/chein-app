@@ -623,7 +623,7 @@ struct L05XmsMap: View {
             .frame(width: size.width, height: size.height)
             .contentShape(L05XmsRibbonHit(points: points, width: CheinSpace.hit))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L05XmsPress())
         .opacity(dim ? 0.25 : 1)
         .animation(reduce ? nil : CheinMotion.glass, value: dim)
         .accessibilityLabel(Text(label(index)))

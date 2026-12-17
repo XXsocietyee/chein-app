@@ -430,7 +430,7 @@ struct Badge3DPage: View {
 }
 
 /// §stage3d (320 pt, perspective) holding the gold medal (§medal3d, 200 pt): intro spin to 360° after 300 ms (1.6 s
-/// spring), drag follows the finger (0.8°/pt), release snaps to the nearest 180°, a tap spins one full turn.
+/// spring), drag follows the finger (0.8°/pt), release settles on the projected face (180° steps), a tap spins one full turn.
 private struct L05AlbMedalStage: View {
     let badge: L05Badge
     let state: String
@@ -441,6 +441,8 @@ private struct L05AlbMedalStage: View {
     @State private var dragging = false
     @State private var moved = false
     @State private var introTask: Task<Void, Never>?
+    @State private var faceIndex = 0
+    @State private var faceTick = 0
 
     private var still: Bool { systemReduce || state == "reduced" }
     private var stageHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.xs + 2 }
@@ -467,6 +469,7 @@ private struct L05AlbMedalStage: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: stageHeight)
+        .cheinHaptic(.medium, trigger: faceTick)
         .onAppear(perform: intro)
         .onChange(of: still) { _, reduced in
             guard reduced else { return }
@@ -482,7 +485,8 @@ private struct L05AlbMedalStage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         if still {
-            stage.onTapGesture { flip() }
+            Button { flip() } label: { stage }
+                .buttonStyle(L05AlbPress())
         } else {
             stage.gesture(drag)
         }
@@ -497,7 +501,7 @@ private struct L05AlbMedalStage: View {
 
     private func flip() {
         introTask?.cancel()
-        withAnimation(turn) { angle = ((angle / 180).rounded() + 1) * 180 }
+        withAnimation(turn()) { angle = ((angle / 180).rounded() + 1) * 180 }
     }
 
     private var medal: some View {
@@ -549,7 +553,11 @@ private struct L05AlbMedalStage: View {
         .clipShape(Circle())
     }
 
-    private var turn: Animation? { still ? nil : CheinMotion.pop.speed(0.6) }
+    private func turn(velocity: CGFloat = 0) -> Animation? {
+        guard !still else { return nil }
+        if velocity == 0 { return CheinMotion.pop.speed(0.6) }
+        return L05Feel.spring(response: 0.36 / 0.6, dampingFraction: 0.78, velocity: velocity)
+    }
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 0)
@@ -558,17 +566,26 @@ private struct L05AlbMedalStage: View {
                     dragging = true
                     moved = false
                     base = angle
+                    faceIndex = Int((angle / 180).rounded())
                     introTask?.cancel()
                 }
                 if abs(value.translation.width) > 4 { moved = true }
+                let next = base + Double(value.translation.width) * 0.8
+                let face = Int((next / 180).rounded())
+                if face != faceIndex {
+                    faceIndex = face
+                    faceTick += 1
+                }
                 var tx = Transaction()
                 tx.disablesAnimations = true
-                withTransaction(tx) { angle = base + Double(value.translation.width) * 0.8 }
+                withTransaction(tx) { angle = next }
             }
-            .onEnded { _ in
+            .onEnded { value in
                 dragging = false
                 if moved {
-                    withAnimation(turn) { angle = (angle / 180).rounded() * 180 }
+                    let projected = base + Double(value.predictedEndTranslation.width) * 0.8
+                    let velocity = value.velocity.width * 0.8
+                    withAnimation(turn(velocity: velocity)) { angle = (projected / 180).rounded() * 180 }
                 } else {
                     spin()
                 }
@@ -577,7 +594,7 @@ private struct L05AlbMedalStage: View {
     }
 
     private func spin() {
-        withAnimation(turn) { angle += 360 }
+        withAnimation(turn()) { angle += 360 }
     }
 
     private func intro() {

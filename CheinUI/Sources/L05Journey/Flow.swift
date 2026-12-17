@@ -62,6 +62,9 @@ public struct L05JourneyFlow: View {
     @State private var drag: CGFloat = 0
     @State private var swiping = false
     @State private var finishing = false
+    @State private var popTask: Task<Void, Never>?
+    @State private var snapIn = false
+    @State private var snapTick = 0
 
     public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0) {
         _stack = State(initialValue: [L05Frame(pageID: pageID, state: state)])
@@ -86,6 +89,7 @@ public struct L05JourneyFlow: View {
             }
             .preference(key: CheinInnerNavigation.self, value: stack.count > 1)
             .simultaneousGesture(backSwipe(width: width))
+            .cheinHaptic(.selection, trigger: snapTick)
         }
         .l05Toast($toast)
     }
@@ -99,7 +103,8 @@ public struct L05JourneyFlow: View {
                 }
             },
             back: {
-                guard !swiping, !finishing else { return }
+                guard !swiping else { return }
+                popTask?.cancel()
                 guard stack.count > 1 else {
                     if isRoot {
                         if let localBack { localBack() } else { CheinRoute.exitRoute() }
@@ -136,24 +141,41 @@ public struct L05JourneyFlow: View {
     }
 
     private func backSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 18, coordinateSpace: .local)
+        let limit = max(width, 1)
+        return DragGesture(minimumDistance: 18, coordinateSpace: .local)
             .onChanged { value in
-                guard stack.count > 1, !finishing else { return }
+                guard stack.count > 1 else { return }
                 if !swiping {
                     let horizontal = value.translation.width > 12 && abs(value.translation.width) > abs(value.translation.height)
                     guard value.startLocation.x < CheinSpace.side + CheinRadius.s, horizontal else { return }
                     swiping = true
                 }
-                drag = max(0, value.translation.width)
+                popTask?.cancel()
+                finishing = false
+                let inside = value.translation.width > limit * 0.5
+                if inside && !snapIn {
+                    snapIn = true
+                    snapTick += 1
+                } else if !inside {
+                    snapIn = false
+                }
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    drag = L05Feel.resist(value.translation.width, range: 0...limit)
+                }
             }
             .onEnded { value in
                 guard swiping else { return }
                 swiping = false
-                if value.predictedEndTranslation.width > width * 0.5 {
+                snapIn = false
+                let velocity = value.velocity.width
+                if value.predictedEndTranslation.width > limit * 0.5 {
                     finishing = true
-                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
-                    Task { @MainActor in
+                    withAnimation(L05Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)) { drag = limit }
+                    popTask = Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 340_000_000)
+                        guard !Task.isCancelled else { return }
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
@@ -163,7 +185,7 @@ public struct L05JourneyFlow: View {
                         }
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    withAnimation(L05Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)) { drag = 0 }
                 }
             }
     }
