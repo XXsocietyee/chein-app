@@ -119,6 +119,11 @@ struct PublishTemplateScreen: View {
             retrying = false
         }
         .onAppear { shown = true }
+        .task {
+            // Live: the prototype's signed-out state (guests see sign-in, not a create flow they cannot save).
+            guard state == "normal", live == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
+            if !data.l18SignedIn { live = "signed-out" }
+        }
         .task(id: toastSeq) {
             // Prototype toast stays 1.6 s.
             guard toast != nil else { return }
