@@ -152,6 +152,23 @@ struct L19SheetHost: View {
             tool(L19Copy.lookRow.text(lang), "\(L19LookTable.familyName(model.look.family).text(lang)) · \(L19LookTable.name(family: model.look.family, palette: model.look.palette).text(lang))") {
                 model.go("theme-editor")
             }
+            // opt-play-arrive.js wraps the tools sheet with a 到达与核验 group of five pushes.
+            L19SectionTitle(text: L19ToolsArrivalCopy.section.text(lang))
+            tool(L19ToolsArrivalCopy.arrive.text(lang), L19ToolsArrivalCopy.arriveDetail.text(lang)) {
+                model.go("play-arrive", state: "approaching")
+            }
+            tool(L19ToolsArrivalCopy.scan.text(lang), L19ToolsArrivalCopy.scanDetail.text(lang)) {
+                model.go("play-scan")
+            }
+            tool(L19ToolsArrivalCopy.proof.text(lang), L19ToolsArrivalCopy.proofDetail.text(lang)) {
+                model.go("play-proof", state: "consent")
+            }
+            tool(L19ToolsArrivalCopy.lead.text(lang), L19ToolsArrivalCopy.leadDetail.text(lang)) {
+                model.go("play-lead")
+            }
+            tool(L19ToolsArrivalCopy.sensor.text(lang), L19ToolsArrivalCopy.sensorDetail.text(lang)) {
+                model.go("play-sensor")
+            }
         }
     }
 
@@ -358,8 +375,8 @@ struct L19SheetHost: View {
 
     private var peers: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            peer(L19Copy.linYe.text(lang), "\(L19Copy.rank2.text(lang)) · \(L19Copy.threeStops.text(lang))")
-            peer(L19Copy.aQing.text(lang), "\(L19Copy.rank4.text(lang)) · \(L19Copy.twoStops.text(lang))")
+            peer(L19Copy.linYe.text(lang), "\(L19Copy.rank2.text(lang)) · \(L19Copy.threeStops.text(lang))", chatID: L19Copy.linYe.zh)
+            peer(L19Copy.aQing.text(lang), "\(L19Copy.rank4.text(lang)) · \(L19Copy.twoStops.text(lang))", chatID: L19Copy.aQing.zh)
         }
     }
 
@@ -527,14 +544,14 @@ struct L19SheetHost: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func peer(_ name: String, _ meta: String) -> some View {
+    private func peer(_ name: String, _ meta: String, chatID: String) -> some View {
         HStack(spacing: CheinSpace.side) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 L19Text(text: name, style: .body, weight: .bold)
                 L19Text(text: meta, style: .footnote, color: CheinColor.textSecondary)
             }
             CheinButton(L19Copy.sayHello.text(lang), kind: .secondary) {
-                model.go("im-chat")
+                model.go("im-chat", params: ["id": chatID])
             }
         }
     }
@@ -761,4 +778,19 @@ struct L19MotionSheet<Content: View>: View {
         withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
         onDismiss()
     }
+}
+
+/// opt-play-arrive.js tools-sheet group 到达与核验 (zh from the prototype, en in the lane's voice).
+enum L19ToolsArrivalCopy {
+    static let section = CheinCopy(zh: "到达与核验", en: "Arrival and check-in")
+    static let arrive = CheinCopy(zh: "到达核验", en: "Arrival check")
+    static let arriveDetail = CheinCopy(zh: "距离、精度、申诉", en: "Distance, accuracy, appeals")
+    static let scan = CheinCopy(zh: "扫码到达", en: "Scan to arrive")
+    static let scanDetail = CheinCopy(zh: "定位不准时用现场的码", en: "Use the on-site code when location is off")
+    static let proof = CheinCopy(zh: "拍照证明", en: "Photo proof")
+    static let proofDetail = CheinCopy(zh: "拍照 + 参考分", en: "Photo + reference score")
+    static let lead = CheinCopy(zh: "领队台", en: "Leader desk")
+    static let leadDetail = CheinCopy(zh: "开局、解锁章节、核销、广播", en: "Start, unlock chapters, redeem, broadcast")
+    static let sensor = CheinCopy(zh: "体感小游戏", en: "Motion mini-games")
+    static let sensorDetail = CheinCopy(zh: "指南针、摇一摇、静默、步数…", en: "Compass, shake, stillness, steps…")
 }
