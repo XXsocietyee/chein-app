@@ -16,11 +16,16 @@ struct ClubCustomer: Identifiable {
     let summary: CheinCopy
     /// The row's accessibility name, including the prototype's English.
     let openLabel: CheinCopy
+    /// A row read from the server (wave 2): no sample avatar, and the server decides whether 拨打 is offered.
+    var live: Bool = false
+    var liveCallable: Bool = false
 
-    var showsCall: Bool { phone.zh.contains("*") }
+    var showsCall: Bool { live ? liveCallable : phone.zh.contains("*") }
 
     /// The fixture's own `avatar` (clubs-b/00-shared.js `B.customers`); 未留姓名 has none and shows its initial.
+    /// Live rows show the initial (the lane's picture view reads bundled prototype art only).
     var avatar: String {
+        if live { return "" }
         switch id {
         case 41: return OfficeAvatar.all[0]
         case 52: return OfficeAvatar.all[1]
@@ -81,8 +86,20 @@ struct CustomersScreen: View {
     @State private var reloaded = 0
     @State private var chipTaps = 0
     @FocusState private var searchFocused: Bool
+    /// Live rows (server-filtered); nil while the page shows the prototype samples.
+    @State private var liveRows: [ClubCustomer]?
+    @State private var liveTotal = 0
+    @State private var liveMonthNew = 0
+    @State private var liveHasMore = false
+    @State private var livePage = 1
+    @State private var liveLoadingMore = false
+    @State private var liveMoreFailed = false
+    @State private var liveClubID: Int?
+    @State private var liveRun = 0
+    @State private var signingIn = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
+    @Environment(\.officeParams) private var params
 
     init(state: String) {
         _mode = State(initialValue: state)
@@ -96,7 +113,15 @@ struct CustomersScreen: View {
         }
     }
 
-    private var sourceEmpty: Bool { mode == "empty" }
+    private var sourceEmpty: Bool {
+        if let liveRows { return liveRows.isEmpty && filter == 0 && applied.isEmpty }
+        return mode == "empty"
+    }
+
+    @MainActor private var isLive: Bool { L09Live.data != nil && L09CustomersLive.data != nil }
+
+    /// A live read reruns for every filter or applied keyword (the server filters), and for a retry.
+    private var liveKey: String { "\(liveRun)|\(filter)|\(applied)" }
 
     /// The no-match state is the prototype's preset `{ filter: 3, kw: '不存在的人' }`.
     private var shownFilter: Int { mode == "no-match" ? 3 : filter }
@@ -104,6 +129,7 @@ struct CustomersScreen: View {
     private var shownKeyword: String { mode == "no-match" ? CustomersScreen.noMatchKeyword : applied }
 
     private var visible: [ClubCustomer] {
+        if let liveRows { return liveRows }
         if sourceEmpty { return [] }
         return ClubFixtures.customers.filter { $0.matches(filter: shownFilter, keyword: shownKeyword) }
     }
@@ -118,6 +144,11 @@ struct CustomersScreen: View {
             switch mode {
             case "loading":
                 OfficeLoading(label: CheinCopy(zh: "正在加载客户名单", en: "Loading customer list"))
+            case "signed-out":
+                L09SignedOutStatus(
+                    detail: CheinCopy(zh: "登录后查看俱乐部客户", en: "Sign in to view your club's customers"),
+                    onSignIn: { signingIn = true }
+                )
             case "missing-param":
                 OfficeStatus(
                     symbol: "exclamationmark.triangle",
@@ -174,8 +205,17 @@ struct CustomersScreen: View {
             guard !Task.isCancelled else { return }
             applyKeyword()
         }
+        .task(id: liveKey) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            signInSheet
+        }
         .task(id: reloading) {
             guard reloading else { return }
+            if isLive {
+                reloading = false
+                liveRun += 1
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, reloading else { return }
             reloading = false
@@ -190,7 +230,9 @@ struct CustomersScreen: View {
         let rows = visible
         return VStack(alignment: .leading, spacing: 0) {
             OfficeText(
-                copy: sourceEmpty
+                copy: liveRows != nil
+                    ? CheinCopy(zh: "\(liveTotal) 位 · 本月新增 \(liveMonthNew)", en: "\(liveTotal) people · \(liveMonthNew) new this month")
+                    : sourceEmpty
                     ? CheinCopy(zh: "0 位 · 本月新增 0", en: "0 people · 0 new this month")
                     : CheinCopy(zh: "\(ClubFixtures.customers.count) 位 · 本月新增 2", en: "\(ClubFixtures.customers.count) people · 2 new this month"),
                 style: .footnote,
@@ -234,16 +276,131 @@ struct CustomersScreen: View {
                                     customerRow(customer)
                                 }
                                 .modifier(L09CustomersEnter(index: index))
+                                .onAppear {
+                                    guard liveRows != nil, index == rows.count - 1, liveHasMore, !liveMoreFailed else { return }
+                                    Task { await loadMore() }
+                                }
                             }
                         }
                         .padding(.top, CheinSpace.xsSpace)
-                        OfficeText(copy: CheinCopy(zh: "没有更多了", en: "No more"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, CheinSpace.xsSpace)
+                        listFooter
                     }
                 }
             }
             .id(listKey)
+        }
+    }
+
+    /// 没有更多了 for the samples and a finished live list; a live list with more pages shows its paging state.
+    @ViewBuilder private var listFooter: some View {
+        if liveRows != nil && liveLoadingMore {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .padding(.top, CheinSpace.xsSpace)
+        } else if liveRows != nil && liveMoreFailed {
+            Button {
+                Task { await loadMore() }
+            } label: {
+                OfficeText(copy: CheinCopy(zh: "加载失败，点击重试", en: "Couldn't load more. Tap to retry"), style: .caption,
+                           color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(OfficePressStyle())
+        } else if liveRows == nil || !liveHasMore {
+            OfficeText(copy: CheinCopy(zh: "没有更多了", en: "No more"), style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, CheinSpace.xsSpace)
+        }
+    }
+
+    @MainActor @ViewBuilder private var signInSheet: some View {
+        if let live = L09Live.data {
+            live.l09SignInView()
+        }
+    }
+
+    /// First page of the live list (and every filter / keyword / retry change). Rows on screen stay while it reads.
+    @MainActor private func loadLive() async {
+        guard let base = L09Live.data, let data = L09CustomersLive.data else { return }
+        guard base.l09SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if liveRows == nil { mode = "loading" }
+        if liveClubID == nil {
+            let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: base)
+            guard !Task.isCancelled else { return }
+            switch club {
+            case .loaded(let id):
+                liveClubID = id
+            case .failed(let message):
+                mode = L09ClubResolve.state(for: message)
+                return
+            case .empty:
+                mode = "missing-param"
+                return
+            case .loading:
+                return
+            }
+        }
+        guard let clubID = liveClubID else { return }
+        let code: String = L09CustomersLive.filterCodes[min(max(filter, 0), L09CustomersLive.filterCodes.count - 1)]
+        let result: CheinLoad<L09LiveCustomerPage> = await data.l09Customers(clubID: clubID, filter: code, keyword: applied, pageNum: 1)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            liveRows = []
+            liveTotal = 0
+            liveMonthNew = 0
+            liveHasMore = false
+            livePage = 1
+            liveMoreFailed = false
+            mode = "normal"
+        case .failed(let message):
+            mode = L09ClubResolve.state(for: message)
+        case .loaded(let page):
+            liveRows = page.rows.map { (row: L09LiveCustomer) -> ClubCustomer in L09CustomersLive.customer(row) }
+            liveTotal = page.total
+            liveMonthNew = page.monthNew
+            liveHasMore = page.hasMore
+            livePage = 1
+            liveMoreFailed = false
+            if mode != "normal" { reloaded += 1 }
+            mode = "normal"
+        }
+    }
+
+    /// The next server page, appended without duplicates (the old list's onReachBottom).
+    @MainActor private func loadMore() async {
+        guard let data = L09CustomersLive.data, let clubID = liveClubID, let current = liveRows,
+              liveHasMore, !liveLoadingMore else { return }
+        let key: String = liveKey
+        let next: Int = livePage + 1
+        let code: String = L09CustomersLive.filterCodes[min(max(filter, 0), L09CustomersLive.filterCodes.count - 1)]
+        liveLoadingMore = true
+        liveMoreFailed = false
+        let result: CheinLoad<L09LiveCustomerPage> = await data.l09Customers(clubID: clubID, filter: code, keyword: applied, pageNum: next)
+        liveLoadingMore = false
+        guard key == liveKey else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            liveHasMore = false
+        case .failed:
+            liveMoreFailed = true
+        case .loaded(let page):
+            let seen: Set<Int> = Set(current.map { (row: ClubCustomer) -> Int in row.id })
+            let fresh: [ClubCustomer] = page.rows
+                .filter { (row: L09LiveCustomer) -> Bool in !seen.contains(row.id) }
+                .map { (row: L09LiveCustomer) -> ClubCustomer in L09CustomersLive.customer(row) }
+            liveRows = current + fresh
+            liveTotal = page.total
+            liveMonthNew = page.monthNew
+            livePage = next
+            liveHasMore = page.hasMore && !fresh.isEmpty
         }
     }
 
@@ -347,6 +504,7 @@ struct CustomersScreen: View {
         guard !reloading else { return }
         reloading = true
     }
+
 
     private func applyKeyword() {
         let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)

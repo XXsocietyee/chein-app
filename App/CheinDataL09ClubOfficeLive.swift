@@ -198,5 +198,6 @@ extension L09ClubOfficeLive {
     static func register(_ session: AppSession) {
         let live: L09ClubOfficeLive = L09ClubOfficeLive(session: session)
         CheinData.register(L09ClubOfficeData.self, live)
+        CheinData.register(L09CustomersData.self, live)
     }
 }
