@@ -301,6 +301,8 @@ struct L02Fav: Identifiable {
     let type: CheinCopy
     let page: String
     let kind: String
+    /// Live server cover (nil for the prototype sample).
+    var imageURL: String? = nil
 }
 
 enum L02Favs {
@@ -326,6 +328,8 @@ struct L02PostCard: Identifiable {
     let text: CheinCopy
     let likes: Int
     let comments: Int
+    /// Live server picture (nil for the prototype sample).
+    var imageURL: String? = nil
 }
 
 struct L02Notice: Identifiable {

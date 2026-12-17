@@ -1,0 +1,316 @@
+import SwiftUI
+import CheinRoute
+import L02Discover
+
+/// Live data for the L02Discover part-b pages (square · my-likes · notifications · notify-settings · scan-entry),
+/// built from the same `AppSession` readers and Core services the retired screens used:
+/// - square: `SessionSquareBrowserView` → `session.squareReader` + `session.socialActionCoordinator`
+/// - my-likes: `MPFavoritesLinkHost` → `session.profileFavoritesReader`, `makeTopicUnlikeController`,
+///   `makeProfileFavoriteRemovalController`
+/// - notifications: `SessionMessagingHome` → `session.messagingReader`
+/// - notify-settings: `PlayerNotificationSettings` → `NativeNotificationPermissionAdapter`
+/// - scan-entry: `PlayerCodeEntry` → `NativeQRScanner`, `ScanRouter`, `NativeEntryLandingView`
+@MainActor final class L02DiscoverSocialLive: L02DiscoverSocialData {
+    private let session: AppSession
+    /// Posts last read, so a write knows the post's generation and the removal controller gets the row it reviewed.
+    private var squarePosts: [Int: SquarePost] = [:]
+    private var savedPosts: [Int: SquarePost] = [:]
+    private var savedScope: UUID?
+    private let ownerID = UUID()
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session.account != nil }
+
+    // MARK: square
+
+    func squarePost(id: String?) async -> CheinLoad<L02LiveSquarePost> {
+        let reader = session.squareReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let post: SquarePost
+        do {
+            if let raw = id, let value = Int(raw), value > 0 {
+                post = try await reader.squareDetail(id: value)
+            } else {
+                let page: SquareFeedPage = try await reader.squareFeed(query: SquareQuery(), cursor: nil)
+                guard let first = page.items.first else { return .empty }
+                post = first
+            }
+        } catch {
+            if let failure = error as? SquareReadFailure, failure == .unavailable { return .empty }
+            return .failed(message: "")
+        }
+        squarePosts[post.id] = post
+        var rows: [SquareComment] = []
+        var commentsFailed = false
+        do {
+            let page: SquareCommentPage
+            if post.generation == .unknown {
+                page = try await reader.squareComments(postID: post.id, pageNumber: 1)
+            } else {
+                page = try await reader.squareComments(route: SquareContentRoute(id: post.id, generation: post.generation), pageNumber: 1)
+            }
+            rows = page.items
+        } catch {
+            commentsFailed = true
+        }
+        let me: Int = session.account?.id ?? 0
+        let comments: [L02LiveSquareComment] = rows.map { row in
+            L02LiveSquareComment(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
+                                 text: row.contents ?? "", likes: row.likeCount ?? 0, liked: row.isLiked == 1,
+                                 mine: me > 0 && row.memberID == me, removed: row.lifecycle != "PUBLISHED")
+        }
+        return .loaded(L02LiveSquarePost(
+            id: String(post.id), author: Self.name(post.nickname), when: post.createTime, text: post.contents ?? "",
+            imageURLs: post.images, likes: post.likeCount ?? 0, liked: post.isLiked == 1,
+            commentTotal: post.commentCount ?? rows.count, mine: me > 0 && post.memberID == me,
+            comments: comments, commentsFailed: commentsFailed))
+    }
+
+    func squareLike(postID: String, on: Bool) async -> L02LiveWrite {
+        guard let id = Int(postID), let post = squarePosts[id] else { return .failed(message: "") }
+        let command: SocialActionCommand
+        if post.generation == .communityV1 {
+            command = .postAction(.like, enabled: on, requestID: UUID().uuidString)
+        } else {
+            // The legacy like endpoint toggles; only send it when it moves toward the requested state.
+            guard (post.isLiked == 1) != on else { return .done }
+            command = .legacyPostLike
+        }
+        return await social(command, target: .post(id))
+    }
+
+    func squareComment(postID: String, text: String) async -> L02LiveWrite {
+        guard let id = Int(postID), let post = squarePosts[id] else { return .failed(message: "") }
+        let command: SocialActionCommand = post.generation == .communityV1
+            ? .communityComment(text: text, requestID: UUID().uuidString)
+            : .comment(text: text)
+        return await social(command, target: .post(id))
+    }
+
+    /// Same review → confirm path as the square screens; a write is never reported done without a receipt.
+    private func social(_ command: SocialActionCommand, target: SocialActionTarget) async -> L02LiveWrite {
+        guard session.account != nil else { return .signInRequired }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let review: SocialActionReview
+        do {
+            review = try await coordinator.prepare(command, target: target, ownerID: ownerID, expectedIdentity: coordinator.identity)
+        } catch let block as SocialActionBlock {
+            return block == .signIn ? .signInRequired : .failed(message: "")
+        } catch {
+            return .failed(message: "")
+        }
+        await coordinator.confirm(review)
+        switch coordinator.state(target: target, generation: command.requiredGeneration) {
+        case .acknowledged:
+            return .done
+        case .notSent, .rejected, .idle:
+            return .failed(message: "")
+        default:
+            return .unknown
+        }
+    }
+
+    // MARK: my-likes
+
+    func saved() async -> CheinLoad<L02LiveSaved> {
+        guard session.account != nil else { return .failed(message: "") }
+        let reader = session.profileFavoritesReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let scope = reader.scope
+        do {
+            let posts: AccountCollectionPostPage = try await reader.favoritePosts(pageNumber: 1, pageSize: 20)
+            let topics: TopicPage = try await reader.favoriteTopics(pageNumber: 1, pageSize: 20)
+            savedScope = scope
+            savedPosts = [:]
+            for row in posts.rows { savedPosts[row.id] = row }
+            let postRows: [L02LiveSavedPost] = posts.rows.map { row in
+                L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
+                                 text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
+                                 imageURL: row.images.first)
+            }
+            let topicRows: [L02LiveSavedTopic] = topics.rows.map { row in
+                let detail: String = row.favoriteCategoryText ?? row.addressName ?? ""
+                return L02LiveSavedTopic(id: String(row.id), name: row.name, detail: detail, imageURL: row.imageURL)
+            }
+            if postRows.isEmpty && topicRows.isEmpty { return .empty }
+            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows))
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    func unsave(kind: String, id: String) async -> L02LiveWrite {
+        guard session.account != nil else { return .signInRequired }
+        guard let value = Int(id), value > 0 else { return .failed(message: "") }
+        if kind == "topic" {
+            guard let controller = session.makeTopicUnlikeController(),
+                  let request = controller.request(topicID: value) else { return .failed(message: "") }
+            await controller.confirm(request)
+            switch controller.phase {
+            case .removed:
+                controller.dismissResult()
+                return .done
+            case .failed(_, let message):
+                controller.dismissResult()
+                return .failed(message: message ?? "")
+            default:
+                return .unknown
+            }
+        }
+        let reader = session.profileFavoritesReader
+        guard let post = savedPosts[value], let scope = savedScope, reader.scope == scope,
+              let controller = session.makeProfileFavoriteRemovalController(scope: scope),
+              let request = controller.begin(post: post, collectionScope: scope) else { return .failed(message: "") }
+        await controller.prepare(request)
+        if controller.phase == .reviewed, let review = controller.review {
+            await controller.confirm(review)
+        }
+        switch controller.phase {
+        case .removed:
+            savedPosts[value] = nil
+            return .done
+        case .failed:
+            return .failed(message: "")
+        default:
+            return .unknown
+        }
+    }
+
+    // MARK: notifications
+
+    func notices() async -> CheinLoad<[L02LiveNotice]> {
+        guard session.account != nil else { return .failed(message: "") }
+        let reader: MessagingSessionReader = session.messagingReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        do {
+            let rows: [MessagingConversation] = try await reader.messagingConversations()
+            if rows.isEmpty { return .empty }
+            return .loaded(rows.map { row in Self.notice(row) })
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    /// An inbox conversation as a notice row. Every row opens the conversation list (L06 `im-list`).
+    private static func notice(_ row: MessagingConversation) -> L02LiveNotice {
+        let kind: Int
+        let symbol: String
+        switch row.kind {
+        case .direct:
+            kind = 1
+            symbol = "bubble.left"
+        case .group:
+            kind = 1
+            symbol = "person.3"
+        case .merchant:
+            kind = 3
+            symbol = "storefront"
+        case .system, .unknown:
+            kind = 3
+            symbol = "megaphone"
+        }
+        return L02LiveNotice(id: "im-\(row.id)", kind: kind, unread: (row.unread ?? 0) > 0, symbol: symbol,
+                             title: name(row.counterparty?.nickname), body: row.lastMessageText ?? "",
+                             when: row.lastMessageAt ?? "", page: "im-list", param: String(row.id))
+    }
+
+    // MARK: notify-settings
+
+    func pushStatus() async -> L02LivePushStatus {
+        let adapter = NativeNotificationPermissionAdapter()
+        guard let snapshot = try? await adapter.read() else { return .notDetermined }
+        return Self.push(snapshot.authorization)
+    }
+
+    func requestPush() async -> L02LivePushStatus {
+        let adapter = NativeNotificationPermissionAdapter()
+        let before: L02LivePushStatus = await pushStatus()
+        if before == .notDetermined {
+            try? await adapter.requestFromUserAction()
+        } else {
+            try? await adapter.openSettingsFromUserAction()
+        }
+        return await pushStatus()
+    }
+
+    private static func push(_ value: NativeNotificationPermissionAuthorization) -> L02LivePushStatus {
+        switch value {
+        case .notDetermined: return .notDetermined
+        case .denied: return .denied
+        case .authorized, .provisional, .ephemeral: return .allowed
+        case .unknown: return .notDetermined
+        }
+    }
+
+    // MARK: scan-entry
+
+    func scan(_ payload: String) -> L02LiveScan {
+        let router = ScanRouter(links: NativeEntryLinkPolicy(verifiedHTTPSOrigins: AppSession.verifiedLinkOrigins()))
+        guard case .entry(let intent) = router.route(payload) else { return .invalid }
+        switch intent {
+        case .content(let target):
+            if let page = Self.page(target.kind) {
+                return .open(page: page, params: ["id": String(target.id)])
+            }
+            return landing(intent)
+        case .teamInvitation, .publicMerchant, .badge:
+            return landing(intent)
+        default:
+            return .invalid
+        }
+    }
+
+    func scanner(onCode: @escaping (String) -> Void) -> AnyView {
+        AnyView(NativeQRScanner(onScan: onCode))
+    }
+
+    /// Same hand-off as the retired code entry: the session owns the entry, the landing shows it.
+    private func landing(_ intent: NativeEntryIntent) -> L02LiveScan {
+        session.receiveNativeIntent(intent)
+        guard let entry = session.nativeEntry else { return .invalid }
+        return .landing(AnyView(L02DiscoverSocialLanding(entry: entry, session: session)))
+    }
+
+    private static func page(_ kind: NativeContentTarget.Kind) -> String? {
+        switch kind {
+        case .activity: return "activity-detail"
+        case .club: return "club-detail"
+        case .topic: return "topic-detail"
+        case .template: return "template-detail"
+        case .post: return "square"
+        case .poi: return "poi-detail"
+        case .roamSession: return nil
+        }
+    }
+
+    private static func name(_ raw: String?) -> String {
+        let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? "城瘾玩家" : value
+    }
+}
+
+/// The app landing for a scanned team invite, merchant home, badge or roam session. Closing it releases the entry.
+@MainActor private struct L02DiscoverSocialLanding: View {
+    let entry: NativeEntryPresentation
+    @ObservedObject var session: AppSession
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NativeEntryLandingView(entry: entry, session: session, goHome: { dismiss() })
+            .onChange(of: session.nativeEntry?.id) { _, id in
+                if id != entry.id { dismiss() }
+            }
+            .onDisappear {
+                if session.nativeEntry?.id == entry.id { session.dismissNativeEntry() }
+            }
+    }
+}
+
+@MainActor enum L02DiscoverSocialLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L02DiscoverSocialData.self, L02DiscoverSocialLive(session: session))
+    }
+}
