@@ -2,6 +2,33 @@ import CheinAssets
 import CheinRoute
 import CheinDesign
 import SwiftUI
+
+/// Finger-release springs and rubber-band tracking for this lane. Button motion stays on `CheinMotion`.
+enum L09Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+
+    static func release(_ fallback: Animation, response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        velocity == 0 ? fallback : spring(response: response, dampingFraction: dampingFraction, velocity: velocity)
+    }
+}
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -65,7 +92,9 @@ struct OfficeHost<Content: View>: View {
     @State private var trackingEdge = false
     @State private var sheetOpen = false
     @State private var swipeTick = 0
-    @State private var swipeHaptic = CheinHaptic.light
+    @State private var swipeHaptic = CheinHaptic.selection
+    @State private var snapArmed = false
+    @State private var backToken = 0
 
     var body: some View {
         let actions = OfficeActions(
@@ -75,11 +104,12 @@ struct OfficeHost<Content: View>: View {
                 noticeTick += 1
             },
             open: { id in
-                guard !leaving else { return }
+                backToken += 1
                 arrived = false
                 drag = 0
                 leaving = false
                 trackingEdge = false
+                snapArmed = false
                 let route = OfficeRoutes.parse(id)
                 if route.id == "club-customer-detail", savedRemark?.id != (route.memberId ?? 41) { savedRemark = nil }
                 pushed.append(CheinLink.to(id))
@@ -110,7 +140,7 @@ struct OfficeHost<Content: View>: View {
                         .background(CheinColor.ground.ignoresSafeArea())
                         .offset(x: index == pushed.count - 1 ? frontX(width) : behindX(width))
                         .brightness(index == pushed.count - 1 ? 0 : behindDim(width))
-                        .allowsHitTesting(index == pushed.count - 1 && !leaving)
+                        .allowsHitTesting(index == pushed.count - 1)
                         .accessibilityHidden(index != pushed.count - 1)
                         .simultaneousGesture(edgeSwipe(width))
                         .onAppear {
@@ -153,16 +183,20 @@ struct OfficeHost<Content: View>: View {
         .cheinHaptic(swipeHaptic, trigger: swipeTick)
     }
 
-    private func beginBack(_ motion: Animation) {
-        guard !pushed.isEmpty, !leaving else { return }
-        withAnimation(motion) {
+    private func beginBack(_ motion: Animation, velocity: CGFloat = 0, response: Double = 0.36, damping: Double = 0.86) {
+        guard !pushed.isEmpty else { return }
+        backToken += 1
+        let token = backToken
+        withAnimation(L09Feel.release(motion, response: response, dampingFraction: damping, velocity: velocity)) {
             leaving = true
         } completion: {
-            if OfficeRoutes.parse(pushed.removeLast()).id == "club-customers" { savedRemark = nil }
+            guard token == backToken else { return }
+            if pushed.isEmpty == false, OfficeRoutes.parse(pushed.removeLast()).id == "club-customers" { savedRemark = nil }
             leaving = false
             arrived = !pushed.isEmpty
             drag = 0
             trackingEdge = false
+            snapArmed = false
         }
     }
 
@@ -191,25 +225,41 @@ struct OfficeHost<Content: View>: View {
                 if !trackingEdge {
                     guard value.startLocation.x <= CheinSpace.titleToContent else { return }
                     trackingEdge = true
+                    if leaving {
+                        backToken += 1
+                        leaving = false
+                    }
                 }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                let raw = value.translation.width
                 withTransaction(transaction) {
-                    drag = raw < 0 ? raw / 3 : raw
+                    drag = L09Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = value.translation.width > width / 2
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    swipeHaptic = .selection
+                    swipeTick += 1
+                } else if inZone == false {
+                    snapArmed = false
                 }
             }
             .onEnded { value in
                 guard trackingEdge else { return }
                 trackingEdge = false
-                if value.predictedEndTranslation.width > width / 2 {
-                    swipeHaptic = .light
-                    swipeTick += 1
-                    beginBack(CheinMotion.swipeBackFinish)
+                let projected = value.predictedEndTranslation.width
+                if projected > width / 2 {
+                    if snapArmed == false {
+                        swipeHaptic = .selection
+                        swipeTick += 1
+                    }
+                    snapArmed = false
+                    beginBack(CheinMotion.swipeBackFinish, velocity: value.velocity.width, response: 0.32, damping: 1)
                 } else {
-                    swipeHaptic = .selection
-                    swipeTick += 1
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
+                        drag = 0
+                    }
                 }
             }
     }
@@ -479,7 +529,7 @@ struct OfficeDangerButton: View {
         }
         .buttonStyle(OfficePressStyle())
         .disabled(!enabled)
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -511,7 +561,7 @@ struct OfficeMiniButton: View {
         }
         .buttonStyle(OfficePressStyle())
         .disabled(!enabled)
-        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -791,7 +841,7 @@ struct OfficeStatus: View {
                     }
                     .buttonStyle(OfficePressStyle())
                     .fixedSize(horizontal: true, vertical: true)
-                    .cheinHaptic(.medium, trigger: taps)
+                    .cheinHaptic(.light, trigger: taps)
                 } else if primary {
                     CheinButton(actionTitle.text(lang), action: action)
                 } else {
@@ -1191,6 +1241,8 @@ struct OfficePresenter<Content: View>: View {
     @State private var cardHeight: CGFloat = 0
     @State private var covered = false
     @State private var lightTick = 0
+    @State private var snapArmed = false
+    @State private var dismissToken = 0
 
     private var motion: Animation {
         kind == .menu ? CheinMotion.pop : CheinMotion.sheet
@@ -1271,16 +1323,21 @@ struct OfficePresenter<Content: View>: View {
         return drag
     }
 
-    private func dismiss() {
-        guard !leaving else { return }
+    private func dismiss(velocity: CGFloat = 0, tick: Bool = true) {
         guard presented else {
             onDismiss()
             return
         }
-        lightTick += 1
-        withAnimation(motion) {
+        if tick { lightTick += 1 }
+        snapArmed = false
+        dismissToken += 1
+        let token = dismissToken
+        let response = kind == .menu ? 0.36 : 0.33
+        let damping = kind == .menu ? 0.78 : 1.0
+        withAnimation(L09Feel.release(motion, response: response, dampingFraction: damping, velocity: velocity)) {
             leaving = true
         } completion: {
+            guard token == dismissToken else { return }
             onDismiss()
         }
     }
@@ -1289,20 +1346,37 @@ struct OfficePresenter<Content: View>: View {
         DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
             .onChanged { value in
                 guard !covered else { return }
+                if leaving {
+                    dismissToken += 1
+                    leaving = false
+                }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 let raw = value.translation.height
                 withTransaction(transaction) {
                     drag = raw < 0 ? -pow(-raw, 0.7) : raw
                 }
+                let height = max(cardHeight, 1)
+                let inZone = raw > height / 2
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    lightTick += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard !covered else { return }
                 let height = max(cardHeight, 1)
                 if value.predictedEndTranslation.height > height / 2 {
-                    dismiss()
+                    dismiss(velocity: value.velocity.height, tick: snapArmed == false)
                 } else {
-                    withAnimation(motion) { drag = 0 }
+                    snapArmed = false
+                    let response = kind == .menu ? 0.36 : 0.33
+                    let damping = kind == .menu ? 0.78 : 1.0
+                    withAnimation(L09Feel.release(motion, response: response, dampingFraction: damping, velocity: value.velocity.height)) {
+                        drag = 0
+                    }
                 }
             }
     }

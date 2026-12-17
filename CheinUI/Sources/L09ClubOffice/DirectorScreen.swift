@@ -250,7 +250,7 @@ struct DirectorScreen: View {
                         OfficeFilterChip(item.text(lang), isOn: role == index) { role = index }
                     }
                 }
-                CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), haptic: .success) {
+                CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), haptic: .light) {
                     sheet = nil
                     let name = L09DirFixture.members[member]
                     let job = L09DirFixture.roles[role]
@@ -296,7 +296,7 @@ struct DirectorScreen: View {
                 OfficeFieldLabel(title: CheinCopy(zh: "现场原因（选填）", en: "On-site reason (optional)"))
                 L09DirTextArea(placeholder: CheinCopy(zh: "写明放行原因", en: "State the reason for approval"), text: $unlockReason, limit: 200)
                 OfficeText(copy: CheinCopy(zh: "玩家进度与发放状态保持不变", en: "Player progress and reward status stay unchanged"), style: .footnote, color: CheinColor.textTertiary)
-                CheinButton(CheinCopy(zh: "放行", en: "Allow").text(lang), haptic: .success) {
+                CheinButton(CheinCopy(zh: "放行", en: "Allow").text(lang), haptic: .light) {
                     full = nil
                     office.report(CheinCopy(zh: "已放行 · 全部队伍可进入下一章", en: "Released · All teams can move on to the next chapter"), .success)
                 }
