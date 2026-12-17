@@ -753,6 +753,8 @@ struct ClubBadgesPage: View {
     @State private var membersPhase = "loading"
     @State private var confirming: L08Person?
     @State private var confirmBadge: String?
+    /// Live: readable copy for a failed read (signed out / offline) instead of the provider's fail code.
+    @State private var liveFail: CheinCopy?
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
@@ -770,10 +772,17 @@ struct ClubBadgesPage: View {
 
     private func loadLive() async {
         guard let data else { return }
-        guard data.isSignedIn, let clubID, !clubID.isEmpty else {
+        guard data.isSignedIn else {
+            liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
             phase = "error"
             return
         }
+        guard let clubID, !clubID.isEmpty else {
+            liveFail = nil
+            phase = "error"
+            return
+        }
+        liveFail = nil
         if liveBoard == nil { phase = "loading" }
         switch await data.clubBadges(clubID: clubID) {
         case .loaded(let board):
@@ -789,7 +798,16 @@ struct ClubBadgesPage: View {
             badges = []
             phase = "normal"
         case .failed(let message):
-            liveNotice = message == L08LiveFail.unavailable ? nil : message
+            // Fail codes (`L08LiveFail.*`) are never shown as text.
+            let codes: [String] = [L08LiveFail.unavailable, L08LiveFail.signedOut, L08LiveFail.forbidden, L08LiveFail.gone, L08LiveFail.offline]
+            liveNotice = codes.contains(message) ? nil : message
+            if message == L08LiveFail.signedOut {
+                liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
+            } else if message == L08LiveFail.offline {
+                liveFail = CheinCopy(zh: "检查网络后重试", en: "Check your network and retry")
+            } else {
+                liveFail = nil
+            }
             phase = "error"
         case .loading:
             phase = "loading"
@@ -833,14 +851,16 @@ struct ClubBadgesPage: View {
     }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: L08Data.bund.name) {
+        // Live: the board carries no club name, so the sample club's name is not shown under the title.
+        let subtitle: CheinCopy? = data == nil ? L08Data.bund.name : nil
+        return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle) {
             if phase == "loading" {
                 L08RsSkeleton()
             } else if phase == "error" {
                 L08RsRetryBox(
                     symbol: "exclamationmark.triangle",
                     title: CheinCopy(zh: "勋章列表没加载成功", en: "Couldn't load badges"),
-                    detail: liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? L08RsCopy.hiccup,
+                    detail: liveFail ?? liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? L08RsCopy.hiccup,
                     showsBack: true
                 ) {
                     if data != nil {
