@@ -11,7 +11,11 @@ import Foundation
 public enum CheinData {
     private static var providers: [ObjectIdentifier: Any] = [:]
 
+    /// Readable off the main actor (routing helpers are nonisolated); written only on the main actor.
+    nonisolated(unsafe) public private(set) static var liveFlag = false
+
     public static func register<T>(_ type: T.Type, _ provider: T) {
+        liveFlag = true
         providers[ObjectIdentifier(type)] = provider
     }
 
@@ -23,7 +27,10 @@ public enum CheinData {
     public static var isLive: Bool { !providers.isEmpty }
 
     /// Tests only.
-    public static func reset() { providers.removeAll() }
+    public static func reset() {
+        providers.removeAll()
+        liveFlag = false
+    }
 }
 
 /// Result of a live read, so pages can show their loading / empty / error states from real data.

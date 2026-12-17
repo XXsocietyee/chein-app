@@ -42,6 +42,33 @@ public enum CheinRoute {
 public enum CheinSessionPage {
     public static let orders = "subpackageMember/order/order"
 
+    /// Page ids whose native page reads live data (12-17 data wave). While live providers are registered
+    /// (signed in), these no longer open an old screen; guests, previews and CheinHost keep the old mapping.
+    public static let nativeWhenLive: Set<String> = [
+        "badges", "growth", "leaderboard", "report-list", "report-detail", "complaint", "appeal", "invite",
+        "invoice-list", "invoice-apply", "invoice-detail", "invoice-titles", "invoice-title-edit", "points-history",
+        "withdraw-history", "settings", "about", "marketing", "privacy", "legal", "deregister", "market",
+        "market-pass", "market-pass-order", "market-membership", "market-library", "market-gift", "pass-reveal",
+        "participation-list", "participation-detail", "journey-promo", "journey-xmas", "p3-badge-wall",
+        "p3-stamp-album", "p3-stamp-camera", "p3-object-cards", "info-guide", "earnings", "income-detail",
+        "earnings-analysis", "template-shelf", "order-list", "order-detail", "refund", "ticket-wallet",
+        "coupon-wallet", "ticket-detail", "play-circle", "poi-challenge", "home-feed", "topic-list", "activity-list",
+        "search", "search-results", "search-map", "follow-list", "follow-list-followers", "user-profile-self",
+        "address-list", "address-edit", "profile-edit", "publish-template", "club-workbench", "club-settlement",
+        "clubs", "post-feed", "template", "impact-month", "roam", "club-apply", "club-create", "club-enroll",
+        "my-teams", "team-join", "im-list", "post-compose", "post-detail", "my-likes", "notify-settings",
+        "scan-entry", "square", "official-routes", "roam-nearby", "roam-passport", "roam-history",
+        "tools-monthly-recap", "tools-goals", "tools-anniversary", "tools-export"
+    ]
+
+    /// The page id's own old screen, or nil when its native page reads live data (only for a page opened as
+    /// itself — lanes that borrow another id's old screen for a different page keep calling `path(for:)`).
+    public static func pathUnlessNative(for id: String) -> String? {
+        if CheinData.liveFlag, nativeWhenLive.contains(id) { return nil }
+        return path(for: id)
+    }
+
+    /// Page id → old (mini-program parity) screen.
     public static func path(for id: String) -> String? {
         switch id {
         case "home-feed", "topic-list": "pages/index/index"
@@ -158,7 +185,7 @@ public struct CheinRoutedPage<Fallback: View>: View {
     }
 
     public var body: some View {
-        if let sessionPage, let path = CheinSessionPage.path(for: id == "follow-list" && params["tab"] == "1" ? "follow-list-followers" : id) {
+        if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: id == "follow-list" && params["tab"] == "1" ? "follow-list-followers" : id) {
             sessionPage(path).id(path)
         } else if let routed = CheinRoute.view(id, state: state, params: params) {
             routed
