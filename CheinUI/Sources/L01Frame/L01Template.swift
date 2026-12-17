@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // MARK: - 模板 root (proto/pages/core/roots.js `template`)
@@ -21,9 +22,59 @@ struct TemplateRoot: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var carouselPos: Int?
+    /// Live templates (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
+    @State private var live: CheinLoad<L01LiveTemplates>? = nil
+    @State private var reloads = 0
 
-    private var cards: [L01Fixtures.Topic] { Array(L01Fixtures.topics.prefix(3)) }
-    private var ambientIndex: Int { state == "normal" ? session.carousel : 0 }
+    private var loaded: L01LiveTemplates? {
+        if case .loaded(let value)? = live { return value }
+        return nil
+    }
+
+    /// The prototype state, or the one the live read answers.
+    private var shown: String {
+        guard let live else { return state }
+        switch live {
+        case .loading: return "loading"
+        case .empty: return "empty"
+        case .failed: return "error"
+        case .loaded(let value): return value.isEmpty ? "empty" : "normal"
+        }
+    }
+
+    private static func topic(_ item: L01LiveTemplate) -> L01Fixtures.Topic {
+        var topic = L01Fixtures.Topic(
+            id: item.id,
+            title: CheinCopy(zh: item.title, en: item.title),
+            sub: CheinCopy(zh: item.sub, en: item.sub),
+            tag: CheinCopy(zh: item.tagZh, en: item.tagEn),
+            meta: CheinCopy(zh: item.metaZh, en: item.metaEn)
+        )
+        topic.coverURL = item.coverURL
+        return topic
+    }
+
+    private var cards: [L01Fixtures.Topic] {
+        if let loaded { return loaded.themes.prefix(3).map(TemplateRoot.topic) }
+        return Array(L01Fixtures.topics.prefix(3))
+    }
+    private var ambientIndex: Int { shown == "normal" ? session.carousel : 0 }
+
+    private func load() async {
+        guard let provider = L01Live.provider else {
+            live = nil
+            return
+        }
+        if live == nil { live = .loading }
+        let result = await provider.l01Templates()
+        guard !Task.isCancelled else { return }
+        live = result
+        if case .loaded(let value) = result {
+            let count = min(3, value.themes.count)
+            session.carouselCount = count
+            if session.carousel >= count { session.carousel = 0 }
+        }
+    }
 
     var body: some View {
         L01Scroll {
@@ -34,7 +85,7 @@ struct TemplateRoot: View {
                 }
                 L01TplFolderTabs(
                     titles: [CheinCopy(zh: "主题", en: "Themes"), CheinCopy(zh: "玩法", en: "Games")],
-                    counts: [L01Fixtures.topics.count, L01Fixtures.gameBadgeCount],
+                    counts: loaded.map { [$0.themes.count, $0.games.count] } ?? [L01Fixtures.topics.count, L01Fixtures.gameBadgeCount],
                     index: $session.templateTab
                 )
                 .padding(.top, CheinSpace.side)
@@ -42,7 +93,10 @@ struct TemplateRoot: View {
                 content
             }
             .overlay(alignment: .top) {
-                L01TplPullRefresh { session.toast(L01TplPullRefresh.refreshed) }
+                L01TplPullRefresh {
+                    session.toast(L01TplPullRefresh.refreshed)
+                    if live != nil { reloads += 1 }
+                }
             }
         }
         .padding(.top, -CheinSpace.side)
@@ -55,13 +109,16 @@ struct TemplateRoot: View {
             .animation(reduce ? nil : CheinMotion.sheet, value: ambientIndex)
         }
         .onAppear { session.startCarousel() }
+        .task(id: reloads) { await load() }
     }
 
     @ViewBuilder
     private var content: some View {
-        if state == "loading" {
+        if shown == "loading" {
             L01TplSkeleton(kind: .cards)
-        } else if state == "empty" {
+        } else if shown == "error" {
+            failed
+        } else if shown == "empty" {
             L01TplStateBox(
                 symbol: "sparkles",
                 title: CheinCopy(zh: "还没有可用的模板", en: "No templates available yet"),
@@ -78,6 +135,19 @@ struct TemplateRoot: View {
             .id(session.templateTab)
             .transition(.opacity)
         }
+    }
+
+    /// A failed live read: one forward action, retry.
+    private var failed: some View {
+        let message: String
+        if case .failed(let text)? = live { message = text } else { message = "" }
+        let copy = L01Live.failedCopy(message)
+        return L01TplStateBox(
+            symbol: "wifi.exclamationmark",
+            title: CheinCopy(zh: "模板加载失败", en: "Couldn't load templates"),
+            detail: CheinCopy(zh: copy.zh, en: copy.en),
+            actionTitle: CheinCopy(zh: "重试", en: "Retry")
+        ) { reloads += 1 }
     }
 
     // MARK: carousel
@@ -115,7 +185,7 @@ struct TemplateRoot: View {
         L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
             Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 ZStack(alignment: .bottomLeading) {
-                    L01TplCover(tint: L01TplTint.of(index), picture: topic.picture)
+                    L01TplCover(tint: L01TplTint.of(index), picture: topic.picture, coverURL: topic.coverURL)
                     L01APictureBlur(picture: topic.picture)
                     // proto `.pcard::after`: clear to 78% black from 35% down.
                     LinearGradient(
@@ -171,11 +241,18 @@ struct TemplateRoot: View {
 
     // MARK: chips + lists
 
+    /// 全部 + the live categories, or the prototype chips.
+    private var chipTitles: [CheinCopy] {
+        guard let loaded else { return L01Fixtures.templateChips }
+        return [L01Fixtures.templateChips[0]] + loaded.chips.map { CheinCopy(zh: $0.name, en: $0.name) }
+    }
+
     private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let titles = chipTitles
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CheinRadius.s - 2) {
-                ForEach(L01Fixtures.templateChips.indices, id: \.self) { i in
-                    CheinChip(L01Fixtures.templateChips[i].text(lang), isOn: session.templateChip == i) {
+                ForEach(titles.indices, id: \.self) { i in
+                    CheinChip(titles[i].text(lang), isOn: session.templateChip == i) {
                         withAnimation(reduce ? nil : CheinMotion.push) { session.templateChip = i }
                     }
                     .accessibilityAddTraits(session.templateChip == i ? .isSelected : [])
@@ -195,9 +272,32 @@ struct TemplateRoot: View {
         return allow.contains(id)
     }
 
+    /// Live chip filter: 全部 (0) keeps everything; a chip index past the list also keeps everything.
+    private func liveMatches(_ item: L01LiveTemplate, in value: L01LiveTemplates) -> Bool {
+        let index = session.templateChip - 1
+        guard index >= 0, index < value.chips.count else { return true }
+        return item.categoryIDs.contains(value.chips[index].id)
+    }
+
+    private var themeRows: (all: [L01Fixtures.Topic], quick: [L01Fixtures.Topic]) {
+        if let loaded {
+            let themes = loaded.themes.filter { liveMatches($0, in: loaded) }
+            return (Array(themes.prefix(5)).map(TemplateRoot.topic), themes.filter { $0.quick }.map(TemplateRoot.topic))
+        }
+        return (Array(L01Fixtures.topics.prefix(5)).filter { matches($0.id) }, Array(L01Fixtures.topics.dropFirst(3)).filter { matches($0.id) })
+    }
+
+    private var gameRows: [L01Fixtures.Topic] {
+        if let loaded {
+            return loaded.games.filter { liveMatches($0, in: loaded) }.map(TemplateRoot.topic)
+        }
+        return (Array(L01Fixtures.topics.dropFirst(5)) + Array(L01Fixtures.topics.prefix(2))).filter { matches($0.id) }
+    }
+
     private var themeLists: some View {
-        let all = Array(L01Fixtures.topics.prefix(5)).filter { matches($0.id) }
-        let quick = Array(L01Fixtures.topics.dropFirst(3)).filter { matches($0.id) }
+        let rows = themeRows
+        let all = rows.all
+        let quick = rows.quick
         return VStack(alignment: .leading, spacing: 0) {
             if all.isEmpty && quick.isEmpty { filterEmpty }
             if !all.isEmpty {
@@ -215,7 +315,7 @@ struct TemplateRoot: View {
     }
 
     private var gameList: some View {
-        let games = (Array(L01Fixtures.topics.dropFirst(5)) + Array(L01Fixtures.topics.prefix(2))).filter { matches($0.id) }
+        let games = gameRows
         return VStack(alignment: .leading, spacing: 0) {
             if games.isEmpty {
                 filterEmpty
@@ -240,7 +340,7 @@ struct TemplateRoot: View {
         L01Hold(make: { session.cardHoldMenu(page: "template-detail", params: ["id": topic.id]) }) {
             Button { session.consumeTap { session.open("template-detail", params: ["id": topic.id], fromCard: true) } } label: {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture)
+                    L01TplCover(tint: L01TplTint.of(id: topic.id), picture: topic.picture, coverURL: topic.coverURL)
                         .frame(width: CheinSpace.rowHeight * 1.8, height: CheinSpace.rowHeight + CheinRadius.xs)
                         .clipShape(CheinRadius.continuous(CheinRadius.m))
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
@@ -304,10 +404,12 @@ enum L01TplTint {
 struct L01TplCover: View {
     let tint: Color
     var picture: String? = nil
+    /// Live cover (L01FrameData) over the prototype picture.
+    var coverURL: String? = nil
 
     var body: some View {
         if let picture {
-            CheinPicture(picture)
+            L01LivePicture(local: picture, url: coverURL)
                 .accessibilityHidden(true)
         } else {
             wash

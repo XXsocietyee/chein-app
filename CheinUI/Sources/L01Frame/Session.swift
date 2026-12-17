@@ -493,13 +493,16 @@ final class L01Session: ObservableObject {
         toast(CheinCopy(zh: "已撤销", en: "Undone"))
     }
 
+    /// Live 模板 carousel size (L01FrameData); nil keeps the prototype's three cards.
+    var carouselCount: Int? = nil
+
     func startCarousel() {
         carouselToken += 1
         let token = carouselToken
         func tick() {
             DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.carousel) { [weak self] in
                 guard let self, self.carouselToken == token, self.currentID == "template" else { return }
-                let count = min(3, L01Fixtures.topics.count)
+                let count = min(3, self.carouselCount ?? L01Fixtures.topics.count)
                 guard count > 0 else { return }
                 if !self.carouselHeld { self.carousel = (self.carousel + 1) % count }
                 tick()
