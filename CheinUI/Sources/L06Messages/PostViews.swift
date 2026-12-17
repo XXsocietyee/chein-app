@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 @MainActor
 struct PostDetailView: View {
@@ -37,6 +38,9 @@ struct PostDetailView: View {
     @State private var burstTicks: [Int: Int] = [:]
     @State private var retrying = false
     @State private var appeared = false
+    /// The post read from live data (L06MessagesData); nil shows the prototype catalog post.
+    @State private var livePost: DetailPost?
+    @State private var liveID: Int?
     @FocusState private var writing: Bool
 
     private var showsThreads: Bool {
@@ -916,6 +920,7 @@ struct PostDetailView: View {
 
     private func makePost(defaultID: String) -> DetailPost {
         let id = postID.isEmpty ? defaultID : postID
+        if let livePost, livePost.id == id { return livePost }
         var item = Self.catalog(id)
         if let local = posts?.post(id: id) {
             let label = local.topic.isEmpty ? local.place : local.topic
@@ -931,13 +936,22 @@ struct PostDetailView: View {
     }
 
     private var viewCount: String {
-        postID.hasPrefix("np") ? "0" : countText(max(1200, max(post.likes, 1) * 28))
+        // The Square read has no view count; a live post never shows the prototype's estimate.
+        if livePost != nil { return "\u{2014}" }
+        return postID.hasPrefix("np") ? "0" : countText(max(1200, max(post.likes, 1) * 28))
     }
 
     private func retryFromError() {
         guard !retrying else { return }
         retrying = true
         session.bump(.selection)
+        if let liveID {
+            Task { @MainActor in
+                await loadLive(liveID)
+                retrying = false
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
             retrying = false
@@ -955,6 +969,13 @@ struct PostDetailView: View {
         guard !retrying else { return }
         retrying = true
         session.bump(.selection)
+        if let liveID {
+            Task { @MainActor in
+                await loadLive(liveID)
+                retrying = false
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
             retrying = false
@@ -976,6 +997,13 @@ struct PostDetailView: View {
         phase = state
         let fallback = showsThreads ? "th-a" : "hub1"
         postID = context["post"].flatMap { $0.isEmpty ? nil : $0 } ?? context["id"] ?? fallback
+        // A numeric post id with live data registered is a real Square post: read it, never the catalog.
+        if state == "normal", L06Live.data != nil, let id = Int(postID), id > 0 {
+            liveID = id
+            phase = "loading"
+            Task { @MainActor in await loadLive(id) }
+            return
+        }
         if posts?.removed.contains(postID) == true ||
             (postID.hasPrefix("np") && (phase == "signed-out" || posts?.post(id: postID) == nil)) {
             phase = "gone"
@@ -999,6 +1027,77 @@ struct PostDetailView: View {
         revealReplies()
     }
 
+    // MARK: - Live data
+
+    private func loadLive(_ id: Int) async {
+        guard let data = L06Live.data else { return }
+        let community = context["generation"] != "legacy"
+        let result: L06LivePostRead = await data.postDetail(id: id, community: community)
+        guard liveID == id else { return }
+        switch result {
+        case .failed(let failure):
+            let next: String
+            switch failure {
+            case .missing: next = "missing"
+            case .closed: next = "closed"
+            case .signInRequired: next = "empty"
+            case .network: next = "error"
+            }
+            withAnimation(CheinMotion.push) { phase = next }
+        case .loaded(let detail):
+            let item: DetailPost = Self.makeLivePost(detail.post, postID: postID)
+            let rows: [ThreadReply] = Self.liveReplies(detail.comments)
+            livePost = item
+            likeCount = item.likes
+            repostCount = item.reposts
+            commentCount = item.comments
+            liked = detail.post.liked
+            reposted = false
+            following = false
+            appeared = false
+            replies = rows
+            let next: String
+            if detail.commentsFailed && rows.isEmpty {
+                next = "comments-error"
+            } else if rows.isEmpty {
+                next = "comments-empty"
+            } else {
+                next = "normal"
+            }
+            withAnimation(CheinMotion.push) { phase = next }
+            revealReplies()
+        }
+    }
+
+    private static func makeLivePost(_ post: L06LivePost, postID: String) -> DetailPost {
+        let raw: String = post.authorName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name: CheinCopy = raw.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: raw, en: raw)
+        let author: String = post.mine ? "me" : "u\(post.authorID)"
+        return DetailPost(id: postID, authorID: author, name: name, verified: post.verified,
+                          topic: CheinCopy(zh: post.topic, en: post.topic), when: CheinCopy(zh: post.when, en: post.when),
+                          text: CheinCopy(zh: post.body, en: post.body), images: 0,
+                          likes: post.likes ?? 0, comments: post.comments ?? 0, reposts: post.reposts ?? 0, shares: 0, mine: post.mine)
+    }
+
+    private static func liveReplies(_ comments: [L06LiveComment]) -> [ThreadReply] {
+        var rows: [ThreadReply] = []
+        for (offset, comment) in comments.enumerated() {
+            let raw: String = comment.authorName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let who: CheinCopy = raw.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: raw, en: raw)
+            rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinCopy(zh: comment.when, en: comment.when),
+                                    text: CheinCopy(zh: comment.body, en: comment.body), likes: comment.likes ?? 0,
+                                    liked: comment.liked, authorID: "u\(comment.authorID)", age: (offset + 1) * 600))
+        }
+        return rows
+    }
+
+    /// Likes, reposts, follows and replies on a live post are not wired to a write yet; never fake them locally.
+    private func liveInteractionBlocked() -> Bool {
+        guard livePost != nil else { return false }
+        session.toast("暂时无法在这里互动", "You can't interact with this post here yet", haptic: .warning)
+        return true
+    }
+
     private func setSort(newest: Bool) {
         withAnimation(CheinMotion.push) { sortNewest = newest }
         if newest {
@@ -1010,6 +1109,7 @@ struct PostDetailView: View {
 
     private func like(force: Bool) {
         if force && liked { return }
+        if liveInteractionBlocked() { return }
         liked.toggle()
         likeCount = max(0, likeCount + (liked ? 1 : -1))
         if liked { likeTick += 1 }
@@ -1017,6 +1117,7 @@ struct PostDetailView: View {
     }
 
     private func likeReply(_ id: String) {
+        if liveInteractionBlocked() { return }
         guard let index = replies.firstIndex(where: { $0.id == id }) else { return }
         replies[index].liked.toggle()
         replies[index].likes = max(0, replies[index].likes + (replies[index].liked ? 1 : -1))
@@ -1031,6 +1132,7 @@ struct PostDetailView: View {
     }
 
     private func repost() {
+        if liveInteractionBlocked() { return }
         if reposted {
             reposted = false
             repostCount = max(0, repostCount - 1)
@@ -1047,6 +1149,7 @@ struct PostDetailView: View {
     }
 
     private func toggleFollow() {
+        if liveInteractionBlocked() { return }
         following.toggle()
         session.toast(following ? "已关注" : "已取消关注", following ? "Following" : "Unfollowed", haptic: following ? .success : .selection)
     }
@@ -1054,6 +1157,7 @@ struct PostDetailView: View {
     private func sendReply() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if liveInteractionBlocked() { return }
         if let id = replyTarget, let index = replies.firstIndex(where: { $0.id == id }) {
             let me = L06People.name("me")
             withAnimation(CheinMotion.push) {
@@ -1105,6 +1209,7 @@ struct PostDetailView: View {
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
                 L06MenuItem("分享", "Share") { stageShare() },
                 L06MenuItem("删除", "Delete", destructive: true) {
+                    if liveInteractionBlocked() { return }
                     stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {
                         posts?.remove(id: postID)
                         session.toast("动态已删除", "Post deleted")
