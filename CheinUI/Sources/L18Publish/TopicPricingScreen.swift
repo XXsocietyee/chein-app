@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinDesign
 
@@ -715,6 +716,13 @@ struct TopicPricingPartnerScreen: View {
         .l18TpmToast($toast)
         .onChange(of: state) { _, next in withAnimation(CheinMotion.glass) { live = next } }
         .accessibilityIdentifier(opened ?? "topic-pricing-partner")
+        .task {
+            // Live, opened as its own page: the page's own gate (L18MerchantGate) instead of the sample partner.
+            // Shown inside 确认终价 (`onClose`), it follows that page's data.
+            guard onClose == nil, state == "normal", CheinData.resolve(L18PublishData.self) != nil else { return }
+            live = "loading"
+            if let next = await L18MerchantGate.liveState(page: "topic-pricing-partner", initial: state) { live = next }
+        }
         .l18Push($pushed)
     }
 

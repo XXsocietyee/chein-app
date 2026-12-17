@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinAssets
 import CheinDesign
@@ -115,6 +116,12 @@ struct TopicMerchantInfoScreen: View {
         .onChange(of: state) { _, next in withAnimation(CheinMotion.pop) { live = next } }
         .cheinHaptic(.success, trigger: acceptedTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-info")
+        .task {
+            // Live: the page's own gate (L18MerchantGate) instead of the sample topic.
+            guard state == "normal", CheinData.resolve(L18PublishData.self) != nil else { return }
+            live = "loading"
+            if let next = await L18MerchantGate.liveState(page: "topic-merchant-info", initial: state) { live = next }
+        }
         .l18Push($pushed)
     }
 

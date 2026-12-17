@@ -116,3 +116,24 @@ public enum L18PublishWriteResult: Sendable, Equatable {
     /// Sent but the outcome is unknown (the old screen's 刷新发布结果 path).
     case unknown
 }
+
+/// Live entry state for the merchant topic pages. The app's bridge opens these pages without a topic /
+/// partner id and no Core reader is wired for their content yet, so a live viewer never sees the sample
+/// topic: they get the page's own gate (signed-out / not a merchant) or its missing-param state.
+/// Returns nil when there is no live provider or the page was opened in a prototype state.
+enum L18MerchantGate {
+    @MainActor
+    static func liveState(page: String, initial: String) async -> String? {
+        guard initial == "normal", let data = CheinData.resolve(L18PublishData.self) else { return nil }
+        if page == "topic-pricing-partner" { return "missing-param" }
+        let access: L18MerchantAccess = await data.l18MerchantAccess()
+        switch access {
+        case .signedOut:
+            return "signed-out"
+        case .notMerchant:
+            return page == "topic-merchant-apply" ? "not-merchant" : "no-permission"
+        case .allowed, .unavailable:
+            return "missing-param"
+        }
+    }
+}
