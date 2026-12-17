@@ -29,6 +29,10 @@ import CheinRoute
     func l04GoalPeriods() -> [L04LiveRange]
     func l04CreateGoal(routes: Bool, target: Int, start: String, endExclusive: String) async -> L04LiveWrite
     func l04CancelGoal(id: String) async -> L04LiveWrite
+    /// A create was sent but its outcome is unconfirmed: new creates stay locked until it settles.
+    var l04GoalPending: Bool { get }
+    /// 重试原请求: resend (or read back) the same unconfirmed create, never a new one.
+    func l04RetryGoal() async -> L04LiveWrite
 
     /// 导出探索记录: 近 30 天 / 今年 / 近一年 presets.
     func l04ExportRanges() -> [L04LiveRange]
