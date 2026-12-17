@@ -1,0 +1,243 @@
+import Foundation
+import CheinRoute
+import CheinDesign
+import L03RoamLive
+#if canImport(QuestifyCore)
+import QuestifyCore
+#endif
+
+/// Live data for the native L03 roam pages, built from the same session readers the old screens used:
+/// - official-routes / official-route: `AppSession.officialRouteReader` (OfficialRouteListView / OfficialRouteDetailView)
+/// - roam-nearby: `makeNearbyTeamCoordinator()` + `nearbyTeamSession` around `roamArea` / one GCJ-02 fix
+///   (SessionRoamNearbyTeamsView, AppSession.topicNearbyTeams), apply through the coordinator's review → confirm
+/// - roam-start / roam-map: `roamExperienceReader` local history + local walk journal (RoamExperienceHubView,
+///   RoamLiveSessionView recovery), `RoamDeviceFixGCJ` for the permission check.
+@MainActor final class L03RoamLiveLive: L03RoamLiveData {
+    private weak var session: AppSession?
+    /// The nearby coordinator that read the shown teams: `apply` must review against the same rows.
+    private var nearbyCoordinator: NearbyTeamCoordinator?
+    private var nearbyOwner: String?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session?.account != nil }
+
+    var locationAllowed: Bool { RoamDeviceFixGCJ.isAuthorized }
+
+    func requestLocation() async -> Bool {
+        guard let session else { return false }
+        do {
+            _ = try await session.locateRoamArea()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    // MARK: official routes
+
+    func officialRoutes() async -> CheinLoad<[L03LiveRoute]> {
+        guard let reader = session?.officialRouteReader else { return .failed(message: "") }
+        do {
+            let rows: [OfficialRoute] = try await reader.list()
+            if rows.isEmpty { return .empty }
+            return .loaded(rows.map { Self.route($0) })
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    func officialRoute(id: String) async -> CheinLoad<L03LiveRouteDetail> {
+        guard OfficialRouteReader.isValidID(id) else { return .empty }
+        guard let reader = session?.officialRouteReader else { return .failed(message: "") }
+        do {
+            let detail: OfficialRouteDetail = try await reader.detail(id)
+            let stops: [L03LiveStop] = detail.nodes.sorted { $0.order < $1.order }.map { node in
+                L03LiveStop(
+                    id: node.key,
+                    order: node.order,
+                    name: node.name,
+                    address: node.address,
+                    image: node.imageURL,
+                    stay: node.stayMinutes,
+                    latitude: node.latitude,
+                    longitude: node.longitude
+                )
+            }
+            return .loaded(L03LiveRouteDetail(route: Self.route(detail.route), stops: stops))
+        } catch is CancellationError {
+            return .loading
+        } catch OfficialRouteReader.Failure.notFound {
+            return .empty
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    private static func route(_ route: OfficialRoute) -> L03LiveRoute {
+        L03LiveRoute(
+            id: route.id,
+            name: route.name,
+            city: route.city,
+            cover: route.previewImage,
+            km: route.distanceKm,
+            mins: route.totalMinutes,
+            isTopic: route.kind == .topic
+        )
+    }
+
+    // MARK: local roam history
+
+    func recentRoams() async -> CheinLoad<[L03LivePast]> {
+        guard let session, session.account != nil else { return .empty }
+        do {
+            let records: [RoamHistoryRecord] = try session.roamExperienceReader.history()
+            let newest: [RoamHistoryRecord] = records.sorted { $0.ts > $1.ts }
+            let rows: [L03LivePast] = newest.prefix(10).map { Self.past($0) }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    func walkStatus() -> L03LiveWalk {
+        guard let session, session.account != nil else { return .none }
+        guard let status = try? session.roamExperienceReader.localWalkStatus() else { return .none }
+        switch status {
+        case .unfinished: return .unfinished
+        case .finishPending: return .finishPending
+        case .none, .unavailable: return .none
+        }
+    }
+
+    private static func past(_ record: RoamHistoryRecord) -> L03LivePast {
+        let title: String = record.meaningfulZone ?? "漫游"
+        var when: String = record.date ?? record.dateLine ?? ""
+        if when.isEmpty, let date = record.recordedAt {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = "M月d日"
+            when = formatter.string(from: date)
+        }
+        let km: Double = (record.distance ?? 0).isFinite ? max(0, record.distance ?? 0) : 0
+        return L03LivePast(id: String(record.ts), title: title, when: when, km: String(format: "%.1f", km))
+    }
+
+    // MARK: nearby teams
+
+    func nearbyGate() -> L03NearbyGate {
+        guard let session, session.account != nil, session.nearbyTeamSession != nil else { return .signedOut }
+        if session.roamArea == nil && !RoamDeviceFixGCJ.isAuthorized { return .noLocation }
+        return .ready
+    }
+
+    func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby> {
+        guard let session else { return .failed(message: "") }
+        var area: RoamSearchArea? = session.roamArea
+        if area == nil {
+            area = try? await session.locateRoamArea()
+        }
+        guard let center = area else { return .failed(message: "") }
+        let coordinator: NearbyTeamCoordinator = session.makeNearbyTeamCoordinator()
+        coordinator.bind(session.nearbyTeamSession)
+        guard coordinator.configured, coordinator.authenticated else { return .failed(message: "") }
+        let query = NearbyQueryContext(latitude: center.coordinate.latitude, longitude: center.coordinate.longitude, radius: radiusMeters)
+        guard query.valid else { return .failed(message: "") }
+        await coordinator.loadNearby(query)
+        if Task.isCancelled { return .loading }
+        guard coordinator.messageKey == nil else { return .failed(message: "") }
+        nearbyCoordinator = coordinator
+        nearbyOwner = session.teamViewIdentity
+        let teams: [L03LiveTeam] = coordinator.teams.map { Self.team($0) }
+        return .loaded(L03LiveNearby(
+            latitude: center.coordinate.latitude,
+            longitude: center.coordinate.longitude,
+            radiusMeters: radiusMeters,
+            teams: teams
+        ))
+    }
+
+    func applyToTeam(id: String) async -> L03JoinResult {
+        guard let session, session.account != nil else { return .signIn }
+        guard let raw = Int(id), raw > 0,
+              let coordinator = nearbyCoordinator, nearbyOwner == session.teamViewIdentity else {
+            return .failed(message: "")
+        }
+        let teamID = NearbyTeamID(raw)
+        guard let team = coordinator.teams.first(where: { $0.id == teamID }) else { return .failed(message: "") }
+        if team.viewerStatus == .none && !team.viewerHasTicket { return .needsTicket }
+        let action = NearbyTeamAction.apply(teamID)
+        coordinator.prepare(action)
+        guard let review = coordinator.review else { return .failed(message: "") }
+        await coordinator.confirm(review)
+        switch coordinator.messageKey {
+        case "nearby.acknowledged", "nearby.simulated":
+            return .applied
+        case "nearby.signIn":
+            return .signIn
+        default:
+            if coordinator.errorCode == "TICKET_REQUIRED" { return .needsTicket }
+            return .failed(message: coordinator.serverMessage)
+        }
+    }
+
+    private static func team(_ team: NearbyTeam) -> L03LiveTeam {
+        let heading: String = NearbyTeamPresentation.heading(team)
+        var zhParts: [String] = []
+        var enParts: [String] = []
+        if case .text(let raw)? = team.startDate, let start = NearbyTeamPresentation.startText(raw) {
+            zhParts.append(start)
+            enParts.append(start)
+        }
+        if !team.addressName.isEmpty {
+            let gather: Bool = NearbyTeamPresentation.placeIsGather(team)
+            zhParts.append(team.addressName + (gather ? "集合" : "附近"))
+            enParts.append((gather ? "Meet at " : "Near ") + team.addressName)
+        }
+        if let joined = team.reportedJoinedCount, let max = team.reportedMaxMembers, max > 0 {
+            zhParts.append("\(joined)/\(max) 人")
+            enParts.append("\(joined)/\(max) people")
+        }
+        if let distance = team.distance {
+            let text: String = NearbyTeamPresentation.distanceText(distance)
+            zhParts.append(text)
+            enParts.append(text)
+        }
+        var faces: [String] = []
+        if !team.leaderAvatar.isEmpty { faces.append(team.leaderAvatar) }
+        for face in team.memberAvatars where !faces.contains(face) { faces.append(face) }
+        return L03LiveTeam(
+            id: String(team.teamID.rawValue),
+            name: heading.isEmpty ? team.title : heading,
+            sub: CheinCopy(zh: zhParts.joined(separator: " · "), en: enParts.joined(separator: " · ")),
+            blurb: team.title == heading ? "" : team.title,
+            faces: Array(faces.prefix(3)),
+            latitude: team.latitude,
+            longitude: team.longitude,
+            status: status(team)
+        )
+    }
+
+    private static func status(_ team: NearbyTeam) -> L03LiveTeamStatus {
+        switch team.viewerStatus {
+        case .none: return team.viewerHasTicket ? .open : .needsTicket
+        case .pending: return .pending
+        case .joined: return .joined
+        case .leader: return .leader
+        case .rejected: return .rejected
+        case .unknown: return .unknown
+        }
+    }
+}
+
+@MainActor enum L03RoamLiveLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L03RoamLiveData.self, L03RoamLiveLive(session: session))
+    }
+}
