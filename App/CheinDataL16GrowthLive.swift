@@ -1,0 +1,430 @@
+import Foundation
+import CheinRoute
+import L16Growth
+
+/// Live data for the L16Growth pages (badges, growth, leaderboard, video-bounty, report-list, report-detail,
+/// complaint, appeal, invite). Built from the same AppSession readers the old screens used:
+/// - growth / leaderboard: `growthCenterReader` (GrowthCenterView, GrowthLeaderboardView)
+/// - badges: `profileReader.profileBadges()` (SessionCollectionAlbumView → ProfileBadgesView)
+/// - invite: `profileInviteHistoryReader` (SocialInviteHistoryView)
+/// - report-list / report-detail: `makeMemberReportProgressReader()` (SquareReportProgressView)
+/// - appeal: `makeMemberScoreAppealListClient()` (MemberScoreAppealListView)
+/// - complaint: `cooperationFlowReader` + `WP06ComplaintWrite` (ProfileComplaintDeepLinkScreen)
+/// - video-bounty: `VideoBountySessionModel` (VideoBountyHost)
+/// No new endpoints; writes go only through the existing services.
+@MainActor final class L16GrowthLive: L16GrowthData {
+    private weak var session: AppSession?
+    private var reportReader: MemberReportProgressReader?
+    private var reportIdentity: AppSession.MemberReportProgressIdentity?
+    private var reportRecords: [Int64: MemberReportProgressRecord] = [:]
+    private var reportLabels: [Int64: String] = [:]
+    private var complaintTopicCache: [ProfileComplaintTopic] = []
+    private var bountyModel: VideoBountySessionModel?
+
+    init(session: AppSession) { self.session = session }
+
+    var isSignedIn: Bool { session?.account != nil }
+
+    // MARK: growth
+
+    private static func badgeDay(_ raw: String?) -> String? {
+        guard let moment = GrowthCenterFormatting.badgeMoment(raw) else { return nil }
+        return String(moment.prefix(10)).replacingOccurrences(of: "-", with: ".")
+    }
+
+    private static func plainDay(_ raw: String?) -> String? {
+        guard let raw, raw.count >= 10 else { return nil }
+        return String(raw.prefix(10)).replacingOccurrences(of: "-", with: ".")
+    }
+
+    private static func growthFailure(_ error: Error) -> String {
+        switch GrowthCenterIssue(error) {
+        case .login: return "signed-out"
+        case .denied: return "no-permission"
+        case .server(let text): return text
+        default: return ""
+        }
+    }
+
+    func growth() async -> CheinLoad<L16LiveGrowth> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.growthCenterReader
+        guard reader.isAuthenticated else { return .failed(message: "signed-out") }
+        do {
+            let overview = try await reader.overview()
+            let center = overview.center.value
+            let progress = overview.progress.value
+            let badges: [L16LiveBadge] = (center?.badges ?? []).compactMap { badge in
+                guard let name = badge.displayName else { return nil }
+                return L16LiveBadge(code: badge.code ?? name, name: name, nameEn: nil, iconURL: badge.iconURL,
+                                    earnedAt: Self.badgeDay(badge.obtainedAt) ?? "", about: nil, condition: nil, group: "")
+            }
+            if center == nil && progress == nil && overview.completed.value == nil, let issue = overview.center.issue {
+                switch issue {
+                case .login: return .failed(message: "signed-out")
+                case .denied: return .failed(message: "no-permission")
+                default: return .failed(message: "")
+                }
+            }
+            let value = L16LiveGrowth(
+                nickname: session.account?.nickname,
+                avatarURL: session.account?.avatar,
+                level: GrowthCenterFormatting.nonnegative(center?.level ?? progress?.level),
+                experience: GrowthCenterFormatting.nonnegative(center?.experience),
+                points: GrowthCenterFormatting.nonnegative(center?.points),
+                badgeCount: center.map { $0.badges.count },
+                completedTopics: overview.completedTopicCount,
+                mileageKm: GrowthCenterFormatting.mileage(progress?.totalMileage),
+                streakDays: GrowthCenterFormatting.nonnegative(progress?.streakDays),
+                pointsRank: overview.rank.value?.me.rank,
+                badges: badges
+            )
+            return .loaded(value)
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: Self.growthFailure(error))
+        }
+    }
+
+    func leaderboard(total: Bool, experience: Bool) async -> CheinLoad<L16LiveBoard> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.growthCenterReader
+        guard reader.isAuthenticated else { return .failed(message: "signed-out") }
+        guard reader.offersLeaderboard else { return .failed(message: "no-permission") }
+        let query = GrowthBoardQuery(metric: experience ? .exp : .point, period: total ? .total : .week)
+        do {
+            let board = try await reader.leaderboard(query: query)
+            var rows: [L16LiveBoardRow] = []
+            for (index, entry) in board.list.enumerated() {
+                let name = GrowthCenterFormatting.nonempty(entry.nickname) ?? "城瘾玩家"
+                rows.append(L16LiveBoardRow(rank: entry.rank ?? index + 1, name: name, avatarURL: entry.avatar,
+                                            points: max(0, entry.score ?? 0)))
+            }
+            if rows.isEmpty { return .empty }
+            return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score))
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: Self.growthFailure(error))
+        }
+    }
+
+    // MARK: badges
+
+    func badgeWall() async -> CheinLoad<L16LiveBadgeWall> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.profileReader
+        guard reader.identity != nil else { return .failed(message: "signed-out") }
+        guard reader.isConfigured else { return .failed(message: "") }
+        do {
+            let wall = try await reader.profileBadges()
+            var badges: [L16LiveBadge] = []
+            for item in wall.identities {
+                let earned: String? = item.unlocked ? (Self.plainDay(item.unlockTime) ?? "") : nil
+                badges.append(L16LiveBadge(
+                    code: item.badgeCode, name: item.badgeName,
+                    nameEn: GrowthCenterFormatting.nonempty(item.nameEn),
+                    iconURL: GrowthCenterFormatting.nonempty(item.iconURL),
+                    earnedAt: earned,
+                    about: GrowthCenterFormatting.nonempty(item.statement),
+                    condition: GrowthCenterFormatting.nonempty(item.unlockHint),
+                    group: item.category
+                ))
+            }
+            for medal in wall.medals ?? [] {
+                badges.append(L16LiveBadge(
+                    code: medal.badgeCode, name: medal.medalName, nameEn: nil,
+                    iconURL: GrowthCenterFormatting.nonempty(medal.medalImage),
+                    earnedAt: Self.plainDay(medal.getTime) ?? "",
+                    about: nil,
+                    condition: GrowthCenterFormatting.nonempty(medal.displayCondition),
+                    group: "medal"
+                ))
+            }
+            return .loaded(L16LiveBadgeWall(badges: badges, partial: wall.isPartial))
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: ProfileReadIssueCopy.kind(of: error) == .signIn ? "signed-out" : "")
+        }
+    }
+
+    // MARK: invite
+
+    func invites(page: Int) async -> CheinLoad<L16LiveInvitePage> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.profileInviteHistoryReader
+        guard reader.identity.accountID != nil else { return .failed(message: "signed-out") }
+        guard reader.isConfigured else { return .failed(message: "") }
+        do {
+            let history = try await reader.invitationHistory(page: max(1, page))
+            let invitees: [L16LiveInvitee] = history.page.members.map { member in
+                let reward: L16LiveInviteReward
+                switch history.status(for: member) {
+                case .earned(let value): reward = .earned(points: NSDecimalNumber(decimal: value.points).stringValue)
+                case .pendingFirstPurchase: reward = .pendingFirstPurchase
+                case .notSynchronized: reward = .notSynced
+                }
+                return L16LiveInvitee(id: String(member.id), name: GrowthCenterFormatting.nonempty(member.nickname),
+                                      avatarURL: member.avatar, joinedAt: member.createdAt, reward: reward)
+            }
+            let fetched = history.page.pageNumber * history.page.pageSize
+            let hasMore: Bool
+            if let total = history.page.total { hasMore = fetched < total } else { hasMore = history.page.members.count >= history.page.pageSize }
+            if invitees.isEmpty && page <= 1 { return .empty }
+            return .loaded(L16LiveInvitePage(invitees: invitees, total: history.page.total, hasMore: hasMore,
+                                             rewardsReady: history.rewardsReady))
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: error as? APIError == .unauthorized ? "signed-out" : "")
+        }
+    }
+
+    // MARK: reports
+
+    private func currentReportReader() -> MemberReportProgressReader? {
+        guard let session else { return nil }
+        let identity = session.memberReportProgressIdentity
+        if let reportReader, reportReader.isCurrent, reportIdentity == identity { return reportReader }
+        reportReader = session.makeMemberReportProgressReader()
+        reportIdentity = identity
+        reportRecords = [:]
+        reportLabels = [:]
+        return reportReader
+    }
+
+    private func liveReport(_ record: MemberReportProgressRecord, reason: String?) -> L16LiveReport {
+        let events: [L16LiveReportEvent] = (record.timeline ?? []).map { event in
+            L16LiveReportEvent(stageKey: event.stageKey, note: GrowthCenterFormatting.nonempty(event.publicNote),
+                               time: event.createTime?.display())
+        }
+        return L16LiveReport(
+            id: String(record.id), targetKey: record.targetKey, reason: reason, stageKey: record.stageKey,
+            created: record.createTime?.display(), eta: record.estimatedResolveAt?.display(),
+            decided: record.isDecided, decision: GrowthCenterFormatting.nonempty(record.decisionSummary),
+            description: GrowthCenterFormatting.nonempty(record.description), timeline: events
+        )
+    }
+
+    private func loadReportHistory(_ reader: MemberReportProgressReader) async throws -> [MemberReportProgressRecord] {
+        let records = try await reader.history()
+        var labels: [Int64: String] = [:]
+        if reader.allows(.taxonomy), let taxonomy = try? await reader.taxonomy() {
+            for record in records { if let label = taxonomy.label(for: record) { labels[record.id] = label } }
+        }
+        var byID: [Int64: MemberReportProgressRecord] = [:]
+        for record in records { byID[record.id] = record }
+        reportRecords = byID
+        reportLabels = labels
+        return records
+    }
+
+    private static func reportFailure(_ error: Error) -> String {
+        if error as? APIError == .unauthorized { return "signed-out" }
+        if error as? MemberReportProgressFailure == .denied { return "no-permission" }
+        return ""
+    }
+
+    func reports() async -> CheinLoad<[L16LiveReport]> {
+        guard isSignedIn else { return .failed(message: "signed-out") }
+        guard let reader = currentReportReader(), reader.allows(.history) else { return .failed(message: "") }
+        do {
+            let records = try await loadReportHistory(reader)
+            if records.isEmpty { return .empty }
+            return .loaded(records.map { liveReport($0, reason: reportLabels[$0.id]) })
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: Self.reportFailure(error))
+        }
+    }
+
+    func report(id: String) async -> CheinLoad<L16LiveReport> {
+        guard isSignedIn else { return .failed(message: "signed-out") }
+        guard let key = Int64(id), key > 0 else { return .empty }
+        guard let reader = currentReportReader(), reader.allows(.history) else { return .failed(message: "") }
+        do {
+            if reportRecords[key] == nil { _ = try await loadReportHistory(reader) }
+            guard let original = reportRecords[key] else { return .failed(message: "no-permission") }
+            var record = original
+            if reader.allows(.detail) { record = try await reader.detail(for: original) }
+            return .loaded(liveReport(record, reason: reportLabels[key]))
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: Self.reportFailure(error))
+        }
+    }
+
+    // MARK: appeals
+
+    func appeals() async -> CheinLoad<L16LiveAppeals> {
+        guard let session else { return .failed(message: "") }
+        guard isSignedIn else { return .failed(message: "signed-out") }
+        guard let client = session.makeMemberScoreAppealListClient(), client.allows(.list) else { return .failed(message: "") }
+        do {
+            var rows: [MemberScoreAppealRow] = []
+            var page = 1
+            while page <= 10 {
+                let result = try await client.list(page: page, filter: .all)
+                rows.append(contentsOf: result.rows)
+                if result.rows.isEmpty || rows.count >= result.total { break }
+                page += 1
+            }
+            var restricted: Bool?
+            if client.allows(.reputation), let reputation = try? await client.reputation() {
+                restricted = reputation == .restricted
+            }
+            let items: [L16LiveAppeal] = rows.map { row in
+                L16LiveAppeal(id: row.id, kindKey: row.kind.rawValue, node: row.nodeID.map { Int($0) },
+                              statusKey: row.status.rawValue, topicName: GrowthCenterFormatting.nonempty(row.title),
+                              created: row.createTime, sessionID: row.sessionID.map { String($0) })
+            }
+            return .loaded(L16LiveAppeals(items: items, restricted: restricted))
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: error as? APIError == .unauthorized ? "signed-out" : "")
+        }
+    }
+
+    // MARK: complaint
+
+    private static func complaintFailure(_ issue: ProfileComplaintReadIssue, message: String?) -> String {
+        switch issue {
+        case .signIn: return "signed-out"
+        case .denied: return "no-permission"
+        default: return message ?? ""
+        }
+    }
+
+    func complaintTopics() async -> CheinLoad<[L16LiveComplaintTopic]> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.cooperationFlowReader
+        guard reader.session != nil else { return .failed(message: "signed-out") }
+        let controller = ProfileComplaintPreparationController(reader: reader, isCurrent: { true })
+        await controller.load()
+        if let issue = controller.issue {
+            return .failed(message: Self.complaintFailure(issue, message: controller.issueSourceSubtitle))
+        }
+        guard let topics = controller.topics else { return .failed(message: "") }
+        complaintTopicCache = topics
+        if topics.isEmpty { return .empty }
+        return .loaded(topics.map { topic in
+            L16LiveComplaintTopic(id: String(topic.id), name: GrowthCenterFormatting.nonempty(topic.name) ?? "#\(topic.id)")
+        })
+    }
+
+    func complaintHistory() async -> CheinLoad<[L16LiveComplaint]> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.cooperationFlowReader
+        guard reader.session != nil else { return .failed(message: "signed-out") }
+        let controller = ProfileComplaintProgressController(reader: reader, isCurrent: { true })
+        await controller.load()
+        if controller.issue != nil || controller.loadFailed { return .failed(message: "") }
+        if controller.rows.isEmpty { return .empty }
+        return .loaded(controller.rows.map { row in
+            L16LiveComplaint(id: String(row.id), topic: row.topicName, status: row.statusText, reason: row.reason, note: row.handleNote)
+        })
+    }
+
+    func submitComplaint(topicID: String, kind: String?, reason: String, contact: String) async -> L16LiveWrite {
+        guard let session else { return .unavailable }
+        guard session.cooperationFlowReader.session != nil else { return .signedOut }
+        var draft = ProfileComplaintDraft()
+        draft.topicID = Int(topicID)
+        draft.kind = kind.flatMap { ProfileComplaintKind(rawValue: $0) }
+        draft.reason = reason
+        draft.contact = contact
+        if let invalid = draft.validation(topics: complaintTopicCache) {
+            switch invalid {
+            case .topic: return .rejected(message: "请选择要投诉的活动")
+            case .reasonShort: return .rejected(message: "投诉内容至少写 5 个字")
+            case .reasonLong: return .rejected(message: "投诉内容不能超过 500 字")
+            case .contactLong: return .rejected(message: "联系方式不能超过 50 字")
+            }
+        }
+        guard let review = draft.review(topics: complaintTopicCache) else { return .rejected(message: "") }
+        WP06ComplaintWrite.install()
+        guard let submitter = WP06ComplaintWrite.make(session) ?? ProfileComplaintPreparationLink.submitterFactory?(session) else {
+            return .unavailable
+        }
+        do {
+            try await submitter.submit(topicID: review.topic.id, reason: review.reason)
+            return .done
+        } catch {
+            switch ProfileComplaintSubmitFailure.map(error) {
+            case .notAvailable: return .unavailable
+            case .signIn: return .signedOut
+            case .rejected(let message): return .rejected(message: message ?? "")
+            case .network, .ambiguous: return .pending(message: "")
+            }
+        }
+    }
+
+    // MARK: video bounty
+
+    private func bounty() -> VideoBountySessionModel? {
+        guard let session else { return nil }
+        if let bountyModel { return bountyModel }
+        let created = VideoBountySessionModel(session: session)
+        bountyModel = created
+        return created
+    }
+
+    private static func isLoading<Value: Equatable>(_ load: MPLoad<Value>) -> Bool {
+        if case .loading = load { return true }
+        return false
+    }
+
+    /// The model publishes its reads through `state`; wait (bounded) until both lists settle.
+    private func settle(_ model: VideoBountySessionModel) async {
+        var waited = 0
+        while (Self.isLoading(model.state.submissions) || Self.isLoading(model.state.accruals)) && waited < 300 {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            waited += 1
+        }
+    }
+
+    func bounties() async -> CheinLoad<L16LiveBounties> {
+        guard isSignedIn, let model = bounty() else { return .failed(message: "signed-out") }
+        model.load()
+        await settle(model)
+        if model.state.signedOut { return .failed(message: "signed-out") }
+        let submissions: [L16LiveBounty]? = model.state.submissions.value.map { rows in
+            rows.map { row in
+                L16LiveBounty(id: row.id, platform: row.platform?.label ?? "", statusKey: row.status.rawValue,
+                              url: row.sourceURL ?? "", windowEnd: row.windowEndText, note: row.reviewNote,
+                              canAppeal: row.canAppeal, canCancel: row.canCancel)
+            }
+        }
+        let accruals: [L16LiveAccrual]? = model.state.accruals.value.map { rows in
+            rows.map { row in L16LiveAccrual(id: row.id, amount: row.amountText, views: row.views, groupViews: row.groupViews) }
+        }
+        if submissions == nil && accruals == nil { return .failed(message: "") }
+        if (submissions ?? []).isEmpty && (accruals ?? []).isEmpty && submissions != nil { return .empty }
+        return .loaded(L16LiveBounties(submissions: submissions, accruals: accruals))
+    }
+
+    func cancelBounty(id: String) async -> L16LiveWrite {
+        guard isSignedIn, let model = bounty() else { return .signedOut }
+        guard !model.state.submitting else { return .pending(message: "") }
+        model.cancel(submissionID: id)
+        var waited = 0
+        while model.state.submitting && waited < 300 {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            waited += 1
+        }
+        guard let message = model.state.submitError else { return .done }
+        if message == VideoBountyCopy.pending { return .pending(message: message) }
+        return .rejected(message: message)
+    }
+}
+
+@MainActor enum L16GrowthLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register((any L16GrowthData).self, L16GrowthLive(session: session))
+    }
+}
