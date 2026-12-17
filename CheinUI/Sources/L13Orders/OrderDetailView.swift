@@ -31,7 +31,7 @@ struct L13OrderDetailView: View {
     private var order: L13Order { session.order(id: ref) }
     private var status: L13OrderStatus { L13Fixtures.status(for: live, order: order) }
     private var paid: Bool { status != .pendingPayment && status != .cancelled }
-    private var showsOrder: Bool { live != "loading" && live != "error" && live != "signed-out" }
+    private var showsOrder: Bool { live != "loading" && live != "error" && live != "signed-out" && live != "missing-param" }
 
     var body: some View {
         Group {
@@ -45,6 +45,10 @@ struct L13OrderDetailView: View {
             } else if live == "signed-out" {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.signInOrder, symbol: "person", actionTitle: L13Copy.logIn) {
                     session.go("login")
+                }
+            } else if live == "missing-param" {
+                L13StatusBlock(title: L13Copy.orderMissingTitle, detail: L13Copy.orderMissingDetail, symbol: "magnifyingglass", actionTitle: L13Copy.viewMyOrders) {
+                    session.go(CheinLink.to("order-list"))
                 }
             } else {
                 detail

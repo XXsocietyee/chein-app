@@ -36,6 +36,21 @@ struct L13RefundView: View {
                     L13LargeTitle(copy: L13Copy.refundTitle)
                     L13Skeleton(rows: 5, thumbs: true)
                 }
+            } else if live == "error" {
+                VStack(alignment: .leading, spacing: 0) {
+                    L13LargeTitle(copy: L13Copy.refundTitle)
+                    L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                        live = "normal"
+                        session.pulse(.success)
+                    }
+                }
+            } else if live == "signed-out" {
+                VStack(alignment: .leading, spacing: 0) {
+                    L13LargeTitle(copy: L13Copy.refundTitle)
+                    L13StatusBlock(title: L13Copy.refundSignedOutTitle, detail: L13Copy.refundSignedOutDetail, symbol: "person", actionTitle: L13Copy.logIn) {
+                        session.go(CheinLink.to("login"))
+                    }
+                }
             } else if live == "success" {
                 success
             } else if live == "failed" {

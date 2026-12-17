@@ -88,7 +88,7 @@
   /* ---------------- channel-info ---------------- */
   P.page({
     id: 'channel-info', title: '频道信息', area: '频道与消息', route: null,
-    states: ['normal', 'owner', 'loading', 'error', 'no-permission'],
+    states: ['normal', 'owner', 'loading', 'error', 'no-permission', 'signed-out'],
     nav: { title: '频道信息' },
     sheets: {
       notice: (ctx) => {
@@ -109,6 +109,8 @@
       if (state === 'loading') return ui.skeleton('profile');
       if (state === 'error') return ui.error({ title: '频道信息加载失败' });
       if (state === 'no-permission') return ui.noPermission({ title: '你已不在这个频道', detail: '被移出或频道已解散' });
+      /* State gap (account area): the session expired while the channel stayed open; members and settings need sign-in. */
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '登录后查看俱乐部频道和消息' });
       const c = CH.conv(params, 'channel');
       const owner = state === 'owner' || c.role === 'owner';
       const shown = c.members.slice(0, owner ? 8 : 9);

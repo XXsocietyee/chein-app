@@ -1465,6 +1465,12 @@ struct L13TicketDetailView: View {
                 used
             case "expired":
                 expired
+            case "void":
+                voided
+            case "signed-out":
+                L13StatusBlock(title: L13Copy.ticketSignedOutTitle, detail: L13Copy.ticketSignedOutDetail, symbol: "person", actionTitle: L13Copy.logIn) {
+                    session.go(CheinLink.to("login"))
+                }
             case "normal", "error", "offline", "landscape":
                 present
             default:
@@ -1837,6 +1843,26 @@ struct L13TicketDetailView: View {
                 }
                 .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.viewOrder.text(lang), kind: .secondary, haptic: .light) {
+                    session.orderID = ticket.orderID
+                    session.go(CheinLink.to("order-detail"))
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+            .padding(.bottom, CheinSpace.side)
+        }
+    }
+
+    /// The order was refunded or cancelled after the ticket was saved; one forward action to the order.
+    private var voided: some View {
+        ScrollView {
+            VStack(spacing: CheinRadius.xs) {
+                L13ResultRing(symbol: "xmark", tint: CheinColor.textSecondary, fill: CheinColor.surface)
+                L13Text(copy: L13Copy.voidTicket, style: .title2, weight: .bold, alignment: .center)
+                L13Text(copy: L13Copy.voidTicketDetail, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.resultLineWidth)
+                    .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
+                CheinButton(L13Copy.viewOrder.text(lang), haptic: .light) {
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("order-detail"))
                 }

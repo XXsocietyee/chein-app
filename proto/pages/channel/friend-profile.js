@@ -7,7 +7,7 @@
 
   P.page({
     id: 'friend-profile', title: '主页', area: '频道与消息', route: '/pages/userinfo/userinfo',
-    states: ['normal', 'empty', 'loading', 'following', 'blocked', 'missing', 'signed-out'],
+    states: ['normal', 'empty', 'loading', 'following', 'blocked', 'missing', 'signed-out', 'error'],
     refs: { normal: 'A42-userinfo-other', empty: 'A42-userinfo-other' },
     nav: { title: '主页', clear: true },
     sheets: {
@@ -17,6 +17,8 @@
       const { state, params } = ctx;
       if (state === 'missing') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'warn', title: '链接参数不完整', detail: '没有找到这位玩家', action: { label: '返回', on: { back: '' } } })}`;
       if (state === 'loading') return ui.skeleton('profile');
+      /* State gap (account area): the player's profile request failed (network or server). */
+      if (state === 'error') return `<div class="lt">个人主页</div>${ui.error({ title: '主页加载失败', detail: '网络开小差了，请稍后重试' })}`;
       const k = params.id || 'you';
       const p = CH.person(k);
       const st = CH.follow = CH.follow || {};

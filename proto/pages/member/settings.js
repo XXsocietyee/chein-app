@@ -129,11 +129,13 @@
   /* ============ legal · /pages/agreement/index ============ */
   P.page({
     id: 'legal', title: '用户服务协议', area: '我的', route: '/pages/agreement/index',
-    states: ['normal', 'deregister', 'loading'],
+    states: ['normal', 'deregister', 'loading', 'error'],
     refs: { normal: 'A56-agreement-service', deregister: 'A57-agreement-deregister' },
     nav: { title: '', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
     render: ({ state, params }) => {
       if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:40px;width:60%"></div>${'<div class="sk" style="height:90px"></div>'.repeat(4)}</div>`;
+      /* State gap (account area): the agreement text is fetched; a failed fetch must not show a blank document. */
+      if (state === 'error') return ui.error({ title: '协议内容加载失败', detail: '网络开小差了，请稍后重试' });
       const d = M.docs[state === 'deregister' || params.type === 'deregister' ? 'deregister' : 'service'];
       return `<div class="lt" style="font-size:28px">${esc(d.title)}</div><div class="member-doc"><p class="intro">${esc(d.intro)}</p>${d.sections.map((s) => `<div class="member-docsec"><h5 data-mact="docSec" role="button" aria-expanded="true">${esc(s.h)}${I('down', 16)}</h5><p>${esc(s.p).replace(/客服电话：(\d+)/, '客服电话：<button class="link" data-asheet=\'{"items":[{"t":"呼叫 $1","toast":"正在呼叫…"},{"t":"复制号码","toast":"已复制"}]}\'>$1</button>')}</p></div>`).join('')}<div class="meta">版本 ${esc(d.version)} · 生效日期：${esc(d.updatedAt)}</div></div>`;
     },

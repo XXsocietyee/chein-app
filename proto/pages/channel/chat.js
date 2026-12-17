@@ -13,7 +13,7 @@
   /* ---------------- im-chat ---------------- */
   P.page({
     id: 'im-chat', large: false, title: '聊天', area: '频道与消息', route: '/subpackageB/pages/im/chat/index',
-    states: ['normal', 'loading', 'empty', 'error', 'missing', 'ended', 'no-permission', 'blocked', 'failed', 'offline', 'keyboard', 'voice', 'load-more', 'system'],
+    states: ['normal', 'loading', 'empty', 'error', 'missing', 'ended', 'no-permission', 'blocked', 'failed', 'offline', 'keyboard', 'voice', 'load-more', 'system', 'signed-out'],
     refs: {},
     nav: (ctx) => {
       const c = CH.conv(ctx.params);
@@ -30,6 +30,8 @@
       const c = CH.conv(params);
       const sys = state === 'system' || c.sys;
       const sc = sys ? CH.convs.sys : c;
+      /* State gap (account area): a message push or shared link opened while signed out; no composer until login. */
+      if (state === 'signed-out') return ui.signedOut();
       let body;
       if (state === 'loading') body = loading();
       else if (state === 'missing') body = ui.empty({ icon: 'warn', title: '链接参数不完整', detail: '没有找到要打开的会话', action: { label: '返回', on: { back: '' } } });

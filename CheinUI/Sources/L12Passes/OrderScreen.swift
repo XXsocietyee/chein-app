@@ -65,6 +65,13 @@ struct MarketPassOrderScreen: View {
                         L12Status(symbol: "exclamationmark.triangle", title: L12Copy.missingOrder.text(lang), actionTitle: L12Copy.back.text(lang)) {
                             session.back()
                         }
+                    } else if live == "signed-out" {
+                        L12Status(
+                            symbol: "person",
+                            title: L12Copy.orderSignedOutTitle.text(lang),
+                            detail: L12Copy.orderSignedOutDetail.text(lang),
+                            actionTitle: L12Copy.login.text(lang)
+                        ) { session.open(CheinLink.to("login")) }
                     } else if live == "error" {
                         L12Status(
                             symbol: "exclamationmark.triangle",

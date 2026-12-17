@@ -23,12 +23,12 @@ public enum L13Orders {
         CheinPageSpec(
             id: "order-detail",
             title: "订单详情",
-            states: ["normal", "pending", "in-progress", "done", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "signed-out"]
+            states: ["normal", "pending", "in-progress", "done", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "signed-out", "missing-param"]
         ),
         CheinPageSpec(
             id: "refund",
             title: "取消并退款",
-            states: ["normal", "submitting", "success", "failed", "closed", "loading", "half"]
+            states: ["normal", "submitting", "success", "failed", "closed", "loading", "half", "error", "signed-out"]
         ),
         CheinPageSpec(
             id: "ticket-wallet",
@@ -38,7 +38,7 @@ public enum L13Orders {
         CheinPageSpec(
             id: "ticket-detail",
             title: "入场码",
-            states: ["normal", "loading", "error", "offline", "used", "expired", "landscape"]
+            states: ["normal", "loading", "error", "offline", "used", "expired", "landscape", "void", "signed-out"]
         ),
         CheinPageSpec(
             id: "coupon-wallet",
