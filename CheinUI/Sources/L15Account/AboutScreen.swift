@@ -217,7 +217,11 @@ struct AboutScreen: View {
     }
 
     private var filingLine: CheinCopy? {
-        guard let live else { return C("网信算备 610113000000000000001 号", "Cyberspace Admin. Algorithm Filing No. 610113000000000000001") }
+        guard let live else {
+            // Live data registered but not read yet: no sample filing number.
+            if L15SettingsLive.data != nil { return nil }
+            return C("网信算备 610113000000000000001 号", "Cyberspace Admin. Algorithm Filing No. 610113000000000000001")
+        }
         guard let number = live.filingNumber else { return nil }
         return C(number, number)
     }

@@ -1,3 +1,4 @@
+import CheinRoute
 import CheinAssets
 import CheinDesign
 import SwiftUI
@@ -57,6 +58,10 @@ struct PrivacyScreen: View {
     @State private var agreed = false
     @State private var consentNote: String?
     @State private var busyID: String?
+    /// Live switches and media; nil keeps the prototype values.
+    @State private var livePrivacy: L15SettingsPrivacy?
+    @State private var liveMedia: [L15SettingsMedia]?
+    @State private var liveCursor: String?
 
     init(state: String) {
         self.state = state
@@ -90,8 +95,21 @@ struct PrivacyScreen: View {
                 }
             }
         }
+        .task {
+            await loadLive()
+        }
         .task(id: phase) {
             guard phase == "submitting" else { return }
+            if let data = L15SettingsLive.data {
+                guard data.privacyAgree() else {
+                    withAnimation(CheinMotion.pop) { phase = "pending" }
+                    hub.say(C("暂时无法记录同意，请稍后重试", "Couldn’t record your agreement. Try again later"), haptic: .warning)
+                    return
+                }
+                hub.say(C("已同意，可以正常使用了", "Agreed, you can use it now"))
+                await loadLive()
+                return
+            }
             // proto privacy bind: 同意并继续 resolves after 1.1 s.
             try? await Task.sleep(for: .seconds(1.1))
             guard !Task.isCancelled, phase == "submitting" else { return }
@@ -189,7 +207,11 @@ struct PrivacyScreen: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if phase == "error" {
                 AccountBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry"), glyph: "wifi.slash") {
-                    withAnimation(CheinMotion.pop) { phase = "normal" }
+                    if L15SettingsLive.data != nil {
+                        Task { @MainActor in await loadLive() }
+                    } else {
+                        withAnimation(CheinMotion.pop) { phase = "normal" }
+                    }
                 }
             }
             AccountGroup(rise: 0) {
@@ -203,11 +225,11 @@ struct PrivacyScreen: View {
             }
             .padding(.bottom, CheinRadius.s + 2)
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin.circle.fill", isOn: $hub.homeCity, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"))
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin.circle.fill", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"))
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
-                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: $hub.nearby, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
+                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
@@ -238,8 +260,12 @@ struct PrivacyScreen: View {
                             .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
-                if !hub.mediaMore {
+                if liveMedia == nil ? !hub.mediaMore : liveCursor != nil {
                     Button {
+                        if L15SettingsLive.data != nil {
+                            loadMoreLive()
+                            return
+                        }
                         afterSettle("more", wait: 0.8) {
                             withAnimation(CheinMotion.push) { hub.mediaMore = true }
                             hub.pulse(.light)
@@ -282,6 +308,21 @@ struct PrivacyScreen: View {
                     confirm: C("撤回", "Withdraw"),
                     destructive: true
                 ) {
+                    if let data = L15SettingsLive.data {
+                        busyID = "roam"
+                        Task { @MainActor in
+                            let done: Bool = await data.privacyWithdrawRoam()
+                            busyID = nil
+                            if done {
+                                withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
+                                hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
+                            } else {
+                                withAnimation(CheinMotion.pop) { phase = "error" }
+                                hub.pulse(.warning)
+                            }
+                        }
+                        return
+                    }
                     withAnimation(CheinMotion.pop) { hub.roamWithdrawn = true }
                     hub.say(C("已撤回漫游定位授权", "Roam location authorization withdrawn"))
                 }
@@ -329,6 +370,7 @@ struct PrivacyScreen: View {
     }
 
     private var media: [MediaItem] {
+        if let liveMedia { return liveMedia.map(MediaItem.init(live:)) }
         var items = [
             MediaItem(id: "1", line: C("图片 · 12月10日 21:02", "Image · Dec 10 21:02"), status: C("审核中", "Under review"), statusToast: C("当前状态：审核中", "Current status: Under review"), tone: .warning, picture: "fe-night.jpg", reason: nil),
             MediaItem(id: "2", line: C("图片 · 12月6日 13:40", "Image · Dec 6 13:40"), status: C("未通过", "Didn't pass"), statusToast: C("当前状态：未通过", "Current status: Didn't pass"), tone: .failure, picture: "flavor-tour.jpg", reason: C("图片中含有他人清晰面部，请打码后重新提审", "The image shows someone else's clear face. Blur it and resubmit for review")),
@@ -350,7 +392,7 @@ struct PrivacyScreen: View {
                 if let picture = item.picture {
                     PrivacyPhoto(id: picture)
                 } else {
-                    Image(systemName: "waveform")
+                    Image(systemName: item.symbol)
                         .font(.chein(.title3))
                         .foregroundStyle(CheinColor.textSecondary)
                 }
@@ -380,6 +422,7 @@ struct PrivacyScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 WrappingRow(spacing: AccountMetrics.stackGap) {
+                    if !item.live {
                     small(C("本人预览", "Your preview")) {
                         if let picture = item.picture {
                             hub.pulse(.light)
@@ -388,19 +431,24 @@ struct PrivacyScreen: View {
                             hub.say(C("正在播放音频预览", "Playing audio preview"), haptic: .light)
                         }
                     }
+                    }
                     small(C("查询状态", "Check status"), busy: "status-\(item.id)") {
+                        if item.live {
+                            checkLiveStatus(item.id)
+                            return
+                        }
                         afterSettle("status-\(item.id)") {
                             hub.say(item.statusToast)
                         }
                     }
-                    if item.tone == .failure {
+                    if item.tone == .failure && !item.live {
                         small(C("重新提审", "Resubmit for review"), busy: "resubmit-\(item.id)") {
                             afterSettle("resubmit-\(item.id)") {
                                 hub.say(C("已重新提交审核", "Resubmitted for review"))
                             }
                         }
                     }
-                    if item.tone == .success {
+                    if item.tone == .success && !item.live {
                         small(C("复制已审链接", "Copy approved link")) {
                             hub.say(C("已复制已审链接", "Copied approved link"))
                         }
@@ -458,7 +506,10 @@ struct PrivacyScreen: View {
                         C("暂不同意？", "Don't agree yet?"),
                         message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
                         confirm: C("暂不同意", "Don't agree yet")
-                    ) { hub.back() }
+                    ) {
+                        L15SettingsLive.data?.privacyDecline()
+                        hub.back()
+                    }
                 } label: {
                     Text(hub.text(C("暂不同意", "Don't agree yet")))
                         .font(.chein(.body, weight: .semibold))
@@ -501,6 +552,10 @@ struct PrivacyScreen: View {
     }
 
     private func openGuide() {
+        if L15SettingsLive.data != nil {
+            hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
+            return
+        }
         deck.dialog(
             C("隐私保护指引", "Privacy Protection Guidelines"),
             message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
@@ -518,6 +573,191 @@ private struct MediaItem: Identifiable {
     let tone: Tone
     let picture: String?
     let reason: CheinCopy?
+    /// Live rows only offer 查询状态; preview, resubmit and approved links stay on the prototype rows.
+    var live = false
+    var symbol = "waveform"
+}
+
+extension MediaItem {
+    init(live row: L15SettingsMedia) {
+        let kind: CheinCopy
+        let symbol: String
+        switch row.kind {
+        case .image: kind = C("图片", "Image"); symbol = "photo"
+        case .audio: kind = C("音频", "Audio"); symbol = "waveform"
+        case .model: kind = C("模型", "Model"); symbol = "cube"
+        case .other: kind = C("媒体", "Media"); symbol = "doc"
+        }
+        let date = row.date.isEmpty ? "" : " · \(row.date)"
+        let status: CheinCopy
+        let tone: Tone
+        switch row.status {
+        case .reviewing: status = C("审核中", "Under review"); tone = .warning
+        case .rejected: status = C("未通过", "Didn't pass"); tone = .failure
+        case .approved: status = C("已通过", "Approved"); tone = .success
+        case .unavailable: status = C("不可用", "Unavailable"); tone = .failure
+        }
+        let reason: CheinCopy? = row.reason.flatMap { $0.isEmpty ? nil : C($0, $0) }
+        self.init(
+            id: row.id,
+            line: C("\(kind.zh)\(date)", "\(kind.en)\(date)"),
+            status: status,
+            statusToast: C("当前状态：\(status.zh)", "Current status: \(status.en)"),
+            tone: tone,
+            picture: nil,
+            reason: reason,
+            live: true,
+            symbol: symbol
+        )
+    }
+}
+
+extension PrivacyScreen {
+    fileprivate var homeCityBinding: Binding<Bool> {
+        guard L15SettingsLive.data != nil, livePrivacy != nil else { return $hub.homeCity }
+        return Binding(
+            get: { hub.homeCity },
+            set: { next in
+                hub.homeCity = next
+                writeHomeCity(next)
+            }
+        )
+    }
+
+    fileprivate var nearbyBinding: Binding<Bool> {
+        guard L15SettingsLive.data != nil, livePrivacy != nil else { return $hub.nearby }
+        return Binding(
+            get: { hub.nearby },
+            set: { next in
+                if next {
+                    // Sharing is switched on from a roam session (附近的人), not from this page.
+                    hub.nearby = true
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(0.3))
+                        withAnimation(CheinMotion.pop) { hub.nearby = false }
+                        hub.say(C("开始漫游后可在附近的人里开启位置分享", "Turn on sharing from Nearby once you start Roam"), haptic: .light)
+                    }
+                    return
+                }
+                hub.nearby = false
+                disableNearby()
+            }
+        )
+    }
+
+    fileprivate func loadLive() async {
+        guard let data = L15SettingsLive.data else { return }
+        guard data.privacyConsentGranted else {
+            withAnimation(CheinMotion.pop) { phase = "pending" }
+            return
+        }
+        guard data.isSignedIn else {
+            withAnimation(CheinMotion.pop) { phase = "signed-out" }
+            return
+        }
+        // No prototype rows while the first live read is in flight.
+        if liveMedia == nil {
+            liveMedia = []
+            liveCursor = nil
+        }
+        let settings: L15SettingsPrivacy = await data.privacySettings()
+        livePrivacy = settings
+        hub.homeCity = settings.homeCity ?? false
+        hub.nearby = settings.nearby ?? false
+        hub.roamWithdrawn = settings.roam == .withdrawn
+        let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
+        withAnimation(CheinMotion.pop) {
+            switch page {
+            case .loaded(let value):
+                liveMedia = value.items
+                liveCursor = value.nextCursor
+                phase = value.items.isEmpty ? "media-empty" : "normal"
+            case .empty:
+                liveMedia = []
+                liveCursor = nil
+                phase = "media-empty"
+            case .loading:
+                phase = "normal"
+            case .failed:
+                liveMedia = []
+                liveCursor = nil
+                phase = "error"
+            }
+        }
+    }
+
+    fileprivate func loadMoreLive() {
+        guard let data = L15SettingsLive.data, let cursor = liveCursor, busyID == nil else { return }
+        busyID = "more"
+        hub.pulse(.light)
+        Task { @MainActor in
+            let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: cursor)
+            busyID = nil
+            switch page {
+            case .loaded(let value):
+                withAnimation(CheinMotion.push) {
+                    liveMedia = (liveMedia ?? []) + value.items
+                    liveCursor = value.nextCursor
+                }
+            case .empty:
+                liveCursor = nil
+            case .loading:
+                break
+            case .failed:
+                hub.say(C("加载失败，请重试", "Couldn’t load. Try again"), haptic: .warning)
+            }
+        }
+    }
+
+    fileprivate func checkLiveStatus(_ id: String) {
+        guard let data = L15SettingsLive.data, busyID == nil else { return }
+        busyID = "status-\(id)"
+        hub.pulse(.light)
+        Task { @MainActor in
+            let page: CheinLoad<L15SettingsMediaPage> = await data.privacyMedia(before: nil)
+            busyID = nil
+            guard case .loaded(let value) = page else {
+                hub.say(C("查询失败，请重试", "Couldn’t check. Try again"), haptic: .warning)
+                return
+            }
+            if let fresh = value.items.first(where: { $0.id == id }), var rows = liveMedia,
+               let index = rows.firstIndex(where: { $0.id == id }) {
+                rows[index] = fresh
+                withAnimation(CheinMotion.pop) { liveMedia = rows }
+                hub.say(MediaItem(live: fresh).statusToast)
+            } else if let current = liveMedia?.first(where: { $0.id == id }) {
+                hub.say(MediaItem(live: current).statusToast)
+            }
+        }
+    }
+
+    fileprivate func writeHomeCity(_ on: Bool) {
+        guard let data = L15SettingsLive.data else { return }
+        Task { @MainActor in
+            let confirmed: Bool? = await data.privacySetHomeCity(on)
+            if let confirmed {
+                hub.homeCity = confirmed
+            } else {
+                withAnimation(CheinMotion.pop) {
+                    hub.homeCity = !on
+                    phase = "error"
+                }
+            }
+        }
+    }
+
+    fileprivate func disableNearby() {
+        guard let data = L15SettingsLive.data else { return }
+        Task { @MainActor in
+            let done: Bool = await data.privacyDisableNearby()
+            if !done {
+                withAnimation(CheinMotion.pop) {
+                    hub.nearby = true
+                    phase = "error"
+                }
+            }
+        }
+    }
 }
 
 private struct MediaPreviewSheet: View {
