@@ -1,12 +1,68 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // MARK: - info-guide
 
 struct L17InfoGuide: View {
     @Binding var session: L17Session
+    /// Live reads (`L17TopicsData.l17GuideGames` / `l17GuideDocs`): phase and rows of each section.
+    @State private var gamesPhase = "loading"
+    @State private var docsPhase = "loading"
+    @State private var liveGames: [L17Game] = []
+    @State private var liveDocs: [L17Doc] = []
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The live provider, only for the normal prototype state (other states stay previews).
+    private var provider: L17TopicsData? {
+        session.pageState == "normal" ? L17Live.provider : nil
+    }
+
+    private var templatesState: String { provider == nil ? session.pageState : gamesPhase }
+    private var docsState: String { provider == nil ? session.pageState : docsPhase }
+    private var games: [L17Game] { provider == nil ? L17Data.guideTemplates : liveGames }
+    private var docList: [L17Doc] { provider == nil ? L17Data.docs : liveDocs }
+
+    private func loadGames() async {
+        guard let provider else { return }
+        gamesPhase = "loading"
+        let result = await provider.l17GuideGames()
+        switch result {
+        case .loaded(let rows):
+            let mapped: [L17Game] = rows.prefix(6).map { L17Live.game($0, samples: L17Data.sampleGuideTemplates + L17Data.sampleShelfGames) }
+            liveGames = mapped
+            L17LiveCache.guideTemplates = mapped
+            gamesPhase = mapped.isEmpty ? "empty" : "normal"
+        case .empty:
+            liveGames = []
+            gamesPhase = "empty"
+        case .failed:
+            gamesPhase = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func loadDocs() async {
+        guard let provider else { return }
+        docsPhase = "loading"
+        let result = await provider.l17GuideDocs()
+        switch result {
+        case .loaded(let rows):
+            let mapped: [L17Doc] = rows.map { L17Live.doc($0) }
+            liveDocs = mapped
+            L17LiveCache.docs = mapped
+            docsPhase = mapped.isEmpty ? "empty" : "normal"
+        case .empty:
+            liveDocs = []
+            docsPhase = "empty"
+        case .failed:
+            docsPhase = "error"
+        case .loading:
+            break
+        }
+    }
 
     var body: some View {
         L17Screen(title: L17Copy("城瘾玩法", "Chein games"), showsBack: true) {
@@ -24,6 +80,12 @@ struct L17InfoGuide: View {
             }
             .padding(.bottom, L17Metric.section + L17Metric.tight)
             .animation(reduceMotion ? nil : CheinMotion.push, value: session.pageState)
+            .animation(reduceMotion ? nil : CheinMotion.push, value: gamesPhase)
+            .animation(reduceMotion ? nil : CheinMotion.push, value: docsPhase)
+        }
+        .task {
+            await loadGames()
+            await loadDocs()
         }
     }
 
@@ -51,7 +113,7 @@ struct L17InfoGuide: View {
 
     @ViewBuilder
     private var templates: some View {
-        switch session.pageState {
+        switch templatesState {
         case "loading":
             L17ProjListBones()
                 .transition(.opacity)
@@ -61,7 +123,9 @@ struct L17InfoGuide: View {
                 detail: L17Copy("网络异常，请重试", "Network error. Please try again"),
                 retry: L17Copy("重新加载", "Reload"),
                 primary: false
-            ) { session.pageState = "normal" }
+            ) {
+                if provider != nil { Task { await loadGames() } } else { session.pageState = "normal" }
+            }
             .padding(.vertical, -L17Metric.block)
         case "empty":
             L17ProjStateBox(
@@ -73,7 +137,7 @@ struct L17InfoGuide: View {
             .padding(.vertical, -L17Metric.block)
         default:
             VStack(spacing: L17Metric.stack) {
-                ForEach(Array(L17Data.guideTemplates.enumerated()), id: \.element.id) { index, game in
+                ForEach(Array(games.enumerated()), id: \.element.id) { index, game in
                     // projects.js TPLS: push template-detail { id } (开始 adds start: 1).
                     L17InfoTemplateCard(game: game) {
                         L17TplHandoff.gameID = game.id
@@ -102,7 +166,7 @@ struct L17InfoGuide: View {
 
     @ViewBuilder
     private var docs: some View {
-        switch session.pageState {
+        switch docsState {
         case "loading":
             VStack(spacing: L17Metric.tight) {
                 L17ProjBone(height: CheinSpace.fieldHeight - L17Metric.tight)
@@ -115,13 +179,15 @@ struct L17InfoGuide: View {
                 detail: L17Copy("网络异常，请重试", "Network error. Please try again"),
                 retry: L17Copy("重试", "Retry"),
                 primary: false
-            ) { session.pageState = "normal" }
+            ) {
+                if provider != nil { Task { await loadDocs() } } else { session.pageState = "normal" }
+            }
             .padding(.vertical, -L17Metric.block)
         case "empty":
             L17ProjStateBox(symbol: "doc.text", title: L17Copy("暂无玩法说明", "No game instructions yet"))
                 .padding(.vertical, -L17Metric.block)
         default:
-            L17InfoDocGroup(docs: L17Data.docs, riseFrom: 6) { open($0) }
+            L17InfoDocGroup(docs: docList, riseFrom: 6) { open($0) }
                 .padding(.horizontal, L17Metric.inset)
         }
     }
