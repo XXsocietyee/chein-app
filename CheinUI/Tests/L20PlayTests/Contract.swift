@@ -74,3 +74,16 @@ enum L20PlayContract {
     #expect(L20Copy.s("留下").en == "Stay")
     #expect(L20Copy.s("猫在三号门口晒太阳。").en == "The cat is sunbathing at Gate 3.")
 }
+
+@Test func liveDataKeepsPlayCircleAndPoiChallengeNative() {
+    #expect(L20Play.entry(for: "play-circle", hosted: true, live: true) == nil)
+    #expect(L20Play.entry(for: "poi-challenge", hosted: true, live: true) == nil)
+    #expect(L20Play.entry(for: "play-merchant", hosted: true, live: true) == "participation-list")
+}
+
+@Test func playCircleLinkForwardsOnlyValidQuery() {
+    #expect(L20Fid5CircleLink.topicID([:]) == nil)
+    #expect(L20Fid5CircleLink.topicID(["topicId": "0"]) == nil)
+    #expect(L20Fid5CircleLink.forward(["topicId": " 12 ", "inviteCode": "AB12", "registrationId": "-3"]) == ["topicId": "12", "inviteCode": "AB12"])
+    #expect(L20Fid5CircleLink.forward(["topicId": "12", "inviteCode": "a b"]) == ["topicId": "12"])
+}
