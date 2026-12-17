@@ -666,7 +666,7 @@ struct ClubDetailPage: View {
 
     private var managerBar: some View {
         HStack(spacing: CheinRadius.xs) {
-            managerLink(CheinCopy(zh: "入会申请", en: "Join request"), symbol: "person.badge.plus", badge: "3", page: CheinLink.to("club-join-requests"))
+            managerLink(CheinCopy(zh: "入会申请", en: "Join request"), symbol: "person.badge.plus", badge: state == "manage-empty" ? nil : "3", page: CheinLink.to("club-join-requests"))
             managerLink(CheinCopy(zh: "频道管理", en: "Channel management"), symbol: "number", badge: nil, page: CheinLink.to("channel"))
             if role.owner {
                 managerLink(CheinCopy(zh: "转让", en: "Transfer"), symbol: "door.left.hand.open", badge: nil, page: CheinLink.to("club-transfer"))

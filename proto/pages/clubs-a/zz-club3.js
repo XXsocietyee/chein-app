@@ -95,7 +95,7 @@
         const manageable = ownerLike || ctx.state === 'admin';
         if (manageable) {
           const feed = root.querySelector('.clubs-a-feed');
-          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span><em>3</em></button><button data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}'>${I('hash', 18)}<span>频道管理</span></button>${ownerLike ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
+          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span>${ctx.state === 'manage-empty' ? '' : '<em>3</em>'}</button><button data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}'>${I('hash', 18)}<span>频道管理</span></button>${ownerLike ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
         }
       };
     }
