@@ -1461,12 +1461,21 @@ struct ClubAIPlanPage: View {
         )
     ]
 
-    init(state: String) {
+    /// Live data (L08ClubAdminData): plans come from ClubAIDesignFlow instead of the two samples.
+    private let live: L08AIPlanLive?
+    @State private var livePlans: [L08OpPlan]?
+    @State private var liveFailure: CheinCopy?
+
+    init(state: String, live: L08AIPlanLive? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
-        _idea = State(initialValue: ClubAIPlanPage.sampleIdea)
-        _count = State(initialValue: "15")
+        self.live = live
+        _phase = State(initialValue: live == nil ? state : "normal")
+        // Live: the idea field starts empty (the sample idea is prototype copy, not the owner's).
+        _idea = State(initialValue: live == nil ? ClubAIPlanPage.sampleIdea : "")
+        _count = State(initialValue: live == nil ? "15" : "")
     }
+
+    private var shownPlans: [L08OpPlan] { livePlans ?? plans }
 
     private var ideaReady: Bool { !idea.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -1483,7 +1492,7 @@ struct ClubAIPlanPage: View {
                         L08OpStateBox(
                             symbol: "exclamationmark.triangle",
                             title: CheinCopy(zh: "策划没有完成", en: "Planning didn't finish"),
-                            detail: CheinCopy(zh: "网络不稳定，你的想法已保留，点重试再来一次", en: "Unstable connection — your idea is saved. Tap retry."),
+                            detail: liveFailure ?? CheinCopy(zh: "网络不稳定，你的想法已保留，点重试再来一次", en: "Unstable connection — your idea is saved. Tap retry."),
                             primary: L08Strings.retry
                         ) { startGenerating() }
                     }
@@ -1609,8 +1618,8 @@ struct ClubAIPlanPage: View {
     private var result: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                L08SectionTitle(copy: CheinCopy(zh: "两份方案", en: "Two plans"))
-                ForEach(Array(plans.enumerated()), id: \.offset) { index, item in
+                L08SectionTitle(copy: shownPlans.count == 2 ? CheinCopy(zh: "两份方案", en: "Two plans") : CheinCopy(zh: "策划方案", en: "Plan"))
+                ForEach(Array(shownPlans.enumerated()), id: \.offset) { index, item in
                     planCard(item)
                         .l08OpRise(index)
                 }
@@ -1619,7 +1628,7 @@ struct ClubAIPlanPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs)
-                .l08OpRise(plans.count)
+                .l08OpRise(shownPlans.count)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -1645,8 +1654,11 @@ struct ClubAIPlanPage: View {
                 }
             }
             HStack(spacing: CheinRadius.xs) {
-                L08OpPill(title: CheinCopy(zh: "存草稿", en: "Save draft"), compact: true, haptic: .light) {
-                    session.say(CheinCopy(zh: "已存为草稿", en: "Saved as draft"))
+                // Live: there is no plan-draft store, so 存草稿 is not offered (it would claim a save).
+                if live == nil {
+                    L08OpPill(title: CheinCopy(zh: "存草稿", en: "Save draft"), compact: true, haptic: .light) {
+                        session.say(CheinCopy(zh: "已存为草稿", en: "Saved as draft"))
+                    }
                 }
                 L08OpPill(title: CheinCopy(zh: "用这份发布", en: "Publish this one"), kind: .primary, compact: true) {
                     sheet = .publish
@@ -1801,6 +1813,13 @@ struct ClubAIPlanPage: View {
         }
         busy = true
         let ticket = token
+        if live != nil {
+            Task { @MainActor in
+                await liveGenerate(ticket: ticket)
+                busy = false
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             guard ticket == token else { return }
@@ -1810,10 +1829,47 @@ struct ClubAIPlanPage: View {
         }
     }
 
+    /// One ClubAIDesignFlow generation; the result card or the error state (idea kept).
+    private func liveGenerate(ticket: UUID) async {
+        guard let live else { return }
+        let people: Int? = Int(count.trimmingCharacters(in: .whitespacesAndNewlines))
+        let result: L08AIPlanResult = await live.data.aiPlan(clubID: live.clubID, idea: idea, people: people)
+        guard ticket == token else { return }
+        switch result {
+        case .plans(let cards):
+            livePlans = cards.map { (card: L08AIPlanCard) -> L08OpPlan in
+                L08OpPlan(
+                    title: CheinCopy(zh: card.title, en: card.title),
+                    meta: card.meta.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) },
+                    steps: card.steps.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
+                )
+            }
+            liveFailure = nil
+            successes += 1
+            withAnimation(CheinMotion.push) { phase = "result" }
+        case .quota:
+            liveFailure = CheinCopy(zh: "今天的 AI 策划次数已用完，明天再来", en: "Today's AI planning quota is used up. Try again tomorrow.")
+            withAnimation(CheinMotion.push) { phase = "error" }
+        case .signedOut:
+            liveFailure = CheinCopy(zh: "登录状态已变化，请重新登录后再试", en: "Your sign-in changed. Sign in again and retry.")
+            withAnimation(CheinMotion.push) { phase = "error" }
+        case .unavailable:
+            liveFailure = CheinCopy(zh: "AI 策划暂不可用，你的想法已保留", en: "AI planning isn't available right now — your idea is saved.")
+            withAnimation(CheinMotion.push) { phase = "error" }
+        case .failed:
+            liveFailure = nil
+            withAnimation(CheinMotion.push) { phase = "error" }
+        }
+    }
+
     /// 重试 from the error state shows 正在策划… and then lands on the plans.
     private func startGenerating() {
         withAnimation(CheinMotion.push) { phase = "generating" }
         let ticket = token
+        if live != nil {
+            Task { @MainActor in await liveGenerate(ticket: ticket) }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1600))
             guard ticket == token, phase == "generating" else { return }
