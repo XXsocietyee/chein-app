@@ -553,6 +553,8 @@ struct ClubGroupCodePage: View {
     @State private var liveTicket: L08GroupCodeTicket?
     @State private var liveStarted = false
     @State private var issuing = false
+    /// Live, opened without a theme (管理 tab › 出示二维码): the club's running themes to choose from.
+    @State private var liveThemes: [L08LiveEvent] = []
 
     init(state: String, live: L08GroupCodeLive? = nil) {
         self.state = state
@@ -564,8 +566,8 @@ struct ClubGroupCodePage: View {
         if let live {
             _liveTopic = State(initialValue: live.topicID)
             _liveActivity = State(initialValue: live.activityID)
-            // No theme → 缺少路线或场次信息 (the old screen's missing-link state); otherwise read first.
-            _phase = State(initialValue: live.topicID == nil ? "invalid" : "loading")
+            // No theme: read the club's themes first (`liveStart`); none → 缺少路线或场次信息 (the old missing-link state).
+            _phase = State(initialValue: live.topicID == nil && live.clubID == nil ? "invalid" : "loading")
         } else {
             _phase = State(initialValue: state)
         }
@@ -594,6 +596,15 @@ struct ClubGroupCodePage: View {
                                 CheinRow(item.text(lang)) { pick(item) }
                                     .l08OpRise(index)
                             }
+                        }
+                    }
+                }
+            case "themes":
+                L08Scaffold(title: CheinCopy(zh: "选择主题", en: "Choose a theme"), forceBack: true) {
+                    L08Group {
+                        ForEach(Array(liveThemes.enumerated()), id: \.offset) { index, item in
+                            CheinRow(item.name) { livePickTheme(item) }
+                                .l08OpRise(index)
                         }
                     }
                 }
@@ -656,7 +667,12 @@ struct ClubGroupCodePage: View {
     /// First appearance: the opener's session is issued straight away; otherwise the theme's sessions are listed
     /// (one session is issued directly, like the old screen's single-session link).
     private func liveStart() async {
-        guard live != nil, !liveStarted, liveTopic != nil else { return }
+        guard live != nil, !liveStarted else { return }
+        if liveTopic == nil {
+            liveStarted = true
+            await liveLoadThemes()
+            return
+        }
         liveStarted = true
         if liveActivity != nil {
             await liveIssue()
@@ -685,6 +701,35 @@ struct ClubGroupCodePage: View {
                 phase = message == L08LiveFail.forbidden ? "no-permission" : "error"
             }
         }
+    }
+
+    /// No theme from the opener: the club's themes that are not over (`L08ClubsData.clubEvents`). One theme goes
+    /// straight to its sessions; several show 选择主题; none (or no club read) keeps 缺少路线或场次信息.
+    private func liveLoadThemes() async {
+        guard let live, let club = live.clubID, let clubs = CheinData.resolve(L08ClubsData.self) else {
+            withAnimation(CheinMotion.glass) { phase = "invalid" }
+            return
+        }
+        let load: CheinLoad<[L08LiveEvent]> = await clubs.clubEvents(clubID: club)
+        var open: [L08LiveEvent] = []
+        if case .loaded(let rows) = load {
+            open = rows.filter { (event: L08LiveEvent) -> Bool in event.status != "ended" }
+        }
+        if open.count == 1, let only = open.first {
+            livePickTheme(only)
+        } else if open.isEmpty {
+            withAnimation(CheinMotion.glass) { phase = "invalid" }
+        } else {
+            liveThemes = open
+            withAnimation(CheinMotion.glass) { phase = "themes" }
+        }
+    }
+
+    private func livePickTheme(_ item: L08LiveEvent) {
+        liveTopic = item.id
+        if name.zh.isEmpty { name = CheinCopy(zh: item.name, en: item.name) }
+        withAnimation(CheinMotion.glass) { phase = "loading" }
+        Task { @MainActor in await liveLoadSessions() }
     }
 
     private func livePick(_ item: L08CodeSession) {
@@ -2260,9 +2305,25 @@ struct ClubAIPlanPage: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             guard ticket == token else { return }
-            session.open(CheinLink.to("publish-topic"))
+            session.open(CheinLink.to("publish-topic"), params: seedParams(name: trimmed))
             session.say(CheinCopy(zh: "已创建「\(trimmed)」", en: "Created “\(trimmed)”"))
         }
+    }
+}
+
+extension ClubAIPlanPage {
+    /// publish-topic seed: the theme name, and in live mode the generated plan as the theme description
+    /// (title, meta and route stops) so the editor does not start blank. Previews keep the name only.
+    fileprivate func seedParams(name: String) -> [String: String] {
+        var params: [String: String] = ["name": name]
+        guard let plan: L08OpPlan = livePlans?.first else { return params }
+        var lines: [String] = [plan.title.zh]
+        let meta: [String] = plan.meta.map { (copy: CheinCopy) -> String in copy.zh }
+        if !meta.isEmpty { lines.append(meta.joined(separator: " · ")) }
+        let steps: [String] = plan.steps.map { (copy: CheinCopy) -> String in copy.zh }
+        if !steps.isEmpty { lines.append(steps.joined(separator: " → ")) }
+        params["desc"] = lines.joined(separator: "\n")
+        return params
     }
 }
 

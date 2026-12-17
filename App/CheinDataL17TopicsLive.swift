@@ -481,7 +481,8 @@ enum L17TopicsLiveFormat {
                     return L17LiveStop(name: trimmed(node.name),
                                        address: trimmed(node.address),
                                        game: trimmed(node.template?.title),
-                                       minutes: duration > 300 ? duration / 60 : max(duration, 0))
+                                       minutes: duration > 300 ? duration / 60 : max(duration, 0),
+                                       nodeID: node.id)
                 }
             )
         }

@@ -487,10 +487,15 @@ struct TopicMerchantInfoScreen: View {
 
     @ViewBuilder
     private var supplyActions: some View {
-        if liveInfo != nil {
-            // Live: accept / decline / pause / leave / resubmit are not wired to the merchant services from
-            // this page yet (see the PR); nothing here pretends to write.
-            EmptyView()
+        if let liveInfo {
+            // Live: 修改并重新提交 opens the registration edit (`.updateRegistration`, the old screen's primary action
+            // for a rejected sign-up). Accept / decline / pause / leave stay unwired (handoff/GROK-N3-REPORT.md);
+            // nothing here pretends to write.
+            if live == "rejected", liveInfo.canResubmit, liveInfo.registrationID > 0 {
+                L18TpmSmallButton(title: CheinCopy(zh: "修改并重新提交", en: "Edit and resubmit"), primary: true) {
+                    openApply(edit: true, params: ["registrationId": String(liveInfo.registrationID)])
+                }
+            }
         } else if live == "normal" {
             L18TpmSmallButton(title: CheinCopy(zh: "接受邀请", en: "Accept invitation"), primary: true) {
                 ask = L18Ask(

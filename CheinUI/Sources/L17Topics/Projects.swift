@@ -453,7 +453,7 @@ enum L17ProjOps {
             session.wrappedValue.ask(cancelDialog(project))
         }
         let applies = L17ProjAction(id: "applies-\(id)", title: L17Copy("收到的申请", "Received requests"), symbol: "tray") {
-            session.wrappedValue.go("topic-merchant-info")
+            session.wrappedValue.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: id))
         }
         let withdraw = L17ProjAction(id: "withdraw-\(id)", title: L17Copy("取消发布", "Unpublish"), symbol: "arrow.uturn.backward") {
             session.wrappedValue.ask(L17Dialog(
@@ -631,7 +631,7 @@ struct L17ProjectCard: View {
 
     private func open() {
         if project.invite {
-            session.go("topic-merchant-info")
+            session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: project.id))
         } else if project.kind == "activity" {
             // A live row carries its server id to the owning lane's page.
             let params: [String: String] = L17LiveCache.projectRefs[project.id].map { ["id": String($0.id)] } ?? [:]

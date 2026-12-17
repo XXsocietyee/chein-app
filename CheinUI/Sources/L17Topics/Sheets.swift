@@ -286,7 +286,8 @@ struct L17MerchantsSheet: View {
                 ForEach(Array(nodes.enumerated()), id: \.element.id) { index, node in
                     Button(action: {
                         session.dismissSheet()
-                        session.go(index < taken.count ? "topic-merchant-info" : "topic-merchant-apply")
+                        session.go(index < taken.count ? "topic-merchant-info" : "topic-merchant-apply",
+                                   params: L17LiveCache.merchantParams(topicLaneID: L17LiveCache.chaptersKey, node: node))
                     }) {
                         HStack {
                             VStack(alignment: .leading, spacing: L17Metric.tight) {
@@ -302,7 +303,7 @@ struct L17MerchantsSheet: View {
                 }
                 CheinButton(L17Copy("收到的申请（1）", "Applications (1)").text(lang)) {
                     session.dismissSheet()
-                    session.go("topic-merchant-info")
+                    session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: L17LiveCache.chaptersKey))
                 }
             }
             .padding(L17Metric.inset)

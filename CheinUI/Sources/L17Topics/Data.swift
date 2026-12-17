@@ -9,6 +9,8 @@ struct L17Node: Identifiable {
     var gameID: String
     var minutes: Int
     var symbol: String
+    /// Live: the server node id (merchant apply `nodeId`); 0 for samples.
+    var serverNodeID: Int = 0
 }
 
 struct L17Chapter: Identifiable {

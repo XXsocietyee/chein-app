@@ -213,12 +213,15 @@ public struct L17LiveStop: Sendable {
     public let address: String
     public let game: String
     public let minutes: Int
+    /// Server node id (`TopicNode.id`); 0 when the source has none (theme templates).
+    public let nodeID: Int
 
-    public init(name: String, address: String, game: String, minutes: Int) {
+    public init(name: String, address: String, game: String, minutes: Int, nodeID: Int = 0) {
         self.name = name
         self.address = address
         self.game = game
         self.minutes = minutes
+        self.nodeID = nodeID
     }
 }
 
@@ -343,6 +346,17 @@ enum L17LiveCache {
 
     static var hasProjects: Bool { !projects.isEmpty }
 
+    /// Push params for L18 `topic-merchant-info` / `topic-merchant-apply` (wave 3 L18-merchant reads `topicId` /
+    /// `nodeId`). `topicLaneID` must be a live topic (`live-<id>`); sample ids send nothing, so previews are unchanged
+    /// and a live viewer without ids sees the page's missing-param state as before.
+    static func merchantParams(topicLaneID: String?, node: L17Node? = nil) -> [String: String] {
+        guard let topicLaneID, topics[topicLaneID] != nil || projectRefs[topicLaneID]?.kind == "topic",
+              let topic: Int = L17Live.serverID(topicLaneID) else { return [:] }
+        var params: [String: String] = ["topicId": String(topic)]
+        if let node, node.serverNodeID > 0 { params["nodeId"] = String(node.serverNodeID) }
+        return params
+    }
+
     /// The id another lane receives in push params: the server id of a live item (`live-12` → `12`), else unchanged.
     static func wireID(_ laneID: String) -> String {
         guard laneID.hasPrefix("live-"), let last = laneID.split(separator: "-").last, Int(last) != nil else { return laneID }
@@ -421,7 +435,8 @@ enum L17LiveCache {
                         game: copy(stop.game),
                         gameID: "",
                         minutes: stop.minutes,
-                        symbol: "mappin"
+                        symbol: "mappin",
+                        serverNodeID: stop.nodeID
                     )
                 }
             )

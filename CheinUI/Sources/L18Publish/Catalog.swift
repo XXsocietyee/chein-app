@@ -95,7 +95,7 @@ public struct L18PublishScreen: View {
         case "publish-activity":
             PublishActivityScreen(state: state)
         case "publish-topic":
-            TopicEditorScreen(mode: .publish, state: state, initialName: params["name"] ?? "", initialColor: params["color"] ?? "")
+            TopicEditorScreen(mode: .publish, state: state, initialName: params["name"] ?? "", initialColor: params["color"] ?? "", initialDesc: params["desc"] ?? "")
         case "project-edit":
             TopicEditorScreen(mode: .edit, state: state)
         case "publish-map":

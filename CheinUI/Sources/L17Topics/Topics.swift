@@ -1033,8 +1033,8 @@ struct L17TopicDetail: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CheinRadius.s + 2) {
                     brand("person.3", L17Copy("外滩夜行俱乐部", "Bund Night Club"), L17Copy("俱乐部", "Club"), picture: L17Pic.clubHero) { session.go(CheinLink.to("club-detail")) }
-                    brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m1")) { session.go(CheinLink.to("topic-merchant-info")) }
-                    brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m2")) { session.go(CheinLink.to("topic-merchant-info")) }
+                    brand("book.closed", L17Copy("思南书局", "Sinan Books"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m1")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
+                    brand("cup.and.saucer", L17Copy("老码头咖啡", "Old Dock Coffee"), L17Copy("商家", "Shop"), picture: L17Pic.merchant("m2")) { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }
                 }
             }
             heading(L17Copy("组队", "Team up"))
@@ -1074,7 +1074,7 @@ struct L17TopicDetail: View {
     }
 
     private func merchantCard(_ merchant: L17TdMerchant) -> some View {
-        Button(action: { session.go(CheinLink.to("topic-merchant-info")) }) {
+        Button(action: { session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: topicID)) }) {
             ZStack(alignment: .bottomLeading) {
                 L17TdArt(symbol: merchant.symbol, picture: L17Pic.merchant(merchant.id))
                 LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.25), endPoint: .bottom)

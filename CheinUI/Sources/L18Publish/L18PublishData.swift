@@ -54,6 +54,48 @@ public protocol L18PublishData: AnyObject {
     /// 提交报名: `MerchantContentCommand.register` prepared and confirmed on the same coordinator (its review,
     /// journal lock and unknown-outcome handling unchanged).
     func l18SubmitMerchantApply(_ draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult
+
+    /// 修改报名 (`merchantapply?id=`): the registration's own read (`.registration(id:)`, `api/registration/merchant/info`)
+    /// through a `MerchantContentCoordinator`, gated by `MerchantRegistrationEditEligibility`. `.empty` when it can't
+    /// be edited any more.
+    func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed>
+
+    /// 保存修改: `MerchantContentCommand.updateRegistration` on the coordinator `l18MerchantEditSeed` loaded (dates and
+    /// availability keep the server's values; the old editor's availability picker is not ported).
+    func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult
+}
+
+extension L18PublishData {
+    public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
+    public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
+        .failed(message: nil)
+    }
+}
+
+/// A registration being edited: its target (topic / chapter / node / places) and the values it was sent with.
+public struct L18MerchantEditSeed: Sendable, Equatable {
+    public var registrationID: Int
+    public var target: L18MerchantApplyTarget
+    /// The registered place; also the first entry of `target.places`.
+    public var place: L18MerchantPlace
+    public var note: String
+    public var photoURLs: [String]
+    public var limit: String
+    /// `yyyy-MM-dd` (read-only in the edit; empty when unknown).
+    public var startDay: String
+    public var endDay: String
+
+    public init(registrationID: Int, target: L18MerchantApplyTarget, place: L18MerchantPlace, note: String,
+                photoURLs: [String], limit: String, startDay: String, endDay: String) {
+        self.registrationID = registrationID
+        self.target = target
+        self.place = place
+        self.note = note
+        self.photoURLs = photoURLs
+        self.limit = limit
+        self.startDay = startDay
+        self.endDay = endDay
+    }
 }
 
 /// What an uploaded picture is for (crop ratio + upload `bizType`, as the MP crop sheets).
@@ -88,6 +130,10 @@ public struct L18MerchantTopicInfo: Sendable, Equatable {
     public var nodeID: Int
     public var total: Int
     public var verified: Int
+    /// The merchant's registration on this topic (0 for chapter / co-op merchants without one).
+    public var registrationID: Int = 0
+    /// `MerchantRegistrationEditEligibility`: 修改并重新提交 opens the registration edit.
+    public var canResubmit: Bool = false
 
     public init(topicID: Int, title: String, about: String, coverURL: String, start: String, end: String,
                 state: String, reason: String, chapterTitle: String, nodeName: String, nodeAddress: String,
@@ -457,7 +503,10 @@ enum L18MerchantGate {
         }
         let topicID: Int = l18ID(params, "topicId", "topic", "id")
         if topicID <= 0 { return "missing-param" }
-        if page == "topic-merchant-apply", l18ID(params, "nodeId", "node") <= 0 { return "missing-param" }
+        // 修改报名 reads its node from the registration itself.
+        if page == "topic-merchant-apply", l18ID(params, "registrationId") <= 0, l18ID(params, "nodeId", "node") <= 0 {
+            return "missing-param"
+        }
         return "load"
     }
 

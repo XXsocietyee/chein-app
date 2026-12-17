@@ -23,6 +23,8 @@ final class L18PublishLive: L18PublishData {
     /// 商家报名: the `.chapters(topicID:)` coordinator per topic, kept so the review / journal lock survive
     /// between the page's read and its submit.
     var l18ApplyCoordinators: [Int: MerchantContentCoordinator] = [:]
+    /// 修改报名: the `.registration(id:)` coordinator per registration (same reason).
+    var l18EditCoordinators: [Int: MerchantContentCoordinator] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -554,7 +556,7 @@ extension L18PublishLive {
         let start: String = day(text(detail["topicStartDate"]).isEmpty ? text(home["topic"]["startDate"]) : text(detail["topicStartDate"]))
         let end: String = day(text(detail["topicEndDate"]).isEmpty ? text(home["topic"]["endDate"]) : text(detail["topicEndDate"]))
         let nodeName: String = text(detail["nodeName"]).isEmpty ? text(detail["addressName"]) : text(detail["nodeName"])
-        let info = L18MerchantTopicInfo(
+        var info = L18MerchantTopicInfo(
             topicID: topicID,
             title: facts.name ?? "",
             about: text(home["topic"]["description"]),
@@ -570,6 +572,9 @@ extension L18PublishLive {
             total: facts.total,
             verified: facts.verified
         )
+        info.registrationID = facts.registrationID ?? 0
+        info.canResubmit = facts.registrationID != nil
+            && MerchantRegistrationEditEligibility.allows(status: facts.status, auditStatus: detail["auditStatus"].integer)
         return .loaded(info)
     }
 
@@ -657,6 +662,108 @@ extension L18PublishLive {
         wire.createEndDay = draft.endDay
         let command: MerchantContentCommand = .register(topicID: draft.topicID, nodeID: draft.nodeID, draft: wire,
                                                         cooperateDate: draft.cooperateDate)
+        coordinator.prepare(command)
+        guard let review = coordinator.review, review.baseline == snapshot else {
+            if coordinator.issue == "merchant.content.signedOut" { return .signedOut }
+            return .invalid(message: Self.l18Text(coordinator.issue) ?? coordinator.serverMessage)
+        }
+        await coordinator.confirm(review)
+        if coordinator.receipt != nil {
+            return .submitted(message: coordinator.serverMessage)
+        }
+        if coordinator.locked { return .unknown }
+        if coordinator.issue == "merchant.content.signedOut" { return .signedOut }
+        return .failed(message: coordinator.serverMessage ?? Self.l18Text(coordinator.issue))
+    }
+}
+
+extension L18PublishLive {
+    func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> {
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后修改报名。") }
+        guard registrationID > 0 else { return .empty }
+        let coordinator = MerchantContentCoordinator(service: session.merchantContentService, query: .registration(id: registrationID))
+        l18EditCoordinators[registrationID] = coordinator
+        await coordinator.load()
+        guard let snapshot = coordinator.snapshot else {
+            if coordinator.issue == "merchant.content.denied" { return .empty }
+            return .failed(message: Self.l18Text(coordinator.issue) ?? "")
+        }
+        let value: MerchantContentValue = snapshot.value
+        // MP merchantapply edit gate (the old `MerchantContentEditView(.registrationEdit)`); the server re-checks on save.
+        guard MerchantRegistrationEditEligibility.allows(status: value["status"].integer, auditStatus: value["auditStatus"].integer),
+              let topicID: Int = value["topicId"].integer, topicID > 0 else { return .empty }
+        func text(_ key: String) -> String { (value[key].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        let registered = L18MerchantPlace(name: text("addressName").isEmpty ? text("address") : text("addressName"),
+                                          address: text("address"),
+                                          latitude: value["latitude"].display ?? "",
+                                          longitude: value["longitude"].display ?? "")
+        var places: [L18MerchantPlace] = []
+        if !registered.address.isEmpty { places.append(registered) }
+        var shop: L18MerchantPlace?
+        var hours: String = ""
+        var shopCover: String = ""
+        if let gap = session.makeMerchantApplyShopService() {
+            let reply: PlayerGapReply = await gap.fetchMerchantPrefillInfo()
+            if case .ok(let data, _) = reply {
+                let row = MerchantApplyShop(data)
+                if !row.isEmpty {
+                    let place = L18MerchantPlace(name: row.name, address: row.address,
+                                                 latitude: row.latitude.map { String($0) } ?? "",
+                                                 longitude: row.longitude.map { String($0) } ?? "")
+                    shop = place
+                    hours = row.businessTime
+                    shopCover = row.cover?.absoluteString ?? ""
+                    if !row.address.isEmpty, row.address != registered.address { places.append(place) }
+                }
+            }
+        }
+        let target = L18MerchantApplyTarget(
+            topicID: topicID,
+            nodeID: value["nodeId"].integer ?? 0,
+            topicTitle: text("topicName"),
+            chapterTitle: text("chapterName"),
+            nodeName: text("nodeName"),
+            shop: shop,
+            shopHours: hours,
+            shopCoverURL: shopCover,
+            places: places
+        )
+        let photos: [String] = text("picUrl").split(separator: ",")
+            .map { (part: Substring) -> String in part.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { (url: String) -> Bool in url.hasPrefix("http") }
+        let seed = L18MerchantEditSeed(
+            registrationID: registrationID,
+            target: target,
+            place: registered,
+            note: text("activityDesc"),
+            photoURLs: photos,
+            limit: (value["limitNum"].integer ?? 0) > 0 ? String(value["limitNum"].integer ?? 0) : "",
+            startDay: String((value["startDate"].text ?? text("topicStartDate")).prefix(10)),
+            endDay: String((value["endDate"].text ?? text("topicEndDate")).prefix(10))
+        )
+        return .loaded(seed)
+    }
+
+    func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard let coordinator = l18EditCoordinators[registrationID], let snapshot = coordinator.snapshot,
+              let topicID: Int = snapshot.value["topicId"].integer else {
+            return .failed(message: "报名信息已过期，请返回后重新打开。")
+        }
+        if coordinator.locked { return .unknown }
+        // The registration's own values, with the edited fields on top (dates / availability are left as the server has them).
+        var wire = MerchantRegistrationContentDraft(detail: snapshot.value)
+        wire.addressName = draft.place.name
+        wire.address = draft.place.address
+        wire.latitude = draft.place.latitude
+        wire.longitude = draft.place.longitude
+        wire.activityDesc = draft.note
+        wire.picUrl = draft.photoURLs.prefix(MerchantApplyXcx.maximumPhotos).joined(separator: ",")
+        wire.limitNum = draft.limit
+        if wire.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: "请选择承接地点") }
+        if wire.activityDesc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .invalid(message: "请填写承接说明") }
+        if draft.photoURLs.isEmpty { return .invalid(message: "请上传至少 1 张现场照片") }
+        let command: MerchantContentCommand = .updateRegistration(id: registrationID, topicID: topicID, draft: wire)
         coordinator.prepare(command)
         guard let review = coordinator.review, review.baseline == snapshot else {
             if coordinator.issue == "merchant.content.signedOut" { return .signedOut }

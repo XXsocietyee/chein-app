@@ -110,9 +110,27 @@ import QuestifyCore
         )
     }
 
+    /// Registered shops (`/roam/registered-shops` nodes, old screen's 商户 strip) carry this id prefix so `visit`
+    /// sends them through `visitRegisteredShop` instead of the `/roam/pois` place path.
+    private static let registeredPrefix = "reg-"
+
     private func places(_ owner: RoamLiveSessionController) -> [L03WalkPlace] {
         let rows: [RoamPlace] = owner.places.filter { $0.isSupported && !$0.isDemoBrowse }
-        return rows.map { place in
+        let registered: [L03WalkPlace] = owner.registeredShops.map { (shop: RoamRouteNode) -> L03WalkPlace in
+            let point: L03WalkPoint? = shop.coordinate.map { (c: RoamCoordinate) -> L03WalkPoint in
+                L03WalkPoint(latitude: c.latitude, longitude: c.longitude)
+            }
+            return L03WalkPlace(
+                id: Self.registeredPrefix + String(shop.id),
+                name: shop.addressName,
+                isShop: true,
+                point: point,
+                gapMeters: owner.registeredShopGap(shop),
+                confirmed: owner.registeredShopConfirmed(shop),
+                unresolved: owner.registeredShopUnresolved(shop)
+            )
+        }
+        return registered + rows.map { place in
             let shop: Bool = place.type == 2
             let point: L03WalkPoint? = place.coordinate.map { L03WalkPoint(latitude: $0.latitude, longitude: $0.longitude) }
             return L03WalkPlace(
@@ -231,6 +249,17 @@ import QuestifyCore
     }
 
     func visit(placeID: String) async -> L03WalkVisitResult {
+        if placeID.hasPrefix(Self.registeredPrefix) {
+            guard let owner = controller, let raw = Int(placeID.dropFirst(Self.registeredPrefix.count)),
+                  let shop = owner.registeredShops.first(where: { $0.id == raw }) else { return .failed }
+            await owner.visitRegisteredShop(shop)
+            if owner.registeredShopConfirmed(shop) { return .confirmed }
+            if owner.registeredShopUnresolved(shop) { return .unresolved }
+            if let failure = owner.error as? RoamLiveFailure, failure == .outOfRange {
+                return .tooFar(meters: owner.registeredShopGap(shop))
+            }
+            return .failed
+        }
         guard let owner = controller, let raw = Int(placeID),
               let place = owner.places.first(where: { $0.id == raw }) else { return .failed }
         let shop: Bool = place.type == 2
