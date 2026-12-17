@@ -1105,9 +1105,12 @@ struct L13TicketWalletView: View {
             qr = "error"
             session.toast(L13LiveCopy.chooseSeat, haptic: .warning)
         case .needsSignIn:
+            // Signed out under the wallet: the page's own signed-out block (登录后查看票夹).
             liveCode = nil
-            qr = "error"
-            session.toast(L13LiveCopy.codeSignIn, haptic: .warning)
+            qr = "idle"
+            flipped = false
+            live = "signed-out"
+            session.pulse(.warning)
         case .failed(let message):
             liveCode = nil
             qr = "error"
