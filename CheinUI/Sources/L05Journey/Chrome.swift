@@ -862,6 +862,20 @@ extension View {
     }
 }
 
+/// Proto `.banner` / `.§msg`. Destructive is `.err`; pass `CheinColor.warning` for the plain banner.
+struct L05NoteBanner: View {
+    let copy: CheinCopy
+    var tone: Color = CheinColor.destructive
+
+    var body: some View {
+        L05Text(copy: copy, style: .footnote, color: tone)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, CheinRadius.s + 2)
+            .padding(.vertical, CheinRadius.s)
+            .background(tone.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+    }
+}
+
 enum L05Tone {
     static func color(_ index: Int) -> Color {
         switch index % 4 {

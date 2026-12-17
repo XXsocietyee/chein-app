@@ -23,10 +23,30 @@ struct JourneySeatsPage: View {
     }
 
     private var solo: Bool { state == "solo" }
+    private var showsLobby: Bool {
+        switch state {
+        case "normal", "solo", "invite-unknown", "invite-fail", "revoke-fail", "transfer-pending":
+            return true
+        default:
+            return false
+        }
+    }
+    private var actionNote: CheinCopy? {
+        switch state {
+        case "invite-unknown":
+            return CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.")
+        case "invite-fail":
+            return CheinCopy(zh: "邀请失败", en: "Invite failed")
+        case "revoke-fail":
+            return CheinCopy(zh: "撤销失败", en: "Couldn't undo that")
+        default:
+            return nil
+        }
+    }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "开局大厅", en: "Round lobby")) {
-            if state == "normal" || state == "solo" {
+            if showsLobby {
                 VStack(spacing: 0) {
                     ScrollView {
                         live
@@ -50,7 +70,12 @@ struct JourneySeatsPage: View {
                 case "invite":
                     InviteSheet { toast = $0 }
                 case "transfer":
-                    TransferSheet(notice: { toast = $0 }) { toast = $0 }
+                    TransferSheet(
+                        nameSeed: state == "transfer-pending" ? CheinCopy(zh: "小北", en: "Xiao Bei").text(lang) : "",
+                        phoneSeed: state == "transfer-pending" ? "13800138000" : "",
+                        pendingNote: state == "transfer-pending" ? CheinCopy(zh: "结果还没确认，请再点一次", en: "The result isn't confirmed. Tap once more.") : nil,
+                        notice: { toast = $0 }
+                    ) { toast = $0 }
                 default:
                     EditNameSheet { toast = $0 }
                 }
@@ -58,6 +83,14 @@ struct JourneySeatsPage: View {
         }
         .l05AskOverlay($ask)
         .l05Toast($toast)
+        .onAppear { openPendingTransfer() }
+        .onChange(of: state) { _, _ in openPendingTransfer() }
+    }
+
+    private func openPendingTransfer() {
+        guard state == "transfer-pending" else { return }
+        guard !covers.contains(where: { $0.kind == "transfer" }) else { return }
+        present("transfer", full: true, title: CheinCopy(zh: "转赠第 4 席", en: "Transfer seat 4"))
     }
 
     @ViewBuilder
@@ -154,6 +187,11 @@ struct JourneySeatsPage: View {
             L05BlockTitle(title: CheinCopy(zh: "怎么玩", en: "How to play"), top: CheinSpace.cardGap)
             PlayModePicker(mode: $mode)
             L05InvGroupTitle(title: CheinCopy(zh: "已邀请", en: "Invited"), top: CheinSpace.side + CheinRadius.xs * 0.75)
+            if let actionNote {
+                L05NoteBanner(copy: actionNote)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinRadius.s)
+            }
             L05Group {
                 HStack(spacing: CheinRadius.s) {
                     Text("3")
@@ -295,13 +333,28 @@ private struct InviteSheet: View {
 /// Sheet 转赠第 4 席 (`rjact 'transfer'`): an empty 称呼 toasts 请填写称呼; a phone that isn't /^1\d{10}$/ turns the
 /// field red with 手机号格式不对 (kept until the next try); a valid form spins 0.9 s, closes, and toasts the outcome.
 struct TransferSheet: View {
+    var pendingNote: CheinCopy? = nil
     var notice: (CheinCopy) -> Void
     var onDone: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismissSheet
     @Environment(\.cheinLang) private var lang
-    @State private var name = ""
-    @State private var phone = ""
+    @State private var name: String
+    @State private var phone: String
     @State private var phoneError = false
+
+    init(
+        nameSeed: String = "",
+        phoneSeed: String = "",
+        pendingNote: CheinCopy? = nil,
+        notice: @escaping (CheinCopy) -> Void,
+        onDone: @escaping (CheinCopy) -> Void
+    ) {
+        self.pendingNote = pendingNote
+        self.notice = notice
+        self.onDone = onDone
+        _name = State(initialValue: nameSeed)
+        _phone = State(initialValue: phoneSeed)
+    }
     @State private var spinning = false
     @State private var taps = 0
     @State private var warned = 0
@@ -328,6 +381,9 @@ struct TransferSheet: View {
                     error: phoneError,
                     hint: phoneError ? CheinCopy(zh: "手机号格式不对", en: "Phone number format is wrong") : nil
                 )
+                if let pendingNote {
+                    L05NoteBanner(copy: pendingNote)
+                }
                 Button(action: submit) {
                     HStack(spacing: CheinRadius.xs) {
                         Text(CheinCopy(zh: "确认转赠", en: "Confirm gift").text(lang))

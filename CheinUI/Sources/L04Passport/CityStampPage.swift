@@ -16,6 +16,7 @@ struct CityStampPage: View {
     @State private var armed = false
     @State private var revealed = false
     @State private var askSettings = false
+    @State private var askPhotos: Bool
     @State private var flash = false
     @State private var seeded = false
     @State private var paperOut = false
@@ -37,6 +38,7 @@ struct CityStampPage: View {
         self.state = state
         self.params = params
         _mode = State(initialValue: state)
+        _askPhotos = State(initialValue: state == "album-denied")
     }
 
     private var live: L04PassportData? { CheinData.resolve(L04PassportData.self) }
@@ -53,8 +55,10 @@ struct CityStampPage: View {
         ZStack {
             scene
             if askSettings { settingsLayer }
+            if askPhotos { photosLayer }
         }
         .animation(CheinMotion.pop, value: askSettings)
+        .animation(CheinMotion.pop, value: askPhotos)
         .l04SwipeBack { session.pop() }
         .modifier(L04CameraSheet(isPresented: $cameraOpen) { taken in
             cameraOpen = false
@@ -93,7 +97,7 @@ struct CityStampPage: View {
             camera
         case "print-empty":
             emptyPrint
-        case "print":
+        case "print", "album-denied", "save-miss", "exchange-fail", "print-guard", "print-noimg":
             ticketSlip
         default:
             composer
@@ -254,6 +258,10 @@ struct CityStampPage: View {
 
     private var composer: some View {
         VStack(spacing: 0) {
+            if mode == "mail-fail" {
+                L04Banner(text: L04Copy.photoDidntUpload)
+                    .padding(.top, CheinRadius.s)
+            }
             stampNav
             noteCard
                 .offset(mode == "sending" ? CGSize(width: 0, height: L04Metric.photoWidth + CheinSpace.side + CheinRadius.xs / 2) : drag)
@@ -459,6 +467,10 @@ struct CityStampPage: View {
     private var ticketSlip: some View {
         ScrollView {
             VStack(spacing: 0) {
+                if let notice = slipNotice {
+                    L04Banner(text: notice)
+                        .padding(.top, CheinRadius.s)
+                }
                 stampNav
                     .padding(.bottom, printGap)
                 VStack(spacing: -CheinRadius.card) {
@@ -476,13 +488,9 @@ struct CityStampPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, printGap)
                 saveLink
-                CheinButton(L04Copy.takeAndGo.text(lang), enabled: revealed) {
-                    session.say(L04Copy.stampSaved)
-                    session.pop()
-                }
-                .opacity(revealed ? 1 : 0.4)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.sectionTop)
+                takeControl
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.sectionTop)
             }
         }
         .background(backdrop)
@@ -684,6 +692,26 @@ struct CityStampPage: View {
         .accessibilityHidden(true)
     }
 
+    private var slipNotice: CheinCopy? {
+        switch mode {
+        case "save-miss": return L04Copy.didntSave
+        case "exchange-fail": return L04Copy.exchangeDropped
+        default: return nil
+        }
+    }
+
+    @ViewBuilder private var takeControl: some View {
+        if mode == "print-guard" {
+            CheinButton(L04Copy.takeAndGo.text(lang)) { session.say(L04Copy.scratchFirst) }
+        } else {
+            CheinButton(L04Copy.takeAndGo.text(lang), enabled: revealed) {
+                session.say(L04Copy.stampSaved)
+                session.pop()
+            }
+            .opacity(revealed ? 1 : 0.4)
+        }
+    }
+
     private var saveLink: some View {
         L04Hit(haptic: .light) { savePhoto() } label: {
             Text(L04Copy.savePhotos.text(lang))
@@ -696,6 +724,25 @@ struct CityStampPage: View {
         .disabled(saving)
         .opacity(saving ? 0.6 : 1)
         .accessibilityLabel(Text(L04Copy.savePhotos.text(lang)))
+    }
+
+    private var photosLayer: some View {
+        L04Confirm(
+            title: L04Copy.needPhotos,
+            message: L04Copy.photosSaveAgain,
+            confirm: L04Copy.goSettings,
+            cancel: L04Copy.cancel,
+            onConfirm: {
+                askPhotos = false
+                if live != nil {
+                    L04CameraAccess.openSettings()
+                } else {
+                    session.say(L04Copy.goSettings)
+                }
+            },
+            onCancel: { askPhotos = false }
+        )
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
     }
 
     private var settingsLayer: some View {
@@ -817,6 +864,10 @@ struct CityStampPage: View {
     }
 
     private func savePhoto() {
+        if mode == "print-noimg" {
+            session.say(L04Copy.noImageToSave)
+            return
+        }
         guard saving == false else { return }
         saving = true
         if let live, let ticket {

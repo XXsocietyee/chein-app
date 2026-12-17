@@ -11,3 +11,4 @@ play-recap
 fe-play
 free-explore
 poi-challenge
+playkit-holder

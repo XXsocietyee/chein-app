@@ -198,7 +198,15 @@ struct JourneyReportPage: View {
     }
     private var inProgress: Bool { state == "in-progress" }
     private var legacy: Bool { state == "legacy" }
-    private var showsReplay: Bool { state == "normal" || state == "legacy" }
+    private var opensMemory: Bool {
+        switch state {
+        case "memory-loading", "memory-empty", "memory-fail":
+            return true
+        default:
+            return false
+        }
+    }
+    private var showsReplay: Bool { state == "normal" || state == "legacy" || opensMemory }
     private var blocked: Bool {
         ["loading", "missing-param", "signed-out", "gone", "no-permission", "error"].contains(state)
     }
@@ -252,6 +260,14 @@ struct JourneyReportPage: View {
             }
         }
         .l05Toast($toast)
+        .onAppear { openMemorySheet() }
+        .onChange(of: state) { _, _ in openMemorySheet() }
+    }
+
+    private func openMemorySheet() {
+        guard opensMemory else { return }
+        guard !covers.contains(where: { $0.kind == "memory" }) else { return }
+        present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
     }
 
     @ViewBuilder
@@ -448,12 +464,7 @@ struct JourneyReportPage: View {
                 case "rank":
                     L05RankBoard()
                 case "memory":
-                    L05Text(copy: CheinCopy(zh: "探索者 · 阿柚 · 小北", en: "Explorer · A-You · Xiao Bei"), style: .footnote, color: CheinColor.textSecondary)
-                        .padding(.bottom, CheinRadius.s)
-                    ForEach(Array(L05Memories.beats.enumerated()), id: \.offset) { index, beat in
-                        memoryRow(beat)
-                            .l05RptStagger(index)
-                    }
+                    memorySheet
                 default:
                     CheinPicture(L05Pic.cover(0), mode: .fit)
                         .aspectRatio(L05RptPhotoRatio.value(L05Pic.cover(0)), contentMode: .fit)
@@ -468,6 +479,42 @@ struct JourneyReportPage: View {
             .padding(.bottom, CheinSpace.titleToContent - 2)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    @ViewBuilder
+    private var memorySheet: some View {
+        switch state {
+        case "memory-loading":
+            L05Skeleton()
+        case "memory-empty":
+            L05Text(
+                copy: CheinCopy(zh: "这一局还没有回忆", en: "This run has no memories yet"),
+                style: .body,
+                weight: .bold,
+                align: .center
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, CheinSpace.sectionTop)
+        case "memory-fail":
+            VStack(spacing: CheinSpace.side) {
+                L05Text(
+                    copy: CheinCopy(zh: "回忆暂未加载", en: "Memories haven't loaded"),
+                    style: .body,
+                    weight: .bold,
+                    align: .center
+                )
+                .frame(maxWidth: .infinity)
+                L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry")) { state = "normal" }
+            }
+            .padding(.vertical, CheinSpace.sectionTop)
+        default:
+            L05Text(copy: CheinCopy(zh: "探索者 · 阿柚 · 小北", en: "Explorer · A-You · Xiao Bei"), style: .footnote, color: CheinColor.textSecondary)
+                .padding(.bottom, CheinRadius.s)
+            ForEach(Array(L05Memories.beats.enumerated()), id: \.offset) { index, beat in
+                memoryRow(beat)
+                    .l05RptStagger(index)
+            }
+        }
     }
 
     private func memoryRow(_ beat: L05Memory) -> some View {

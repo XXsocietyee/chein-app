@@ -8,6 +8,7 @@ enum L19GamesContract {
         "city-fog",
         "orienteering",
         "play-session",
+        "play-nav",
         "theme-picker",
         "theme-editor",
         "xmas-intro",

@@ -51,10 +51,24 @@ struct PoiChallengePage: View {
                     }
                 case "offline":
                     failure(system: "wifi.slash", detail: "网络异常，请重试", retry: true)
+                case "too-far-block", "offline-poi", "node-offline", "no-location", "pending",
+                     "photo-missing", "photo-addr", "photo-account", "photo-check":
+                    failure(system: "exclamationmark.triangle", detail: blockedDetail(session.state), retry: true)
+                case "unconfigured":
+                    // Review state only. Live `enter()` still maps notConfigured onto error.
+                    StateBox(system: "exclamationmark.triangle", title: "这个地点还没有配置挑战", action: "返回地图") {
+                        session.back()
+                    }
                 case "done", "repeat":
                     medal
                 case "quiz":
                     quizStep
+                case "wrong":
+                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                        Banner(zh: "答案不正确", role: .destructive)
+                            .padding(.horizontal, CheinSpace.side)
+                        quizStep
+                    }
                 default:
                     if let node = live.node, live.step == "quiz", node.hasQuiz {
                         quizStep
@@ -238,6 +252,32 @@ struct PoiChallengePage: View {
         }
     }
 
+    /// Block reasons from `poi-challenge.js`. Unknown states keep the generic not-open line.
+    private func blockedDetail(_ state: String) -> String {
+        switch state {
+        case "too-far-block":
+            return "离据点太远，请到店后再完成"
+        case "offline-poi":
+            return "据点未开放或已下线"
+        case "node-offline":
+            return "节点未上线"
+        case "no-location":
+            return "缺少定位"
+        case "pending":
+            return "结果还没确认，请稍后重试"
+        case "photo-missing":
+            return "请上传拍照打卡照片"
+        case "photo-addr":
+            return "照片地址不合法，请重新上传"
+        case "photo-account":
+            return "照片未上传成功或不属于当前账号，请重新拍摄上传"
+        case "photo-check":
+            return "照片校验暂不可用，请稍后重试"
+        default:
+            return "这个地点的挑战暂未开放"
+        }
+    }
+
     /// `ui.error` box: 重试 runs busy for 0.9 s, plays success, then reopens the photo step.
     /// Live: 重试 reloads the place; a non-retryable reason offers only 返回地图.
     private func failure(system: String, detail: String, retry: Bool) -> some View {
@@ -318,7 +358,7 @@ struct PoiChallengePage: View {
         }
     }
 
-    /// Sticky pill 30 pt above the bottom: 还差 230 米 + 导航.
+    /// Sticky pill 30 pt above the bottom: 还差 230 米 + 开始导航.
     private var tooFar: some View {
         HStack(spacing: CheinSpace.cardGap / 2) {
             if data != nil {
@@ -331,7 +371,7 @@ struct PoiChallengePage: View {
                 Txt("还差 230 米", style: .subhead, weight: .semibold)
             }
             Tap(action: { navigate() }, haptic: .light) {
-                Text(L20Copy.s("导航").text(lang))
+                Text(L20Copy.s("开始导航").text(lang))
                     .font(.chein(.subhead, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .underline()
@@ -346,8 +386,12 @@ struct PoiChallengePage: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Live: walking directions to the place in Maps; the sample only reports.
+    /// Prototype `tn-open` with tn=poi. play-nav belongs to L19; previews that cannot open it keep Maps.
     private func navigate() {
+        if CheinRoute.canOpen("play-nav") {
+            session.open("play-nav", state: "navigating", params: ["tn": "poi"])
+            return
+        }
         guard data != nil, let node = live.node, let lat = node.latitude, let lng = node.longitude else {
             session.report("已在地图打开步行导航")
             return

@@ -45,6 +45,8 @@ struct POIDetailPage: View {
     private var reviewReady: Bool {
         stars > 0 && !reviewText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+    /// `review-fail` is the completed page plus the send-failed banner.
+    private var placeDone: Bool { shown == "completed" || shown == "review-fail" }
 
     var body: some View {
         Group {
@@ -152,6 +154,10 @@ struct POIDetailPage: View {
     private var main: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.titleToContent - 2) {
+                if shown == "review-fail" {
+                    L03Banner(text: L03Text.reviewFail.text(lang), symbol: "exclamationmark.triangle", tone: .error)
+                        .padding(.top, L03Measure.tight)
+                }
                 if shown != "merchant-error" {
                     hero.padding(.bottom, -L03Measure.tight / 2)
                 }
@@ -295,7 +301,7 @@ struct POIDetailPage: View {
                 .font(.chein(.caption))
                 .foregroundStyle(CheinColor.textTertiary)
                 .l03Fit()
-            Text(shown == "completed" ? L03Text.badgeIn.text(lang) : L03Text.finishBadge.text(lang))
+            Text(placeDone ? L03Text.badgeIn.text(lang) : L03Text.finishBadge.text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l03Fit()
@@ -392,7 +398,7 @@ struct POIDetailPage: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .l03SwipeDelete(L03Text.delete.text(lang)) { swipeDelete(review) }
             }
-            if shown == "completed" {
+            if placeDone {
                 CheinButton(L03Text.writeReview.text(lang), kind: .secondary) { sheet = .review }
             }
         }
@@ -473,20 +479,20 @@ struct POIDetailPage: View {
             maps(L03Text.navigate, tencent: false)
         }
         .frame(width: unit, alignment: .top)
-        CheinButton(primaryTitle, enabled: shown != "completed" && shown != "pending", disabledReason: primaryReason) {
+        CheinButton(primaryTitle, enabled: !placeDone && shown != "pending", disabledReason: primaryReason) {
             sheet = .challenge
         }
         .frame(width: unit.map { $0 * 1.4 }, alignment: .top)
     }
 
     private var primaryReason: String? {
-        if shown == "completed" { return L03Text.badgeIn.text(lang) }
+        if placeDone { return L03Text.badgeIn.text(lang) }
         if shown == "pending" { return L03Text.pendingLine.text(lang) }
         return nil
     }
 
     private var primaryTitle: String {
-        if shown == "completed" { return L03Text.challengeDone.text(lang) }
+        if placeDone { return L03Text.challengeDone.text(lang) }
         if shown == "pending" { return L03Text.pending.text(lang) }
         return L03Text.startChallenge.text(lang)
     }
@@ -736,9 +742,14 @@ struct POIDetailPage: View {
 
     private func submitReview() {
         sending = true
+        let failed = shown == "review-fail"
         Task {
             try? await Task.sleep(for: .milliseconds(900))
             sending = false
+            if failed {
+                chrome.say(L03Text.reviewFail, lang)
+                return
+            }
             sheet = nil
             chrome.say(L03Text.submitted, lang)
         }

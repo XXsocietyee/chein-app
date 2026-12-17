@@ -201,6 +201,13 @@ struct MonthlyPage: View {
                 sideStat(counts[1], L04Copy.firstPlace)
                 sideStat(counts[2], L04Copy.fortune)
             }
+            if mode == "normal" {
+                Text(L04Copy.recapFootnote.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .l04Wrap()
+                    .padding(.top, CheinRadius.s)
+            }
         }
         // .§hero / .§stats are inset 20 pt.
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
@@ -1301,7 +1308,7 @@ struct ExportPage: View {
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
-        if state == "reading" { _read = State(initialValue: 64) }
+        if state == "reading" || state == "incomplete" { _read = State(initialValue: 64) }
         if state == "ready" { _read = State(initialValue: 128) }
         if state == "no-records" { _read = State(initialValue: 0) }
     }
@@ -1386,7 +1393,7 @@ struct ExportPage: View {
         if total == 0 { return 100 }
         return Int((Double(read) / Double(total) * 100).rounded())
     }
-    private var choosing: Bool { mode == "normal" || mode == "error" || mode == "signed-out" }
+    private var choosing: Bool { mode == "normal" || mode == "error" || mode == "signed-out" || mode == "stale" }
 
     var body: some View {
         ScrollView {
@@ -1395,6 +1402,9 @@ struct ExportPage: View {
                 L04Header(title: L04Copy.exportTitle)
                 if mode == "error" {
                     L04Banner(text: L04Copy.exportNotReady, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                }
+                if mode == "stale" {
+                    L04Banner(text: L04Copy.sourceChanged)
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -1425,6 +1435,9 @@ struct ExportPage: View {
                             .foregroundStyle(CheinColor.textSecondary)
                             .l04Wrap(.center)
                             .frame(maxWidth: .infinity)
+                    }
+                    if mode == "incomplete" {
+                        L04Banner(text: L04Copy.exportUnfinished)
                     }
                     if mode == "ready" {
                         fileCard
@@ -1548,8 +1561,16 @@ struct ExportPage: View {
                 }
             } else if mode == "ready" {
                 CheinButton(L04Copy.share.text(lang)) { shareOpen = true }
+                    .accessibilityLabel(Text(L04Copy.shareFullFile.text(lang)))
                 L04SpinButton(title: L04Copy.savePhone, kind: .secondary) {
-                    session.say(L04Copy.fileShared)
+                    session.say(L04Copy.savedOnPhone)
+                }
+                .accessibilityLabel(Text(L04Copy.saveFullFile.text(lang)))
+            } else if mode == "incomplete" {
+                CheinButton(L04Copy.share.text(lang)) { session.say(L04Copy.exportUnfinished) }
+                    .accessibilityLabel(Text(L04Copy.shareFullFile.text(lang)))
+                CheinButton(L04Copy.keepReading.text(lang), kind: .secondary) {
+                    mode = "reading"
                 }
             } else if mode == "reading" {
                 Text(L04Copy.nextChunk.text(lang))
@@ -2068,51 +2089,28 @@ struct L04MotionSheet<Content: View>: View {
 
 struct L04ShareSurface: View {
     @Environment(\.cheinLang) private var lang
-    @Environment(\.l04SheetClose) private var closeSheet
     @EnvironmentObject private var session: L04Session
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            Text(L04Copy.share.text(lang))
+            Text(L04Copy.shareFullFile.text(lang))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l04Wrap(.center)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .l04HeaderDrag()
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    item(L04Copy.wechatFriend, "bubble.left", L04Copy.sentWeChat)
-                    item(L04Copy.moments, "sparkles", L04Copy.sharedMoments)
-                    item(L04Copy.copyLink, "link", L04Copy.linkCopied)
-                    item(L04Copy.makePoster, "photo", L04Copy.posterReady)
-                    item(L04Copy.saveImage, "square.and.arrow.down", L04Copy.savedPhotos)
-                }
-                .padding(.vertical, CheinSpace.side)
+            Text(L04Copy.exportJSONL.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap()
+            L04SpinButton(title: L04Copy.share) {
+                session.say(L04Copy.fileShared)
             }
-            CheinButton(L04Copy.cancel.text(lang), kind: .secondary) { closeSheet() }
+            L04SpinButton(title: L04Copy.saveFullFile, kind: .secondary) {
+                session.say(L04Copy.savedOnPhone)
+            }
         }
         .padding(CheinSpace.side)
-    }
-
-    private func item(_ title: CheinCopy, _ symbol: String, _ outcome: CheinCopy) -> some View {
-        L04Hit(haptic: .light) {
-            closeSheet()
-            session.say(outcome)
-        } label: {
-            VStack(spacing: CheinRadius.xs) {
-                Image(systemName: symbol)
-                    .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                    .background(.ultraThinMaterial, in: Circle())
-                Text(title.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l04Wrap(.center)
-                    .frame(width: CheinSpace.rowHeight)
-            }
-            .frame(minHeight: CheinHit.minimum)
-        }
     }
 }
 

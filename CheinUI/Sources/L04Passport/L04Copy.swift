@@ -144,6 +144,31 @@ enum L04Copy {
     static let readingThis = c("正在读取本次漫游", "Loading this Roam")
     static let openingShared = c("正在打开朋友分享的足迹", "Opening footprints shared by a friend")
     static let cannotOpenRoam = c("这次漫游无法打开", "This Roam can't be opened")
+    static let trailWontOpen = c("这条足迹无法打开", "This trail can't be opened")
+    static let makingCard = c("正在生成足迹卡", "Making the trail card")
+    static let noPath = c("这次没有记录到轨迹", "No path was recorded this time")
+    static let sharePrivate = c(
+        "当前可见范围为仅自己，朋友点开只能看到漫游首页",
+        "Visibility is only you. Friends who open it only see the roam home."
+    )
+    static let shareNoLink = c(
+        "足迹链接没生成，朋友点开只能看到漫游首页",
+        "The trail link wasn't created. Friends who open it only see the roam home."
+    )
+    static let regeneratingLink = c("正在重新生成足迹链接", "Regenerating the trail link")
+    static let regenerateLink = c("重新生成足迹链接", "Regenerate the trail link")
+    static let saveFailedRetry = c("保存失败，请重试", "Save failed. Please try again")
+    static let retrySaving = c("重试保存", "Retry saving")
+    static let retryingSave = c("正在重试保存", "Retrying the save")
+    static let cardNotReady = c("足迹卡还没生成，请重试", "The trail card isn't ready. Try again.")
+    static let regenerate = c("重新生成", "Regenerate")
+    static let generatingAgain = c("正在重新生成", "Generating again")
+    static let needPhotos = c("需要相册权限", "Photos access is needed")
+    static let photosRetrySave = c(
+        "在设置里允许保存到相册，返回后点“重试保存”。",
+        "Allow saving to Photos in Settings, then come back and tap Retry save."
+    )
+    static let trailDate = c("2026年12月11日", "2026年12月11日")
     static let missingRoam = c("找不到这次漫游", "Can't find this Roam")
     static let backToHistory = c("返回漫游历史", "Back to Roam history")
     static let footprintHidden = c("这条足迹已不再公开", "This footprint is no longer public")
@@ -264,6 +289,15 @@ enum L04Copy {
     static let turnOnSettings = c("去设置里开启", "Turn on in Settings")
     static let openSettings = c("打开设置？", "Open Settings?")
     static let goSettings = c("去设置", "Go to settings")
+    static let photosSaveAgain = c(
+        "在设置里允许保存到相册后再存一次。",
+        "Allow saving to Photos in Settings, then save once more."
+    )
+    static let photoDidntUpload = c("图没传上去，回去重试一次", "The photo didn't upload. Go back and try once more.")
+    static let didntSave = c("没存上，回去重试一次", "It didn't save. Go back and try once more.")
+    static let exchangeDropped = c("换的时候断了，回去重试一次", "The exchange dropped. Go back and try once more.")
+    static let noImageToSave = c("这张没有图可存", "This one has no image to save")
+    static let scratchFirst = c("先刮开 TA 留的那句", "Scratch off what they wrote first")
     static let fullFinder = c("全屏取景", "Full-screen viewfinder")
     static let finderOpened = c("已打开全屏取景", "Full-screen viewfinder is open")
     static let flipped = c("已翻转镜头", "Camera flipped")
@@ -317,6 +351,10 @@ enum L04Copy {
     static let nextPage = c("读取下一页", "Load next page")
     static let readingMonth = c("正在读取当月记录…", "Loading this month's records…")
     static let readFailed = c("暂时没读到，请重试", "Couldn't read it. Please retry")
+    static let recapFootnote = c(
+        "仅权威完成路线会话、主题首次通关、已结算漫游地点与本人有效城市签；不从报名或客户端进度推测完成",
+        "Only finished route sessions, first theme clears, settled roam places, and your own valid city stamps. Signups and on-device progress are not treated as finished."
+    )
     static let lastMonth = c("上个月", "Last month")
     static let nextMonth = c("下个月", "Next month")
     static func weekLabel(_ n: Int) -> CheinCopy { c("第\(n)周", "Week \(n)") }
@@ -391,6 +429,16 @@ enum L04Copy {
     static let savePhone = c("保存到手机", "Save to phone")
     static let fileShared = c("文件分享已完成", "File sharing complete")
     static let exportNotReady = c("导出暂时没准备好", "Export isn't ready yet")
+    static let sourceChanged = c(
+        "来源已变化，已有部分不完整，请重新准备",
+        "The source changed and part of this file is incomplete. Prepare again."
+    )
+    static let exportUnfinished = c("导出未完成，请继续读取所有分块", "Export isn't finished. Keep reading every block.")
+    static let keepReading = c("继续读取", "Keep reading")
+    static let shareFullFile = c("分享完整文件", "Share the full file")
+    static let saveFullFile = c("保存完整文件", "Save the full file")
+    static let savedOnPhone = c("已保存到手机", "已保存到手机")
+    static let exportJSONL = c("探索记录 · JSONL", "探索记录 · JSONL")
     static let nextChunk = c("正在读取下一块…", "Reading next chunk…")
     static let noRecordsRange = c("这个范围内没有记录", "No records in this range")
     static let explorationLog = c("探索记录", "Exploration log")

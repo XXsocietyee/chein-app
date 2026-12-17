@@ -27,12 +27,12 @@ struct JourneySettlePage: View {
 
     private let steps = ["normal", "rank", "rate", "share"]
     private let tagCopies: [CheinCopy] = [
+        CheinCopy(zh: "故事好", en: "Good story"),
+        CheinCopy(zh: "地点选得好", en: "Good places"),
         CheinCopy(zh: "谜题有意思", en: "Clever puzzle"),
-        CheinCopy(zh: "路线好走", en: "Easy route"),
-        CheinCopy(zh: "拍照好看", en: "Photogenic"),
-        CheinCopy(zh: "适合朋友", en: "Great for friends"),
-        CheinCopy(zh: "有点难", en: "A bit hard"),
-        CheinCopy(zh: "剧情感人", en: "Moving story")
+        CheinCopy(zh: "路太远", en: "Too far to walk"),
+        CheinCopy(zh: "提示不够", en: "Not enough hints"),
+        CheinCopy(zh: "太难了", en: "Too hard")
     ]
     private let dimensionCopies: [CheinCopy] = [
         CheinCopy(zh: "故事氛围", en: "Story mood"),
@@ -44,9 +44,33 @@ struct JourneySettlePage: View {
     private var blocked: Bool {
         ["loading", "missing-param", "signed-out", "not-ended", "error"].contains(state)
     }
+    private var stepKey: String {
+        switch state {
+        case "rated", "rate-failed", "rate-blocked", "rate-denied":
+            return "rate"
+        case "poster-fail", "poster-wait":
+            return "share"
+        default:
+            return state
+        }
+    }
     private var stepIndex: Int {
-        let key = state == "rated" ? "rate" : state
-        return steps.firstIndex(of: key) ?? 0
+        steps.firstIndex(of: stepKey) ?? 0
+    }
+    private var rateNote: CheinCopy? {
+        switch state {
+        case "rate-failed":
+            return CheinCopy(zh: "网络异常，星级和文字已保留，请重试", en: "Network error. Your stars and text are kept. Try again.")
+        case "rate-blocked":
+            return CheinCopy(zh: "这一局暂时不能评价", en: "This run can't be reviewed right now")
+        case "rate-denied":
+            return CheinCopy(zh: "评价暂时无法提交", en: "The review can't be submitted right now")
+        default:
+            return nil
+        }
+    }
+    private var keptLine: String {
+        CheinCopy(zh: "钟楼亮灯那一站最好", en: "The clock tower lighting up was the best stop").text(lang)
     }
     /// Centre column padding (`§center{padding:0 24px}`).
     private var column: CGFloat { CheinSpace.titleToContent }
@@ -114,14 +138,14 @@ struct JourneySettlePage: View {
         VStack(spacing: 0) {
             dots
                 .padding(.bottom, CheinRadius.s - 2)
-            switch state {
+            switch stepKey {
             case "rank": rankBody
-            case "rate", "rated": rateBody
+            case "rate": rateBody
             case "share": shareBody
             default: summaryBody
             }
         }
-        .padding(.bottom, state == "rate" || state == "share" ? 0 : CheinSpace.side)
+        .padding(.bottom, stepKey == "rate" || stepKey == "share" ? 0 : CheinSpace.side)
     }
 
     /// `§dots`: four 22 × 4 bars, lit up to the current step (background .3 s).
@@ -273,6 +297,10 @@ struct JourneySettlePage: View {
 
     private var rateBody: some View {
         VStack(spacing: 0) {
+            if let rateNote {
+                L05NoteBanner(copy: rateNote)
+                    .padding(.bottom, CheinRadius.s)
+            }
             L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this game?"), style: .title2, weight: .heavy, align: .center)
                 .padding(.top, CheinRadius.s - 2)
             starRow
@@ -470,9 +498,7 @@ struct JourneySettlePage: View {
             }
             .padding(.vertical, CheinSpace.side)
             .frame(maxWidth: .infinity)
-            L05RptBusyLink(title: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster")) {
-                toast = CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved")
-            }
+            posterSave
             L05HitButton(action: { l05.open(CheinLink.to("template-detail?id=t2")) }) {
                 HStack(spacing: CheinRadius.s) {
                     L05Text(copy: CheinCopy(zh: "推荐下一程", en: "Suggest the next leg"), style: .footnote, color: CheinColor.textSecondary)
@@ -550,14 +576,45 @@ struct JourneySettlePage: View {
     // MARK: CTA
 
     @ViewBuilder
-    private var cta: some View {
+    private var posterSave: some View {
+        if let message = posterMessage {
+            L05HitButton { toast = message } label: {
+                L05Text(
+                    copy: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster"),
+                    style: .body,
+                    weight: .semibold,
+                    align: .center
+                )
+                .frame(minHeight: CheinSpace.hit)
+                .padding(.horizontal, CheinRadius.xs)
+            }
+        } else {
+            L05RptBusyLink(title: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster")) {
+                toast = CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved")
+            }
+        }
+    }
+
+    private var posterMessage: CheinCopy? {
         switch state {
+        case "poster-fail":
+            return CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again")
+        case "poster-wait":
+            return CheinCopy(zh: "海报生成中，请稍候", en: "The poster is still being made. Wait a moment.")
+        default:
+            return nil
+        }
+    }
+
+    @ViewBuilder
+    private var cta: some View {
+        switch stepKey {
         case "rank":
             L05RptCTA {
                 CheinButton(CheinCopy(zh: "评价与分享", en: "Reviews and sharing").text(lang)) { state = "rate" }
                 L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
             }
-        case "rate", "rated":
+        case "rate":
             L05RptCTA {
                 L05RptPrimary(
                     title: CheinCopy(zh: "提交", en: "Submit"),
@@ -586,20 +643,44 @@ struct JourneySettlePage: View {
 
     // MARK: behaviour
 
-    /// Every state renders fresh in the prototype: the rate form starts empty; `rated` shows five lit stars and the form.
+    /// Rate steps start empty, except `rated` (five stars) and `rate-failed` / `rate-denied` (four stars and the kept line).
     private func enter(_ value: String) {
-        if value != "rate" && value != "rated" { submitting = false }
-        if value == "rate" || value == "rated" {
-            stars = value == "rated" ? 5 : 0
-            dimensions = [4, 4, 4]
-            tags = []
-            spoiler = false
-            review = ""
+        switch value {
+        case "rate", "rated", "rate-failed", "rate-blocked", "rate-denied":
+            fillRate(value)
+        case "share", "poster-fail", "poster-wait":
             submitting = false
-            reviewFocused = false
+            shareTab = 0
+            if value == "poster-fail" {
+                toast = CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again")
+            } else if value == "poster-wait" {
+                toast = CheinCopy(zh: "海报生成中，请稍候", en: "The poster is still being made. Wait a moment.")
+            }
+        case "normal":
+            submitting = false
+            shownScore = 0
+        default:
+            submitting = false
         }
-        if value == "share" { shareTab = 0 }
-        if value == "normal" { shownScore = 0 }
+    }
+
+    private func fillRate(_ value: String) {
+        switch value {
+        case "rated":
+            stars = 5
+            review = ""
+        case "rate-failed", "rate-denied":
+            stars = 4
+            review = keptLine
+        default:
+            stars = 0
+            review = ""
+        }
+        dimensions = [4, 4, 4]
+        tags = []
+        spoiler = false
+        submitting = false
+        reviewFocused = false
     }
 
     /// `data-count="905"`: 0 → 905 over 1.2 s, ease-out cubic.
@@ -610,10 +691,15 @@ struct JourneySettlePage: View {
         }
     }
 
-    /// `rateSubmit`: no stars → "先点一下星星"; otherwise the button goes busy ("正在提交") and 0.8 s later → rated.
+    /// `rateSubmit`: a blocked run does nothing; no stars → 先选星级; an empty line → 写一句再提交; otherwise busy, then `rated`.
     private func submit() {
+        if state == "rate-blocked" { return }
         guard stars > 0 else {
-            toast = CheinCopy(zh: "先点一下星星", en: "Tap the star first")
+            toast = CheinCopy(zh: "先选星级", en: "Pick a star rating first")
+            return
+        }
+        guard !review.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            toast = CheinCopy(zh: "写一句再提交", en: "Write a line before submitting")
             return
         }
         guard !submitting else { return }
@@ -621,7 +707,7 @@ struct JourneySettlePage: View {
         submitting = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
-            guard state == "rate" else { return }
+            guard state == "rate" || state == "rate-failed" || state == "rate-denied" else { return }
             state = "rated"
         }
     }
