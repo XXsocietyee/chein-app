@@ -10,6 +10,9 @@ struct CustomerDetailScreen: View {
         let status: CheinCopy
         let tone: Color
         let openLabel: CheinCopy
+        /// Live records: the topic the row opens (nil = the row opens nothing).
+        var topicID: Int? = nil
+        var live: Bool = false
     }
 
     @State private var mode: String
@@ -32,11 +35,22 @@ struct CustomerDetailScreen: View {
     @State private var discarded: L09CustDetailDraft?
     @State private var discardTick = 0
     @FocusState private var remarkFocused: Bool
+    /// Wave 2 live read: the detail once loaded (nil while the page shows the prototype sample).
+    @State private var liveDetail: L09LiveCustomerDetail?
+    @State private var liveClubID: Int?
+    @State private var liveRun = 0
+    @State private var signingIn = false
+    /// The last 保存 outcome was unknown: 保存 is not offered again for this draft (journal-locked).
+    @State private var saveLocked = false
+    @State private var saveFailureText: String?
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
+    @Environment(\.officeParams) private var params
+    @Environment(\.openURL) private var openURL
 
-    private let person: ClubCustomer
-    private let records: [Record] = [
+    private let memberId: Int
+    @State private var person: ClubCustomer
+    @State private var records: [Record] = [
         Record(id: "1", day: "31", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: CheinColor.success, openLabel: CheinCopy(zh: "查看活动 外滩夜行 · 霓虹拾光", en: "View event Bund Night Walk · Neon Glow")),
         Record(id: "2", day: "12", month: CheinCopy(zh: "8月", en: "Aug"), title: CheinCopy(zh: "苏州河夜航", en: "Suzhou Creek night cruise"), status: CheinCopy(zh: "已退款", en: "Refunded"), tone: CheinColor.destructive, openLabel: CheinCopy(zh: "查看活动 苏州河夜航", en: "View event Suzhou Creek night cruise")),
         Record(id: "3", day: "28", month: CheinCopy(zh: "7月", en: "Jul"), title: CheinCopy(zh: "外滩建筑线索", en: "Bund building clues"), status: CheinCopy(zh: "待核销", en: "Awaiting redemption"), tone: CheinColor.warning, openLabel: CheinCopy(zh: "查看活动 外滩建筑线索", en: "View event Bund building clues"))
@@ -44,7 +58,8 @@ struct CustomerDetailScreen: View {
 
     init(state: String, memberId: Int = 41) {
         let person = ClubFixtures.customer(memberId: memberId)
-        self.person = person
+        self.memberId = memberId
+        _person = State(initialValue: person)
         _mode = State(initialValue: state)
         let startEditing = state == "editing" || state == "save-failed"
         _editing = State(initialValue: startEditing)
@@ -57,7 +72,7 @@ struct CustomerDetailScreen: View {
 
     private var isStatus: Bool {
         switch mode {
-        case "loading", "no-permission", "refused", "error":
+        case "loading", "no-permission", "refused", "error", "signed-out":
             return true
         default:
             return false
@@ -74,6 +89,11 @@ struct CustomerDetailScreen: View {
             switch mode {
             case "loading":
                 L09CheckinSkeleton(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
+            case "signed-out":
+                L09SignedOutStatus(
+                    detail: CheinCopy(zh: "登录后查看客户详情", en: "Sign in to view customer details"),
+                    onSignIn: { signingIn = true }
+                )
             case "no-permission":
                 OfficeStatus(
                     symbol: "lock",
@@ -112,7 +132,12 @@ struct CustomerDetailScreen: View {
                     title: CheinCopy(zh: "联系 \(person.name.zh)", en: "Contact \(person.name.en)"),
                     actions: [
                         (CheinCopy(zh: "呼叫 \(person.phone.zh)", en: "Call \(person.phone.en)"), {
-                            office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                            if let raw = liveDetail?.callURL, let url = URL(string: raw) {
+                                showPhone = false
+                                openURL(url)
+                            } else {
+                                office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                            }
                         }),
                         (CheinCopy(zh: "复制号码", en: "Copy number"), {
                             OfficePasteboard.copy(person.phone.zh)
@@ -151,8 +176,16 @@ struct CustomerDetailScreen: View {
         .onChange(of: draftRemark) { _, value in
             if value.count > 200 { draftRemark = String(value.prefix(200)) }
         }
+        .task(id: liveRun) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            signInSheet
+        }
         .task(id: saving) {
             guard saving else { return }
+            if liveDetail != nil {
+                await saveLive()
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, saving else { return }
             let trimmed = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -174,6 +207,11 @@ struct CustomerDetailScreen: View {
         }
         .task(id: reloading) {
             guard reloading else { return }
+            if isLive {
+                reloading = false
+                liveRun += 1
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, reloading else { return }
             reloading = false
@@ -184,12 +222,15 @@ struct CustomerDetailScreen: View {
     }
 
     private var bodyContent: some View {
-        let locked = mode == "no-amount"
+        let locked = mode == "no-amount" || (liveDetail != nil && liveDetail?.paidAmountText == nil)
         let shownRecords = mode == "no-records" ? [] : records
+        let refunded: String = liveDetail.map { (detail: L09LiveCustomerDetail) -> String in String(detail.refundedCount) } ?? "1"
+        let paidText: String = liveDetail?.paidAmountText ?? "¥1,280.00"
+        let canEdit: Bool = liveDetail?.canEdit ?? true
         let stats: [(String, CheinCopy)] = [
             ("\(person.verified)", CheinCopy(zh: "到店次数", en: "Store visits")),
             ("\(person.pending)", CheinCopy(zh: "待核销", en: "Awaiting redemption")),
-            ("1", CheinCopy(zh: "已退款", en: "Refunded"))
+            (refunded, CheinCopy(zh: "已退款", en: "Refunded"))
         ]
         return VStack(alignment: .leading, spacing: 0) {
             OfficeText(copy: recentLine, style: .footnote, color: CheinColor.textTertiary)
@@ -200,7 +241,7 @@ struct CustomerDetailScreen: View {
                 if locked {
                     OfficeText(copy: CheinCopy(zh: "无查看权限", en: "No view permission"), style: .title3, weight: .semibold, color: CheinColor.textTertiary)
                 } else {
-                    Text("¥1,280.00")
+                    Text(paidText)
                         .font(.chein(.title1, weight: .heavy))
                         .monospacedDigit()
                         .foregroundStyle(CheinColor.textPrimary)
@@ -256,7 +297,11 @@ struct CustomerDetailScreen: View {
                 VStack(spacing: CheinRadius.xs) {
                     ForEach(shownRecords) { record in
                         Button {
-                            office.open(CheinLink.to("topic-detail") + "?id=t1")
+                            if !record.live {
+                                office.open(CheinLink.to("topic-detail") + "?id=t1")
+                            } else if let topicID = record.topicID {
+                                office.open(CheinLink.to("topic-detail") + "?id=\(topicID)")
+                            }
                         } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
                                 VStack(spacing: CheinSpace.xsSpace) {
@@ -328,10 +373,12 @@ struct CustomerDetailScreen: View {
                                 color: remark.zh.isEmpty ? CheinColor.textTertiary : CheinColor.textSecondary
                             )
                             Spacer(minLength: CheinSpace.side)
-                            OfficeMiniButton(title: CheinCopy(zh: "编辑", en: "Edit").text(lang), prominent: false) {
-                                beginEdit()
+                            if canEdit {
+                                OfficeMiniButton(title: CheinCopy(zh: "编辑", en: "Edit").text(lang), prominent: false) {
+                                    beginEdit()
+                                }
+                                .accessibilityLabel(Text(CheinCopy(zh: "编辑标签与备注", en: "Edit tags and notes").text(lang)))
                             }
-                            .accessibilityLabel(Text(CheinCopy(zh: "编辑标签与备注", en: "Edit tags and notes").text(lang)))
                         }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -424,14 +471,16 @@ struct CustomerDetailScreen: View {
                 if saveError {
                     OfficeInlineError(
                         title: CheinCopy(zh: "标签与备注没保存成功", en: "Tags and notes weren't saved"),
-                        detail: CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again."),
+                        detail: saveFailureDetail,
                         actionTitle: CheinCopy(zh: "重试保存", en: "Retry saving"),
                         busy: saving && saveFromRetry,
                         inset: false,
                         action: { save(fromRetry: true) }
                     )
                 }
-                if saving && !saveFromRetry {
+                if saveLocked {
+                    EmptyView()
+                } else if saving && !saveFromRetry {
                     ProgressView()
                         .tint(CheinColor.primaryText)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
@@ -478,6 +527,140 @@ struct CustomerDetailScreen: View {
         .animation(CheinMotion.pop, value: items)
     }
 
+    @MainActor private var isLive: Bool { L09Live.data != nil && L09CustomersLive.data != nil }
+
+    /// The server's sentence when it gave one, an unknown outcome's note, else the prototype's retry line.
+    private var saveFailureDetail: CheinCopy {
+        if saveLocked {
+            return CheinCopy(zh: "保存结果未知，请稍后刷新查看", en: "The save result is unknown. Refresh later to check")
+        }
+        if let text = saveFailureText, !text.isEmpty { return CheinCopy(zh: text, en: text) }
+        return CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again.")
+    }
+
+    @MainActor @ViewBuilder private var signInSheet: some View {
+        if let live = L09Live.data {
+            live.l09SignInView()
+        }
+    }
+
+    /// Reads `api/club/crm/customers/detail` for the linked member of the resolved club.
+    @MainActor private func loadLive() async {
+        guard let base = L09Live.data, let data = L09CustomersLive.data else { return }
+        guard base.l09SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        guard let member = L09Params.int(params, "memberId") ?? (memberId != 41 ? memberId : nil) else {
+            mode = "refused"
+            return
+        }
+        if liveDetail == nil { mode = "loading" }
+        if liveClubID == nil {
+            let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: base)
+            guard !Task.isCancelled else { return }
+            switch club {
+            case .loaded(let id):
+                liveClubID = id
+            case .failed(let message):
+                mode = L09CustomerDetailLive.state(for: message)
+                return
+            case .empty:
+                mode = "refused"
+                return
+            case .loading:
+                return
+            }
+        }
+        guard let clubID = liveClubID else { return }
+        let result: CheinLoad<L09LiveCustomerDetail> = await data.l09Customer(clubID: clubID, memberID: member)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            mode = "refused"
+        case .failed(let message):
+            mode = L09CustomerDetailLive.state(for: message)
+        case .loaded(let detail):
+            adopt(detail)
+            if mode != "normal" { reloaded += 1 }
+            withAnimation(CheinMotion.glass) { mode = "normal" }
+        }
+    }
+
+    @MainActor private func adopt(_ detail: L09LiveCustomerDetail) {
+        liveDetail = detail
+        let next: ClubCustomer = L09CustomersLive.person(detail)
+        person = next
+        tags = next.tags
+        remark = next.remark
+        if !editing {
+            draftTags = next.tags
+            draftRemark = next.remark.zh
+        }
+        records = detail.records.map { (row: L09LiveCustomerRecord) -> Record in
+            let badge: (CheinCopy, Color) = L09CustomersLive.status(row.status)
+            let title: CheinCopy = L09CustomersLive.server(row.title ?? "—")
+            return Record(
+                id: row.id,
+                day: row.day.map { (day: Int) -> String in String(day) } ?? "—",
+                month: L09CustomersLive.monthCopy(row.month),
+                title: title,
+                status: badge.0,
+                tone: badge.1,
+                openLabel: CheinCopy(zh: "查看活动 \(title.zh)", en: "View event \(title.en)"),
+                topicID: row.topicID,
+                live: true
+            )
+        }
+    }
+
+    /// 保存 through the reviewed `saveCustomer` command; the page shows what the server answered.
+    @MainActor private func saveLive() async {
+        guard let data = L09CustomersLive.data, let clubID = liveClubID, let detail = liveDetail else {
+            saving = false
+            return
+        }
+        let trimmed: String = draftRemark.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tagTexts: [String] = draftTags.map { (tag: CheinCopy) -> String in tag.zh }
+        let result: L09CustomerSaveResult = await data.l09SaveCustomer(clubID: clubID, memberID: detail.memberID, tags: tagTexts, remark: trimmed)
+        switch result {
+        case .saved:
+            remark = CheinCopy(zh: trimmed, en: trimmed)
+            office.saveCustomerRemark(person.id, remark)
+            tagFocused = false
+            remarkFocused = false
+            withAnimation(CheinMotion.push) {
+                tags = draftTags
+                editing = false
+                saveError = false
+                saveFromRetry = false
+                saving = false
+                saveFailureText = nil
+                mode = "normal"
+            }
+            office.report(CheinCopy(zh: "已保存", en: "Saved"), .success)
+            // Re-read so counts, tags and remark are the server's.
+            liveRun += 1
+        case .failed(let message):
+            saveFailureText = message
+            withAnimation(CheinMotion.push) {
+                saveError = true
+                saving = false
+                mode = "save-failed"
+            }
+            office.report(CheinCopy(zh: "标签与备注没保存成功", en: "Tags and notes weren't saved"), .error)
+        case .unknown:
+            saveLocked = true
+            withAnimation(CheinMotion.push) {
+                saveError = true
+                saving = false
+                mode = "save-failed"
+            }
+        }
+    }
+
     private func seedDraft() {
         guard !seeded else { return }
         if let saved = office.customerRemark(person.id) { remark = saved }
@@ -487,6 +670,8 @@ struct CustomerDetailScreen: View {
 
     private func beginEdit() {
         withAnimation(CheinMotion.pop) { discarded = nil }
+        saveLocked = false
+        saveFailureText = nil
         draftTags = tags
         draftRemark = remark.text(lang)
         saveError = false
@@ -577,7 +762,7 @@ struct CustomerDetailScreen: View {
     }
 
     private func save(fromRetry: Bool = false) {
-        guard !saving else { return }
+        guard !saving, !saveLocked else { return }
         if draftRemark.count > 200 {
             office.report(CheinCopy(zh: "备注最多 200 字", en: "Notes up to 200 characters"), .warning)
             return
@@ -607,4 +792,16 @@ fileprivate struct L09CustDetailDraft: Equatable {
     let tags: [CheinCopy]
     let remark: String
     let failed: Bool
+}
+
+enum L09CustomerDetailLive {
+    /// The detail page has no offline or missing-param box: offline reads as its 网络异常 error, a missing record
+    /// as 链接已失效.
+    static func state(for message: String) -> String {
+        switch message {
+        case L09LoadMessage.noPermission: return "no-permission"
+        case L09LoadMessage.missingParam: return "refused"
+        default: return "error"
+        }
+    }
 }
