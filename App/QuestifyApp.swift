@@ -407,6 +407,7 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
                          AnyView(NativeSessionDestination(session: session, path: path).id(path == "scan-entry" ? nil : session.sessionRevision))
                      },
                      login: { AnyView(NativeLoginHost(session: session)) })
+            .modifier(NativeSessionServices(session: session))
             .task { await session.bootstrap() }
             .onAppear { visibility.appear(active: phase == .active) }
             .onChange(of: phase) { _, next in
