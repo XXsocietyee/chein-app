@@ -71,8 +71,9 @@
   /* ======================= team-detail ======================= */
   P.page({
     id: 'team-detail', title: '队伍详情', area: '队伍', route: '/pages/team/detail/index',
-    states: ['normal', 'member', 'visitor', 'full', 'running', 'ended', 'refreshing', 'applicants-error', 'board-error', 'loading', 'error', 'no-permission', 'missing-param'],
-    nav: ({ state }) => ({ title: '', right: ['loading', 'error', 'missing-param', 'no-permission'].includes(state) ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'teamInvite' } }] }),
+    // removed / disbanded: state gap (owner review pending) — a member opens a team they no longer belong to.
+    states: ['normal', 'member', 'visitor', 'full', 'running', 'ended', 'refreshing', 'applicants-error', 'board-error', 'loading', 'error', 'no-permission', 'missing-param', 'removed', 'disbanded'],
+    nav: ({ state }) => ({ title: '', right: ['loading', 'error', 'missing-param', 'no-permission', 'removed', 'disbanded'].includes(state) ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'teamInvite' } }] }),
     sheets: {
       qr: () => `<h4>队伍二维码</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:22px;background:#fff;display:grid;place-items:center;color:#000" aria-label="队伍小程序码">${I('qr', 150)}</div><span class="tiny faint">长按保存，或让队友直接扫码</span><button class="clubs-b-card raised" style="margin:0;width:100%;border:0;color:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:14px 16px;cursor:pointer"${B.cb('teamCopy')} aria-label="复制加入码 ${TM.code}"><span class="small faint">加入码</span><b class="num" style="font-family:var(--mono)">${TM.code}</b><span class="small" style="color:var(--link)">复制</span></button></div>`,
       quit: ({ state }) => state === 'normal'
@@ -89,6 +90,8 @@
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '队伍链接不完整', detail: '请从邀请或我的队伍重新进入', action: { label: '返回上一页', primary: false, on: { back: '' } } });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前队伍无法查看', detail: '', action: { label: '返回上一页', on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '网络没连上', detail: '检查网络连接后重试', label: '重新加载' });
+      if (state === 'removed') return head + `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>你已被移出这支队伍</b><p>队长把你移出了队伍。你的票仍然有效，可以加入别的队伍或自己发起组队。</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
+      if (state === 'disbanded') return head + `<div class="state-box"><span class="ico">${I('people', 26)}</span><b>队伍已解散</b><p>队长解散了这支队伍，队伍群聊已关闭。你的票仍然有效，需要自己去核销。</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
       const leader = ['normal', 'full', 'running', 'refreshing', 'applicants-error', 'board-error', 'ended'].includes(state);
       const joined = state !== 'visitor';
       const status = state === 'full' ? 1 : state === 'running' || state === 'board-error' ? 2 : state === 'ended' ? 3 : 0;
