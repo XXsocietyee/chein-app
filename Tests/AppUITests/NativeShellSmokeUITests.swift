@@ -18,6 +18,10 @@ final class NativeShellSmokeUITests: XCTestCase {
         }
 
         app.buttons["Home"].firstMatch.tap()
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Native shell home tab"
+        shot.lifetime = .keepAlways
+        add(shot)
         let entry = app.buttons["Nearby events"].firstMatch
         guard entry.waitForExistence(timeout: 10) else { return }
         entry.tap()

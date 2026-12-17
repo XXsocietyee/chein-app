@@ -7,30 +7,10 @@ import time
 from tools import current_native as n
 
 
+# The 423 legacy UI tests (and their reviewed captures) were retired with the old Questify screens
+# (b5040145e). The native shell smoke test attaches one synthetic home-tab image.
 WANTED = {
-    'HomeFeedFlowTests/testTypedDestinationsAndPriceCurrencyDisclosure': ['Home feed initial content'],
-    'HomeFeedFlowTests/testEmptyStateIsNotAnError': ['Home feed known empty state'],
-    'HomeFeedFlowTests/testPageFailureRetriesAndDuplicateFullPageStillPaginates': ['Home feed page failure before retry'],
-    'ActivityFlowTests/testNullableTicketValuesStayUnknownAndDetailCannotBook': ['Activity detail ticket information'],
-    'TicketWalletFlowTests/testWalletDetailEntitlementsBackAndReopenNeverOffersCodeOrPayment': ['Ticket wallet initial content', 'Ticket detail entitlements'],
-    'AccessibilityPresentationFlowTests/testHomeChineseDarkLargeTextRemainsNavigable': ['Home Chinese dark accessibility3 reduced-motion'],
-    'AccessibilityPresentationFlowTests/testTicketWalletChineseDarkLargeTextKeepsDetailEntry': ['Ticket wallet Chinese dark accessibility3 reduced-motion', 'Ticket detail Chinese dark accessibility3 reduced-motion'],
-    'ReferenceChatTaskFlowTests/testMessageKeyboardKeepsSendActionReachable': ['IM long draft with keyboard visible', 'IM long draft and pinned composer'],
-    'ReferenceChatTaskFlowTests/testMessageEarlierPageAndDetailReturnRetainHistory': ['IM earlier history retained after detail return'],
-    'MerchantOnboardingFlowTests/testRejectedBackfillNeedsConfirmationAndReadsPendingState': ['Merchant reapply native form', 'Merchant native confirmation before Cancel', 'Merchant application acknowledged with pending server status'],
-    'NativePresentationPatternFlowTests/testGalleryEnglishPagesClosesAndReopensAtSelectedImage': ['Media fullscreen English light reopened'],
-    'NativePresentationPatternFlowTests/testGalleryChineseMaximumTextDarkReducedMotionKeepsPagingAndClose': ['Media fullscreen Chinese accessibility5 dark reduced-motion'],
-    'SocialAccountFlowTests/testDraftSurvivesNestedReviewAndCancelThenDiscardReopensEmpty': ['Social draft preserved after nested review and cancel'],
-    'SocialAccountFlowTests/testChineseLargeTextDraftCancelKeepsTextAndKeyboardDismisses': ['Chinese social draft large text dark mode after keyboard dismissal'],
-    'NativeSettingsReuseFlowTests/testMaximumTextLegalMissingStateBackAndReopenInBothLanguages': ['Settings legal missing accessibility5 zh-Hans'],
-    'PlayRouteMapCameraFlowTests/testOverviewCurrentAndOtherStopPreviewFormCompleteInspectionJourney': ['Route overview current and inspected stop remain separate'],
-    'AccessibilityPresentationFlowTests/testRouteMapChineseDarkLargeTextMarksPreviewedPinAndKeepsEquivalentList': ['Route map Chinese dark accessibility3 reduced-motion previewed pin'],
-    'ModuleFlowTests/testProfileOrderReadbackAndBack': ['Order detail – synthetic data'],
-    'PlayRouteMapContinuationFlowTests/testChineseMaximumTextUsesFullListAndExplicitRouteDisclaimer': ['Chinese maximum-text route navigation'],
-    'PlayExperienceFlowTests/testOrdinaryReadFallbackUsesFreeStoreCardsAndNoOrientationAnswerForm': ['Normal read fallback retains free-exploration store UI'],
-    'NonCashRewardFlowTests/testNormalAccountRewardDetailCloseReopenAndBack': ['Synthetic My Rewards normal account journey'],
-    'TemplateOwnShelfFlowTests/testOwnedCardShowsZeroDurationAndNoMarketplacePublishButton': ['Owned template card with known zero duration'],
-    'TemplateOwnShelfFlowTests/testDeleteReviewShowsSourceDangerCopyAndCancelDoesNotSubmit': ['Owned template deletion review danger copy'],
+    'NativeShellSmokeUITests/testRootTabsRespondAndSwipeBackPops': ['Native shell home tab'],
 }
 
 

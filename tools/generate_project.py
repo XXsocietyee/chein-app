@@ -11,17 +11,16 @@ METAL_ON = os.environ.get('CY_ENABLE_METAL') == '1'
 METAL_COND = ' CY_METAL_SHADERS' if METAL_ON else ''
 sources = sorted([*ROOT.glob('App/*.swift'), *ROOT.glob('App/Theme/*.swift'), *ROOT.glob('App/DesignSystem/*.swift'), *(ROOT.glob('App/DesignSystem/*.metal') if METAL_ON else []), *ROOT.glob('App/DesignFixtures/*.swift'), *ROOT.glob('App/ClubKit/*.swift'), *ROOT.glob('App/MerchantKit/*.swift'), *ROOT.glob('App/MerchantApprovals/*.swift'), *ROOT.glob('App/CityKit/*.swift'), *ROOT.glob('App/NativeGallery/*.swift'), *ROOT.glob('App/MPGap/**/*.swift'), *ROOT.glob('App/NativeR2/**/*.swift'), *ROOT.glob('App/AIGuide/*.swift'), *ROOT.glob('App/MPAssets/*.swift'), *ROOT.glob('App/*.m'), *ROOT.glob('Core/*.swift'), *ROOT.glob('Core/MPGap/**/*.swift')])
 ui_source_paths = sorted([*ROOT.glob('Tests/AppUITests/*.swift'), *ROOT.glob('Tests/AppUITests/Accept/*.swift')])
-# Compile this canonical demo source in the app only for Debug. Release AppUnit
-# retains the old tests by compiling that same source in the test bundle instead.
-release_test_fixture_sources = [ROOT/'App/AppStoreReviewDemoAccountAndFixtureSectionView.swift']
+# The App Store review demo fixture source (and its unit tests) were deleted with the old
+# Questify screens (b5040145e). Any listed source that no longer exists is skipped, never
+# referenced, so the unit target cannot point at a missing file.
+release_test_fixture_sources = [path for path in [ROOT/'App/AppStoreReviewDemoAccountAndFixtureSectionView.swift'] if path.is_file()]
 release_test_fixture_names = ' '.join(path.name for path in release_test_fixture_sources)
 # Design fixtures and their registry stay in the Debug compile only. An empty
 # directory (synthetic generator fixtures) must not change the exclusion string.
 design_fixture_sources = sorted(ROOT.glob('App/DesignFixtures/*.swift'))
 design_fixture_names = ' '.join(path.name for path in design_fixture_sources)
-release_excluded_names = release_test_fixture_names
-if design_fixture_names:
-    release_excluded_names += ' '+design_fixture_names
+release_excluded_names = ' '.join(names for names in (release_test_fixture_names, design_fixture_names) if names)
 unit_source_paths = sorted([*ROOT.glob('Tests/AppUnitTests/**/*.swift'), *release_test_fixture_sources])
 # Live Activity widget extension (roam walk / play session). It compiles its own folder plus the one shared,
 # Foundation/ActivityKit-only Core file that declares the ActivityAttributes; that file stays in the app too.
@@ -133,7 +132,7 @@ def configurations(scope):
             settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='DEBUG $(inherited)'+METAL_COND
             settings['ENABLE_TESTABILITY']='YES'
         if scope=='target' and name=='Release':
-            settings['EXCLUDED_SOURCE_FILE_NAMES']='$(inherited) '+release_excluded_names
+            if release_excluded_names: settings['EXCLUDED_SOURCE_FILE_NAMES']='$(inherited) '+release_excluded_names
             if METAL_ON: settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS']='$(inherited)'+METAL_COND
         extra={'baseConfigurationReference':release_config_ref if name=='Release' else config_ref} if scope=='target' else {}
         configs.append(obj(scope+name,isa='XCBuildConfiguration',name=name,buildSettings=settings,**extra))
@@ -210,7 +209,7 @@ if not unit_files:
 unit_product=obj('unit-product',isa='PBXFileReference',explicitFileType='wrapper.cfbundle',includeInIndex=0,path='QuestifyAppUnitTests.xctest',sourceTree='BUILT_PRODUCTS_DIR')
 objects[products]['children'].append(unit_product)
 unit_configs=[obj('unit'+name,isa='XCBuildConfiguration',name=name,baseConfigurationReference=unit_config_ref,
-    buildSettings={'PRODUCT_NAME':'$(TARGET_NAME)', **({'SWIFT_ACTIVE_COMPILATION_CONDITIONS':'DEBUG $(inherited)', 'EXCLUDED_SOURCE_FILE_NAMES':'$(inherited) '+release_test_fixture_names} if name=='Debug' else {})})
+    buildSettings={'PRODUCT_NAME':'$(TARGET_NAME)', **({'SWIFT_ACTIVE_COMPILATION_CONDITIONS':'DEBUG $(inherited)', **({'EXCLUDED_SOURCE_FILE_NAMES':'$(inherited) '+release_test_fixture_names} if release_test_fixture_names else {})} if name=='Debug' else {})})
     for name in ['Debug','Release']]
 unit_config_list=obj('unitconfigs',isa='XCConfigurationList',buildConfigurations=unit_configs,defaultConfigurationIsVisible=0,defaultConfigurationName='Debug')
 unit_sources=obj('unit-sources',isa='PBXSourcesBuildPhase',buildActionMask=2147483647,files=unit_files,runOnlyForDeploymentPostprocessing=0)

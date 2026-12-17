@@ -455,7 +455,7 @@ def refresh(root, base, required_since=None):
         prior = snapshot(root, base)
     smoke = ['QuestifyCoreTests/RegionalConfigurationTests/testFirstLaunchDefaultsAndExistingChoices',
              'QuestifyAppUnitTests/NormalHomeRuntimeRecoveryTests/testUnconfiguredLaunchNeverReadsVaultOrDispatches',
-             'QuestifyUITests/EntryFlowTests/testSettingsReopensAfterRepeatedColdLaunch']
+             'QuestifyUITests/NativeShellSmokeUITests/testRootTabsRespondAndSwipeBackPops']
     require(set(smoke) <= set(current['native_methods']), 'Missing explicit current smoke identity')
     existing=read_json(Path(root)/MANIFEST) if (Path(root)/MANIFEST).is_file() else {}
     required_since=required_since or existing.get('required_since') or base
