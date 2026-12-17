@@ -861,6 +861,7 @@ struct L02NotifySettings: View {
     @State private var offset: CGFloat = 0
     @State private var warnTaps = 0
     @State private var successTaps = 0
+    @State private var busy = false
 
     private let space = "l02sn.notify-settings"
     private var live: String { phase.isEmpty ? state : phase }
@@ -876,6 +877,9 @@ struct L02NotifySettings: View {
                     L02SNOffsetProbe(space: space, offset: $offset)
                     L02SNLargeTitle(title: L02SNCopy.settings.text(lang), space: space, offset: offset)
                         .padding(.bottom, CheinSpace.titleToContent)
+                    if live == "signed-out" || live == "loading" || live == "error" {
+                        gapState
+                    } else {
                     if denied {
                         deniedBanner
                             .padding(.bottom, CheinRadius.s)
@@ -891,6 +895,7 @@ struct L02NotifySettings: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .l02Wrap()
                         .padding(.horizontal, CheinSpace.side * 2)
+                    }
                 }
                 .padding(.top, CheinHit.minimum)
                 .padding(.bottom, CheinSpace.sectionTop * 2)
@@ -907,6 +912,51 @@ struct L02NotifySettings: View {
         .cheinHaptic(.warning, trigger: warnTaps)
         .cheinHaptic(.success, trigger: successTaps)
         .onAppear(perform: seed)
+    }
+
+    /// State gap (create area): the toggles are saved to the account, so guests sign in first and the read can
+    /// wait or fail (proto zz-discover.js notify-settings).
+    @ViewBuilder
+    private var gapState: some View {
+        if live == "signed-out" {
+            L02SNStateBox(
+                symbol: "lock",
+                title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
+                detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Log in to choose which reminders you get").text(lang),
+                actionTitle: L02SNCopy.login.text(lang),
+                action: { session.open(CheinLink.to("login")) }
+            )
+        } else if live == "error" {
+            L02SNStateBox(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "通知设置没有加载出来", en: "Couldn't load notification settings").text(lang),
+                detail: L02Copy.net.text(lang),
+                actionTitle: L02Copy.retry.text(lang),
+                busy: busy,
+                action: retry
+            )
+        } else {
+            VStack(spacing: CheinRadius.s) {
+                ForEach(0..<6, id: \.self) { _ in
+                    L02SNShimmer(height: CheinHit.minimum, radius: CheinRadius.s)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+            .accessibilityElement()
+            .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
+        }
+    }
+
+    private func retry() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            try? await Task.sleep(nanoseconds: L02Timing.beat * 2)
+            busy = false
+            successTaps += 1
+            withAnimation(CheinMotion.push) { phase = "normal" }
+        }
     }
 
     private var deniedBanner: some View {
