@@ -146,3 +146,25 @@ page's own id, no production writes, don't wait >20 min on CI). Branch `cloud/da
 | L18-merchant | `publish-topic` full submit through `ProjectEditCoordinator` (media, rewards, chapters), `topic-merchant-info` (`MerchantContentService.load(.project(topicID:))`), `topic-merchant-apply` (`MerchantContentCoordinator` review/confirm + photo uploads) |
 
 Not in scope (owner decisions pending): `club-transfer` 48 h accept/withdraw flow, `impact-memory`, `onb-stamp`.
+
+---
+
+# CI-retire lane (12-17)
+
+Commit b5040145e retired the old Questify screens: `SessionRootView` gone, 139 app files + 79 unit-test files
+deleted, the 423 legacy UI tests replaced by `Tests/AppUITests/NativeShellSmokeUITests.swift`. The app target
+builds green. Your job (branch `cloud/ci-retire`, draft PR into `swift/cheinui-only`):
+
+1. Make the repo's CI tooling agree with the deletions: `tools/current_ci.py check`,
+   `python3 -B -m unittest tools.tests.test_current_ci tools.tests.test_current_native tools.tests.test_export_current_ui_audit`,
+   `tools/check_scaffold.py`, `tools/export_current_ui_audit.py` (`WANTED`), any manifests/declarations/docs
+   listing deleted files, test classes or UI test methods. Remove entries for deleted things; do not re-add files.
+   `.github/workflows/native-ios.yml` must plan with the one smoke UI test. Mark `parity-shots.yml` retired
+   (its `ParityShotsUITests` is gone) — keep the file, make the job a no-op that explains why.
+2. `Tests/ContractChecks/*.py` (`python3 -m unittest`): every check that asserts on deleted files/strings —
+   delete the assertion if it guarded a retired screen; keep everything about Core, auth, privacy, money.
+3. Unit-test target compile: tests that reference deleted app types. Remove only those test methods (or whole
+   files when nothing else is left). Never delete Core tests that don't touch deleted App types.
+   You can't compile Swift on Linux: grep each deleted type name (from `git show b5040145e --stat` + the
+   deleted files' declarations) across `Tests/` and fix references. List anything uncertain in the PR body.
+4. All the python checks above must pass locally before you finish. Don't wait on the macOS queue.
