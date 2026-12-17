@@ -123,7 +123,7 @@ struct MarketLibraryScreen: View {
     private func card(_ theme: L12Theme) -> some View {
         ZStack {
             CheinColor.surface
-            CheinPicture(theme.img)
+            L12Cover(path: theme.img)
             LinearGradient(
                 colors: [CheinColor.ground.opacity(0.1), CheinColor.ground.opacity(0.85)],
                 startPoint: .top,

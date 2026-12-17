@@ -181,7 +181,7 @@ struct ParticipationListScreen: View {
     private func thumb(_ record: L12Record) -> some View {
         ZStack {
             CheinColor.secondaryFill
-            CheinPicture(record.img)
+            L12Cover(path: record.img)
         }
         .frame(width: L12PassMetric.thumb, height: L12PassMetric.thumb)
         .clipShape(CheinRadius.continuous(CheinRadius.s))
