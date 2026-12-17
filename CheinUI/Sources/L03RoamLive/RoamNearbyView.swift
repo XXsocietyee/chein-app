@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 enum NearbySheet: Identifiable {
     case team(String), range, style, pin(String)
@@ -33,8 +34,20 @@ struct RoamNearbyPage: View {
     @State private var panelDrag: CGFloat = 0
     @State private var dragging = false
     @State private var snapTaps = 0
+    /// Live teams around the search point (nil = sample data: previews, CheinHost, tests).
+    @State private var live: L03LiveNearby?
+    @State private var liveSeq = 0
+    @State private var liveStarted = false
 
     private var shown: String { mode ?? state }
+    private var isLive: Bool { L03Live.data != nil }
+    /// Radius per range option (1 km · 3 km · 5 km · 全城 = the 20 km team read cap).
+    private static let radii: [Int] = [1000, 3000, 5000, 20000]
+    private var teams: [L03Team] {
+        guard let live else { return isLive ? [] : L03Data.teams }
+        return live.teams.map { L03NearbyLive.team($0, around: live) }
+    }
+    private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
     private var expanded: Bool { shown == "list" }
     private var showTeams: Bool { shown == "normal" || shown == "list" }
 
@@ -43,9 +56,9 @@ struct RoamNearbyPage: View {
             ZStack(alignment: .top) {
                 L03Map(
                     lit: L03Data.litLive,
-                    pins: ["p1", "p2", "p6"].map(L03Data.poi),
-                    dot: shown == "no-permission" ? nil : L03Data.nearbyDot,
-                    teams: showTeams ? L03Data.teams : [],
+                    pins: isLive ? [] : ["p1", "p2", "p6"].map(L03Data.poi),
+                    dot: shown == "no-permission" || shown == "signed-out" ? nil : L03Data.nearbyDot,
+                    teams: showTeams ? teams : [],
                     onPin: { sheet = .pin($0.id) },
                     onTeam: { sheet = .team($0.id) }
                 )
@@ -56,7 +69,13 @@ struct RoamNearbyPage: View {
                     if shown == "no-permission" {
                         L03Banner(text: L03Text.needNearby.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
                             confirm = L03Confirm(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
-                                mode = "normal"
+                                if let data = L03Live.data {
+                                    Task {
+                                        if await data.requestLocation() { await loadLive() }
+                                    }
+                                } else {
+                                    mode = "normal"
+                                }
                             }
                         }
                     }
@@ -98,11 +117,73 @@ struct RoamNearbyPage: View {
         .onChange(of: filter) { _, _ in zoomTarget = nil }
         .onChange(of: sheet?.id) { _, _ in zoomTarget = nil }
         .onDisappear {
-            if mode == "loading" { mode = nil }
+            if mode == "loading", !isLive { mode = nil }
             zoomTarget = nil
+        }
+        .task {
+            guard isLive, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
         }
     }
 
+    /// Gate (sign-in, location) first, then `GET /api/team/nearby` around the viewer at the picked radius.
+    private func loadLive() async {
+        guard let data = L03Live.data else { return }
+        switch data.nearbyGate() {
+        case .signedOut:
+            mode = "signed-out"
+            return
+        case .noLocation:
+            mode = "no-permission"
+            return
+        case .ready:
+            break
+        }
+        liveSeq += 1
+        let seq = liveSeq
+        mode = "loading"
+        let radius = Self.radii[min(max(range, 0), Self.radii.count - 1)]
+        let result: CheinLoad<L03LiveNearby> = await data.nearbyTeams(radiusMeters: radius)
+        guard seq == liveSeq else { return }
+        switch result {
+        case .loading:
+            mode = "loading"
+        case .loaded(let value):
+            live = value
+            mode = value.teams.isEmpty ? "empty" : "normal"
+        case .empty:
+            live = nil
+            mode = "empty"
+        case .failed:
+            mode = "error"
+        }
+    }
+
+    private func applyLive(_ team: L03Team) {
+        guard let data = L03Live.data else { return }
+        if let status = liveTeam(team.id)?.status, status == .needsTicket {
+            chrome.say(L03NearbyLive.needsTicket, lang)
+            return
+        }
+        joining = true
+        Task {
+            let result: L03JoinResult = await data.applyToTeam(id: team.id)
+            joining = false
+            switch result {
+            case .applied:
+                chrome.say(L03Text.joined, lang)
+                await loadLive()
+            case .needsTicket:
+                chrome.say(L03NearbyLive.needsTicket, lang)
+            case .signIn:
+                sheet = nil
+                chrome.go(CheinLink.to("login"))
+            case .failed(let message):
+                chrome.say(message.isEmpty ? L03NearbyLive.applyFailed.text(lang) : message)
+            }
+        }
+    }
     private var navBar: some View {
         ZStack {
             Text(L03Text.nearbyGames.text(lang))
@@ -146,7 +227,7 @@ struct RoamNearbyPage: View {
                 VStack(spacing: CheinSpace.cardGap) {
                     L03LiveGlass(symbol: "location.north.line", label: L03Text.radius.text(lang)) { sheet = .range }
                     L03LiveGlass(symbol: "map", label: L03Text.mapStyle.text(lang)) { sheet = .style }
-                    L03LiveGlass(symbol: "person.2", label: L03Text.myTeams.text(lang), badge: "2") {
+                    L03LiveGlass(symbol: "person.2", label: L03Text.myTeams.text(lang), badge: isLive ? nil : "2") {
                         chrome.go(CheinLink.to("my-teams"))
                     }
                 }
@@ -224,7 +305,8 @@ struct RoamNearbyPage: View {
         case "loading":
             L03Skeleton(rows: 3)
                 .task(id: mode) {
-                    guard mode == "loading" else { return }
+                    // Live reads leave `loading` themselves.
+                    guard mode == "loading", !isLive else { return }
                     try? await Task.sleep(for: .milliseconds(700))
                     guard !Task.isCancelled, mode == "loading" else { return }
                     mode = "normal"
@@ -235,7 +317,15 @@ struct RoamNearbyPage: View {
             }
         case "error":
             L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.nearbyFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
-                mode = "loading"
+                if isLive {
+                    Task { await loadLive() }
+                } else {
+                    mode = "loading"
+                }
+            }
+        case "signed-out":
+            L03StateBox(symbol: "person.crop.circle", title: L03Text.signInTitle.text(lang), actionTitle: L03Text.signIn.text(lang)) {
+                chrome.go(CheinLink.to("login"))
             }
         case "denied":
             L03StateBox(symbol: "lock", title: L03Text.cantView.text(lang), actionTitle: L03Text.back.text(lang)) {
@@ -255,13 +345,17 @@ struct RoamNearbyPage: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
+            if isLive && filter == 2 {
+                // Live: the 地点玩法 layer has no reader on this page yet; one honest empty box.
+                L03StateBox(symbol: "mappin", title: L03Text.noNodes.text(lang), detail: L03Text.noNodesSub.text(lang))
+            }
             if filter != 2 {
-                ForEach(L03Data.teams) { team in
+                ForEach(teams) { team in
                     Button { sheet = .team(team.id) } label: { teamRow(team) }
                         .buttonStyle(L03L03MapPressStyle())
                 }
             }
-            if filter != 1 {
+            if filter != 1 && !isLive {
                 Button {
                     zoomTarget = "poi-detail"
                 } label: {
@@ -294,7 +388,7 @@ struct RoamNearbyPage: View {
                 }
                 .buttonStyle(L03L03MapPressStyle())
             }
-            if filter == 0 {
+            if filter == 0 && !isLive {
                 Button {
                     zoomTarget = "activity-detail"
                 } label: {
@@ -326,7 +420,7 @@ struct RoamNearbyPage: View {
     private func teamRow(_ team: L03Team) -> some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             // Prototype: the team's cover photo, 48 pt, radius 12.
-            CheinPicture(team.cover)
+            L03Picture(team.cover)
                 .frame(width: CheinHit.minimum + L03Measure.tight / 2, height: CheinHit.minimum + L03Measure.tight / 2)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
@@ -360,11 +454,15 @@ struct RoamNearbyPage: View {
         case .pin(let id):
             L03RoamPinSheet(poi: L03Data.poi(id)) { sheet = nil }
         case .team(let id):
-            teamSheet(L03Data.teams.first { $0.id == id } ?? L03Data.teams[0])
+            if let team = teams.first(where: { $0.id == id }) ?? (isLive ? nil : L03Data.teams.first) {
+                teamSheet(team)
+            }
         case .range:
             pickSheet(L03Text.radius.text(lang), options: L03Data.ranges, selected: range) { index in
+                let changed = index != range
                 range = index
                 chrome.say(L03Text.radiusPrefix.text(lang) + L03Data.ranges[index].text(lang))
+                if changed && isLive { Task { await loadLive() } }
             }
         case .style:
             pickSheet(L03Text.mapStyle.text(lang), options: L03Data.styles, selected: style) { index in
@@ -383,7 +481,7 @@ struct RoamNearbyPage: View {
                     ForEach(0..<team.faces, id: \.self) { index in
                         // Prototype: RJ.memoji faces, 44 pt, white fill, 2 pt black ring, overlapping by 12.
                         L03Face(
-                            path: L03Data.memoji[index % L03Data.memoji.count],
+                            path: facePath(team, index),
                             size: CheinHit.minimum,
                             ring: CheinColor.ground,
                             ringWidth: L03Measure.tight / 4,
@@ -415,7 +513,11 @@ struct RoamNearbyPage: View {
                             }
                         ])
                     }
-                    CheinButton(L03Text.join.text(lang), enabled: !joining) {
+                    CheinButton(joinTitle(team), enabled: !joining && canJoin(team)) {
+                        if isLive {
+                            applyLive(team)
+                            return
+                        }
                         joining = true
                         Task {
                             try? await Task.sleep(for: .milliseconds(900))
@@ -432,6 +534,27 @@ struct RoamNearbyPage: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    private func facePath(_ team: L03Team, _ index: Int) -> String {
+        if let faces = liveTeam(team.id)?.faces, index < faces.count { return faces[index] }
+        return L03Data.memoji[index % L03Data.memoji.count]
+    }
+
+    private func canJoin(_ team: L03Team) -> Bool {
+        guard let status = liveTeam(team.id)?.status else { return true }
+        return status == .open || status == .needsTicket
+    }
+
+    private func joinTitle(_ team: L03Team) -> String {
+        guard let status = liveTeam(team.id)?.status else { return L03Text.join.text(lang) }
+        switch status {
+        case .pending: return L03NearbyLive.pending.text(lang)
+        case .joined, .leader: return L03NearbyLive.inTeam.text(lang)
+        case .rejected: return L03NearbyLive.rejected.text(lang)
+        case .unknown: return L03NearbyLive.unavailable.text(lang)
+        case .open, .needsTicket: return L03Text.join.text(lang)
+        }
     }
 
     private func pickSheet(_ title: String, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
@@ -479,5 +602,49 @@ fileprivate struct L03NearbyCard: ViewModifier {
             .frame(minHeight: CheinHit.minimum)
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+/// Live nearby mapping: lat/lng → the lane's normalized map drawing, around the viewer's dot.
+enum L03NearbyLive {
+    static let needsTicket = CheinCopy(zh: "需要先购票才能申请加入", en: "Get a ticket first to request to join")
+    static let applyFailed = CheinCopy(zh: "申请没有发出，请稍后再试", en: "Couldn't send the request. Try again later")
+    static let pending = CheinCopy(zh: "等待队长同意", en: "Waiting for the captain")
+    static let inTeam = CheinCopy(zh: "已在队伍中", en: "Already in this team")
+    static let rejected = CheinCopy(zh: "申请未通过", en: "Request declined")
+    static let unavailable = CheinCopy(zh: "暂不可申请", en: "Can't request right now")
+
+    static func team(_ team: L03LiveTeam, around area: L03LiveNearby) -> L03Team {
+        let point = position(latitude: team.latitude, longitude: team.longitude, around: area, seed: team.id)
+        return L03Team(
+            id: team.id,
+            name: CheinCopy(zh: team.name, en: team.name),
+            sub: team.sub,
+            faces: max(1, min(3, team.faces.count)),
+            x: point.0,
+            y: point.1,
+            blurb: CheinCopy(zh: team.blurb, en: team.blurb),
+            cover: team.faces.first ?? ""
+        )
+    }
+
+    /// The search radius spans 40 % of the drawing from the viewer's dot; teams without coordinates sit on a ring.
+    static func position(latitude: Double?, longitude: Double?, around area: L03LiveNearby, seed: String) -> (Double, Double) {
+        let center = L03Data.nearbyDot
+        guard let latitude, let longitude, area.radiusMeters > 0 else {
+            var sum = 0
+            for scalar in seed.unicodeScalars { sum = (sum &* 31 &+ Int(scalar.value)) % 360 }
+            let angle = Double(sum) * Double.pi / 180
+            return (clamp(center.x + 0.22 * cos(angle)), clamp(center.y + 0.22 * sin(angle)))
+        }
+        let metersPerDegree: Double = 111_320
+        let north = (latitude - area.latitude) * metersPerDegree
+        let east = (longitude - area.longitude) * metersPerDegree * cos(area.latitude * Double.pi / 180)
+        let scale = 0.4 / Double(area.radiusMeters)
+        return (clamp(center.x + east * scale), clamp(center.y - north * scale * 0.5))
+    }
+
+    private static func clamp(_ value: Double) -> Double {
+        min(0.92, max(0.08, value))
     }
 }

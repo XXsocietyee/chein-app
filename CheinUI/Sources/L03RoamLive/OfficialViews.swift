@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct OfficialRoutesPage: View {
     var state: String
@@ -9,8 +10,14 @@ struct OfficialRoutesPage: View {
     @Environment(\.cheinLang) private var lang
     @State private var mode: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Live routes (nil = sample data: previews, CheinHost, tests).
+    @State private var liveRoutes: [L03Official]?
+    /// Live ids that are platform city topics (they open the topic page).
+    @State private var liveTopics: Set<String> = []
+    @State private var liveSeq = 0
 
     private var shown: String { mode ?? state }
+    private var routes: [L03Official] { liveRoutes ?? L03Data.officials }
 
     var body: some View {
         Group {
@@ -20,8 +27,12 @@ struct OfficialRoutesPage: View {
                 L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
                     mode = "loading"
                     Task {
-                        try? await Task.sleep(for: .milliseconds(700))
-                        mode = "normal"
+                        if L03Live.data != nil {
+                            await loadLive()
+                        } else {
+                            try? await Task.sleep(for: .milliseconds(700))
+                            mode = "normal"
+                        }
                     }
                 }
             } else if shown == "empty" {
@@ -36,6 +47,37 @@ struct OfficialRoutesPage: View {
         .l03LargeNav()
         .l03Back(isRoot: isRoot)
         .l03EdgeBack(enabled: !isRoot)
+        .task {
+            // Loaded once per visit (MP onLoad): popping back from a route keeps the list.
+            guard L03Live.data != nil, liveRoutes == nil else { return }
+            await loadLive()
+        }
+        .refreshable {
+            if L03Live.data != nil { await loadLive(refreshing: true) }
+        }
+    }
+
+    private func loadLive(refreshing: Bool = false) async {
+        guard let data = L03Live.data else { return }
+        liveSeq += 1
+        let seq = liveSeq
+        if !refreshing { mode = "loading" }
+        let result: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
+        guard seq == liveSeq else { return }
+        switch result {
+        case .loading:
+            mode = "loading"
+        case .loaded(let rows):
+            liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
+            liveRoutes = rows.map { L03Live.official($0) }
+            mode = rows.isEmpty ? "empty" : "normal"
+        case .empty:
+            liveTopics = []
+            liveRoutes = []
+            mode = "empty"
+        case .failed:
+            mode = "error"
+        }
     }
 
     private var list: some View {
@@ -47,17 +89,22 @@ struct OfficialRoutesPage: View {
                 .buttonStyle(L03OfficialPressStyle())
                 .l03Settle()
                 .accessibilityLabel(L03Text.xmas.text(lang))
-                ForEach(Array(L03Data.officials.enumerated()), id: \.element.id) { index, route in
+                ForEach(Array(routes.enumerated()), id: \.element.id) { index, route in
                     Button {
-                        chrome.routeID = route.id
-                        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
+                        if liveTopics.contains(route.id) {
+                            chrome.go(CheinLink.to("topic-detail"), params: ["id": route.id])
+                        } else {
+                            chrome.routeID = route.id
+                            chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
+                        }
                     } label: {
                         // Prototype: the first route card is text-only; later cards lead with their own cover.
+                        // Live routes always lead with their cover when they have one.
                         card(
-                            picture: index > 0 ? route.cover : nil,
+                            picture: (index > 0 || liveRoutes != nil) ? route.cover : nil,
                             snowing: false,
                             title: route.name.text(lang),
-                            line: L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang)
+                            line: L03Live.routeLine(route, lang: lang)
                         )
                     }
                     .buttonStyle(L03OfficialPressStyle())
@@ -74,7 +121,7 @@ struct OfficialRoutesPage: View {
     private func card(picture: String?, snowing: Bool, festive: Bool = false, title: String, line: String) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
             if let picture, !picture.isEmpty {
-                CheinPicture(picture)
+                L03Picture(picture)
                     .aspectRatio(686.0 / 320.0, contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .overlay { if snowing { snow } }
@@ -164,6 +211,10 @@ struct OfficialRoutePage: View {
     @State private var cover: RouteSheet?
     @State private var menu: L03Menu?
     @State private var route = L03Data.officials[0]
+    /// Live stops by row index (for real map navigation); empty with sample data.
+    @State private var liveStops: [Int: L03LiveStop] = [:]
+    @State private var isLive = false
+    @Environment(\.openURL) private var openURL
 
     private var shown: String { mode ?? state }
     private var nodes: [L03Node] { shown == "no-nodes" ? [] : route.nodes }
@@ -182,8 +233,12 @@ struct OfficialRoutePage: View {
                 L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
                     mode = "loading"
                     Task {
-                        try? await Task.sleep(for: .milliseconds(700))
-                        mode = "normal"
+                        if L03Live.data != nil {
+                            await loadLive()
+                        } else {
+                            try? await Task.sleep(for: .milliseconds(700))
+                            mode = "normal"
+                        }
                     }
                 }
             } else if shown == "notfound" {
@@ -222,9 +277,39 @@ struct OfficialRoutePage: View {
             if shown == "normal", !nodes.isEmpty { alongButton }
         }
         .onAppear {
+            guard L03Live.data == nil else { return }
             if let id = routeParam ?? chrome.routeID {
                 route = L03Data.official(id)
             }
+        }
+        .task {
+            guard L03Live.data != nil, !isLive else { return }
+            await loadLive()
+        }
+    }
+
+    private func loadLive() async {
+        guard let data = L03Live.data else { return }
+        guard let id = routeParam ?? chrome.routeID, !id.isEmpty else {
+            mode = "notfound"
+            return
+        }
+        mode = "loading"
+        let result: CheinLoad<L03LiveRouteDetail> = await data.officialRoute(id: id)
+        switch result {
+        case .loading:
+            mode = "loading"
+        case .loaded(let detail):
+            route = L03Live.official(detail)
+            var stops: [Int: L03LiveStop] = [:]
+            for (index, stop) in detail.stops.enumerated() { stops[index] = stop }
+            liveStops = stops
+            isLive = true
+            mode = detail.stops.isEmpty ? "no-nodes" : "normal"
+        case .empty:
+            mode = "notfound"
+        case .failed:
+            mode = "error"
         }
     }
 
@@ -265,7 +350,7 @@ struct OfficialRoutePage: View {
                     showLabels: false,
                     showRoute: true,
                     routeProgress: 1,
-                    pins: L03Data.livePOIs.map(L03Data.poi),
+                    pins: isLive ? [] : L03Data.livePOIs.map(L03Data.poi),
                     viewport: L03Viewport(
                         x: L03Data.routeViewport.x,
                         y: L03Data.routeViewport.y,
@@ -306,6 +391,7 @@ struct OfficialRoutePage: View {
     }
 
     private var subtitle: String {
+        if isLive { return L03Live.routeLine(route, lang: lang) }
         let km = route.km.rounded() == route.km ? String(format: "%.0f", route.km) : String(format: "%.1f", route.km)
         return "\(route.city.text(lang)) · \(km) km"
     }
@@ -332,14 +418,16 @@ struct OfficialRoutePage: View {
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
-                Text(stayLine(stop.stay))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l03Fit()
+                if stop.stay > 0 || !isLive {
+                    Text(stayLine(stop.stay))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                }
             }
             Spacer(minLength: L03Measure.tight)
             if !stop.image.isEmpty {
-                CheinPicture(stop.image)
+                L03Picture(stop.image)
                     .frame(width: CheinSpace.fieldHeight, height: CheinSpace.fieldHeight)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }
@@ -440,7 +528,7 @@ struct OfficialRoutePage: View {
             L03SheetHeader(title: title) { popTop() }
                 .l03HeaderDrag()
             L03Map(
-                pins: [L03Data.poi("p2")],
+                pins: isLive ? [] : [L03Data.poi("p2")],
                 pinLabels: true,
                 viewport: L03Viewport(x: 0.5, y: 0.475, w: 0.5, h: 0.275),
                 onPin: { picked in
@@ -451,12 +539,12 @@ struct OfficialRoutePage: View {
             .frame(height: CheinSpace.sectionTop * 6)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .padding(.bottom, -L03Measure.tight / 2)
-            Text(stop.address.text(lang) + sheetStay(stop.stay))
+            Text(stop.address.text(lang) + (stop.stay > 0 || !isLive ? sheetStay(stop.stay) : ""))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .l03Fit()
             CheinButton(L03Text.navigate.text(lang)) {
-                maps(CheinCopy(zh: "导航到\(stop.name.zh)", en: "Navigate to \(stop.name.en)"))
+                maps(CheinCopy(zh: "导航到\(stop.name.zh)", en: "Navigate to \(stop.name.en)"), live: liveStops[index])
             }
         }
         .padding(CheinSpace.side)
@@ -464,7 +552,20 @@ struct OfficialRoutePage: View {
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
-    private func maps(_ title: CheinCopy) {
+    private func maps(_ title: CheinCopy, live: L03LiveStop? = nil) {
+        if let live, let lat = live.latitude, let lng = live.longitude {
+            let apple: URL? = L03RouteMaps.apple(lat: lat, lng: lng, name: live.name)
+            let amap: URL? = L03RouteMaps.amap(lat: lat, lng: lng, name: live.name)
+            menu = L03Menu(title: title, items: [
+                .init(title: L03Text.apple, destructive: false) {
+                    if let apple { openURL(apple) }
+                },
+                .init(title: L03Text.amap, destructive: false) {
+                    if let amap { openURL(amap) }
+                }
+            ])
+            return
+        }
         menu = L03Menu(title: title, items: [
             .init(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
             .init(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
@@ -478,5 +579,20 @@ fileprivate struct L03OfficialPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// Map hand-offs for a live route stop (GCJ-02 coordinates, as the route read returns them).
+enum L03RouteMaps {
+    static func apple(lat: Double, lng: Double, name: String) -> URL? {
+        var parts = URLComponents(string: "https://maps.apple.com/")
+        parts?.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"), URLQueryItem(name: "q", value: name)]
+        return parts?.url
+    }
+
+    static func amap(lat: Double, lng: Double, name: String) -> URL? {
+        var parts = URLComponents(string: "https://uri.amap.com/marker")
+        parts?.queryItems = [URLQueryItem(name: "position", value: "\(lng),\(lat)"), URLQueryItem(name: "name", value: name), URLQueryItem(name: "coordinate", value: "gaode")]
+        return parts?.url
     }
 }

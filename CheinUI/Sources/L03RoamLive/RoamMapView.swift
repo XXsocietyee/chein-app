@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 enum MapSheet: Identifiable, Equatable {
     case layers, list, pin(String), place(String)
@@ -34,13 +35,22 @@ struct RoamMapPage: View {
     @State private var startTaps = 0
     @State private var cover: MapSheet?
     @State private var confirm: L03Confirm?
+    /// Live official routes / finished roams (nil = sample data: previews, CheinHost, tests).
+    @State private var liveRoutes: [L03Official]?
+    @State private var liveTopics: Set<String> = []
+    @State private var livePast: [L03Past]?
+    @State private var liveStarted = false
 
+    private var isLive: Bool { L03Live.data != nil }
+    private var routes: [L03Official] { liveRoutes ?? (isLive ? [] : L03Data.officials) }
+    private var pasts: [L03Past] { livePast ?? (isLive ? [] : L03Data.recent) }
     private var largeText: Bool { dynamicTypeSize.isAccessibilitySize }
     private var shown: String { mode ?? state }
-    private var lit: Set<String> { shown == "empty" ? [] : L03Data.litCity }
+    /// Live: the drawing is a sample city, so no district is shown lit (the passport owns real coverage).
+    private var lit: Set<String> { shown == "empty" || isLive ? [] : L03Data.litCity }
     private var percent: Int { Int((Double(lit.count) / Double(L03Data.cityCount) * 100).rounded()) }
     private var mapPins: [L03POI] {
-        guard pinsOn, shown != "zoomed-out" else { return [] }
+        guard pinsOn, shown != "zoomed-out", !isLive else { return [] }
         return L03Data.pois
     }
 
@@ -76,7 +86,7 @@ struct RoamMapPage: View {
                     pinLabels: shown != "zoomed-out",
                     dot: shown == "no-permission" ? nil : L03Data.cityDot,
                     dimDot: dimDot,
-                    clusters: shown == "zoomed-out" ? L03Data.clusters : [],
+                    clusters: shown == "zoomed-out" && !isLive ? L03Data.clusters : [],
                     mist: shown != "no-permission",
                     onPin: { present(.pin($0.id)) },
                     onCluster: { _ in mode = "normal" }
@@ -124,6 +134,37 @@ struct RoamMapPage: View {
         .l03EdgeBack(enabled: !isRoot)
         .cheinHaptic(.selection, trigger: segmentTaps)
         .cheinHaptic(.medium, trigger: startTaps)
+        .task {
+            guard isLive, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
+    }
+
+    /// Official routes (推荐) and the local finished-roam history (最近), plus the real location permission.
+    private func loadLive() async {
+        guard let data = L03Live.data else { return }
+        if !data.locationAllowed { mode = "no-permission" }
+        let routeResult: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
+        let pastResult: CheinLoad<[L03LivePast]> = await data.recentRoams()
+        switch routeResult {
+        case .loaded(let rows):
+            liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
+            liveRoutes = rows.map { L03Live.official($0) }
+        case .empty, .failed, .loading:
+            liveRoutes = []
+        }
+        switch pastResult {
+        case .loaded(let rows):
+            livePast = rows.map { L03Live.past($0) }
+        case .empty, .failed, .loading:
+            livePast = []
+        }
+        if case .failed = routeResult, !data.locationAllowed {
+            mode = "no-permission"
+        } else if case .failed = routeResult {
+            mode = "offline"
+        }
     }
 
     private var navBar: some View {
@@ -192,8 +233,10 @@ struct RoamMapPage: View {
             Button { chrome.go(CheinLink.to("city-picker")) } label: {
                 pill(L03Text.shanghai.text(lang), symbol: "mappin", trailing: "chevron.down")
             }
-            Button { chrome.go(CheinLink.to("roam-passport")) } label: {
-                pill(L03Text.litPct.text(lang) + " \(percent)%")
+            if !isLive {
+                Button { chrome.go(CheinLink.to("roam-passport")) } label: {
+                    pill(L03Text.litPct.text(lang) + " \(percent)%")
+                }
             }
         }
         .buttonStyle(L03L03MapPressStyle())
@@ -250,7 +293,13 @@ struct RoamMapPage: View {
                 Spacer(minLength: 0)
                 Button {
                     confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
-                        mode = "normal"
+                        if let data = L03Live.data {
+                            Task {
+                                if await data.requestLocation() { mode = "normal" }
+                            }
+                        } else {
+                            mode = "normal"
+                        }
                     }
                 } label: {
                     Text(L03Text.turnOn.text(lang))
@@ -335,15 +384,25 @@ struct RoamMapPage: View {
 
     @ViewBuilder private var segmentRows: some View {
         if segment == 0 {
-            ForEach(L03Data.officials) { route in
+            if isLive && routes.isEmpty {
+                liveEmptyRow(L03Text.noRoutes.text(lang))
+            }
+            ForEach(routes) { route in
                 Button {
-                    chrome.routeID = route.id
-                    chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
+                    if liveTopics.contains(route.id) {
+                        chrome.go(CheinLink.to("topic-detail"), params: ["id": route.id])
+                    } else {
+                        chrome.routeID = route.id
+                        chrome.go(CheinLink.to("official-route"), params: ["id": route.id])
+                    }
                 } label: { routeRow(route) }
                 .buttonStyle(L03L03MapPressStyle())
             }
         } else {
-            ForEach(L03Data.recent) { past in
+            if isLive && pasts.isEmpty {
+                liveEmptyRow(L03RoamMapLive.noPast.text(lang))
+            }
+            ForEach(pasts) { past in
                 Button {
                     chrome.routeID = past.id
                     chrome.go(CheinLink.to("roam-record"), params: ["ts": past.id])
@@ -399,7 +458,7 @@ struct RoamMapPage: View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
             if !largeText {
                 // Prototype: the route's own cover, 56 × 42, radius 8, aspect-fill.
-                CheinPicture(route.cover)
+                L03Picture(route.cover)
                     .frame(width: CheinSpace.fieldHeight - 2, height: CheinSpace.side + CheinSpace.titleToContent + 2)
                     .clipShape(CheinRadius.continuous(CheinRadius.xs))
             }
@@ -408,7 +467,7 @@ struct RoamMapPage: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
-                Text(L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang))
+                Text(L03Live.routeLine(route, lang: lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
@@ -423,8 +482,16 @@ struct RoamMapPage: View {
         .contentShape(Rectangle())
     }
 
+    private func liveEmptyRow(_ text: String) -> some View {
+        Text(text)
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            .l03Fit()
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+    }
+
     private func pastTitle(_ past: L03Past) -> String {
-        if past.id == "s2" {
+        if past.id == "s2" && !isLive {
             return CheinCopy(zh: "苏州河胶片计划", en: "Suzhou Creek Film Project").text(lang)
         }
         return past.title.text(lang)
@@ -582,4 +649,8 @@ struct RoamMapPage: View {
             dimDot = false
         }
     }
+}
+
+enum L03RoamMapLive {
+    static let noPast = CheinCopy(zh: "还没有漫游记录，走一圈就会出现在这里", en: "No roams yet. Take a walk and it will show up here")
 }

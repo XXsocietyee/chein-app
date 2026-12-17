@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct RoamStartPage: View {
     var state: String
@@ -16,7 +17,12 @@ struct RoamStartPage: View {
     @State private var sheet: StartSheet?
     @State private var starting = false
     @State private var applied = false
+    /// Live route choices: 自由漫游 + official routes (nil = sample data: previews, CheinHost, tests).
+    @State private var liveChoices: [L03StartChoice]?
+    @State private var liveStarted = false
 
+    private var isLive: Bool { L03Live.data != nil }
+    private var choices: [L03StartChoice] { liveChoices ?? L03Data.choices }
     private var shown: String { mode ?? state }
     private var blocked: Bool { shown == "no-permission" }
 
@@ -48,12 +54,45 @@ struct RoamStartPage: View {
                 chrome.preferredPick = nil
             }
         }
+        .task {
+            guard isLive, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
     }
 
+    /// Sign-in, the open local walk, location permission, then the official routes as choices.
+    private func loadLive() async {
+        guard let data = L03Live.data else { return }
+        guard data.isSignedIn else {
+            mode = "signed-out"
+            return
+        }
+        mode = "loading"
+        let result: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
+        var rows: [L03StartChoice] = [L03StartLive.free]
+        if case .loaded(let routes) = result {
+            let picks = routes.filter { !$0.isTopic }
+            // A route opened from 线路详情 (`params.id`) comes first after 自由漫游 and is pre-picked.
+            let ordered = picks.filter { $0.id == topicID } + picks.filter { $0.id != topicID }
+            for route in ordered.prefix(3) {
+                rows.append(L03StartLive.choice(route, lang: lang))
+            }
+            if let topicID, picks.contains(where: { $0.id == topicID }) { picked = 1 }
+        }
+        liveChoices = rows
+        if picked >= rows.count { picked = 0 }
+        switch data.walkStatus() {
+        case .unfinished, .finishPending:
+            mode = "in-progress"
+        case .none:
+            mode = data.locationAllowed ? "normal" : "no-permission"
+        }
+    }
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(L03Text.today.text(lang))
+                Text(isLive ? L03StartLive.today(lang) : L03Text.today.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -74,7 +113,7 @@ struct RoamStartPage: View {
                     .padding(CheinSpace.side)
                 L03SectionTitle(text: L03Text.pickRoute.text(lang))
                 VStack(spacing: 0) {
-                    ForEach(Array(L03Data.choices.enumerated()), id: \.element.id) { index, choice in
+                    ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
                         Button {
                             picked = index
                             let name = choiceName(index, choice).text(lang)
@@ -130,7 +169,13 @@ struct RoamStartPage: View {
                     check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
                         if blocked {
                             chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03Text.allowMap, confirm: L03Text.allow, destructive: false) {
-                                mode = "normal"
+                                if let data = L03Live.data {
+                                    Task {
+                                        if await data.requestLocation() { mode = "normal" }
+                                    }
+                                } else {
+                                    mode = "normal"
+                                }
                             })
                         } else {
                             chrome.say(L03Text.locationOn, lang)
@@ -200,13 +245,14 @@ struct RoamStartPage: View {
     private var map: some View {
         ZStack(alignment: .topLeading) {
             L03Map(
-                lit: L03Data.litStart,
-                showRoute: true,
+                lit: isLive ? [] : L03Data.litStart,
+                showRoute: !isLive,
                 routeProgress: 0,
-                pins: L03Data.livePOIs.map(L03Data.poi),
+                pins: isLive ? [] : L03Data.livePOIs.map(L03Data.poi),
                 viewport: L03Viewport(x: L03Data.startViewport.x, y: L03Data.startViewport.y, w: L03Data.startViewport.w, h: L03Data.startViewport.h),
                 onPin: { sheet = .pin($0.id) }
             )
+            if !isLive {
             HStack(spacing: L03Measure.tight) {
                 Image(systemName: "mappin")
                     .font(.chein(.caption, weight: .semibold))
@@ -219,6 +265,7 @@ struct RoamStartPage: View {
             .frame(minHeight: CheinHit.minimum)
             .background(CheinColor.ground.opacity(0.6), in: Capsule())
             .padding(CheinSpace.cardGap)
+            }
         }
     }
 
@@ -244,7 +291,7 @@ struct RoamStartPage: View {
     }
 
     private func choiceName(_ index: Int, _ choice: L03StartChoice) -> CheinCopy {
-        guard index == 0, let topicID, let title = L03StartTopics.titles[topicID] else { return choice.name }
+        guard !isLive, index == 0, let topicID, let title = L03StartTopics.titles[topicID] else { return choice.name }
         return title
     }
 
@@ -284,6 +331,11 @@ struct RoamStartPage: View {
     }
 
     private func askEnd() {
+        if isLive {
+            // The open walk is ended (and saved) by its own recorder on the session page.
+            chrome.go(CheinLink.to("roam-session"))
+            return
+        }
         chrome.ask(L03Dialog(title: L03Text.endLastTitle, message: L03Text.endLastMsg, confirm: L03Text.endSave, destructive: false) {
             mode = "normal"
         })
@@ -317,6 +369,38 @@ enum StartSheet: Identifiable, Equatable {
         case .safety: "safety"
         case .pin(let id): "pin-\(id)"
         }
+    }
+}
+
+/// Live roam-start rows and lines.
+enum L03StartLive {
+    static let free = L03StartChoice(
+        id: "free",
+        name: CheinCopy(zh: "自由漫游", en: "Free roam"),
+        detail: CheinCopy(zh: "不设路线，走到哪亮到哪", en: "No route; it lights up wherever you walk"),
+        symbol: "safari",
+        tone: .accent
+    )
+
+    static func choice(_ route: L03LiveRoute, lang: CheinLang) -> L03StartChoice {
+        let official = L03Live.official(route)
+        let zhLine = L03Live.routeLine(official, lang: .zh)
+        let enLine = L03Live.routeLine(official, lang: .en)
+        return L03StartChoice(
+            id: route.id,
+            name: CheinCopy(zh: route.name, en: route.name),
+            detail: CheinCopy(zh: zhLine.isEmpty ? "官方线路" : "官方线路 · " + zhLine, en: enLine.isEmpty ? "Official route" : "Official route · " + enLine),
+            symbol: "flag",
+            tone: .warning
+        )
+    }
+
+    static func today(_ lang: CheinLang) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        formatter.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "MMMd")
+        let date = formatter.string(from: Date())
+        return lang == .en ? "Today " + date : "今天 " + date
     }
 }
 

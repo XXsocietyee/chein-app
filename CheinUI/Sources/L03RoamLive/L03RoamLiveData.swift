@@ -1,0 +1,273 @@
+import SwiftUI
+import CheinDesign
+import CheinRoute
+import CheinAssets
+
+// MARK: - Lane value types (no Core types: the app maps its Core readers into these)
+
+/// One official route card (preset route, or a platform city topic that opens the topic page).
+public struct L03LiveRoute: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let city: String
+    /// Remote cover URL; empty when the route has no picture.
+    public let cover: String
+    public let km: Double
+    public let mins: Int
+    /// True for a platform city topic: it opens `topic-detail`, not `official-route`.
+    public let isTopic: Bool
+
+    public init(id: String, name: String, city: String, cover: String, km: Double, mins: Int, isTopic: Bool) {
+        self.id = id
+        self.name = name
+        self.city = city
+        self.cover = cover
+        self.km = km
+        self.mins = mins
+        self.isTopic = isTopic
+    }
+}
+
+/// One stop of an official route.
+public struct L03LiveStop: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let order: Int
+    public let name: String
+    public let address: String
+    /// Remote image URL; empty when the stop has no photo.
+    public let image: String
+    public let stay: Int
+    public let latitude: Double?
+    public let longitude: Double?
+
+    public init(id: String, order: Int, name: String, address: String, image: String, stay: Int, latitude: Double?, longitude: Double?) {
+        self.id = id
+        self.order = order
+        self.name = name
+        self.address = address
+        self.image = image
+        self.stay = stay
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+
+    public var located: Bool { latitude != nil && longitude != nil }
+}
+
+public struct L03LiveRouteDetail: Equatable, Sendable {
+    public let route: L03LiveRoute
+    public let stops: [L03LiveStop]
+
+    public init(route: L03LiveRoute, stops: [L03LiveStop]) {
+        self.route = route
+        self.stops = stops
+    }
+}
+
+/// One finished roam in the local history (newest first).
+public struct L03LivePast: Identifiable, Equatable, Sendable {
+    /// The record timestamp (ms), as text: `roam-record?ts=`.
+    public let id: String
+    public let title: String
+    public let when: String
+    /// Distance in km, already formatted (`3.2`).
+    public let km: String
+
+    public init(id: String, title: String, when: String, km: String) {
+        self.id = id
+        self.title = title
+        self.when = when
+        self.km = km
+    }
+}
+
+/// The local walk journal: is a roam still open on this device?
+public enum L03LiveWalk: Equatable, Sendable {
+    case none
+    case unfinished
+    /// The end was requested but not confirmed by the server yet.
+    case finishPending
+}
+
+/// The viewer's relation to a nearby team.
+public enum L03LiveTeamStatus: Equatable, Sendable {
+    /// Can apply now (has a ticket).
+    case open
+    /// Needs a ticket for the activity first.
+    case needsTicket
+    case pending
+    case joined
+    case leader
+    case rejected
+    case unknown
+}
+
+/// One recruiting team around the search point.
+public struct L03LiveTeam: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let name: String
+    /// Start time · place · joined/max line, already formatted for the viewer's language.
+    public let sub: CheinCopy
+    public let blurb: String
+    /// Remote face URLs (leader first), at most 3.
+    public let faces: [String]
+    public let latitude: Double?
+    public let longitude: Double?
+    public let status: L03LiveTeamStatus
+
+    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus) {
+        self.id = id
+        self.name = name
+        self.sub = sub
+        self.blurb = blurb
+        self.faces = faces
+        self.latitude = latitude
+        self.longitude = longitude
+        self.status = status
+    }
+}
+
+/// Teams around one point (the point is the map centre).
+public struct L03LiveNearby: Equatable, Sendable {
+    public let latitude: Double
+    public let longitude: Double
+    public let radiusMeters: Int
+    public let teams: [L03LiveTeam]
+
+    public init(latitude: Double, longitude: Double, radiusMeters: Int, teams: [L03LiveTeam]) {
+        self.latitude = latitude
+        self.longitude = longitude
+        self.radiusMeters = radiusMeters
+        self.teams = teams
+    }
+}
+
+/// Why the nearby read could not run (each maps to a prototype state).
+public enum L03NearbyGate: Equatable, Sendable {
+    case ready
+    case signedOut
+    /// Location is off or was refused.
+    case noLocation
+}
+
+public enum L03JoinResult: Equatable, Sendable {
+    /// Application sent; the team now shows 待审核.
+    case applied
+    case needsTicket
+    case signIn
+    case failed(message: String)
+}
+
+// MARK: - Lane protocol
+
+/// Live data for the L03 roam pages (roam-start, roam-map, roam-nearby, official-routes, official-route).
+/// The app registers `L03RoamLiveLive`; previews, CheinHost and tests have none and keep the sample data.
+@MainActor
+public protocol L03RoamLiveData: AnyObject {
+    var isSignedIn: Bool { get }
+    /// Location permission granted (when-in-use or better). Never prompts.
+    var locationAllowed: Bool { get }
+    /// One foreground fix through the standard permission flow. False when refused or failed.
+    func requestLocation() async -> Bool
+
+    func officialRoutes() async -> CheinLoad<[L03LiveRoute]>
+    /// `.empty` = route missing or delisted.
+    func officialRoute(id: String) async -> CheinLoad<L03LiveRouteDetail>
+
+    /// Finished roams in the local history, newest first. `.empty` when none (or signed out).
+    func recentRoams() async -> CheinLoad<[L03LivePast]>
+    func walkStatus() -> L03LiveWalk
+
+    func nearbyGate() -> L03NearbyGate
+    func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby>
+    func applyToTeam(id: String) async -> L03JoinResult
+}
+
+// MARK: - Page helpers
+
+enum L03Live {
+    @MainActor static var data: L03RoamLiveData? { CheinData.resolve(L03RoamLiveData.self) }
+
+    /// Live route → the lane's card model (covers stay remote; nodes come from the detail read).
+    static func official(_ route: L03LiveRoute) -> L03Official {
+        L03Official(
+            id: route.id,
+            name: CheinCopy(zh: route.name, en: route.name),
+            city: CheinCopy(zh: route.city, en: route.city),
+            km: route.km,
+            mins: route.mins,
+            nodes: [],
+            cover: route.cover
+        )
+    }
+
+    static func official(_ detail: L03LiveRouteDetail) -> L03Official {
+        var base = official(detail.route)
+        base = L03Official(
+            id: base.id, name: base.name, city: base.city, km: base.km, mins: base.mins,
+            nodes: detail.stops.enumerated().map { index, stop in
+                L03Node(
+                    id: index,
+                    name: CheinCopy(zh: stop.name, en: stop.name),
+                    address: CheinCopy(zh: stop.address, en: stop.address),
+                    stay: stop.stay,
+                    located: stop.located,
+                    image: stop.image
+                )
+            },
+            cover: base.cover
+        )
+        return base
+    }
+
+    static func past(_ past: L03LivePast) -> L03Past {
+        L03Past(id: past.id, title: CheinCopy(zh: past.title, en: past.title), when: CheinCopy(zh: past.when, en: past.when), km: past.km)
+    }
+
+    /// Route meta line; parts that are unknown (0) are dropped, like the mini-program `metaText`.
+    static func routeLine(_ route: L03Official, lang: CheinLang) -> String {
+        if route.km > 0 && route.mins > 0 {
+            return L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang)
+        }
+        var parts: [String] = []
+        let city = route.city.text(lang)
+        if !city.isEmpty { parts.append(city) }
+        if route.km > 0 {
+            let kmText = route.km.rounded() == route.km ? String(format: "%.0f", route.km) : String(format: "%.1f", route.km)
+            parts.append("\(kmText) km")
+        }
+        if route.mins > 0 { parts.append(L03Data.stay(route.mins, lang)) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func isRemote(_ path: String) -> Bool {
+        path.hasPrefix("http://") || path.hasPrefix("https://")
+    }
+}
+
+/// A bundled prototype picture, or a remote one for live data (same frame and fill as `CheinPicture`).
+struct L03Picture: View {
+    let path: String
+
+    init(_ path: String) {
+        self.path = path
+    }
+
+    var body: some View {
+        if L03Live.isRemote(path), let url = URL(string: path) {
+            Color.clear.overlay {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        CheinColor.textPrimary.opacity(0.06)
+                    }
+                }
+            }
+            .clipped()
+            .accessibilityHidden(true)
+        } else {
+            CheinPicture(path)
+        }
+    }
+}

@@ -37,7 +37,7 @@ struct L03Face: View {
     var fill: Color = .clear
 
     var body: some View {
-        CheinPicture(path)
+        L03Picture(path)
             .frame(width: size, height: size)
             .background(fill)
             .clipShape(Circle())
