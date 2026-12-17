@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinAssets
 import CheinDesign
+import CheinRoute
 
 struct PublishTemplateScreen: View {
     var state: String
@@ -336,9 +337,12 @@ struct PublishTemplateScreen: View {
     /// the morph clears 0.5 s after the push so the intro is clean when the editor is popped.
     private func startCreating() {
         guard !morph, pushed == nil else { return }
+        // Live: the old entry opened the editor behind the session's sign-in gate, so a signed-out
+        // viewer lands on the editor's own signed-out state (deferred sign-in) instead of a blank draft.
+        let editorState: String = CheinData.resolve(L18PublishData.self).map { $0.l18SignedIn ? "normal" : "signed-out" } ?? "normal"
         let go = {
             opened = CheinLink.to("template-editor")
-            pushed = L18Route("template-editor")
+            pushed = L18Route("template-editor", state: editorState)
         }
         if reduceMotion {
             go()
