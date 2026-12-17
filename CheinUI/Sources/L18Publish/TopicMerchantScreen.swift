@@ -91,7 +91,7 @@ struct TopicMerchantInfoScreen: View {
             default: return CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation")
             }
         }
-        switch live {
+        return switch live {
         case "done": CheinCopy(zh: "承接中", en: "Being taken")
         case "closed": CheinCopy(zh: "已拒绝邀请", en: "Invite declined")
         case "rejected": CheinCopy(zh: "未通过", en: "Didn't pass")
@@ -110,7 +110,7 @@ struct TopicMerchantInfoScreen: View {
             default: return CheinCopy(zh: "报名已提交，等待主办方确认", en: "Sign-up sent. Waiting for the host to confirm")
             }
         }
-        switch live {
+        return switch live {
         case "done": CheinCopy(zh: "玩家可到店核销", en: "Players can redeem in store")
         case "closed": CheinCopy(zh: "可随时重新申请承接其他章节", en: "You can reapply to take on other chapters anytime")
         case "rejected": CheinCopy(zh: "门店照片与承接说明不一致，请补充现场照片后重新提交", en: "The store photo doesn't match the hosting note. Add on-site photos and resubmit")

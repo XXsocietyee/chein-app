@@ -1405,6 +1405,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "F07E15BF06BAA4CBC7BC5330";
 		};
+		"C46B21FA6382E1D42B293297" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinDataL03RoamWalkLive.swift";
+			"sourceTree" = "<group>";
+		};
+		"2E424A3736DFD2CEDF127425" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C46B21FA6382E1D42B293297";
+		};
 		"74745FE6C6C2B7EF0CBBE097" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1434,6 +1444,26 @@
 		"777FB96A17C608612D16C339" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "9B227F33164255A79DC20F7D";
+		};
+		"D04876B842DE783F6CC1AD84" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinDataL08ClubAdminLive.swift";
+			"sourceTree" = "<group>";
+		};
+		"66BE1E050431924C354B43E2" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D04876B842DE783F6CC1AD84";
+		};
+		"0838A215114C7E2EDEDDB93B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/CheinDataL08ClubsAdminLive.swift";
+			"sourceTree" = "<group>";
+		};
+		"E35AC5ECFFB1289488E4FC71" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0838A215114C7E2EDEDDB93B";
 		};
 		"4A4DEF5783A8148AFAFBF3B6" = {
 			"isa" = "PBXFileReference";
@@ -45214,9 +45244,12 @@
 				"8946F13DA7BD4347082816F0",
 				"FAE2D801EE12F0B5613AAC5C",
 				"F07E15BF06BAA4CBC7BC5330",
+				"C46B21FA6382E1D42B293297",
 				"74745FE6C6C2B7EF0CBBE097",
 				"766C126BC3C9B22252A25AD6",
 				"9B227F33164255A79DC20F7D",
+				"D04876B842DE783F6CC1AD84",
+				"0838A215114C7E2EDEDDB93B",
 				"4A4DEF5783A8148AFAFBF3B6",
 				"C8C67ADAACA7C9D6B7E1C437",
 				"48C36C6DA3D3E448C900294A",
@@ -50555,9 +50588,12 @@
 				"8875B427542807BE5CC812C0",
 				"9AF3218D329B8E2A69999E21",
 				"99EC02ECA43D875344642056",
+				"2E424A3736DFD2CEDF127425",
 				"51AD774E245D497B97195D0E",
 				"899DCE064FE9F54D2F7AF3C3",
 				"777FB96A17C608612D16C339",
+				"66BE1E050431924C354B43E2",
+				"E35AC5ECFFB1289488E4FC71",
 				"983FF0803DBB4D97AC954340",
 				"4067219A3F2DA4A071A60FF5",
 				"FA1E94E3BED9175950F5FC25",
