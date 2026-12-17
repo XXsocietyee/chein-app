@@ -8,7 +8,7 @@
 
   /* ======================= tools-monthly-recap ======================= */
   const MR = { m: 12, kind: 0 };
-  const MONTHS = { 12: { c: [5, 4, 2], k: 13.6, w: [[1, 0, 1], [2, 1, 0], [0, 2, 1], [2, 1, 0]] }, 11: { c: [3, 2, 1], k: 8.2, w: [[1, 1, 0], [0, 0, 1], [2, 1, 0], [0, 0, 0]] }, 10: { c: [0, 0, 0], k: 0, w: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] } };
+  const MONTHS = { 12: { c: [5, 4, 2], w: [[1, 0, 1], [2, 1, 0], [0, 2, 1], [2, 1, 0]] }, 11: { c: [3, 2, 1], w: [[1, 1, 0], [0, 0, 1], [2, 1, 0], [0, 0, 0]] }, 10: { c: [0, 0, 0], w: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]] } };
   const ITEMS = [[['外滩源一小圈', '12-10'], ['苏州河胶片计划', '12-06'], ['老城慢行', '12-03']], [['外滩源', '12-10'], ['老门柱', '12-10']], [['芙城公园 · 老门柱', '12-10']]];
   const KINDS = ['路线', '首次地点', '城市签'];
   const mrBody = (state) => {
@@ -17,7 +17,7 @@
     const items = zero ? [] : ITEMS[MR.kind].map(([t, dt]) => [t, dt.replace(/^12/, String(MR.m))]);
     return `${state === 'error' ? RJ.banner('暂时没读到，请重试', '重试') : ''}${state === 'signed-out' ? loginMsg('请先登录后使用') : ''}
       ${state === 'loading' ? '<div class="pad small muted">正在读取当月记录…</div>' : ''}
-      ${!zero && state !== 'loading' && state !== 'signed-out' ? `<div class="§hero">${d.c[0]}</div><div class="§herol">次路线完成</div><div class="nrc-recapkm"><b>${d.k}</b><span>公里</span></div><div class="§stats"><div><b>${d.c[1]}</b><span>首次地点</span></div><div><b>${d.c[2]}</b><span>城市签</span></div></div><p class="tiny faint" style="margin:10px 16px 0">仅权威完成路线会话、主题首次通关、已结算漫游地点与本人有效城市签；不从报名或客户端进度推测完成</p>` : ''}
+      ${!zero && state !== 'loading' && state !== 'signed-out' ? `<div class="§hero">${d.c[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${d.c[1]}</b><span>首次地点</span></div><div><b>${d.c[2]}</b><span>城市签</span></div></div><p class="tiny faint" style="margin:10px 16px 0">仅权威完成路线会话、主题首次通关、已结算漫游地点与本人有效城市签；不从报名或客户端进度推测完成</p>` : ''}
       <div class="chips" data-pickgroup>${KINDS.map((k, i) => `<button class="${i === MR.kind ? 'sel' : ''}" data-rjact="mrKind" data-i="${i}">${k}</button>`).join('')}</div>
       ${!zero && state === 'normal' ? `<div style="font:700 17px var(--sysd);margin:18px 16px 4px">每周${KINDS[MR.kind]}</div><div class="§chart">${weeks.map((c, i) => `<div class="§col${c === max && max ? ' max' : ''}" data-rjact="mrWeek" data-label="第${i + 1}周 · ${c} 次"><b>${c}</b><div class="§bar" style="height:${max ? Math.max(6, (c / max) * 100) : 6}px"></div><span>第${i + 1}周</span></div>`).join('')}</div>` : ''}
       ${items.length && state === 'normal' ? `<div class="group">${items.map(([t, dt]) => `<div class="cell §rise" data-push="roam-record"><div class="tx"><b>${esc(t)}</b><span>2026-${dt} · ${KINDS[MR.kind]}</span></div></div>`).join('')}</div><div class="tiny faint" style="text-align:center;margin:14px;cursor:pointer" data-rjact="mrMore">读取下一页</div>` : state === 'normal' || state === 'empty' ? '<div style="text-align:center;font:700 15px var(--sysd);margin:50px 0">这一类本月没有记录</div>' : ''}`;

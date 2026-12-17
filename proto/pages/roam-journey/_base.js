@@ -145,10 +145,10 @@
   RJ.img = IMG;
   RJ.covers = ['fe-night.jpg', 'shanghai-slice.jpg', 'flavor-tour.jpg', 'city-camera.jpg', 'treasure-hunter.jpg', 'midlife-day.jpg', 'heat-escape.jpg', 'home-bg.jpg'].map(IMG);
   RJ.sessions = [
-    { ts: 's1', title: '外滩源一小圈', dateCard: '12月10日', dateFull: '2026年12月10日', iso: '2026-12-10', start: '15:42', km: '3.2', mins: 72, shops: 3, time: '1:12', foot: 6, pct: 18, medals: ['老城慢行者'], stamps: 2, route: 'live', month: '2026年12月' },
-    { ts: 's2', title: '苏州河胶片计划', dateCard: '12月6日', dateFull: '2026年12月6日', iso: '2026-12-06', start: '10:05', km: '4.6', mins: 108, shops: 2, time: '1:48', foot: 5, pct: 12, medals: [], stamps: 1, route: 'c' },
-    { ts: 's3', title: '自由漫游', dateCard: '11月29日', dateFull: '2026年11月29日', iso: '2026-11-29', start: '19:20', km: '1.8', mins: 41, shops: 1, time: '0:41', foot: 3, pct: 6, medals: [], stamps: 0, route: 'a', month: '2026年11月' },
-    { ts: 's4', title: '老城慢行', dateCard: '11月15日', dateFull: '2026年11月15日', iso: '2026-11-15', start: '14:00', km: '4.0', mins: 90, shops: 4, time: '1:30', foot: 7, pct: 9, medals: ['第一次漫游'], stamps: 1, route: 'b' },
+    { ts: 's1', title: '外滩源一小圈', dateCard: '12月10日', dateFull: '2026年12月10日', start: '15:42', km: '3.2', shops: 3, time: '1:12', foot: 6, pct: 18, medals: ['老城慢行者'], stamps: 2, route: 'live', month: '2026年12月' },
+    { ts: 's2', title: '苏州河胶片计划', dateCard: '12月6日', dateFull: '2026年12月6日', start: '10:05', km: '4.6', shops: 2, time: '1:48', foot: 5, pct: 12, medals: [], stamps: 1, route: 'c' },
+    { ts: 's3', title: '自由漫游', dateCard: '11月29日', dateFull: '2026年11月29日', start: '19:20', km: '1.8', shops: 1, time: '0:41', foot: 3, pct: 6, medals: [], stamps: 0, route: 'a', month: '2026年11月' },
+    { ts: 's4', title: '老城慢行', dateCard: '11月15日', dateFull: '2026年11月15日', start: '14:00', km: '4.0', shops: 4, time: '1:30', foot: 7, pct: 9, medals: ['第一次漫游'], stamps: 1, route: 'b' },
   ];
   RJ.officialRoutes = [
     { id: 'r1', name: '老城慢行', city: '上海', km: 4, mins: 90, cover: A('home-route-city-placeholder.jpg'), nodes: [

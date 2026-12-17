@@ -58,7 +58,7 @@
 .imp-eyebrow{margin:-4px 16px 0;font:600 13px var(--sys);color:var(--ink3);letter-spacing:.02em}
 .imp-hero{margin:22px 16px 6px}
 .imp-hero .l1{font:400 20px/1.35 var(--imp-serif);color:var(--ink2)}
-.imp-num{display:flex;align-items:baseline;gap:6px;margin:2px 0 4px;font:900 italic 104px/0.92 var(--sysd);letter-spacing:-5px;font-variant-numeric:tabular-nums;color:#fff}
+.imp-num{display:flex;align-items:baseline;gap:6px;margin:2px 0 4px;font:800 104px/0.92 var(--sysd);letter-spacing:-5px;font-variant-numeric:tabular-nums;color:#fff}
 .imp-num small{font:700 34px var(--sysd);letter-spacing:-1px;color:var(--ink2)}
 .imp-num .dec{font-size:56px;letter-spacing:-2px;color:var(--ink2)}
 .imp-hero .l2{font:400 24px/1.35 var(--imp-serif);color:var(--ink)}
@@ -276,82 +276,33 @@
 
   /* ---------------- impact-memory (老城记忆) ---------------- */
   const ERAS = [[0, 9999], [0, 1899], [1900, 1929], [1930, 9999]];
-  const PHOTOS = ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg', 'assets/city-camera.jpg', 'assets/treasure-hunter.jpg', 'assets/midlife-day.jpg'];
-  const memStatus = (m) => (m.b === '中国银行大楼' ? 'disputed' : m.b === '百老汇大厦' ? 'pending' : 'confirmed');
-  const STATUS_LABEL = { confirmed: '已确认', pending: '待确认', disputed: '有争议' };
-  const WAIT = [
-    { b: '圆明园路 33 号', y: 1928, confirms: 1, disputes: 0, photo: 'assets/shanghai-slice.jpg', mine: false },
-    { b: '四川中路 220 号', y: 1916, confirms: 1, disputes: 0, photo: 'assets/fe-night.jpg', mine: false },
-  ];
-  let memArg = null;
-  const memPack = (o) => encodeURIComponent(JSON.stringify(o));
-  const memCard = (o) => `<div class="nrc-memcard nrc-acard" data-mem-open="${memPack(o)}" role="button"><img src="${o.photo}" alt=""><div class="tx"><b>${esc(o.b)}</b><span>${o.mine ? md(o.d) + ' · ' : ''}${STATUS_LABEL[o.status]} · ${o.confirms} 人确认${o.disputes ? ' · ' + o.disputes + ' 人异议' : ''}</span></div><span class="yr">${o.y}</span></div>`;
-  document.addEventListener('click', (e) => {
-    const sub = e.target.closest('[data-mem-submit]');
-    if (sub) {
-      const sheet = sub.closest('#sheet');
-      const year = +((sheet && sheet.querySelector('[data-mem-year]') || {}).value);
-      const name = ((sheet && sheet.querySelector('[data-mem-name]') || {}).value || '').trim();
-      if (!name) { P.toast('写上建筑名字'); return; }
-      if (!(year >= 1800 && year <= 2026)) { P.toast('年份要在 1800 到 2026 之间'); return; }
-      P.toast('已提交，等待其他玩家确认');
-      P.closeOverlays();
-      return;
-    }
-    const vote = e.target.closest('[data-mem-vote]');
-    if (!vote) return;
-    const sheet = vote.closest('#sheet');
-    const chip = sheet && sheet.querySelector('[data-mem-chip]');
-    const yes = vote.dataset.memVote === 'yes';
-    if (chip) chip.textContent = yes ? '已确认' : '有争议';
-    P.toast(yes ? '已确认这个年份' : '已标为有争议');
-    if (P.haptic) P.haptic('selection');
-  });
+  const DECADES = [1860, 1870, 1880, 1890, 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970];
   P.page({
     id: 'impact-memory', title: '老城记忆', area: '漫游工具', route: null,
-    states: ['normal', 'empty', 'mine-empty', 'loading', 'error', 'offline', 'signed-out', 'pending-review', 'confirmed', 'disputed'],
+    states: ['normal', 'mine-empty', 'loading', 'error'],
     bg: 'assets/gameplay/map-9914601-dark.jpg',
-    nav: ({ state }) => {
-      const bare = state === 'loading' || state === 'error' || state === 'signed-out';
-      return { title: '老城记忆', clear: !bare, right: [{ icon: 'info', label: '贡献怎么被使用', on: { toast: '向下滑动查看说明' } }, { icon: 'plus', label: '提交发现', on: { sheet: 'submit' } }] };
-    },
-    sheets: {
-      submit: () => `<h4>提交一处发现</h4><div class="pad gap12"><button class="btn secondary" data-toast="已选择照片">${I('camera', 18)}添加照片</button><div class="small muted">位置 · 外滩源一带，已定位</div><div class="field" style="margin:0"><input data-mem-name aria-label="建筑名字" placeholder="建筑名字"></div><div class="field" style="margin:0"><input data-mem-year aria-label="年份" inputmode="numeric" placeholder="年份，例如 1924" value="1924"></div><button class="btn primary" type="button" data-mem-submit>提交</button><div class="tiny muted">提交后进入待确认，要有其他玩家拍到同一个年份才会上图。</div></div>`,
-      'mem-find': () => {
-        const o = memArg || { b: '圆明园路 33 号', y: 1928, status: 'pending', confirms: 1, disputes: 0, photo: PHOTOS[1], mine: false };
-        const chip = STATUS_LABEL[o.status] || '待确认';
-        return `<h4>${esc(o.b)}</h4><div class="pad gap12"><img src="${o.photo}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:16px"><div class="row"><span class="yr" style="font:800 italic 28px var(--sysd);color:#FFD60A">${o.y}</span><span class="chip" data-mem-chip>${chip}</span></div><div class="small muted">${o.confirms || 0} 人确认${o.disputes ? ' · ' + o.disputes + ' 人认为年份不同' : ''}${o.mine ? ' · 这是你的贡献' : ''}</div>${o.mine ? '<div class="tiny muted">你的发现正在用其他玩家的照片核对。</div>' : '<div class="row"><button class="btn secondary" type="button" data-mem-vote="no">年份不对</button><button class="btn primary" type="button" data-mem-vote="yes">我看到的也是这个年份</button></div>'}</div>`;
-      },
-    },
+    nav: { right: [{ icon: 'info', label: '贡献怎么被使用', on: { toast: '向下滑动查看说明' } }] },
     render: ({ state }) => {
+      // state gap (create area): the community map is fetched — a first open waits, a dropped network fails
       if (state === 'loading') return `<div class="imp">${ui.skeleton('detail')}</div>`;
       if (state === 'error') return `<div class="imp">${ui.error({ detail: '老城记忆地图没有加载出来，检查网络后重试' })}</div>`;
-      if (state === 'signed-out') return `<div class="imp">${ui.signedOut({ detail: '登录后查看你发现的老建筑，也可以确认别人的发现' })}</div>`;
-      const none = state === 'empty' || state === 'mine-empty';
-      const mine = none ? [] : MINE.map((m, i) => Object.assign({ photo: PHOTOS[i % PHOTOS.length], status: memStatus(m), confirms: memStatus(m) === 'disputed' ? 2 : memStatus(m) === 'pending' ? 1 : 3 + (i % 4), disputes: memStatus(m) === 'disputed' ? 3 : 0, mine: true }, m));
-      const confirmedN = mine.filter((m) => m.status === 'confirmed').length;
-      const pendingN = mine.filter((m) => m.status === 'pending').length;
-      const disputeN = mine.filter((m) => m.status === 'disputed').length;
-      const dots = COMMUNITY.map((c, i) => `<button class="imp-dot" style="left:${c.x}%;top:${c.yy}%" data-imp-dot="c${i}" data-y="${c.y}" aria-label="${esc('社区贡献：' + c.y + ' 年')}"><i></i></button>`).join('')
-        + mine.map((m, i) => `<button class="imp-dot me${m.status === 'confirmed' ? '' : ' p'}" style="left:${m.x}%;top:${m.yy}%" data-imp-dot="m${i}" data-y="${m.y}" aria-label="${esc('你的发现：' + m.b + ' ' + m.y + ' 年')}"><i></i></button>`).join('');
-      const banner = state === 'offline' ? `<div class="banner" style="margin:8px 16px">${I('warn', 16)}网络不通，显示的是上次同步的发现</div>`
-        : state === 'pending-review' ? `<div class="banner" style="margin:8px 16px">百老汇大厦还在等其他玩家确认</div>`
-          : state === 'confirmed' ? `<div class="banner" style="margin:8px 16px">${I('check', 16)}你的发现已有玩家确认</div>`
-            : state === 'disputed' ? `<div class="banner" style="margin:8px 16px">中国银行大楼的年份有不同说法</div>` : '';
-      const focus = state === 'pending-review' ? '百老汇大厦' : state === 'disputed' ? '中国银行大楼' : '';
-      const ordered = focus ? mine.filter((m) => m.b === focus).concat(mine.filter((m) => m.b !== focus)) : mine;
+      const mine = state === 'mine-empty' ? [] : MINE;
+      const dots = COMMUNITY.map((c, i) => `<button class="imp-dot" style="left:${c.x}%;top:${c.yy}%" data-imp-dot="c${i}" data-y="${c.y}" aria-label="${esc(en() ? `Community find: ${c.y}` : `社区贡献：${c.y} 年`)}"><i></i></button>`).join('')
+        + mine.map((m, i) => `<button class="imp-dot me${m.ok ? '' : ' p'}" style="left:${m.x}%;top:${m.yy}%" data-imp-dot="m${i}" data-y="${m.y}" aria-label="${esc(en() ? `Your find: ${m.y}` : `你的发现：${m.b} ${m.y} 年`)}"><i></i></button>`).join('');
+      const counts = DECADES.map((d) => COMMUNITY.filter((c) => c.y >= d && c.y < d + 10).length);
+      const mineC = DECADES.map((d) => mine.filter((m) => m.y >= d && m.y < d + 10).length);
+      const max = Math.max(...counts.map((c, i) => c + mineC[i]), 1);
+      const hist = `<div class="imp-hist" aria-hidden="true">${DECADES.map((d, i) => `<div><span class="c" style="display:block;height:${((counts[i] + mineC[i]) / max) * 100}%;animation-delay:${i * 0.04}s"></span>${mineC[i] ? `<span class="m" style="height:${(mineC[i] / max) * 100}%"></span>` : ''}</div>`).join('')}</div><div class="imp-hist-l">${DECADES.map((d, i) => `<span>${i % 3 === 0 ? d : ''}</span>`).join('')}</div>`;
+      const list = mine.map((m) => `<div class="imp-yr"><span class="y">${m.y}</span><div class="tx"><b>${esc(m.b)}</b><span>${md(m.d)} · ${m.ok ? '已确认' : '等待第 2 位玩家确认'}</span></div>${m.ok ? `<span class="chip green">${I('check', 12)}已上图</span>` : '<span class="chip">待确认</span>'}</div>`).join('');
       return `<div class="imp">
-        ${banner}
-        <div data-nrc-liquid><div class="tiny" data-hero-title="老城记忆" data-nrc-title>老城记忆</div><div class="nrc-giant">${mine.length}</div><div class="nrc-unit">处建筑</div></div>
-        <div class="nrc-grid"><div><b>${confirmedN}</b><span>已确认</span></div><div><b>${pendingN}</b><span>待确认</span></div><div><b>${disputeN}</b><span>争议</span></div><div><b>${mine.length}</b><span>我的贡献</span></div><div><b>3482</b><span>全城</span></div><div><b>1206</b><span>玩家</span></div></div>
-        ${none ? `<div class="pad">${ui.empty({ icon: 'camera', title: '还没有发现', detail: '走到老建筑门口，拍下门牌或奠基石上的年份。', action: { label: '提交一处发现', on: { sheet: 'submit' } } })}</div>` : ''}
+        <div class="lede imp-lede" style="margin-top:-2px">玩家在门牌、奠基石和铭牌上读到的年份，一点点拼出这座城的年轮。</div>
         <div class="imp-map" data-imp-map><img class="imp-mapimg" src="assets/gameplay/map-9914601-dark.jpg" alt="" aria-hidden="true">${dots}<div class="imp-pop" data-imp-pop aria-live="polite"></div></div>
-        <div class="imp-legend"><span><i style="background:#FFD60A"></i>你的发现</span><span><i style="background:#FFB86B;opacity:.7"></i>其他玩家</span><span><i style="border:1.5px solid #FFD60A"></i>待确认</span></div>
-        <div style="margin:12px 16px 0">${ui.seg(['全部', '1900 前', '1900–1929', '1930 后'], 0, null, 'segmented').replace('data-seg', 'data-seg data-imp-era')}</div>
-        ${none ? '' : `<div class="imp-h"><h3>你发现的建筑</h3></div><div class="group">${ordered.map(memCard).join('')}</div>`}
-        <div class="imp-h"><h3>等待你确认</h3><span>2 处</span></div>
-        <div class="group">${WAIT.map((w) => memCard(Object.assign({ status: 'pending', mine: false, d: '' }, w))).join('')}</div>
-        <div class="pad"><button class="btn primary" data-sheet="submit">${I('camera', 18)}提交一处发现</button></div>
+        <div class="imp-legend"><span><i style="background:#FFD60A"></i>${en() ? 'Your finds' : '你的发现'}</span><span><i style="background:#FFB86B;opacity:.7"></i>${en() ? 'Other players' : '其他玩家'}</span><span><i style="border:1.5px solid #FFD60A"></i>${en() ? 'Pending' : '待确认'}</span></div>
+        <div style="margin:16px 16px 0">${ui.seg(en() ? ['All', 'Before 1900', '1900–1929', '1930 on'] : ['全部', '1900 前', '1900–1929', '1930 后'], 0, null, 'segmented').replace('data-seg', 'data-seg data-imp-era')}</div>
+        <div class="imp-stat"><div><b>3,482</b><span>${en() ? 'years on the map' : '个年份已上图'}</span></div><div><b>1,206</b><span>${en() ? 'contributors' : '位玩家贡献'}</span></div><div><b>${mine.length}</b><span>${en() ? 'from you' : '来自你'}</span></div></div>
+        <div class="imp-h"><h3>上海的年轮</h3><span>${en() ? 'by decade' : '按年代'}</span></div>${hist}
+        <div class="imp-h"><h3>你的贡献</h3>${mine.length ? `<span>${en() ? `${mine.filter((m) => m.ok).length} confirmed` : `${mine.filter((m) => m.ok).length} 个已确认`}</span>` : ''}</div>
+        ${mine.length ? `<div class="group" style="margin-top:10px">${list}</div>` : `<div class="imp-note" style="margin-top:10px">你还没有贡献年份。下次走到老建筑门口，留意门楣、奠基石或铭牌上的数字，打卡时拍下来就会出现在这里。</div><div class="imp-cta"><button class="btn primary"${A({ push: 'topic-detail' })}>试试「老建筑年份线索」</button></div>`}
         <div class="imp-h"><h3>你的贡献怎么被使用</h3></div>
         <div class="imp-how">
           <div><div><b>收录什么</b><p>只收录你在打卡照片里读到的年份，和这栋建筑的大致位置。</p></div></div>
@@ -364,36 +315,27 @@
     },
     bind: (root, { state }) => {
       const map = root.querySelector('[data-imp-map]'); if (!map) return;
-      const none = state === 'empty' || state === 'mine-empty';
-      const mine = none ? [] : MINE;
-      const pop = map.querySelector('[data-imp-pop]');
+      const pop = map.querySelector('[data-imp-pop]'); const mine = state === 'mine-empty' ? [] : MINE;
       const show = (btn) => {
         map.querySelectorAll('.imp-dot.sel').forEach((x) => x.classList.remove('sel'));
         if (!btn) { pop.classList.remove('on'); return; }
         btn.classList.add('sel');
         const k = btn.dataset.impDot; const isMe = k[0] === 'm'; const o = isMe ? mine[+k.slice(1)] : COMMUNITY[+k.slice(1)];
-        const st = isMe ? STATUS_LABEL[memStatus(o)] : (o.c + ' 位玩家确认');
-        pop.innerHTML = `<span class="yr${isMe ? '' : ' c'}">${o.y}</span><div class="tx"><b>${isMe ? esc(o.b) : '其他玩家的发现'}</b><span>${isMe ? '你在 ' + md(o.d) + ' 发现 · ' + st : st}</span></div>`;
+        const title = isMe ? esc(o.b) : (en() ? 'Found by other players' : '其他玩家的发现');
+        const sub = isMe ? (en() ? `You found it on ${md(o.d)} · ${o.ok ? 'confirmed' : 'waiting for a second player'}` : `你在 ${md(o.d)} 发现 · ${o.ok ? '已确认' : '等待第 2 位玩家确认'}`) : (en() ? `Confirmed by ${o.c} players` : `${o.c} 位玩家确认`);
+        pop.innerHTML = `<span class="yr${isMe ? '' : ' c'}">${o.y}</span><div class="tx"><b>${title}</b><span>${sub}</span></div>`;
         pop.classList.add('on');
-        if (P.haptic) P.haptic('light');
+        try { (window.Proto && window.Proto.haptic ? window.Proto.haptic('light') : 0); } catch (_) { /* haptic: selection tick (native: UISelectionFeedbackGenerator) */ }
       };
       map.addEventListener('click', (e) => { const b = e.target.closest('.imp-dot'); show(b && !b.classList.contains('sel') ? b : null); });
-      if (mine.length && state !== 'pending-review' && state !== 'disputed') setTimeout(() => { if (root.isConnected) show(map.querySelector('[data-imp-dot="m8"]')); }, reduce() ? 0 : 700);
-      if (state === 'pending-review') setTimeout(() => { if (root.isConnected) show(map.querySelector('[data-imp-dot="m10"]')); }, 400);
-      if (state === 'disputed') setTimeout(() => { if (root.isConnected) show(map.querySelector('[data-imp-dot="m11"]')); }, 400);
+      // first open: point at the player's newest find
+      if (mine.length) setTimeout(() => { if (root.isConnected) show(map.querySelector('[data-imp-dot="m8"]')); }, reduce() ? 0 : 700);
       const seg = root.querySelector('[data-imp-era]');
       if (seg) seg.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-p]'); if (!b) return; const [a, z] = ERAS[+b.dataset.p];
         map.querySelectorAll('.imp-dot').forEach((d) => { const y = +d.dataset.y; d.classList.toggle('off', y < a || y > z); });
         show(null);
       });
-      root.addEventListener('click', (e) => {
-        const card = e.target.closest('[data-mem-open]');
-        if (!card || !root.contains(card)) return;
-        try { memArg = JSON.parse(decodeURIComponent(card.dataset.memOpen)); } catch (_) { memArg = null; }
-        P.openSheet('mem-find');
-      });
     },
   });
-  Object.assign(P.stateNames, { 'pending-review': '待确认', confirmed: '已确认', disputed: '有争议', 'mine-empty': '还没有发现' });
 })(window.Proto);

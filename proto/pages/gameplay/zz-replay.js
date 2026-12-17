@@ -121,10 +121,8 @@
     });
     wrap('roam-session', (root, ctx) => {
       if (ctx.state !== 'recap' || root.querySelector('.gp-rp')) return;
-      const html = P.replay.html({ title: '湖南路 · 自由漫游', when: '今天', km: 3.2, mins: 58, stamps: 3, pct: 13.4, glyph: '游' });
-      const map = root.querySelector('.nrc-sum');
-      if (map) map.insertAdjacentHTML('afterend', html);
-      else root.querySelector(':scope > .nav').insertAdjacentHTML('afterend', html);
+      const nav = root.querySelector(':scope > .nav');
+      nav.insertAdjacentHTML('afterend', `<div style="height:0"></div>` + P.replay.html({ title: '湖南路 · 自由漫游', when: '今天', km: 3.2, mins: 58, stamps: 3, pct: 13.4, glyph: '游' }));
       P.replay.bind(root);
     });
     return start0.apply(this, arguments);
