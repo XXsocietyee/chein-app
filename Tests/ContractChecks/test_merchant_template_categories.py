@@ -103,5 +103,4 @@ class MerchantTemplateCategoryChecks(unittest.TestCase):
                      'Server canonical puzzle', '"/prod-api/api/template/myinfo"']:
             self.assertIn(text, tests)
 
-
 if __name__ == '__main__': unittest.main()

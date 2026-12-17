@@ -32,6 +32,20 @@ class UI52DriverCandidateTests(unittest.TestCase):
 
 
 
+    def test_marketing_verifies_selected_value_title_and_closed_menu_after_single_tap(self):
+        hunk = self.c["files"][driver.MARKETING]["hunks"][0]
+        text = hunk["after"]
+        self.assertTrue(text.startswith('                options.element(boundBy: options.count - 1).tap()'))
+        for required in ("picker.label == expectedPickerLabel",
+                         '(picker.value as? String) == section',
+                         "picker.isHittable", "app.navigationBars[section].exists",
+                         "!app.menus.firstMatch.exists",
+                         'language == "en" ? "Section" : "栏目"',
+                         '"MARKETING_SECTION_TRANSITION expected='):
+            self.assertIn(required, text)
+        self.assertLess(text.index("selectionSettled"), text.index('app.staticTexts["merchantMarketing.error"]'))
+        self.assertEqual(text.count(".tap()"), hunk["before"].count(".tap()"))
+
     def test_exact_full_method_costs_and_explicit_current_only_905_exception(self):
         costs = driver.validate_costs(ROOT)
         marketing = next(row for key, row in costs.items() if key.startswith("MerchantMarketing"))

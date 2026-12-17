@@ -29,3 +29,4 @@ class Run92UIBoundaryChecks(unittest.TestCase):
         self.assertNotIn(".onReceive", host)
         self.assertNotIn("@StateObject private var grants", host)
         self.assertNotIn("objectWillChange", host)
+

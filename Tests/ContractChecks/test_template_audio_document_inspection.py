@@ -36,10 +36,10 @@ class TemplateAudioDocumentInspectionChecks(unittest.TestCase):
                 self.assertNotIn('TemplateAudioDocumentPickerAdapter', source.read_text(), source.name)
 
     def test_scoped_stream_releases_resources_and_refuses_nonregular_files(self):
+        # The picker adapter (which held the O_NOFOLLOW/fstat stream) was retired in b5040145e.
         code = COORDINATION.read_text()
         for text in ['queue.qualityOfService = .userInitiated', 'withTaskCancellationHandler',
-                     'startAccessingSecurityScopedResource()',
-                     'stopAccessingSecurityScopedResource()']:
+                     'startAccessingSecurityScopedResource()', 'stopAccessingSecurityScopedResource()']:
             self.assertIn(text, code)
 
     def test_external_document_open_is_inside_coordinated_accessor_and_uses_updated_url(self):

@@ -50,3 +50,4 @@ class OfficialPreferenceUIRegressions(unittest.TestCase):
         self.assertIn('.accessibilityIdentifier("playx.os.tag.\\(tag.id)")', views)
         self.assertIn('else { Button("playx.os.revoke", role: .destructive)', views)
         self.assertIn('.disabled(model.phase != "ready")', views)
+

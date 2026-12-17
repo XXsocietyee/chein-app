@@ -93,5 +93,4 @@ class MerchantTemplateStoryTimelineChecks(unittest.TestCase):
                       'XCTAssertTrue(transport.requests.isEmpty)', '"/prod-api/api/template/myinfo"']:
             self.assertIn(token, core)
 
-
 if __name__ == '__main__': unittest.main()

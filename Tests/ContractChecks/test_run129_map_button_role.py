@@ -3,7 +3,8 @@
 The original check reconstructed the run129 bytes of App/QuestifyDensityMap.swift through
 tools/map_readonly_inverse.py. 8f196dac0 (L3 P-038, MapKit Markers in the density map) and
 f73e88a3e (design P1 L2 search) rewrote both files, so the byte inverse no longer applies. The
-behavior it protected is asserted directly on the current list-pin control and its UI journeys.
+behavior it protected is asserted directly on the current list-pin control (its UI journey file was
+retired with the legacy App screens).
 """
 from pathlib import Path
 import unittest
@@ -25,11 +26,11 @@ def verify(view):
     for marker in REQUIRED:
         assert marker in control, marker
 class Run129MapButtonRole(unittest.TestCase):
-    def sources(self):
+    def source(self):
         return (ROOT/'App/QuestifyDensityMap.swift').read_text()
-    def test_only_explicit_button_role_added_to_the_original_control(self):verify(self.sources())
+    def test_only_explicit_button_role_added_to_the_original_control(self):verify(self.source())
     def test_button_selected_disabled_and_label_cannot_be_dropped_or_replaced(self):
-        view=self.sources()
+        view=self.source()
         for old,new in [(INSERT,''),('.accessibilityAddTraits(.isButton)','.accessibilityAddTraits(.isStaticText)'),('.disabled(onSelect == nil)','.disabled(false)'),('                        .accessibilityAddTraits(pin.id == selectedID ? .isSelected : [])\n                        .accessibilityIdentifier','                        .accessibilityAddTraits([])\n                        .accessibilityIdentifier'),('.accessibilityLabel(Text(verbatim: pin.title))','.accessibilityLabel(Text("Short title"))')]:
             self.assertIn(old,view)
             with self.subTest(old=old),self.assertRaises((AssertionError,ValueError)):verify(view.replace(old,new,1))

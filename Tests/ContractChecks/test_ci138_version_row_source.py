@@ -21,14 +21,14 @@ def violations(editor):
 
 
 class VersionRowSourceChecks(unittest.TestCase):
-    def sources(self):
+    def source(self):
         return (ROOT / 'App/ProjectEditView.swift').read_text()
 
     def test_editor_follows_mp_and_shows_no_version_row(self):
-        self.assertEqual(violations(self.sources()), [])
+        self.assertEqual(violations(self.source()), [])
 
     def test_mount_or_lost_revision_is_rejected(self):
-        editor = self.sources()
+        editor = self.source()
         self.assertIn('editor_shows_version_row',
                       violations(editor + '\nProjectRemoteVersionRow(revision: model.draft.baseRevision)\n'))
         self.assertIn('revision_not_carried', violations(editor.replace('draft.baseRevision', 'draft.other')))

@@ -18,4 +18,5 @@ class PublicTemplateFixtureControlChecks(unittest.TestCase):
             self.assertIn(token, before)
 
 
+
 if __name__ == '__main__': unittest.main()

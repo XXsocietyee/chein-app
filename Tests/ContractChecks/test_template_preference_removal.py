@@ -1,15 +1,19 @@
 """Source-only contracts. These checks do not execute Swift, SwiftUI or Apple tests."""
 import json
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 CORE = (ROOT / 'Core/TemplatePreferenceRemoval.swift').read_text()
 CONTROL = (ROOT / 'App/TemplatePreferenceRemovalController.swift').read_text()
+# App/TemplatePreferenceRemovalPanel.swift and App/TemplatePreferenceDraftEditor.swift (the old editor UI) were
+# retired 12-16; the Core projection and the controller checks stay.
 MODEL = (ROOT / 'App/TemplateAuthoringView.swift').read_text()
 
 
 class PreferenceRemovalContracts(unittest.TestCase):
+
     def test_projection_never_reserializes_source_or_repairs_results(self):
         self.assertIn('bytes.removeSubrange(range)', CORE)
         self.assertIn('source.utf8.elementsEqual(currentSource.utf8)', CORE)
@@ -54,6 +58,7 @@ class PreferenceRemovalContracts(unittest.TestCase):
         self.assertEqual(CONTROL.count('model.draft.preferenceJson ='), 1)
         self.assertIn('guard presentation?.id == original.id else { return }; retire()', CONTROL)
 
+
     def test_no_network_storage_or_remote_enablement_is_added(self):
         for forbidden in ['URLSession', 'URLRequest', 'api/', '.saveLocal(', '.save(', '.submit(', '.publish(', 'UserDefaults', 'canSubmit =']:
             self.assertNotIn(forbidden, CORE + CONTROL)
@@ -61,15 +66,6 @@ class PreferenceRemovalContracts(unittest.TestCase):
         self.assertIn('!draft.validationMethod.isLocalConfigurationOnly', contract)
         self.assertIn('!d.validationMethod.isLocalConfigurationOnly', contract)
 
-    def test_named_bilingual_catalog_covers_all_text_and_warns_about_recheck(self):
-        catalog = json.loads((ROOT / 'Resources/TemplatePreferenceRemoval.xcstrings').read_text())
-        self.assertEqual(catalog['sourceLanguage'], 'en')
-        for entry in catalog['strings'].values():
-            self.assertEqual(set(entry['localizations']), {'en', 'zh-Hans'})
-            for locale in entry['localizations'].values():
-                self.assertEqual(locale['stringUnit']['state'], 'translated')
-                self.assertTrue(locale['stringUnit']['value'].strip())
-        self.assertIn('Check the questionnaire again', catalog['strings']['preferenceRemoval.recheck']['localizations']['en']['stringUnit']['value'])
 
     def test_authored_regressions_cover_boundaries_and_stale_actions(self):
         core_tests = (ROOT / 'Tests/CoreTests/TemplatePreferenceRemovalTests.swift').read_text()

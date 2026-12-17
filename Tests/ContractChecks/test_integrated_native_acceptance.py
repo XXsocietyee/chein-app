@@ -39,6 +39,9 @@ class IntegratedNativeAcceptanceContracts(unittest.TestCase):
                           'UserDefaults.standard', 'ProcessInfo.processInfo.environment']:
             self.assertNotIn(forbidden, source)
 
+
+
+
     def test_phone_fixture_matches_real_provisional_and_authoritative_parser_shapes(self):
         source = self.read('App/IntegratedNativeAcceptanceFixture.swift')
         phone = source.split('} else if path == "api/login/phone" {', 1)[1].split('} else if path == "api/userInfo" {', 1)[0]
@@ -72,6 +75,15 @@ class IntegratedNativeAcceptanceContracts(unittest.TestCase):
                          'capturedTransport.send(oldRequest)', 'retainedReader === session.ownedOrderReader',
                          'case tokenOnly, malformedID, nonPositiveID, mismatchedID', 'assertPhoneProjectionRejected(fault)']:
             self.assertIn(required, proof)
+
+    def test_play_tap_excludes_actual_registration_inset_and_fixture_supplies_mode(self):
+        # The UI flow half (IntegratedNativeAcceptanceFlowTests) was retired 12-16; the fixture half stays.
+        fixture = self.read('App/IntegratedNativeAcceptanceFixture.swift')
+        play = fixture.split('json = route == "play-nodes" ? ', 1)[1].split(' : ', 1)[0]
+        play = play.replace(r'\(graph)', '{}')
+        data = json.loads(json.loads(play))['data']
+        self.assertEqual(data['mode'], 1)
+        self.assertEqual(data['topicName'], 'Synthetic read-only play')
 
 if __name__ == '__main__':
     unittest.main()

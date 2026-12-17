@@ -32,7 +32,7 @@ class OwnedOrderContracts(unittest.TestCase):
         self.assertIn('canonical.httpBody == body',self.read('Core/OwnedOrderRead.swift'))
     def test_authored_apple_tests_and_backend_activation_blocker(self):
         project=self.read('Questify.xcodeproj/project.pbxproj')
-        for f in ['Tests/AppUnitTests/OwnedOrderCompositionTests.swift']:self.assertIn(f,project)
+        for f in ['Tests/AppUnitTests/OwnedOrderCompositionTests.swift']:self.assertIn(f,project)  # OwnedOrderFlowTests (UI) retired 12-16
         self.assertIn('Production issuance remains blocked',self.read('docs/owned-orders/read-flow.md'))
     def test_ticket_navigation_is_opt_in_and_requires_exact_fresh_order_member(self):
         view=self.read('App/ProfileOrdersView.swift');host=self.read('App/OwnedOrderComposition.swift')

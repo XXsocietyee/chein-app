@@ -36,8 +36,9 @@ class C10LaunchProducerContract(unittest.TestCase):
         # them itself: only the existing parent flow presents the shell.
         self.assertTrue(SHELL_VIEW.exists())
         self.assertTrue(SHELL_LOAD.exists())
-        self.assertNotIn("H5PlatformShellView", text)
-        self.assertNotIn("H5ShellLoad", text)
+        owner = PRODUCER.read_text()
+        self.assertNotIn("H5PlatformShellView", owner)
+        self.assertNotIn("H5ShellLoad", owner)
         self.assertIn("H5PlatformShellView(shellURL: shellURL,", (ROOT / "App/H5ShellParentFlowView.swift").read_text())
 
 

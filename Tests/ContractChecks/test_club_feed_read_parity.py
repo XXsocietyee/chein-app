@@ -43,7 +43,7 @@ class ClubFeedReadParityContracts(unittest.TestCase):
 
     def test_club_home_uses_existing_reader_without_inheriting_mutation_context(self):
         # r11 A8-03: MP talent/list/index.wxml:57-95 (chengyinhub-xcx) — the 俱乐部 tab root is 创建俱乐部 + one club
-        # list, so the governance feed entry left ClubHomeView.
+        # list, so the governance feed entry left ClubHomeView. (Its fixture host was retired in b5040145e.)
         view = source('App/ClubHomeView.swift')
         self.assertNotIn('ClubGovernanceHomeEntries(', view)
         self.assertIn('ClubDetailView(id: id, reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)', view)

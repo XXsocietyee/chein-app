@@ -51,6 +51,5 @@ class ClubMemberDisplayTests(unittest.TestCase):
                      "testMalformedMemberDisplayTypesFailWithoutCoercion"]:
             self.assertIn("func " + name, source)
 
-
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,7 @@ class ClubHomeTopicNavigationChecks(unittest.TestCase):
         self.assertNotIn('NavigationLink { topicDestination(event.id) } label: { eventRow(event, page: page) }',s)
         self.assertNotIn('Text("club.events")',s)
     def test_both_normal_hosts_inject_existing_guarded_destination(self):
-        for file in ['AccountView.swift']:
+        for file in ['AccountView.swift']:  # QuestifyApp.swift: old root retired 12-16
             s=self.read(file)
             self.assertIn('topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }',s)
             self.assertIn('.id(session.sessionRevision)',s)

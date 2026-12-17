@@ -33,3 +33,5 @@ class NativePlatformFixtureReadinessChecks(unittest.TestCase):
         for kind in ['steps', 'timeWindow']:
             self.assertIn(f'PlayKitScreen(model: advanced, kind: .{kind})', links)
         self.assertIn('.task { await advanced.start() }', source)
+
+

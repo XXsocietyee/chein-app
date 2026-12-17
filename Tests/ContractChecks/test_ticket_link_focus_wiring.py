@@ -8,6 +8,7 @@ class TicketLinkFocusWiringTests(unittest.TestCase):
     def read(self, p):
         return (R / p).read_text()
 
+
     def test_passport_and_account_hand_it_to_the_pass_sheet(self):
         self.assertIn('ticketPassFocusID: ticketPassFocusID', self.read('App/PassportView.swift'))
         s = self.read('App/AccountView.swift')

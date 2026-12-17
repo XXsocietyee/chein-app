@@ -1,6 +1,5 @@
 """Source-only locator/lifecycle assertions; not Apple UI execution."""
 from pathlib import Path
-import re
 import unittest
 ROOT = Path(__file__).resolve().parents[2]
 class CouponNoticeSurfaceChecks(unittest.TestCase):

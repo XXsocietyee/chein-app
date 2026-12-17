@@ -8,11 +8,9 @@ Verifies:
 2. `Core/FinalThreeDocumentAndSevenDayGoalCompletionGate.swift` binds the 7-day launch pillar's
    `isDocumentScopeComplete` to `SevenDayLaunchCriticalPathMilestoneContract.evaluate().isSevenDayLaunchFullyVerified`
    instead of a hardcoded `true`.
-3. `App/SevenDayLaunchCriticalPathSectionView.swift` and `App/MasterSevenDayLaunchCommandCenterView.swift`
-   default to fail-closed `.unverified` snapshots, expose `.from(...)` constructors bound to the Core
-   contract evaluation, and use `Text(verbatim:)` with zero bare localized `Text("...")` calls.
-4. Corresponding Core and App unit tests cover missing evidence, invalid 40-hex commit SHAs,
-   awaiting external sign-off vs full launch verification, and fail-closed default snapshots.
+3. Corresponding Core unit tests cover missing evidence, invalid 40-hex commit SHAs,
+   awaiting external sign-off vs full launch verification, and fail-closed results.
+   (The App section/command-center views and their App unit tests were retired in b5040145e.)
 """
 import unittest
 from pathlib import Path

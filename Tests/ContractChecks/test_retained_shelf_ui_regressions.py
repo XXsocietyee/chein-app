@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def read(name): return (ROOT/name).read_text()
 
 class RetainedShelfUIRegressions(unittest.TestCase):
+
     def test_row_actions_remain_independent_and_fail_closed(self):
         text = read('App/RetainedImageSelectionView.swift')
         self.assertIn('.buttonStyle(.borderless)', text)

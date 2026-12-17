@@ -4,10 +4,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[2]
 class ProjectSubmissionAcknowledgmentContract(unittest.TestCase):
     def read(self,path):
-        result = (ROOT/path).read_text()
-        if path == 'Tests/AppUITests/ProjectSubmissionAcknowledgmentFlowTests.swift':
-            result += (ROOT/'Tests/AppUITests/ProjectSubmissionAcknowledgmentChineseFlowTests.swift').read_text()
-        return result
+        return (ROOT/path).read_text()
     def test_real_v2_transport_retains_whole_acknowledgment(self):
         s=self.read('Core/ProjectEditHTTPService.swift')
         branch=s.split('if path == ProjectEditStoryContract.createPath',1)[1].split('let topicID: Int',1)[0]

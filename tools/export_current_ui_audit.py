@@ -111,7 +111,7 @@ def export(plan, output):
                 report['methods'].append({'method': method, 'status': status})
                 n.require(status == 'OK', 'Attachment export did not complete')
                 for label in labels:
-                    name = label if method.startswith(('QuestifyUITests/MerchantOnboardingFlowTests/', 'QuestifyUITests/ModuleFlowTests/')) else label + ' – synthetic fixture'
+                    name = label if method.startswith(('QuestifyUITests/MerchantOnboardingFlowTests/', 'QuestifyUITests/ModuleFlowTests/', 'QuestifyUITests/NativeShellSmokeUITests/')) else label + ' – synthetic fixture'
                     attachments = n.read_json(folder / 'manifest.json')[0]['attachments']
                     allowed = [name] + [name + suffix for suffix in ('.png', '.jpg', '.jpeg')]
                     suffix = r'_(?:0|[1-9][0-9]*)_[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\.(?:png|jpg|jpeg)'

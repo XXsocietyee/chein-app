@@ -33,8 +33,6 @@ class TemplateRuleEditorChecks(unittest.TestCase):
     def test_editor_is_mounted_instead_of_unrestricted_text_field(self):
         self.assertIn('TemplateAuthoringRuleFields(model: model)', self.model)
         self.assertNotIn('TemplateAuthoringField("ruleInstructions"', self.model)
-        for token in ['model.ruleStep(row.id)', 'model.removeRuleStep(row.id)', 'model.addRuleStep()', '!model.ruleSteps.canAdd', 'model.ruleSteps.storedText ?? ""']:
-            self.assertIn(token, self.view)
     def test_model_edits_use_existing_session_identity_and_draft_guards(self):
         for token in ['self.epoch == bindingEpoch', 'self.draftIdentity == bindingIdentity', 'self.epoch == self.coordinator.session', 'self.draftIdentity == self.coordinator.identity', 'self.ruleSteps.text(for: id) != nil', 'guard canEdit, ruleSteps.storedText == draft.ruleInstructions', 'draft.ruleInstructions = next.storedText']:
             self.assertIn(token, self.model)

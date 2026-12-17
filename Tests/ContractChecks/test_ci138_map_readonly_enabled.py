@@ -1,7 +1,8 @@
 """CI138 UI68 candidate: preserve native disabled state on the complete AX row.
 
-These exact source checks do not establish native AX behavior. Run the original
-UI68 journey on Apple; never substitute a weaker enabled-state assertion.
+These exact source checks do not establish native AX behavior. The UI68 XCUITest
+journey (SearchMapAlternativeListFlowTests.swift) was retired with the legacy
+App screens in b5040145e; the source-side checks below still pin the row.
 """
 from pathlib import Path
 import unittest
@@ -60,6 +61,7 @@ def verify(source):
         if required not in source:
             raise ValueError('Existing selection, lifecycle or accessibility semantics changed')
 
+
 def read_sources(root):
     root = Path(root)
     return (root / 'App/QuestifyDensityMap.swift').read_bytes().decode('utf-8')
@@ -70,18 +72,14 @@ class MapReadOnlyEnabledContracts(unittest.TestCase):
         return read_sources(ROOT)
 
     def test_on_disk_crlf_is_not_normalized_before_admission(self):
-        paths = ('App/QuestifyDensityMap.swift',)
-        originals = [(ROOT / path).read_bytes() for path in paths]
-        for changed_index in range(1):
-            with self.subTest(path=paths[changed_index]), tempfile.TemporaryDirectory(prefix='map-byte-admission-') as directory:
-                target = Path(directory)
-                for index, path in enumerate(paths):
-                    file = target / path
-                    file.parent.mkdir(parents=True, exist_ok=True)
-                    raw = originals[index]
-                    file.write_bytes(raw.replace(b'\n', b'\r\n') if index == changed_index else raw)
-                with self.assertRaises(ValueError):
-                    verify(read_sources(target))
+        path = 'App/QuestifyDensityMap.swift'
+        raw = (ROOT / path).read_bytes()
+        with tempfile.TemporaryDirectory(prefix='map-byte-admission-') as directory:
+            file = Path(directory) / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(raw.replace(b'\n', b'\r\n'))
+            with self.assertRaises(ValueError):
+                verify(read_sources(directory))
 
     def test_only_disabled_modifier_order_changes(self):
         source = self.sources()
@@ -108,7 +106,6 @@ class MapReadOnlyEnabledContracts(unittest.TestCase):
         for changed in [source.replace('\n', '\r\n'), original_source(source)]:
             with self.assertRaises(ValueError):
                 verify(changed)
-
 
 if __name__ == '__main__':
     unittest.main()

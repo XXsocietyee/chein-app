@@ -316,6 +316,7 @@ class C07FulfillmentProjectionContracts(unittest.TestCase):
         self.assertIn("listed.contains(productID)", entry)
         self.assertIn("requestId", entry)
 
+
     def test_sha256_payload_covers_whitelist(self):
         digest = hashlib.sha256()
         for path in WHITELIST:

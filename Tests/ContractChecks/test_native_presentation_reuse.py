@@ -143,3 +143,4 @@ class NativePresentationReuseChecks(unittest.TestCase):
     def test_completed_history_does_not_use_participation_scope_state(self):
         text = source('App/PlayerJourneyViews.swift').split('@MainActor struct CompletedPlayHistoryView: View {', 1)[1].split('private struct PlayerJourneyCount: View {', 1)[0]
         self.assertNotIn('rowsScope', text)
+

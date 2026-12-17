@@ -45,7 +45,7 @@ class TemplateControlsUIAcceptanceChecks(unittest.TestCase):
         self.assertIn('accessibilityID: String? = nil', self.model)
         self.assertIn('var accessibilityPrefix: String? = nil', self.form)
 
-    def test_local_save_restore_clear_and_locked_readback_are_observed_not_seeded(self):
+    def test_legacy_hint_visibility_and_edit_permission_stay_separated(self):
         # The final base must contain the accepted visibility/edit-permission separation.
         hints = (ROOT / 'App/TemplateLegacyHintFields.swift').read_text()
         self.assertIn('canReadLegacyHints && coordinator.session == session', hints)
@@ -54,7 +54,6 @@ class TemplateControlsUIAcceptanceChecks(unittest.TestCase):
         self.assertIn('var canReadStoryDraft: Bool', self.model)
         self.assertIn('if let issue = editor.visibleIssueKey', self.form)
         self.assertIn('transport = .init(scenario:', self.fixture)
-
 
 if __name__ == '__main__':
     unittest.main()

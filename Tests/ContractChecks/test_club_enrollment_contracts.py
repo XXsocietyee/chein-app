@@ -99,6 +99,7 @@ class ClubEnrollmentContractChecks(unittest.TestCase):
         ui = self.text('App/ClubEnrollmentView.swift')
         for part in ['guard !isPresented, current(expected, source: source)', 'let kind = expected.kind; retire()', 'if kind == .checkin { pendingReturn = UUID() }', 'if completed { pendingReturn = nil }', '.onAppear { navigation.appear(); Task { await activateAndReturn() } }', '.onChange(of: owner.isPresented)', '.onDisappear { didClose() }']:
             self.assertIn(part, ui)
+
     def test_incomplete_background_return_retains_exact_pending_ticket(self):
         ui = self.text('App/ClubEnrollmentView.swift')
         core = self.text('Core/ClubEnrollmentReader.swift')

@@ -14,6 +14,7 @@ def text(path):
 
 
 class K40PublishCreateTests(unittest.TestCase):
+
     def test_session_shelf_and_search_inject_the_same_editor(self):
         shelf = text("App/DiscoveryTemplateBrowserView.swift")
         self.assertIn("SessionShelfTopicEditor(reader: reader)", shelf)

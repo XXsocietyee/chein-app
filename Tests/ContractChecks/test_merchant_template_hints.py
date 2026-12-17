@@ -82,4 +82,5 @@ class MerchantTemplateHintsChecks(unittest.TestCase):
             self.assertIn(token, core)
 
 
+
 if __name__ == '__main__': unittest.main()

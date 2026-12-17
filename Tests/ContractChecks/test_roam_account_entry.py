@@ -9,6 +9,7 @@ class RoamAccountEntryContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.browser = (ROOT / "App/RoamBrowserView.swift").read_text()
+        cls.root = (ROOT / "App/QuestifyApp.swift").read_text()
 
     def test_missing_callback_has_no_fallback_and_only_user_button_uses_it(self):
         self.assertIn("var onOpenAccount: (() -> Void)? = nil", self.browser)
@@ -18,6 +19,7 @@ class RoamAccountEntryContracts(unittest.TestCase):
         self.assertEqual(self.browser.count("action: onOpenAccount"), 1)
         self.assertNotIn("onOpenAccount()", self.browser)
         self.assertNotIn("AccountView(", section)
+
 
     def test_local_button_is_in_normal_chrome_outside_map_read_gates(self):
         toolbar = self.browser.index(".toolbar {")

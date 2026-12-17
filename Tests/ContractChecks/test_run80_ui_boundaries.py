@@ -18,7 +18,8 @@ class Run80UIBoundaryChecks(unittest.TestCase):
         self.assertIn('}.id(store.identity)', source)
         self.assertIn('coordinator.synchronizeSession()', source)
 
-    def test_creator_uses_real_keyboard_and_exact_review_before_confirm(self):
+    def test_creator_fixture_grants_reads_without_creator_application(self):
+        # The PublisherLifecycle XCUITest journey was retired with the legacy App screens (b5040145e).
         self.assertIn('grants: .init(reads: grant)', self.text('App/PublisherLifecycleFixtureSupport.swift'))
         self.assertNotIn('creatorApplication: grant', self.text('App/PublisherLifecycleFixtureSupport.swift'))
 

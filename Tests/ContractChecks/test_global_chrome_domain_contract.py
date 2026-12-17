@@ -134,6 +134,7 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
         self.assertNotIn("func cyFloatingTabBarClearance", night_bar)
 
         app_root = read_swift("App/QuestifyApp.swift")
+        # The old root TabView (hidden-tab preference) was retired 12-16; the native root still never tints with the old accent.
         self.assertNotIn(".tint(QuestifyPalette.accent)", app_root)
 
         home_search = read_swift("App/HomeSearchTabParityViews.swift")

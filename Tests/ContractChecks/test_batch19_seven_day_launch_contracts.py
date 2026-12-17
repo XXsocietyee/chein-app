@@ -33,6 +33,7 @@ class Batch19SevenDayLaunchContractTests(unittest.TestCase):
             self.assertIn("Sendable", content, rel_path)
             self.assertIn("Equatable", content, rel_path)
 
+
     def test_batch19_core_tests_and_app_unit_tests_exist(self):
         for rel_path, test_class in BATCH19_CORE_TESTS.items():
             full_path = REPO_ROOT / rel_path

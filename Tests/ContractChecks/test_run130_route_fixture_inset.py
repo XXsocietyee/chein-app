@@ -1,10 +1,8 @@
 """Run130 route-fixture bottom inset; runtime acceptance remains unproven.
 
-The fixture's bytes have not changed since the 02c68098f import, but the run130 pins (fixture
-AFTER/BEFORE and the shared FailureScreenshot helper hash) were taken before that import, and the
-helper has since grown (812314637 added tapEditorMenuItem) and computes its bound from `screen`
-instead of `app.frame`. The fixture and UI journey stay hash-pinned; the helper's bounded
-viewport is asserted by its exact line instead of a whole-file hash.
+The fixture's bytes have not changed since the 02c68098f import and stay hash-pinned. The UI
+journey (Tests/AppUITests/PlayRouteMapFlowTests.swift) and the shared FailureScreenshot helper
+were retired with the old App screens in b5040145e, so their pins were removed.
 """
 from pathlib import Path
 import hashlib,unittest

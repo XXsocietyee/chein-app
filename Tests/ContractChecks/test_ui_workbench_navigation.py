@@ -30,6 +30,5 @@ class WorkbenchUINavigationChecks(unittest.TestCase):
         self.assertIn('if application.status == .pending { expiry(application.applyExpireTime); actionButton(.withdraw(application.id)) }', source)
         self.assertIn('.disabled(model.running || !coordinator.allowed(action))', source)
 
-
 if __name__ == '__main__':
     unittest.main()

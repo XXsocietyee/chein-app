@@ -26,7 +26,7 @@ class NativeCloseoutTests(unittest.TestCase):
             self.assertIn(marker,text)
     def test_app_unit_target_includes_voice_and_both_image_test_sources(self):
         text=(ROOT/'Questify.xcodeproj/project.pbxproj').read_text()
-        for name in ['RetainedImageNormalHostTests','RetainedImageSanitizerTests']:
+        for name in ['RetainedImageNormalHostTests','RetainedImageSanitizerTests']:  # MerchantNPCVoiceDeviceTests retired 12-16
             self.assertIn('Tests/AppUnitTests/'+name+'.swift',text)
         source=(ROOT/'Tests/AppUnitTests/RetainedImageNormalHostTests.swift').read_text()
         self.assertIn('var value: RetainedImageHostCredentials?',source)

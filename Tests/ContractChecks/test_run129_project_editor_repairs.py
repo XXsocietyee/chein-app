@@ -1,12 +1,18 @@
 """Regression contracts for evidence-backed run129 AX and shipped-localization repairs.
 Source checks do not substitute for new Apple execution.
 """
+import hashlib
 import json
 from pathlib import Path
 import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+ORIGINALS = ROOT / 'tools/tests/fixtures/run129_published_sources'
+UI_CLASSES = ['ProjectOwnedEditorFlowTests', 'ProjectSubmissionAcknowledgmentFlowTests',
+              'ApprovedReleasePreparationFlowTests', 'ApprovedReleasePublicationFlowTests',
+              'ProjectPendingNewChapterFlowTests', 'ProjectEditPreparedNodesFlowTests',
+              'ApprovedReleaseReceiptRecoveryFlowTests', 'ApprovedTopicFrozenCoverPublicationFlowTests']
 
 
 def declarations(source):
@@ -34,10 +40,10 @@ class Run129ProjectEditorRepairs(unittest.TestCase):
         return result
 
     # Keys whose controls are no longer in App/Core (the remote choose-owned/readback/topic-id/fresh-source
-    # rows and the release confirm-scope line were already gone at the 02c68098f import; the version row
-    # went with the old screens retired in b5040145e).
+    # rows and the release confirm-scope line were already gone at the 02c68098f import).
     RETIRED_KEYS = {'projectRemote.chooseOwned', 'projectRemote.readback', 'projectRemote.topicID',
-                    'projectRemote.freshSource', 'approvedRelease.confirmScope', 'projectRemote.version'}
+                    'projectRemote.freshSource', 'approvedRelease.confirmScope',
+                    'projectRemote.version'}  # its only reader went with the old screens (12-16)
 
     def test_original_201_bilingual_entries_are_shipped_and_referenced(self):
         catalog = json.loads(self.source('Resources/Localizable.xcstrings'))['strings']
@@ -85,6 +91,10 @@ class Run129ProjectEditorRepairs(unittest.TestCase):
                     self.assertTrue(row['localizations'][locale]['stringUnit']['value'].strip())
             count += len(fragment)
         self.assertEqual(count, 201)
+
+
+
+
 
 
 

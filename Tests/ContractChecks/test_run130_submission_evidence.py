@@ -38,5 +38,5 @@ class SubmissionEvidenceSemantics(unittest.TestCase):
    ('App/ProjectSubmissionEvidenceViews.swift','id: "projectSubmission.auditTaskID"','id: "projectSubmission.topicID"')]:
    s=(ROOT/path).read_text();self.assertIn(before,s)
   # Hash/inverse mutation half dropped: original_source can no longer restore any current file, so it raised for
-  # every input (vacuous).
+  # every input (vacuous). The AppUITests rows went with the retired legacy UI flow tests (b5040145e).
 if __name__=='__main__':unittest.main()

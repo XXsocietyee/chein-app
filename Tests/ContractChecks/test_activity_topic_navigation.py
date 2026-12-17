@@ -40,3 +40,4 @@ class ActivityTopicNavigationChecks(unittest.TestCase):
     def test_authored_boundary_navigation_and_failure_coverage(self):
         unit = (ROOT/'Tests/CoreTests/ActivityContractTests.swift').read_text()
         for name in ['testLinkedTopicRequiresPositiveSafeIdentifier', 'testClubGateDoesNotDecodeHiddenTopicLink']: self.assertIn(name, unit)
+

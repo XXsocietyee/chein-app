@@ -73,5 +73,4 @@ class MerchantTemplateRuleStepsChecks(unittest.TestCase):
                       'XCTAssertTrue(transport.requests.isEmpty)', 'String(repeating: "🧩", count: 31)']:
             self.assertIn(token, core)
 
-
 if __name__ == '__main__': unittest.main()

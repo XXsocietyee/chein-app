@@ -1,13 +1,15 @@
-"""Source contract guards for Batch 7/8 release & audit contracts.
+"""Source contract guards for ReformWorldHostWorkbenchView and Batch 7/8 release & audit contracts.
 
 Verifies:
-1. Batch 7 & Batch 8 `Core/` contracts (`AppStoreSubmissionReadinessAudit.swift`,
+1. `App/ReformWorldHostWorkbenchView.swift` exists and embeds `ReleasePreflightDiagnosticsView`,
+   `RunAuthorityHostSectionView`, and `NPCAISceneGuardSectionView`.
+2. Batch 7 & Batch 8 `Core/` contracts (`AppStoreSubmissionReadinessAudit.swift`,
    `UnifiedTicketExecutionMatrix.swift`, `MiniProgram99PageParityRegistry.swift`,
    `CloudCIShardExecutionContract.swift`, `Wave3HandoffVerificationRegistry.swift`,
    `RegionalEndpointAllowlistAudit.swift`, `LocalizationZeroMissingKeysAudit.swift`,
    `AccessibilityVoiceOverAndDynamicTypeAudit.swift`, `OfflineDurableRecoveryAudit.swift`)
    exist and contain their expected public types.
-2. Batch 7 & Batch 8 `App/*SectionView.swift` files use `Text(verbatim:)` with zero bare
+3. Batch 7 & Batch 8 `App/*SectionView.swift` files use `Text(verbatim:)` with zero bare
    localized `Text("...")` calls.
 """
 import re
@@ -39,6 +41,7 @@ def read_repo_text(rel_path: str) -> str:
 
 
 class ReleaseAndAuditContractsTests(unittest.TestCase):
+
     def test_batch7_and_batch8_core_audit_contracts_exist_with_expected_public_types(self):
         expected_core_contracts = {
             "Core/AppStoreSubmissionReadinessAudit.swift": [

@@ -36,3 +36,4 @@ class RetainedImageLocalizationTests(unittest.TestCase):
             self.assertEqual(strings[key]["localizations"]["en"]["stringUnit"]["value"], expected)
             for language in ["en", "zh-Hans"]:
                 self.assertEqual(strings[key]["localizations"][language]["stringUnit"]["value"].count("%lld"), 1)
+

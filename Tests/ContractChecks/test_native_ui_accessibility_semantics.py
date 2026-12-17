@@ -70,6 +70,7 @@ class NativeUIAccessibilitySemanticsChecks(unittest.TestCase):
         fixture = source('App/TemplateAuthoringFixtureSupport.swift')
         self.assertIn('fixtureSignOut: { context.signOut() }', fixture)
 
+
     def test_report_receipt_exposes_exact_semantic_status(self):
         view = source('App/PublicMerchantReviewEditor.swift')
         self.assertIn('.accessibilityValue(Text(verbatim: receipt.status))', view)

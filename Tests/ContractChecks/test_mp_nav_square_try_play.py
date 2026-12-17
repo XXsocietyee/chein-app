@@ -23,5 +23,6 @@ class SquareTryPlayChecks(unittest.TestCase):
         self.assertIn('playDestination(selected.route.topicID)', view)
 
 
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,5 +1,7 @@
 """Native source contracts only; not Swift compilation, UI, or live-service evidence."""
+import json
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +43,17 @@ class SecondRegistrationW10Checks(unittest.TestCase):
         self.assertIn('"isTest":true', debug[1])
         app = read("App/QuestifyApp.swift")
         self.assertIn('SecondRegistrationFixtureHost(scenario: fixtureArgument("--second-registration-fixture") ?? "mature")', app)
+
+    def test_localization_keys_exist_in_both_languages(self):
+        # App/SecondRegistrationStatsView.swift was retired with the old App screens; the
+        # catalog keys it relied on are still pinned explicitly.
+        catalog = json.loads(read("Resources/Localizable.xcstrings"))["strings"]
+        keys = {"secondRegistration.rate %@ %lld %lld", "secondRegistration.observedOnly %lld", "secondRegistration.window %lld"}
+        keys |= {f"secondRegistration.transition.{a}.{b}" for a in ("free", "paid") for b in ("free", "paid")}
+        for key in sorted(keys):
+            self.assertIn(key, catalog, key)
+            for language in ("en", "zh-Hans"):
+                self.assertTrue(catalog[key]["localizations"][language]["stringUnit"]["value"].strip(), (key, language))
 
 
 if __name__ == "__main__":
