@@ -1,0 +1,38 @@
+import CheinRoute
+
+/// Registers every lane's live data provider for a signed-in session (12-17 data wave).
+/// Pages resolve these through `CheinData`; with nothing registered (guest) they show the prototype fixtures.
+@MainActor enum CheinDataLiveRegistry {
+    private static weak var current: AppSession?
+
+    /// Idempotent per session: SwiftUI re-creates the root view often; providers keep their caches.
+    static func register(_ session: AppSession) {
+        guard current !== session || !CheinData.isLive else { return }
+        current = session
+        CheinData.reset()
+        L01FrameLiveRegistration.register(session)
+        L02DiscoverLiveRegistration.register(session)
+        L02DiscoverSocialLiveRegistration.register(session)
+        L03RoamLiveLiveRegistration.register(session)
+        L04PassportLiveRegistration.register(session)
+        L05JourneyLiveRegistration.register(session)
+        L06MessagesLiveRegistration.register(session)
+        L08ClubsLiveRegistration.register(session)
+        L09ClubOfficeLiveRegistration.register(session)
+        L10TeamsLiveRegistration.register(session)
+        L12PassesLiveRegistration.register(session)
+        L13OrdersLiveRegistration.register(session)
+        L14WalletLiveRegistration.register(session)
+        L15AccountProfileLiveRegistration.register(session)
+        L15SettingsLiveRegistration.register(session)
+        L16GrowthLiveRegistration.register(session)
+        L17TopicsLiveRegistration.register(session)
+        L18PublishLiveRegistration.register(session)
+        L20PlayLiveRegistration.register(session)
+    }
+
+    static func clear() {
+        current = nil
+        CheinData.reset()
+    }
+}

@@ -32,6 +32,7 @@ struct QuestifyApp: App {
                     CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
                                  destination: { _ in AnyView(NativeLoginHost(session: nil)) },
                                  login: { AnyView(NativeLoginHost(session: nil)) })
+                    .onAppear { CheinDataLiveRegistry.clear() }
                 }
             }
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
@@ -1192,6 +1193,12 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
     @Environment(\.scenePhase) private var phase
     @State private var visibility = ProfileSavedMediaVisibility()
     @State private var avatar: NativeSessionAvatar?
+
+    init(session: AppSession, language: String) {
+        self.session = session
+        self.language = language
+        CheinDataLiveRegistry.register(session)
+    }
 
     var body: some View {
         let scope = phase == .active ? NativeSessionAvatar.scope(session, visibility) : nil
