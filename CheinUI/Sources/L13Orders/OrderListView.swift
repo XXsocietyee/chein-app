@@ -49,6 +49,7 @@ struct L13OrderListView: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .coordinateSpace(name: "l13scroll")
+        .refreshable { await pullRefresh() }
         .padding(.top, -16)
         .background { CheinAmbientGround() }
         .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: .orderListMenu))
@@ -63,6 +64,14 @@ struct L13OrderListView: View {
         guard state == "normal", let data = session.data else { return }
         live = "loading"
         live = await session.l13LoadOrders(data)
+    }
+
+    /// Live pull-to-refresh: keeps the shown orders; a failed re-read over them is `partial` (订单刷新失败).
+    private func pullRefresh() async {
+        guard state == "normal", let data = session.data else { return }
+        let had: Bool = (live == "normal" || live == "partial") && !session.orders.isEmpty
+        let next: String = await session.l13LoadOrders(data)
+        live = (next == "error" && had) ? "partial" : next
     }
 
     private var chipRow: some View {
@@ -146,8 +155,9 @@ struct L13OrderListView: View {
         guard retrying == false else { return }
         retrying = true
         if session.data != nil {
+            let fromPartial: Bool = live == "partial"
             Task {
-                await reloadLive()
+                if fromPartial { await pullRefresh() } else { await reloadLive() }
                 retrying = false
                 if live == "normal" { session.pulse(.success) }
             }
