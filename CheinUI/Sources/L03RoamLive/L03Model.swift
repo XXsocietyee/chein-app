@@ -485,6 +485,8 @@ enum L03Text {
     static let recommended = CheinCopy(zh: "推荐线路", en: "Recommended routes")
     static let recentTitle = CheinCopy(zh: "最近记录", en: "Recent records")
     static let offlineCache = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
+    /// State-gap lane (play): roam-start without a connection — the run still starts and records locally.
+    static let offlineStart = CheinCopy(zh: "网络未连接，可以先出发，轨迹先存在本机，联网后同步", en: "No connection. You can still set off; your route is saved on this device and syncs when online")
     static let offlineTrack = CheinCopy(zh: "网络未连接，轨迹先存在本机，联网后同步", en: "No connection. Your route is saved on this device first and syncs when online")
     static let locationOff = CheinCopy(zh: "定位已关闭", en: "Location turned off")
     static let locationFollow = CheinCopy(zh: "打开定位后，地图才能跟着你走、点亮街区", en: "Turn on location so the map can follow you and light up districts")

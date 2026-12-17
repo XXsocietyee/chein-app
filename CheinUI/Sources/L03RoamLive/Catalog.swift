@@ -5,7 +5,7 @@ public enum L03RoamLive {
     /// Prototype registration order. Session and map states include the
     /// roam-opt wrap (crash recovery, nearby runners, reward, event, list, zoom).
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "roam-start", title: "开始漫游", states: ["normal", "loading", "no-permission", "in-progress", "signed-out"]),
+        CheinPageSpec(id: "roam-start", title: "开始漫游", states: ["normal", "loading", "no-permission", "in-progress", "signed-out", "offline"]),
         CheinPageSpec(
             id: "roam-session",
             title: "漫游中",
