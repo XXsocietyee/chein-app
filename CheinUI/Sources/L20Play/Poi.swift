@@ -44,6 +44,11 @@ struct PoiChallengePage: View {
                         mapBack
                     }
                     .padding(.top, CheinSpace.sectionTop * 2)
+                    .onAppear {
+                        // Back from 登录 with an account: load the place instead of staying on the guest box.
+                        guard let data, data.l20SignedIn, session.pageID == "poi-challenge" else { return }
+                        Task { @MainActor in await load(data) }
+                    }
                 case "offline":
                     failure(system: "wifi.slash", detail: "网络异常，请重试", retry: true)
                 case "done", "repeat":
@@ -91,11 +96,12 @@ struct PoiChallengePage: View {
         }
         live.loadedID = id
         live.note = nil
-        // Guests: the place read and the complete both need a player account (the old screen was signed-in only).
+        // Guests: the place read and the complete both need a player account (the old screen was signed-in only),
+        // so a guest sees the prototype `signed-out` state (登录后开始挑战 + 登录) instead of an error box.
         guard data.l20SignedIn else {
-            live.loadMessage = "登录后才能完成挑战"
-            live.loadRetryable = false
-            session.setState("error")
+            live.loadMessage = nil
+            live.loadRetryable = true
+            session.setState("signed-out")
             return
         }
         session.setState("loading")
