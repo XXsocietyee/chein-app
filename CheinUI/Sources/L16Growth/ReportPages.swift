@@ -1600,10 +1600,36 @@ struct ReportListPage: View {
     @State private var tab = 0
     @State private var more = false
     @State private var loadingMore = false
+    /// Live reports (L16GrowthData); nil keeps the prototype sample. Shown 20 at a time, as the app list.
+    @State private var liveReports: [L16Report]?
+    @State private var liveShown = 20
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
+    }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard data.isSignedIn else { phase = "signed-out"; return }
+        phase = "loading"
+        let result = await data.reports()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            liveReports = value.map(L16LiveMap.report)
+            liveShown = 20
+            more = value.count <= 20
+            phase = value.isEmpty ? "empty" : "normal"
+        case .empty:
+            liveReports = []
+            phase = "empty"
+        case .failed(let message):
+            phase = message == "signed-out" ? "signed-out" : "error"
+        case .loading:
+            break
+        }
     }
 
     var body: some View {
@@ -1618,6 +1644,7 @@ struct ReportListPage: View {
                     L16RepSkeleton(cards: false)
                 case "error":
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报记录加载失败", en: "Report history failed to load"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                        if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
                 case "empty":
@@ -1641,10 +1668,16 @@ struct ReportListPage: View {
             .transition(.opacity)
         }
         .l16EdgeBack()
+        .task(id: liveTick) { await loadLive() }
     }
 
     private var rows: [L16Report] {
-        let all = L16Library.reports + (more ? L16Library.moreReports : [])
+        let all: [L16Report]
+        if let liveReports {
+            all = Array(liveReports.prefix(liveShown))
+        } else {
+            all = L16Library.reports + (more ? L16Library.moreReports : [])
+        }
         switch tab {
         case 1: return all.filter { !$0.decided }
         case 2: return all.filter { $0.decided }
@@ -1729,6 +1762,13 @@ struct ReportListPage: View {
     private var loadMore: some View {
         L16HitButton {
             guard !loadingMore else { return }
+            if let liveReports {
+                withAnimation(reduceMotion ? nil : CheinMotion.push) {
+                    liveShown += 20
+                    more = liveShown >= liveReports.count
+                }
+                return
+            }
             loadingMore = true
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 800_000_000)
@@ -1786,6 +1826,10 @@ struct ReportDetailPage: View {
     @State private var draft = ""
     @State private var hint = ""
     @State private var warn = 0
+    /// Live report (L16GrowthData); nil keeps the prototype sample.
+    @State private var liveReport: L16Report?
+    @State private var liveTimeline: [L16LiveReportEvent] = []
+    @State private var liveTick = 0
 
     init(state: String, reportID: String?) {
         self.state = state
@@ -1794,8 +1838,30 @@ struct ReportDetailPage: View {
     }
 
     private var report: L16Report {
+        if let liveReport { return liveReport }
         if phase == "investigating" { return L16Library.reports[1] }
         return L16Library.report(id: reportID)
+    }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard let reportID, !reportID.isEmpty else { phase = "missing-param"; return }
+        guard data.isSignedIn else { phase = "no-permission"; return }
+        phase = "loading"
+        let result = await data.report(id: reportID)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            liveReport = L16LiveMap.report(value)
+            liveTimeline = value.timeline
+            phase = "normal"
+        case .empty:
+            phase = "missing-param"
+        case .failed(let message):
+            phase = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
+        case .loading:
+            break
+        }
     }
 
     private var appealing: Bool { phase == "appealing" }
@@ -1814,6 +1880,7 @@ struct ReportDetailPage: View {
                     L16RepStateBox(symbol: "lock", title: CheinCopy(zh: "暂时不能查看这条举报", en: "Can't view this report right now"), detail: CheinCopy(zh: "仅举报人可查看", en: "Visible only to the reporter"), actionTitle: CheinCopy(zh: "返回", en: "Back")) { bus.pop() }
                 case "error":
                     L16RepStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "举报进度加载失败", en: "Report progress failed to load"), detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                        if L16Live.data != nil, state == "normal" { liveTick += 1; return }
                         withAnimation(reduceMotion ? nil : CheinMotion.push) { phase = "normal" }
                     }
                 case "normal", "appealing", "investigating":
@@ -1826,6 +1893,7 @@ struct ReportDetailPage: View {
             .transition(.opacity)
         }
         .l16EdgeBack(enabled: covers.isEmpty)
+        .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.warning, trigger: warn)
         .overlay {
             ZStack {
@@ -2082,6 +2150,15 @@ struct ReportDetailPage: View {
     }
 
     private var nodes: [(String, String)] {
+        if liveReport != nil {
+            var live: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
+            for event in liveTimeline {
+                guard let key = event.stageKey, key != "SUBMITTED" else { continue }
+                let stage = L16LiveMap.stage(key).0
+                live.append((CheinCopy(zh: "进入「\(stage.zh)」", en: "Enter \"\(stage.en)\""), event.time ?? ""))
+            }
+            return live.map { ($0.0.text(lang), $0.1) }
+        }
         var list: [(CheinCopy, String)] = [(CheinCopy(zh: "举报已提交", en: "Report submitted"), report.created)]
         if report.stage.zh == "已受理" || report.stage.zh == "调查中" || report.decided {
             list.append((CheinCopy(zh: "进入「已受理」", en: "Enter \"Accepted\""), acceptedStamp(report.created)))
