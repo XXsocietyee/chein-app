@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 /// 成员 (`proto/pages/clubs-a/detail.js` › club-members): 查看成员 / 成员管理.
 struct ClubMembersPage: View {
@@ -892,15 +893,40 @@ struct ClubEnrollPage: View {
     @State private var token = UUID()
     @State private var pushed: L08DtPush?
     @State private var pushes = 0
+    /// Live mode only (`L08ClubsData`): the roster board, each opened team's detail, and registrant avatars.
+    let clubID: String?
+    @State private var board: L08EnrollBoard?
+    @State private var liveTeams: [L08RsTeam] = []
+    @State private var liveDetail: [String: L08RsTeam] = [:]
+    @State private var liveAvatars: [String: String] = [:]
+    @State private var noClub = false
+    @State private var liveStarted = false
 
-    init(state: String) {
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+
+    init(state: String, clubID: String? = nil) {
         self.state = state
+        self.clubID = clubID
         _phase = State(initialValue: state)
         _refreshing = State(initialValue: state == "refreshing")
         _stale = State(initialValue: state == "stale")
     }
 
-    private var teams: [L08RsTeam] { L08RsTeam.all }
+    private var teams: [L08RsTeam] {
+        data == nil ? L08RsTeam.all : liveTeams.map { liveDetail[$0.id] ?? $0 }
+    }
+
+    private var clubName: CheinCopy {
+        guard data != nil else { return L08Data.bund.name }
+        let name = board?.clubName ?? ""
+        return CheinCopy(zh: name, en: name)
+    }
+
+    private var subtitle: CheinCopy {
+        let name = clubName
+        if name.zh.isEmpty { return CheinCopy(zh: "\(teams.count) 个团", en: "\(teams.count) groups") }
+        return CheinCopy(zh: "\(name.zh) · \(teams.count) 个团", en: "\(name.en) · \(teams.count) groups")
+    }
 
     private var showsList: Bool {
         !["loading", "no-permission", "error", "offline", "empty"].contains(phase)
@@ -909,7 +935,7 @@ struct ClubEnrollPage: View {
     var body: some View {
         L08RsPage(
             title: CheinCopy(zh: "报名名册", en: "Sign-up roster"),
-            subtitle: showsList ? CheinCopy(zh: "\(L08Data.bund.name.zh) · \(teams.count) 个团", en: "\(L08Data.bund.name.en) · \(teams.count) groups") : nil
+            subtitle: showsList ? subtitle : nil
         ) {
             L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索报名人", en: "Search registrants")) { search = true }
         } content: {
@@ -927,13 +953,19 @@ struct ClubEnrollPage: View {
                     symbol: phase == "offline" ? "wifi.slash" : "exclamationmark.triangle",
                     title: phase == "offline" ? CheinCopy(zh: "网络连接失败", en: "Network connection failed") : CheinCopy(zh: "报名名册加载失败", en: "Couldn't load sign-up roster")
                 ) {
-                    phase = "normal"
+                    if data != nil {
+                        Task { @MainActor in await loadBoard() }
+                    } else {
+                        phase = "normal"
+                    }
                 }
             } else if phase == "empty" {
                 L08RsBox(
                     symbol: "flag",
-                    title: CheinCopy(zh: "还没有城市定向团", en: "No City Orienteering groups yet"),
-                    detail: L08Data.bund.name,
+                    title: noClub
+                        ? CheinCopy(zh: "你还没有自己的俱乐部", en: "You don't have a club yet")
+                        : CheinCopy(zh: "还没有城市定向团", en: "No City Orienteering groups yet"),
+                    detail: clubName.zh.isEmpty ? nil : clubName,
                     actions: [L08RsBoxAction(title: L08Strings.back, run: { session.back() })]
                 )
             } else {
@@ -957,6 +989,11 @@ struct ClubEnrollPage: View {
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(CheinRadius.sheet)
             .presentationBackground(CheinColor.ground)
+        }
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadBoard()
         }
         .onAppear {
             guard refreshing else { return }
@@ -984,6 +1021,7 @@ struct ClubEnrollPage: View {
 
     /// The prototype numbers registrations by their position inside their ticket (`j + 1`).
     private func registrationID(_ reg: L08RsReg) -> String {
+        if data != nil { return reg.id }
         for team in teams {
             for ticket in team.tickets {
                 if let index = ticket.regs.firstIndex(where: { $0.id == reg.id }) { return String(index + 1) }
@@ -1031,7 +1069,7 @@ struct ClubEnrollPage: View {
                     L08Thumb(path: team.picture, width: 91, height: 91, radius: CheinRadius.s)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L08Text(copy: team.name, style: .body, weight: .bold)
-                        L08Text(copy: CheinCopy(zh: "\(team.date) · 已报名 \(team.signups) 人", en: "\(team.date) · \(team.signups) signed up"), style: .footnote, color: CheinColor.textTertiary)
+                        L08Text(copy: CheinCopy(zh: "\(team.date) · 已报名 \(signupText(team)) 人", en: "\(team.date) · \(signupText(team)) signed up"), style: .footnote, color: CheinColor.textTertiary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
@@ -1073,7 +1111,11 @@ struct ClubEnrollPage: View {
             .transition(.opacity)
         } else if failed.contains(team.id) {
             L08RsErrorNote(title: CheinCopy(zh: "报名详情加载失败", en: "Couldn't load sign-up details"), action: L08Strings.retry, delay: 0) {
-                reveal(team.id, fail: false, blocks: 1)
+                if data != nil {
+                    loadDetail(team.id, blocks: 1)
+                } else {
+                    reveal(team.id, fail: false, blocks: 1)
+                }
             }
             .padding(.horizontal, -CheinSpace.side)
         } else {
@@ -1103,6 +1145,10 @@ struct ClubEnrollPage: View {
             return
         }
         open.insert(id)
+        if data != nil {
+            if liveDetail[id] == nil { loadDetail(id, blocks: 2) }
+            return
+        }
         reveal(id, fail: id == "t2" && failOnce)
     }
 
@@ -1161,7 +1207,7 @@ struct ClubEnrollPage: View {
                 HStack(spacing: CheinRadius.s) {
                     Button { checkin(registration: String(index + 1), redeemed: true) } label: {
                         HStack(spacing: CheinRadius.s) {
-                            L08RsAvatar(name: reg.name, size: CheinHit.minimum - CheinRadius.m + CheinRadius.xs / 4, path: (L08Data.people.first { $0.name.zh == reg.name.zh } ?? L08Data.people[5]).avatar)
+                            L08RsAvatar(name: reg.name, size: CheinHit.minimum - CheinRadius.m + CheinRadius.xs / 4, path: avatar(reg))
                             L08Text(copy: reg.name, style: .body)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -1186,6 +1232,109 @@ struct ClubEnrollPage: View {
                 }
             }
         }
+    }
+    private func signupText(_ team: L08RsTeam) -> String {
+        team.signups >= 0 ? String(team.signups) : "—"
+    }
+
+    private func avatar(_ reg: L08RsReg) -> String {
+        if data != nil { return liveAvatars[reg.id] ?? "" }
+        return (L08Data.people.first { $0.name.zh == reg.name.zh } ?? L08Data.people[5]).avatar
+    }
+
+    // MARK: live data
+
+    /// Roster permission (`club/access/me`) → the club's teams (`api/club/topics`).
+    private func loadBoard() async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            phase = "no-permission"
+            return
+        }
+        phase = "loading"
+        let result = await data.enrollBoard(clubID: clubID)
+        switch result {
+        case .loaded(let value):
+            board = value
+            noClub = false
+            liveDetail = [:]
+            open = []
+            liveTeams = value.teams.map { row in
+                L08RsTeam(id: row.id, name: CheinCopy(zh: row.name, en: row.name), date: row.date, signups: row.signups ?? -1,
+                          symbol: "flag", summary: CheinCopy(zh: "", en: ""), money: [], tickets: [], picture: row.imageURL)
+            }
+            if !value.permitted {
+                phase = "no-permission"
+            } else if liveTeams.isEmpty {
+                phase = "empty"
+            } else {
+                phase = "normal"
+            }
+        case .empty:
+            noClub = true
+            phase = "empty"
+        case .loading:
+            break
+        case .failed:
+            phase = "error"
+        }
+    }
+
+    /// One team's registrations (`api/club/topic-registrations`).
+    private func loadDetail(_ id: String, blocks: Int) {
+        guard let data, let clubID = board?.clubID, let base = liveTeams.first(where: { $0.id == id }) else { return }
+        let request = UUID()
+        requests[id] = request
+        failed.remove(id)
+        loading[id] = blocks
+        Task { @MainActor in
+            let result = await data.enrollRoster(clubID: clubID, teamID: id)
+            guard requests[id] == request else { return }
+            requests[id] = nil
+            loading[id] = nil
+            switch result {
+            case .loaded(let roster):
+                liveDetail[id] = team(base, roster: roster)
+            case .empty:
+                liveDetail[id] = team(base, roster: L08EnrollRoster(paidCount: 0, refundableCount: 0, deadline: nil, money: [], tickets: []))
+            case .loading:
+                break
+            case .failed:
+                failed.insert(id)
+            }
+        }
+    }
+
+    private func team(_ base: L08RsTeam, roster: L08EnrollRoster) -> L08RsTeam {
+        let refundable = roster.refundableCount.map(String.init) ?? "—"
+        var zh = "已支付 \(roster.paidCount) 人 · 可退款 \(refundable) 人"
+        var en = "\(roster.paidCount) paid · \(refundable) refundable"
+        if let deadline = roster.deadline {
+            let short = deadline.count == 16 ? String(deadline.dropFirst(5)) : deadline
+            zh += " · 截止 \(short)"
+            en += " · Deadline \(short)"
+        }
+        let money: [L08RsMoney] = roster.money.map { row in
+            L08RsMoney(id: row.id, title: CheinCopy(zh: row.label ?? "场次", en: row.label ?? "Session"),
+                       received: row.received, refunded: row.refunded, net: row.net, cancelled: row.cancelled)
+        }
+        var avatars = liveAvatars
+        let tickets: [L08RsTicket] = roster.tickets.map { ticket in
+            let count: CheinCopy
+            if let capacity = ticket.capacity, capacity > 0 {
+                count = CheinCopy(zh: "\(ticket.signups) / \(capacity)", en: "\(ticket.signups) / \(capacity)")
+            } else {
+                count = CheinCopy(zh: "\(ticket.signups) 人", en: "\(ticket.signups) people")
+            }
+            let regs: [L08RsReg] = ticket.registrants.map { person in
+                avatars[person.id] = person.avatarURL
+                return L08RsReg(id: person.id, name: CheinCopy(zh: person.nickname, en: person.nickname), redeemed: person.redeemed)
+            }
+            return L08RsTicket(id: ticket.id, name: CheinCopy(zh: ticket.name, en: ticket.name), count: count, regs: regs)
+        }
+        liveAvatars = avatars
+        return L08RsTeam(id: base.id, name: base.name, date: base.date, signups: base.signups, symbol: base.symbol,
+                         summary: CheinCopy(zh: zh, en: en), money: money, tickets: tickets, picture: base.picture)
     }
 }
 
