@@ -222,8 +222,14 @@ struct L17TopicDetail: View {
     }
     private var blocked: Bool { state == "sold-out" || state == "ended" }
     private var applied: Bool { state == "applied" }
-    private var signedOut: Bool { state == "signed-out" }
-    private var showsJourney: Bool { ["normal", "route", "applied"].contains(state) }
+    /// A live topic read while the provider reports no account: topic.js `signed-out` (login banner, buy / save /
+    /// vote ask to log in, no journey strip) on top of the live state, so `route` keeps its tab jump.
+    private var liveSignedOut: Bool {
+        guard liveMode, livePhase == "normal", let provider = L17Live.provider else { return false }
+        return !provider.l17SignedIn && state != "applied"
+    }
+    private var signedOut: Bool { state == "signed-out" || liveSignedOut }
+    private var showsJourney: Bool { !liveSignedOut && ["normal", "route", "applied"].contains(state) }
     private var saved: Bool { session.favorited.contains(topic.id) }
 
     var body: some View {
@@ -792,16 +798,22 @@ struct L17TopicDetail: View {
 
     @ViewBuilder
     private var banner: some View {
-        if ["signed-out", "sold-out", "ended", "applied"].contains(state) {
+        if ["signed-out", "sold-out", "ended", "applied"].contains(state) || liveSignedOut {
             bannerBody
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.top, L17Metric.stack)
         }
     }
 
+    /// A live signed-out read keeps its live state (normal / route); sold-out / ended still win.
+    private var bannerState: String {
+        if liveSignedOut && !blocked { return "signed-out" }
+        return state
+    }
+
     @ViewBuilder
     private var bannerBody: some View {
-        switch state {
+        switch bannerState {
         case "signed-out":
             L17Banner(symbol: "person", text: L17Copy("登录后可购买、收藏和评价", "Log in to buy, save, and review"), tone: CheinColor.accent, actionTitle: L17Copy("登录", "Log in")) { session.go(CheinLink.to("login")) }
         case "sold-out":

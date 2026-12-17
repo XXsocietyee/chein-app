@@ -67,7 +67,13 @@ struct L17TemplateDetail: View {
     private var game: L17Game { L17Data.game(gameID) }
     private var detail: L17GameDetail { L17Data.detail(of: game) }
     private var mine: Bool { ["mine", "off-shelf", "rejected"].contains(session.pageState) }
-    private var signedOut: Bool { session.pageState == "signed-out" }
+    /// The prototype's signed-out state, or a live read while the provider reports no account
+    /// (the page stays readable; apply / save / report ask to log in, like template.js `signed-out`).
+    private var signedOut: Bool {
+        if session.pageState == "signed-out" { return true }
+        guard liveMode, session.pageState == "normal", let provider = L17Live.provider else { return false }
+        return !provider.l17SignedIn
+    }
     private var saved: Bool { session.favorited.contains(game.id) }
 
     var body: some View {
