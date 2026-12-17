@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 struct HistoryPage: View {
     let state: String
@@ -9,6 +10,9 @@ struct HistoryPage: View {
     @State private var runs: [L04Run]
     @State private var loadingMore = false
     @State private var canLoadMore: Bool
+    /// Live walks when the app registered `L04PassportData`; nil keeps the prototype runs.
+    @State private var live: [L04LiveRun]?
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
@@ -28,6 +32,10 @@ struct HistoryPage: View {
                     }
                 } else if mode == "error" {
                     historyState(symbol: "exclamationmark.triangle.fill", title: L04Copy.historyFailed, actionTitle: L04Copy.retry) {
+                        if isLive {
+                            liveTick += 1
+                            return
+                        }
                         Task { @MainActor in
                             try? await Task.sleep(for: .milliseconds(900))
                             session.succeed()
@@ -89,6 +97,43 @@ struct HistoryPage: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .background(CheinAmbientGround())
+        .task(id: liveTick) { await loadLive() }
+    }
+
+    private var isLive: Bool { CheinData.resolve(L04PassportData.self) != nil }
+
+    private func loadLive() async {
+        guard let data = CheinData.resolve(L04PassportData.self) else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if live == nil { mode = "loading" }
+        let result: CheinLoad<L04LiveHistory> = await data.l04History()
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            if value.runs.isEmpty {
+                live = []
+                runs = []
+                canLoadMore = false
+                mode = value.walkInProgress ? "in-progress" : "empty"
+            } else {
+                live = value.runs
+                runs = L04HistoryLive.runs(value.runs)
+                canLoadMore = false
+                withAnimation(CheinMotion.push) { mode = "normal" }
+            }
+        case .empty:
+            live = []
+            runs = []
+            canLoadMore = false
+            mode = "empty"
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
     }
 
     private func historyState(
@@ -134,7 +179,7 @@ struct HistoryPage: View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
                 // `.§big`: 900 italic 64px — the largest Dynamic Type large title (60pt).
-                Text("13.6")
+                Text(live.map { L04HistoryLive.totalKilometers($0) } ?? "13.6")
                     .font(L04Font(.largeTitle, weight: .black, italic: true))
                     .dynamicTypeSize(.accessibility5)
                     .monospacedDigit()
@@ -144,9 +189,15 @@ struct HistoryPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
             }
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                mini("4", L04Copy.roamCount)
-                mini("10", L04Copy.shopCount)
-                mini("5:11", L04Copy.timeTaken)
+                if let live {
+                    mini("\(live.count)", L04Copy.roamCount)
+                    mini("\(live.reduce(0) { $0 + ($1.shops ?? 0) })", L04Copy.shopCount)
+                    mini(L04HistoryLive.totalTime(live), L04Copy.timeTaken)
+                } else {
+                    mini("4", L04Copy.roamCount)
+                    mini("10", L04Copy.shopCount)
+                    mini("5:11", L04Copy.timeTaken)
+                }
             }
         }
         .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
@@ -342,5 +393,85 @@ struct HistoryPage: View {
             loadingMore = false
             canLoadMore = false
         }
+    }
+}
+
+/// Maps live walks onto the prototype run cards.
+enum L04HistoryLive {
+    private static let routeKeys: [String] = ["a", "b", "c", "d"]
+
+    private static var calendar: Calendar {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
+        return value
+    }
+
+    static func runs(_ live: [L04LiveRun]) -> [L04Run] {
+        var result: [L04Run] = []
+        var lastMonth = ""
+        for (index, item) in live.enumerated() {
+            let date = Date(timeIntervalSince1970: Double(item.recordedAtMs) / 1000)
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            let year = parts.year ?? 0
+            let month = parts.month ?? 1
+            let day = parts.day ?? 1
+            let monthKey = "\(year)-\(month)"
+            var header: CheinCopy? = nil
+            if monthKey != lastMonth {
+                header = CheinCopy(zh: "\(year)年\(month)月", en: "\(englishMonth(month)) \(year)")
+                lastMonth = monthKey
+            }
+            let title: CheinCopy
+            if let zone = item.zone, zone.isEmpty == false {
+                title = CheinCopy(zh: zone, en: zone)
+            } else {
+                title = L04Copy.freeRoam
+            }
+            let km: String = item.kilometers.map { String(format: "%.1f", $0) } ?? "—"
+            let start = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+            let run = L04Run(
+                id: item.id,
+                title: title,
+                dateCard: CheinCopy(zh: "\(month)月\(day)日", en: "\(englishMonthShort(month)) \(day)"),
+                dateFull: CheinCopy(zh: "\(year)年\(month)月\(day)日", en: "\(englishMonthShort(month)) \(day), \(year)"),
+                start: start,
+                km: km,
+                shops: item.shops ?? 0,
+                time: item.duration ?? "—",
+                foot: 0,
+                pct: 0,
+                medals: item.medals.map { CheinCopy(zh: $0, en: $0) },
+                stamps: item.stamps,
+                month: header,
+                route: routeKeys[index % routeKeys.count]
+            )
+            result.append(run)
+        }
+        return result
+    }
+
+    static func totalKilometers(_ live: [L04LiveRun]) -> String {
+        let known: [Double] = live.compactMap { $0.kilometers }
+        if known.isEmpty { return "—" }
+        return String(format: "%.1f", known.reduce(0, +))
+    }
+
+    static func totalTime(_ live: [L04LiveRun]) -> String {
+        let known: [Int] = live.compactMap { $0.seconds }
+        if known.isEmpty { return "—" }
+        let total = known.reduce(0, +)
+        let minutes = total / 60
+        return String(format: "%d:%02d", minutes / 60, minutes % 60)
+    }
+
+    private static func englishMonth(_ month: Int) -> String {
+        let names: [String] = ["January", "February", "March", "April", "May", "June", "July",
+                               "August", "September", "October", "November", "December"]
+        return names[max(0, min(11, month - 1))]
+    }
+
+    private static func englishMonthShort(_ month: Int) -> String {
+        let names: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return names[max(0, min(11, month - 1))]
     }
 }

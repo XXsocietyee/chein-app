@@ -60,17 +60,19 @@ public struct L04LiveRun: Sendable, Equatable, Identifiable {
     public var kilometers: Double?
     public var shops: Int?
     public var duration: String?
+    public var seconds: Int?
     public var medals: [String]
     public var stamps: Int
 
     public init(id: String, zone: String?, recordedAtMs: Int64, kilometers: Double?, shops: Int?,
-                duration: String?, medals: [String], stamps: Int) {
+                duration: String?, seconds: Int?, medals: [String], stamps: Int) {
         self.id = id
         self.zone = zone
         self.recordedAtMs = recordedAtMs
         self.kilometers = kilometers
         self.shops = shops
         self.duration = duration
+        self.seconds = seconds
         self.medals = medals
         self.stamps = stamps
     }

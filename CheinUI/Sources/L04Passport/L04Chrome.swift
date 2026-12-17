@@ -524,8 +524,8 @@ enum L04Entry: Equatable {
 
     static func resolve(_ id: String, hosted: Bool) -> Self {
         guard hosted else { return .local }
+        // roam-passport and roam-history read live data through `L04PassportData` now.
         switch id {
-        case "roam-passport", "roam-history": return .session(id)
         case "roam-record": return .missingRecord
         default: return .local
         }
