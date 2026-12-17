@@ -27,6 +27,15 @@ struct PoiChallengePage: View {
                     .padding(.top, PlayMeasure.tile + CheinRadius.xs)
                 case "error":
                     failure(system: "exclamationmark.triangle", detail: "这个地点的挑战暂未开放")
+                case "signed-out":
+                    // State-gap lane (play): the medal goes to the player's badge wall, so a guest logs in first.
+                    VStack(spacing: 0) {
+                        StateBox(system: "person", title: "登录后开始挑战", detail: "完成挑战的勋章会放进你的徽章墙", action: "登录") {
+                            session.open(CheinLink.to("login"))
+                        }
+                        mapBack
+                    }
+                    .padding(.top, CheinSpace.sectionTop * 2)
                 case "offline":
                     failure(system: "wifi.slash", detail: "网络异常，请重试")
                 case "done", "repeat":
