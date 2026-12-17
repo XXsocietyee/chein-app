@@ -848,10 +848,80 @@ struct AnniversaryPage: View {
     @State private var mode: String
     @State private var day = "2026-12-11"
     @State private var picking = false
+    /// Live memories when the app registered `L04PassportData`; nil keeps the prototype cards.
+    @State private var liveItems: [L04LiveMemory]?
+    @State private var liveCursor: String?
+    @State private var livePicked = false
+    @State private var liveTick = 0
+    @State private var liveReadingMore = false
 
     init(state: String) {
         self.state = state
         _mode = State(initialValue: state)
+    }
+
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+
+    private func loadLive() async {
+        guard let data = liveData else { return }
+        guard data.l04SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        let pair = monthDay
+        mode = "loading"
+        let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
+            month: livePicked ? pair.0 : nil, day: livePicked ? pair.1 : nil, cursor: nil)
+        if Task.isCancelled { return }
+        switch result {
+        case .loaded(let value):
+            day = String(format: "%04d-%02d-%02d", value.referenceYear, value.month, value.day)
+            liveItems = value.items
+            liveCursor = value.nextCursor
+            withAnimation(CheinMotion.push) { mode = "normal" }
+        case .empty:
+            liveItems = []
+            liveCursor = nil
+            mode = "empty"
+        case .failed:
+            mode = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func loadMoreLive(_ data: L04PassportData) {
+        guard let cursor = liveCursor else {
+            session.say(L04Copy.noMore)
+            return
+        }
+        guard liveReadingMore == false else { return }
+        liveReadingMore = true
+        let pair = monthDay
+        let picked = livePicked
+        Task { @MainActor in
+            let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
+                month: picked ? pair.0 : nil, day: picked ? pair.1 : nil, cursor: cursor)
+            liveReadingMore = false
+            switch result {
+            case .loaded(let value):
+                let current = liveItems ?? []
+                liveItems = current + value.items.filter { item in current.contains { $0.id == item.id } == false }
+                liveCursor = value.nextCursor
+            case .empty:
+                liveCursor = nil
+                session.say(L04Copy.noMore)
+            case .failed:
+                session.warn()
+                session.say(L04Copy.memoryUnread)
+            case .loading:
+                break
+            }
+        }
+    }
+
+    private func liveLine(_ item: L04LiveMemory) -> CheinCopy {
+        L04Copy.c("\(item.completedAt) \(L04Copy.completedWord.zh)", "\(item.completedAt) \(L04Copy.completedWord.en)")
     }
 
     private var monthDay: (Int, Int) {
@@ -881,7 +951,9 @@ struct AnniversaryPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 if mode == "error" {
-                    L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry, busy: true) { mode = "normal" }
+                    L04Banner(text: L04Copy.memoryUnread, actionTitle: L04Copy.retry, busy: true) {
+                        if liveData != nil { liveTick += 1 } else { mode = "normal" }
+                    }
                 }
                 if mode == "signed-out" {
                     L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
@@ -898,7 +970,25 @@ struct AnniversaryPage: View {
                     .padding(.horizontal, CheinSpace.side)
                     .l04Shimmer()
                 }
-                if mode == "normal" {
+                if mode == "normal", let liveItems {
+                    ForEach(Array(liveItems.enumerated()), id: \.element.id) { index, item in
+                        memory(
+                            item.yearsAgo,
+                            item.title.map { CheinCopy(zh: $0, en: $0) } ?? L04Copy.c("这条路线", "This route"),
+                            "",
+                            index % 2 == 0 ? "fe-night.jpg" : "shanghai-slice.jpg",
+                            line: liveLine(item),
+                            topicID: item.topicID,
+                            rise: index
+                        )
+                    }
+                    L04Hit(haptic: .selection) { if let data = liveData { loadMoreLive(data) } } label: {
+                        Text((liveReadingMore ? L04Copy.loading : L04Copy.loadMore).text(lang))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    }
+                } else if mode == "normal" {
                     memory(1, L04Copy.bundNight, "14:00", "fe-night.jpg")
                     memory(2, L04Copy.filmPlan, "10:20", "shanghai-slice.jpg")
                     L04Hit(haptic: .selection) { session.say(L04Copy.noMore) } label: {
@@ -926,6 +1016,12 @@ struct AnniversaryPage: View {
                 L04MotionSheet(onDismiss: { picking = false }) {
                     L04DateSheet(title: L04Copy.pickDay, initial: day) { next in
                         day = next
+                        if liveData != nil {
+                            livePicked = true
+                            liveTick += 1
+                            session.say(switched(next))
+                            return
+                        }
                         let christmas = next.hasSuffix("12-25")
                         if christmas {
                             mode = "empty"
@@ -938,6 +1034,7 @@ struct AnniversaryPage: View {
             }
         }
         .l04SwipeBack { session.pop() }
+        .task(id: liveTick) { await loadLive() }
     }
 
     private var heading: String {
@@ -947,7 +1044,10 @@ struct AnniversaryPage: View {
 
     /// `.§ancv`: the memory's own cover (外滩夜行 → fe-night.jpg, 苏州河胶片计划 → shanghai-slice.jpg), centre/cover,
     /// under the prototype's 135° warm-brown wash (rgba(90,70,50,.85) → rgba(30,25,21,.95)).
-    private func memory(_ years: Int, _ title: CheinCopy, _ time: String, _ cover: String) -> some View {
+    private func memory(
+        _ years: Int, _ title: CheinCopy, _ time: String, _ cover: String,
+        line: CheinCopy? = nil, topicID: String? = nil, rise: Int? = nil
+    ) -> some View {
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             ZStack(alignment: .bottomLeading) {
                 CheinPicture(cover)
@@ -977,12 +1077,18 @@ struct AnniversaryPage: View {
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap()
-                Text(finishedLine(years, time).text(lang))
+                Text((line ?? finishedLine(years, time)).text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l04Wrap()
                     .padding(.top, CheinRadius.xs / 2)
-                L04Hit(haptic: .selection) { session.open(CheinLink.to("official-route"), params: ["id": "r1"]) } label: {
+                L04Hit(haptic: .selection) {
+                    if let topicID {
+                        session.open(CheinLink.to("topic-detail"), params: ["id": topicID])
+                    } else {
+                        session.open(CheinLink.to("official-route"), params: ["id": "r1"])
+                    }
+                } label: {
                     L04AnnPill(title: L04Copy.viewRoute.text(lang))
                 }
                 .padding(.top, CheinRadius.xs / 4)
@@ -995,7 +1101,7 @@ struct AnniversaryPage: View {
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
-        .l04Rise(years - 1)
+        .l04Rise(rise ?? (years - 1))
     }
 
     private func yearsLabel(_ years: Int) -> CheinCopy {
