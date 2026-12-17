@@ -84,14 +84,31 @@ struct L16Dest: Identifiable {
         default: nil
         }
     }
+
+    /// With live data registered (signed in): the native page shown instead of the borrowed old screen.
+    /// Own pages read L16GrowthData; borrowed sections open the other lane's native page (all in
+    /// `CheinSessionPage.nativeWhenLive`, so the central router does not bridge them either).
+    var liveTargetID: String? {
+        switch pageID {
+        case "video-bounty", "appeal", "badge-3d": pageID
+        // Role card and orient score are reached from a participation (topic + activity); the live entry is the
+        // native participation list, as the old bridge did (no participation id reaches this lane).
+        case "orient-score", "character": "participation-list"
+        case "collection-book": growthSessionID
+        default: nil
+        }
+    }
 }
 
 enum L16ReportRoute: Equatable {
     case preview, missingTarget, history
 
-    init(_ dest: L16Dest, hosted: Bool) {
+    init(_ dest: L16Dest, hosted: Bool, live: Bool = false) {
+        let records = dest.pageID == "report-list" || dest.pageID == "report-detail"
         // A prototype label or case number cannot identify a real report target.
         if !hosted { self = .preview }
+        // The native list and detail read the app's report reader (L16GrowthData.reports / report(id:)).
+        else if live && records { self = .preview }
         else if dest.pageID == "report-list" || dest.pageID == "report-detail" { self = .history }
         else { self = .missingTarget }
     }
@@ -1494,7 +1511,9 @@ public struct L16Screen: View {
 
     @ViewBuilder
     private func page(_ dest: L16Dest) -> some View {
-        if let sessionPage, let entry = dest.growthSessionID {
+        if L16Live.data != nil, let target = dest.liveTargetID {
+            livePage(dest, target: target)
+        } else if let sessionPage, let entry = dest.growthSessionID {
             if let path = CheinSessionPage.path(for: entry) {
                 sessionPage(path)
                     .environment(\.cheinLocalBack, { bus.pop() })
@@ -1508,6 +1527,24 @@ public struct L16Screen: View {
             }
         } else {
             localPage(dest)
+        }
+    }
+
+    /// Live replacement for a bridged destination: the lane's own native page, or another lane's native page for a
+    /// borrowed section (never an old screen: those ids are in `nativeWhenLive`).
+    @ViewBuilder
+    private func livePage(_ dest: L16Dest, target: String) -> some View {
+        if target == dest.pageID {
+            localPage(dest)
+        } else if L16Growth.pages.contains(where: { $0.id == target }) {
+            localPage(L16Dest(pageID: target, state: dest.state, param: nil))
+        } else {
+            CheinRoutedPage(id: target, state: dest.state) {
+                L16Page(title: CheinCopy(zh: "暂不可用", en: "Unavailable"), large: false) {
+                    L16Status(title: CheinCopy(zh: "暂时无法查看记录", en: "Records are unavailable"))
+                }
+            }
+            .environment(\.cheinLocalBack, { bus.pop() })
         }
     }
 
@@ -1527,7 +1564,7 @@ public struct L16Screen: View {
         case "leaderboard":
             LeaderboardPage(state: dest.state)
         case "video-bounty":
-            VideoBountyPage(state: dest.state)
+            VideoBountyPage(state: dest.state, campaign: dest.param)
         case "collection-book":
             CollectionBookPage(state: dest.state, deck: dest.param)
         case "report", "report-list", "report-detail":
@@ -1552,7 +1589,7 @@ public struct L16Screen: View {
     @ViewBuilder
     private func reportPage(_ dest: L16Dest) -> some View {
         let history = CheinSessionPage.path(for: "report-list")
-        switch L16ReportRoute(dest, hosted: sessionPage != nil) {
+        switch L16ReportRoute(dest, hosted: sessionPage != nil, live: L16Live.data != nil) {
         case .missingTarget:
             L16MissingReportTarget(canViewHistory: history != nil)
         case .history:

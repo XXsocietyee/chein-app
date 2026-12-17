@@ -405,6 +405,8 @@ struct Badge3DPage: View {
     @State private var held = false
     @State private var showingBack = false
     @State private var faceTicks = 0
+    /// Live badge (L16GrowthData.badgeWall, matched by the name or code the wall pushed); nil keeps the sample.
+    @State private var liveBadge: L16Badge?
 
     init(state: String, name: String?) {
         self.state = state
@@ -412,7 +414,35 @@ struct Badge3DPage: View {
         _phase = State(initialValue: state)
     }
 
-    private var badge: L16Badge { L16Library.badge(named: name) }
+    private var badge: L16Badge { liveBadge ?? L16Library.badge(named: name) }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard let key = name?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
+            phase = "missing-param"
+            return
+        }
+        phase = "loading"
+        let result = await data.badgeWall()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let wall):
+            if let index = wall.badges.firstIndex(where: { $0.name == key || $0.code == key }) {
+                liveBadge = L16LiveMap.badge(wall.badges[index], index: index)
+                phase = "normal"
+            } else {
+                phase = "missing-param"
+            }
+        case .empty:
+            phase = "missing-param"
+        case .failed, .loading:
+            // The wall could not be read: show the tapped badge by name only, as a still preview (no earned claim).
+            liveBadge = L16Badge(name: L16LiveMap.same(key), glyph: L16LiveMap.mark(key), tone: .accent,
+                                 earned: L16LiveMap.same("—"), rarity: L16LiveMap.groupTitle(""),
+                                 about: L16LiveMap.same(""), condition: L16LiveMap.same(""))
+            phase = "fallback"
+        }
+    }
     private var title: CheinCopy { CheinCopy(zh: "徽章", en: "Badges") }
 
     var body: some View {
@@ -439,6 +469,7 @@ struct Badge3DPage: View {
             }
         }
         .cheinHaptic(.selection, trigger: faceTicks)
+        .task { await loadLive() }
     }
 
     private var info: some View {

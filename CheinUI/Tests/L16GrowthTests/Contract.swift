@@ -76,3 +76,38 @@ enum L16GrowthContract {
     #expect(L16Dest(pageID: "character", state: "running", param: "42").growthSessionID == "participation-list")
     #expect(L16Dest(pageID: "report", state: "normal").growthSessionID == nil)
 }
+
+@Test func liveDataReplacesEveryBorrowedOldScreen() {
+    #expect(L16Dest(pageID: "video-bounty", state: "normal").liveTargetID == "video-bounty")
+    #expect(L16Dest(pageID: "appeal", state: "normal").liveTargetID == "appeal")
+    #expect(L16Dest(pageID: "badge-3d", state: "normal", param: "夜行者").liveTargetID == "badge-3d")
+    #expect(L16Dest(pageID: "orient-score", state: "normal").liveTargetID == "participation-list")
+    #expect(L16Dest(pageID: "character", state: "normal").liveTargetID == "participation-list")
+    for (deck, target) in [("seal", "p3-stamp-album"), ("badge", "badges"), ("post", "p3-object-cards"),
+                           ("char", "participation-list")] {
+        #expect(L16Dest(pageID: "collection-book", state: "normal", param: deck).liveTargetID == target)
+    }
+    #expect(L16Dest(pageID: "growth", state: "normal").liveTargetID == nil)
+    #expect(L16Dest(pageID: "report", state: "normal").liveTargetID == nil)
+}
+
+@Test func liveReportHistoryIsNative() {
+    for page in ["report-list", "report-detail"] {
+        let dest = L16Dest(pageID: page, state: "normal", param: "12")
+        #expect(L16ReportRoute(dest, hosted: true, live: true) == .preview)
+    }
+    // A new report still needs a real target, live or not.
+    #expect(L16ReportRoute(L16Dest(pageID: "report", state: "normal"), hosted: true, live: true) == .missingTarget)
+}
+
+@Test func bountyCampaignLinkNeedsKeyAndPositiveTopic() {
+    let query = L16BountyCampaignLink(param: "campaignKey=dec_walk&topicId=42")
+    #expect(query?.campaignKey == "dec_walk")
+    #expect(query?.topicID == "42")
+    #expect(L16BountyCampaignLink(param: "dec-walk:7")?.topicID == "7")
+    #expect(L16BountyCampaignLink(param: nil) == nil)
+    #expect(L16BountyCampaignLink(param: "123") == nil)
+    #expect(L16BountyCampaignLink(param: "campaignKey=x&topicId=0") == nil)
+    #expect(L16BountyCampaignLink(param: "campaignKey=a b&topicId=3") == nil)
+    #expect(L16BountyCampaignLink(param: "campaignKey=sample") == nil)
+}
