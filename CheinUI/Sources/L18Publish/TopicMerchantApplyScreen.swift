@@ -55,6 +55,8 @@ struct TopicMerchantApplyScreen: View {
     @State private var pushed: L18Route?
     /// Live: the topic / chapter / node this sign-up is for and the merchant's store (`l18MerchantApplyTarget`).
     @State private var liveTarget: L18MerchantApplyTarget?
+    /// Live 修改报名: the registration being edited (`params.registrationId`); nil for a new sign-up.
+    @State private var liveEditID: Int?
     @State private var photoPicking = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var photoUploading = false
@@ -133,7 +135,8 @@ struct TopicMerchantApplyScreen: View {
         case "pic":
             return photos.isEmpty ? CheinCopy(zh: "请上传至少 1 张现场照片", en: "Upload at least 1 on-site photo") : nil
         default:
-            return startDay == nil || endDay == nil ? CheinCopy(zh: "请选择可配合日期", en: "Choose your available dates") : nil
+            // 修改报名 keeps the registered dates (the server's; not editable here).
+            return liveEditID == nil && (startDay == nil || endDay == nil) ? CheinCopy(zh: "请选择可配合日期", en: "Choose your available dates") : nil
         }
     }
 
@@ -393,6 +396,10 @@ struct TopicMerchantApplyScreen: View {
                         icon: "calendar",
                         top: false
                     ) {
+                        if liveEditID != nil {
+                            report(CheinCopy(zh: "修改报名时不能更改日期，如需调整请联系主办方", en: "Dates can't be changed when editing. Contact the organizer to adjust them."))
+                            return
+                        }
                         calA = startDay
                         calB = endDay
                         sheet = .cal
@@ -952,6 +959,11 @@ struct TopicMerchantApplyScreen: View {
             live = gate
             return
         }
+        let registrationID: Int = L18MerchantGate.l18ID(params, "registrationId")
+        if registrationID > 0 {
+            await loadLiveEdit(data, registrationID: registrationID)
+            return
+        }
         let topicID: Int = L18MerchantGate.l18ID(params, "topicId", "topic", "id")
         let nodeID: Int = L18MerchantGate.l18ID(params, "nodeId", "node")
         let result: CheinLoad<L18MerchantApplyTarget> = await data.l18MerchantApplyTarget(topicID: topicID, nodeID: nodeID)
@@ -967,8 +979,41 @@ struct TopicMerchantApplyScreen: View {
                 if let startDay, startDay < calMin { self.startDay = nil; endDay = nil }
             }
             if let place, place >= target.places.count { self.place = nil }
-            // 修改报名 needs the registration's own edit read (`.registration(id:)`), not wired here yet.
+            // A sign-up without `registrationId` is always a new one (修改报名 goes through `loadLiveEdit`).
             editing = false
+            liveEditID = nil
+            withAnimation(CheinMotion.pop) { live = "normal" }
+        case .empty:
+            liveTarget = nil
+            live = "missing-param"
+        case .failed:
+            liveTarget = nil
+            live = "error"
+        default:
+            break
+        }
+    }
+
+    /// 修改报名: the registration's own values become the form (place first, note, photos, limit, read-only dates).
+    private func loadLiveEdit(_ data: L18PublishData, registrationID: Int) async {
+        let result: CheinLoad<L18MerchantEditSeed> = await data.l18MerchantEditSeed(registrationID: registrationID)
+        switch result {
+        case .loaded(let seed):
+            liveTarget = seed.target
+            liveEditID = seed.registrationID
+            editing = true
+            calLive = true
+            place = seed.target.places.isEmpty ? nil : 0
+            rule = String(seed.note.prefix(500))
+            var tiles: [L18TpmPhoto] = []
+            for url in seed.photoURLs.prefix(9) {
+                tiles.append(L18TpmPhoto(id: photoSeed, path: url))
+                photoSeed += 1
+            }
+            photos = tiles
+            limit = seed.limit
+            startDay = L18TpmMonth.key(wire: seed.startDay)
+            endDay = L18TpmMonth.key(wire: seed.endDay)
             withAnimation(CheinMotion.pop) { live = "normal" }
         case .empty:
             liveTarget = nil
@@ -1021,6 +1066,10 @@ struct TopicMerchantApplyScreen: View {
     }
 
     private func submitLive(_ data: L18PublishData, target: L18MerchantApplyTarget) async {
+        if let editID = liveEditID {
+            await submitLiveEdit(data, target: target, registrationID: editID)
+            return
+        }
         guard let index = place, index < target.places.count, let startDay, let endDay else {
             live = "normal"
             return
@@ -1053,6 +1102,42 @@ struct TopicMerchantApplyScreen: View {
         case .unknown:
             withAnimation(CheinMotion.pop) { live = "normal" }
             report(CheinCopy(zh: "报名结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The sign-up result isn't confirmed yet. Check hosting progress later instead of resubmitting."))
+        }
+    }
+
+    /// 保存修改 → `l18SubmitMerchantEdit` (`.updateRegistration`); success shows the prototype's 审核中 (`review`) state.
+    private func submitLiveEdit(_ data: L18PublishData, target: L18MerchantApplyTarget, registrationID: Int) async {
+        guard let index = place, index < target.places.count else {
+            live = "normal"
+            return
+        }
+        let draft = L18MerchantApplyDraft(
+            topicID: target.topicID,
+            nodeID: target.nodeID,
+            place: target.places[index],
+            note: rule.trimmingCharacters(in: .whitespacesAndNewlines),
+            photoURLs: photos.map(\.path).filter { $0.hasPrefix("http") },
+            startDay: startDay.map { L18TpmMonth.wire($0) } ?? "",
+            endDay: endDay.map { L18TpmMonth.wire($0) } ?? "",
+            cooperateDate: "",
+            limit: limit.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        let result: L18MerchantApplyResult = await data.l18SubmitMerchantEdit(registrationID: registrationID, draft: draft)
+        guard live == "submitting" else { return }
+        switch result {
+        case .submitted(let message):
+            withAnimation(CheinMotion.pop) { live = "review" }
+            doneTick += 1
+            if let message, !message.isEmpty { report(CheinCopy(zh: message, en: message)) }
+        case .signedOut:
+            live = "signed-out"
+        case .invalid(let message), .failed(let message):
+            withAnimation(CheinMotion.pop) { live = "normal" }
+            let text: String = message ?? "修改没有保存成功，请稍后重试"
+            report(CheinCopy(zh: text, en: message ?? "The changes weren't saved. Try again later."))
+        case .unknown:
+            withAnimation(CheinMotion.pop) { live = "normal" }
+            report(CheinCopy(zh: "修改结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The result isn't confirmed yet. Check hosting progress later instead of resubmitting."))
         }
     }
 

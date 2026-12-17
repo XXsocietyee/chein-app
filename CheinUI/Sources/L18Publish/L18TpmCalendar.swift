@@ -61,6 +61,14 @@ struct L18TpmMonth: Equatable {
         String(format: "%04d-%02d-%02d", key / 10000, (key / 100) % 100, key % 100)
     }
 
+    /// `2026-12-11` (or a longer timestamp starting with it) → `20261211`; nil when it doesn't parse.
+    static func key(wire: String) -> Int? {
+        let parts: [Substring] = wire.prefix(10).split(separator: "-")
+        guard parts.count == 3, let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              year > 1900, (1...12).contains(month), (1...31).contains(day) else { return nil }
+        return year * 10000 + month * 100 + day
+    }
+
     /// `20261211` → (`12月11日`, `Dec 11`).
     static func short(_ key: Int) -> (zh: String, en: String) {
         let names: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
