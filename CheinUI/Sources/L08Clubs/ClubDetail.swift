@@ -123,7 +123,8 @@ struct ClubDetailPage: View {
         if L08DtLane.pages.contains(id) {
             if id == "club-notify" { L08OpLaunch.activity = params["activityId"] != nil }
             if id == "club-group-code" && params["name"] == nil { L08OpLaunch.codeName = nil }
-            session.open(id, state: state)
+            // Live pages need the club they belong to; previews ignore it.
+            session.open(id, state: state, clubID: live == nil ? nil : (params["id"] ?? params["clubId"] ?? club.id))
         } else {
             pushToken += 1
             pushed = L08DtPush(page: id, state: state, params: params, token: pushToken)
@@ -206,11 +207,29 @@ struct ClubDetailPage: View {
     @State private var removedAcked = false
 
     private let club: L08Club
+    /// Live mode (`L08ClubsData` registered): real members / events and writes through the provider. Nil = fixtures.
+    private let live: L08DetailLive?
+    private var liveData: L08ClubsData? { live == nil ? nil : CheinData.resolve(L08ClubsData.self) }
+
+    /// Live club: `state` is the viewer's role state from the server; posts are the club's real posts.
+    init(state: String, club: L08Club, posts: [L08Post], postsFailed: Bool, live: L08DetailLive) {
+        self.state = state
+        self.club = club
+        self.live = live
+        let role = L08Role(state: state)
+        _roleState = State(initialValue: state)
+        _tab = State(initialValue: role.defaultTab)
+        _posts = State(initialValue: posts)
+        _postsFailed = State(initialValue: postsFailed)
+        _eventsHidden = State(initialValue: live.events.isEmpty)
+        _sortIndex = State(initialValue: 0)
+    }
 
     init(state: String, clubID: String? = nil) {
         let selected = L08Data.club(id: clubID, state: state)
         self.state = selected == nil ? "gone" : state
         club = selected ?? L08Data.bund  // The terminal "gone" screen never displays club data.
+        live = nil
         let role = L08Role(state: state)
         _roleState = State(initialValue: state)
         _tab = State(initialValue: role.defaultTab)
@@ -221,6 +240,12 @@ struct ClubDetailPage: View {
     }
 
     private var welcomeText: String { welcomeOverride ?? club.welcome.text(lang) }
+
+    /// Live events / members replace the fixtures; previews keep the prototype rows.
+    private var eventRows: [L08Event] { live?.events ?? L08Data.events }
+    private var peopleRows: [L08Person] { live?.people ?? L08Data.people }
+    /// Owner stats have no live reader in this lane yet: show an em dash rather than sample numbers.
+    private func statText(_ sample: String) -> String { live == nil ? sample : "—" }
 
     private var role: L08Role { L08Role(state: roleState) }
     private var terminal: Bool {
@@ -738,7 +763,7 @@ struct ClubDetailPage: View {
             )
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinColor.ground)
-        } else if state == "posts-empty" || state == "manage-empty" || club.id == L08Data.taste.id {
+        } else if state == "posts-empty" || state == "manage-empty" || club.id == L08Data.taste.id || (live != nil && posts.isEmpty) {
             if role.joined { composerRow }
             L08StateBox(
                 symbol: "bubble.left",
@@ -794,6 +819,25 @@ struct ClubDetailPage: View {
     /// posts-error 重试: `data-busy` then back to the member's state with the feed loaded.
     private func retryPosts() {
         withAnimation(CheinMotion.glass) { postsRetrying = true }
+        if let liveData, let live {
+            Task { @MainActor in
+                let result: CheinLoad<[L08LivePost]> = await liveData.clubPosts(clubID: live.clubID)
+                withAnimation(CheinMotion.push) {
+                    postsRetrying = false
+                    switch result {
+                    case .loaded(let rows):
+                        posts = rows.map { (row: L08LivePost) -> L08Post in L08LiveMap.post(row) }
+                        postsFailed = false
+                    case .empty, .loading:
+                        posts = []
+                        postsFailed = false
+                    case .failed:
+                        postsFailed = true
+                    }
+                }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
             withAnimation(CheinMotion.push) {
@@ -1173,7 +1217,7 @@ struct ClubDetailPage: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinColor.ground)
         } else {
-            ForEach(Array(L08Data.events.enumerated()), id: \.element.id) { index, event in
+            ForEach(Array(eventRows.enumerated()), id: \.element.id) { index, event in
                 eventCard(event)
                     .l08DtStagger(index, step: 0.08)
                     .l08Hold(lifted: holdingEvent(event.id), lock: $holdLock) {
@@ -1360,7 +1404,7 @@ struct ClubDetailPage: View {
             if role.joined {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: CheinSpace.side) {
-                        ForEach(L08Data.people.prefix(4)) { person in
+                        ForEach(peopleRows.prefix(4)) { person in
                             Button { profile(person.name) } label: {
                                 VStack(spacing: 4) {
                                     L08Face(path: person.avatar, side: CheinSpace.cta)
@@ -1404,7 +1448,7 @@ struct ClubDetailPage: View {
                 }
                 if role.manage {
                     VStack(spacing: 0) {
-                        ForEach(Array(L08Data.people.prefix(4))) { person in
+                        ForEach(Array(peopleRows.prefix(4))) { person in
                             overviewMember(person)
                         }
                     }
@@ -1513,7 +1557,7 @@ struct ClubDetailPage: View {
 
     /// The prototype's 榜单排序 only relabels the header and replays the board's rise (`.clubs-a-insert`);
     /// the rows keep their order.
-    private var sortedBoard: [L08BoardRow] { L08Data.board }
+    private var sortedBoard: [L08BoardRow] { live == nil ? L08Data.board : [] }
 
     /// One inline meta item: bold value with its label before or after it ("6/20 已报名", "路线 3.2km").
     private func eventStat(_ value: String, before: CheinCopy?, after: CheinCopy?) -> some View {
@@ -1847,13 +1891,13 @@ struct ClubDetailPage: View {
             if role.owner {
                 L08Text(copy: CheinCopy(zh: "成员与活动概况", en: "Members & events overview"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 HStack(spacing: CheinRadius.xs) {
-                    stat("3", CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management")) { go("club-workbench", params: clubParams) }
-                    stat("128", CheinCopy(zh: "游玩人次", en: "Plays"), hint: CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers")) { go("club-customers", params: clubParams) }
-                    stat("97", CheinCopy(zh: "完成人次", en: "Completions"), hint: CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers")) { go("club-customers", params: clubParams) }
-                    stat("75.8%", CheinCopy(zh: "完成率", en: "Completion rate"), hint: CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement")) { go("club-settlement", params: clubParams) }
+                    stat(statText("3"), CheinCopy(zh: "项目", en: "Project"), hint: CheinCopy(zh: "项目 3 个，打开俱乐部管理", en: "3 projects, open club management")) { go("club-workbench", params: clubParams) }
+                    stat(statText("128"), CheinCopy(zh: "游玩人次", en: "Plays"), hint: CheinCopy(zh: "游玩人次 128，查看客户", en: "128 plays, view customers")) { go("club-customers", params: clubParams) }
+                    stat(statText("97"), CheinCopy(zh: "完成人次", en: "Completions"), hint: CheinCopy(zh: "完成人次 97，查看客户", en: "97 completions, view customers")) { go("club-customers", params: clubParams) }
+                    stat(statText("75.8%"), CheinCopy(zh: "完成率", en: "Completion rate"), hint: CheinCopy(zh: "完成率 75.8%，查看结算", en: "75.8% completion rate, view settlement")) { go("club-settlement", params: clubParams) }
                 }
                 VStack(spacing: 0) {
-                    ForEach(L08Data.events) { event in
+                    ForEach(eventRows) { event in
                         Button { go("club-topic-detail", params: ["topicId": event.id]) } label: {
                             HStack {
                                 L08Text(copy: event.name, style: .body, weight: .semibold)
@@ -1873,7 +1917,7 @@ struct ClubDetailPage: View {
             }
             L08Text(copy: CheinCopy(zh: "项目", en: "Project"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
             VStack(spacing: 0) {
-                ForEach(L08Data.events) { event in
+                ForEach(eventRows) { event in
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         Button { go("club-topic-detail", params: ["topicId": event.id, "clubId": club.id]) } label: {
                             HStack(alignment: .center, spacing: CheinSpace.side) {
@@ -2176,6 +2220,25 @@ struct ClubDetailPage: View {
             guard !pending, joinPhase == 0 else { return }
             if club.joinPolicy == 1 {
                 sheet = .applyJoin
+            } else if let liveData, let live {
+                withAnimation(CheinMotion.press) { joinPhase = 1 }
+                Task { @MainActor in
+                    let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .join, message: "")
+                    guard result == .done else {
+                        withAnimation(CheinMotion.push) { joinPhase = 0 }
+                        sayWrite(result)
+                        return
+                    }
+                    withAnimation(CheinMotion.pop) { joinPhase = 2 }
+                    joinSuccess += 1
+                    try? await Task.sleep(for: .milliseconds(900))
+                    withAnimation(CheinMotion.push) {
+                        roleState = "normal"
+                        joinPhase = 0
+                        tab = L08Role(state: "normal").defaultTab
+                    }
+                    sheet = .welcome
+                }
             } else {
                 withAnimation(CheinMotion.press) { joinPhase = 1 }
                 Task { @MainActor in
@@ -2473,7 +2536,17 @@ struct ClubDetailPage: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             L08DtBusyPill(title: CheinCopy(zh: "退出俱乐部", en: "Leave club").text(lang), destructive: true, busy: busyKey == "quit", haptic: .warning) {
-                busy("quit", ms: 800) { leaveClub() }
+                if let liveData, let live {
+                    guard busyKey == nil else { return }
+                    busyKey = "quit"
+                    Task { @MainActor in
+                        let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .leave, message: "")
+                        busyKey = nil
+                        if result == .done { leaveClub() } else { sayWrite(result) }
+                    }
+                } else {
+                    busy("quit", ms: 800) { leaveClub() }
+                }
             }
             CheinButton(CheinCopy(zh: "只关掉群聊提醒", en: "Mute group chat alerts only").text(lang), kind: .secondary) {
                 sheet = nil
@@ -2977,7 +3050,7 @@ struct ClubDetailPage: View {
     }
 
     private func eventMenuSheet(_ id: String) -> some View {
-        let event = L08Data.events.first { $0.id == id }
+        let event = eventRows.first { $0.id == id }
         return L08DtMenuList(
             title: event?.name ?? CheinCopy(zh: "活动", en: "Events"),
             items: [
@@ -3144,7 +3217,35 @@ struct ClubDetailPage: View {
             applyTried = true
             return
         }
+        if let liveData, let live {
+            guard busyKey == nil else { return }
+            busyKey = "apply"
+            Task { @MainActor in
+                let result: L08WriteResult = await liveData.clubAction(clubID: live.clubID, kind: .apply, message: trimmed)
+                busyKey = nil
+                if result == .done { finishApply() } else { sayWrite(result) }
+            }
+            return
+        }
         busy("apply", ms: 800) { finishApply() }
+    }
+
+    /// A live club write that did not go through: the server message when it sent one, else the outcome.
+    private func sayWrite(_ result: L08WriteResult) {
+        switch result {
+        case .done:
+            return
+        case .signedOut:
+            session.open(CheinLink.to("login"))
+        case .rejected(let message):
+            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later."))
+        case .notSent(let message):
+            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again."))
+        case .unknown:
+            session.say(CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check."))
+        }
     }
 
     private func finishApply() {
