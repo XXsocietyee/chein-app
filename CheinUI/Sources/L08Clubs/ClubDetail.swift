@@ -256,6 +256,14 @@ struct ClubDetailPage: View {
     private var peopleRows: [L08Person] { live?.people ?? L08Data.people }
     /// Owner stats have no live reader in this lane yet: show an em dash rather than sample numbers.
     private func statText(_ sample: String) -> String { live == nil ? sample : "—" }
+    /// Settings-sheet sample values (客户数 / 角色数 / 分润) have no live reader either: live rows show no value.
+    private func sampleValue(_ sample: String) -> String? { live == nil ? sample : nil }
+    /// 入会申请 badge: the prototype's 3 in fixtures; live shows the server's pending count (none when 0 / unknown).
+    private var joinRequestBadge: String? {
+        if state == "manage-empty" { return nil }
+        guard live != nil else { return "3" }
+        return club.pending > 0 ? String(club.pending) : nil
+    }
 
     private var role: L08Role { L08Role(state: roleState) }
     private var terminal: Bool {
@@ -701,7 +709,7 @@ struct ClubDetailPage: View {
 
     private var managerBar: some View {
         HStack(spacing: CheinRadius.xs) {
-            managerLink(CheinCopy(zh: "入会申请", en: "Join request"), symbol: "person.badge.plus", badge: state == "manage-empty" ? nil : "3", page: CheinLink.to("club-join-requests"))
+            managerLink(CheinCopy(zh: "入会申请", en: "Join request"), symbol: "person.badge.plus", badge: joinRequestBadge, page: CheinLink.to("club-join-requests"))
             managerLink(CheinCopy(zh: "频道管理", en: "Channel management"), symbol: "number", badge: nil, page: CheinLink.to("channel"))
             if role.owner {
                 managerLink(CheinCopy(zh: "转让", en: "Transfer"), symbol: "door.left.hand.open", badge: nil, page: CheinLink.to("club-transfer"))
@@ -2356,7 +2364,7 @@ struct ClubDetailPage: View {
                 .padding(.horizontal, CheinSpace.side)
             L08SectionTitle(copy: CheinCopy(zh: "客户与项目", en: "Customers & projects"))
             L08Group {
-                CheinRow(CheinCopy(zh: "查看客户", en: "View customer").text(lang), value: CheinCopy(zh: "41 人", en: "41 people").text(lang)) { go("club-customers", params: clubParams) }
+                CheinRow(CheinCopy(zh: "查看客户", en: "View customer").text(lang), value: sampleValue(CheinCopy(zh: "41 人", en: "41 people").text(lang))) { go("club-customers", params: clubParams) }
                 CheinRow(CheinCopy(zh: "报名名册", en: "Sign-up roster").text(lang), value: "\(club.topics)") { go("club-enroll", params: clubParams) }
                 if role.owner {
                     CheinRow(CheinCopy(zh: "活动运营", en: "Event operations").text(lang)) { go("club-event-ops", params: clubParams) }
@@ -2372,7 +2380,7 @@ struct ClubDetailPage: View {
                     go("club-members", state: "manage", params: ["id": club.id])
                 }
                 if role.owner {
-                    CheinRow(CheinCopy(zh: "角色与权限", en: "Roles and permissions").text(lang), value: "2") { go("club-roles", params: clubParams) }
+                    CheinRow(CheinCopy(zh: "角色与权限", en: "Roles and permissions").text(lang), value: sampleValue("2")) { go("club-roles", params: clubParams) }
                 }
                 CheinRow(CheinCopy(zh: "成员治理", en: "Member governance").text(lang)) { go("club-governance", params: clubParams) }
                 CheinRow(CheinCopy(zh: "通知成员", en: "Notify members").text(lang)) { go("club-notify", params: clubParams) }
@@ -2399,7 +2407,7 @@ struct ClubDetailPage: View {
                 }
                 L08SectionTitle(copy: CheinCopy(zh: "经营", en: "Business"))
                 L08Group {
-                    CheinRow(CheinCopy(zh: "俱乐部分润", en: "Club revenue share").text(lang), value: "¥1,286.00") { go("club-settlement", params: clubParams) }
+                    CheinRow(CheinCopy(zh: "俱乐部分润", en: "Club revenue share").text(lang), value: sampleValue("¥1,286.00")) { go("club-settlement", params: clubParams) }
                 }
             }
             L08SectionTitle(copy: CheinCopy(zh: "俱乐部资料", en: "Club profile"))

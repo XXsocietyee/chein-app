@@ -558,7 +558,9 @@ struct ClubGroupCodePage: View {
         self.state = state
         self.live = live
         // `params.name` (活动 card › 出示团码 / 选择场次) names the session; otherwise SESSIONS[0].
-        _name = State(initialValue: L08OpLaunch.codeName ?? L08GroupSession.name)
+        // Live: no sample session name — the card says just 团核销码 until a real session is picked.
+        let blankName: CheinCopy = CheinCopy(zh: "", en: "")
+        _name = State(initialValue: L08OpLaunch.codeName ?? (live == nil ? L08GroupSession.name : blankName))
         if let live {
             _liveTopic = State(initialValue: live.topicID)
             _liveActivity = State(initialValue: live.activityID)
@@ -608,7 +610,7 @@ struct ClubGroupCodePage: View {
                     L08OpStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "缺少路线或场次信息", en: "Route or session info is missing"))
                     L08Group {
                         CheinRow(CheinCopy(zh: "进入俱乐部管理", en: "Open club management").text(lang)) {
-                            session.open(CheinLink.to("club-detail"), state: "owner")
+                            session.open(CheinLink.to("club-detail"), state: "owner", clubID: live?.clubID)
                         }
                     }
                     .l08OpRise(1)
@@ -619,7 +621,7 @@ struct ClubGroupCodePage: View {
                         symbol: "lock",
                         title: CheinCopy(zh: "当前身份不能出码", en: "Your current role can't issue codes"),
                         primary: CheinCopy(zh: "进入俱乐部管理", en: "Open club management")
-                    ) { session.open(CheinLink.to("club-detail"), state: "owner") }
+                    ) { session.open(CheinLink.to("club-detail"), state: "owner", clubID: live?.clubID) }
                 }
             default:
                 ready
@@ -654,12 +656,19 @@ struct ClubGroupCodePage: View {
     /// First appearance: the opener's session is issued straight away; otherwise the theme's sessions are listed
     /// (one session is issued directly, like the old screen's single-session link).
     private func liveStart() async {
-        guard let live, !liveStarted, let topic = liveTopic else { return }
+        guard live != nil, !liveStarted, liveTopic != nil else { return }
         liveStarted = true
         if liveActivity != nil {
             await liveIssue()
             return
         }
+        await liveLoadSessions()
+    }
+
+    /// The theme's sessions (first load, and 重试 after the list itself failed — there is no session to issue for yet).
+    private func liveLoadSessions() async {
+        guard let live, let topic = liveTopic else { return }
+        if phase == "error" { withAnimation(CheinMotion.glass) { phase = "loading" } }
         let load: CheinLoad<[L08CodeSession]> = await live.data.codeSessions(clubID: live.clubID, topicID: topic)
         switch load {
         case .loaded(let rows):
@@ -768,7 +777,9 @@ struct ClubGroupCodePage: View {
 
     private var card: some View {
         VStack(alignment: .center, spacing: CheinRadius.xs) {
-            L08Text(copy: CheinCopy(zh: "\(name.zh) · 团核销码", en: "\(name.en) · Group redemption code"), style: .body, weight: .bold)
+            L08Text(copy: name.zh.isEmpty
+                ? CheinCopy(zh: "团核销码", en: "Group redemption code")
+                : CheinCopy(zh: "\(name.zh) · 团核销码", en: "\(name.en) · Group redemption code"), style: .body, weight: .bold)
                 .multilineTextAlignment(.center)
             L08Text(copy: CheinCopy(zh: "合作商家扫码登记", en: "Partner merchants scan to register"), style: .footnote, color: CheinColor.textSecondary)
                 .multilineTextAlignment(.center)
@@ -786,7 +797,11 @@ struct ClubGroupCodePage: View {
                     // `btn secondary small` → data-state="ready": the code comes back with its 30 s countdown.
                     L08OpPill(title: L08Strings.retry, compact: true, haptic: .light) {
                         if live != nil {
-                            Task { @MainActor in await liveIssue() }
+                            if liveActivity == nil {
+                                Task { @MainActor in await liveLoadSessions() }
+                            } else {
+                                Task { @MainActor in await liveIssue() }
+                            }
                             return
                         }
                         left = 30
@@ -1064,7 +1079,8 @@ struct ClubNotifyPage: View {
             L08Text(copy: title, style: .largeTitle, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, -CheinSpace.side)
-            if eventMode {
+            // Live: the board names no session, so the sample session line is fixture-only (as on club-roles).
+            if eventMode && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, -CheinRadius.s)

@@ -130,7 +130,7 @@ struct L08LiveClubDetail: View {
         Group {
             if let club, let live, phase == "ready" {
                 ClubDetailPage(
-                    state: L08LiveMap.roleState(club),
+                    state: liveState(club, live: live),
                     club: L08LiveMap.club(club, topics: live.events.count),
                     posts: posts,
                     postsFailed: postsFailed,
@@ -142,6 +142,16 @@ struct L08LiveClubDetail: View {
             }
         }
         .task(id: clubID) { await load() }
+    }
+
+    /// The viewer's role state; an owner whose club has nothing yet (no events, no posts, only the owner) gets the
+    /// prototype's first-use 管理 tab (`manage-empty`) instead of an empty dashboard.
+    private func liveState(_ club: L08LiveClub, live: L08DetailLive) -> String {
+        let role: String = L08LiveMap.roleState(club)
+        if role == "owner" && live.events.isEmpty && posts.isEmpty && !postsFailed && club.members <= 1 {
+            return "manage-empty"
+        }
+        return role
     }
 
     private func load() async {

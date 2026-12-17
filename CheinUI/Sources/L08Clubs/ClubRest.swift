@@ -321,10 +321,13 @@ struct ClubMembersPage: View {
 
     private func acts(_ person: L08Person) -> some View {
         L08RsWrap(spacing: CheinRadius.xs * 0.75) {
+            // Prototype: 权限 only for the owner (`c.owner`); live admins manage members without assigning roles.
+            if canRemove {
             L08RsMini(title: CheinCopy(zh: "权限", en: "Permissions"), haptic: .selection, label: CheinCopy(zh: "\(person.name.zh) 的权限", en: "Permissions for \(person.name.en)")) {
                 L08OpLaunch.member = person.name.zh
                 L08OpLaunch.activityID = nil
                 session.open("club-roles", clubID: liveClub?.id ?? clubID)
+            }
             }
             if person.role != "owner" {
                 L08RsMini(
@@ -753,6 +756,8 @@ struct ClubBadgesPage: View {
     @State private var membersPhase = "loading"
     @State private var confirming: L08Person?
     @State private var confirmBadge: String?
+    /// Live: readable copy for a failed read (signed out / offline) instead of the provider's fail code.
+    @State private var liveFail: CheinCopy?
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
@@ -770,10 +775,17 @@ struct ClubBadgesPage: View {
 
     private func loadLive() async {
         guard let data else { return }
-        guard data.isSignedIn, let clubID, !clubID.isEmpty else {
+        guard data.isSignedIn else {
+            liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
             phase = "error"
             return
         }
+        guard let clubID, !clubID.isEmpty else {
+            liveFail = nil
+            phase = "error"
+            return
+        }
+        liveFail = nil
         if liveBoard == nil { phase = "loading" }
         switch await data.clubBadges(clubID: clubID) {
         case .loaded(let board):
@@ -789,7 +801,16 @@ struct ClubBadgesPage: View {
             badges = []
             phase = "normal"
         case .failed(let message):
-            liveNotice = message == L08LiveFail.unavailable ? nil : message
+            // Fail codes (`L08LiveFail.*`) are never shown as text.
+            let codes: [String] = [L08LiveFail.unavailable, L08LiveFail.signedOut, L08LiveFail.forbidden, L08LiveFail.gone, L08LiveFail.offline]
+            liveNotice = codes.contains(message) ? nil : message
+            if message == L08LiveFail.signedOut {
+                liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
+            } else if message == L08LiveFail.offline {
+                liveFail = CheinCopy(zh: "检查网络后重试", en: "Check your network and retry")
+            } else {
+                liveFail = nil
+            }
             phase = "error"
         case .loading:
             phase = "loading"
@@ -833,14 +854,16 @@ struct ClubBadgesPage: View {
     }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: L08Data.bund.name) {
+        // Live: the board carries no club name, so the sample club's name is not shown under the title.
+        let subtitle: CheinCopy? = data == nil ? L08Data.bund.name : nil
+        return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle) {
             if phase == "loading" {
                 L08RsSkeleton()
             } else if phase == "error" {
                 L08RsRetryBox(
                     symbol: "exclamationmark.triangle",
                     title: CheinCopy(zh: "勋章列表没加载成功", en: "Couldn't load badges"),
-                    detail: liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? L08RsCopy.hiccup,
+                    detail: liveFail ?? liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? L08RsCopy.hiccup,
                     showsBack: true
                 ) {
                     if data != nil {
@@ -1280,7 +1303,8 @@ struct ClubEnrollPage: View {
     init(state: String, clubID: String? = nil) {
         self.state = state
         self.clubID = clubID
-        _phase = State(initialValue: state)
+        // Live: start on the skeleton (not an empty list) until the roster board has been read.
+        _phase = State(initialValue: CheinData.resolve(L08ClubsData.self) != nil ? "loading" : state)
         _refreshing = State(initialValue: state == "refreshing")
         _stale = State(initialValue: state == "stale")
     }
@@ -1578,7 +1602,7 @@ struct ClubEnrollPage: View {
             }
             ForEach(Array(item.regs.enumerated()), id: \.element.id) { index, reg in
                 HStack(spacing: CheinRadius.s) {
-                    Button { checkin(registration: String(index + 1), redeemed: true) } label: {
+                    Button { checkin(registration: registrationID(reg), redeemed: true) } label: {
                         HStack(spacing: CheinRadius.s) {
                             L08RsAvatar(name: reg.name, size: CheinHit.minimum - CheinRadius.m + CheinRadius.xs / 4, path: avatar(reg))
                             L08Text(copy: reg.name, style: .body)
@@ -1589,7 +1613,7 @@ struct ClubEnrollPage: View {
                     }
                     .buttonStyle(L08PressStyle())
                     .accessibilityLabel(Text(CheinCopy(zh: "查看 \(reg.name.zh) 的报名与退款", en: "View \(reg.name.en) sign-up and refund").text(lang)))
-                    Button { checkin(registration: String(index + 1), redeemed: reg.redeemed) } label: {
+                    Button { checkin(registration: registrationID(reg), redeemed: reg.redeemed) } label: {
                         Text((reg.redeemed ? CheinCopy(zh: "已核销", en: "Redeemed") : CheinCopy(zh: "待核销", en: "Awaiting redemption")).text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(reg.redeemed ? CheinColor.success : CheinColor.warning)
@@ -1648,8 +1672,12 @@ struct ClubEnrollPage: View {
             phase = "empty"
         case .loading:
             break
-        case .failed:
-            phase = "error"
+        case .failed(let message):
+            switch message {
+            case L08LiveFail.offline: phase = "offline"
+            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            default: phase = "error"
+            }
         }
     }
 

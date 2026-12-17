@@ -1275,6 +1275,8 @@ struct ClubApplyPage: View {
     @State private var live: String?
     @State private var liveStarted = false
     @State private var allowance: Int?
+    /// Live: the last submit's result is unconfirmed (`.unknown`), so the inline error offers 重新检查, never a resend.
+    @State private var submitUnknown = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
@@ -1460,7 +1462,27 @@ struct ClubApplyPage: View {
                             .frame(minHeight: 420, alignment: .topLeading)
                             .id("body-\(step)")
                             if let submitError {
-                                L08FmInlineErr(title: CheinCopy(zh: "提交没有完成", en: "Submission didn't go through"), detail: submitError, action: L08Strings.retry) { advance() }
+                                L08FmInlineErr(
+                                    title: CheinCopy(zh: "提交没有完成", en: "Submission didn't go through"),
+                                    detail: submitError,
+                                    action: submitUnknown ? CheinCopy(zh: "重新检查", en: "Recheck") : L08Strings.retry
+                                ) {
+                                    if submitUnknown {
+                                        // The result is unconfirmed: re-read the host status instead of sending again.
+                                        Task { @MainActor in
+                                            await loadStatus(first: false)
+                                            if mode == "done" {
+                                                submitUnknown = false
+                                                self.submitError = nil
+                                            } else if live == "normal" {
+                                                // Still not a host: the application did not land, so 重试 is safe again.
+                                                submitUnknown = false
+                                            }
+                                        }
+                                    } else {
+                                        advance()
+                                    }
+                                }
                                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                                     .l08FmRise()
                             }
@@ -1881,6 +1903,7 @@ struct ClubApplyPage: View {
     }
 
     private func applyResult(_ result: L08HostApplyResult) {
+        submitUnknown = false
         switch result {
         case .accepted(let granted):
             if let granted { allowance = granted }
@@ -1898,6 +1921,7 @@ struct ClubApplyPage: View {
             }
         case .unknown(let message):
             failTicks += 1
+            submitUnknown = true
             withAnimation(CheinMotion.pop) {
                 submitError = message.map { CheinCopy(zh: $0, en: $0) }
                     ?? CheinCopy(zh: "提交结果还没确认，请稍后回到这里查看", en: "We couldn't confirm the result yet. Check back here in a moment")
@@ -1907,7 +1931,8 @@ struct ClubApplyPage: View {
 
     private func addCert() {
         guard certs.count < 9 else { return }
-        let willFail = certs.count == 2
+        // The prototype's third photo fails once; live mode never fakes an upload failure.
+        let willFail = data == nil && certs.count == 2
         let cert = L08Cert(uploading: true, failed: false)
         certArt[cert.id] = certs.count % 4
         certAdds += 1
@@ -1991,6 +2016,8 @@ struct ClubCreatePage: View {
     @State private var live: String?
     @State private var liveStarted = false
     @State private var createdClubID: String?
+    /// Live: the last create is unconfirmed (`.unknown`); the inline error opens 我的俱乐部 instead of 重试.
+    @State private var createUnknown = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
@@ -2181,9 +2208,14 @@ struct ClubCreatePage: View {
                                 L08FmInlineErr(
                                     title: CheinCopy(zh: "创建没有完成", en: "Couldn't finish creating"),
                                     detail: error,
-                                    action: nameTaken ? CheinCopy(zh: "去改名称", en: "Change name") : L08Strings.retry
+                                    action: nameTaken
+                                        ? CheinCopy(zh: "去改名称", en: "Change name")
+                                        : (createUnknown ? CheinCopy(zh: "查看我的俱乐部", en: "View my clubs") : L08Strings.retry)
                                 ) {
-                                    if nameTaken {
+                                    if createUnknown && !nameTaken {
+                                        // Unconfirmed create: never resend blindly; the club list shows whether it exists.
+                                        session.leaveForm(to: CheinLink.to("club-mine"))
+                                    } else if nameTaken {
                                         withAnimation(CheinMotion.push) {
                                             step = 3
                                             submitError = nil
@@ -2668,6 +2700,7 @@ struct ClubCreatePage: View {
 
     private func createResult(_ result: L08CreateResult) {
         let taken = CheinCopy(zh: "俱乐部名称已被使用，请换一个", en: "That club name is taken. Please choose another")
+        createUnknown = false
         switch result {
         case .created(let clubID), .pendingReview(let clubID):
             createdClubID = clubID
@@ -2691,6 +2724,7 @@ struct ClubCreatePage: View {
             }
         case .unknown(let message):
             failTicks += 1
+            createUnknown = true
             withAnimation(CheinMotion.pop) {
                 submitError = message.map { CheinCopy(zh: $0, en: $0) }
                     ?? CheinCopy(zh: "创建结果还没确认，请稍后在我的俱乐部查看", en: "We couldn't confirm the result yet. Check My clubs in a moment")
