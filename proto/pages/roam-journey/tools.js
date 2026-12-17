@@ -17,7 +17,7 @@
     const items = zero ? [] : ITEMS[MR.kind].map(([t, dt]) => [t, dt.replace(/^12/, String(MR.m))]);
     return `${state === 'error' ? RJ.banner('暂时没读到，请重试', '重试') : ''}${state === 'signed-out' ? loginMsg('请先登录后使用') : ''}
       ${state === 'loading' ? '<div class="pad small muted">正在读取当月记录…</div>' : ''}
-      ${!zero && state !== 'loading' && state !== 'signed-out' ? `<div class="§hero">${d.c[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${d.c[1]}</b><span>首次地点</span></div><div><b>${d.c[2]}</b><span>城市签</span></div></div>` : ''}
+      ${!zero && state !== 'loading' && state !== 'signed-out' ? `<div class="§hero">${d.c[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${d.c[1]}</b><span>首次地点</span></div><div><b>${d.c[2]}</b><span>城市签</span></div></div><p class="tiny faint" style="margin:10px 16px 0">仅权威完成路线会话、主题首次通关、已结算漫游地点与本人有效城市签；不从报名或客户端进度推测完成</p>` : ''}
       <div class="chips" data-pickgroup>${KINDS.map((k, i) => `<button class="${i === MR.kind ? 'sel' : ''}" data-rjact="mrKind" data-i="${i}">${k}</button>`).join('')}</div>
       ${!zero && state === 'normal' ? `<div style="font:700 17px var(--sysd);margin:18px 16px 4px">每周${KINDS[MR.kind]}</div><div class="§chart">${weeks.map((c, i) => `<div class="§col${c === max && max ? ' max' : ''}" data-rjact="mrWeek" data-label="第${i + 1}周 · ${c} 次"><b>${c}</b><div class="§bar" style="height:${max ? Math.max(6, (c / max) * 100) : 6}px"></div><span>第${i + 1}周</span></div>`).join('')}</div>` : ''}
       ${items.length && state === 'normal' ? `<div class="group">${items.map(([t, dt]) => `<div class="cell §rise" data-push="roam-record"><div class="tx"><b>${esc(t)}</b><span>2026-${dt} · ${KINDS[MR.kind]}</span></div></div>`).join('')}</div><div class="tiny faint" style="text-align:center;margin:14px;cursor:pointer" data-rjact="mrMore">读取下一页</div>` : state === 'normal' || state === 'empty' ? '<div style="text-align:center;font:700 15px var(--sysd);margin:50px 0">这一类本月没有记录</div>' : ''}`;
@@ -97,21 +97,25 @@
   const rng = (i) => { const t = RJ.today; const a = RANGES[i][1] === 'y' ? new Date(2026, 0, 1) : RJ.addDays(t, RANGES[i][1]); return [RJ.ymd(a), RJ.ymd(RJ.addDays(t, 1))]; };
   RJ.page({
     id: 'tools-export', title: '导出探索记录', area: AREA, route: '/subpackageTools/exploration-export/index',
-    states: ['normal', 'prepared', 'reading', 'ready', 'no-records', 'error', 'signed-out'],
+    states: ['normal', 'prepared', 'reading', 'ready', 'no-records', 'error', 'stale', 'incomplete', 'signed-out'],
     refs: { 'signed-out': 'F101-exploration-export', normal: 'F101-exploration-export' },
     render: ({ state }) => {
       const head = RJ.lt('导出探索记录');
       const ri = RJ.st.exRange || 0; const [a, b] = rng(ri);
-      if (state === 'normal' || state === 'error' || state === 'signed-out') return `${head}${state === 'error' ? RJ.banner('导出暂时没准备好', '重试') : ''}${state === 'signed-out' ? loginMsg() : ''}
+      if (state === 'normal' || state === 'error' || state === 'signed-out' || state === 'stale') return `${head}${state === 'error' ? RJ.banner('导出暂时没准备好', '重试') : ''}${state === 'stale' ? RJ.banner('来源已变化，已有部分不完整，请重新准备') : ''}${state === 'signed-out' ? loginMsg() : ''}
         <div class="chips">${RANGES.map(([l], i) => `<button class="${i === ri ? 'sel' : ''}" data-rjact="exRange" data-i="${i}">${l}</button>`).join('')}</div><div style="height:12px"></div>
         <div class="group">${dateRow('ex-a', '开始', a)}${dateRow('ex-b', '结束（不含）', b)}</div>
         <div class="pad" style="margin-top:20px"><button class="btn primary"${state === 'signed-out' ? ' disabled' : ''} data-busy data-busy-then='{"state":"prepared"}'>准备导出</button></div>`;
-      const exp = state === 'no-records' ? 0 : 128; const cnt = { prepared: 0, reading: 64, ready: 128, 'no-records': 0 }[state];
+      const exp = state === 'no-records' ? 0 : 128; const cnt = { prepared: 0, reading: 64, ready: 128, 'no-records': 0, incomplete: 64 }[state];
       const pct = exp ? Math.round((cnt / exp) * 100) : 100;
       return `${head}<div class="§card"><div class="between" style="align-items:baseline"><span style="font:900 italic 44px var(--sysd)" data-h="pct">${pct}%</span><span class="small" style="color:rgba(255,255,255,.8)" data-h="cnt">已读取 ${cnt} / ${exp} 条</span></div><div class="§tbar"><i data-h="bar" style="width:${pct}%"></i></div></div>
         ${state === 'no-records' ? '<div class="pad small muted" style="text-align:center;margin:20px 0">这个范围内没有记录</div>' : ''}
+        ${state === 'incomplete' ? RJ.banner('导出未完成，请继续读取所有分块') : ''}
         ${state === 'ready' ? `<div class="§card §exfile"><span class="§exic">探索记录</span><div><b>探索记录 · ${RANGES[ri][0]}</b><div class="tiny muted">${exp} 条 · JSONL</div></div></div>` : ''}
-        <div class="pad gap8" style="margin-top:12px">${state === 'ready' ? `<button class="btn primary" data-sheet="share">分享</button><button class="btn secondary" data-busy data-busy-then='{"toast":"文件分享已完成"}'>保存到手机</button>` : state === 'reading' ? `<div class="small muted" style="text-align:center" data-h="rd">正在读取下一块…</div>` : state === 'prepared' ? '<button class="btn primary" data-state="reading">开始读取</button>' : ''}<button class="btn secondary" data-state="normal">重新选择范围</button></div>`;
+        <div class="pad gap8" style="margin-top:12px">${state === 'ready' ? `<button class="btn primary" data-sheet="share" aria-label="分享完整文件">分享</button><button class="btn secondary" data-busy data-busy-then='{"toast":"已保存到手机"}' aria-label="保存完整文件">保存到手机</button>` : state === 'incomplete' ? `<button class="btn primary" data-toast="导出未完成，请继续读取所有分块" aria-label="分享完整文件">分享</button><button class="btn secondary" data-state="reading">继续读取</button>` : state === 'reading' ? `<div class="small muted" style="text-align:center" data-h="rd">正在读取下一块…</div>` : state === 'prepared' ? '<button class="btn primary" data-state="reading">开始读取</button>' : ''}<button class="btn secondary" data-state="normal">重新选择范围</button></div>`;
+    },
+    sheets: {
+      share: () => `<h4>分享完整文件</h4><div class="pad gap8"><p class="small muted">探索记录 · JSONL</p><button class="btn primary" data-busy data-busy-then='{"toast":"文件分享已完成"}'>分享</button><button class="btn secondary" data-busy data-busy-then='{"toast":"已保存到手机"}' aria-label="保存完整文件">保存完整文件</button></div>`,
     },
     bind: (root, ctx) => {
       if (ctx.state !== 'reading') return;

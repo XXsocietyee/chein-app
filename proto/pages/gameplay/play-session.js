@@ -125,7 +125,7 @@
 
   P.page({
     id: 'play-session', title: '游玩', area: '玩法', route: '/pages/play/index',
-    states: ['normal', 'loading', 'intro', 'flight', 'gate', 'leg', 'hold', 'journal', 'story', 'success', 'free', 'ended', 'offline', 'need-pass', 'signup', 'signed-out', 'error', 'empty', 'missing-param', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused'],
+    states: ['normal', 'loading', 'intro', 'flight', 'gate', 'leg', 'hold', 'journal', 'story', 'success', 'free', 'ended', 'offline', 'need-pass', 'signup', 'signed-out', 'error', 'empty', 'missing-param', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused', 'lead-ended', 'lead', 'lead-follow', 'lead-retry', 'coupon', 'face-down', 'face-down-on', 'face-down-done', 'chapter-video', 'board-empty', 'clues-empty', 'team-consent'],
     refs: { normal: 'B12-play-classic', free: 'B13-play-free' },
     nav: false,
     sheets: {
@@ -169,6 +169,9 @@
       lightbox: () => ({ html: `<div class="pad"><div style="height:520px;border-radius:16px;background:url(assets/gameplay/ch-9914611.jpg) center/contain no-repeat #000"></div><button class="btn secondary" style="margin-top:12px" data-close>关闭</button></div>`, full: true }),
       share: () => `<h4>分享</h4><div class="pad"><div class="gameplay-card" style="text-align:center"><div class="gameplay-k">通关</div><div class="gameplay-h2">收下白袜团长的小鱼干签</div><div style="height:200px;border-radius:12px;background:url(${th().cover}) center/cover;margin:10px 0"></div><b>${esc(th().name)}</b><div class="gameplay-sub">上海 · 8 站 · ${th().km} 公里</div></div><div class="row" style="margin-top:12px"><button class="btn secondary" data-toast="已保存到相册">存到相册</button><button class="btn primary" data-push="channel-chat" data-params='{"share":"play"}'>发到频道</button></div><div style="height:20px"></div></div>`,
       mappop: () => ({ html: `<div class="pad"><div class="gameplay-k">导航 · 第 1 站</div><div class="gameplay-h2">201 米后到达</div><div class="gameplay-sub">永嘉路红砖街角</div><div style="height:420px;border-radius:22px;overflow:hidden;margin:12px 0">${GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: GP.routePins, done: doneCount() - 1, streets: false, ps: 0.7, me: { x: 78, y: 30 } })}</div><button class="btn primary" data-close>好的</button></div>`, full: true }),
+      board: () => `<h4>同行者榜</h4><div class="pad" style="text-align:center"><b>这一场还没人上榜，你走一关就是第一名</b><div style="height:16px"></div><button class="btn secondary" data-close>关闭</button></div>`,
+      cluebook: () => `<h4>线索册</h4><div class="pad" style="text-align:center"><p class="gameplay-sub">暂无线索，推进剧情后线索会沉淀在这里</p><button class="btn secondary" data-sheet="bag">背包</button><button class="btn" style="background:none;color:var(--ink2);height:44px" data-close>收起线索册</button></div>`,
+      consent: () => `<h4>同场路线</h4><div class="pad"><div class="between" style="margin:8px 0 18px"><b>让同场队伍看到我的路线</b><button class="btn secondary small" data-toggle aria-label="让同场队伍看到我的路线">开</button></div><button class="btn primary" data-busy data-busy-then='{"state":"normal","toast":"已开始"}'>开始</button><div style="height:12px"></div></div>`,
     },
     render: ({ state }) => {
       if (state === 'nav' || (state && state.indexOf('nav-') === 0)) return GP.turnNav.view('story', state);
@@ -190,11 +193,23 @@
       if (state === 'success') return finish(false);
       if (state === 'ended') return finish(true);
       if (state === 'free') return free();
-      const banner = state === 'offline' ? `<div class="banner err" style="position:sticky;top:106px;z-index:21;margin:0 16px" data-busy data-busy-then='{"state":"normal"}' role="button">${I('wifioff', 16)}路线状态暂未同步，请稍后重试</div>` : '';
-      return lookWrap(banner + stream(Math.min(S.ci, playable().length - 1)));
+      const note = {
+        offline: `<div class="banner err" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0" data-busy data-busy-then='{"state":"normal"}' role="button">${I('wifioff', 16)}路线状态暂未同步，请稍后重试</div>`,
+        'lead-ended': `<div class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0">本场已结束 · 你完成了 3/8 站</div>`,
+        lead: `<div class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0">到场 4/6 人 · 第一章<span style="margin-left:12px">队长带领中 · 工具在更多</span></div>`,
+        'lead-follow': `<div class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0">到场 4/6 人 · 第一章<span style="margin-left:12px">队长带队中</span></div>`,
+        'lead-retry': `<button class="banner err" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0;width:calc(100% - 32px);border:0;text-align:left" data-busy data-busy-then='{"state":"normal"}'>网络状态暂未刷新 · 点击重试</button>`,
+        coupon: `<button class="banner" style="position:sticky;top:8px;z-index:30;margin:8px 16px 0;width:calc(100% - 32px);border:0;text-align:left" data-push="coupon-wallet"><b>已放入卡券包</b><div class="small">到店有礼 · 点击查看</div></button>`,
+      }[state] || '';
+      const ritual = state === 'face-down' || state === 'face-down-on' || state === 'face-down-done' ? `<div style="position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:28px"><div class="card" style="width:100%;text-align:center;padding:28px 20px"><div class="gameplay-k">三十秒留白仪式</div><div style="font:800 56px var(--sysd);margin:8px 0">${state === 'face-down-done' ? '完成' : state === 'face-down-on' ? '24s' : '30s'}</div><p class="gameplay-sub">${state === 'face-down-done' ? '此刻已被轻轻接住，继续回到故事' : state === 'face-down-on' ? '静默凝视中，请保持片刻宁静…' : '将手机正面朝下静置 30 秒，听听此刻的街道'}</p>${state === 'face-down' ? '<button class="btn primary" data-state="face-down-on">静默凝视 30 秒</button>' : ''}${state === 'face-down-done' ? '<button class="btn primary" data-state="normal">继续</button>' : '<button class="btn" style="background:none;color:var(--ink2);height:44px" data-state="normal">先收起</button>'}</div></div>` : '';
+      const film = state === 'chapter-video' ? `<div style="position:absolute;inset:0;z-index:40;background:#000" role="button" aria-label="跳过视频"><button class="btn secondary" style="position:absolute;top:70px;right:16px;width:auto;padding:0 16px" data-state="normal">跳过</button><button class="btn secondary" style="position:absolute;right:16px;bottom:40px;width:auto;padding:0 16px" data-toast="已开声音">开声音</button></div>` : '';
+      return lookWrap(note + stream(Math.min(S.ci, playable().length - 1)) + ritual + film);
     },
     bind: (root, { state }) => {
       if (state === 'nav' || (state && state.indexOf('nav-') === 0)) { GP.turnNav.mount(root, 'story', state); return; }
+      if (state === 'board-empty') setTimeout(() => { if (root.isConnected) P.openSheet('board'); }, 80);
+      if (state === 'clues-empty') setTimeout(() => { if (root.isConnected) P.openSheet('cluebook'); }, 80);
+      if (state === 'team-consent') setTimeout(() => { if (root.isConnected) P.openSheet('consent'); }, 80);
       if (state === 'success' || state === 'ended') { const c = root.querySelector('.gameplay-count'); if (c) GP.countUp(c, +c.dataset.to, 1200); }
       if (state === 'flight') { const t = setTimeout(() => {}, 0); clearTimeout(t); }
     },

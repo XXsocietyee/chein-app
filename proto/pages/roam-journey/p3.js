@@ -92,17 +92,27 @@
   /* ======================= p3-stamp-camera ======================= */
   RJ.page({
     id: 'p3-stamp-camera', title: '集邮相机', area: AREA, route: '/subpackageP3/pages/stamp-camera/index/index',
-    states: ['normal', 'shot', 'saving', 'save-error', 'cam-denied'],
+    states: ['normal', 'shot', 'saving', 'save-error', 'save-blocked', 'cam-denied', 'cam-fail', 'cam-noset', 'pending', 'confirm-pending', 'shutter-fail'],
     nav: false,
     render: ({ state }) => {
-      const shot = state !== 'normal' && state !== 'cam-denied';
-      const card = `<div class="§cam" style="top:110px;height:440px;background-image:url(${RJ.covers[3]})">${state === 'cam-denied' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没有打开</b><span class="small muted">需要相机权限才能拍邮票</span><button class="btn primary small" data-dialog='{"title":"去设置里开启相机？","ok":"去设置","then":{"state":"normal"}}'>去设置里开启</button></div>` : shot ? '' : '<div class="live"></div><div class="§hint">邮票比例 4 : 5 · 双指缩放</div><div class="flash" data-h="flash"></div>'}
-        ${state === 'save-error' ? `<div style="position:absolute;left:12px;right:12px;bottom:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.75)" class="between"><div><b class="small" style="color:#FF6961">没有存进去</b><div class="tiny muted">网络开小差了，照片还在</div></div><button class="btn small secondary" data-busy data-busy-then='{"state":"saving"}'>重试</button></div>` : ''}</div>`;
+      const camErr = state === 'cam-denied' || state === 'cam-fail' || state === 'cam-noset';
+      const shot = state !== 'normal' && state !== 'shutter-fail' && !camErr;
+      const errCard = state === 'cam-denied' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没有打开</b><span class="small muted">需要相机权限才能拍邮票</span><button class="btn primary small" data-dialog='{"title":"去设置里开启相机？","ok":"去设置","then":{"state":"normal"}}'>去设置里开启</button></div>`
+        : state === 'cam-fail' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没能启动</b><button class="btn primary small" data-dialog='{"title":"去设置里开启相机？","ok":"去设置","then":{"state":"normal"}}'>去设置里开启</button></div>`
+        : state === 'cam-noset' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>相机没能启动</b><button class="btn secondary small" data-back>返回上一页</button></div>` : '';
+      const saveBanner = state === 'save-error' ? ['没有存进去', '网络开小差了，照片还在'] : state === 'save-blocked' ? ['暂时未能存入', '暂时无法安全保存，请稍后重试'] : state === 'pending' || state === 'confirm-pending' ? ['入册结果待确认', '保存结果待确认，请重试'] : null;
+      const card = `<div class="§cam" style="top:110px;height:440px;background-image:url(${RJ.covers[3]})">${errCard || (shot ? '' : '<div class="live"></div><div class="§hint">邮票比例 4 : 5 · 双指缩放</div><div class="flash" data-h="flash"></div>')}
+        ${state === 'shutter-fail' ? '<div class="banner err" style="position:absolute;left:12px;right:12px;bottom:12px">拍摄失败</div>' : ''}
+        ${saveBanner ? `<div style="position:absolute;left:12px;right:12px;bottom:12px;padding:12px;border-radius:12px;background:rgba(0,0,0,.75)" class="between"><div><b class="small" style="color:#FF6961">${saveBanner[0]}</b><div class="tiny muted">${saveBanner[1]}</div></div><button class="btn small secondary" data-busy data-busy-then='{"state":"saving"}'>重试</button></div>` : ''}</div>`;
+      const retake = state === 'confirm-pending' ? 'data-toast="请先确认上次入册结果"' : 'data-state="normal"';
       return `<div class="§sg"></div>${card}<button class="glass-btn §camx" style="top:122px" data-back aria-label="关闭">${I('xmark', 18)}</button>
-        ${state === 'normal' ? '<button class="§shutter" style="bottom:150px" data-rjact="stampShot" aria-label="拍照"></button>' : ''}
-        ${shot ? `<div class="§rv" style="top:572px"><button class="btn secondary" data-state="normal"${state === 'saving' ? ' disabled' : ''}>重拍</button><button class="btn primary${state === 'saving' ? ' busy' : ''}" data-rjact="stampSave">${state === 'saving' ? '存入中…' : '存入集邮册'}</button></div>` : ''}`;
+        ${state === 'normal' || state === 'shutter-fail' ? `<button class="§shutter" style="bottom:150px" data-rjact="stampShot" aria-label="拍照"></button>` : ''}
+        ${shot ? `<div class="§rv" style="top:572px"><button class="btn secondary" ${retake}${state === 'saving' ? ' disabled' : ''}>重拍</button><button class="btn primary${state === 'saving' ? ' busy' : ''}" data-rjact="stampSave">${state === 'saving' ? '存入中…' : '存入集邮册'}</button></div>` : ''}`;
     },
-    bind: (root, ctx) => { if (ctx.state === 'saving') setTimeout(() => { if (RJ.alive(root)) { P.toast('已存入集邮册'); P.nav.pop(); } }, 1200); },
+    bind: (root, ctx) => {
+      if (ctx.state === 'saving') setTimeout(() => { if (RJ.alive(root)) { P.toast('已存入集邮册'); P.nav.pop(); } }, 1200);
+      if (ctx.state === 'confirm-pending') setTimeout(() => { if (RJ.alive(root)) P.toast('请先确认上次入册结果'); }, 200);
+    },
   });
   RJ.act('stampShot', (t) => { const f = t.closest('.screen').querySelector('[data-h="flash"]'); if (f) f.classList.add('on'); setTimeout(() => P.nav.setState('shot'), 420); });
   RJ.act('stampSave', () => P.nav.setState('saving'));
@@ -111,7 +121,7 @@
   const pileSpots = (n) => Array.from({ length: n }, (_, i) => ({ x: 10 + ((i * 97) % 260), y: 400 - Math.floor(i / 4) * 70 - ((i * 31) % 30), r: ((i * 53) % 50) - 25 }));
   RJ.page({
     id: 'p3-object-cards', title: '藏品', area: AREA, route: '/subpackageP3/pages/object-cards/index/index',
-    states: ['normal', 'gathered', 'filtered', 'filtered-empty', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
+    states: ['normal', 'gathered', 'filtered', 'filtered-empty', 'loading', 'empty', 'error', 'signed-out', 'no-permission', 'cat-failed', 'rename-fail', 'rename-net'],
     refs: { normal: 'F94-object-cards-grid', empty: 'F94-object-cards-grid' },
     nav: { title: '', clear: true },
     render: ({ state }) => {
@@ -125,15 +135,17 @@
       if (state === 'empty' || state === 'filtered-empty') return head + `<div class="§pile"><div class="§ground"></div>${RJ.empty(state === 'empty' ? '还没有收过东西' : '这一类还没收过东西', '', '', null, 'bag')}</div>`;
       const list = state === 'filtered' ? RJ.objects.filter((o) => o.key === 'food') : RJ.objects;
       const spots = pileSpots(list.length);
-      return `${head}<div class="§pile"><div class="§ground"></div>${list.map((o, i) => { const g = state === 'gathered'; const p = spots[i]; return `<div class="§obj drop" style="left:${g ? 130 + ((i * 13) % 40) - 20 : p.x}px;top:${g ? 200 + ((i * 17) % 40) - 20 : p.y}px;transform:rotate(${g ? i * 51 : p.r}deg);animation-delay:${i * 0.12}s" data-rjact="sheet" data-name="obj" data-arg="${o.id}" role="button" aria-label="${esc(o.title)}"><img src="${o.img}" alt=""></div>`; }).join('')}</div>`;
+      const catFail = state === 'cat-failed' ? '<div class="banner" style="margin:8px 16px">这一类没读到，再点一次试试</div>' : '';
+      return `${head}${catFail}<div class="§pile"><div class="§ground"></div>${list.map((o, i) => { const g = state === 'gathered'; const p = spots[i]; return `<div class="§obj drop" style="left:${g ? 130 + ((i * 13) % 40) - 20 : p.x}px;top:${g ? 200 + ((i * 17) % 40) - 20 : p.y}px;transform:rotate(${g ? i * 51 : p.r}deg);animation-delay:${i * 0.12}s" data-rjact="sheet" data-name="obj" data-arg="${o.id}" role="button" aria-label="${esc(o.title)}"><img src="${o.img}" alt=""></div>`; }).join('')}</div>`;
     },
     sheets: {
       cats: () => `<h4>分类</h4><div class="§catg">${RJ.cats.map(([l, k]) => `<button class="§cat${k === 'all' ? ' on' : ''}" ${ui.attrs({ state: k === 'all' ? 'normal' : k === 'food' ? 'filtered' : 'filtered-empty' })}><img src="${RJ.A('cat-' + k + '.png')}" alt="">${l}</button>`).join('')}</div><div style="height:12px"></div>`,
       obj: () => { const o = RJ.objects.find((x) => x.id === RJ.arg) || RJ.objects[0]; return `<h4>${esc(o.title)}</h4><div class="§center" style="margin-bottom:14px"><div class="§medal3d" style="width:180px;height:180px" data-rjact="spin"><div class="f" style="background:radial-gradient(circle,#2a2a2e,#151517);box-shadow:none"><img src="${o.img}" alt="" style="width:70%"></div><div class="b">${esc(o.place)}</div></div><span class="tiny faint">点一下翻面</span></div>
         <div class="group"><div class="§ocrow" data-sheet="rename"><span class="§ocdot" style="background:#0A84FF">${I('pencil', 13)}</span><span>名称</span><span class="v" data-h="oname">${esc(o.title)}</span></div><div class="§ocrow"><span class="§ocdot" style="background:#FF9F0A">${I('filter', 13)}</span><span>分类</span><span class="v">${esc(o.cat)}</span></div></div>
         <div class="group-title">物品信息</div><div class="group"><div class="§ocrow" data-push="poi-detail" data-params='{"id":"p1"}'><span class="§ocdot" style="background:#30D158">${I('pin', 13)}</span><span>地点</span><span class="v">${esc(o.place)}</span></div></div>${o.generating ? '<div class="tiny faint" style="text-align:center;margin-top:10px">3D 生成中</div>' : ''}<div style="height:10px"></div>`; },
-      rename: () => `<h4>改名</h4><div class="field"><label>卡名</label><input maxlength="64" value="外滩夜行票根" placeholder="给这张卡起个名字" data-h="rn"><div class="hint"><span data-h="rne"></span><span data-h="rnc">6/64</span></div></div><div class="pad"><button class="btn primary" data-rjact="rename">保存</button></div>`,
+      rename: (ctx) => { const err = ctx.state === 'rename-fail' ? '改名没成功，请稍后重试' : ctx.state === 'rename-net' ? '网络异常，请重试' : ''; return `<h4>改名</h4><div class="field${err ? ' err' : ''}"><label>卡名</label><input maxlength="64" value="外滩夜行票根" placeholder="给这张卡起个名字" data-h="rn"><div class="hint"><span data-h="rne">${err}</span><span data-h="rnc">6/64</span></div></div><div class="pad"><button class="btn primary" data-rjact="rename">保存</button></div>`; },
     },
+    bind: (root, ctx) => { if (ctx.state === 'rename-fail' || ctx.state === 'rename-net') setTimeout(() => { if (RJ.alive(root)) P.openSheet('rename'); }, 80); },
   });
   RJ.act('spin', (t) => { const r = (+(t.dataset.r || 0)) + 180; t.dataset.r = r; t.style.transform = `rotateY(${r}deg)`; });
   RJ.act('rename', (t) => { const sh = t.closest('.sheet'); const v = sh.querySelector('[data-h="rn"]').value.trim(); if (!v) { sh.querySelector('[data-h="rne"]').textContent = '名字不能为空'; sh.querySelector('.field').classList.add('err'); return; } t.classList.add('busy'); setTimeout(() => { P.closeOverlays(); P.toast('已改名为「' + v + '」'); }, 700); });

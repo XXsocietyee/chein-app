@@ -16,7 +16,7 @@
   /* ======================= journey-report ======================= */
   RJ.page({
     id: 'journey-report', title: '本局战报', area: AREA, route: '/subpackageJourney/pages/report/index',
-    states: ['normal', 'in-progress', 'legacy', 'loading', 'missing-param', 'signed-out', 'gone', 'no-permission', 'error'],
+    states: ['normal', 'in-progress', 'legacy', 'loading', 'missing-param', 'signed-out', 'gone', 'no-permission', 'error', 'memory-loading', 'memory-empty', 'memory-fail'],
     refs: { 'missing-param': 'F309-journey-report-missing-param' },
     render: ({ state }) => {
       const t = ctitle(state === 'legacy' ? '主题记录' : '本局战报');
@@ -32,9 +32,15 @@
     },
     sheets: {
       rank: () => ({ html: `<h4>榜单</h4><div class="pad">${RJ.rankBoard()}</div>` }),
-      memory: () => `<h4>本局回忆</h4><div class="pad"><div class="small muted" style="margin-bottom:12px">探索者 · 阿柚 · 小北</div>${[['12月10日', '老码头', '19:32', '第一条线索藏在缆桩下。', RJ.covers[0]], ['', '外滩源', '19:58', '拍到了钟楼亮灯。', ''], ['', '河畔咖啡', '20:40', '', RJ.covers[2]]].map(([d, n, t, x, pic]) => `${d ? `<div class="tiny faint" style="margin:6px 0">${d}</div>` : ''}<div class="row" style="align-items:flex-start;gap:12px;margin-bottom:14px"><span style="width:10px;height:10px;border-radius:5px;background:#FFD60A;margin-top:6px;flex:0 0 auto"></span><div style="flex:1"><div class="between"><b>${n}</b><span class="tiny faint">${t}</span></div>${x ? `<div class="small muted">${x}</div>` : ''}${pic ? `<img src="${pic}" alt="" style="width:100%;height:130px;object-fit:cover;border-radius:12px;margin-top:8px">` : ''}</div></div>`).join('')}</div>`,
+      memory: (ctx) => {
+        if (ctx.state === 'memory-loading') return `<h4>本局回忆</h4><div class="pad">${ui.skeleton('list')}</div>`;
+        if (ctx.state === 'memory-fail') return `<h4>本局回忆</h4><div class="pad" style="text-align:center"><b>回忆暂未加载</b><button class="btn primary" style="margin-top:16px" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+        if (ctx.state === 'memory-empty') return `<h4>本局回忆</h4><div class="pad" style="text-align:center;padding:28px 16px"><b>这一局还没有回忆</b></div>`;
+        return `<h4>本局回忆</h4><div class="pad"><div class="small muted" style="margin-bottom:12px">探索者 · 阿柚 · 小北</div>${[['12月10日', '老码头', '19:32', '第一条线索藏在缆桩下。', RJ.covers[0]], ['', '外滩源', '19:58', '拍到了钟楼亮灯。', ''], ['', '河畔咖啡', '20:40', '', RJ.covers[2]]].map(([d, n, t, x, pic]) => `${d ? `<div class="tiny faint" style="margin:6px 0">${d}</div>` : ''}<div class="row" style="align-items:flex-start;gap:12px;margin-bottom:14px"><span style="width:10px;height:10px;border-radius:5px;background:#FFD60A;margin-top:6px;flex:0 0 auto"></span><div style="flex:1"><div class="between"><b>${n}</b><span class="tiny faint">${t}</span></div>${x ? `<div class="small muted">${x}</div>` : ''}${pic ? `<img src="${pic}" alt="" style="width:100%;height:130px;object-fit:cover;border-radius:12px;margin-top:8px">` : ''}</div></div>`).join('')}</div>`;
+      },
       nodephoto: () => `<div class="pad"><img src="${RJ.covers[0]}" alt="节点照片" style="width:100%;border-radius:16px"><button class="btn secondary" style="margin-top:12px" data-close>关闭</button></div>`,
     },
+    bind: (root, ctx) => { if (ctx.state === 'memory-loading' || ctx.state === 'memory-empty' || ctx.state === 'memory-fail') setTimeout(() => { if (RJ.alive(root)) P.openSheet('memory'); }, 80); },
   });
 
   /* ======================= journey-landing ======================= */
@@ -44,19 +50,19 @@
   RJ.page({
     id: 'journey-landing', title: '同行邀请', area: AREA, route: '/subpackageJourney/pages/landing/index',
     // signed-out / full: owner review pending (state-gap lane, play) — an invite link opened by a guest, or after every seat went
-    states: ['normal', 'claimed', 'gift', 'gift-claimed', 'loading', 'missing-param', 'error', 'expired', 'signed-out', 'full'],
+    states: ['normal', 'claimed', 'gift', 'gift-claimed', 'loading', 'missing-param', 'error', 'expired', 'signed-out', 'gift-signed-out', 'full', 'pending', 'claim-fail', 'closed'],
     refs: { 'missing-param': 'F310-journey-landing-missing-param' },
     render: ({ state }) => {
-      const st = { loading: ['加载中'], 'missing-param': ['链接已失效', '返回', { back: '' }], error: ['链接暂未读取', '重试', { busy: '', 'busy-then': { state: 'normal' } }], expired: ['邀请已过期'], 'gift-claimed': ['礼物已被领取', '先逛逛', { tab: 'home' }], 'signed-out': ['登录后领取同行席位', '登录', { push: 'login' }, '阿柚给你留了一席，登录后回到这里领取', 'person'], full: ['席位已经领完了', '先逛逛', { tab: 'home' }, '这一局的同行席位都有人了，可以请阿柚再开一局', 'people'] }[state];
+      const st = { loading: ['加载中'], 'missing-param': ['链接已失效', '返回', { back: '' }], error: ['链接暂未读取', '重试', { busy: '', 'busy-then': { state: 'normal' } }], expired: ['邀请已过期'], 'gift-claimed': ['礼物已被领取', '先逛逛', { tab: 'home' }], 'signed-out': ['登录后领取同行席位', '登录', { push: 'login' }, '阿柚给你留了一席，登录后回到这里领取', 'person'], 'gift-signed-out': ['登录后领取礼物', '登录', { push: 'login' }, '登录后回到这里领取', 'gift'], full: ['席位已经领完了', '先逛逛', { tab: 'home' }, '这一局的同行席位都有人了，可以请阿柚再开一局', 'people'] }[state];
       if (st) return ctitle('') + (state === 'loading' ? ui.skeleton('profile') : RJ.empty(st[0], st[3] || '', st[1], st[2], st[4] || (state === 'gift-claimed' ? 'gift' : 'route')));
-      const gift = state === 'gift', claimed = state === 'claimed';
+      const gift = state === 'gift', claimed = state === 'claimed', pending = state === 'pending', claimFail = state === 'claim-fail';
       return `${ctitle(gift ? '朋友送你一张票' : claimed ? '已领取同行席位' : '阿柚邀请你同行')}
         <div class="§duo"><div class="§av">${gift ? I('gift', 36) : `<img src="${RJ.memoji[0]}" alt="" style="background:#fff">`}</div><div class="§link"><i></i><i></i><i></i></div><div class="§av you${claimed ? ' on' : ''}">${claimed ? '2' : I('plus', 30)}</div></div>
         ${gift ? '' : '<div style="text-align:center;font:600 15px var(--sysd)">阿柚</div>'}<div style="text-align:center;margin:8px 0 18px"><span class="§jnpill">外滩夜行 · 圣诞颂歌</span></div>
         <div style="font:700 17px var(--sysd);margin:0 20px 10px">怎么玩</div>${tilesHtml(0)}<div data-h="rules" style="margin:8px 0">${RULES[0].map(([k, on]) => `<div class="§rule"><i class="${on ? 'on' : ''}"></i>${k}<span>${on ? '开' : '关'}</span></div>`).join('')}</div>
-        <div class="group">${row('时间', '12月12日 19:30', { strong: 1 })}${row('集合', '外滩源 · 圆明园路口', { strong: 1, on: { asheet: { title: '导航', items: [{ t: '开始导航', gp: 'tn-open', tn: 'meet' }, { t: '苹果地图', toast: '打开苹果地图' }, { t: '高德地图', toast: '打开高德地图' }] } } })}${row('席位', claimed ? '第 2 席 · 已领取' : '剩 2 席', { strong: 1 })}</div>
+        <div class="group">${row('时间', '12月12日 19:30', { strong: 1 })}${row('集合', '外滩源 · 圆明园路口', { strong: 1, on: { asheet: { title: '导航', items: [{ t: '开始导航', gp: 'tn-open', tn: 'meet' }, { t: '苹果地图', toast: '打开苹果地图' }, { t: '高德地图', toast: '打开高德地图' }] } } })}${row('席位', claimed ? '第 2 席 · 已领取' : '剩 2 席', { strong: 1 })}${state === 'closed' ? row('报名', '已关闭', { strong: 1 }) : ''}</div>
         <div class="spacer"></div>
-        <div class="cta" style="flex-direction:column;align-items:center">${claimed ? '<button class="btn primary" data-push="journey-seats">去开局大厅</button>' : `<button class="btn primary" data-busy data-busy-then='{"state":"${gift ? 'gift-claimed' : 'claimed'}"}'>${gift ? '领取礼物' : '领取同行席位'}</button>`}<button class="link" style="color:var(--ink2);margin-top:6px" data-tab="home">先逛逛</button></div>`;
+        <div class="cta" style="flex-direction:column;align-items:center">${pending ? '<div class="small" style="color:var(--red);margin-bottom:8px">结果还没确认，请稍后查询</div><button class="btn primary" data-busy data-busy-then=\'{"state":"claimed"}\'>查询领取结果</button>' : claimFail ? '<div class="small" style="color:var(--red);margin-bottom:8px">领取失败</div><button class="btn secondary" data-busy data-busy-then=\'{"state":"claimed"}\'>自己购买</button>' : claimed ? '<button class="btn primary" data-push="journey-seats">去开局大厅</button>' : `<button class="btn primary" data-busy data-busy-then='{"state":"${gift ? 'gift-claimed' : 'claimed'}"}'>${gift ? '领取礼物' : '领取同行席位'}</button>`}<button class="link" style="color:var(--ink2);margin-top:6px" data-tab="home">先逛逛</button></div>`;
     },
   });
 
@@ -64,7 +70,7 @@
   RJ.page({
     id: 'journey-seats', title: '开局大厅', area: AREA, route: '/subpackageJourney/pages/seats/index',
     // signed-out: owner review pending (state-gap lane, play) — the lobby link is shared, seats belong to an account
-    states: ['normal', 'solo', 'loading', 'missing-param', 'no-permission', 'error', 'signed-out'],
+    states: ['normal', 'solo', 'loading', 'missing-param', 'no-permission', 'error', 'signed-out', 'invite-unknown', 'invite-fail', 'revoke-fail', 'transfer-pending'],
     refs: { 'missing-param': 'F311-journey-seats-missing-param' },
     render: ({ state }) => {
       const head = RJ.lt('开局大厅');
@@ -74,21 +80,23 @@
       if (state === 'signed-out') return head + RJ.empty('登录后进入开局大厅', '席位、邀请和转赠都跟着账号走', '登录', { push: 'login' }, 'person');
       if (state === 'error') return head + RJ.err('席位暂未加载', '重新加载');
       const solo = state === 'solo';
+      const actionErr = { 'invite-unknown': '结果还没确认，请稍后查询', 'invite-fail': '邀请失败', 'revoke-fail': '撤销失败' }[state] || '';
       const seat = (k, label, inner, tag, on) => `<div class="§seat ${k}"${ui.attrs(on)}><div class="c">${inner}${tag ? `<span class="tag">${tag}</span>` : ''}</div><small>${label}</small></div>`;
       return `${head}<div style="margin:0 16px 14px;border-radius:16px;overflow:hidden;position:relative;height:150px;background:url(${RJ.covers[0]}) center/cover"><div style="position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.8))"></div><b style="position:absolute;left:16px;bottom:14px;font:700 20px var(--sysd)">外滩夜行 · 圣诞颂歌</b></div>
         <div class="group" data-sheet="editme">${row('以 探索者 身份游玩', '编辑')}</div>
         ${solo ? '' : `<div class="between" style="margin:22px 16px 8px"><b style="font:700 17px var(--sysd)">一起玩的人 <span class="muted" style="font-weight:500">2/4</span></b><button class="link" data-sheet="invite">邀请</button></div>
         <div class="§seats">${seat('me', '探索者', `<img src="${RJ.memoji[2]}" alt="" style="background:#fff">`, '房主', { toast: '这是你' })}${seat('', '阿柚 · 第 2 席', `<img src="${RJ.memoji[0]}" alt="" style="background:#fff">`, '', { push: 'friend-profile' })}${seat('open', '空位', '+', '', { sheet: 'invite' })}${seat('open', '空位', '+', '', { sheet: 'invite' })}</div>
         <div style="font:700 17px var(--sysd);margin:22px 16px 10px">怎么玩</div>${tilesHtml(0)}
-        <div class="group-title">已邀请</div><div class="group"><div class="cell"><span style="font-weight:700;width:18px">3</span><div class="tx"><b>小北</b><span>链接 · 24 小时后过期</span></div><button class="link" style="color:var(--red)" data-dialog='{"title":"撤回邀请？","msg":"小北将不能再用这个链接加入","ok":"撤回","danger":true,"then":{"toast":"已撤回"}}'>撤回</button></div></div>
+        <div class="group-title">已邀请</div>${actionErr ? `<div class="banner err" style="margin:0 16px 10px">${actionErr}</div>` : ''}<div class="group"><div class="cell"><span style="font-weight:700;width:18px">3</span><div class="tx"><b>小北</b><span>链接 · 24 小时后过期</span></div><button class="link" style="color:var(--red)" data-dialog='{"title":"撤回邀请？","msg":"小北将不能再用这个链接加入","ok":"撤回","danger":true,"then":{"toast":"已撤回"}}'>撤回</button></div></div>
         <div class="group" style="margin-top:12px"><div class="cell"><span style="font-weight:700;width:18px">4</span><div class="tx"><b>可转赠</b></div><button class="link" data-sheet="transfer">转赠给同伴</button></div></div>`}
         <div class="spacer"></div><div class="cta"><button class="btn primary" data-push="play-session">去起点</button></div>`;
     },
     sheets: {
       invite: () => `<h4>邀请同行</h4><div class="pad gap12"><div style="border-radius:16px;overflow:hidden;position:relative;height:180px;background:url(${RJ.covers[0]}) center/cover"><div style="position:absolute;inset:0;background:rgba(0,0,0,.55)"></div><div style="position:absolute;left:16px;bottom:14px"><b style="font:700 20px var(--sysd)">外滩夜行 · 圣诞颂歌</b><div class="small muted">探索者 邀请你 · 剩 2 席</div></div><span style="position:absolute;right:14px;top:14px;width:64px;height:64px;background:#fff;border-radius:8px;color:#000;display:grid;place-items:center">${I('qr', 52)}</span></div><button class="btn primary" data-toast="已发送给微信好友">发给微信好友</button><button class="btn secondary" data-busy data-busy-then='{"toast":"已保存到相册"}'>保存图片</button></div>`,
-      transfer: () => `<h4>转赠第 4 席</h4><div class="field"><label>称呼</label><input maxlength="20" placeholder="对方怎么称呼" data-h="tn"></div><div class="field" data-h="tpf"><label>手机号</label><input inputmode="numeric" maxlength="11" placeholder="11 位手机号" data-h="tp"><div class="hint" data-h="tph"></div></div><div class="pad"><button class="btn primary" data-rjact="transfer">确认转赠</button></div>`,
+      transfer: (ctx) => `<h4>转赠第 4 席</h4><div class="field"><label>称呼</label><input maxlength="20" placeholder="对方怎么称呼" data-h="tn" value="${ctx.state === 'transfer-pending' ? '小北' : ''}"></div><div class="field" data-h="tpf"><label>手机号</label><input inputmode="numeric" maxlength="11" placeholder="11 位手机号" data-h="tp" value="${ctx.state === 'transfer-pending' ? '13800138000' : ''}"><div class="hint" data-h="tph"></div></div>${ctx.state === 'transfer-pending' ? '<div class="pad" style="padding-top:0"><div class="banner err">结果还没确认，请再点一次</div></div>' : ''}<div class="pad"><button class="btn primary" data-rjact="transfer">确认转赠</button></div>`,
       editme: () => `<h4>以谁的身份游玩</h4><div class="field"><label>游戏内称呼</label><input value="探索者" maxlength="12"></div><div class="pad"><button class="btn primary" data-busy data-busy-then='{"toast":"已保存"}'>保存</button></div>`,
     },
+    bind: (root, ctx) => { if (ctx.state === 'transfer-pending') setTimeout(() => { if (RJ.alive(root)) P.openSheet('transfer'); }, 80); },
   });
   RJ.act('transfer', (t) => { const sh = t.closest('.sheet'); const tp = sh.querySelector('[data-h="tp"]').value.replace(/\D/g, ''); const f = sh.querySelector('[data-h="tpf"]'); const h = sh.querySelector('[data-h="tph"]'); if (!sh.querySelector('[data-h="tn"]').value.trim()) { P.toast('请填写称呼'); return; } if (!/^1\d{10}$/.test(tp)) { f.classList.add('err'); h.textContent = '手机号格式不对'; return; } f.classList.remove('err'); h.textContent = ''; t.classList.add('busy'); setTimeout(() => { P.closeOverlays(); P.toast('已转赠，对方会收到短信'); }, 900); });
 
@@ -114,13 +122,14 @@
   const STEPS = ['normal', 'rank', 'rate', 'share'];
   RJ.page({
     id: 'journey-settle', title: '结算', area: AREA, route: '/subpackageJourney/pages/settle/index',
-    states: ['normal', 'rank', 'rate', 'rated', 'share', 'loading', 'missing-param', 'signed-out', 'not-ended', 'error'],
+    states: ['normal', 'rank', 'rate', 'rated', 'rate-failed', 'rate-blocked', 'rate-denied', 'share', 'poster-fail', 'poster-wait', 'loading', 'missing-param', 'signed-out', 'not-ended', 'error'],
     refs: { 'missing-param': 'F313-journey-settle-missing-param' },
     nav: { title: '结算' },
     render: ({ state }) => {
       const st = { loading: ['加载中'], 'missing-param': ['链接已失效', '返回', { back: '' }, 'route'], 'signed-out': ['登录后查看结算', '登录', { push: 'login' }, 'person'], 'not-ended': ['这一局还没结束', '', null, 'clock'], error: ['结算暂未加载', '重新加载', { busy: '', 'busy-then': { state: 'normal' } }, 'warn'] }[state];
       if (st) return state === 'loading' ? ui.skeleton('detail') : RJ.empty(st[0], '', st[1], st[2], st[3]);
-      const idx = STEPS.indexOf(state === 'rated' ? 'rate' : state);
+      const stepKey = state === 'rated' || state === 'rate-failed' || state === 'rate-blocked' || state === 'rate-denied' ? 'rate' : state === 'poster-fail' || state === 'poster-wait' ? 'share' : state;
+      const idx = STEPS.indexOf(stepKey);
       const dots = `<div class="§dots">${STEPS.map((_, i) => `<i class="${i <= idx ? 'on' : ''}"></i>`).join('')}</div>`;
       if (state === 'normal') return `${dots}<div class="§center"><div class="§trophy">${I('medal', 90)}</div><span class="§rise muted" style="animation-delay:.1s">已通关</span><b class="§rise" style="font:800 28px var(--sysd);animation-delay:.2s">外滩夜行 · 圣诞颂歌</b><span class="§rise" style="animation-delay:.3s">本关 <b style="font:900 italic 30px var(--sysd)">第 3 名</b></span>
           <div class="§jngrid §rise" style="width:100%;margin:16px 0;animation-delay:.4s"><div><b data-count="905">0</b><span>分数</span></div><div><b>6/6</b><span>节点</span></div><div><b>海报</b><span>开局</span></div></div>
@@ -128,28 +137,41 @@
           <div class="row card §rise" style="width:100%;animation-delay:.6s;cursor:pointer" data-push="market">${I('ticket', 20)}<b style="flex:1;text-align:left">城市通行证 · 30 天</b><span style="color:#FFD60A">¥ 68</span>${I('chev', 14)}</div></div>
         <div class="cta" style="flex-direction:column;align-items:center"><button class="btn primary" data-state="rate">5 秒评价与分享</button><div class="row" style="gap:30px;margin-top:6px"><button class="link" style="color:var(--ink2)" data-state="rank">看排行榜</button><button class="link" style="color:var(--ink2)" data-back>完成</button></div></div>`;
       if (state === 'rank') return `${dots}<div class="card" style="margin:0 12px;min-height:560px"><b style="font:700 20px var(--sysd)">外滩夜行 · 圣诞颂歌</b><div style="height:12px"></div>${RJ.rankBoard()}</div><div class="cta" style="flex-direction:column;align-items:center"><button class="btn primary" data-state="rate">评价与分享</button><button class="link" style="color:var(--ink2);margin-top:6px" data-back>完成</button></div>`;
-      if (state === 'rate' || state === 'rated') return `${dots}<div class="§center"><b style="font:800 24px var(--sysd);margin-top:10px">这一局怎么样？</b>
-          <div class="§stars" data-stars data-value="${state === 'rated' ? 5 : 0}">${[1, 2, 3, 4, 5].map((n) => `<button class="${state === 'rated' ? 'on' : ''}" data-rjact="star" data-n="${n}" aria-label="${n}星">${I('star', 42)}</button>`).join('')}</div>
-          <div data-h="more" ${state === 'rated' ? '' : 'hidden'} style="width:100%">${['故事氛围', '互动玩法', '路线实景'].map((k) => `<div class="§dim"><span class="small">${k}</span><div class="dd" data-pickgroup>${[1, 2, 3, 4, 5].map((n) => `<button class="${n === 4 ? 'on' : ''}" data-rjact="pick">${n}</button>`).join('')}</div></div>`).join('')}
-          <div class="§tagw">${['谜题有意思', '路线好走', '拍照好看', '适合朋友', '有点难', '剧情感人'].map((t) => `<button class="§tagb" data-toggle>${t}</button>`).join('')}</div></div>
+      if (state === 'rate' || state === 'rated' || state === 'rate-failed' || state === 'rate-blocked' || state === 'rate-denied') {
+        const picked = state === 'rated' ? 5 : state === 'rate-failed' || state === 'rate-denied' ? 4 : 0;
+        const kept = state === 'rate-failed' || state === 'rate-denied' ? '钟楼亮灯那一站最好' : '';
+        const rateErr = state === 'rate-failed' ? '网络异常，星级和文字已保留，请重试' : state === 'rate-blocked' ? '这一局暂时不能评价' : state === 'rate-denied' ? '评价暂时无法提交' : '';
+        return `${dots}${rateErr ? `<div class="§msg" data-h="rateErr">${rateErr}</div>` : '<div class="§msg" data-h="rateErr" hidden></div>'}<div class="§center"><b style="font:800 24px var(--sysd);margin-top:10px">这一局怎么样？</b>
+          <div class="§stars" data-stars data-value="${picked}">${[1, 2, 3, 4, 5].map((n) => `<button class="${n <= picked ? 'on' : ''}" data-rjact="star" data-n="${n}" aria-label="${n}星">${I('star', 42)}</button>`).join('')}</div>
+          <div data-h="more" ${picked ? '' : 'hidden'} style="width:100%">${['故事氛围', '互动玩法', '路线实景'].map((k) => `<div class="§dim"><span class="small">${k}</span><div class="dd" data-pickgroup>${[1, 2, 3, 4, 5].map((n) => `<button class="${n === 4 ? 'on' : ''}" data-rjact="pick">${n}</button>`).join('')}</div></div>`).join('')}
+          <div class="§tagw">${['故事好', '地点选得好', '谜题有意思', '路太远', '提示不够', '太难了'].map((t) => `<button class="§tagb" data-toggle>${t}</button>`).join('')}</div></div>
           <button class="row §spo" style="background:none;border:0;color:var(--ink2);font-size:13px;cursor:pointer;margin:6px 0" data-toggle><span style="width:20px;height:20px;border-radius:8px;border:1.5px solid var(--ink3);display:grid;place-items:center">${I('check', 12)}</span>含剧透内容（标记 [剧透] 折叠防误看）</button>
-          <div class="field" style="width:100%;margin:8px 0"><textarea maxlength="200" placeholder="喜欢哪一站？" data-h="rv"></textarea><div class="hint"><span></span><span data-h="rvc">0 / 200</span></div></div></div>
+          <div class="field" style="width:100%;margin:8px 0"><textarea maxlength="500" placeholder="喜欢哪一站？" data-h="rv">${esc(kept)}</textarea><div data-h="rvc" style="margin-top:6px;text-align:right;font-size:12px;color:var(--ink3)">${kept.length} / 500</div></div></div>
         <div class="cta" style="flex-direction:column;align-items:center"><button class="btn primary" data-rjact="rateSubmit">提交</button><button class="link" style="color:var(--ink2);margin-top:6px" data-state="share">跳过</button></div>
         ${state === 'rated' ? `<div style="position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.6);display:grid;place-items:center"><div class="card §center" style="width:280px;padding:28px 20px;animation:rjup .5s var(--spring)"><div style="color:#FFD60A">${I('star', 90)}</div><b style="font:800 24px var(--sysd);margin:6px 0 16px">谢谢</b><button class="btn primary" data-state="share">去分享</button></div></div>` : ''}`;
+      }
       return `${dots}${ui.seg(['帖文', '故事'], 0, 'sk')}${ui.pane('sk', 0, `<div class="§ticket"><div style="height:220px;background:url(${RJ.covers[0]}) center/cover"></div><div style="padding:14px"><div style="font-size:12px;color:#777">ADMIT ONE · 城瘾</div><b style="font:800 20px var(--sysd)">外滩夜行 · 圣诞颂歌</b><div class="between" style="margin-top:10px;font-size:12px"><span>第 3 名</span><span>905 分</span><span>12.10</span></div></div></div>`)}${ui.pane('sk', 1, `<div class="§ticket" style="width:220px;height:390px;background:url(${RJ.covers[5]}) center/cover;display:flex;align-items:flex-end;padding:16px;color:#fff"><b style="font:800 20px var(--sysd);text-shadow:0 2px 8px #000">我在外滩夜行拿了第 3 名</b></div>`)}
-        <div style="text-align:center"><button class="link" data-busy data-busy-then='{"toast":"纪念海报已保存"}'>保存纪念海报</button></div>
+        <div style="text-align:center">${state === 'poster-fail' ? '<button class="link" data-toast="保存失败，请重试">保存纪念海报</button>' : state === 'poster-wait' ? '<button class="link" data-toast="海报生成中，请稍候">保存纪念海报</button>' : '<button class="link" data-busy data-busy-then=\'{"toast":"纪念海报已保存"}\'>保存纪念海报</button>'}</div>
         <div class="card row" style="margin:14px 16px;cursor:pointer" data-push="template-detail" data-params='{"id":"t2"}'><span class="small muted">推荐下一程</span><b style="flex:1;text-align:right">苏州河胶片计划</b>${I('chev', 14)}</div>
         <div class="cta"><button class="btn primary" style="flex:1" data-sheet="share">分享</button><button class="btn secondary" style="flex:1" data-back>完成</button></div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state === 'normal') { const b = root.querySelector('[data-count]'); if (b) { const to = +b.dataset.count; const t0 = performance.now(); const f = (n) => { if (!RJ.alive(b)) return; const k = Math.min(1, (n - t0) / 1200); b.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); } }
-      if (ctx.state === 'rate') {
-        root.addEventListener('rjstar', () => { const m = root.querySelector('[data-h="more"]'); if (m) m.hidden = false; });
-        const ta = root.querySelector('[data-h="rv"]'); ta.addEventListener('input', () => { root.querySelector('[data-h="rvc"]').textContent = ta.value.length + ' / 200'; });
+      if (ctx.state === 'rate' || ctx.state === 'rate-failed' || ctx.state === 'rate-blocked' || ctx.state === 'rate-denied') {
+        root.addEventListener('rjstar', () => { const m = root.querySelector('[data-h="more"]'); if (m) m.hidden = false; const err = root.querySelector('[data-h="rateErr"]'); if (err && err.textContent === '先选星级') err.textContent = ''; });
+        const ta = root.querySelector('[data-h="rv"]'); ta.addEventListener('input', () => { root.querySelector('[data-h="rvc"]').textContent = ta.value.length + ' / 500'; const err = root.querySelector('[data-h="rateErr"]'); if (err && err.textContent === '写一句再提交') err.textContent = ''; });
       }
     },
   });
-  RJ.act('rateSubmit', (t) => { const s = t.closest('.screen'); const v = +(s.querySelector('[data-stars]').dataset.value || 0); if (!v) { P.toast('先点一下星星'); return; } t.classList.add('busy'); t.textContent = '正在提交'; setTimeout(() => P.nav.setState('rated'), 800); });
+  RJ.act('rateSubmit', (t) => {
+    const s = t.closest('.screen'); const v = +(s.querySelector('[data-stars]').dataset.value || 0); const text = (s.querySelector('[data-h="rv"]').value || '').trim();
+    const err = s.querySelector('[data-h="rateErr"]');
+    const show = (m) => { if (!err) return; err.hidden = !m; err.textContent = m; };
+    if (err && err.textContent === '这一局暂时不能评价') return;
+    if (!v) { show('先选星级'); return; }
+    if (!text) { show('写一句再提交'); return; }
+    show(''); t.classList.add('busy'); t.textContent = '正在提交'; setTimeout(() => P.nav.setState('rated'), 800);
+  });
 
   /* ======================= journey-xmas (选一座城) ======================= */
   const cityCover = (i) => RJ.covers[i % RJ.covers.length];

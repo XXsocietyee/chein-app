@@ -172,15 +172,17 @@
   /* ============ leaderboard · /subpackageP3/pages/growthcenter/leaderboard/index ============ */
   P.page({
     id: 'leaderboard', title: '完整排行榜', area: '我的', route: '/subpackageP3/pages/growthcenter/leaderboard/index',
-    states: ['normal', 'total', 'loading', 'empty', 'error', 'no-permission'],
+    states: ['normal', 'total', 'loading', 'empty', 'error', 'error-net', 'error-incomplete', 'no-permission'],
     refs: { normal: 'B71-leaderboard-week', total: 'B72-leaderboard-all', empty: 'B74-leaderboard-empty', error: 'B75-leaderboard-error' },
     nav: { title: '' },
     render: ({ state }) => {
       const total = state === 'total';
       const head = `<div class="lt">完整排行榜</div><div class="row" style="margin:0 16px"><div class="seg" style="margin:0;flex:0 0 140px" data-seg><span class="thumb"></span><button class="${total ? '' : 'sel'}" data-state="normal">周榜</button><button class="${total ? 'sel' : ''}" data-state="total">总榜</button></div><span style="flex:1"></span><div class="chips" style="padding:0"><button class="${M.lbExp ? '' : 'sel'}" data-mact="lbMetric" data-v="0">积分榜</button><button class="${M.lbExp ? 'sel' : ''}" data-mact="lbMetric" data-v="1">成长榜</button></div></div>`;
       if (state === 'loading') return head + `<div class="pad" style="margin-top:20px"><div class="sk" style="height:150px"></div></div>${ui.skeleton('list')}`;
-      if (state === 'empty') return head + ui.empty({ icon: 'm-trophy', title: '这张榜还没有人上榜', detail: '完成一次打卡就能上榜', action: { label: '去探索', on: { tab: 'roam' } } });
-      if (state === 'error') return head + ui.error({ title: '排行榜加载失败' });
+      if (state === 'empty') return head + ui.empty({ icon: 'm-trophy', title: '这张榜还没有人上榜', detail: '完成一次城市探索即可累计' + (M.lbExp ? 'EXP' : '积分'), action: { label: '去探索', on: { tab: 'roam' } } });
+      if (state === 'error') return head + ui.error({ title: '排行榜加载失败', detail: ' ', label: '重新加载' });
+      if (state === 'error-net') return head + ui.error({ title: '排行榜加载失败', detail: '网络异常，请检查连接后重试', label: '重新加载' });
+      if (state === 'error-incomplete') return head + ui.error({ title: '排行榜加载失败', detail: '排行榜加载没有完成，请重试', label: '重新加载' });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前内容无法查看', detail: ' ', action: { label: '返回', on: { back: '' } } });
       const B = M.board[total ? 'total' : 'week']; const unit = M.lbExp ? 'EXP' : '积分';
       const rows = B.point.map((r) => [r[0], r[1], r[2], M.lbExp ? Math.round(r[3] * 1.7) : r[3]]);
