@@ -134,7 +134,6 @@ public enum MiniProgramPage: String, CaseIterable, Hashable, Sendable {
     case orderList = "pages/order/list"
     case playCircleIndex = "pages/play/circle/index"
     case playDetail = "pages/play/detail"
-    case playDetailIndex = "pages/play/detail/index"
     case playIndex = "pages/play/index"
     case playMerchantIndex = "pages/play/merchant/index"
     case playPoiChallengeIndex = "pages/play/poi-challenge/index"

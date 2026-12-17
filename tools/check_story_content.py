@@ -43,9 +43,8 @@ REMAINING = (
      'A separate synthetic chapter story.'),
     ('App/StoryRuleEditorView.swift',
      'A quiet corner of the square.'),
-    ('App/NPCAISceneGuardSectionView.swift',
-     'Tea is still warm. Keep your voice low near the window.'),
 )
+# App/NPCAISceneGuardSectionView.swift (its one compiled line) was deleted with the old screens on 12-16 (b5040145e).
 
 
 def load_json(path: Path):
