@@ -98,7 +98,16 @@ struct ClubsPage: View {
                         .background(.ultraThinMaterial, in: Circle())
                 }
                 if shown == "signed-out" {
-                    L01ClubsSignedOut(detail: CheinCopy(zh: "登录后加入俱乐部、参加近期团", en: "Sign in to join clubs and upcoming groups"))
+                    L01ClubsSignedOut(
+                        title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Log in to view my clubs"),
+                        detail: CheinCopy(zh: "登录后可查看我的俱乐部", en: "Log in to view my clubs")
+                    )
+                } else if shown == "denied" {
+                    L01ClubsStateBox(
+                        symbol: "lock.fill",
+                        title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view the club"),
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) { session.setState("clubs", "normal") }
                 } else if shown == "error" {
                     // State gap (create area): the club list request can fail; one forward action.
                     L01ClubsTabs(
@@ -116,8 +125,8 @@ struct ClubsPage: View {
                     } else {
                         L01ClubsStateBox(
                             symbol: "exclamationmark.triangle",
-                            title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                            detail: CheinCopy(zh: "俱乐部列表没有加载出来，检查网络后重试", en: "Clubs didn't load. Check your connection and try again."),
+                            title: CheinCopy(zh: "俱乐部列表加载失败", en: "Club list failed to load"),
+                            detail: CheinCopy(zh: "俱乐部列表加载失败，请重试", en: "Couldn't load the club list. Retry."),
                             actionTitle: CheinCopy(zh: "重试", en: "Retry")
                         ) {
                             session.setState("clubs", "normal")
@@ -133,7 +142,29 @@ struct ClubsPage: View {
                         index: $session.clubsTab
                     )
                     .padding(.top, CheinSpace.side)
-                    createRow
+                    if shown == "refreshing" {
+                        L01HomeNotice(
+                            text: CheinCopy(zh: "正在更新俱乐部", en: "Updating clubs"),
+                            symbol: "arrow.triangle.2.circlepath",
+                            tone: CheinColor.textSecondary
+                        )
+                        .padding(.horizontal, CheinSpace.side)
+                    }
+                    if shown == "merchant-city" {
+                        L01HomeNotice(
+                            text: CheinCopy(zh: "同城范围暂未确认", en: "The same-city range isn't confirmed yet"),
+                            symbol: "exclamationmark.triangle.fill",
+                            tone: CheinColor.warning,
+                            actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                        ) { session.setState("clubs", "merchant") }
+                        .padding(.horizontal, CheinSpace.side)
+                        L01Text(CheinCopy(zh: "网络异常，同城范围暂未确认", en: "Network error. The same-city range isn't confirmed yet."))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.bottom, CheinRadius.s)
+                    }
+                    if !merchantPane { createRow }
                     pane
                         .id(tab)
                         .transition(.opacity)
@@ -149,6 +180,15 @@ struct ClubsPage: View {
 
     private var ambient: some View {
         L01BAmbient(picture: ambientPicture)
+    }
+
+    private var merchantPane: Bool {
+        live == nil && (shown == "merchant" || shown == "merchant-empty" || shown == "merchant-city")
+    }
+
+    private var listedClubs: [L01Fixtures.Club] {
+        if merchantPane { return shown == "merchant-empty" ? [] : clubs(for: 2) }
+        return clubs(for: tab)
     }
 
     private var createRow: some View {
@@ -167,7 +207,7 @@ struct ClubsPage: View {
     @ViewBuilder
     private var pane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if tab == 1 && shown == "normal" && !clubs(for: 1).isEmpty {
+            if tab == 1 && shown == "normal" && !merchantPane && !clubs(for: 1).isEmpty {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
                     L01Text(joinedLine(clubs(for: 1).count))
                         .font(.chein(.footnote))
@@ -182,11 +222,16 @@ struct ClubsPage: View {
                 L01ClubsSkeleton(kind: .cards)
             } else if shown == "error" {
                 failed
-            } else if shown == "empty" || clubs(for: tab).isEmpty {
+            } else if shown == "merchant-empty" {
+                L01ClubsStateBox(
+                    symbol: "person.2",
+                    title: CheinCopy(zh: "本城还没有俱乐部", en: "No clubs in this city yet")
+                )
+            } else if shown == "empty" || listedClubs.isEmpty {
                 empty
             } else {
                 VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                    ForEach(clubs(for: tab)) { club in
+                    ForEach(listedClubs) { club in
                         L01ClubsCard(club: club)
                     }
                 }

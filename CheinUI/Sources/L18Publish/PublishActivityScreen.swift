@@ -93,7 +93,7 @@ struct PublishActivityScreen: View {
         var id: String { rawValue }
     }
 
-    enum Ask: Equatable { case discard, missing, deleteTicket }
+    enum Ask: Equatable { case discard, missing, deleteTicket, abandon }
 
     enum Field: Hashable {
         case name, desc, realName, idCard
@@ -128,7 +128,7 @@ struct PublishActivityScreen: View {
     private var step: Int {
         switch live {
         case "step2": return 1
-        case "step3", "submitting", "failed": return 2
+        case "step3", "submitting", "failed", "editing", "net-fail": return 2
         default: return 0
         }
     }
@@ -158,7 +158,8 @@ struct PublishActivityScreen: View {
         .animation(CheinMotion.pop, value: ask)
         .animation(CheinMotion.pop, value: toastSeq)
         .animation(CheinMotion.pop, value: undoSeq)
-        .onChange(of: state) { _, new in apply(new) }
+        .onChange(of: state) { _, new in apply(new); presentAudit(new) }
+        .onAppear { presentAudit(live) }
         .task { await loadLive() }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: toastSeq) {
@@ -259,8 +260,21 @@ struct PublishActivityScreen: View {
             }
         case "no-permission":
             permission
-        case "success", "review":
+        case "success", "review", "updated":
             result
+        case "load-error":
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    largeTitle
+                    L18PAStateBox(
+                        icon: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "活动加载失败", en: "Couldn't load event"),
+                        detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
+                        button: L18Copy.retry,
+                        busy: false
+                    ) { apply("normal") }
+                }
+            }
         default:
             wizard
         }
@@ -609,7 +623,7 @@ struct PublishActivityScreen: View {
                 }
                 consentRow
             }
-            if live == "failed" { failedBanner }
+            if live == "failed" || live == "net-fail" { failedBanner }
         }
     }
 
@@ -843,8 +857,8 @@ struct PublishActivityScreen: View {
                 .foregroundStyle(CheinColor.destructive)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                L18Label(copy: CheinCopy(zh: "活动尚未发布", en: "Event not published yet"), style: .subhead, weight: .semibold)
-                L18Label(copy: failNote ?? CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again."), style: .footnote, color: CheinColor.destructive)
+                L18Label(copy: live == "net-fail" ? CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again") : CheinCopy(zh: "活动尚未发布", en: "Event not published yet"), style: .subhead, weight: .semibold)
+                L18Label(copy: live == "net-fail" ? CheinCopy(zh: "还没确认是否保存成功，再提交一次即可，不会重复保存", en: "Save isn't confirmed yet. Submit again — it won't be saved twice.") : (failNote ?? CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again.")), style: .footnote, color: CheinColor.destructive)
                 L18PASmallButton(title: L18Copy.retry, tone: .danger, haptic: .warning, action: submit)
                     .padding(.top, CheinRadius.xs / 2)
             }
@@ -884,7 +898,7 @@ struct PublishActivityScreen: View {
     // MARK: result · success / review
 
     private var result: some View {
-        let ok = live == "success"
+        let ok = live == "success" || live == "updated"
         return ScrollView {
             VStack(spacing: 0) {
                 VStack(spacing: CheinRadius.xs) {
@@ -899,9 +913,9 @@ struct PublishActivityScreen: View {
                         .offset(y: arrived ? 0 : CheinRadius.s - 2)
                         .opacity(arrived ? 1 : 0)
                         .accessibilityHidden(true)
-                    L18Label(copy: ok ? CheinCopy(zh: "活动已发布", en: "Event published") : CheinCopy(zh: "活动已提交审核", en: "Event submitted for review"), style: .title2, weight: .bold, align: .center)
+                    L18Label(copy: live == "updated" ? CheinCopy(zh: "活动已更新", en: "Event updated") : (ok ? CheinCopy(zh: "活动已发布", en: "Event published") : CheinCopy(zh: "活动已提交审核", en: "Event submitted for review")), style: .title2, weight: .bold, align: .center)
                         .accessibilityAddTraits(.isHeader)
-                    L18Label(copy: ok ? CheinCopy(zh: "发布成功，活动已进入项目列表。", en: "Published. The event is now in your project list.") : CheinCopy(zh: "审核通过后在活动列表展示，结果会通过消息通知你。", en: "Once approved, it appears in the event list, and you'll be notified of the result."), style: .subhead, color: CheinColor.textSecondary, align: .center)
+                    L18Label(copy: live == "updated" ? CheinCopy(zh: "保存成功，活动已进入项目列表。", en: "Saved. The event is now in your project list.") : (ok ? CheinCopy(zh: "发布成功，活动已进入项目列表。", en: "Published. The event is now in your project list.") : CheinCopy(zh: "审核通过后在活动列表展示，结果会通过消息通知你。", en: "Once approved, it appears in the event list, and you'll be notified of the result.")), style: .subhead, color: CheinColor.textSecondary, align: .center)
                         .frame(maxWidth: CheinSpace.rowHeight * 5)
                 }
                 .frame(maxWidth: .infinity)
@@ -1233,7 +1247,18 @@ struct PublishActivityScreen: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L18SheetHeader(title: CheinCopy(zh: "我的模板", en: "My templates"), onClose: { sheet = nil })
                 searchField(CheinCopy(zh: "搜索关键字", en: "Search keyword"), a11y: CheinCopy(zh: "搜索模板", en: "Search templates"), text: $tplQuery)
-                if list.isEmpty {
+                if live == "tpl-loading" {
+                    L18PASkeletonCard()
+                        .padding(.horizontal, CheinSpace.side)
+                } else if live == "tpl-error" {
+                    L18PAStateBox(
+                        icon: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "模板加载失败", en: "Couldn't load templates"),
+                        detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
+                        button: L18Copy.retry,
+                        busy: false
+                    ) { sheet = .templates }
+                } else if list.isEmpty || live == "tpl-empty" {
                     L18PAStateBox(
                         icon: "tray",
                         title: CheinCopy(zh: "还没有可用模板", en: "No templates available yet"),
@@ -1350,7 +1375,20 @@ struct PublishActivityScreen: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, CheinSpace.side)
                 searchField(L18Copy.search, a11y: CheinCopy(zh: "搜索合作者", en: "Search collaborators"), text: $collabQuery)
-                if list.isEmpty {
+                if live == "collab-more" {
+                    L18Label(copy: CheinCopy(zh: "更多合作者加载失败", en: "Couldn't load more collaborators"), style: .footnote, color: CheinColor.destructive)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                if live == "collab-error" {
+                    L18PAStateBox(
+                        icon: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "合作者列表加载失败", en: "Couldn't load the collaborator list"),
+                        detail: nil,
+                        button: CheinCopy(zh: "稍后添加", en: "Add later"),
+                        busy: false,
+                        primary: false
+                    ) { sheet = nil }
+                } else if list.isEmpty || live == "collab-empty" {
                     L18PAStateBox(
                         icon: "person.2",
                         title: CheinCopy(zh: "暂无可邀请用户", en: "No users to invite"),
@@ -1878,7 +1916,7 @@ struct PublishActivityScreen: View {
                         report(CheinCopy(zh: "已删除票单", en: "Ticket list removed"))
                     }
                     pendingDelete = nil
-                case .discard:
+                case .discard, .abandon:
                     apply("normal")
                     leave()
                 case .missing:
@@ -1984,6 +2022,32 @@ struct PublishActivityScreen: View {
         undo = nil
         sheet = nil
         ask = nil
+    }
+
+    /// Catalog states that open a sheet or the abandon dialog after `apply` clears them.
+    private func presentAudit(_ new: String) {
+        switch new {
+        case "editing":
+            let published = registered
+            ask = L18Ask(
+                title: published
+                    ? CheinCopy(zh: "放弃未保存的修改？", en: "Discard unsaved changes?")
+                    : CheinCopy(zh: "放弃未发布的活动？", en: "Discard unpublished event?"),
+                message: published
+                    ? CheinCopy(zh: "这次改动不会写回活动。", en: "These edits won't be written back to the event.")
+                    : CheinCopy(zh: "已填写的活动内容不会保留。", en: "The event details you entered won't be kept."),
+                confirm: CheinCopy(zh: "放弃", en: "Give up"),
+                cancel: CheinCopy(zh: "继续编辑", en: "Continue editing"),
+                danger: true,
+                action: .abandon
+            )
+        case "tpl-loading", "tpl-error", "tpl-empty":
+            sheet = .templates
+        case "collab-error", "collab-empty", "collab-more":
+            sheet = .collab
+        default:
+            break
+        }
     }
 
     private func report(_ copy: CheinCopy) {

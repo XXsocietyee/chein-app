@@ -18,11 +18,13 @@ struct OfficialDetailView: View {
     @Environment(\.cheinRootTab) private var rootTab
     @State private var joining = false
     @State private var reloading = false
+    @State private var policyOn = false
 
     private var state: String { store.officialState }
-    private var joined: Bool { state == "joined" }
-    private var ended: Bool { state == "ended" }
-    private var showsContent: Bool { state != "loading" && state != "error" }
+    private var joined: Bool { ["joined", "wait-start", "theme", "explore", "unsupported"].contains(state) }
+    private var ended: Bool { state == "ended" || state == "offline" }
+    private var shell: Bool { ["loading", "error", "missing", "unavailable", "network", "data"].contains(state) }
+    private var showsContent: Bool { !shell }
 
     private var missions: [L11Mission] {
         [
@@ -37,14 +39,18 @@ struct OfficialDetailView: View {
         L11Scroll {
             if state == "loading" {
                 L11Skeleton()
-            } else if state == "error" {
+            } else if shell {
                 L11Status(
                     systemImage: "exclamationmark.triangle",
-                    title: t("活动详情加载失败", "Couldn’t load event details"),
-                    detail: t("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
-                    actionTitle: t("重试", "Retry"),
+                    title: shellTitle,
+                    detail: shellDetail,
+                    actionTitle: state == "missing" || state == "unavailable" ? t("返回", "Back") : t("重试", "Retry"),
                     busy: reloading,
                     action: {
+                        if state == "missing" || state == "unavailable" {
+                            if state == "unavailable" { store.go("activity-list") } else { store.pop() }
+                            return
+                        }
                         guard reloading == false else { return }
                         reloading = true
                         Task {
@@ -54,8 +60,6 @@ struct OfficialDetailView: View {
                         }
                     }
                 )
-            } else if state == "normal" || state == "joined" || state == "ended" {
-                content
             } else {
                 content
             }
@@ -76,16 +80,114 @@ struct OfficialDetailView: View {
         }
     }
 
+    private var shellTitle: String {
+        switch state {
+        case "missing": t("链接已失效", "Link has expired")
+        case "unavailable": t("活动内容不可用", "Event content unavailable")
+        case "network": t("网络没连上", "Not connected to the network")
+        case "data": t("活动内容没加载成功", "Event content didn't load")
+        default: t("活动详情加载失败", "Couldn’t load event details")
+        }
+    }
+
+    private var shellDetail: String {
+        switch state {
+        case "network": t("活动详情加载失败，连接恢复后可以重试。", "Couldn't load the event. Retry when the connection is back.")
+        case "data": t("服务暂时不可用，请稍后重试。", "The service is unavailable. Try again later.")
+        case "missing": t("返回", "Back")
+        default: t("活动详情加载失败，连接恢复后可以重试。", "Couldn't load the event. Retry when the connection is back.")
+        }
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if state == "refreshing" {
+                Text(t("正在更新活动详情…", "Updating event details…"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
+            }
             hero
             stats
             intro
+            if state == "recovery" { recoveryCard }
+            if state == "collective" || state == "collective-plain" { collectiveCard }
+            if state == "organizer" { organizerCard }
+            if state == "policy" { policyCard }
+            if state == "blocked" {
+                Text(t("按平台规则，你暂时不能报名这一场。", "Under the platform rules, you can't sign up for this one right now."))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.destructive)
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            if state == "topic-miss" {
+                Text(t("点任务仍可前往绑定主题", "You can still open the linked theme from the task"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.horizontal, CheinSpace.side)
+            }
             chapters
             tasks
             board
             rewards
         }
+    }
+
+    private var recoveryCard: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Text(t("报名活动", "Sign up for the event")).font(.chein(.subhead, weight: .bold))
+            Text(t("原请求结果待确认；输入已保留，请查询或按原请求重试", "The original request result is unconfirmed. Your input is kept. Look it up or retry the original request."))
+                .font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+            CheinButton(t("复制请求号", "Copy request number"), kind: .secondary) { store.toast(t("请求号已复制", "Request number copied")) }
+            CheinButton(t("查询原请求", "Look up the original request"), kind: .secondary) { store.toast(t("已查询原请求", "Looked up the original request")) }
+            CheinButton(t("按原输入重试", "Retry with the original input"), kind: .secondary) { store.toast(t("已按原输入重试", "Retried with the original input")) }
+            CheinButton(t("终止尚未执行的请求", "Stop the request that has not run"), kind: .secondary) { store.toast(t("已终止尚未执行的请求", "Stopped the request that had not run")) }
+            Text(t("终止只针对未执行的原请求；已经提交的业务不会撤销。", "Stopping applies only to the original request that has not run. Work already submitted is not undone."))
+                .font(.chein(.caption)).foregroundStyle(CheinColor.textTertiary)
+        }
+        .padding(CheinSpace.side)
+    }
+
+    private var collectiveCard: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+            Text("37%").font(.chein(.title2, weight: .bold))
+            Text("128 / 400").font(.chein(.subhead))
+            Text(t("全城已点亮", "Whole city lit")).font(.chein(.footnote))
+            Text(state == "collective-plain"
+                 ? t("未配置集体奖励", "No group reward is set")
+                 : t("开启且集体达标、本人保持有效报名并完成全部任务后发放集体奖励", "The group reward is issued when it is enabled, the city goal is met, your sign-up stays valid, and you finish every task"))
+                .font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var organizerCard: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            Text(t("你参与主办这场活动，可以在控制台里发布、暂停或恢复活动（只有本场有效主办能提交）。", "You are hosting this event. From the console you can publish, pause, or resume it. Only the current host can submit."))
+                .font(.chein(.footnote)).foregroundStyle(CheinColor.textSecondary)
+            CheinButton(t("打开主办控制台", "Open the host console"), kind: .secondary) {
+                store.go(CheinLink.to("official-organizer"))
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var policyCard: some View {
+        Button {
+            policyOn.toggle()
+        } label: {
+            HStack(alignment: .top, spacing: CheinRadius.s) {
+                Image(systemName: policyOn ? "checkmark.circle.fill" : "circle")
+                Text(t("我已阅读并同意《外滩夜行安全须知》", "I have read and agree to the Bund Night Walk safety notice"))
+                    .font(.chein(.footnote))
+                    .multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(CheinColor.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, CheinSpace.side)
     }
 
     private var hero: some View {
@@ -496,22 +598,40 @@ struct OfficialDetailView: View {
             L11GlassIcon(systemImage: "square.and.arrow.up", label: t("分享", "Share")) {
                 store.openShare()
             }
-            if ended {
+            if let locked = lockedCTA {
                 VStack(alignment: .center, spacing: CheinRadius.xs) {
-                    CheinButton(t("活动已结束", "Event ended"), enabled: false) {}
+                    CheinButton(locked, enabled: false) {}
+                    if ended {
                     Text(t("本期活动已于 12月8日 结束，下一期开放后会通知你", "This round ended on Dec 8. We'll let you know when the next one opens."))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textTertiary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
+                    }
+                }
+            } else if state == "theme" {
+                CheinButton(t("完成绑定主题后自动同步", "Syncs automatically after the linked theme is done")) {
+                    store.go(CheinLink.to("topic-detail"))
+                }
+            } else if state == "explore" {
+                CheinButton(t("去探索 · 完成任务", "Go explore · finish the task")) {
+                    if let rootTab { rootTab("roam", nil, nil) } else { openRoam() }
                 }
             } else if joined {
-                CheinButton(t("去漫游 · 验证到达", "Go Roam · Verify arrival")) {
+                CheinButton(state == "wait-start" ? t("已报名 · 待开始", "Signed up · waiting to start") : (state == "unsupported" ? t("任务暂不支持核验", "This task can't be verified yet") : t("去漫游 · 验证到达", "Go Roam · Verify arrival")), enabled: state != "unsupported" && state != "wait-start") {
                     openRoam()
                 }
             } else {
                 L11Pill(title: t("立即报名", "Sign up now"), busy: joining) {
+                    if state == "policy", policyOn == false {
+                        store.toast(t("请先勾选安全须知", "Check the safety notice first"))
+                        return
+                    }
+                    if state == "blocked" {
+                        store.toast(t("按平台规则，你暂时不能报名这一场。", "Under the platform rules, you can't sign up for this one right now."))
+                        return
+                    }
                     guard joining == false else { return }
                     joining = true
                     Task {
@@ -529,6 +649,18 @@ struct OfficialDetailView: View {
         .background(
             LinearGradient(colors: [Color.clear, CheinColor.ground], startPoint: .top, endPoint: .center)
         )
+    }
+
+    private var lockedCTA: String? {
+        switch state {
+        case "offline": t("活动已下线", "Event taken down")
+        case "settling": t("活动待结算", "Event awaiting settlement")
+        case "paused": t("活动已暂停", "Event paused")
+        case "invalid": t("参与资格已失效", "Participation is no longer valid")
+        case "soon": t("报名即将开放", "Sign-up opens soon")
+        case "ended": t("活动已结束", "Event ended")
+        default: nil
+        }
     }
 
     private func chapterLine(_ index: Int) -> String {

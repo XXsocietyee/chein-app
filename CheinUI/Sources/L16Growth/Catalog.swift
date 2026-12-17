@@ -37,7 +37,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "video-bounty",
             title: "视频悬赏",
-            states: ["normal", "missing-param", "submitting", "loading", "empty", "error", "signed-out"]
+            states: ["normal", "missing-param", "submitting", "loading", "empty", "error", "signed-out", "invalid", "submit-error", "appeal"]
         ),
         CheinPageSpec(
             id: "collection-book",

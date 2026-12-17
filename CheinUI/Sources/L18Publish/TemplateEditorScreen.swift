@@ -1928,7 +1928,17 @@ struct TemplateEditorScreen: View {
         if tool.key == "voice" {
             overlay = .voice
         } else {
-            overlay = .tool(tool.key)
+            let added = draft.tools.contains(tool.key)
+            let extra = added ? CheinCopy(zh: "当前配置：已添加", en: "Current setup: added") : CheinCopy(zh: "", en: "")
+            ask = L18Ask(
+                title: tool.title,
+                message: CheinCopy(zh: tool.sub.zh + (added ? " 当前配置：已添加" : ""), en: tool.sub.en + (added ? " Current setup: added" : "")),
+                confirm: CheinCopy(zh: "确定", en: "OK"),
+                cancel: nil,
+                danger: false,
+                action: .openTool(tool.key)
+            )
+            _ = extra
         }
     }
 
@@ -2127,6 +2137,8 @@ struct TemplateEditorScreen: View {
                     performBeatDelete(id)
                 case .deleteRule(let id):
                     performRuleDelete(id)
+                case .openTool(let key):
+                    overlay = .tool(key)
                 }
                 ask = nil
             }, onCancel: { ask = nil })
@@ -3026,6 +3038,7 @@ private enum EditorAsk: Equatable {
     case remove(String)
     case deleteBeat(UUID)
     case deleteRule(UUID)
+    case openTool(String)
 }
 
 private struct EditorImageSnap: Equatable {

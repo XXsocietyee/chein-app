@@ -444,11 +444,11 @@ struct L02ActivityList: View {
         .padding(.top, -CheinRadius.s)
         .background(CheinAmbientGround().ignoresSafeArea())
         .l02Screen()
-        .onAppear { if state == "signed-out" && L02Live.data == nil { tab = 3 } }
+        .onAppear { if (state == "signed-out" || state == "denied") && L02Live.data == nil { tab = 3 } }
         .task { await loadLive() }
         .refreshable { await refreshLive() }
         .onChange(of: state) { _, next in
-            tab = next == "signed-out" ? 3 : 0
+            tab = (next == "signed-out" || next == "denied") ? 3 : 0
             query = ""
         }
     }
@@ -496,15 +496,20 @@ struct L02ActivityList: View {
     @ViewBuilder
     private var content: some View {
         if current == "loading" {
-            VStack(spacing: CheinRadius.s) {
-                ForEach(0..<2, id: \.self) { _ in
-                    L02TASkeleton(height: L02TALayout.eventSkeleton)
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                manageRow(both: false)
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        L02TASkeleton(height: L02TALayout.eventSkeleton)
+                    }
                 }
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载活动列表", en: "Loading the event list").text(lang)))
             }
-            .padding(.horizontal, CheinSpace.side)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(CheinCopy(zh: "正在加载活动列表", en: "Loading the event list").text(lang)))
         } else if current == "error" || (tab == 3 && liveMineFailed && !mineSignedOut) {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                manageRow(both: false)
             L02TARetryBox(title: CheinCopy(zh: "活动列表没能打开", en: "Couldn't open the event list")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive() }
@@ -512,17 +517,34 @@ struct L02ActivityList: View {
                     session.replaceState("normal")
                 }
             }
+            }
         } else if current == "empty" {
-            L02TAStateBox(symbol: "calendar", title: emptyTitles[0].text(lang))
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                manageRow(both: true)
+                L02TAStateBox(symbol: "calendar", title: emptyTitles[0].text(lang))
+            }
+        } else if current == "denied" {
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                manageRow(both: true)
+                L02TAStateBox(
+                    symbol: "lock.fill",
+                    title: CheinCopy(zh: "当前身份不能查看这些活动", en: "This account cannot view these events").text(lang),
+                    actionTitle: CheinCopy(zh: "重试", en: "Retry").text(lang),
+                    action: { session.replaceState("normal") }
+                )
+            }
         } else if current == "signed-out" || mineSignedOut {
             // P.ui.signedOut: person glyph, 登录 pushes login.
-            L02TAStateBox(
-                symbol: "person",
-                title: CheinCopy(zh: "登录后查看我的活动", en: "Log in to view my events").text(lang),
-                detail: CheinCopy(zh: "你参与过的官方活动会出现在这里", en: "Official events you've joined will show here").text(lang),
-                actionTitle: L02Copy.login.text(lang),
-                action: { session.open(CheinLink.to("login")) }
-            )
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                manageRow(both: true)
+                L02TAStateBox(
+                    symbol: "person",
+                    title: CheinCopy(zh: "登录后查看我的活动", en: "Log in to view my events").text(lang),
+                    detail: CheinCopy(zh: "你参与过的官方活动会出现在这里", en: "Official events you've joined will show here").text(lang),
+                    actionTitle: L02Copy.login.text(lang),
+                    action: { session.open(CheinLink.to("login")) }
+                )
+            }
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if current == "refreshing" {
@@ -535,19 +557,45 @@ struct L02ActivityList: View {
         }
     }
 
+    /// `evList` manage row: loading and error show 我发布的; the live list, empty, denied and signed-out show both.
+    private func manageRow(both: Bool) -> some View {
+        HStack {
+            Spacer(minLength: 0)
+            manageLinks(both: both)
+        }
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func manageLinks(both: Bool) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            Button(CheinCopy(zh: "我发布的", en: "Mine").text(lang)) { session.open("official-mine") }
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+            if both {
+                Button(CheinCopy(zh: "邀约", en: "Invite").text(lang)) { session.open("official-inbox") }
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
     private var eventList: some View {
         let items = shown
         return VStack(alignment: .leading, spacing: 0) {
             // `.sum`: margin 4 16 12, 13 pt tertiary; the row keeps its height when there is nothing to count.
-            Text(items.isEmpty ? " " : summary(items.count))
-                .font(.chein(.footnote))
-                .foregroundStyle(L02TATone.ink3)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 19, alignment: .leading)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.xs / 2)
-                .padding(.bottom, CheinRadius.s)
-                .accessibilityHidden(items.isEmpty)
+            HStack(spacing: CheinRadius.s) {
+                Text(items.isEmpty ? " " : summary(items.count))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(L02TATone.ink3)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 19, alignment: .leading)
+                    .accessibilityHidden(items.isEmpty)
+                manageLinks(both: true)
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.xs / 2)
+            .padding(.bottom, CheinRadius.s)
             if items.isEmpty {
                 L02TAStateBox(
                     symbol: tab == 1 ? "clock" : "calendar",
@@ -570,7 +618,7 @@ struct L02ActivityList: View {
     private func eventCard(_ event: L02Event) -> some View {
         Button {
             searching = false
-            session.open(CheinLink.to("activity-detail"), item: event.id)
+            session.open(CheinLink.to("official-detail"), item: event.id)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 eventCover(event)

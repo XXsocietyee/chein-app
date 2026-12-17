@@ -19,7 +19,22 @@ public enum L02Discover {
         CheinPageSpec(
             id: "activity-list",
             title: "官方活动",
-            states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "denied"]
+        ),
+        CheinPageSpec(
+            id: "official-inbox",
+            title: "官方活动邀约",
+            states: ["normal", "loading", "error", "empty", "signed-out", "refreshing", "submitting", "action-error"]
+        ),
+        CheinPageSpec(
+            id: "official-mine",
+            title: "我发布的",
+            states: ["normal", "loading", "error", "no-permission", "empty", "refreshing", "recover-error", "stats"]
+        ),
+        CheinPageSpec(
+            id: "official-organizer",
+            title: "主办控制台",
+            states: ["ready", "loading", "missing", "denied", "error", "account", "blocked", "unknown", "paused", "form-error", "submitting", "success", "recovery"]
         ),
         CheinPageSpec(
             id: "merchant-intro",
@@ -188,6 +203,9 @@ public struct L02DiscoverScreen: View {
         case "home-feed": L02HomeFeed(state: frame.state)
         case "topic-list": L02TopicList(state: frame.state)
         case "activity-list": L02ActivityList(state: frame.state)
+        case "official-inbox": L02OfficialInbox(state: frame.state)
+        case "official-mine": L02OfficialMine(state: frame.state)
+        case "official-organizer": L02OfficialOrganizer(state: frame.state)
         case "merchant-intro": L02MerchantIntro(state: frame.state)
         case "search": L02Search(state: frame.state)
         case "search-results": L02SearchResults(state: frame.state)

@@ -5,11 +5,11 @@ import SwiftUI
 public enum L01Frame {
     /// Prototype registration order. Titles and states are copied from `proto/pages`.
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out"]),
-        CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "loading", "error", "no-permission", "empty", "signed-out"]),
-        CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "error", "signed-out"]),
+        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy"]),
+        CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "loading", "error", "no-permission", "empty", "signed-out", "recover", "denied", "passport-error"]),
+        CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "error", "signed-out", "denied", "refreshing", "merchant", "merchant-empty", "merchant-city"]),
         CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]),
-        CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error"]),
+        CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error", "merchant", "merchant-locked", "merchant-error", "publish-error"]),
         CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "error", "signed-out"]),
         CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out"]),
         CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error"]),
