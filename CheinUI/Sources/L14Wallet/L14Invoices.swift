@@ -84,7 +84,7 @@ struct L14InvoiceList: View {
     }
 
     private func card(_ invoice: L14Invoice) -> some View {
-        let title = session.titles.first { $0.id == invoice.titleID }
+        let title = session.invoiceTitle(invoice)
         let open = { session.go(CheinLink.to("invoice-detail"), invoiceID: invoice.id) }
         return VStack(alignment: .leading, spacing: 0) {
             Button(action: open) {
@@ -120,7 +120,7 @@ struct L14InvoiceList: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     meta("clock", session.t(L14Copy.appliedOn) + " " + session.t(invoice.created))
-                    meta("doc.text.fill", session.t(invoice.issuer) + " · " + session.ordersLong(invoice.orders.count))
+                    meta("doc.text.fill", session.t(invoice.issuer) + " · " + session.ordersLong(invoice.orderCount ?? invoice.orders.count))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -216,7 +216,7 @@ struct L14InvoiceApply: View {
                 VStack(spacing: CheinSpace.side) {
                     L14Result(system: "checkmark", tone: .ok, title: session.t(L14Copy.submitted), message: session.successMessage())
                     VStack(spacing: CheinRadius.s) {
-                        CheinButton(session.t(L14Copy.viewRequest)) { session.go(CheinLink.to("invoice-detail"), invoiceID: "i1") }
+                        CheinButton(session.t(L14Copy.viewRequest)) { session.openAppliedRequest() }
                         CheinButton(session.t(L14Copy.backToInvoices), kind: .secondary) { session.go(CheinLink.to("invoice-list")) }
                     }
                     .padding(.horizontal, CheinSpace.side)
@@ -301,7 +301,7 @@ struct L14InvoiceApply: View {
                     .padding(.horizontal, -CheinRadius.xs)
                     .padding(.top, -6)
             } else {
-                ForEach(L14Fixture.applyGroups) { group in
+                ForEach(session.applyGroups) { group in
                     groupBlock(group)
                         .disabled(session.invoiceWriteLocked)
                 }
@@ -321,14 +321,17 @@ struct L14InvoiceApply: View {
             if state == "empty" {
                 submitBar(state)
             }
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
-                L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
+            // Prototype-only simulation; live data reaches these states from the server.
+            if !session.isLive {
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    L14DevButton(title: session.t(L14Copy.simSubmitFailed)) { session.setState("failed") }
+                    L14DevButton(title: session.t(L14Copy.simOverMax)) { session.setState("max") }
+                }
+                .disabled(session.invoiceWriteLocked)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, state == "empty" ? 0 : CheinSpace.side)
             }
-            .disabled(session.invoiceWriteLocked)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, state == "empty" ? 0 : CheinSpace.side)
         }
     }
 
@@ -493,7 +496,7 @@ struct L14InvoiceDetail: View {
     private func bodyContent(_ state: String) -> some View {
         let invoice = session.detailInvoice()
         let key = session.detailKey(for: invoice)
-        let title = session.titles.first { $0.id == invoice.titleID }
+        let title = session.invoiceTitle(invoice)
         let pending = state == "cancel-pending"
         return VStack(alignment: .leading, spacing: 0) {
             notice(key: key, pending: pending, invoice: invoice)
@@ -518,12 +521,13 @@ struct L14InvoiceDetail: View {
             heading(session.t(L14Copy.includedOrders))
             L14Group(radius: CheinRadius.m) {
                 ForEach(Array(invoice.orders.enumerated()), id: \.offset) { index, order in
-                    L14InvoiceRow(key: session.t(order.name), value: L14Money.trim(order.amount), rule: index > 0) { session.go(CheinLink.to("order-detail"), params: ["id": "o1"]) }
+                    L14InvoiceRow(key: session.t(order.name), value: L14Money.trim(order.amount), rule: index > 0) { session.go(CheinLink.to("order-detail"), params: ["id": order.orderID ?? "o1"]) }
                 }
                 L14InvoiceRow(key: session.t(L14Copy.invoiceAmount), value: L14Money.trim(invoice.total), strong: true, rule: true)
             }
             VStack(spacing: 10) {
-                if key == "issued" {
+                // Live: no invoice file service yet (Core `documentStatus` is unknown), so no PDF / email actions.
+                if key == "issued", !session.isLive {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .top, spacing: 10) {
                             pdfButton
@@ -535,7 +539,7 @@ struct L14InvoiceDetail: View {
                         }
                     }
                 }
-                if key == "ing", !pending {
+                if key == "ing", invoice.status == "SUBMITTED", !pending {
                     L14DangerButton(title: session.t(L14Copy.withdrawRequest)) {
                         session.ask(.withdrawInvoice(invoice.id))
                     }
@@ -749,6 +753,7 @@ struct L14InvoiceTitleEdit: View {
             EmptyView()
         }
         .onAppear(perform: load)
+        .onChange(of: session.route.state) { _, _ in load() }
     }
 
     private var missing: CheinCopy? {
@@ -859,10 +864,12 @@ struct L14InvoiceTitleEdit: View {
                     }
                 )
             }
-            L14DevButton(title: session.t(L14Copy.simSaveFailed)) { session.setState("failed") }
-                .disabled(session.invoiceWriteLocked)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 12)
+            if !session.isLive {
+                L14DevButton(title: session.t(L14Copy.simSaveFailed)) { session.setState("failed") }
+                    .disabled(session.invoiceWriteLocked)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
+            }
         }
     }
 
@@ -873,8 +880,10 @@ struct L14InvoiceTitleEdit: View {
 
     private func load() {
         guard !loaded else { return }
+        // Live: wait for the titles before filling the form.
+        guard Set(["normal", "edit", "unknown", "failed"]).contains(session.route.state) else { return }
         loaded = true
-        if session.editingTitle, let title = session.titles.first(where: { $0.id == (session.route.titleID ?? "h1") }) ?? session.titles.first {
+        if session.editingTitle, let title = session.titles.first(where: { $0.id == (session.route.titleID ?? "h1") }) ?? (session.isLive ? nil : session.titles.first) {
             company = title.kind == .company
             name = title.name(session.lang)
             tax = ""
