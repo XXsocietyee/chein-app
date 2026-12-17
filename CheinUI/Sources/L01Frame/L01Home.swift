@@ -139,6 +139,10 @@ struct HomePage: View {
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载首页", en: "Loading home").text(lang)))
         } else {
             VStack(alignment: .leading, spacing: 0) {
+                if state == "privacy" {
+                    privacyCard
+                        .padding(.vertical, CheinSpace.side)
+                }
                 if state == "error" {
                     L01HomeNotice(
                         text: CheinCopy(zh: "首页内容加载失败", en: "Couldn't load home content"),
@@ -227,8 +231,72 @@ struct HomePage: View {
 
     // MARK: feed (.home-feedwrap)
 
+    /// `home?state=privacy`: the consent card sits in the hero, above the menu.
+    private var privacyCard: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            L01Text(CheinCopy(zh: "隐私保护", en: "Privacy protection"))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            L01Text(CheinCopy(zh: "仅在你使用对应功能时收集必要信息", en: "Collects only the necessary information when you use the related feature"))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+            L01Text(CheinCopy(zh: "位置仅用于确定首页城市与漫游记录，不作他用", en: "Location is used only to set the home city and the roam record, and for nothing else"))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+            L01Text(CheinCopy(zh: "可随时在「设置 · 隐私与定位」中撤回授权", en: "You can withdraw permission anytime in Settings · Privacy & Location"))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+            L01Text(CheinCopy(zh: "继续即表示同意《用户服务协议》《隐私保护指引》", en: "Continuing means you agree to the Terms of Service and the Privacy Guide"))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textTertiary)
+            CheinButton(CheinCopy(zh: "同意并继续", en: "Agree and continue").text(lang)) {
+                session.setState("home", "normal")
+            }
+            CheinButton(CheinCopy(zh: "暂不同意", en: "Don't agree yet").text(lang), kind: .secondary) {
+                session.setState("home", "normal")
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    /// `home?state=locate` renders the home-feed locate card under the hero.
+    private var locateCard: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            L01Text(CheinCopy(zh: "首页城市定位", en: "Home city location"))
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+            L01Text(CheinCopy(
+                zh: "精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。",
+                en: "Your precise location is sent to Chein to determine your home city, then updates automatically; it isn’t used to sort nearby results."
+            ))
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            HStack(spacing: CheinRadius.s) {
+                CheinButton(CheinCopy(zh: "暂不定位", en: "Not now (location)").text(lang), kind: .secondary) {
+                    session.setState("home", "normal")
+                    session.toast(CheinCopy(
+                        zh: "已使用默认城市：\(L01HomeCity.short(cityKey, .zh))",
+                        en: "Using default city: \(L01HomeCity.short(cityKey, .en))"
+                    ))
+                }
+                CheinButton(CheinCopy(zh: "同意定位", en: "Allow location").text(lang)) {
+                    session.setState("home", "normal")
+                    session.toast(CheinCopy(zh: "已定位到上海市", en: "Located in Shanghai"))
+                }
+            }
+        }
+        .padding(CheinSpace.side)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
+    }
+
     private func feedWrap(_ proxy: ScrollViewProxy) -> some View {
         Group {
+            if state == "locate" && showsFeed {
+                locateCard
+            }
             if showsFeed && !loginHost.isPreview {
                 HStack(spacing: CheinRadius.s) {
                     Button { session.open("home-feed") } label: {

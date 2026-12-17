@@ -53,6 +53,12 @@ struct L17Earnings: View {
                 }
             case "signed-out":
                 L17SignedOut(title: L17Copy("登录后查看账户收益", "Log in to view account earnings")) { session.go("login") }
+            case "no-permission":
+                L17ProjStateBox(
+                    symbol: "lock.fill",
+                    title: L17Copy("当前身份不能查看收益", "This account can't view earnings."),
+                    actionTitle: L17Copy("返回", "Back")
+                ) { session.pageState = "normal" }
             default:
                 content
             }
@@ -478,7 +484,7 @@ struct L17IncomeDetail: View {
         let state = session.wrappedValue.pageState
         let hinted = L17Handoff.incomeFilter
         L17Handoff.incomeFilter = nil
-        let filter = state == "brand" ? 2 : state == "capsule-empty" ? 1 : (hinted ?? 0)
+        let filter = state == "brand" ? 2 : state == "capsule-empty" ? 1 : (state == "profit-empty" ? 3 : (hinted ?? 0))
         _filter = State(initialValue: filter)
     }
 
@@ -492,6 +498,22 @@ struct L17IncomeDetail: View {
                 if session.pageState == "signed-out" {
                     // State gap (create area): income is the creator's own ledger; guests sign in first.
                     L17SignedOut(title: L17Copy("登录后查看你的收益和分佣明细", "Log in to view your earnings and commission details")) { session.go("login") }
+                } else if session.pageState == "no-permission" {
+                    L17ProjStateBox(
+                        symbol: "lock.fill",
+                        title: L17Copy("当前身份不能查看收益明细", "This account can't view earnings details"),
+                        actionTitle: L17Copy("返回", "Back")
+                    ) { session.pageState = "normal" }
+                } else if session.pageState == "profit-denied" {
+                    L17ProjStateBox(
+                        symbol: "lock.fill",
+                        title: L17Copy("当前身份不能查看分润", "This account can't view the revenue share"),
+                        actionTitle: L17Copy("返回", "Back")
+                    ) { session.pageState = "normal" }
+                } else if session.pageState == "profit-error" {
+                    L17ErrorState(title: L17Copy("分润数据加载失败", "Couldn't load revenue-share data")) { session.pageState = "normal" }
+                } else if session.pageState == "profit-login" {
+                    L17SignedOut(title: L17Copy("登录后查看主办分润", "Log in to view host revenue share")) { session.go("login") }
                 } else {
                 L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment)
                     .padding(.horizontal, L17Metric.inset)

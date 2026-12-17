@@ -97,6 +97,7 @@ struct L06ChatView: View {
             loaded = true
             model.bootstrap(session: session, catalogState: route.state, params: route.params)
             consumeReturnContext()
+            presentAuditSheets()
         }
         .onChange(of: session.stack.count) { _, _ in
             later(80) { consumeReturnContext() }
@@ -105,6 +106,14 @@ struct L06ChatView: View {
 
     /// channel-info / friend-profile hand values back through the session context and then pop:
     /// `draft` prefills the composer (e.g. "@名字 " from @ TA), `jump` scrolls to and flashes a message.
+    func presentAuditSheets() {
+        switch model.phase {
+        case "review", "review-loading", "review-error": sheet = .review
+        case "routes-loading", "routes-error": sheet = .routes
+        default: break
+        }
+    }
+
     func consumeReturnContext() {
         guard session.stack.last?.id == route.id else { return }
         if let draft = session.context["draft"], !draft.isEmpty {
@@ -359,6 +368,14 @@ struct L06ChatView: View {
         }
         if kind == .room, model.phase == "ended" {
             dcSys(icon: "flag", text: CheinCopy(zh: "活动已结束，频道已归档", en: "Event ended. Channel archived"), editable: nil)
+        }
+        if ["review", "review-loading", "review-error"].contains(model.phase) {
+            Button { sheet = .review } label: {
+                L06Label(CheinCopy(zh: "生成时记录", en: "Record from when it was generated"), style: .footnote, weight: .semibold)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                    .padding(.horizontal, CheinSpace.side)
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -1765,6 +1782,23 @@ struct L06ChatView: View {
 
     // MARK: - Sheets
 
+    @ViewBuilder
+    var reviewSheet: some View {
+        if model.phase == "review-loading" {
+            ProgressView().tint(CheinColor.textSecondary)
+            L06Label(CheinCopy(zh: "正在读取当前审核记录…", en: "Reading this review record…"), style: .footnote, color: CheinColor.textSecondary)
+        } else {
+            L06Label(CheinCopy(zh: "你提交的内容未通过审核", en: "What you submitted didn't pass review"), style: .body, weight: .semibold)
+            L06Label(CheinCopy(zh: "原因：含广告", en: "Reason: contains advertising"), style: .footnote, color: CheinColor.textSecondary)
+            L06Label(CheinCopy(zh: "联系客服并提供任务编号", en: "Contact support and give the task number"), style: .footnote, color: CheinColor.textSecondary)
+            if model.phase == "review-error" {
+                L06Banner(text: CheinCopy(zh: "审核记录没有加载", en: "The review record didn't load"))
+                L06Label(CheinCopy(zh: "网络异常，审核记录没有加载", en: "Network error. The review record didn't load"), style: .footnote, color: CheinColor.destructive)
+                CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "review" }
+            }
+        }
+    }
+
     func sheetTitle(_ item: L06ChatSheet) -> CheinCopy {
         switch item {
         case .search where kind == .room:
@@ -1793,7 +1827,16 @@ struct L06ChatView: View {
                     sheet = nil
                     model.append(kind: .location, text: place.title, detail: place.detail, session: session)
                 }
+            case .review:
+                reviewSheet
             case .routes:
+                if model.phase == "routes-loading" {
+                    ProgressView().tint(CheinColor.textSecondary)
+                    L06Label(CheinCopy(zh: "正在加载路线", en: "Loading routes"), style: .footnote, color: CheinColor.textSecondary)
+                } else if model.phase == "routes-error" {
+                    L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线没有加载", en: "Routes didn't load"), detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"))
+                    CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "normal"; sheet = nil }
+                } else {
                 L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $sheetQuery)
                 let routes = filtered(L06Lists.topics)
                 if routes.isEmpty {
@@ -1803,6 +1846,7 @@ struct L06ChatView: View {
                         sheet = nil
                         model.append(kind: .route, text: topic.title, detail: topic.detail, topicID: topic.id, session: session)
                     }
+                }
                 }
             case .emoji:
                 emojiGrid
@@ -2034,7 +2078,7 @@ struct L06ChatView: View {
 }
 
 enum L06ChatSheet: String, Identifiable {
-    case search, photos, location, routes, emoji, forward, mention, notice, roster
+    case search, photos, location, routes, emoji, forward, mention, notice, roster, review
     var id: String { rawValue }
     var title: CheinCopy {
         switch self {
@@ -2047,6 +2091,7 @@ enum L06ChatSheet: String, Identifiable {
         case .mention: CheinCopy(zh: "选择提醒的人", en: "Choose who to remind")
         case .notice: CheinCopy(zh: "频道公告", en: "Channel announcement")
         case .roster: CheinCopy(zh: "成员", en: "Members")
+        case .review: CheinCopy(zh: "生成时记录", en: "Record from when it was generated")
         }
     }
 }

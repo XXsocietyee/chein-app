@@ -19,8 +19,24 @@ struct L17InfoGuide: View {
         session.pageState == "normal" ? L17Live.provider : nil
     }
 
-    private var templatesState: String { provider == nil ? session.pageState : gamesPhase }
-    private var docsState: String { provider == nil ? session.pageState : docsPhase }
+    private var templatesState: String {
+        if provider != nil { return gamesPhase }
+        switch session.pageState {
+        case "tpl-error": return "error"
+        case "tpl-empty": return "empty"
+        case "docs-error", "docs-empty": return "normal"
+        default: return session.pageState
+        }
+    }
+    private var docsState: String {
+        if provider != nil { return docsPhase }
+        switch session.pageState {
+        case "docs-error": return "error"
+        case "docs-empty": return "empty"
+        case "tpl-error", "tpl-empty": return "normal"
+        default: return session.pageState
+        }
+    }
     private var games: [L17Game] { provider == nil ? L17Data.guideTemplates : liveGames }
     private var docList: [L17Doc] { provider == nil ? L17Data.docs : liveDocs }
 
@@ -361,14 +377,14 @@ struct L17InfoDetail: View {
                 case "unavailable":
                     L17ProjStateBox(
                         symbol: "doc.text",
-                        title: L17Copy("这篇玩法说明不在了", "This game guide is gone"),
+                        title: L17Copy("这篇玩法说明暂时没有内容", "This game guide has no content yet"),
                         actionTitle: L17Copy("返回玩法列表", "Back to game modes"),
                         primary: false,
                         bordered: false
                     ) { session.go("info-guide") }
                     .padding(.top, CheinSpace.rowHeight * 2)
                 case "error":
-                    L17ProjStateBox.failure(L17Copy("加载失败", "Couldn't load")) {
+                    L17ProjStateBox.failure(L17Copy("玩法说明加载失败", "Couldn't load this game guide")) {
                         if provider != nil {
                             L17LiveCache.docs = nil
                             Task { await load() }

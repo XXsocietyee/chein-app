@@ -53,7 +53,7 @@ struct L17MyProjects: View {
     init(session: Binding<L17Session>) {
         _session = session
         let state = session.wrappedValue.pageState
-        let initial = state == "templates" ? 2 : state == "activities" ? 1 : 0
+        let initial = (state == "templates" || state == "tpl-denied") ? 2 : state == "activities" ? 1 : 0
         _tab = State(initialValue: initial)
     }
 
@@ -61,7 +61,7 @@ struct L17MyProjects: View {
         L17Screen(title: L17Copy("我的项目", "My projects"), trailing: {
             L17ProjMenu(title: L17Copy("新建", "New"), actions: newActions, symbol: "plus", label: L17Copy("新建", "New"))
         }) {
-            if phase != "signed-out" {
+            if phase != "signed-out" && phase != "no-permission" {
                 L17ProjTabStrip(titles: [L17Copy("主题", "Themes"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab)
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.bottom, L17Metric.tight)
@@ -88,6 +88,12 @@ struct L17MyProjects: View {
     @ViewBuilder
     private var bodyForState: some View {
         switch phase {
+        case "no-permission":
+            L17ProjStateBox(
+                symbol: "lock.fill",
+                title: L17Copy("当前身份不能查看这些项目", "This account can't view these projects"),
+                actionTitle: L17Copy("返回", "Back")
+            ) { session.pageState = "normal" }
         case "signed-out":
             L17ProjStateBox(
                 symbol: "person",
@@ -128,6 +134,12 @@ struct L17MyProjects: View {
             let items = empty ? [] : live("activity")
             if items.isEmpty { emptyBox(1) } else { cards(items) }
         case 2:
+            if session.pageState == "tpl-denied" {
+                L17ProjStateBox(
+                    symbol: "lock.fill",
+                    title: L17Copy("当前身份不能查看这些模板", "This account can't view these templates")
+                )
+            } else {
             let templates = empty ? [] : live("template")
             let shelf = empty ? [] : saved
             if templates.isEmpty && shelf.isEmpty {
@@ -155,6 +167,7 @@ struct L17MyProjects: View {
                 }
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.top, L17Metric.tight)
+            }
             }
         default:
             let items = empty ? [] : live("topic")

@@ -291,13 +291,14 @@ struct L01ClubsStateBox: View {
 
 /// `ui.signedOut` with the page's own detail line.
 struct L01ClubsSignedOut: View {
+    var title: CheinCopy = CheinCopy(zh: "登录后查看", en: "Sign in to view")
     let detail: CheinCopy
     @EnvironmentObject private var session: L01Session
 
     var body: some View {
         L01ClubsStateBox(
             symbol: "person",
-            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+            title: title,
             detail: detail,
             actionTitle: CheinCopy(zh: "登录", en: "Sign in")
         ) { session.open("login") }

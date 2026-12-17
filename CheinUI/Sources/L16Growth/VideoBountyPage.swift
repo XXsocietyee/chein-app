@@ -233,7 +233,12 @@ struct VideoBountyPage: View {
         }
     }
     private var check: BountyCheck { evaluate(url) }
-    private var listPhase: Bool { ["normal", "submitting", "missing-param"].contains(phase) }
+    private var formHint: CheinCopy {
+        if phase == "invalid" { return CheinCopy(zh: "请填写视频链接", en: "Enter a video link") }
+        if phase == "submit-error" { return CheinCopy(zh: "结果待确认，请刷新", en: "Result isn't confirmed yet. Refresh and try again") }
+        return check.message
+    }
+    private var listPhase: Bool { ["normal", "submitting", "missing-param", "invalid", "submit-error", "appeal"].contains(phase) }
 
     var body: some View {
         L16Page(title: title, trail: {
@@ -248,7 +253,7 @@ struct VideoBountyPage: View {
                     actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                     action: { bus.push(CheinLink.to("login"), lang: lang) }
                 )
-            case "loading", "error", "empty", "missing-param", "submitting", "normal":
+            case "loading", "error", "empty", "missing-param", "submitting", "normal", "invalid", "submit-error", "appeal":
                 if phase != "missing-param" && !(live && link == nil) {
                     form.l16GrowRise(0)
                         .padding(.top, -4)
@@ -288,6 +293,9 @@ struct VideoBountyPage: View {
             appealSheet
         }
         .task(id: liveTick) { await loadLive() }
+        .onAppear {
+            if phase == "appeal" { appealTarget = "v2" }
+        }
         .cheinHaptic(.success, trigger: submitted)
         .cheinHaptic(.light, trigger: linkCopied)
         .task(id: phase) {
@@ -342,10 +350,10 @@ struct VideoBountyPage: View {
             }
             .padding(.vertical, -4)
             VStack(alignment: .leading, spacing: CheinRadius.xs - 2) {
-                entryField(CheinCopy(zh: "视频页链接", en: "Video page link"), text: $url, field: .url, limit: 512, errored: check.isError)
-                Text(check.message.text(lang))
+                entryField(CheinCopy(zh: "视频页链接", en: "Video page link"), text: $url, field: .url, limit: 512, errored: check.isError || phase == "invalid" || phase == "submit-error")
+                Text(formHint.text(lang))
                     .font(.chein(.caption))
-                    .foregroundStyle(check.isError ? CheinColor.destructive : (check.ok ? CheinColor.success : CheinColor.textTertiary))
+                    .foregroundStyle((check.isError || phase == "invalid" || phase == "submit-error") ? CheinColor.destructive : (check.ok ? CheinColor.success : CheinColor.textTertiary))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, CheinRadius.xs / 2)
                     .contentTransition(.opacity)
@@ -591,7 +599,7 @@ struct VideoBountyPage: View {
     private var appealSheet: some View {
         let trimmed = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
         return L16Sheet(
-            title: CheinCopy(zh: "申诉审核结果", en: "Appeal review result"),
+            title: CheinCopy(zh: "申诉", en: "Appeal"),
             ready: !trimmed.isEmpty && !appealBusy,
             missing: CheinCopy(zh: "请写下申诉理由", en: "Write the reason for your appeal").text(lang),
             onConfirm: { sendAppeal() }
@@ -600,7 +608,7 @@ struct VideoBountyPage: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(CheinCopy(zh: "说明为什么需要重新审核", en: "Explain why it should be reviewed again").text(lang), text: $appealNote, axis: .vertical)
+            TextField(CheinCopy(zh: "说明理由", en: "Explain your reason").text(lang), text: $appealNote, axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(4...8)
@@ -609,14 +617,20 @@ struct VideoBountyPage: View {
                 .onChange(of: appealNote) { _, value in
                     if value.count > 140 { appealNote = String(value.prefix(140)) }
                 }
-            CheinButton(CheinCopy(zh: "提交申诉", en: "Submit appeal").text(lang), enabled: !trimmed.isEmpty && !appealBusy) {
+            CheinButton(CheinCopy(zh: "提交", en: "Submit").text(lang), enabled: !trimmed.isEmpty && !appealBusy) {
                 sendAppeal()
             }
         }
     }
 
     private func sendAppeal() {
-        guard let data = L16Live.data, let id = appealTarget, !appealBusy else { return }
+        guard let id = appealTarget, !appealBusy else { return }
+        guard let data = L16Live.data else {
+            appealTarget = nil
+            appealNote = ""
+            bus.say(CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), lang: lang)
+            return
+        }
         let note = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !note.isEmpty else { return }
         appealBusy = true
@@ -670,8 +684,8 @@ struct VideoBountyPage: View {
 
     private func askCancel(_ id: String) {
         bus.ask(L16DialogSpec(
-            title: CheinCopy(zh: "取消这条投稿？", en: "Withdraw this submission?"),
-            message: CheinCopy(zh: "取消后不再统计播放，也不能恢复", en: "Plays will no longer be counted after canceling, and it can't be restored"),
+            title: CheinCopy(zh: "取消投稿", en: "Withdraw submission"),
+            message: CheinCopy(zh: "取消后这条投稿不再参与悬赏", en: "This submission will no longer count toward the bounty"),
             confirm: CheinCopy(zh: "取消投稿", en: "Withdraw submission"),
             destructive: true,
             onConfirm: {
@@ -686,7 +700,7 @@ struct VideoBountyPage: View {
                     sub.status = CheinCopy(zh: "已取消", en: "Canceled")
                     sub.canCancel = false
                 }
-                bus.say(CheinCopy(zh: "已取消投稿", en: "Submission canceled"), lang: lang)
+                bus.say(CheinCopy(zh: "已取消", en: "Canceled"), lang: lang)
             }
         ))
     }

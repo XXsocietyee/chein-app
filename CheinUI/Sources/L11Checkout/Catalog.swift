@@ -7,12 +7,12 @@ public enum L11Checkout {
         CheinPageSpec(
             id: "activity-detail",
             title: "活动详情",
-            states: ["normal", "joined", "sold-out", "ended", "cancelled", "owner", "gate", "loading", "error", "empty", "missing-param"]
+            states: ["normal", "joined", "sold-out", "ended", "cancelled", "owner", "gate", "loading", "error", "empty", "missing-param", "no-tickets", "review-failed", "cancel-blocked"]
         ),
         CheinPageSpec(
             id: "official-detail",
             title: "官方活动",
-            states: ["normal", "joined", "ended", "loading", "error"]
+            states: ["normal", "joined", "ended", "loading", "error", "refreshing", "missing", "unavailable", "network", "data", "paused", "settling", "offline", "invalid", "soon", "wait-start", "unsupported", "theme", "explore", "blocked", "policy", "recovery", "organizer", "collective", "collective-plain", "topic-miss"]
         ),
         CheinPageSpec(
             id: "checkout",
