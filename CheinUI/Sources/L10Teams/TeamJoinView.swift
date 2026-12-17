@@ -1,5 +1,9 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct TeamJoinView: View {
     @Environment(\.cheinLang) private var lang
@@ -10,10 +14,21 @@ struct TeamJoinView: View {
     @State private var code = ""
     @State private var lookupTask: Task<Void, Never>?
     @State private var reloading = false
+    /// Live mode: the team the typed code resolved to.
+    @State private var invite: L10InvitePreviewData?
+    /// Live mode: the server's reason for a refused code, shown under the field.
+    @State private var codeMessage: String?
+    /// Live mode: the server's reason for a refused join.
+    @State private var joinMessage: String?
+    /// Live mode: the code of the last lookup, for 重新加载.
+    @State private var lastCode = ""
+    /// Nil in previews, CheinHost and tests: the prototype sample stays.
+    private let live: L10TeamsData?
 
-    init(state: String) {
+    init(state: String, live: L10TeamsData? = nil) {
+        self.live = live
         _phase = State(initialValue: state)
-        if state == "code-error" {
+        if state == "code-error" && live == nil {
             _code = State(initialValue: "TEAM-0000")
         }
     }
@@ -100,7 +115,7 @@ struct TeamJoinView: View {
                     }
                 L10Text(
                     copy: failed
-                        ? CheinCopy(zh: "加入码不对，检查一下再输", en: "Wrong join code. Check and try again.")
+                        ? codeFailureCopy
                         : CheinCopy(zh: "加入码在队长分享的邀请卡片上", en: "The join code is on the invite card shared by the team leader"),
                     style: .footnote,
                     color: failed ? CheinColor.destructive : CheinColor.textTertiary
@@ -110,6 +125,10 @@ struct TeamJoinView: View {
             .padding(.top, CheinRadius.s)
 
             L10MiniButton(title: CheinCopy(zh: "粘贴", en: "Paste").text(lang)) {
+                if live != nil {
+                    pasteFromClipboard()
+                    return
+                }
                 code = L10Word.teamCode
                 session.say(CheinCopy(zh: "已从剪贴板粘贴", en: "Pasted from clipboard"), lang)
             }
@@ -132,7 +151,74 @@ struct TeamJoinView: View {
         .accessibilityLabel(Text(CheinCopy(zh: "用加入码查找队伍", en: "Find a team with a join code").text(lang)))
     }
 
+    private var codeFailureCopy: CheinCopy {
+        if let codeMessage, !codeMessage.isEmpty {
+            return CheinCopy(zh: codeMessage, en: codeMessage)
+        }
+        return CheinCopy(zh: "加入码不对，检查一下再输", en: "Wrong join code. Check and try again.")
+    }
+
+    private func pasteFromClipboard() {
+        #if canImport(UIKit)
+        let pasted: String = UIPasteboard.general.string ?? ""
+        #else
+        let pasted: String = ""
+        #endif
+        let trimmed = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            session.say(CheinCopy(zh: "剪贴板里没有加入码", en: "No join code on the clipboard"), lang)
+            return
+        }
+        code = String(trimmed.prefix(40))
+        session.say(CheinCopy(zh: "已从剪贴板粘贴", en: "Pasted from clipboard"), lang)
+    }
+
+    /// Seat circles: the live team size (2…8), otherwise the prototype's 4.
+    private var seatTotal: Int {
+        guard live != nil, let max = invite?.maxMembers else { return 4 }
+        return min(8, Swift.max(2, max))
+    }
+
+    private var teamTitle: CheinCopy {
+        if live != nil, let invite, !invite.title.isEmpty {
+            return CheinCopy(zh: invite.title, en: invite.title)
+        }
+        return CheinCopy(zh: "探索者的队伍", en: "Explorer's team")
+    }
+
+    private var seatsText: CheinCopy {
+        if live != nil {
+            guard let joined = invite?.joinedCount else { return CheinCopy(zh: "—", en: "—") }
+            if let max = invite?.maxMembers { return CheinCopy(zh: "\(joined)/\(max)", en: "\(joined)/\(max)") }
+            return CheinCopy(zh: "\(joined)", en: "\(joined)")
+        }
+        return CheinCopy(zh: "\(seats)/4", en: "\(seats)/4")
+    }
+
+    private var modeText: CheinCopy {
+        if live != nil {
+            switch invite?.publicRecruitment {
+            case .some(true): return CheinCopy(zh: "公开招募", en: "Open recruitment")
+            case .some(false): return CheinCopy(zh: "仅邀请", en: "Invite only")
+            case .none: return CheinCopy(zh: "—", en: "—")
+            }
+        }
+        return CheinCopy(zh: "公开招募", en: "Open recruitment")
+    }
+
+    private var expiryText: CheinCopy? {
+        if live != nil {
+            guard let text = invite?.inviteExpiresText, !text.isEmpty else { return nil }
+            return CheinCopy(zh: "邀请 \(text) 失效", en: "Invite expires \(text)")
+        }
+        return CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days")
+    }
+
     private var seats: Int {
+        if live != nil {
+            let joined: Int = invite?.joinedCount ?? 0
+            return phase == "joined" && invite?.status != .member ? min(seatTotal, joined + 1) : min(seatTotal, joined)
+        }
         switch phase {
         case "full": return 4
         case "joined": return 3
@@ -142,7 +228,7 @@ struct TeamJoinView: View {
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L10Text(copy: CheinCopy(zh: "探索者的队伍", en: "Explorer's team"), style: .title3, weight: .bold)
+            L10Text(copy: teamTitle, style: .title3, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs)
             L10Card {
@@ -150,7 +236,7 @@ struct TeamJoinView: View {
                     HStack(spacing: 0) {
                         Spacer(minLength: 0)
                         HStack(spacing: CheinRadius.s) {
-                            ForEach(0..<4, id: \.self) { index in
+                            ForEach(0..<seatTotal, id: \.self) { index in
                                 let filled = index < seats
                                 Image(systemName: filled ? "person" : "plus")
                                     .font(.chein(.body, weight: .semibold))
@@ -175,21 +261,23 @@ struct TeamJoinView: View {
                         Spacer(minLength: 0)
                     }
                     HStack {
-                        stat(CheinCopy(zh: "\(seats)/4", en: "\(seats)/4"), CheinCopy(zh: "当前成员", en: "Current members"))
+                        stat(seatsText, CheinCopy(zh: "当前成员", en: "Current members"))
                         stat(
-                            CheinCopy(zh: "公开招募", en: "Open recruitment"),
+                            modeText,
                             CheinCopy(zh: "加入方式", en: "How to join")
                         )
                     }
-                    HStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        HStack(spacing: CheinRadius.xs) {
-                            Image(systemName: "clock")
-                                .font(.chein(.footnote))
-                            L10Text(copy: CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"), style: .footnote, color: CheinColor.textSecondary)
+                    if let expiryText {
+                        HStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            HStack(spacing: CheinRadius.xs) {
+                                Image(systemName: "clock")
+                                    .font(.chein(.footnote))
+                                L10Text(copy: expiryText, style: .footnote, color: CheinColor.textSecondary)
+                            }
+                            .foregroundStyle(CheinColor.textSecondary)
+                            Spacer(minLength: 0)
                         }
-                        .foregroundStyle(CheinColor.textSecondary)
-                        Spacer(minLength: 0)
                     }
                 }
                 .padding(CheinSpace.side)
@@ -199,7 +287,7 @@ struct TeamJoinView: View {
             if phase == "join-error" {
                 L10InlineError(
                     title: CheinCopy(zh: "暂时不能加入这支队伍", en: "Can't join this team right now"),
-                    detail: CheinCopy(zh: "你的申请已被拒绝", en: "Your request was declined"),
+                    detail: joinFailureCopy,
                     action: L10Word.back
                 ) { router.back() }
                 .padding(.top, CheinSpace.side)
@@ -227,7 +315,12 @@ struct TeamJoinView: View {
             .accessibilityLabel(Text(CheinCopy(zh: "查看已加入的队伍", en: "View joined teams").text(lang)))
         case "ticket-required":
             CheinButton(CheinCopy(zh: "去买这一场的票", en: "Buy tickets for this session").text(lang)) {
-                router.to(CheinLink.to("activity-detail"), params: ["id": "a1"])
+                if live != nil {
+                    // The invitation read carries no verified activity id; the activity lane asks for its own.
+                    router.to(CheinLink.to("activity-detail"))
+                } else {
+                    router.to(CheinLink.to("activity-detail"), params: ["id": "a1"])
+                }
             }
         case "full":
             CheinButton(
@@ -259,7 +352,7 @@ struct TeamJoinView: View {
             CheinButton(
                 CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang),
                 enabled: false,
-                disabledReason: CheinCopy(zh: "你的申请已被拒绝", en: "Your request was declined").text(lang)
+                disabledReason: joinFailureCopy.text(lang)
             ) {}
         default:
             CheinButton(CheinCopy(zh: "接受邀请并加入", en: "Accept invitation and join").text(lang)) {
@@ -280,10 +373,28 @@ struct TeamJoinView: View {
         )
     }
 
+    private var joinFailureCopy: CheinCopy {
+        if let joinMessage, !joinMessage.isEmpty {
+            return CheinCopy(zh: joinMessage, en: joinMessage)
+        }
+        return CheinCopy(zh: "你的申请已被拒绝", en: "Your request was declined")
+    }
+
     private func reload() {
         guard !reloading else { return }
         reloading = true
         Task { @MainActor in
+            if live != nil {
+                let again = lastCode
+                if again.isEmpty {
+                    reloading = false
+                    withAnimation(CheinMotion.push) { phase = "code-entry" }
+                    return
+                }
+                await liveLookUp(again)
+                reloading = false
+                return
+            }
             try? await Task.sleep(nanoseconds: 900_000_000)
             reloading = false
             phase = "normal"
@@ -309,6 +420,13 @@ struct TeamJoinView: View {
         let typed = submittedCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !typed.isEmpty else { return }
         session.say(CheinCopy(zh: "正在查找队伍…", en: "Finding teams…"), lang)
+        if live != nil {
+            lookupTask = Task { @MainActor in
+                await liveLookUp(submittedCode)
+                lookupTask = nil
+            }
+            return
+        }
         lookupTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
             guard !Task.isCancelled else { return }
@@ -321,8 +439,97 @@ struct TeamJoinView: View {
         }
     }
 
+    // MARK: Live data
+
+    private func liveLookUp(_ submitted: String) async {
+        guard let live else { return }
+        lastCode = submitted
+        let result: L10InviteLookupResult = await live.lookUpInvite(code: submitted)
+        guard !Task.isCancelled else { return }
+        // A newer edit of the field wins over this answer.
+        if phase == "code-entry" || phase == "code-error" {
+            guard code == submitted else { return }
+        }
+        switch result {
+        case .found(let found):
+            codeMessage = nil
+            joinMessage = nil
+            invite = found
+            withAnimation(CheinMotion.push) { phase = Self.livePhase(found) }
+        case .wrongCode(let message):
+            codeMessage = message
+            withAnimation(CheinMotion.push) { phase = "code-error" }
+            session.feel(.error)
+        case .signedOut:
+            session.say(CheinCopy(zh: "登录后才能加入队伍", en: "Sign in to join a team"), lang)
+            router.to(CheinLink.to("login"))
+        case .failed(let message):
+            if phase == "code-entry" || phase == "code-error" {
+                codeMessage = message ?? CheinCopy(zh: "网络没连上，检查网络后重试", en: "Not connected. Check your network and retry.").text(lang)
+                withAnimation(CheinMotion.push) { phase = "code-error" }
+                session.feel(.error)
+            } else {
+                withAnimation(CheinMotion.push) { phase = "error" }
+            }
+        }
+    }
+
+    private static func livePhase(_ found: L10InvitePreviewData) -> String {
+        if found.status == .member { return "joined" }
+        if found.expired { return "expired" }
+        switch found.status {
+        case .full: return "full"
+        case .ended: return "ended"
+        default: break
+        }
+        return found.ticketRequired ? "ticket-required" : "normal"
+    }
+
+    private func liveJoin() async {
+        guard let live, let invite else {
+            withAnimation(CheinMotion.push) { phase = "code-entry" }
+            return
+        }
+        let result: L10TeamJoinResult = await live.joinTeam(teamID: invite.teamID, code: invite.code)
+        guard !Task.isCancelled, phase == "joining" else { return }
+        switch result {
+        case .joined:
+            withAnimation(CheinMotion.pop) { phase = "joined" }
+            session.feel(.success)
+            session.say(CheinCopy(zh: "已加入队伍", en: "Joined the team"), lang)
+        case .ticketRequired:
+            withAnimation(CheinMotion.push) { phase = "ticket-required" }
+            session.feel(.warning)
+        case .full:
+            withAnimation(CheinMotion.push) { phase = "full" }
+            session.feel(.warning)
+        case .ended:
+            withAnimation(CheinMotion.push) { phase = "ended" }
+            session.feel(.warning)
+        case .rejected(let message):
+            joinMessage = message
+            withAnimation(CheinMotion.push) { phase = "join-error" }
+            session.feel(.error)
+        case .notSent:
+            joinMessage = CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later.").text(lang)
+            withAnimation(CheinMotion.push) { phase = "join-error" }
+            session.feel(.error)
+        case .unknown:
+            joinMessage = CheinCopy(zh: "结果还没确认，稍后在我的队伍里看看", en: "Result not confirmed yet. Check My teams later.").text(lang)
+            withAnimation(CheinMotion.push) { phase = "join-error" }
+            session.feel(.warning)
+        case .signedOut:
+            withAnimation(CheinMotion.push) { phase = "normal" }
+            router.to(CheinLink.to("login"))
+        }
+    }
+
     private func advanceIfNeeded() async {
         guard phase == "joining" else { return }
+        if live != nil {
+            await liveJoin()
+            return
+        }
         try? await Task.sleep(nanoseconds: 1_100_000_000)
         guard !Task.isCancelled, phase == "joining" else { return }
         withAnimation(CheinMotion.pop) { phase = "joined" }

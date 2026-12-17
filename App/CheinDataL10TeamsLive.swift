@@ -1,0 +1,269 @@
+import Foundation
+import CheinRoute
+import L10Teams
+
+/// Live 我的队伍 / 加入队伍 for the native L10Teams pages, from the same Core readers the old screens used:
+/// - `SessionRoamNearbyTeamsView` (my-teams): `TeamCoordinator.loadTeams` (/api/team/my),
+///   `NearbyTeamCoordinator.loadMine` / `loadNearby` / `leaderApplicantFact`, apply and withdraw.
+/// - `TeamInvitationEntryView` + the invitation page (team-join): `TeamCoordinator.loadDetail(.invitation)`
+///   and the direct join (`prepare(.join)` + `confirm`), exactly as `submitDirectly` does.
+/// Writes go only through those coordinators; no new endpoints.
+@MainActor
+final class L10TeamsLive: L10TeamsData {
+    private weak var session: AppSession?
+    /// One coordinator per invitation lookup, kept for its join (the coordinator checks the same lookup).
+    private var joinCoordinator: TeamCoordinator?
+    private var joinCode: String?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session?.account != nil }
+
+    // MARK: my-teams
+
+    func myTeams() async -> CheinLoad<[L10TeamRowData]> {
+        guard let session else { return .failed(message: "team.unconfigured") }
+        guard session.account != nil else { return .failed(message: "team.signIn") }
+        let reader: TeamCoordinator = session.makeTeamCoordinator()
+        await reader.loadTeams()
+        if let key = reader.messageKey { return .failed(message: key) }
+        guard reader.authenticated else { return .failed(message: "team.signIn") }
+        guard reader.configured else { return .failed(message: "team.unconfigured") }
+        let owned: [OwnedTeam] = reader.teams
+
+        let nearby: NearbyTeamCoordinator = session.nearbyTeamCoordinator
+        nearby.bind(session.nearbyTeamSession)
+        nearby.resume()
+        await nearby.loadMine()
+        // A failed application read keeps the owned rows (the old page showed them with a retry line).
+        let applications: [NearbyMyApplication] = nearby.hasLoadedMine ? nearby.myApplications : []
+
+        let rows: [NearbyTeamOwnedRow] = NearbyTeamBridge.myRows(joined: owned, applications: applications)
+        let viewer: Int? = nearby.session?.accountID
+        let groups: [NearbyMyTeamGroup] = NearbyTeamBridge.myGroups(rows, viewerAccountID: viewer)
+        var result: [L10TeamRowData] = []
+        for group in groups {
+            for row in group.rows {
+                let mapped: L10TeamRowData = await Self.row(row, kind: group.kind, nearby: nearby)
+                result.append(mapped)
+            }
+        }
+        return result.isEmpty ? .empty : .loaded(result)
+    }
+
+    private static func row(_ row: NearbyTeamOwnedRow, kind: NearbyMyTeamGroup.Kind,
+                            nearby: NearbyTeamCoordinator) async -> L10TeamRowData {
+        let group: L10TeamGroupKind
+        switch kind {
+        case .leading: group = .lead
+        case .approved: group = .ok
+        case .pending: group = .wait
+        case .rejected: group = .bad
+        }
+        switch row {
+        case .joined(let team):
+            var pending: Int? = nil
+            var unread = false
+            if kind == .leading, let fact = await nearby.leaderApplicantFact(team: team) {
+                switch fact {
+                case .count(let count): pending = count
+                case .unread: unread = true
+                }
+            }
+            let start: String = NearbyTeamPresentation.startText(team.expireTime) ?? ""
+            return L10TeamRowData(
+                id: team.id,
+                group: group,
+                title: team.title,
+                subtitle: start,
+                joinedCount: team.joinedCount,
+                maxMembers: team.maxMembers,
+                pendingApplicants: pending,
+                applicantsUnread: unread
+            )
+        case .application(let application):
+            let subtitle: String = !application.activityName.isEmpty ? application.activityName : application.leaderName
+            return L10TeamRowData(
+                id: application.id.rawValue,
+                group: group,
+                title: application.title,
+                subtitle: subtitle,
+                joinedCount: application.joinedCount,
+                maxMembers: application.maxMembers,
+                pendingApplicants: nil,
+                applicantsUnread: false
+            )
+        }
+    }
+
+    func nearbyTeams() async -> CheinLoad<[L10NearbyTeamData]> {
+        guard let session else { return .failed(message: "nearby.unconfigured") }
+        guard session.account != nil else { return .failed(message: "nearby.signIn") }
+        guard let area = session.nearbyTeamQueryContext else { return .failed(message: L10TeamsDataMessage.locationNeeded) }
+        // my-teams reads its 附近招募 rows at a fixed 3 km (NearbyTeamPresentation.recruitingRadius).
+        let context = NearbyQueryContext(latitude: area.latitude, longitude: area.longitude,
+                                         radius: NearbyTeamPresentation.recruitingRadius)
+        let nearby: NearbyTeamCoordinator = session.nearbyTeamCoordinator
+        nearby.bind(session.nearbyTeamSession)
+        nearby.resume()
+        await nearby.loadNearby(context)
+        if let key = nearby.messageKey, key != "nearby.stale" { return .failed(message: key) }
+        let rows: [L10NearbyTeamData] = nearby.teams.map { team in
+            L10NearbyTeamData(
+                id: team.teamID.rawValue,
+                title: team.title.isEmpty ? team.activityName : team.title,
+                leaderName: team.leaderName,
+                joinedCount: team.reportedJoinedCount,
+                maxMembers: team.reportedMaxMembers,
+                distanceMeters: team.distance,
+                applied: team.viewerStatus == .pending,
+                canApply: team.viewerStatus == NearbyViewerStatus.none && team.viewerHasTicket
+            )
+        }
+        return rows.isEmpty ? .empty : .loaded(rows)
+    }
+
+    func applyToNearbyTeam(id: Int) async -> L10TeamWriteResult {
+        await nearbyWrite(.apply(NearbyTeamID(id)))
+    }
+
+    func withdrawApplication(teamID: Int) async -> L10TeamWriteResult {
+        await nearbyWrite(.withdraw(NearbyTeamID(teamID)))
+    }
+
+    private func nearbyWrite(_ action: NearbyTeamAction) async -> L10TeamWriteResult {
+        guard let session else { return .notSent }
+        guard session.account != nil else { return .signedOut }
+        let nearby: NearbyTeamCoordinator = session.nearbyTeamCoordinator
+        guard nearby.authenticated else { return .signedOut }
+        nearby.prepare(action)
+        guard let review = nearby.review else {
+            return nearby.messageKey == "nearby.signIn" ? .signedOut : .rejected(message: nil)
+        }
+        guard nearby.canSubmit else {
+            nearby.cancelReview()
+            return .notSent
+        }
+        await nearby.confirm(review)
+        switch nearby.messageKey {
+        case "nearby.acknowledged", "nearby.simulated":
+            return .done
+        case "nearby.dormant":
+            return .notSent
+        case "nearby.unknown":
+            return .unknown
+        case "nearby.signIn":
+            return .signedOut
+        default:
+            let message: String = nearby.serverMessage
+            return .rejected(message: message.isEmpty ? nil : message)
+        }
+    }
+
+    // MARK: team-join
+
+    func lookUpInvite(code: String) async -> L10InviteLookupResult {
+        guard let session else { return .failed(message: nil) }
+        // MP submitCode: normalizeJoinCode (team-invite-qr.js). Any other shape stays on the field.
+        guard let normalized = TeamInviteQRView.normalizeJoinCode(code),
+              let route = try? TeamInvitationRoute(code: normalized) else { return .wrongCode(message: nil) }
+        let coordinator: TeamCoordinator = session.makeTeamCoordinator()
+        joinCoordinator = coordinator
+        joinCode = route.code
+        guard coordinator.authenticated else { return .signedOut }
+        guard coordinator.configured else { return .failed(message: nil) }
+        await coordinator.loadDetail(.invitation(route.code))
+        guard joinCoordinator === coordinator else { return .failed(message: nil) }
+        if coordinator.messageKey == "team.signIn" { return .signedOut }
+        guard let detail = coordinator.detail else {
+            // MP `_backToCodeEntry` precedence: network, then 401/403 and refusals stay on the code field.
+            if coordinator.readFailure == .network { return .failed(message: nil) }
+            return .wrongCode(message: nil)
+        }
+        return .found(Self.preview(detail, code: route.code))
+    }
+
+    private static func preview(_ detail: TeamDetail, code: String) -> L10InvitePreviewData {
+        let status: L10InviteStatus
+        if detail.joined == true {
+            status = .member
+        } else {
+            switch detail.team.status {
+            case .recruiting: status = .open
+            case .full: status = .full
+            default: status = .ended
+            }
+        }
+        let publicRecruitment: Bool?
+        switch detail.team.joinMode {
+        case .publicApplication: publicRecruitment = true
+        case .invitation: publicRecruitment = false
+        case .unknown: publicRecruitment = nil
+        }
+        var expired = false
+        var expiresText: String? = nil
+        switch TeamSeatPresentation.inviteLine(detail.invite) {
+        case .some(.unavailable): expired = true
+        case .some(.expires(let raw)): expiresText = NearbyTeamPresentation.startText(raw) ?? raw
+        case .none: break
+        }
+        let blocker: String? = TeamSeatPresentation.blockerKey(detail.viewer, entry: .join)
+        let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
+        return L10InvitePreviewData(
+            teamID: detail.team.id,
+            code: code,
+            title: detail.team.title,
+            joinedCount: joined,
+            maxMembers: detail.team.maxMembers,
+            publicRecruitment: publicRecruitment,
+            inviteExpiresText: expiresText,
+            status: status,
+            ticketRequired: blocker == "team.blocker.TICKET_REQUIRED",
+            expired: expired
+        )
+    }
+
+    func joinTeam(teamID: Int, code: String) async -> L10TeamJoinResult {
+        guard let coordinator = joinCoordinator, joinCode == code else { return .rejected(message: nil) }
+        guard coordinator.authenticated else { return .signedOut }
+        coordinator.prepare(.join(teamID: teamID, inviteCode: code))
+        guard coordinator.canSubmit else {
+            coordinator.cancelReview()
+            return .notSent
+        }
+        guard let review = coordinator.review else {
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            if coordinator.pending != nil { return .unknown }
+            return .rejected(message: nil)
+        }
+        await coordinator.confirm(review)
+        switch coordinator.writeState {
+        case .acknowledged, .simulated:
+            return .joined(teamID: teamID)
+        case .notSent:
+            return .notSent
+        case .unknown:
+            return .unknown
+        case .rejected:
+            switch coordinator.rejectionCode {
+            case "TICKET_REQUIRED": return .ticketRequired
+            case "TEAM_FULL": return .full
+            default:
+                let message: String? = coordinator.rejectionMessage
+                return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+            }
+        case .idle, .checking, .submitting, .blocked:
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            return .rejected(message: nil)
+        }
+    }
+}
+
+@MainActor
+enum L10TeamsLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L10TeamsData.self, L10TeamsLive(session: session))
+    }
+}
