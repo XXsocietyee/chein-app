@@ -33,8 +33,9 @@ struct MarketPassOrderScreen: View {
             return
         }
         guard data.isSignedIn else {
-            data.requestSignIn()
-            live = "error"
+            // Opened from a payment notice or order link after the session expired: show the signed-out state.
+            feed = nil
+            live = "signed-out"
             return
         }
         if !quiet && feed == nil { live = "loading" }
@@ -71,7 +72,7 @@ struct MarketPassOrderScreen: View {
                             title: L12Copy.orderSignedOutTitle.text(lang),
                             detail: L12Copy.orderSignedOutDetail.text(lang),
                             actionTitle: L12Copy.login.text(lang)
-                        ) { session.open(CheinLink.to("login")) }
+                        ) { session.signIn() }
                     } else if live == "error" {
                         L12Status(
                             symbol: "exclamationmark.triangle",

@@ -21,6 +21,8 @@ struct PassRevealScreen: View {
     @State private var liveMerchant = false
     /// Live: the active pass's end date.
     @State private var liveUntil: String?
+    /// Live: how many themes the active pass opens (nil keeps the sample 12).
+    @State private var liveCount: Int?
 
     private var active: Bool { state == "active" }
     private var merchant: Bool { state == "merchant" || liveMerchant }
@@ -30,6 +32,7 @@ struct PassRevealScreen: View {
         if case .loaded(let value) = await data.membership() {
             liveMerchant = value.pageState == "merchant"
             liveUntil = value.validTo
+            liveCount = value.libraryCount
         }
     }
 
@@ -158,7 +161,7 @@ struct PassRevealScreen: View {
                     .tracking(4)
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
                     .rise(showEyebrow, distance: L12Metric.tight + 1, reduce: reduceMotion)
-                Text(active ? L12Copy.allPlayable.text(lang) : L12Copy.winKey.text(lang))
+                Text(active ? (liveCount.map { CheinCopy(zh: "\($0) 个主题，全部可玩", en: "\($0) themes, all playable") } ?? L12Copy.allPlayable).text(lang) : L12Copy.winKey.text(lang))
                     .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .rise(showHeadline, distance: L12Metric.tight + 1, reduce: reduceMotion)
