@@ -56,7 +56,9 @@ struct BadgeWallPage: View {
             live = []
             state = "empty"
         case .failed(let message):
-            state = L05JourneyLive.failedState(message)
+            // p3-badge-wall has no `no-permission` state: show the error box instead of the sample wall.
+            let failed: String = L05JourneyLive.failedState(message)
+            state = failed == "no-permission" ? "error" : failed
         case .loading:
             state = "loading"
         }
