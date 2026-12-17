@@ -338,6 +338,12 @@ enum L17LiveCache {
     static var themeServerIDs: [String: Int] = [:]
 
     static var hasProjects: Bool { !projects.isEmpty }
+
+    /// The id another lane receives in push params: the server id of a live item (`live-12` → `12`), else unchanged.
+    static func wireID(_ laneID: String) -> String {
+        guard laneID.hasPrefix("live-"), let last = laneID.split(separator: "-").last, Int(last) != nil else { return laneID }
+        return String(last)
+    }
 }
 
 @MainActor enum L17Live {

@@ -181,12 +181,45 @@ struct L17TopicDetail: View {
         _tab = State(initialValue: session.wrappedValue.pageState == "route" ? 2 : 0)
         let handed = L17Handoff.topicID
         L17Handoff.topicID = nil
-        _topicID = State(initialValue: session.wrappedValue.params["id"] ?? session.wrappedValue.params["topic"] ?? handed ?? "t1")
+        let raw = session.wrappedValue.params["id"] ?? session.wrappedValue.params["topic"] ?? handed ?? "t1"
+        // A server id (`12`, from the home feed or my-projects) is the live topic `live-12`.
+        _topicID = State(initialValue: Int(raw) != nil ? "live-\(raw)" : raw)
+    }
+
+    /// Live read (`L17TopicsData.l17Topic`, `api/topic/info-to-user` like the old topic screen): loading / normal / error.
+    @State private var livePhase = "loading"
+
+    /// True for a server topic while a provider is registered (prototype preview states keep the samples).
+    private var liveMode: Bool {
+        L17Live.isLive && L17Live.serverID(topicID) != nil && ["normal", "route"].contains(session.pageState)
     }
 
     /// topic.js `topicOf(params)`: the tapped topic, else t1.
     private var topic: L17Topic { L17Data.topic(topicID) }
-    private var state: String { topic.id == topicID ? session.pageState : "missing-param" }
+    private var state: String {
+        if liveMode {
+            guard livePhase == "normal" else { return livePhase }
+            return L17LiveCache.topicStates[topicID] ?? session.pageState
+        }
+        return topic.id == topicID ? session.pageState : "missing-param"
+    }
+
+    private func loadLive() async {
+        guard liveMode, let id = L17Live.serverID(topicID), let provider = L17Live.provider else { return }
+        if L17LiveCache.topics[topicID] == nil || L17LiveCache.chapters[topicID] == nil { livePhase = "loading" }
+        switch await provider.l17Topic(id: id) {
+        case .loaded(let value):
+            L17Live.remember(value)
+            L17LiveCache.chaptersKey = topicID
+            livePhase = "normal"
+        case .empty:
+            livePhase = "missing-param"
+        case .failed:
+            livePhase = L17LiveCache.topics[topicID] == nil ? "error" : "normal"
+        case .loading:
+            break
+        }
+    }
     private var blocked: Bool { state == "sold-out" || state == "ended" }
     private var applied: Bool { state == "applied" }
     private var signedOut: Bool { state == "signed-out" }
@@ -203,7 +236,8 @@ struct L17TopicDetail: View {
                     nav(solid: false, menu: false)
                     Spacer(minLength: 0)
                     L17ErrorState(title: L17Copy("主题详情加载失败", "Theme details failed to load"), detail: L17Copy("主题详情暂时无法加载，请稍后重试。", "Theme details are unavailable right now. Try again in a moment."), retry: L17Copy("重新加载", "Try again")) {
-                        withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" }
+                        if liveMode { Task { await loadLive() } }
+                        else { withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" } }
                     }
                     Spacer(minLength: 0)
                 }
@@ -218,7 +252,12 @@ struct L17TopicDetail: View {
                 content
             }
         }
-        .onAppear { session.cart.topicID = topicID }
+        .onAppear {
+            session.cart.topicID = topicID
+            // Chapters shown are this topic's live chapters (or the samples).
+            L17LiveCache.chaptersKey = liveMode ? topicID : nil
+        }
+        .task { await loadLive() }
         .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, max(typeSize, reading.size))
@@ -1585,7 +1624,7 @@ struct L17TopicDetail: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .padding(.top, CheinSpace.side)
             .accessibilityElement(children: .combine)
-            Button(action: { session.go(CheinLink.to("roam-map"), params: ["topic": topic.id]) }) {
+            Button(action: { session.go(CheinLink.to("roam-map"), params: ["topic": L17LiveCache.wireID(topic.id)]) }) {
                 L17TdRouteMap(lit: done)
                     .frame(height: CheinSpace.rowHeight * 3 + 4)
                     .overlay(alignment: .bottomTrailing) {
@@ -1936,7 +1975,7 @@ struct L17SessionSheet: View {
                     session.dismissSheets()
                     // topic.js sess-next: push checkout { topic, ticket, qty, day }.
                     session.go(CheinLink.to("checkout"), params: [
-                        "topic": session.cart.topic.id,
+                        "topic": L17LiveCache.wireID(session.cart.topic.id),
                         "ticket": picked?.1.zh ?? "",
                         "qty": "\(qty)",
                         "day": days[day].1
@@ -2188,7 +2227,7 @@ struct L17CheckoutSheet: View {
                 CheinButton(L17Copy("在完整结算页打开", "Open on the full settlement page").text(lang), kind: .secondary) {
                     session.dismissSheets()
                     // topic.js buy sheet: push checkout { topic, sku, qty }.
-                    session.go(CheinLink.to("checkout"), params: ["topic": topic.id, "sku": cart.name.zh, "qty": "\(cart.qty)"])
+                    session.go(CheinLink.to("checkout"), params: ["topic": L17LiveCache.wireID(topic.id), "sku": cart.name.zh, "qty": "\(cart.qty)"])
                 }
                 .padding(.top, CheinRadius.s - 2)
             }
@@ -2586,6 +2625,34 @@ struct L17TopicTickets: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Live read (`L17TopicsData.l17Topics`, the public `api/topic/list` the old topic list used).
+    @State private var livePhase = "loading"
+
+    /// The live provider, only for the normal prototype state (other states stay previews).
+    private var provider: L17TopicsData? {
+        session.pageState == "normal" ? L17Live.provider : nil
+    }
+
+    private var phase: String { provider == nil ? session.pageState : livePhase }
+
+    private func load() async {
+        guard let provider else { return }
+        if L17LiveCache.topicOrder.isEmpty { livePhase = "loading" }
+        switch await provider.l17Topics() {
+        case .loaded(let rows):
+            var order: [String] = []
+            for row in rows { order.append(L17Live.remember(row).id) }
+            L17LiveCache.topicOrder = order
+            livePhase = order.isEmpty ? "empty" : "normal"
+        case .empty:
+            L17LiveCache.topicOrder = []
+            livePhase = "empty"
+        case .failed:
+            livePhase = L17LiveCache.topicOrder.isEmpty ? "error" : "normal"
+        case .loading:
+            break
+        }
+    }
 
     private let looks = [L17Copy("城市", "City"), L17Copy("纸本", "On paper"), L17Copy("末世", "Apocalypse"), L17Copy("星尘", "Stardust"), L17Copy("城市", "City"), L17Copy("纸本", "On paper")]
 
@@ -2629,10 +2696,11 @@ struct L17TopicTickets: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .l17Chrome($session)
+        .task { await load() }
     }
 
     @ViewBuilder private var ticketContent: some View {
-        switch session.pageState {
+        switch phase {
         case "loading":
             stateBox {
                 CheinColor.secondaryFill
@@ -2694,6 +2762,13 @@ struct L17TopicTickets: View {
 
     private func retry() {
         retrying = true
+        if provider != nil {
+            Task { @MainActor in
+                await load()
+                retrying = false
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
             retrying = false
