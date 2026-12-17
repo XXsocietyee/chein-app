@@ -164,8 +164,9 @@ final class OwnerDecisionGuardTests: XCTestCase {
         XCTAssertEqual(OwnerDecisionMerchantAccount.shape(["available": false])?.stateText, "—")
         // Owner 2026-11-14: the merchant home finance row opens WP-01/05's MerchantPayoutAccountView, the only payout-account screen.
         let home = try source("App/MerchantHomeView.swift")
-        // ui/h-popups-merchant pushes it with merchant chrome: NavigationLink { MerchantPayoutAccountView().cyPushedChrome(domain: .merchant) }.
-        XCTAssertTrue(home.contains("NavigationLink {\n                        MerchantPayoutAccountView()\n                            .cyPushedChrome(domain: .merchant)"))
+        // The workbench 更多 sheet lists it only behind finance read and pushes it with merchant chrome.
+        XCTAssertTrue(home.contains("if access.allows(.finance) { items.append(.payoutAccount) }"))
+        XCTAssertTrue(home.contains("case .payoutAccount:\n            MerchantPayoutAccountView()\n                .cyPushedChrome(domain: .merchant)"))
         XCTAssertFalse(home.contains("MerchantPayoutAccountEntry"))
     }
 
