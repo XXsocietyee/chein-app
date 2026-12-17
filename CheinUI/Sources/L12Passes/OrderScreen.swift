@@ -107,7 +107,7 @@ struct MarketPassOrderScreen: View {
 
     private var statusLine: CheinCopy {
         if let feed { return L12Live.copy(feed.stateText) }
-        switch live {
+        return switch live {
         case "pending": L12Copy.duePay
         case "refunded": L12Copy.refunded
         case "normal": L12Copy.purchasedNote
@@ -117,7 +117,7 @@ struct MarketPassOrderScreen: View {
 
     private var refundLine: CheinCopy? {
         if let feed { return feed.refundText.map(L12Live.copy) }
-        switch live {
+        return switch live {
         case "refunding": L12Copy.refundReview
         case "refunded": L12Copy.refunded
         case "refund-rejected": L12Copy.refundRejected

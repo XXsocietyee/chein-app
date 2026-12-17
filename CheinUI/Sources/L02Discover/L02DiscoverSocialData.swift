@@ -181,22 +181,3 @@ enum L02SocialLive {
     @MainActor static var data: L02DiscoverSocialData? { CheinData.resolve(L02DiscoverSocialData.self) }
 }
 
-/// A server image over the prototype picture: the asset shows while loading, when there is no URL, or on failure.
-struct L02LivePicture: View {
-    let url: String?
-    let fallback: String
-
-    var body: some View {
-        if let raw = url, let link = URL(string: raw), link.scheme == "https" {
-            AsyncImage(url: link) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else {
-                    CheinPicture(fallback)
-                }
-            }
-        } else {
-            CheinPicture(fallback)
-        }
-    }
-}
