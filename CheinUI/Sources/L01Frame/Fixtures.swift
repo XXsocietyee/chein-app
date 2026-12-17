@@ -8,6 +8,8 @@ enum L01Fixtures {
         let sub: CheinCopy
         let tag: CheinCopy
         let meta: CheinCopy
+        /// Live cover (L01FrameData); nil for sample data.
+        var coverURL: String? = nil
     }
 
     struct Activity: Identifiable {
@@ -15,6 +17,8 @@ enum L01Fixtures {
         let title: CheinCopy
         let when: CheinCopy
         let place: CheinCopy
+        /// Live cover (L01FrameData); nil for sample data.
+        var coverURL: String? = nil
     }
 
     struct Club: Identifiable {
@@ -24,6 +28,8 @@ enum L01Fixtures {
         let members: Int
         let groups: Int
         let free: Bool
+        /// Live cover (L01FrameData); nil for sample data.
+        var coverURL: String? = nil
     }
 
     struct Post: Identifiable {
@@ -410,6 +416,9 @@ enum L01Fixtures {
         let photos: Int
         let play: FeedPlay?
         let mine: Bool
+        /// Live photos and avatar (L01FrameData); empty / nil for sample data.
+        var photoURLs: [String] = []
+        var avatarURL: String? = nil
     }
 
     struct FeedRec: Identifiable {

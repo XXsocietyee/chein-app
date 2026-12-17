@@ -1,0 +1,263 @@
+import CheinRoute
+import Foundation
+
+// MARK: - Live data for the 漫游 / 俱乐部 / 帖文 / 模板 roots and 本月足迹 (cloud data lane L01Frame)
+//
+// The app registers an `L01FrameData` (App/CheinDataL01FrameLive.swift) built from the same Core readers the old
+// screens used. Pages resolve it with `CheinData.resolve(L01FrameData.self)`; when nothing is registered
+// (previews, CheinHost, unit tests) they keep the prototype sample data, so every prototype state still renders.
+// These types carry plain strings and numbers only — never Core types, tokens or ids beyond the public object id.
+
+/// One club card (`.pcard.club-card`).
+public struct L01LiveClub: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let city: String
+    public let members: Int
+    /// Upcoming groups (club home events) for this club.
+    public let groups: Int
+    /// False when joining needs the owner's approval.
+    public let free: Bool
+    public let coverURL: String?
+
+    public init(id: String, name: String, city: String, members: Int, groups: Int, free: Bool, coverURL: String?) {
+        self.id = id
+        self.name = name
+        self.city = city
+        self.members = members
+        self.groups = groups
+        self.free = free
+        self.coverURL = coverURL
+    }
+}
+
+/// The three 俱乐部 tabs: 推荐 / 我加入的 / 附近.
+public struct L01LiveClubs: Sendable, Equatable {
+    public let recommended: [L01LiveClub]
+    public let joined: [L01LiveClub]
+    public let nearby: [L01LiveClub]
+
+    public init(recommended: [L01LiveClub], joined: [L01LiveClub], nearby: [L01LiveClub]) {
+        self.recommended = recommended
+        self.joined = joined
+        self.nearby = nearby
+    }
+
+    public var isEmpty: Bool { recommended.isEmpty && joined.isEmpty && nearby.isEmpty }
+}
+
+/// One 帖文 thread card.
+public struct L01LivePost: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let author: String
+    /// Club name or place line; nil hides the topic line.
+    public let topic: String?
+    /// Server publish time as sent ("yyyy-MM-dd HH:mm:ss"); the page shortens it.
+    public let createTime: String
+    public let body: String
+    /// Nil when the server did not send a usable count (never painted as 0).
+    public let likes: Int?
+    public let comments: Int?
+    public let reposts: Int?
+    public let verified: Bool
+    public let photoURLs: [String]
+    public let avatarURL: String?
+
+    public init(id: String, author: String, topic: String?, createTime: String, body: String, likes: Int?, comments: Int?,
+                reposts: Int?, verified: Bool, photoURLs: [String], avatarURL: String?) {
+        self.id = id
+        self.author = author
+        self.topic = topic
+        self.createTime = createTime
+        self.body = body
+        self.likes = likes
+        self.comments = comments
+        self.reposts = reposts
+        self.verified = verified
+        self.photoURLs = photoURLs
+        self.avatarURL = avatarURL
+    }
+}
+
+/// One 模板 card / row (a topic template or a play template), also the 漫游 tickets.
+public struct L01LiveTemplate: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let sub: String
+    /// 城市定向 / 自由探索 / 玩法 badge, already localized by the app (zh + en).
+    public let tagZh: String
+    public let tagEn: String
+    /// "1 个玩法 · 4 小时" style meta, zh + en.
+    public let metaZh: String
+    public let metaEn: String
+    public let coverURL: String?
+    /// Category ids (chip filter).
+    public let categoryIDs: [String]
+    /// Playable within two hours (两小时内玩完).
+    public let quick: Bool
+
+    public init(id: String, title: String, sub: String, tagZh: String, tagEn: String, metaZh: String, metaEn: String, coverURL: String?,
+                categoryIDs: [String] = [], quick: Bool = false) {
+        self.id = id
+        self.title = title
+        self.sub = sub
+        self.tagZh = tagZh
+        self.tagEn = tagEn
+        self.metaZh = metaZh
+        self.metaEn = metaEn
+        self.coverURL = coverURL
+        self.categoryIDs = categoryIDs
+        self.quick = quick
+    }
+}
+
+/// One category chip of the 模板 root.
+public struct L01LiveChip: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// 模板 root: 主题 (topic templates) and 玩法 (play templates).
+public struct L01LiveTemplates: Sendable, Equatable {
+    public let themes: [L01LiveTemplate]
+    public let games: [L01LiveTemplate]
+    /// Category chips after 全部; empty hides nothing (全部 stays).
+    public let chips: [L01LiveChip]
+
+    public init(themes: [L01LiveTemplate], games: [L01LiveTemplate], chips: [L01LiveChip]) {
+        self.themes = themes
+        self.games = games
+        self.chips = chips
+    }
+
+    public var isEmpty: Bool { themes.isEmpty && games.isEmpty }
+}
+
+/// One 附近活动 card on the 漫游 root.
+public struct L01LiveActivity: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    /// Start time as sent; the page shortens it.
+    public let startDate: String
+    public let place: String
+    /// Nil when the server omits the distance.
+    public let distanceMeters: Double?
+    public let coverURL: String?
+
+    public init(id: String, title: String, startDate: String, place: String, distanceMeters: Double?, coverURL: String?) {
+        self.id = id
+        self.title = title
+        self.startDate = startDate
+        self.place = place
+        self.distanceMeters = distanceMeters
+        self.coverURL = coverURL
+    }
+}
+
+/// 漫游 root: tickets (topic templates) and 附近活动.
+public struct L01LiveRoam: Sendable, Equatable {
+    public let tickets: [L01LiveTemplate]
+    public let activities: [L01LiveActivity]
+
+    public init(tickets: [L01LiveTemplate], activities: [L01LiveActivity]) {
+        self.tickets = tickets
+        self.activities = activities
+    }
+}
+
+/// One record of the month (a route, place or stamp) from the monthly recap.
+public struct L01LiveMonthItem: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let day: Int
+    public let month: Int
+
+    public init(id: String, title: String, day: Int, month: Int) {
+        self.id = id
+        self.title = title
+        self.day = day
+        self.month = month
+    }
+}
+
+/// 本月足迹 from `GET api/monthly-recap` (Asia/Shanghai month).
+public struct L01LiveMonth: Sendable, Equatable {
+    public let year: Int
+    public let month: Int
+    /// Today's day of month (Shanghai), for the spark line's 今天 marker.
+    public let today: Int
+    public let daysInMonth: Int
+    public let routes: Int
+    public let places: Int
+    public let stamps: Int
+    /// Route records of this month (first page, newest first).
+    public let items: [L01LiveMonthItem]
+    /// True when `items` is only the first page of the month.
+    public let partial: Bool
+
+    public init(year: Int, month: Int, today: Int, daysInMonth: Int, routes: Int, places: Int, stamps: Int,
+                items: [L01LiveMonthItem], partial: Bool) {
+        self.year = year
+        self.month = month
+        self.today = today
+        self.daysInMonth = daysInMonth
+        self.routes = routes
+        self.places = places
+        self.stamps = stamps
+        self.items = items
+        self.partial = partial
+    }
+
+    public var isEmpty: Bool { routes == 0 && places == 0 && stamps == 0 }
+
+    /// Records per day of month (index 0 = day 1), up to today.
+    public var daily: [Double] {
+        var values: [Double] = Array(repeating: 0, count: max(today, 0))
+        for item in items where item.month == month && item.day >= 1 && item.day <= values.count {
+            values[item.day - 1] += 1
+        }
+        return values
+    }
+}
+
+@MainActor
+public protocol L01FrameData: AnyObject {
+    /// False for a guest: the pages show the prototype's signed-out state and the deferred sign-in.
+    var l01IsSignedIn: Bool { get }
+    /// 俱乐部: club home (owned + joined, nearby, events) and the public directory.
+    func l01Clubs() async -> CheinLoad<L01LiveClubs>
+    /// 帖文: the latest square feed, first page.
+    func l01Posts() async -> CheinLoad<[L01LivePost]>
+    /// 模板: topic templates (主题) and play templates (玩法).
+    func l01Templates() async -> CheinLoad<L01LiveTemplates>
+    /// 漫游: tickets (the first topic templates of the shelf) and the first page of 附近活动.
+    func l01Roam() async -> CheinLoad<L01LiveRoam>
+    /// 本月足迹: this month's recap counts and route records.
+    func l01Month() async -> CheinLoad<L01LiveMonth>
+}
+
+/// Page-side helpers shared by the live pages.
+enum L01Live {
+    @MainActor static var provider: L01FrameData? { CheinData.resolve(L01FrameData.self) }
+
+    /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
+    static func shortTime(_ raw: String) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 16 else { return text }
+        let start = text.index(text.startIndex, offsetBy: 5)
+        let end = text.index(text.startIndex, offsetBy: 16)
+        return String(text[start..<end])
+    }
+
+    static func failedCopy(_ message: String) -> (zh: String, en: String) {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty
+            ? (zh: "加载失败，请稍后重试", en: "Couldn't load. Try again later.")
+            : (zh: trimmed, en: trimmed)
+    }
+}

@@ -1,0 +1,277 @@
+import CheinRoute
+import Foundation
+import L01Frame
+
+/// Live data for the L01Frame lane (漫游 / 俱乐部 / 帖文 / 模板 roots and 本月足迹), built from the same session readers
+/// the old screens used: `ClubReading` (ClubHomeView), `SquareReading` (SessionSquareBrowserView),
+/// `DiscoveryReading` (DiscoveryTemplateBrowserView), `ActivityReading` (附近活动) and `RoamPassportToolsReading`
+/// (RoamMonthlyRecapView). Reads only; no new endpoints, no writes. Errors map to a generic failed state — server
+/// messages, tokens and ids other than the public object id never reach the lane.
+@MainActor
+final class L01FrameLive: L01FrameData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var l01IsSignedIn: Bool { session?.isSignedIn ?? false }
+
+    // MARK: 俱乐部
+
+    func l01Clubs() async -> CheinLoad<L01LiveClubs> {
+        guard let session, session.isClubConfigured else { return .failed(message: "") }
+        let home: ClubHome
+        do {
+            home = try await session.clubHome()
+        } catch {
+            return .failed(message: "")
+        }
+        // 推荐 is the public directory; when it cannot be read the page keeps the home's nearby clubs there.
+        var directory: [ClubRecord] = home.nearby
+        do {
+            let listed: [ClubRecord] = try await session.clubDirectory(name: nil)
+            if !listed.isEmpty { directory = listed }
+        } catch {
+            directory = home.nearby
+        }
+        var groups: [Int: Int] = [:]
+        for event in home.events {
+            groups[event.clubId, default: 0] += 1
+        }
+        var seen: Set<Int> = []
+        var mine: [ClubRecord] = []
+        for record in home.owned + home.joined where !seen.contains(record.id) {
+            seen.insert(record.id)
+            mine.append(record)
+        }
+        let value = L01LiveClubs(
+            recommended: directory.map { L01FrameLive.club($0, groups: groups) },
+            joined: mine.map { L01FrameLive.club($0, groups: groups) },
+            nearby: home.nearby.map { L01FrameLive.club($0, groups: groups) }
+        )
+        return value.isEmpty ? .empty : .loaded(value)
+    }
+
+    private static func club(_ record: ClubRecord, groups: [Int: Int]) -> L01LiveClub {
+        L01LiveClub(
+            id: String(record.id),
+            name: record.name,
+            city: nonempty(record.city) ?? "",
+            members: max(record.memberCount, 0),
+            groups: groups[record.id] ?? 0,
+            free: !record.needsApproval,
+            coverURL: nonempty(record.cover) ?? nonempty(record.logo)
+        )
+    }
+
+    // MARK: 帖文
+
+    func l01Posts() async -> CheinLoad<[L01LivePost]> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.squareReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let page: SquareFeedPage
+        do {
+            page = try await reader.squareFeed(query: SquareQuery(mode: .latest), cursor: nil)
+        } catch {
+            return .failed(message: "")
+        }
+        let posts: [L01LivePost] = page.items
+            .filter { !$0.showsSelfOnlyRejection }
+            .map { post in
+                L01LivePost(
+                    id: String(post.id),
+                    author: L01FrameLive.nonempty(post.nickname) ?? "",
+                    topic: L01FrameLive.nonempty(post.clubName) ?? L01FrameLive.nonempty(post.address),
+                    createTime: post.createTime,
+                    body: post.contents ?? "",
+                    likes: post.likeCount,
+                    comments: post.commentCount,
+                    reposts: post.repostCount,
+                    verified: post.verified,
+                    photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+                    avatarURL: L01FrameLive.nonempty(post.avatar)
+                )
+            }
+        return posts.isEmpty ? .empty : .loaded(posts)
+    }
+
+    // MARK: 模板
+
+    func l01Templates() async -> CheinLoad<L01LiveTemplates> {
+        guard let session, session.isConfigured else { return .failed(message: "") }
+        let topics: [DiscoveryTopicTemplate]
+        do {
+            topics = try await session.discoveryTopicTemplates()
+        } catch {
+            return .failed(message: "")
+        }
+        var plays: [DiscoveryPlayTemplate] = []
+        do {
+            plays = try await session.discoveryPlayTemplates(keyword: "", packType: .single)
+        } catch {
+            plays = []
+        }
+        var categories: [DiscoveryCategory] = []
+        do {
+            categories = try await session.discoveryCategories(type: 4)
+        } catch {
+            categories = []
+        }
+        let value = L01LiveTemplates(
+            themes: topics.map(L01FrameLive.theme),
+            games: plays.map(L01FrameLive.game),
+            chips: categories.map { L01LiveChip(id: String($0.id), name: $0.name) }
+        )
+        return value.isEmpty ? .empty : .loaded(value)
+    }
+
+    private static func theme(_ item: DiscoveryTopicTemplate) -> L01LiveTemplate {
+        let tag: (zh: String, en: String)
+        switch item.productType {
+        case 1: tag = (zh: "城市定向", en: "City Orienteering")
+        case 2: tag = (zh: "自由探索", en: "Free Explore")
+        default: tag = (zh: "主题", en: "Themes")
+        }
+        var metaZh: [String] = []
+        var metaEn: [String] = []
+        if let games = item.gameCount, games > 0 {
+            metaZh.append("\(games) 个玩法")
+            metaEn.append(games == 1 ? "1 game" : "\(games) games")
+        }
+        if let seconds = item.totalTime, seconds > 0 {
+            let hours = Int((Double(seconds) / 3600).rounded(.up))
+            metaZh.append("\(hours) 小时")
+            metaEn.append("\(hours)h")
+        }
+        let sub = nonempty(item.subtitle) ?? nonempty(item.description) ?? ""
+        let categoryIDs: [String] = item.categoryIds
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return L01LiveTemplate(
+            id: String(item.id),
+            title: item.name,
+            sub: sub,
+            tagZh: tag.zh,
+            tagEn: tag.en,
+            metaZh: metaZh.joined(separator: " · "),
+            metaEn: metaEn.joined(separator: " · "),
+            coverURL: nonempty(item.imgUrl),
+            categoryIDs: categoryIDs,
+            quick: (item.totalTime ?? 0) > 0 && (item.totalTime ?? 0) <= 7200
+        )
+    }
+
+    private static func game(_ item: DiscoveryPlayTemplate) -> L01LiveTemplate {
+        var metaZh: [String] = []
+        var metaEn: [String] = []
+        if let minutes = item.durationMinutes {
+            metaZh.append("\(minutes) 分钟")
+            metaEn.append("\(minutes) min")
+        }
+        if let players = item.playersText {
+            metaZh.append(players + " 人")
+            metaEn.append(players + " players")
+        }
+        let categoryIDs: [String] = item.categoryId.map { [String($0)] } ?? []
+        return L01LiveTemplate(
+            id: String(item.id),
+            title: item.title,
+            sub: nonempty(item.description) ?? "",
+            tagZh: "玩法",
+            tagEn: "Games",
+            metaZh: metaZh.joined(separator: " · "),
+            metaEn: metaEn.joined(separator: " · "),
+            coverURL: nonempty(item.imgUrl),
+            categoryIDs: categoryIDs,
+            quick: (item.durationMinutes ?? 0) > 0 && (item.durationMinutes ?? 0) <= 120
+        )
+    }
+
+    // MARK: 漫游
+
+    func l01Roam() async -> CheinLoad<L01LiveRoam> {
+        guard let session else { return .failed(message: "") }
+        var tickets: [L01LiveTemplate] = []
+        var ticketsRead = false
+        if session.isConfigured {
+            do {
+                let topics: [DiscoveryTopicTemplate] = try await session.discoveryTopicTemplates()
+                tickets = topics.prefix(3).map(L01FrameLive.theme)
+                ticketsRead = true
+            } catch {
+                tickets = []
+            }
+        }
+        var activities: [L01LiveActivity] = []
+        var activitiesRead = false
+        do {
+            let rows: [ActivitySummary] = try await session.activities(page: 1, keyword: "")
+            activities = rows.prefix(6).map { row in
+                L01LiveActivity(
+                    id: String(row.id),
+                    title: row.name,
+                    startDate: row.startDate ?? "",
+                    place: L01FrameLive.nonempty(row.addressName) ?? L01FrameLive.nonempty(row.address) ?? "",
+                    distanceMeters: row.distanceMeters,
+                    coverURL: L01FrameLive.nonempty(row.imageURL)
+                )
+            }
+            activitiesRead = true
+        } catch {
+            activities = []
+        }
+        guard ticketsRead || activitiesRead else { return .failed(message: "") }
+        let value = L01LiveRoam(tickets: tickets, activities: activities)
+        return tickets.isEmpty && activities.isEmpty ? .empty : .loaded(value)
+    }
+
+    // MARK: 本月足迹
+
+    func l01Month() async -> CheinLoad<L01LiveMonth> {
+        guard let session else { return .failed(message: "") }
+        let reader = session.roamPassportToolsReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let now = Date()
+        let today = RoamShanghaiCalendar.today(now: now)
+        let monthText = RoamShanghaiCalendar.monthText(today.year, today.month)
+        let page: RoamMonthlyRecapPage
+        do {
+            page = try await reader.monthlyRecap(RoamMonthlyRecapQuery(month: monthText, kind: .routes))
+        } catch {
+            return .failed(message: "")
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: RoamShanghaiCalendar.offsetSeconds) ?? .current
+        let days: Int = calendar.range(of: .day, in: .month, for: now)?.count ?? 31
+        let value = L01LiveMonth(
+            year: today.year,
+            month: today.month,
+            today: today.day,
+            daysInMonth: days,
+            routes: page.counts.routes,
+            places: page.counts.places,
+            stamps: page.counts.stamps,
+            items: page.items.map { L01LiveMonthItem(id: $0.id, title: $0.title, day: $0.dayOfMonth, month: $0.monthOfYear) },
+            partial: page.hasMore
+        )
+        return value.isEmpty ? .empty : .loaded(value)
+    }
+
+    // MARK: helpers
+
+    private static func nonempty(_ text: String?) -> String? {
+        guard let text else { return nil }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+@MainActor
+enum L01FrameLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L01FrameData.self, L01FrameLive(session: session))
+    }
+}
