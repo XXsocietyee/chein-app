@@ -1,6 +1,7 @@
 import CheinRoute
 import Foundation
 import L18Publish
+import UIKit
 
 /// Live data for the L18 publish pages, built from the same `AppSession` services the old screens used:
 /// - 发布活动 gate: `PlayerGapService.publishPrecheck` (old `ActivityPublishPrecheckGate`).
@@ -8,9 +9,12 @@ import L18Publish
 ///   `ActivityTemplateSelectionView`, the topic editor's categories).
 /// - 发布活动 submit: `PublishingService.prepareActivity` + `submit` (old `ActivityPublishingSubmissionOwner`).
 /// - merchant topic pages: `PlayerLaunch.merchantCenterEnabled` and the account's effective role.
+/// - 活动封面 upload: `AppSession.makeActivityCoverService()` prepare → upload → apply (old `ActivityCoverAuthoringOwner`).
 @MainActor
 final class L18PublishLive: L18PublishData {
     private weak var session: AppSession?
+    /// The new-activity cover target, one per provider like the old form's `draftID`.
+    private let l18CoverDraftID: UUID = UUID()
 
     init(session: AppSession) {
         self.session = session
@@ -125,6 +129,79 @@ final class L18PublishLive: L18PublishData {
         case .unknown:
             return .unknown
         }
+    }
+}
+
+extension L18PublishLive {
+    func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult {
+        guard let session, session.isSignedIn else { return .signedOut }
+        guard let service = session.makeActivityCoverService(), let account = session.publishingSession,
+              service.permitsPicker(account) else { return .unavailable }
+        guard let selected: RetainedSelectedImage = Self.l18Cover16x9(image) else {
+            return .failed(message: "这张照片无法用作封面，请换一张。")
+        }
+        let target: ActivityCoverTarget = .newDraft(l18CoverDraftID)
+        let review: ActivityCoverReview
+        do {
+            review = try service.prepare(selected, target: target, session: account)
+        } catch ActivityCoverFailure.locked {
+            return .locked
+        } catch {
+            return .unavailable
+        }
+        let receipt: ActivityCoverReceipt
+        do {
+            receipt = try await service.upload(review, current: { [weak session] in session?.publishingSession == account })
+        } catch ActivityCoverFailure.rejected(let message) {
+            return .failed(message: message.isEmpty ? nil : message)
+        } catch ActivityCoverFailure.locked {
+            return .locked
+        } catch {
+            // Ambiguous response: the service keeps the target locked (old 上传结果未确认).
+            return .locked
+        }
+        var applied: String?
+        let ok: Bool = service.apply(receipt, current: { [weak session] in session?.publishingSession == account }, consume: { reference in
+            applied = reference
+            return true
+        })
+        guard ok, let url = applied else { return .locked }
+        return .uploaded(url: url)
+    }
+
+    /// Centre-crops to 16:9 (the service only takes exact 16:9 JPEGs), at most 1920 px wide, re-encoded without metadata.
+    static func l18Cover16x9(_ data: Data) -> RetainedSelectedImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        let size: CGSize = image.size
+        guard size.width >= 16, size.height >= 9 else { return nil }
+        var crop = CGRect(origin: .zero, size: size)
+        if size.width * 9 > size.height * 16 {
+            let width: CGFloat = size.height * 16 / 9
+            crop = CGRect(x: (size.width - width) / 2, y: 0, width: width, height: size.height)
+        } else {
+            let height: CGFloat = size.width * 9 / 16
+            crop = CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height)
+        }
+        let units: Int = max(1, min(120, Int(crop.width / 16)))
+        let width: Int = units * 16
+        let height: Int = units * 9
+        let target = CGSize(width: width, height: height)
+        let scale: CGFloat = target.width / crop.width
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let output: UIImage = UIGraphicsImageRenderer(size: target, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: target))
+            image.draw(in: CGRect(x: -crop.minX * scale, y: -crop.minY * scale,
+                                  width: size.width * scale, height: size.height * scale))
+        }
+        for quality in [0.9, 0.75, 0.55] {
+            if let bytes = output.jpegData(compressionQuality: quality), bytes.count <= RetainedSelectedImage.maximumBytes {
+                return try? RetainedSelectedImage(jpeg: bytes, width: width, height: height)
+            }
+        }
+        return nil
     }
 }
 

@@ -1,7 +1,11 @@
 import SwiftUI
+import PhotosUI
 import CheinDesign
 import CheinAssets
 import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// 发布活动 — the three-step wizard (proto publish-template.js §3 `publish-activity`).
 /// State flips cross-fade like `P.nav.setState`; edits inside a step repaint in place.
@@ -62,6 +66,13 @@ struct PublishActivityScreen: View {
     @State private var denyReason: String?
     /// Server / local reason under 活动尚未发布.
     @State private var failNote: CheinCopy?
+    /// Live cover: the photo picker, the picked item, the upload in flight and the uploaded picture's bytes
+    /// (shown in place of the asset picture while `cover` is the uploaded URL).
+    @State private var coverPicking = false
+    @State private var coverItem: PhotosPickerItem?
+    @State private var coverUploading = false
+    @State private var coverPreviewURL: String?
+    @State private var coverPreviewData: Data?
 
     struct Ticket: Identifiable, Equatable {
         var id = UUID()
@@ -168,6 +179,12 @@ struct PublishActivityScreen: View {
         .cheinHaptic(.success, trigger: successTick)
         .accessibilityIdentifier(opened ?? "publish-activity")
         .l18Push($pushed)
+        .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
+        .onChange(of: coverItem) { _, item in
+            guard let item else { return }
+            coverItem = nil
+            Task { @MainActor in await uploadLiveCover(item) }
+        }
     }
 
     /// `data-push` — opens the real page over this one.
@@ -491,8 +508,11 @@ struct PublishActivityScreen: View {
                     sheet = .cover
                 } label: {
                     ZStack {
-                        if let cover {
-                            CheinPicture(cover)
+                        if coverUploading {
+                            ProgressView()
+                                .accessibilityLabel(Text(CheinCopy(zh: "封面上传中", en: "Uploading cover").text(lang)))
+                        } else if let cover {
+                            L18PACoverPicture(path: cover, previewURL: coverPreviewURL, previewData: coverPreviewData)
                                 .id(cover)
                                 .transition(.opacity.combined(with: .scale(scale: 0.97)))
                         } else {
@@ -892,7 +912,7 @@ struct PublishActivityScreen: View {
                     pushPage("activity-detail", params: ["id": "a1"])
                 } label: {
                     HStack(spacing: CheinRadius.s) {
-                        CheinPicture(cover ?? L18PAData.fallbackCover)
+                        L18PACoverPicture(path: cover ?? L18PAData.fallbackCover, previewURL: coverPreviewURL, previewData: coverPreviewData)
                             .frame(width: CheinSpace.rowHeight + CheinRadius.s - 2, height: CheinSpace.rowHeight + CheinRadius.s - 2)
                             .background(CheinColor.secondaryFill)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -1397,6 +1417,16 @@ struct PublishActivityScreen: View {
                 L18MenuItem(id: "shanghai-slice.jpg", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))
             ],
             onPick: { item in
+                if liveData != nil {
+                    // Live: the real photo picker, then the activity cover upload (old ActivityCoverAuthoringOwner).
+                    sheet = nil
+                    guard !coverUploading else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 350_000_000)
+                        coverPicking = true
+                    }
+                    return
+                }
                 withAnimation(CheinMotion.pop) { cover = item.id }
                 dirty = true
                 errors["cover"] = nil
@@ -1588,6 +1618,50 @@ struct PublishActivityScreen: View {
     }
 
     // MARK: live data (L18PublishData)
+
+    /// Loads the picked photo and uploads it as the activity cover; the uploaded URL becomes `cover`.
+    private func uploadLiveCover(_ item: PhotosPickerItem) async {
+        guard let data = liveData, !coverUploading else { return }
+        let raw: Data?
+        do {
+            raw = try await item.loadTransferable(type: Data.self)
+        } catch {
+            raw = nil
+        }
+        guard let raw, !raw.isEmpty else {
+            warnTick += 1
+            report(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one."))
+            return
+        }
+        coverUploading = true
+        let result: L18CoverUploadResult = await data.l18UploadActivityCover(raw)
+        coverUploading = false
+        switch result {
+        case .uploaded(let url):
+            coverPreviewURL = url
+            coverPreviewData = raw
+            withAnimation(CheinMotion.pop) { cover = url }
+            dirty = true
+            errors["cover"] = nil
+            lightTick += 1
+            report(CheinCopy(zh: "封面已上传", en: "Cover uploaded"))
+        case .signedOut:
+            live = "signed-out"
+        case .unavailable:
+            warnTick += 1
+            report(CheinCopy(zh: "当前账号暂不能上传活动封面", en: "This account can't upload event covers yet"))
+        case .locked:
+            warnTick += 1
+            report(CheinCopy(zh: "上一次封面上传结果未确认，请稍后再试", en: "The last cover upload isn't confirmed yet. Try again later."))
+        case .failed(let message):
+            warnTick += 1
+            if let message, !message.isEmpty {
+                report(CheinCopy(zh: message, en: message))
+            } else {
+                report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again."))
+            }
+        }
+    }
 
     private var liveData: L18PublishData? { CheinData.resolve(L18PublishData.self) }
 
@@ -2517,4 +2591,29 @@ fileprivate enum L18PAData {
 
 #Preview("publish-activity") {
     PublishActivityScreen(state: "normal")
+}
+
+
+/// The activity cover: the uploaded picture's own bytes while `path` is that upload's URL, otherwise the
+/// bundled prototype picture.
+private struct L18PACoverPicture: View {
+    var path: String
+    var previewURL: String?
+    var previewData: Data?
+
+    var body: some View {
+        #if canImport(UIKit)
+        if path == previewURL, let previewData, let image = UIImage(data: previewData) {
+            Color.clear.overlay {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
+            }
+            .clipped()
+            .accessibilityHidden(true)
+        } else {
+            CheinPicture(path)
+        }
+        #else
+        CheinPicture(path)
+        #endif
+    }
 }

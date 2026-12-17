@@ -23,6 +23,21 @@ public protocol L18PublishData: AnyObject {
 
     /// 发布活动 submit through the existing publishing service (prepare + submit).
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult
+
+    /// 活动封面: centre-crops the picked photo to 16:9 and uploads it through the existing activity cover
+    /// service (old `ActivityCoverAuthoringOwner`: prepare → upload → apply). `image` is the picked file's bytes.
+    func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult
+}
+
+public enum L18CoverUploadResult: Sendable, Equatable {
+    /// The uploaded picture's URL (goes into the draft's `coverURL`).
+    case uploaded(url: String)
+    case signedOut
+    /// This account / build cannot upload activity covers (not a club or merchant host, or the picker is off).
+    case unavailable
+    /// An earlier upload's outcome is still unknown; the service keeps re-uploads locked.
+    case locked
+    case failed(message: String?)
 }
 
 /// Activity publish gate.
