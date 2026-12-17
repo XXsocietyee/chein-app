@@ -7,6 +7,9 @@ struct ProfileEditScreen: View {
     let state: String
     @State private var phase: String
     @State private var prepared = false
+    /// Live provider failure text for the 资料没有保存 banner (nil = prototype copy).
+    @State private var liveFailure: CheinCopy?
+    @State private var reloadTick = 0
     private let avatarSize: CGFloat = 111 // .member-ava and its loading placeholder
 
     init(state: String) {
@@ -47,7 +50,9 @@ struct ProfileEditScreen: View {
                             title: C("个人资料没有加载出来", "Profile didn't load"),
                             detail: C("网络开小差了，你的资料没有丢失", "Network hiccup; your info isn’t lost"),
                             actionTitle: C("重新加载", "Reload")
-                        ) { phase = "normal" }
+                        ) {
+                            if L15ALive.data != nil { reloadTick += 1 } else { phase = "normal" }
+                        }
                         .modifier(ProfileStatusFrame())
                     } else if phase == "normal" || phase == "editing" || phase == "empty" || phase == "submitting" || phase == "success" || phase == "failed" {
                         form
@@ -107,8 +112,13 @@ struct ProfileEditScreen: View {
                 }
             }
         }
+        .task(id: reloadTick) { await liveLoad() }
         .task(id: phase) {
             guard phase == "submitting" else { return }
+            if L15ALive.data != nil {
+                await liveSave()
+                return
+            }
             try? await Task.sleep(for: .seconds(AccountMetrics.settle))
             guard phase == "submitting" else { return }
             withAnimation(CheinMotion.pop) { phase = "success" }
@@ -132,6 +142,59 @@ struct ProfileEditScreen: View {
                 try? await Task.sleep(for: .seconds(0.48))
                 if hub.sheet == nil, hub.stack.last?.pageID ?? "profile-edit" == "profile-edit" { intro() }
             }
+        }
+    }
+
+    /// Live read of the own profile into the page's store; does nothing without a registered provider.
+    @MainActor private func liveLoad() async {
+        guard let data = L15ALive.data else { return }
+        guard data.isSignedIn else {
+            phase = "signed-out"
+            return
+        }
+        phase = "loading"
+        let result: CheinLoad<L15AEditableProfile> = await data.editableProfile()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            var profile = hub.profile
+            profile.name = value.name
+            profile.intro = value.intro
+            profile.phone = value.maskedPhone
+            profile.pics = value.workPictureURLs
+            profile.wechat = value.hasContactQR
+            profile.prefs = value.preferences.map { $0.name }
+            profile.avatar = value.avatarURL ?? AccountProfile.empty.avatar
+            profile.avatarReview = false
+            profile.uploading = false
+            hub.profile = profile
+            L15AProfileCache.remember(value.preferences)
+            L15AProfileCache.savedPrefs = profile.prefs
+            phase = "normal"
+            let options: [L15APreference] = await data.preferenceOptions()
+            L15AProfileCache.remember(options)
+            if !options.isEmpty { L15AProfileCache.options = options.map { $0.name } }
+        case .loading:
+            phase = "loading"
+        case .empty, .failed:
+            phase = "error"
+        }
+    }
+
+    @MainActor private func liveSave() async {
+        guard let data = L15ALive.data else { return }
+        liveFailure = nil
+        let ids: [Int]? = L15AProfileCache.ids(for: hub.profile.prefs)
+        let result: L15AWriteResult = await data.saveProfile(name: hub.profile.name, intro: hub.profile.intro, preferenceIDs: ids)
+        guard phase == "submitting" else { return }
+        if result == .done {
+            if ids != nil { L15AProfileCache.savedPrefs = hub.profile.prefs }
+            withAnimation(CheinMotion.pop) { phase = "success" }
+            hub.pulse(.success)
+        } else {
+            liveFailure = L15ALive.copy(result)
+            withAnimation(CheinMotion.pop) { phase = "failed" }
+            hub.pulse(.warning)
         }
     }
 
@@ -174,7 +237,7 @@ struct ProfileEditScreen: View {
             } else if phase == "success" {
                 AccountBanner(tone: .success, text: C("资料已保存", "Info saved"))
             } else if phase == "failed" {
-                AccountBanner(tone: .failure, text: C("资料没有保存：网络超时", "Info not saved: network timed out"), actionTitle: C("重试保存", "Retry saving")) {
+                AccountBanner(tone: .failure, text: liveFailure.map { C("资料没有保存：" + $0.zh, "Info not saved: " + $0.en) } ?? C("资料没有保存：网络超时", "Info not saved: network timed out"), actionTitle: C("重试保存", "Retry saving")) {
                     withAnimation(CheinMotion.glass) { phase = "submitting" }
                     hub.pulse(.light)
                 }
@@ -309,6 +372,13 @@ struct ProfileEditScreen: View {
     }
 
     private func more() {
+        if L15ALive.data != nil {
+            hub.choose(nil, [
+                AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
+                AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") }
+            ])
+            return
+        }
         hub.choose(nil, [
             AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
             AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") },
@@ -319,6 +389,10 @@ struct ProfileEditScreen: View {
     }
 
     private func avatarSheet() {
+        if L15ALive.data != nil {
+            hub.say(L15AProfileCache.notHere, haptic: .warning)
+            return
+        }
         hub.choose(C("修改头像", "Change avatar"), [
             AccountAction(title: C("拍照", "Take photo")) { hub.go("crop", params: ["round": "1", "from": "avatar"]) },
             AccountAction(title: C("从相册选择", "Choose from Photos")) { hub.go("crop", params: ["round": "1", "from": "avatar"]) },
@@ -339,6 +413,10 @@ struct ProfileEditScreen: View {
     }
 
     private func phoneSheet() {
+        if L15ALive.data != nil {
+            hub.say(L15AProfileCache.notHere, haptic: .warning)
+            return
+        }
         if shown.phone.isEmpty {
             hub.choose(C("手机号", "Phone number"), [
                 AccountAction(title: C("使用微信绑定的手机号", "Use the phone number linked to WeChat")) {
@@ -367,8 +445,14 @@ struct ProfileEditScreen: View {
 
     private func intro() { hub.present(IntroSheet(), form: true) }
     private func nameSheet() { hub.present(NameSheet(), form: true) }
-    private func picsSheet() { hub.present(PicsSheet(), full: false) }
-    private func wechatSheet() { hub.present(WeChatSheet(), full: false) }
+    private func picsSheet() {
+        if L15ALive.data != nil { hub.say(L15AProfileCache.notHere, haptic: .warning); return }
+        hub.present(PicsSheet(), full: false)
+    }
+    private func wechatSheet() {
+        if L15ALive.data != nil { hub.say(L15AProfileCache.notHere, haptic: .warning); return }
+        hub.present(WeChatSheet(), full: false)
+    }
     private func prefsSheet() { hub.present(PrefsSheet(), full: false) }
 }
 
@@ -490,7 +574,9 @@ private struct NameSheet: View {
 
     private var issue: CheinCopy? {
         guard !trimmed.isEmpty else { return nil }
-        return AccountSample.nicknameIssue(text, current: hub.profile.name)
+        // Live: the server decides whether a nickname is taken when 保存 is tapped; only the local rules apply here.
+        let current: String = L15ALive.data != nil ? trimmed : hub.profile.name
+        return AccountSample.nicknameIssue(text, current: current)
     }
 
     private var taken: Bool {
@@ -507,7 +593,7 @@ private struct NameSheet: View {
 
     private var hint: CheinCopy {
         if let issue { return issue }
-        if !trimmed.isEmpty, trimmed != hub.profile.name {
+        if !trimmed.isEmpty, trimmed != hub.profile.name, L15ALive.data == nil {
             return C("昵称可以使用", "Nickname is available")
         }
         return C("2–24 个字，可用中英文、数字", "2–24 characters. Chinese, English, and numbers are fine.")
@@ -533,7 +619,7 @@ private struct NameSheet: View {
                     saving = false
                     hub.profile.name = value
                     hub.dismissOverlays()
-                    hub.say(C("昵称已更新", "Nickname updated"))
+                    hub.say(L15ALive.data != nil ? C("点保存后生效", "Tap Save to apply") : C("昵称已更新", "Nickname updated"))
                 }
             }
         ) {
@@ -752,13 +838,21 @@ private struct PrefsSheet: View {
     @State private var selected: [String] = []
     @State private var seeded = false
 
+    /// Live category names when the provider supplied them; otherwise the prototype list.
+    private var prefOptions: [String] {
+        guard L15ALive.data != nil, !L15AProfileCache.options.isEmpty else { return AccountSample.prefOptions }
+        var names = L15AProfileCache.options
+        for name in hub.profile.prefs where !names.contains(name) { names.append(name) }
+        return names
+    }
+
     var body: some View {
         ProfileEditor(title: C("路线偏好", "Route preferences"), onConfirm: {
             hub.profile.prefs = selected
             hub.dismissOverlays()
             hub.say(C("路线偏好已更新", "Route preferences updated"))
         }) {
-            FlowChips(titles: AccountSample.prefOptions, selected: Set(selected)) { title in
+            FlowChips(titles: prefOptions, selected: Set(selected)) { title in
                 if selected.contains(title) {
                     selected.removeAll { $0 == title }
                 } else if selected.count >= 3 {
@@ -848,7 +942,7 @@ private struct ProfileLine: View {
                     // proto .member-thumbs: 30 pt squares, 8 pt corners, 4 pt apart.
                     HStack(spacing: AccountMetrics.thumbGap) {
                         ForEach(Array(pictures.enumerated()), id: \.offset) { _, path in
-                            CheinPicture(path)
+                            L15ARemotePicture(path: path)
                                 .frame(width: AccountMetrics.thumbSide, height: AccountMetrics.thumbSide)
                                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         }

@@ -193,3 +193,27 @@ struct L15ARemotePicture: View {
         }
     }
 }
+
+/// Live preference ids for the profile editor, keyed by the names the chips show.
+@MainActor enum L15AProfileCache {
+    static var preferenceIDs: [String: Int] = [:]
+    static var options: [String] = []
+    static var savedPrefs: [String] = []
+
+    static func remember(_ values: [L15APreference]) {
+        for value in values { preferenceIDs[value.name] = value.id }
+    }
+
+    /// Nil when the selection is unchanged or a name has no known id (the stored preferences stay as they are).
+    static func ids(for names: [String]) -> [Int]? {
+        if names == savedPrefs { return nil }
+        var result: [Int] = []
+        for name in names {
+            guard let id = preferenceIDs[name] else { return nil }
+            result.append(id)
+        }
+        return result
+    }
+
+    static let notHere = C("暂不支持在这里修改，请稍后再试", "This can't be changed here yet")
+}
