@@ -164,16 +164,17 @@ struct BadgesPage: View {
             } else if tab == 0 {
                 medals
             } else if tab == 1 {
+                // Live mode has no stamp count read here: the sample counts stay out, the album page shows the real ones.
                 paneCard(
-                    CheinCopy(zh: "城市邮票 · 6 枚", en: "City stamps · 6"),
-                    CheinCopy(zh: "上海 4 · 杭州 1 · 苏州 1", en: "Shanghai 4 · Hangzhou 1 · Suzhou 1"),
+                    L16Live.data != nil ? CheinCopy(zh: "城市邮票", en: "City stamps") : CheinCopy(zh: "城市邮票 · 6 枚", en: "City stamps · 6"),
+                    L16Live.data != nil ? CheinCopy(zh: "", en: "") : CheinCopy(zh: "上海 4 · 杭州 1 · 苏州 1", en: "Shanghai 4 · Hangzhou 1 · Suzhou 1"),
                     CheinCopy(zh: "打开邮票册", en: "Open stamp album"),
                     to: "city-stamp"
                 )
             } else {
                 paneCard(
-                    CheinCopy(zh: "藏品 · 3 件", en: "Collection · 3 items"),
-                    CheinCopy(zh: "旧码头铜钥匙 · 胶片盒 · 夜行灯", en: "Old Dock brass key · Film canister · Night-walk lantern"),
+                    L16Live.data != nil ? CheinCopy(zh: "藏品", en: "Collection") : CheinCopy(zh: "藏品 · 3 件", en: "Collection · 3 items"),
+                    L16Live.data != nil ? CheinCopy(zh: "", en: "") : CheinCopy(zh: "旧码头铜钥匙 · 胶片盒 · 夜行灯", en: "Old Dock brass key · Film canister · Night-walk lantern"),
                     CheinCopy(zh: "查看藏品", en: "View collectible"),
                     to: "roam-passport"
                 )
@@ -326,11 +327,13 @@ struct BadgesPage: View {
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(detail.text(lang))
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !detail.zh.isEmpty {
+                    Text(detail.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack(spacing: CheinRadius.xs / 2) {
                     Text(action.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -352,7 +355,7 @@ struct BadgesPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.xs)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title.text(lang) + (lang == .en ? ", " : "，") + detail.text(lang)))
+        .accessibilityLabel(Text(detail.zh.isEmpty ? title.text(lang) : title.text(lang) + (lang == .en ? ", " : "，") + detail.text(lang)))
         .accessibilityHint(Text(action.text(lang)))
         .accessibilityAddTraits(.isButton)
     }
