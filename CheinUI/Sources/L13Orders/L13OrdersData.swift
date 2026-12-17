@@ -169,7 +169,8 @@ extension L13Session {
         }
     }
 
-    /// Reads one order (fresh `info`) and puts it into the list; returns the detail page's state.
+    /// Reads one order (fresh `info`) and puts it into the list; returns the detail page's state
+    /// (`normal` / `missing-param` / `error` / `signed-out`).
     func l13LoadOrder(_ data: L13OrdersData, id: String) async -> String {
         if data.access == .signedOut { return "signed-out" }
         switch await data.order(id: id) {
@@ -180,7 +181,10 @@ extension L13Session {
                 orders.insert(row, at: 0)
             }
             return "normal"
-        case .empty, .failed, .loading:
+        case .empty:
+            // No such order for this account: the prototype's 找不到这笔订单 block.
+            return "missing-param"
+        case .failed, .loading:
             return "error"
         }
     }

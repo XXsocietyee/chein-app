@@ -79,7 +79,7 @@ struct L13OrderDetailView: View {
     private func reloadLive() async {
         guard state == "normal", let data = session.data else { return }
         guard let id = ref ?? (session.orderID.isEmpty ? nil : session.orderID) else {
-            live = "error"
+            live = "missing-param"
             return
         }
         live = "loading"
