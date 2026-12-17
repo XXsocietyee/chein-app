@@ -426,7 +426,8 @@ struct L17MerchantsBody: View {
                     if index > 0 { Divider().padding(.leading, L17Metric.inset) }
                     Button(action: {
                         session.presented = nil
-                        session.go(index < taken.count ? "topic-merchant-info" : "topic-merchant-apply")
+                        session.go(index < taken.count ? "topic-merchant-info" : "topic-merchant-apply",
+                                   params: L17LiveCache.merchantParams(topicLaneID: L17LiveCache.chaptersKey, node: node))
                     }) {
                         L17ProjSheetRow(
                             title: node.name,
@@ -441,7 +442,7 @@ struct L17MerchantsBody: View {
             }
             CheinButton(L17Copy("收到的申请（1）", "Received requests (1)").text(lang)) {
                 session.presented = nil
-                session.go("topic-merchant-info")
+                session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: L17LiveCache.chaptersKey))
             }
             .padding(.top, L17Metric.tight)
         }
