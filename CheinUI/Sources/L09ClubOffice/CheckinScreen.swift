@@ -24,14 +24,85 @@ struct CheckinScreen: View {
     @State private var reloading = false
     @State private var reloaded = 0
     @State private var queried = 0
+    /// Live (`L09CheckinData` registered): the record read for this registration, and a reload counter.
+    @State private var record: L09CheckinRecord?
+    @State private var liveRun = 0
+    @State private var signingIn = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
+    @Environment(\.officeParams) private var params
+    @Environment(\.openURL) private var openURL
 
     init(state: String) {
         _state = State(initialValue: state)
     }
 
+    @MainActor private var live: L09CheckinData? { L09CheckinLiveMap.data }
+
+    /// What the page shows: the live record, or the prototype's 林夏 fixture.
+    private struct Shown {
+        let name: String
+        let nameEn: String
+        let avatar: String
+        let avatarURL: String?
+        let session: String
+        let phone: String
+        let callable: Bool
+        let topic: CheinCopy
+        let coverURL: String?
+        let orderLine: CheinCopy
+        let orderNo: String
+        let ticket: CheinCopy
+        let orderTime: String
+        let paid: String
+        let store: CheinCopy
+        let operatorName: CheinCopy?
+        let memberID: Int?
+        let topicID: Int?
+    }
+
+    private var shown: Shown {
+        if let record {
+            return Shown(
+                name: record.displayName, nameEn: record.displayName, avatar: "", avatarURL: record.avatarURL,
+                session: record.sessionTimeText, phone: record.phoneText, callable: record.phoneCallable,
+                topic: L09Live.server(record.topicName), coverURL: record.coverURL,
+                orderLine: CheinCopy(zh: "单号 \(record.orderNo)", en: "Order \(record.orderNo)"), orderNo: record.orderNo,
+                ticket: L09Live.server(record.ticketText), orderTime: record.orderTimeText, paid: record.paidAmountText,
+                store: L09Live.server(record.storeName), operatorName: L09Live.server(record.operatorName),
+                memberID: record.memberID, topicID: record.topicID
+            )
+        }
+        return Shown(
+            name: "林夏", nameEn: "Lin Xia", avatar: OfficeAvatar.linXia, avatarURL: nil,
+            session: "2026-08-31 14:00", phone: "138****5621", callable: true,
+            topic: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), coverURL: nil,
+            orderLine: CheinCopy(zh: "单号 CY083101", en: "Order CY083101"), orderNo: "CY083101",
+            ticket: CheinCopy(zh: "标准单人票 ×1", en: "Standard single ticket ×1"), orderTime: "08-28 20:16", paid: "¥128.00",
+            store: CheinCopy(zh: "巷屿咖啡 · 老城店", en: "Xiangyu Coffee · Old Town store"), operatorName: nil,
+            memberID: 41, topicID: 9
+        )
+    }
+
+    private var shownName: CheinCopy { CheinCopy(zh: shown.name, en: shown.nameEn) }
+
+    /// The live record's stage: the server's status text, time and rail step. Refund stays off (read only).
+    private func liveStage(_ record: L09CheckinRecord) -> Stage {
+        let verified: Bool = record.statusCode == "VERIFIED" || record.railStep >= 2
+        let time: String = record.statusTimeText == "—" ? "" : record.statusTimeText
+        return Stage(
+            text: L09Live.server(record.statusText),
+            time: time,
+            step: record.railStep,
+            verify: L09Live.server(record.verifyTimeText),
+            verifyOK: verified && !record.refunded && record.verifyTimeText != "—",
+            canRefund: false,
+            tone: L09CheckinLiveMap.tone(record.statusCode)
+        )
+    }
+
     private var stage: Stage {
+        if let record { return liveStage(record) }
         let base: String
         switch state {
         case "refunding", "refund-failed", "refund-unknown": base = "pending"
@@ -70,6 +141,11 @@ struct CheckinScreen: View {
             ))
         ) {
             switch state {
+            case "signed-out":
+                L09SignedOutStatus(
+                    detail: CheinCopy(zh: "登录后查看核销详情", en: "Sign in to view redemption details"),
+                    onSignIn: { signingIn = true }
+                )
             case "loading":
                 L09CheckinSkeleton(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
             case "no-permission":
@@ -101,7 +177,12 @@ struct CheckinScreen: View {
                     action: { reloading = true }
                 )
             default:
-                detail
+                if live != nil, record == nil {
+                    // Live: never flash the sample record before the first read lands.
+                    L09CheckinSkeleton(label: CheinCopy(zh: "正在加载核销详情", en: "Loading redemption details"), kind: .cards)
+                } else {
+                    detail
+                }
             }
         }
         .overlay {
@@ -109,6 +190,12 @@ struct CheckinScreen: View {
                 actionCard
             } else if sheet == .refund {
                 refundCard
+            }
+        }
+        .task(id: liveRun) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            if let officeData = L09Live.data {
+                officeData.l09SignInView()
             }
         }
         .task(id: state) {
@@ -131,6 +218,11 @@ struct CheckinScreen: View {
         }
         .task(id: reloading) {
             guard reloading else { return }
+            if live != nil {
+                reloading = false
+                liveRun += 1
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, reloading else { return }
             reloading = false
@@ -141,26 +233,74 @@ struct CheckinScreen: View {
         .cheinHaptic(.success, trigger: queried)
     }
 
+    /// Live: signed out → the deferred sign-in; no real registration → 链接已失效; otherwise the `.checkin` read.
+    @MainActor private func loadLive() async {
+        guard let live, let officeData = L09Live.data else { return }
+        guard officeData.l09SignedIn else {
+            state = "signed-out"
+            return
+        }
+        guard let registrationID = L09Params.int(params, "registrationId") else {
+            state = "expired"
+            return
+        }
+        state = "loading"
+        let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: officeData)
+        guard !Task.isCancelled else { return }
+        let clubID: Int
+        switch club {
+        case .loaded(let id):
+            clubID = id
+        case .failed(let message):
+            // No club to read for: this page has no missing-param state, so 链接已失效 (one way back) stands in.
+            let resolved: String = L09ClubResolve.state(for: message)
+            state = resolved == "no-permission" ? "no-permission" : (resolved == "missing-param" ? "expired" : "error")
+            return
+        case .loading, .empty:
+            state = "error"
+            return
+        }
+        let result: CheinLoad<L09CheckinRecord> = await live.l09Checkin(clubID: clubID, registrationID: registrationID)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            record = value
+            withAnimation(CheinMotion.glass) { state = "normal" }
+        case .failed(let message):
+            state = L09CheckinLiveMap.state(for: message)
+        case .empty:
+            state = "expired"
+        case .loading:
+            return
+        }
+    }
+
     private var detail: some View {
         let current = stage
-        let masked = current.text.zh == "已退款"
+        let masked = record.map { (value: L09CheckinRecord) -> Bool in value.refunded } ?? (current.text.zh == "已退款")
+        let person = shown
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                OfficeMark(name: "林夏", diameter: CheinSpace.cta, avatar: OfficeAvatar.linXia)
+                L09CheckinRemoteImage(url: person.avatarURL) {
+                    OfficeMark(name: person.name, diameter: CheinSpace.cta, avatar: person.avatar)
+                }
+                .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                    OfficeText(copy: CheinCopy(zh: "林夏", en: "Lin Xia"), style: .subhead, weight: .semibold)
-                    OfficeText(copy: CheinCopy(zh: "2026-08-31 14:00", en: "2026-08-31 14:00"), style: .footnote, color: CheinColor.textTertiary)
+                    OfficeText(copy: shownName, style: .subhead, weight: .semibold)
+                    OfficeText(copy: L09Live.server(person.session), style: .footnote, color: CheinColor.textTertiary)
                     HStack(alignment: .center, spacing: CheinSpace.xsSpace) {
                         OfficeText(
                             copy: masked
                                 ? CheinCopy(zh: "已退款订单不展示号码", en: "Refunded orders don't show numbers")
-                                : CheinCopy(zh: "138****5621", en: "138****5621"),
+                                : L09Live.server(person.phone),
                             style: .footnote,
                             color: masked ? CheinColor.textTertiary : CheinColor.textSecondary
                         )
                         // `.row{gap:8px}`: the call button sits right after the number, not pinned to the edge.
-                        if !masked {
-                            OfficeCallButton(label: CheinCopy(zh: "拨打 林夏 的电话", en: "Call Lin Xia")) {
+                        if !masked, person.callable {
+                            OfficeCallButton(label: CheinCopy(zh: "拨打 \(person.name) 的电话", en: "Call \(person.nameEn)")) {
                                 sheet = .phone
                             }
                         }
@@ -188,11 +328,21 @@ struct CheckinScreen: View {
 
             OfficeCard(raised: true) {
                 Button {
-                    office.open(CheinLink.to("club-topic-detail") + "?topicId=9")
+                    if let topicID = person.topicID {
+                        office.open(CheinLink.to("club-topic-detail") + "?topicId=\(topicID)")
+                    }
                 } label: {
                     HStack(alignment: .top, spacing: CheinSpace.side) {
                         // `<img src="assets/fe-night.jpg">` 125 × 86, radius 12, object-fit:cover.
-                        CheinPicture("fe-night.jpg")
+                        L09CheckinRemoteImage(url: person.coverURL) {
+                            if record == nil {
+                                CheinPicture("fe-night.jpg")
+                            } else {
+                                Image(systemName: "photo")
+                                    .font(.chein(.body))
+                                    .foregroundStyle(CheinColor.textTertiary)
+                            }
+                        }
                             .frame(
                                 width: CheinSpace.rowHeight + CheinSpace.rowHeight,
                                 height: CheinSpace.rowHeight + CheinSpace.side + CheinRadius.xs
@@ -200,9 +350,9 @@ struct CheckinScreen: View {
                             .background(CheinColor.secondaryFill)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
                         VStack(alignment: .leading, spacing: CheinSpace.xsSpace) {
-                            OfficeText(copy: CheinCopy(zh: "2026-08-31 14:00", en: "2026-08-31 14:00"), style: .caption, color: CheinColor.textTertiary)
-                            OfficeText(copy: CheinCopy(zh: "外滩夜行 · 霓虹拾光", en: "Bund Night Walk · Neon Glow"), style: .subhead, weight: .semibold)
-                            OfficeText(copy: CheinCopy(zh: "单号 CY083101", en: "Order CY083101"), style: .caption, color: CheinColor.textTertiary)
+                            OfficeText(copy: L09Live.server(person.session), style: .caption, color: CheinColor.textTertiary)
+                            OfficeText(copy: person.topic, style: .subhead, weight: .semibold)
+                            OfficeText(copy: person.orderLine, style: .caption, color: CheinColor.textTertiary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -215,11 +365,11 @@ struct CheckinScreen: View {
                 Divider().padding(.horizontal, CheinSpace.side)
 
                 VStack(alignment: .leading, spacing: 0) {
-                    OfficeKV(key: CheinCopy(zh: "票种", en: "Ticket type").text(lang), value: CheinCopy(zh: "标准单人票 ×1", en: "Standard single ticket ×1").text(lang), tall: false, keyColor: CheinColor.textTertiary)
-                    OfficeKV(key: CheinCopy(zh: "下单时间", en: "Order time").text(lang), value: "08-28 20:16", tall: false, keyColor: CheinColor.textTertiary)
+                    OfficeKV(key: CheinCopy(zh: "票种", en: "Ticket type").text(lang), value: person.ticket.text(lang), tall: false, keyColor: CheinColor.textTertiary)
+                    OfficeKV(key: CheinCopy(zh: "下单时间", en: "Order time").text(lang), value: person.orderTime, tall: false, keyColor: CheinColor.textTertiary)
                     OfficeKV(
                         key: CheinCopy(zh: "实付", en: "Paid").text(lang),
-                        value: "¥128.00",
+                        value: person.paid,
                         valueColor: masked ? CheinColor.textTertiary : CheinColor.textPrimary,
                         strike: masked,
                         strong: !masked,
@@ -231,10 +381,10 @@ struct CheckinScreen: View {
                         valueColor: current.verifyOK ? CheinColor.success : CheinColor.textPrimary,
                         tall: false, keyColor: CheinColor.textTertiary
                     )
-                    OfficeKV(key: CheinCopy(zh: "核销门店", en: "Redemption store").text(lang), value: CheinCopy(zh: "巷屿咖啡 · 老城店", en: "Xiangyu Coffee · Old Town store").text(lang), tall: false, keyColor: CheinColor.textTertiary)
+                    OfficeKV(key: CheinCopy(zh: "核销门店", en: "Redemption store").text(lang), value: person.store.text(lang), tall: false, keyColor: CheinColor.textTertiary)
                     OfficeKV(
                         key: CheinCopy(zh: "操作人", en: "Operator").text(lang),
-                        value: current.step >= 2 ? CheinCopy(zh: "阿沐", en: "A-Mu").text(lang) : "—",
+                        value: person.operatorName?.text(lang) ?? (current.step >= 2 ? CheinCopy(zh: "阿沐", en: "A-Mu").text(lang) : "—"),
                         tall: false, keyColor: CheinColor.textTertiary
                     )
                 }
@@ -360,15 +510,17 @@ struct CheckinScreen: View {
 
     @ViewBuilder
     private var actionCard: some View {
+        let person = shown
         if sheet == .phone {
             OfficeActionCard(
-                title: CheinCopy(zh: "联系 林夏", en: "Contact Lin Xia"),
+                title: CheinCopy(zh: "联系 \(person.name)", en: "Contact \(person.nameEn)"),
                 actions: [
-                    (CheinCopy(zh: "呼叫 138****5621", en: "Call 138****5621"), {
+                    (CheinCopy(zh: "呼叫 \(person.phone)", en: "Call \(person.phone)"), {
                         office.report(CheinCopy(zh: "正在拨号…", en: "Dialing…"), .success)
+                        if record != nil { dial(person.phone) }
                     }),
                     (CheinCopy(zh: "复制号码", en: "Copy number"), {
-                        OfficePasteboard.copy("138****5621")
+                        OfficePasteboard.copy(person.phone)
                         office.report(CheinCopy(zh: "号码已复制", en: "Number copied"), .success)
                     })
                 ],
@@ -376,18 +528,32 @@ struct CheckinScreen: View {
             )
         } else {
             OfficeActionCard(
-                actions: [
-                    (CheinCopy(zh: "查看客户", en: "View customer"), {
-                        office.open(CheinLink.to("club-customer-detail") + "?memberId=41")
-                    }),
-                    (CheinCopy(zh: "复制单号", en: "Copy order number"), {
-                        OfficePasteboard.copy("CY083101")
-                        office.report(CheinCopy(zh: "单号已复制", en: "Order number copied"), .success)
-                    })
-                ],
+                actions: moreActions(person),
                 onCancel: { sheet = nil }
             )
         }
+    }
+
+    /// 更多: 查看客户 only when the record names the member; 复制单号 always.
+    private func moreActions(_ person: Shown) -> [(CheinCopy, () -> Void)] {
+        var actions: [(CheinCopy, () -> Void)] = []
+        if let memberID = person.memberID {
+            actions.append((CheinCopy(zh: "查看客户", en: "View customer"), {
+                office.open(CheinLink.to("club-customer-detail") + "?memberId=\(memberID)")
+            }))
+        }
+        actions.append((CheinCopy(zh: "复制单号", en: "Copy order number"), {
+            OfficePasteboard.copy(person.orderNo)
+            office.report(CheinCopy(zh: "单号已复制", en: "Order number copied"), .success)
+        }))
+        return actions
+    }
+
+    /// A server-callable number opens the phone app (the old screen's `ClubPhoneCall`).
+    private func dial(_ phone: String) {
+        let digits: String = phone.filter { (character: Character) -> Bool in character.isNumber || character == "+" }
+        guard !digits.isEmpty, let url = URL(string: "tel:\(digits)") else { return }
+        openURL(url)
     }
 
     private var refundCard: some View {
