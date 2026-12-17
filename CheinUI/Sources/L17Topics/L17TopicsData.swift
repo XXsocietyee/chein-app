@@ -157,6 +157,138 @@ public struct L17LiveTheme: Sendable, Identifiable {
     }
 }
 
+/// One row of 我的项目 (`api/project/my`, `CreatorContentProject`).
+public struct L17LiveProject: Sendable, Identifiable {
+    /// Server source id.
+    public let id: Int
+    /// "topic", "activity" or "template".
+    public let kind: String
+    public let title: String
+    /// Server state code: draft, pending, notStarted, running, completed, offline, rejected (nil = unknown).
+    public let state: String?
+    /// Server state label, shown when the code is unknown.
+    public let stateText: String
+    /// Display window, already formatted (may be empty).
+    public let when: String
+    public let address: String?
+    public let signups: Int
+    public let views: Int
+    /// Join card with a pending chapter invite (`projectTypeText` 受邀).
+    public let invite: Bool
+
+    public init(id: Int, kind: String, title: String, state: String?, stateText: String, when: String, address: String?, signups: Int, views: Int, invite: Bool) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.state = state
+        self.stateText = stateText
+        self.when = when
+        self.address = address
+        self.signups = signups
+        self.views = views
+        self.invite = invite
+    }
+}
+
+/// A my-project write, sent through the app's `MyProjectMutating` (the old list's writer).
+public enum L17LiveProjectAction: Sendable {
+    /// 上架 / 下架 for a topic or activity.
+    case setOnline(kind: String, id: Int, online: Bool)
+    case cancelActivity(id: Int)
+    case delete(kind: String, id: Int)
+    case deleteTemplate(id: Int)
+    /// 广场 上架 / 下架 for a play template.
+    case setTemplateLibrary(id: Int, published: Bool)
+}
+
+public enum L17LiveWriteResult: Sendable {
+    case done
+    case failed(message: String)
+    /// The write is gated in this build (or for this account); nothing was sent.
+    case unavailable
+}
+
+public struct L17LiveStop: Sendable {
+    public let name: String
+    public let address: String
+    public let game: String
+    public let minutes: Int
+
+    public init(name: String, address: String, game: String, minutes: Int) {
+        self.name = name
+        self.address = address
+        self.game = game
+        self.minutes = minutes
+    }
+}
+
+public struct L17LiveChapter: Sendable, Identifiable {
+    public let id: Int
+    public let title: String
+    public let story: String
+    public let stops: [L17LiveStop]
+
+    public init(id: Int, title: String, story: String, stops: [L17LiveStop]) {
+        self.id = id
+        self.title = title
+        self.story = story
+        self.stops = stops
+    }
+}
+
+/// A public topic (`api/topic/list` row or `api/topic/info-to-user` detail).
+public struct L17LiveTopic: Sendable, Identifiable {
+    public let id: Int
+    public let title: String
+    public let subtitle: String
+    /// 1 city orienteering, otherwise free explore.
+    public let productType: Int
+    /// Lowest ticket price in yuan (rounded up); 0 when free or unknown.
+    public let price: Int
+    public let minutes: Int
+    public let stops: Int
+    public let sold: Int
+    public let rating: Double
+    public let author: String
+    public let place: String
+    /// Empty for list rows.
+    public let chapters: [L17LiveChapter]
+    public let soldOut: Bool
+    public let ended: Bool
+    public let signedUp: Bool
+
+    public init(id: Int, title: String, subtitle: String, productType: Int, price: Int, minutes: Int, stops: Int, sold: Int, rating: Double, author: String, place: String, chapters: [L17LiveChapter], soldOut: Bool, ended: Bool, signedUp: Bool) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.productType = productType
+        self.price = price
+        self.minutes = minutes
+        self.stops = stops
+        self.sold = sold
+        self.rating = rating
+        self.author = author
+        self.place = place
+        self.chapters = chapters
+        self.soldOut = soldOut
+        self.ended = ended
+        self.signedUp = signedUp
+    }
+}
+
+/// Public topic template detail (`PublicTopicTemplateDetail`).
+public struct L17LiveThemeDetail: Sendable {
+    public let theme: L17LiveTheme
+    public let author: String
+    public let chapters: [L17LiveChapter]
+
+    public init(theme: L17LiveTheme, author: String, chapters: [L17LiveChapter]) {
+        self.theme = theme
+        self.author = author
+        self.chapters = chapters
+    }
+}
+
 @MainActor public protocol L17TopicsData: AnyObject {
     /// False when signed out; the earnings pages then show their signed-out state.
     var l17SignedIn: Bool { get }
@@ -168,6 +300,16 @@ public struct L17LiveTheme: Sendable, Identifiable {
     func l17GuideGames() async -> CheinLoad<[L17LiveGame]>
     func l17ShelfGames() async -> CheinLoad<[L17LiveGame]>
     func l17ShelfThemes() async -> CheinLoad<[L17LiveTheme]>
+    /// 我的项目 rows of one tab ("topic", "activity", "template").
+    func l17MyProjects(kind: String) async -> CheinLoad<[L17LiveProject]>
+    func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult
+    /// Public topic catalog (主题 tickets list).
+    func l17Topics() async -> CheinLoad<[L17LiveTopic]>
+    func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
+    /// Play template detail (`api/template/info`).
+    func l17Game(id: Int) async -> CheinLoad<L17LiveGame>
+    /// Public topic template detail.
+    func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail>
 }
 
 // MARK: - Lane-side cache
@@ -179,10 +321,147 @@ enum L17LiveCache {
     static var guideTemplates: [L17Game]?
     static var shelfGames: [L17Game]?
     static var themes: [L17Theme]?
+    /// My-project rows by tab kind; `L17Data.projects` reads their union.
+    static var projects: [String: [L17Project]] = [:]
+    /// Server source id and kind of a live my-project card (`live-<kind>-<id>`).
+    static var projectRefs: [String: (kind: String, id: Int)] = [:]
+    /// Topics read from the catalog or a detail, by lane id (`live-<id>`).
+    static var topics: [String: L17Topic] = [:]
+    static var topicOrder: [String] = []
+    /// Live topic states (sold-out / ended / applied) by lane id.
+    static var topicStates: [String: String] = [:]
+    /// Chapters by owner key (topic `live-<id>`, theme id). `L17Data.chapters` reads `chaptersKey`'s entry.
+    static var chapters: [String: [L17Chapter]] = [:]
+    static var chaptersKey: String?
+    /// Server ids of shelf / guide games and themes whose lane id is a curated sample id.
+    static var gameServerIDs: [String: Int] = [:]
+    /// Themes read from the public topic template detail, by lane id.
+    static var themeDetails: [String: L17Theme] = [:]
+    /// Games read from `api/template/info`, by lane id.
+    static var games: [String: L17Game] = [:]
+    static var themeServerIDs: [String: Int] = [:]
+
+    static var hasProjects: Bool { !projects.isEmpty }
+
+    /// The id another lane receives in push params: the server id of a live item (`live-12` → `12`), else unchanged.
+    static func wireID(_ laneID: String) -> String {
+        guard laneID.hasPrefix("live-"), let last = laneID.split(separator: "-").last, Int(last) != nil else { return laneID }
+        return String(last)
+    }
 }
 
 @MainActor enum L17Live {
     static var provider: L17TopicsData? { CheinData.resolve(L17TopicsData.self) }
+    /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
+    static var isLive: Bool { provider != nil }
+
+    /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
+    nonisolated static func serverID(_ laneID: String?) -> Int? {
+        guard let laneID else { return nil }
+        if let value = Int(laneID), value > 0 { return value }
+        if let last = laneID.split(separator: "-").last, laneID.hasPrefix("live-"), let value = Int(last), value > 0 { return value }
+        return nil
+    }
+
+    static func projectStatus(_ live: L17LiveProject) -> String {
+        switch live.state {
+        case "draft": return "草稿"
+        case "pending": return "审核中"
+        case "rejected": return "未通过"
+        case "offline": return "已下架"
+        case "completed": return "已结束"
+        case "notStarted": return live.kind == "activity" ? "报名中" : "未开始"
+        case "running":
+            if live.kind == "template" { return "已上架" }
+            return live.kind == "activity" ? "报名中" : "进行中"
+        default:
+            return live.stateText.isEmpty ? "未知" : live.stateText
+        }
+    }
+
+    static func project(_ live: L17LiveProject) -> L17Project {
+        let laneID = "live-\(live.kind)-\(live.id)"
+        let symbol: String
+        switch live.kind {
+        case "activity": symbol = "calendar"
+        case "template": symbol = "sparkles"
+        default: symbol = "map"
+        }
+        let status = projectStatus(live)
+        return L17Project(
+            id: laneID,
+            kind: live.kind,
+            title: copy(live.title),
+            status: live.invite ? "招募中" : status,
+            when: copy(live.when),
+            address: live.address.map { copy($0) },
+            signups: live.signups,
+            views: live.views,
+            invite: live.invite,
+            market: live.kind == "template" ? (status == "已上架" ? "on" : "none") : "none",
+            shortStatus: copy(status),
+            price: 0,
+            sold: live.signups,
+            symbol: symbol
+        )
+    }
+
+    /// Chapters without a stop are dropped (pages index the first stop of a chapter).
+    static func chapters(_ live: [L17LiveChapter], prefix: String) -> [L17Chapter] {
+        live.filter { !$0.stops.isEmpty }.map { chapter in
+            L17Chapter(
+                id: "\(prefix)-ch\(chapter.id)",
+                title: copy(chapter.title),
+                story: copy(chapter.story),
+                nodes: chapter.stops.enumerated().map { index, stop in
+                    L17Node(
+                        id: "\(prefix)-ch\(chapter.id)-n\(index)",
+                        name: copy(stop.name),
+                        address: copy(stop.address),
+                        game: copy(stop.game),
+                        gameID: "",
+                        minutes: stop.minutes,
+                        symbol: "mappin"
+                    )
+                }
+            )
+        }
+    }
+
+    static func topic(_ live: L17LiveTopic) -> L17Topic {
+        let free = live.productType != 1
+        return L17Topic(
+            id: "live-\(live.id)",
+            title: copy(live.title),
+            subtitle: copy(live.subtitle),
+            type: free ? L17Copy("自由探索", "Free Explore") : L17Copy("城市定向", "City Orienteering"),
+            price: live.price,
+            hours: max(1, Int((Double(live.minutes) / 60).rounded(.up))),
+            nodes: live.stops,
+            sold: live.sold,
+            rating: live.rating,
+            author: copy(live.author),
+            city: copy(live.place),
+            symbol: free ? "point.topleft.down.to.point.bottomright.curvepath" : "flag",
+            look: L17Copy("城市", "City")
+        )
+    }
+
+    /// Stores a live topic (and its chapters / state) in the lane cache; returns the lane topic.
+    @discardableResult
+    static func remember(_ live: L17LiveTopic) -> L17Topic {
+        let mapped = topic(live)
+        L17LiveCache.topics[mapped.id] = mapped
+        let liveChapters: [L17Chapter] = chapters(live.chapters, prefix: mapped.id)
+        if !liveChapters.isEmpty {
+            L17LiveCache.chapters[mapped.id] = liveChapters
+        }
+        if live.signedUp { L17LiveCache.topicStates[mapped.id] = "applied" }
+        else if live.soldOut { L17LiveCache.topicStates[mapped.id] = "sold-out" }
+        else if live.ended { L17LiveCache.topicStates[mapped.id] = "ended" }
+        else { L17LiveCache.topicStates[mapped.id] = nil }
+        return mapped
+    }
 
     static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
@@ -201,14 +480,14 @@ enum L17LiveCache {
     }
 
     /// A guide card for a live game. A curated sample with the same title keeps its group and symbol.
-    static func game(_ live: L17LiveGame, samples: [L17Game]) -> L17Game {
+    static func game(_ live: L17LiveGame, samples: [L17Game], id laneID: String? = nil) -> L17Game {
         let curated: L17Game? = samples.first(where: { $0.title.zh == live.title })
         var short: CheinCopy = copy(live.summary)
         if let curated, live.summary.isEmpty || curated.short.zh == live.summary {
             short = curated.short
         }
         return L17Game(
-            id: "live-\(live.id)",
+            id: laneID ?? "live-\(live.id)",
             title: curated?.title ?? copy(live.title),
             short: short,
             group: curated?.group ?? "city",
@@ -228,6 +507,7 @@ enum L17LiveCache {
         var rows: [L17Game] = []
         for sample in samples {
             guard let match = live.first(where: { $0.title == sample.title.zh }) else { continue }
+            L17LiveCache.gameServerIDs[sample.id] = match.id
             var game = sample
             game.uses = match.uses
             if match.minutes > 0 { game.minutes = match.minutes }
@@ -243,6 +523,7 @@ enum L17LiveCache {
         for sample in samples {
             guard let match = live.first(where: { $0.name == sample.key }) else { continue }
             used.insert(match.id)
+            L17LiveCache.themeServerIDs[sample.id] = match.id
             var theme = sample
             if match.minutes > 0 { theme.minutes = match.minutes }
             if match.chapters > 0 { theme.chapters = match.chapters }
@@ -266,6 +547,52 @@ enum L17LiveCache {
             ))
         }
         return rows
+    }
+
+    /// Server id of a theme lane id (`live-12`, `12`, or a curated theme the server listed).
+    nonisolated static func themeServerID(_ key: String) -> Int? {
+        serverID(key) ?? L17LiveCache.themeServerIDs[key]
+    }
+
+    /// Reads a public topic template (`L17TopicsData.l17Theme`) into the lane cache under `key`
+    /// (theme + chapters). Returns the page phase: normal, missing-param or error.
+    static func loadTheme(_ key: String) async -> String {
+        guard let provider, let id = themeServerID(key) else { return "normal" }
+        switch await provider.l17Theme(id: id) {
+        case .loaded(let value):
+            let live = value.theme
+            let base: L17Theme? = L17LiveCache.themeDetails[key]
+                ?? L17Data.themes.first(where: { $0.id == key })
+                ?? L17Data.sampleThemes.first(where: { $0.key == live.name })
+            let free = live.productType != 1
+            var theme = L17Theme(
+                id: key,
+                key: live.name,
+                title: base?.title ?? copy(live.name),
+                subtitle: base?.subtitle ?? copy(live.subtitle),
+                kind: free ? L17Copy("自由探索", "Free Explore") : L17Copy("城市定向", "City Orienteering"),
+                productType: free ? 2 : 1,
+                minutes: base?.minutes ?? 0,
+                chapters: base?.chapters ?? 0,
+                games: base?.games ?? 0,
+                author: value.author.isEmpty ? (base?.author ?? L17Copy("城瘾", "Chein")) : copy(value.author),
+                official: base?.official ?? value.author.isEmpty,
+                symbol: base?.symbol ?? "map"
+            )
+            if live.minutes > 0 { theme.minutes = live.minutes }
+            if live.chapters > 0 { theme.chapters = live.chapters }
+            if live.games > 0 { theme.games = live.games }
+            L17LiveCache.themeDetails[key] = theme
+            let mapped: [L17Chapter] = chapters(value.chapters, prefix: key)
+            if !mapped.isEmpty { L17LiveCache.chapters[key] = mapped }
+            return "normal"
+        case .empty:
+            return "missing-param"
+        case .failed:
+            return L17LiveCache.themeDetails[key] == nil ? "error" : "normal"
+        case .loading:
+            return "loading"
+        }
     }
 
     /// Short month label for "yyyy-MM".

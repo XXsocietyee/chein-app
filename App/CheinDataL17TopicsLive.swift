@@ -11,7 +11,14 @@ import L17Topics
 /// - info-guide: `socialAccountReader.informationList()` and `discoveryTemplateHome()` — as `SocialPlayGuideView`.
 /// - template-shelf: `publicTopicTemplateCatalogRequest()` and `discoveryPlayTemplates(keyword: "", packType: .single)`
 ///   — as `DiscoveryTemplateBrowserView`.
-/// Read only: no payout, no new endpoint.
+/// Wave 2 (pages that used to borrow another id's old screen):
+/// - my-projects / project-detail: `creatorContentReader.projects(query:)` (api/project/my) — as
+///   `CreatorContentProjectsView`; card writes through `MyProjectMutationFactory.makeMutator()` + `MyProjectMutationBuilder`
+///   (the same gated writer the old list used; gated → `.unavailable`, nothing sent).
+/// - topic-tickets / topic-detail: `topicReader.topicList` / `topicReader.topicDetail` (api/topic/list, api/topic/info-to-user).
+/// - template-detail: `discoveryPlayTemplate(id:)` (api/template/info) — as `DiscoveryTemplateDetailView`.
+/// - topic-template-detail / topic-preview: `discoveryTopicTemplateDetail(id:)` (public topic template detail).
+/// No payout, no new endpoint.
 @MainActor final class L17TopicsLive: L17TopicsData {
     private weak var session: AppSession?
 
@@ -179,6 +186,115 @@ import L17Topics
     }
 }
 
+extension L17TopicsLive {
+    // MARK: my-projects
+
+    func l17MyProjects(kind: String) async -> CheinLoad<[L17LiveProject]> {
+        guard let session else { return .failed(message: "unavailable") }
+        let reader: CreatorContentSessionReader = session.creatorContentReader
+        guard reader.isAuthenticated else { return .failed(message: "signed out") }
+        guard reader.isConfigured else { return .failed(message: "unavailable") }
+        let query = CreatorContentQuery(type: kind)
+        guard query.isValid else { return .failed(message: "invalid") }
+        do {
+            let page: CreatorContentProjectPage = try await reader.projects(query: query)
+            let rows: [L17LiveProject] = page.rows
+                .filter { $0.bizType == kind }
+                .map { L17TopicsLiveFormat.project($0) }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+
+    func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
+        guard session != nil else { return .unavailable }
+        let mutator: MyProjectMutating = MyProjectMutationFactory.makeMutator()
+        if mutator is GatedMyProjectMutator { return .unavailable }
+        let mutation: MyProjectMutation
+        switch action {
+        case .setOnline(let kind, let id, let online):
+            guard let biz = MyProjectBiz(rawValue: kind) else { return .unavailable }
+            mutation = .toggleOnline(biz: biz, id: id, currentlyOnline: !online)
+        case .cancelActivity(let id):
+            // Same gate as `MyProjectMutationModel.beginActivityCancel`: no refund count, no cancel.
+            guard let count = await mutator.previewActivityCancel(id: id, scope: ""), count >= 0 else {
+                return .failed(message: "暂时算不出退款人数，请稍后重试")
+            }
+            mutation = .cancelActivity(id: id)
+        case .delete(let kind, let id):
+            guard let biz = MyProjectBiz(rawValue: kind) else { return .unavailable }
+            mutation = .delete(biz: biz, id: id)
+        case .deleteTemplate(let id):
+            mutation = .deleteTemplate(id: id)
+        case .setTemplateLibrary(let id, let published):
+            mutation = .setTemplateLibrary(id: id, published: published)
+        }
+        let request: MyProjectMutationRequest = MyProjectMutationBuilder.request(for: mutation, scope: "")
+        let outcome: MyProjectMutationOutcome = await mutator.perform(request)
+        switch outcome {
+        case .done: return .done
+        case .failed(let message): return .failed(message: message)
+        case .unavailable: return .unavailable
+        }
+    }
+
+    // MARK: topics
+
+    func l17Topics() async -> CheinLoad<[L17LiveTopic]> {
+        guard let session else { return .failed(message: "unavailable") }
+        let reader: TopicSessionReader = session.topicReader
+        guard reader.isConfigured else { return .failed(message: "unavailable") }
+        do {
+            let page: TopicPage = try await reader.topicList(query: TopicQuery(pageSize: 20), pageNumber: 1)
+            let rows: [L17LiveTopic] = page.rows.map { L17TopicsLiveFormat.topic($0) }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+
+    func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic> {
+        guard let session else { return .failed(message: "unavailable") }
+        let reader: TopicSessionReader = session.topicReader
+        guard reader.isConfigured else { return .failed(message: "unavailable") }
+        guard id > 0 else { return .empty }
+        do {
+            let detail: TopicDetail = try await reader.topicDetail(id: id)
+            return .loaded(L17TopicsLiveFormat.topic(detail))
+        } catch {
+            if (error as? APIError) == .httpStatus(404) { return .empty }
+            return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+
+    // MARK: templates
+
+    func l17Game(id: Int) async -> CheinLoad<L17LiveGame> {
+        guard let session else { return .failed(message: "unavailable") }
+        guard session.isConfigured else { return .failed(message: "unavailable") }
+        guard id > 0 else { return .empty }
+        do {
+            let row: DiscoveryPlayTemplate = try await session.discoveryPlayTemplate(id: id)
+            return .loaded(L17TopicsLiveFormat.game(row))
+        } catch {
+            return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+
+    func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail> {
+        guard let session else { return .failed(message: "unavailable") }
+        guard session.isConfigured else { return .failed(message: "unavailable") }
+        guard id > 0 else { return .empty }
+        do {
+            let detail: PublicTopicTemplateDetail = try await session.discoveryTopicTemplateDetail(id: id)
+            return .loaded(L17TopicsLiveFormat.theme(detail))
+        } catch {
+            return .failed(message: L17TopicsLiveFormat.message(error))
+        }
+    }
+}
+
 @MainActor enum L17TopicsLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
@@ -279,6 +395,139 @@ enum L17TopicsLiveFormat {
                     players: row.playersText ?? "",
                     difficulty: (row.difficulty ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                     uses: max(row.useNum ?? 0, 0))
+    }
+
+    static func trimmed(_ value: String?) -> String {
+        (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// "yyyy-MM-dd HH:mm" (or the day) of a server time; empty when absent.
+    static func shortTime(_ raw: String?) -> String {
+        let text = trimmed(raw)
+        return text.count > 16 ? String(text.prefix(16)) : text
+    }
+
+    static func project(_ row: CreatorContentProject) -> L17LiveProject {
+        let start = shortTime(row.startTime)
+        let end = shortTime(row.endTime)
+        let when: String
+        if !start.isEmpty && !end.isEmpty { when = "\(start) – \(end)" }
+        else { when = start.isEmpty ? end : start }
+        let invite = row.projectTypeText == CreatorContentProject.pendingChapterInviteTypeText
+        return L17LiveProject(id: row.sourceID,
+                              kind: row.bizType,
+                              title: row.title,
+                              state: row.state,
+                              stateText: trimmed(row.stateText),
+                              when: when,
+                              address: row.addressName,
+                              signups: max(row.signupCount, 0),
+                              views: max(row.viewCount, 0),
+                              invite: invite)
+    }
+
+    /// Yuan rounded up; 0 when absent or not finite.
+    static func yuan(_ amount: Decimal?) -> Int {
+        guard let amount else { return 0 }
+        let value = double(amount)
+        guard value.isFinite, value > 0 else { return 0 }
+        return Int(value.rounded(.up))
+    }
+
+    /// True when the sale deadline (or end date) is before now, in Beijing time.
+    static func ended(_ raw: String?) -> Bool {
+        switch BeijingServerTime(raw) {
+        case .instant(let date): return date < Date()
+        case .calendarDay(let day):
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "en_US_POSIX")
+            format.calendar = Calendar(identifier: .gregorian)
+            format.timeZone = BeijingServerTime.beijing
+            format.dateFormat = "yyyy-MM-dd"
+            return day < format.string(from: Date())
+        case .unknown: return false
+        }
+    }
+
+    static func topic(_ row: TopicSummary) -> L17LiveTopic {
+        let author = trimmed(row.clubName).isEmpty ? trimmed(row.merchantName) : trimmed(row.clubName)
+        return L17LiveTopic(id: row.id,
+                            title: trimmed(row.name),
+                            subtitle: trimmed(row.introduction),
+                            productType: row.productType ?? 1,
+                            price: yuan(row.minimumAmount),
+                            minutes: 0,
+                            stops: max(row.locationCount ?? 0, 0),
+                            sold: max(row.signupCount ?? 0, 0),
+                            rating: 0,
+                            author: author,
+                            place: trimmed(row.addressName),
+                            chapters: [],
+                            soldOut: false,
+                            ended: false,
+                            signedUp: false)
+    }
+
+    static func topic(_ detail: TopicDetail) -> L17LiveTopic {
+        let prices: [Int] = detail.tickets.compactMap { $0.price }.map { yuan($0) }.filter { $0 > 0 }
+        let price: Int = prices.min() ?? yuan(detail.selfPlayPrice)
+        let chapters: [L17LiveChapter] = detail.chapters.map { chapter in
+            L17LiveChapter(
+                id: chapter.id,
+                title: trimmed(chapter.title),
+                story: trimmed(chapter.description),
+                stops: chapter.nodes.map { node in
+                    let duration: Int = node.template?.duration ?? 0
+                    return L17LiveStop(name: trimmed(node.name),
+                                       address: trimmed(node.address),
+                                       game: trimmed(node.template?.title),
+                                       minutes: duration > 300 ? duration / 60 : max(duration, 0))
+                }
+            )
+        }
+        let visibleStops: Int = detail.chapters.reduce(0) { $0 + $1.nodes.count }
+        let sold: Int = detail.tickets.reduce(0) { $0 + $1.registrants.count }
+        let soldOut = !detail.tickets.isEmpty && detail.tickets.allSatisfy { $0.isSoldOut }
+        return L17LiveTopic(id: detail.id,
+                            title: trimmed(detail.name),
+                            subtitle: trimmed(detail.subtitle ?? detail.introduction),
+                            productType: detail.productType,
+                            price: price,
+                            minutes: max((detail.totalTimeSeconds ?? 0) / 60, 0),
+                            stops: detail.locationCount ?? visibleStops,
+                            sold: sold,
+                            rating: detail.averageRating ?? 0,
+                            author: trimmed(detail.publisher?.name ?? detail.clubName),
+                            place: trimmed(detail.addressName),
+                            chapters: chapters,
+                            soldOut: soldOut,
+                            ended: ended(detail.saleEndAt ?? detail.endDate),
+                            signedUp: detail.isSignUp)
+    }
+
+    static func theme(_ detail: PublicTopicTemplateDetail) -> L17LiveThemeDetail {
+        let chapters: [L17LiveChapter] = detail.chapters.map { chapter in
+            L17LiveChapter(
+                id: chapter.id,
+                title: trimmed(chapter.name),
+                story: trimmed(chapter.description),
+                stops: chapter.nodes.map { node in
+                    L17LiveStop(name: trimmed(node.name),
+                                address: trimmed(node.addressName),
+                                game: trimmed(node.game),
+                                minutes: max(node.duration ?? 0, 0))
+                }
+            )
+        }
+        let theme = L17LiveTheme(id: detail.id,
+                                 name: trimmed(detail.name),
+                                 subtitle: trimmed(detail.subtitle),
+                                 productType: detail.productType ?? 1,
+                                 minutes: max((detail.totalTime ?? 0) / 60, 0),
+                                 chapters: detail.chapters.count,
+                                 games: detail.templateCount ?? detail.games.count)
+        let author = detail.isOfficial ? "" : trimmed(detail.author)
+        return L17LiveThemeDetail(theme: theme, author: author, chapters: chapters)
     }
 
     /// Plain-text paragraphs from the article body (rich text from the CMS).

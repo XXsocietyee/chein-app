@@ -109,7 +109,13 @@ struct L17Topic: Identifiable {
 }
 
 enum L17Data {
-    static let chapters: [L17Chapter] = [
+    /// The live chapters of the page on screen (topic or theme detail), else the samples.
+    static var chapters: [L17Chapter] {
+        if let key = L17LiveCache.chaptersKey, let live = L17LiveCache.chapters[key], !live.isEmpty { return live }
+        return sampleChapters
+    }
+
+    static let sampleChapters: [L17Chapter] = [
         L17Chapter(
             id: "ch1",
             title: L17Copy("第一章 · 门牌上的年份", "Chapter 1 · The year on the house number"),
@@ -149,7 +155,15 @@ enum L17Data {
         }
     }
 
-    static let projects: [L17Project] = [
+    /// Live my-project rows once a provider answered, else the samples.
+    static var projects: [L17Project] {
+        if L17LiveCache.hasProjects {
+            return ["topic", "activity", "template"].flatMap { L17LiveCache.projects[$0] ?? [] }
+        }
+        return sampleProjects
+    }
+
+    static let sampleProjects: [L17Project] = [
         L17Project(id: "pj1", kind: "topic", title: L17Copy("城市线索路线", "City clue routes"), status: "进行中", when: L17Copy("", ""), address: nil, signups: 3, views: 28, price: 39, sold: 3, acceptsApplications: true, symbol: "map"),
         L17Project(id: "pj2", kind: "topic", title: L17Copy("外滩夜行档案", "Bund Night Walk archive"), status: "审核中", when: L17Copy("12月20日 – 12月31日", "Dec 20 – Dec 31"), address: nil, signups: 0, views: 4, symbol: "moon.stars"),
         L17Project(id: "pj3", kind: "topic", title: L17Copy("咖啡地图（草稿）", "Coffee map (draft)"), status: "草稿", when: L17Copy("", ""), address: nil, signups: 0, views: 0, symbol: "cup.and.saucer"),
@@ -292,7 +306,13 @@ enum L17Data {
         theme("st-fe-night", "夜猫子城市生活", "午夜霓虹漫游者", "Midnight neon wanderer", "夜里的城市另有一张地图", "The city at night has another map", 2, 140, 3, 3, "moon.stars")
     ]
 
-    static let topics: [L17Topic] = [
+    /// Live catalog topics once a provider answered, else the samples.
+    static var topics: [L17Topic] {
+        let live: [L17Topic] = L17LiveCache.topicOrder.compactMap { L17LiveCache.topics[$0] }
+        return live.isEmpty ? sampleTopics : live
+    }
+
+    static let sampleTopics: [L17Topic] = [
         L17Topic(id: "t1", title: L17Copy("老建筑年份线索", "Old Building Date Hunt"), subtitle: L17Copy("沿着城市年轮，找到建筑细节与街区故事", "Read the city's growth rings in building details and street stories"), type: L17Copy("城市定向", "City Orienteering"), price: 39, hours: 4, nodes: 6, sold: 128, rating: 4.8, author: L17Copy("城瘾官方", "Chein Official"), city: L17Copy("上海", "Shanghai"), symbol: "building.columns", look: L17Copy("城市", "City")),
         L17Topic(id: "t2", title: L17Copy("街头寻味猎人", "Street Food Hunter"), subtitle: L17Copy("一条巷子一口味道", "One alley, one flavor"), type: L17Copy("自由探索", "Free Explore"), price: 39, hours: 4, nodes: 5, sold: 342, rating: 4.9, author: L17Copy("寻味城市小队", "Taste the City squad"), city: L17Copy("上海", "Shanghai"), symbol: "fork.knife", look: L17Copy("纸本", "On paper")),
         L17Topic(id: "t3", title: L17Copy("高温末日逃生", "Heatwave Escape"), subtitle: L17Copy("浦东四座室内方舟", "Four indoor arks in Pudong"), type: L17Copy("自由探索", "Free Explore"), price: 59, hours: 6, nodes: 4, sold: 86, rating: 4.7, author: L17Copy("城瘾官方", "Chein Official"), city: L17Copy("上海", "Shanghai"), symbol: "sun.max", look: L17Copy("末世", "Apocalypse")),
@@ -337,10 +357,12 @@ enum L17Data {
     ]
 
     static func project(_ id: String) -> L17Project {
-        projects.first { $0.id == id } ?? projects[0]
+        let pool = projects
+        return pool.first { $0.id == id } ?? pool.first ?? sampleProjects[0]
     }
 
     static func game(_ id: String?) -> L17Game {
+        if let id, let live = L17LiveCache.games[id] { return live }
         let pool = games + shelfGames + guideTemplates
         if let id, let found = pool.first(where: { $0.id == id }) { return found }
         return games[0]
@@ -352,8 +374,10 @@ enum L17Data {
     }
 
     static func topic(_ id: String?) -> L17Topic {
-        if let id, let found = topics.first(where: { $0.id == id }) { return found }
-        return topics[0]
+        if let id, let live = L17LiveCache.topics[id] { return live }
+        let pool = topics
+        if let id, let found = pool.first(where: { $0.id == id }) { return found }
+        return pool.first ?? sampleTopics[0]
     }
 
     /// Prototype `findTopicAny(undefined)` resolves to the first live topic.
@@ -556,6 +580,9 @@ func L17StatusCopy(_ status: String) -> CheinCopy {
     case "已取消": return L17Copy("已取消", "Canceled")
     case "招募中": return L17Copy("招募中", "Recruiting")
     case "通过": return L17Copy("通过", "Approved")
+    case "已结束": return L17Copy("已结束", "Ended")
+    case "未开始": return L17Copy("未开始", "Not started")
+    case "未知": return L17Copy("状态未知", "Status unknown")
     default: return L17Copy(status, status)
     }
 }

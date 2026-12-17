@@ -14,6 +14,24 @@ struct L17TopicPreview: View {
     @State private var index = 0
     @State private var flip: Int?
     @State private var theme = L17TplHandoff.theme()
+    /// Live read (`L17TopicsData.l17Theme`) of the handed-off theme.
+    @State private var livePhase = "loading"
+
+    private var liveMode: Bool {
+        L17Live.isLive && L17Live.themeServerID(theme.id) != nil && session.pageState == "normal"
+    }
+
+    private var phase: String { liveMode ? livePhase : session.pageState }
+
+    private func loadLive() async {
+        guard liveMode else { return }
+        let key = theme.id
+        if L17LiveCache.themeDetails[key] == nil { livePhase = "loading" }
+        let next = await L17Live.loadTheme(key)
+        if let live = L17LiveCache.themeDetails[key] { theme = live }
+        L17LiveCache.chaptersKey = key
+        livePhase = next
+    }
 
     private var typeSize: DynamicTypeSize { max(systemSize, reading.size) }
     private var deck: [L17Chapter] { L17Data.chapters }
@@ -22,7 +40,7 @@ struct L17TopicPreview: View {
 
     var body: some View {
         Group {
-            switch session.pageState {
+            switch phase {
             case "loading":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -34,7 +52,7 @@ struct L17TopicPreview: View {
                 VStack(spacing: 0) {
                     L17TplBareNav()
                     ScrollView {
-                        if session.pageState == "error" {
+                        if phase == "error" {
                             L17ProjStateBox(
                                 symbol: "exclamationmark.triangle.fill",
                                 title: L17Copy("主题模板加载失败", "Theme templates failed to load"),
@@ -42,7 +60,8 @@ struct L17TopicPreview: View {
                                 actionTitle: L17Copy("重试", "Retry"),
                                 busy: true
                             ) {
-                                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" }
+                                if liveMode { Task { await loadLive() } }
+                                else { withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" } }
                             }
                         } else {
                             L17ProjStateBox(
@@ -86,6 +105,8 @@ struct L17TopicPreview: View {
         .background(CheinAmbientGround().ignoresSafeArea())
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, typeSize)
+        .onAppear { L17LiveCache.chaptersKey = liveMode ? theme.id : nil }
+        .task { await loadLive() }
     }
 
     // MARK: hero

@@ -21,7 +21,8 @@ public enum L17Topics {
 }
 
 extension L17Topics {
-    /// Only the host's catalog can select a real project, article, template or ticket.
+    /// Only the host's catalog can select a real project, article, template or ticket — when no live provider is
+    /// registered. With live data (signed in) every page below reads it natively and nothing is bridged.
     static func sessionEntry(for page: String) -> String? {
         switch page {
         case "project-detail": "my-projects"
@@ -51,7 +52,7 @@ public struct L17TopicsScreen: View {
     }
 
     public var body: some View {
-        if let sessionPage, let entry = L17Topics.sessionEntry(for: path.last?.id ?? pageID) {
+        if let sessionPage, !L17Live.isLive, let entry = L17Topics.sessionEntry(for: path.last?.id ?? pageID) {
             if let target = CheinSessionPage.path(for: entry) {
                 sessionPage(target)
                     .environment(\.cheinLocalBack, { leaveSessionPage() })

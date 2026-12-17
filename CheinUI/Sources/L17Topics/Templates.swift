@@ -13,6 +13,55 @@ struct L17TemplateDetail: View {
     @State private var capsOpen = false
     @State private var heartTick = 0
     @State private var gameID = L17TplHandoff.gameID ?? "g1"
+    /// Live read (`L17TopicsData.l17Game`, `api/template/info` like the old template detail): loading / normal / error.
+    @State private var livePhase = "loading"
+
+    /// Server id of the game on screen: a live id (`live-12`, `live-template-12`) or a curated shelf game the server listed.
+    private var serverID: Int? { L17Live.serverID(gameID) ?? L17LiveCache.gameServerIDs[gameID] }
+
+    private var liveMode: Bool {
+        L17Live.isLive && serverID != nil && ["normal", "mine"].contains(session.pageState)
+    }
+
+    private var phase: String {
+        guard liveMode else { return session.pageState }
+        return livePhase == "normal" ? session.pageState : livePhase
+    }
+
+    /// The my-project template behind this page (owner writes), if it is one.
+    private var ownRef: (kind: String, id: Int)? { L17LiveCache.projectRefs[gameID] }
+
+    private func loadLive() async {
+        guard liveMode, let id = serverID, let provider = L17Live.provider else { return }
+        if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
+        switch await provider.l17Game(id: id) {
+        case .loaded(let value):
+            L17LiveCache.games[gameID] = L17Live.game(value, samples: L17Data.sampleShelfGames + L17Data.sampleGuideTemplates, id: gameID)
+            livePhase = "normal"
+        case .empty:
+            livePhase = "missing-param"
+        case .failed:
+            livePhase = L17LiveCache.games[gameID] == nil ? "error" : "normal"
+        case .loading:
+            break
+        }
+    }
+
+    private func ownWrite(_ action: L17LiveProjectAction, done: CheinCopy, then: @escaping () -> Void) {
+        guard let provider = L17Live.provider else { return }
+        Task {
+            switch await provider.l17ProjectAction(action) {
+            case .done:
+                L17LiveCache.projects["template"] = nil
+                session.report(done)
+                then()
+            case .failed(let message):
+                session.report(L17Copy(message.isEmpty ? "操作失败，请重试" : message, message.isEmpty ? "Couldn't finish. Please try again" : message))
+            case .unavailable:
+                session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            }
+        }
+    }
 
     private var effectiveSize: DynamicTypeSize { max(typeSize, reading.size) }
     private var game: L17Game { L17Data.game(gameID) }
@@ -23,7 +72,7 @@ struct L17TemplateDetail: View {
 
     var body: some View {
         Group {
-            switch session.pageState {
+            switch phase {
             case "loading":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -39,7 +88,9 @@ struct L17TemplateDetail: View {
                     L17LoadBack(
                         title: L17Copy("玩法没能打开", "Couldn’t open gameplay"),
                         detail: L17Copy("网络异常，玩法详情加载失败。", "Network error. The gameplay details failed to load."),
-                        retry: { session.pageState = "normal" },
+                        retry: {
+                            if liveMode { Task { await loadLive() } } else { session.pageState = "normal" }
+                        },
                         back: { session.back() }
                     )
                     Spacer(minLength: 0)
@@ -57,6 +108,7 @@ struct L17TemplateDetail: View {
         }
         .onChange(of: session.menuTick) { _, _ in handleMenu() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
+        .task { await loadLive() }
         .cheinHaptic(.light, trigger: heartTick)
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, effectiveSize)
@@ -696,6 +748,18 @@ struct L17TemplateDetail: View {
         switch session.dialogPick {
         case "tpl-report-go":
             session.present(.report)
+        case "tpl-relist-go" where ownRef != nil:
+            ownWrite(.setTemplateLibrary(id: ownRef?.id ?? 0, published: true), done: L17Copy("已重新上架", "Listed again")) {
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "mine" }
+            }
+        case "tpl-unlist-go" where ownRef != nil:
+            ownWrite(.setTemplateLibrary(id: ownRef?.id ?? 0, published: false), done: L17Copy("已下架，可随时重新上架", "Unlisted; you can relist anytime")) {
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "off-shelf" }
+            }
+        case "tpl-delete-go" where ownRef != nil:
+            ownWrite(.deleteTemplate(id: ownRef?.id ?? 0), done: L17Copy("已删除", "Deleted")) {
+                session.back()
+            }
         case "tpl-relist-go":
             withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "mine" }
             session.report(L17Copy("已重新上架", "Listed again"))
@@ -943,11 +1007,18 @@ struct L17TopicTemplateDetail: View {
     @State private var open = false
     @State private var flip: Int?
     @State private var theme: L17Theme
+    /// Lane id of the theme on screen (a pushed server id `12` reads as `live-12`).
+    @State private var themeKey: String
+    /// Live read (`L17TopicsData.l17Theme`, the public topic template detail the old screen used).
+    @State private var livePhase = "loading"
 
     init(session: Binding<L17Session>) {
         _session = session
         let params = session.wrappedValue.params
-        _theme = State(initialValue: L17TplHandoff.theme(params["id"]))
+        let pushed: String? = params["id"].map { Int($0) != nil ? "live-\($0)" : $0 }
+        let initial = L17TplHandoff.theme(pushed)
+        _theme = State(initialValue: initial)
+        _themeKey = State(initialValue: (pushed.flatMap { L17Live.serverID($0) } != nil ? pushed : nil) ?? initial.id)
         // proto `tt.tabs(['详情', '能力'], params.tab === 'capabilities' ? 1 : 0)`.
         _tab = State(initialValue: params["tab"] == "capabilities" ? 1 : 0)
     }
@@ -956,9 +1027,27 @@ struct L17TopicTemplateDetail: View {
     private var stops: [L17Node] { chapters.flatMap(\.nodes) }
     private var free: Bool { theme.productType != 1 }
 
+    private var liveMode: Bool {
+        L17Live.isLive && L17Live.themeServerID(themeKey) != nil && session.pageState == "normal"
+    }
+
+    private var phase: String {
+        guard liveMode else { return session.pageState }
+        return livePhase
+    }
+
+    private func loadLive() async {
+        guard liveMode else { return }
+        if L17LiveCache.themeDetails[themeKey] == nil { livePhase = "loading" }
+        let next = await L17Live.loadTheme(themeKey)
+        if let live = L17LiveCache.themeDetails[themeKey] { theme = live }
+        L17LiveCache.chaptersKey = themeKey
+        livePhase = next
+    }
+
     var body: some View {
         Group {
-            switch session.pageState {
+            switch phase {
             case "loading":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -972,7 +1061,9 @@ struct L17TopicTemplateDetail: View {
                     L17LoadBack(
                         title: L17Copy("主题模板没能打开", "Couldn't open the theme template"),
                         detail: L17Copy("网络异常，主题模板加载失败。", "Network error. The theme template failed to load."),
-                        retry: { session.pageState = "normal" },
+                        retry: {
+                            if liveMode { Task { await loadLive() } } else { session.pageState = "normal" }
+                        },
                         back: { session.back() }
                     )
                     Spacer(minLength: 0)
@@ -1003,6 +1094,8 @@ struct L17TopicTemplateDetail: View {
                 }
             }
         }
+        .onAppear { L17LiveCache.chaptersKey = liveMode ? themeKey : nil }
+        .task { await loadLive() }
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "td-share":
