@@ -1014,3 +1014,15 @@ button:disabled,.btn[disabled]{opacity:.38;filter:grayscale(.3)}
 .cell:not([data-push]):not([data-sheet]):not([data-asheet]):not([data-dialog]):not([data-toast]):not([data-state]):not([role="button"]):not(:has(.toggle,button,[data-push])):active{background:none!important;transform:none!important;filter:none!important}
 /* pressed state for everything with an action, including plain links */
 :is(.link,[data-toast],[data-state],.more,.th2-more):active{opacity:.6}
+
+/* owner review tracker (12-17): new / redesigned pages marked in the left panel */
+#pp-list .rv-badge{font-style:normal;font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;margin-left:6px;vertical-align:1px}
+#pp-list .rv-badge.new{background:#FF9F0A;color:#000}
+#pp-list .rv-badge.redesign{background:#BF5AF2;color:#fff}
+#pp-list .rv-badge.approved{background:#30D158;color:#000}
+#pp-list button.rv-pending{box-shadow:inset 3px 0 0 #FF9F0A}
+#pp-list .rv-area{color:#FF9F0A!important;font-weight:700}
+#pp-list .rv-sep{height:1px;background:rgba(255,255,255,.12);margin:8px 0}
+#pp-review.rv-note{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.4}
+#pp-review.rv-note.pending{background:rgba(255,159,10,.16);color:#FFB340}
+#pp-review.rv-note.approved{background:rgba(48,209,88,.14);color:#5BE584}

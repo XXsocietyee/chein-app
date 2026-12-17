@@ -833,6 +833,8 @@
     const top = stack[stack.length - 1]; if (!top) return;
     const def = P.pages[top.id];
     panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
+    { const r = (P.review || {})[def.id]; let b = document.getElementById('pp-review'); if (!b) { b = document.createElement('div'); b.id = 'pp-review'; panelTitle.parentNode.appendChild(b); }
+      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${r.note}` : ''; }
     panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
     panelStates.innerHTML = def.states.map((s) => `<button class="${s === top.state ? 'sel' : ''}" data-st="${esc(s)}">${esc((P.stateNames && P.stateNames[s]) || s)}</button>`).join('');
     const ref = def.refs && (def.refs[top.state] || def.refs.normal);
@@ -844,7 +846,12 @@
     const top = stack[stack.length - 1];
     const groups = {};
     P.order.forEach((id) => { const d = P.pages[id]; const hay = (id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase(); if (q && !hay.includes(q)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
-    panelList.innerHTML = Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map((d) => `<button class="${top && top.id === d.id ? 'cur' : ''}" data-open="${d.id}">${esc(d.title || d.id)}<small>${d.states.length} 态</small></button>`).join('')).join('');
+    const R = P.review || {};
+    const badge = (id) => { const r = R[id]; if (!r) return ''; return `<i class="rv-badge ${r.kind} ${r.status}">${r.kind === 'new' ? '新' : '改'}${r.status === 'pending' ? ' · 待审' : ''}</i>`; };
+    const row = (d) => `<button class="${top && top.id === d.id ? 'cur' : ''}${R[d.id] ? ' rv-' + R[d.id].status : ''}" data-open="${d.id}">${esc(d.title || d.id)}${badge(d.id)}<small>${d.states.length} 态</small></button>`;
+    const pend = P.order.filter((id) => R[id] && R[id].status === 'pending' && P.pages[id]).map((id) => P.pages[id]);
+    const head = !q && pend.length ? `<div class="area rv-area">待你审核 · 新设计 ${pend.length}</div>` + pend.map(row).join('') + '<div class="rv-sep"></div>' : '';
+    panelList.innerHTML = head + Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map(row).join('')).join('');
   }
   panelStates.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st); });
   panelList.addEventListener('click', (e) => {
