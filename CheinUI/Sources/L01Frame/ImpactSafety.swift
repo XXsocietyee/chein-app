@@ -478,7 +478,7 @@ struct ImpactMonthPage: View {
         } else {
             switch value {
             case .loading:
-                L01ClubsSkeleton(kind: .list)
+                L01ClubsSkeleton(kind: .cards)
                     .padding(.top, CheinSpace.titleToContent)
             case .empty:
                 emptyBody

@@ -13,6 +13,8 @@ struct L01ImpactMonthLiveBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 104
     @State private var grown = false
+    /// Hero number as it counts up (prototype bind: 0 → total over 900 ms, ease-out cubic).
+    @State private var shownRoutes = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,6 +47,28 @@ struct L01ImpactMonthLiveBody: View {
             grown = false
             Task { @MainActor in grown = true }
         }
+        .task(id: month.routes) { await countUp() }
+    }
+
+    private func countUp() async {
+        let target: Int = month.routes
+        if reduce || target <= 0 {
+            shownRoutes = target
+            return
+        }
+        shownRoutes = 0
+        let start = Date()
+        while !Task.isCancelled {
+            let p: Double = min(1, Date().timeIntervalSince(start) / L01ImpactTime.countUp)
+            let eased: Double = 1 - pow(1 - p, 3)
+            let next = Int((Double(target) * eased).rounded())
+            if next != shownRoutes {
+                withAnimation(CheinMotion.press) { shownRoutes = next }
+            }
+            if p >= 1 { break }
+            try? await Task.sleep(nanoseconds: UInt64(L01ImpactTime.frame * 1_000_000_000))
+        }
+        if !Task.isCancelled { shownRoutes = target }
     }
 
     private var hero: some View {
@@ -54,8 +78,9 @@ struct L01ImpactMonthLiveBody: View {
                 .fontDesign(.serif)
                 .foregroundStyle(CheinColor.textSecondary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(month.routes)")
+                Text("\(shownRoutes)")
                     .font(.system(size: heroSize, weight: .heavy))
+                    .contentTransition(.numericText(value: Double(shownRoutes)))
                     .tracking(-5)
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
