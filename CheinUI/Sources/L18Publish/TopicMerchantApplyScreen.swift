@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import CheinAssets
 import CheinDesign
@@ -152,6 +153,12 @@ struct TopicMerchantApplyScreen: View {
         .cheinHaptic(.medium, trigger: deleteTick)
         .cheinHaptic(.selection, trigger: pickTick)
         .accessibilityIdentifier(opened ?? "topic-merchant-apply")
+        .task {
+            // Live: the page's own gate (L18MerchantGate) instead of the sample topic.
+            guard state == "normal", CheinData.resolve(L18PublishData.self) != nil else { return }
+            live = "loading"
+            if let next = await L18MerchantGate.liveState(page: "topic-merchant-apply", initial: state) { live = next }
+        }
         .l18Push($pushed)
     }
 

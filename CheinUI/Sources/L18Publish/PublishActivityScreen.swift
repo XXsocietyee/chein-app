@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 /// 发布活动 — the three-step wizard (proto publish-template.js §3 `publish-activity`).
 /// State flips cross-fade like `P.nav.setState`; edits inside a step repaint in place.
@@ -53,6 +54,14 @@ struct PublishActivityScreen: View {
     @State private var warnTick = 0
     @State private var successTick = 0
     @FocusState private var focus: Field?
+    /// Live rows from `L18PublishData`; nil keeps the prototype samples (previews, CheinHost, tests).
+    @State private var liveCats: [L18PublishOption]?
+    @State private var liveGames: [L18PublishOption]?
+    @State private var livePeople: [L18PublishOption]?
+    /// Server reason under 暂时不能发布活动 (publish_precheck 403).
+    @State private var denyReason: String?
+    /// Server / local reason under 活动尚未发布.
+    @State private var failNote: CheinCopy?
 
     struct Ticket: Identifiable, Equatable {
         var id = UUID()
@@ -139,6 +148,7 @@ struct PublishActivityScreen: View {
         .animation(CheinMotion.pop, value: toastSeq)
         .animation(CheinMotion.pop, value: undoSeq)
         .onChange(of: state) { _, new in apply(new) }
+        .task { await loadLive() }
         .task(id: submitToken) { await finishSubmit() }
         .task(id: toastSeq) {
             guard toast != nil else { return }
@@ -246,7 +256,7 @@ struct PublishActivityScreen: View {
                 L18PAStateBox(
                     icon: "lock",
                     title: CheinCopy(zh: "暂时不能发布活动", en: "Can't publish events right now"),
-                    detail: CheinCopy(zh: "发布单场活动需要俱乐部主理人身份。", en: "Publishing a single event requires being a club manager."),
+                    detail: denyReason.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "发布单场活动需要俱乐部主理人身份。", en: "Publishing a single event requires being a club manager."),
                     button: L18Copy.back,
                     busy: false,
                     action: leave
@@ -452,7 +462,7 @@ struct PublishActivityScreen: View {
             }
             coverField
             choice("tpl", CheinCopy(zh: "选择模板", en: "Choose a template"), required: false, icon: "chevron.right", a11y: CheinCopy(zh: "选择模板", en: "Choose a template")) {
-                if let game = L18PAData.games.first(where: { $0.id == template }) {
+                if let game = gameList.first(where: { $0.id == template }) {
                     HStack(spacing: CheinRadius.s - 2) {
                         CheinPicture(game.cover)
                             .frame(width: CheinSpace.hit - CheinRadius.xs, height: CheinSpace.hit - CheinRadius.xs)
@@ -592,7 +602,7 @@ struct PublishActivityScreen: View {
                 ForEach(collabs, id: \.self) { id in
                     VStack(spacing: 0) {
                         hairline
-                        collabRow(name: L18PAData.personCopy(id), avatar: nil) { removeCollab(id) }
+                        collabRow(name: personName(id), avatar: nil) { removeCollab(id) }
                     }
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: CheinRadius.s - 2)).combined(with: .scale(scale: 0.97)),
@@ -814,7 +824,7 @@ struct PublishActivityScreen: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L18Label(copy: CheinCopy(zh: "活动尚未发布", en: "Event not published yet"), style: .subhead, weight: .semibold)
-                L18Label(copy: CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again."), style: .footnote, color: CheinColor.destructive)
+                L18Label(copy: failNote ?? CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again."), style: .footnote, color: CheinColor.destructive)
                 L18PASmallButton(title: L18Copy.retry, tone: .danger, haptic: .warning, action: submit)
                     .padding(.top, CheinRadius.xs / 2)
             }
@@ -1062,7 +1072,7 @@ struct PublishActivityScreen: View {
                     .contentTransition(.numericText())
                     .animation(CheinMotion.glass, value: catPick.count)
                 L18Flow(spacing: CheinRadius.s - 2) {
-                    ForEach(L18PAData.cats, id: \.zh) { item in
+                    ForEach(catList, id: \.zh) { item in
                         let on = catPick.contains(item.zh)
                         Button {
                             selectTick += 1
@@ -1195,7 +1205,7 @@ struct PublishActivityScreen: View {
     }
 
     private var templateSheet: some View {
-        let list = L18PAData.games.filter { item in
+        let list = gameList.filter { item in
             let q = tplQuery.trimmingCharacters(in: .whitespaces)
             return q.isEmpty || item.title.zh.contains(q) || item.title.en.localizedCaseInsensitiveContains(q)
         }
@@ -1261,7 +1271,7 @@ struct PublishActivityScreen: View {
                 }
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L18Label(copy: item.title, style: .footnote, weight: .semibold)
-                    L18Label(copy: CheinCopy(zh: "\(item.peopleZH) · \(item.mins)分钟", en: "\(item.peopleEN) · \(item.mins) min"), style: .caption, color: CheinColor.textTertiary)
+                    L18Label(copy: item.mins > 0 ? CheinCopy(zh: "\(item.peopleZH) · \(item.mins)分钟", en: "\(item.peopleEN) · \(item.mins) min") : CheinCopy(zh: item.peopleZH, en: item.peopleEN), style: .caption, color: CheinColor.textTertiary)
                 }
                 .padding(.horizontal, CheinRadius.s - 2)
                 .padding(.top, CheinRadius.xs)
@@ -1309,7 +1319,7 @@ struct PublishActivityScreen: View {
     }
 
     private var collabSheet: some View {
-        let list = L18PAData.people.filter { person in
+        let list = peopleList.filter { person in
             let q = collabQuery.trimmingCharacters(in: .whitespaces)
             return q.isEmpty || person.name.zh.localizedCaseInsensitiveContains(q) || person.name.en.localizedCaseInsensitiveContains(q)
         }
@@ -1562,6 +1572,13 @@ struct PublishActivityScreen: View {
 
     private func finishSubmit() async {
         guard flow, live == "submitting" else { return }
+        if let data = liveData {
+            let result = await data.l18SubmitActivity(liveDraft())
+            guard !Task.isCancelled, flow, live == "submitting" else { return }
+            flow = false
+            applySubmit(result)
+            return
+        }
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         guard !Task.isCancelled, flow, live == "submitting" else { return }
         flow = false
@@ -1570,9 +1587,138 @@ struct PublishActivityScreen: View {
         live = "success"
     }
 
+    // MARK: live data (L18PublishData)
+
+    private var liveData: L18PublishData? { CheinData.resolve(L18PublishData.self) }
+
+    private var catList: [CheinCopy] {
+        guard let liveCats else { return L18PAData.cats }
+        return liveCats.map { CheinCopy(zh: $0.name, en: $0.name) }
+    }
+
+    private var gameList: [L18PAData.Game] {
+        guard let liveGames else { return L18PAData.games }
+        let covers: [String] = L18PAData.games.map(\.cover)
+        var rows: [L18PAData.Game] = []
+        for (index, option) in liveGames.enumerated() {
+            let cover: String = covers.isEmpty ? L18PAData.fallbackCover : covers[index % covers.count]
+            rows.append(L18PAData.Game(id: String(option.id), title: CheinCopy(zh: option.name, en: option.name),
+                                       peopleZH: option.detail, peopleEN: option.detail, mins: 0, review: false, cover: cover))
+        }
+        return rows
+    }
+
+    private var peopleList: [L18PAData.Person] {
+        guard let livePeople else { return L18PAData.people }
+        return livePeople.map { option in
+            L18PAData.Person(id: String(option.id), name: CheinCopy(zh: option.name, en: option.name),
+                             follow: CheinCopy(zh: option.detail, en: option.detail))
+        }
+    }
+
+    private func personName(_ id: String) -> CheinCopy {
+        peopleList.first { $0.id == id }?.name ?? CheinCopy(zh: id, en: id)
+    }
+
+    /// Live gate: publish_precheck decides normal / no-permission / signed-out / error, then the pickers load.
+    /// Only the plain `normal` entry checks; prototype states keep their samples.
+    private func loadLive() async {
+        guard let data = liveData, state == "normal" else { return }
+        live = "loading"
+        let access = await data.l18ActivityAccess()
+        applyAccess(access)
+        if access == .allowed {
+            await loadOptions(data)
+        }
+    }
+
+    private func applyAccess(_ access: L18PublishAccess) {
+        switch access {
+        case .allowed:
+            live = "normal"
+        case .signedOut:
+            live = "signed-out"
+        case .denied(let reason):
+            denyReason = reason
+            live = "no-permission"
+        case .failed:
+            live = "error"
+        }
+    }
+
+    /// A failed or empty read leaves the picker empty (its own empty state), never the samples.
+    private func loadOptions(_ data: L18PublishData) async {
+        liveCats = Self.rows(await data.l18Options(.activityCategories))
+        liveGames = Self.rows(await data.l18Options(.templates(keyword: "")))
+        livePeople = Self.rows(await data.l18Options(.collaborators(keyword: "")))
+    }
+
+    private static func rows(_ load: CheinLoad<[L18PublishOption]>) -> [L18PublishOption] {
+        if case .loaded(let rows) = load { return rows }
+        return []
+    }
+
+    private func liveDraft() -> L18ActivityDraft {
+        var catIDs: [Int] = []
+        for name in cats {
+            if let id = liveCats?.first(where: { $0.name == name })?.id { catIDs.append(id) }
+        }
+        let coverURL: String? = cover.flatMap { $0.hasPrefix("http") ? $0 : nil }
+        return L18ActivityDraft(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            about: about.trimmingCharacters(in: .whitespacesAndNewlines),
+            placeName: place,
+            start: start.map(L18PAClock.wire) ?? "",
+            end: end.map(L18PAClock.wire) ?? "",
+            categoryIDs: catIDs,
+            templateID: Int(template),
+            collaboratorIDs: collabs.compactMap { Int($0) },
+            tickets: tickets.map { L18ActivityTicket(name: $0.name, price: $0.price, stock: $0.stock) },
+            coverURL: coverURL
+        )
+    }
+
+    private func applySubmit(_ result: L18PublishWriteResult) {
+        switch result {
+        case .published:
+            dirty = false
+            successTick += 1
+            live = "success"
+        case .review:
+            dirty = false
+            successTick += 1
+            live = "review"
+        case .signedOut:
+            live = "signed-out"
+        case .denied(let reason):
+            denyReason = reason
+            live = "no-permission"
+        case .failed(let message):
+            failNote = message.map { CheinCopy(zh: $0, en: $0) }
+            warnTick += 1
+            live = "failed"
+        case .unknown:
+            failNote = CheinCopy(zh: "发布结果暂未确认，请稍后在我的项目查看", en: "We couldn't confirm the result yet. Check My projects shortly.")
+            warnTick += 1
+            live = "failed"
+        }
+    }
+
     private func retry() {
         guard !retrying else { return }
         retrying = true
+        if let data = liveData {
+            Task { @MainActor in
+                let access = await data.l18ActivityAccess()
+                retrying = false
+                applyAccess(access)
+                if access == .allowed {
+                    successTick += 1
+                    await loadOptions(data)
+                }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             retrying = false
@@ -1840,6 +1986,15 @@ fileprivate enum L18PAClock {
     private static let months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
     static func key(_ stamp: Stamp) -> Int { stamp.day * 10000 + stamp.hour * 100 + stamp.minute }
+
+    /// `yyyy-MM-dd HH:mm` for the publish request.
+    static func wire(_ stamp: Stamp) -> String {
+        let date = calendar.date(byAdding: .day, value: stamp.day, to: origin) ?? origin
+        let year = calendar.component(.year, from: date)
+        let month = calendar.component(.month, from: date)
+        let day = calendar.component(.day, from: date)
+        return String(format: "%04d-%02d-%02d %02d:%02d", year, month, day, stamp.hour, stamp.minute * 5)
+    }
 
     static func parts(_ day: Int) -> (month: Int, day: Int, weekday: Int) {
         let date = calendar.date(byAdding: .day, value: day, to: origin) ?? origin
