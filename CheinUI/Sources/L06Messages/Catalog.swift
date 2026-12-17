@@ -150,7 +150,9 @@ private struct L06RouteStack: View {
 
     @ViewBuilder
     private func screen(_ route: L06Route) -> some View {
-        if let title = presentation.unavailableTitle(for: route.pageID) {
+        if Self.liveWired(route) {
+            destination(route)
+        } else if let title = presentation.unavailableTitle(for: route.pageID) {
             if route.pageID == "friend-profile" {
                 missingProfile(title)
             } else {
@@ -158,6 +160,21 @@ private struct L06RouteStack: View {
             }
         } else {
             destination(route)
+        }
+    }
+
+    /// Pages that read the app's live data (L06MessagesData) instead of scripted samples:
+    /// the 消息 list, and a chat opened from it by a real conversation id.
+    private static func liveWired(_ route: L06Route) -> Bool {
+        guard L06Live.data != nil else { return false }
+        switch route.pageID {
+        case "im-list":
+            return route.state == "normal"
+        case "im-chat":
+            guard let raw = route.params["conversation"], let id = Int(raw) else { return false }
+            return id > 0
+        default:
+            return false
         }
     }
 
@@ -207,7 +224,19 @@ private struct L06RouteStack: View {
     private func destination(_ route: L06Route) -> some View {
         switch route.pageID {
         case "im-list": IMListView(state: route.state)
-        case "im-chat": L06ChatView(kind: .direct, route: route)
+        case "im-chat":
+            // A live conversation from im-list opens the session's own chat for that conversation id;
+            // never the prototype chat seeded with sample messages.
+            if let raw = route.params["conversation"], let conversationID = Int(raw), conversationID > 0,
+               let data = L06Live.data {
+                if let chat = data.chatDestination(conversationID: conversationID) {
+                    chat
+                } else {
+                    unavailable(CheinCopy(zh: "消息", en: "Messages"), pageID: route.pageID)
+                }
+            } else {
+                L06ChatView(kind: .direct, route: route)
+            }
         case "im-new": L06NewMessages(state: route.state)
         case "friend-profile": FriendProfileView(state: route.state)
         case "blocked-users": BlockedUsersView(state: route.state)

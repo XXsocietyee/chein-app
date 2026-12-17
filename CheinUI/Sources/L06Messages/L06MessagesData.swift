@@ -1,0 +1,190 @@
+import Foundation
+import SwiftUI
+import CheinRoute
+
+// Live data for the L06 pages that used to bridge to old app screens: im-list, post-detail, post-compose.
+// The app registers `L06MessagesData` (App/CheinDataL06MessagesLive.swift). When nothing is registered
+// (previews, CheinHost, tests) the pages keep their prototype sample data.
+
+/// One conversation row from the session's messaging reader.
+public struct L06LiveConversation: Sendable, Identifiable {
+    public let id: Int
+    public let kind: L06LiveConversationKind
+    /// Counterparty nickname; empty when the server did not send one.
+    public let title: String
+    public let peerID: Int?
+    /// Last activity, nil when the server sent no time or an unreadable one.
+    public let lastAt: Date?
+    public let unread: Int
+    public let muted: Bool
+
+    public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.peerID = peerID
+        self.lastAt = lastAt
+        self.unread = unread
+        self.muted = muted
+    }
+}
+
+public enum L06LiveConversationKind: Sendable {
+    case direct
+    case system
+    case merchant
+    case group
+    case other
+}
+
+/// A Square post read for post-detail. Counts are nil when the server did not send a usable number.
+public struct L06LivePost: Sendable {
+    public let id: Int
+    public let authorID: Int
+    public let authorName: String
+    public let verified: Bool
+    public let topic: String
+    public let body: String
+    public let when: String
+    public let likes: Int?
+    public let comments: Int?
+    public let reposts: Int?
+    public let liked: Bool
+    public let mine: Bool
+    public let canComment: Bool
+
+    public init(id: Int, authorID: Int, authorName: String, verified: Bool, topic: String, body: String, when: String,
+                likes: Int?, comments: Int?, reposts: Int?, liked: Bool, mine: Bool, canComment: Bool) {
+        self.id = id
+        self.authorID = authorID
+        self.authorName = authorName
+        self.verified = verified
+        self.topic = topic
+        self.body = body
+        self.when = when
+        self.likes = likes
+        self.comments = comments
+        self.reposts = reposts
+        self.liked = liked
+        self.mine = mine
+        self.canComment = canComment
+    }
+}
+
+public struct L06LiveComment: Sendable, Identifiable {
+    public let id: Int
+    public let authorID: Int
+    public let authorName: String
+    public let body: String
+    public let when: String
+    public let likes: Int?
+    public let liked: Bool
+
+    public init(id: Int, authorID: Int, authorName: String, body: String, when: String, likes: Int?, liked: Bool) {
+        self.id = id
+        self.authorID = authorID
+        self.authorName = authorName
+        self.body = body
+        self.when = when
+        self.likes = likes
+        self.liked = liked
+    }
+}
+
+/// Post plus its first page of comments. `commentsFailed` keeps the post on screen when only the comments read failed.
+public struct L06LivePostDetail: Sendable {
+    public let post: L06LivePost
+    public let comments: [L06LiveComment]
+    public let commentsFailed: Bool
+
+    public init(post: L06LivePost, comments: [L06LiveComment], commentsFailed: Bool) {
+        self.post = post
+        self.comments = comments
+        self.commentsFailed = commentsFailed
+    }
+}
+
+/// Why a post read did not load, so post-detail can pick gone / missing / closed / error.
+public enum L06LivePostFailure: Sendable {
+    case missing
+    case closed
+    case signInRequired
+    case network
+}
+
+public enum L06LivePostRead: Sendable {
+    case loaded(L06LivePostDetail)
+    case failed(L06LivePostFailure)
+}
+
+/// The compose sheet's visibility picker (公开 / 仅关注的人 / 仅俱乐部成员 / 仅自己可见).
+public enum L06PostComposeVisibility: Sendable {
+    case everyone
+    case followers
+    case clubMembers
+    case onlyMe
+}
+
+/// The community guideline the player must accept before a community post goes out.
+public struct L06PostComposeGuideline: Sendable {
+    public let id: Int
+    public let text: String
+
+    public init(id: Int, text: String) {
+        self.id = id
+        self.text = text
+    }
+}
+
+public enum L06PostComposePrepared: Sendable {
+    /// Ready to confirm. When `guideline` is non-nil the player must accept it first.
+    case ready(guideline: L06PostComposeGuideline?)
+    case signedOut
+    /// Publishing is not issued for this viewer (no live service or grant).
+    case unavailable
+    /// The draft does not pass the workspace's own validation (length, audience…).
+    case invalid
+    case failed(message: String)
+}
+
+public enum L06PostComposeResult: Sendable {
+    case published
+    case underReview
+    case signedOut
+    case unavailable
+    /// The post or guideline changed between review and confirm.
+    case stale
+    case failed(message: String)
+}
+
+@MainActor
+public protocol L06MessagesData: AnyObject {
+    /// False for a guest; pages that need sign-in show their prototype signed-out state.
+    var isSignedIn: Bool { get }
+
+    /// im-list: the player's conversations, newest first is not required (the page sorts).
+    func conversations() async -> CheinLoad<[L06LiveConversation]>
+
+    /// im-list → im-chat: the session's own chat screen for one conversation, or nil when unavailable.
+    func chatDestination(conversationID: Int) -> AnyView?
+
+    /// post-detail: one Square post and its first page of comments.
+    func postDetail(id: Int, community: Bool) async -> L06LivePostRead
+
+    /// post-compose (edit): the current body of the player's own post.
+    func editablePost(id: Int) async -> CheinLoad<String>
+
+    /// post-compose: validate and prepare a publish (reads the current guideline). No write yet.
+    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?) async -> L06PostComposePrepared
+
+    /// post-compose: publish the prepared draft. `acceptGuideline` is the player's explicit acceptance.
+    func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult
+
+    /// post-compose: drop a prepared review the player backed out of.
+    func cancelPost()
+}
+
+@MainActor
+enum L06Live {
+    static var data: (any L06MessagesData)? { CheinData.resolve((any L06MessagesData).self) }
+}
