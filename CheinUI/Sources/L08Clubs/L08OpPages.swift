@@ -1095,16 +1095,87 @@ struct ClubTransferPage: View {
     /// zz-club3 transfer candidates' memoji, in the same order as `people`.
     private let faces: [String] = ["member/memoji-2.webp", "member/memoji-1.webp", "member/memoji-3.webp"]
 
+    @State private var phase: String
+
     init(state: String) {
         self.state = state
         _done = State(initialValue: state == "done")
+        _phase = State(initialValue: state)
     }
 
     private var chosen: CheinCopy { people[selected].0 }
+    private var title: CheinCopy { CheinCopy(zh: "转让主理人", en: "Transfer club manager") }
+
+    private func reload() {
+        phase = "loading"
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            withAnimation(CheinMotion.push) { phase = "normal" }
+        }
+    }
+
+    /// State-gap conditions (loading / error / empty / pending / no-permission), one forward action each.
+    private var gapState: Bool { ["loading", "error", "empty", "pending", "no-permission"].contains(phase) }
+
+    @ViewBuilder private var gapBody: some View {
+        switch phase {
+        case "loading":
+            L08OpSkeleton()
+                .padding(.horizontal, CheinSpace.side)
+                .accessibilityLabel(Text(CheinCopy(zh: "正在加载可转让的成员", en: "Loading eligible members").text(lang)))
+        case "error":
+            L08OpStateBox(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "成员名单没能加载", en: "Couldn't load the member list"),
+                detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                primary: L08Strings.reload
+            ) { reload() }
+        case "empty":
+            L08OpStateBox(
+                symbol: "person.2",
+                title: CheinCopy(zh: "暂时没有可转让的成员", en: "No one can take over yet"),
+                detail: CheinCopy(zh: "只能转让给已加入 30 天以上、完成实名认证的成员", en: "You can only transfer to members who joined 30+ days ago and verified their identity"),
+                primary: CheinCopy(zh: "邀请成员", en: "Invite members")
+            ) { session.showShare() }
+        case "no-permission":
+            L08OpStateBox(
+                symbol: "lock",
+                title: CheinCopy(zh: "只有主理人可以转让", en: "Only the host can transfer the club"),
+                detail: CheinCopy(zh: "管理员不能转让俱乐部，有需要请联系主理人", en: "Admins can't transfer the club. Contact the host if needed."),
+                primary: CheinCopy(zh: "返回俱乐部", en: "Back to the club")
+            ) { session.back() }
+        default:
+            L08OpStateBox(
+                symbol: "clock",
+                title: CheinCopy(zh: "转让等待阿柚确认", en: "Waiting for Ayou to accept"),
+                detail: CheinCopy(zh: "对方确认后生效，48 小时内未确认会自动取消。期间你仍是主理人。", en: "Takes effect once they accept, and cancels automatically after 48 hours. You stay host until then."),
+                primary: CheinCopy(zh: "撤回转让", en: "Withdraw transfer"),
+                secondaryStyle: true
+            ) { askWithdraw() }
+        }
+    }
+
+    private func askWithdraw() {
+        pop = L08Dialog(
+            title: CheinCopy(zh: "撤回这次转让？", en: "Withdraw this transfer?"),
+            message: CheinCopy(zh: "撤回后阿柚会收到通知，你可以稍后重新发起。", en: "Ayou will be notified. You can start a new transfer later."),
+            confirmTitle: CheinCopy(zh: "撤回转让", en: "Withdraw transfer"),
+            cancelTitle: L08Strings.cancel,
+            destructive: true,
+            onConfirm: {
+                withAnimation(CheinMotion.push) { phase = "normal" }
+            }
+        )
+    }
 
     var body: some View {
         Group {
-            if done {
+            if gapState {
+                L08Scaffold(title: title, forceBack: true) {
+                    gapBody
+                }
+                .transition(.opacity)
+            } else if done {
                 // zz-club3 `done`: the large title stays; a state-box with the bare check icon and 完成 (data-back).
                 L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
                     L08OpStateBox(
@@ -1117,7 +1188,14 @@ struct ClubTransferPage: View {
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else {
-                L08Scaffold(title: CheinCopy(zh: "转让主理人", en: "Transfer club manager"), forceBack: true) {
+                L08Scaffold(title: title, forceBack: true) {
+                    if phase == "failed" {
+                        L08GapBanner(
+                            copy: CheinCopy(zh: "转让没有发起：阿柚还没完成实名认证，换一位成员或稍后再试", en: "Transfer not started: Ayou hasn't verified their identity yet. Pick someone else or try later."),
+                            symbol: "exclamationmark.triangle"
+                        )
+                        .padding(.horizontal, CheinSpace.side)
+                    }
                     // `.banner` (role=note): amber ink on an amber 14 % wash, 13 pt, warn icon 16.
                     HStack(alignment: .center, spacing: CheinRadius.xs) {
                         Image(systemName: "exclamationmark.triangle")
@@ -1177,6 +1255,7 @@ struct ClubTransferPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground)
         .animation(CheinMotion.push, value: done)
+        .animation(CheinMotion.push, value: phase)
         .l08EdgeBack()
         .l08Pop($pop)
         .cheinHaptic(.selection, trigger: picks)
