@@ -227,12 +227,16 @@
   /* ============ address-edit · /pages/addressinfo/addressinfo ============ */
   P.page({
     id: 'address-edit', title: '参与人信息', area: '我的', route: '/pages/addressinfo/addressinfo',
-    states: ['normal', 'edit', 'invalid', 'loading', 'error', 'submitting', 'success', 'failed'],
-    nav: ({ params, state }) => ({ title: '', right: params.id || state === 'edit' ? [{ icon: 'trash', label: '删除', on: { dialog: { title: '删除参与人信息？', danger: true, ok: '删除', then: { mact: 'delAddrEdit', id: params.id || 'a1' } } } }] : [] }),
+    states: ['normal', 'edit', 'invalid', 'loading', 'error', 'submitting', 'success', 'failed', 'missing-param', 'signed-out'],
+    nav: ({ params, state }) => ({ title: '', right: (params.id || state === 'edit') && !['missing-param', 'signed-out'].includes(state) ? [{ icon: 'trash', label: '删除', on: { dialog: { title: '删除参与人信息？', danger: true, ok: '删除', then: { mact: 'delAddrEdit', id: params.id || 'a1' } } } }] : [] }),
     render: ({ state, params }) => {
       const head = `<div class="lt">${params.id || state === 'edit' ? '编辑参与人' : '新增参与人'}</div>`;
       if (state === 'loading') return head + `<div class="pad gap12">${'<div class="sk" style="height:76px"></div>'.repeat(2)}</div>`;
       if (state === 'error') return head + ui.error({ title: '参与人信息读取失败', label: '重新加载' });
+      /* State gaps (account area): the participant was deleted on another device or the link is stale;
+         the session expired while checkout sent the player here. */
+      if (state === 'missing-param') return head + ui.empty({ icon: 'search', title: '这位参与人已不存在', detail: '可能已在其他设备删除，可以重新新增', action: { label: '返回参与人列表', on: { back: '' } } });
+      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看', detail: '登录后管理常用参与人信息' });
       const a = (params.id || state === 'edit') ? (S.addresses.find((x) => x.id === (params.id || 'a1')) || { name: '', phone: '' }) : { name: '', phone: '' };
       const inv = state === 'invalid';
       const name = inv ? '' : a.name, phone = inv ? '1380000' : a.phone;

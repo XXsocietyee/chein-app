@@ -211,7 +211,7 @@ struct AddressEditScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: editing ? AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)) : nil)
+            AccountNav(trailing: editing && phase != "missing-param" && phase != "signed-out" ? AnyView(AccountIconButton(systemImage: "trash.fill", label: C("删除", "Delete"), action: remove)) : nil)
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             if phase == "loading" {
                 AccountLargeTitle(title: heading)
@@ -233,6 +233,23 @@ struct AddressEditScreen: View {
                     detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: C("重新加载", "Reload")
                 ) { phase = "reloading" }
+            } else if phase == "missing-param" {
+                // State gap (account area): deleted on another device, or a stale link.
+                AccountLargeTitle(title: heading)
+                AccountStatus(
+                    systemImage: "magnifyingglass",
+                    title: C("这位参与人已不存在", "This participant no longer exists"),
+                    detail: C("可能已在其他设备删除，可以重新新增", "It may have been deleted on another device. You can add it again."),
+                    actionTitle: C("返回参与人列表", "Back to participants")
+                ) { hub.back() }
+            } else if phase == "signed-out" {
+                AccountLargeTitle(title: heading)
+                AccountStatus(
+                    systemImage: "person",
+                    title: C("登录后查看", "Sign in to view"),
+                    detail: C("登录后管理常用参与人信息", "Sign in to manage frequent participant info"),
+                    actionTitle: C("登录", "Sign in")
+                ) { hub.go(CheinLink.to("login")) }
             } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" {
                 ScrollView {
                     AccountLargeTitle(title: heading)

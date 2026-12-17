@@ -6,6 +6,9 @@ struct LegalScreen: View {
     let state: String
     let params: [String: String]
     @State private var closed: Set<Int> = []
+    /// Set after a retry from the `error` state; nil shows the routed state.
+    @State private var retried: String?
+    private var shown: String { retried ?? state }
     // A 15 pt subheadline already contributes 3 pt of leading toward v36’s 26 pt line height.
     @ScaledMetric(relativeTo: .subheadline) private var paragraphSpacing = AccountMetrics.docLeading - 3
 
@@ -20,9 +23,17 @@ struct LegalScreen: View {
         AccountScreen(ground: .settings) {
             AccountNav(trailing: AnyView(AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }))
                 .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
-            if state == "loading" {
+            if shown == "loading" {
                 legalSkeleton
-            } else if state == "normal" || state == "deregister" {
+            } else if shown == "error" {
+                // State gap (account area): the agreement fetch failed; never show a blank document.
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("协议内容加载失败", "Couldn't load the agreement"),
+                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    actionTitle: C("重试", "Retry")
+                ) { retried = "normal" }
+            } else if shown == "normal" || shown == "deregister" {
                 ScrollView {
                     AccountLargeTitle(title: document.title, style: .title1)
                         .padding(.bottom, -2)
