@@ -333,7 +333,7 @@ struct L13OrderDetailView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .frame(minHeight: CheinSpace.rowHeight)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13RowPressStyle())
                 .accessibilityAddTraits(session.consent == .saved ? .isSelected : [])
                 if session.consent == .saving {
                     L13Text(copy: L13Copy.saving, style: .footnote, color: CheinColor.textSecondary)
