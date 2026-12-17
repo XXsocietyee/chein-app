@@ -54,9 +54,14 @@ struct L02Topic: Identifiable {
     let line: CheinCopy
     let dist: CheinCopy?
     let kind: CheinCopy
+    /// Live cover URL (nil: the prototype picture for `id`).
+    var cover: String? = nil
+    /// Live rows without a server price show — instead of 免费.
+    var unknownPrice: Bool = false
 
     func priceText(_ lang: CheinLang) -> String {
-        price == 0 ? L02Copy.free.text(lang) : CheinCopy(zh: "¥\(price) 起", en: "from ¥\(price)").text(lang)
+        if unknownPrice { return "—" }
+        return price == 0 ? L02Copy.free.text(lang) : CheinCopy(zh: "¥\(price) 起", en: "from ¥\(price)").text(lang)
     }
 }
 
@@ -83,9 +88,14 @@ struct L02FeedCard: Identifiable {
     let place: CheinCopy
     let page: String
     let day: String
+    /// Live cover URL (nil: the prototype picture for `id`).
+    var cover: String? = nil
+    /// Live rows without a server price show — instead of 免费.
+    var unknownPrice: Bool = false
 
     func priceText(_ lang: CheinLang) -> String {
-        price == 0 ? L02Copy.free.text(lang) : CheinCopy(zh: "¥\(price) 起", en: "from ¥\(price)").text(lang)
+        if unknownPrice { return "—" }
+        return price == 0 ? L02Copy.free.text(lang) : CheinCopy(zh: "¥\(price) 起", en: "from ¥\(price)").text(lang)
     }
 }
 
@@ -112,6 +122,7 @@ struct L02Upcoming: Identifiable {
     let name: CheinCopy
     let remaining: CheinCopy
     let page: String
+    var cover: String? = nil
 }
 
 enum L02UpcomingEvents {
@@ -153,6 +164,7 @@ struct L02Event: Identifiable {
     let gap: CheinCopy?
     let mine: Bool
     let hasCover: Bool
+    var cover: String? = nil
 }
 
 enum L02Events {
@@ -197,6 +209,9 @@ struct L02Result: Identifiable {
     let page: String
     let price: Int?
     let day: String
+    var cover: String? = nil
+    /// Live: the server id the detail page opens (`id` stays unique across result kinds).
+    var item: String? = nil
 }
 
 enum L02Results {
@@ -252,6 +267,8 @@ struct L02MapPoint: Identifiable {
     let topicID: String
     let merchant: Bool
     let page: String
+    /// Live: the server id the detail page opens (`id` stays unique across pin kinds).
+    var item: String? = nil
 }
 
 enum L02Map {

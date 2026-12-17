@@ -44,6 +44,8 @@ final class L02Session: ObservableObject {
     @Published var quietLabel: CheinCopy?
     @Published var filter = L02Filter()
     @Published var keyword = "路线"
+    /// Live search: the server category picked on 搜索 (nil: keyword search).
+    @Published var liveCategoryID: Int?
     @Published var route = ""
 
     init(pageID: String, state: String) {
