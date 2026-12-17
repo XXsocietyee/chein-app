@@ -187,6 +187,9 @@
     "App/ProjectNodeTemplateCreationField.swift": {
       "switch popup": "hosts the full-height TemplateAuthoringView editor in a NavigationStack; its intro/name/edit steps are page states, not a switching pop-up card"
     },
+    "App/QuestifyApp.swift": {
+      "dark root": "12-16 retirement: the WindowGroup hosts CheinAppRoot (CheinUI), which sets its own appearance per the native prototype; the old forced-dark player root is gone. Owner to confirm."
+    },
     "App/RoamExplorationExportView.swift": {
       "extra primary": "分享 needs phase == .complete (fileForDelivery), 读取下一块 needs phase != .complete; never on screen together. pp12: 准备导出 lives in the chooser (`if prepared { progress } else { chooser }`), so it never shows with either"
     },
