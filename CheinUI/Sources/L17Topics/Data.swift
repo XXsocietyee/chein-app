@@ -164,7 +164,12 @@ enum L17Data {
         L17Project(id: "tt1", kind: "topic-template", title: L17Copy("城市线索路线", "City clue routes"), status: "已上架", when: L17Copy("", ""), address: nil, signups: 0, views: 0, symbol: "map")
     ]
 
-    static let docs: [L17Doc] = [
+    static var docs: [L17Doc] {
+        if let live = L17LiveCache.docs, !live.isEmpty { return live }
+        return sampleDocs
+    }
+
+    static let sampleDocs: [L17Doc] = [
         L17Doc(
             id: "d1",
             title: L17Copy("新手上路指南", "Getting started guide"),
@@ -204,7 +209,12 @@ enum L17Data {
         )
     ]
 
-    static let guideTemplates: [L17Game] = [
+    static var guideTemplates: [L17Game] {
+        if let live = L17LiveCache.guideTemplates, !live.isEmpty { return live }
+        return sampleGuideTemplates
+    }
+
+    static let sampleGuideTemplates: [L17Game] = [
         L17Game(id: "g1", title: L17Copy("城市线索路线", "City clue routes"), short: L17Copy("沿着老建筑的门牌年份，拼出城市年轮的线索", "Piece together the city's growth rings from the building numbers and years"), group: "city", minutes: 20, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("简单", "Easy"), uses: 0, symbol: "map"),
         L17Game(id: "g5", title: L17Copy("拍照时刻", "Photo moment"), short: L17Copy("在指定机位复刻一张老照片", "Recreate an old photo from the marked spot"), group: "city", minutes: 15, people: L17Copy("1-8 人", "1–8 people"), difficulty: L17Copy("简单", "Easy"), uses: 1650, symbol: "camera"),
         L17Game(id: "g3", title: L17Copy("暗号接头", "Secret code meetup"), short: L17Copy("向店员说出暗号，换取线索卡", "Say the password to staff to get a clue card"), group: "shop", minutes: 10, people: L17Copy("2-6 人", "2–6 people"), difficulty: L17Copy("简单", "Easy"), uses: 742, symbol: "key")
@@ -221,7 +231,12 @@ enum L17Data {
         L17Game(id: "g8", title: L17Copy("分支剧情", "Branching story"), short: L17Copy("每个选择通往不同的结局", "Each choice leads to a different ending"), group: "team", minutes: 35, people: L17Copy("1-4 人", "1–4 people"), difficulty: L17Copy("困难", "Hard"), uses: 177, symbol: "book.closed")
     ]
 
-    static let shelfGames: [L17Game] = [
+    static var shelfGames: [L17Game] {
+        if let live = L17LiveCache.shelfGames, !live.isEmpty { return live }
+        return sampleShelfGames
+    }
+
+    static let sampleShelfGames: [L17Game] = [
         shelf("今晚的暗号", "Tonight's code word", "说出暗号拿奖励", "Say the code word, take the reward", "shop", "key", "对店员说出一句话。", "One line to the staff."),
         shelf("老板的秘密题", "The owner's secret", "答对店铺小问题", "Answer the shop's little question", "shop", "questionmark.bubble", nil, nil),
         shelf("拍下这一刻", "Capture this moment", "一张照片过关", "One photo clears it", "city", "camera", "把这一刻拍下来。", "Take a picture of this moment."),
@@ -249,7 +264,12 @@ enum L17Data {
         shelf("今日城市签", "Today's city slip", "每天一张签", "One slip a day", "city", "scroll", nil, nil)
     ]
 
-    static let themes: [L17Theme] = [
+    static var themes: [L17Theme] {
+        if let live = L17LiveCache.themes, !live.isEmpty { return live }
+        return sampleThemes
+    }
+
+    static let sampleThemes: [L17Theme] = [
         theme("st-treasure-hunter", "城市藏宝猎人", "外滩秘宝猎人", "Bund treasure hunter", "沿外滩寻找失落的藏宝图", "Hunt the Bund for a lost treasure map", 1, 150, 3, 6, "map"),
         theme("st-anomaly-coordinate", "异常事务局：不存在的坐标", "异常事务局：不存在的坐标", "Coordinates that should not exist", "城市里出现了不该存在的坐标", "Coordinates showed up that the city should not have", 1, 120, 3, 5, "scope"),
         theme("st-apocalypse-broadcast", "末日广播：最后一座中继站", "末日广播：最后一座中继站", "The last relay station", "在信号中断前找到最后的中继站", "Find the last relay before the signal dies", 1, 180, 3, 6, "antenna.radiowaves.left.and.right"),
@@ -321,7 +341,7 @@ enum L17Data {
     }
 
     static func game(_ id: String?) -> L17Game {
-        let pool = games + shelfGames
+        let pool = games + shelfGames + guideTemplates
         if let id, let found = pool.first(where: { $0.id == id }) { return found }
         return games[0]
     }
