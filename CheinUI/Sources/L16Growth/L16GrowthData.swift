@@ -229,7 +229,8 @@ public struct L16LiveBounty: Sendable, Equatable {
     func appeals() async -> CheinLoad<L16LiveAppeals>
     func complaintTopics() async -> CheinLoad<[L16LiveComplaintTopic]>
     func complaintHistory() async -> CheinLoad<[L16LiveComplaint]>
-    func submitComplaint(topicID: String, reason: String) async -> L16LiveWrite
+    /// `kind`: "service" / "fees" / "safety" / "advertising" / "other" or nil (optional complaint type).
+    func submitComplaint(topicID: String, kind: String?, reason: String, contact: String) async -> L16LiveWrite
     func bounties() async -> CheinLoad<[L16LiveBounty]>
     /// `platform`: "tiktok" / "reels" / "youtube".
     func submitBounty(campaignKey: String, topicID: String, platform: String, url: String, group: String) async -> L16LiveWrite

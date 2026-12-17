@@ -40,11 +40,86 @@ struct ComplaintPage: View {
         ),
     ]
 
-    private let topics: [CheinCopy] = [
+    private let sampleTopics: [CheinCopy] = [
         CheinCopy(zh: "外滩夜行 · 12月6日", en: "Bund Night Walk · Dec 6"),
         CheinCopy(zh: "街头寻味猎人 · 11月30日", en: "Street food hunter · Nov 30"),
         CheinCopy(zh: "苏州河胶片计划 · 11月18日", en: "Suzhou Creek Film Project · Nov 18"),
     ]
+    /// Live complaint topics (L16GrowthData); nil keeps the prototype sample.
+    @State private var liveTopics: [L16LiveComplaintTopic]?
+    @State private var liveTick = 0
+    /// Refusal or pending text from a live submit, shown in the failed banner.
+    @State private var liveFailure: CheinCopy?
+    private var topics: [CheinCopy] {
+        guard let liveTopics else { return sampleTopics }
+        return liveTopics.map { item in L16LiveMap.same(item.name) }
+    }
+    private static let kindKeys: [String] = ["service", "fees", "safety", "advertising", "other"]
+
+    private static func historyItem(_ row: L16LiveComplaint) -> ComplaintItem {
+        ComplaintItem(
+            id: row.id,
+            topic: L16LiveMap.same(row.topic ?? ""),
+            status: row.status.map(L16LiveMap.same) ?? CheinCopy(zh: "待处理", en: "Pending"),
+            tone: row.note == nil ? .warning : .success,
+            reason: L16LiveMap.same(row.reason ?? ""),
+            note: L16LiveMap.same(row.note ?? "")
+        )
+    }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard data.isSignedIn else { phase = "signed-out"; return }
+        phase = "loading"
+        let topicsResult = await data.complaintTopics()
+        guard !Task.isCancelled else { return }
+        let historyResult = await data.complaintHistory()
+        guard !Task.isCancelled else { return }
+        if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) }
+        else if case .empty = historyResult { history = [] }
+        switch topicsResult {
+        case .loaded(let value):
+            liveTopics = value
+            topic = -1
+            phase = value.isEmpty ? "empty" : "normal"
+        case .empty:
+            liveTopics = []
+            phase = "empty"
+        case .failed(let message):
+            phase = message == "signed-out" ? "signed-out" : (message == "no-permission" ? "no-permission" : "error")
+        case .loading:
+            break
+        }
+    }
+
+    private func refreshLiveHistory(_ data: any L16GrowthData) async {
+        let result = await data.complaintHistory()
+        if case .loaded(let rows) = result { history = rows.map(Self.historyItem) }
+    }
+
+    /// Live submit; returns true when the page should show success.
+    private func submitLive(_ data: any L16GrowthData, topics live: [L16LiveComplaintTopic]) async -> Bool {
+        guard live.indices.contains(topic) else { return false }
+        let kind: String? = Self.kindKeys.indices.contains(type) ? Self.kindKeys[type] : nil
+        let result = await data.submitComplaint(topicID: live[topic].id, kind: kind, reason: reason, contact: contact)
+        switch result {
+        case .done:
+            liveFailure = nil
+            await refreshLiveHistory(data)
+            return true
+        case .rejected(let message):
+            liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "投诉没有提交", en: "Complaint not submitted"))
+        case .pending(let message):
+            liveFailure = L16LiveMap.message(message, fallback: CheinCopy(zh: "提交结果待确认，请稍后在进展里查看", en: "Result pending; check progress below later"))
+        case .signedOut:
+            phase = "signed-out"
+            return false
+        case .unavailable:
+            liveFailure = CheinCopy(zh: "投诉暂时无法提交", en: "Complaints can't be submitted right now")
+        }
+        phase = "failed"
+        return false
+    }
     private let types: [CheinCopy] = [
         CheinCopy(zh: "服务与履约", en: "Service and fulfillment"),
         CheinCopy(zh: "费用与退款", en: "Fees and refunds"),
@@ -85,7 +160,7 @@ struct ComplaintPage: View {
                     .frame(maxWidth: .infinity)
             case "error":
                 L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "可投诉活动加载失败", en: "Couldn't load events eligible for complaints"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                    phase = "normal"
+                    if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                 }
             case "empty":
                 L16ComplStateBox(symbol: "ticket", title: CheinCopy(zh: "暂无可投诉的活动", en: "No events to complain about"), detail: CheinCopy(zh: "参加过的活动结束后 30 天内可以投诉", en: "You can file a complaint within 30 days after an event you joined ends"))
@@ -133,8 +208,21 @@ struct ComplaintPage: View {
                 picker(CheinCopy(zh: "选择投诉类型", en: "Choose a complaint type"), options: types, selected: type) { type = $0; sheet = nil }
             }
         }
+        .task(id: liveTick) { await loadLive() }
         .task(id: phase) {
             guard phase == "submitting", !didFinish else { return }
+            if let data = L16Live.data, let live = liveTopics {
+                sheet = nil
+                historyItem = nil
+                didFinish = true
+                guard await submitLive(data, topics: live) else { didFinish = false; return }
+                topic = -1
+                type = -1
+                reason = ""
+                contact = ""
+                phase = "success"
+                return
+            }
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             guard !Task.isCancelled, phase == "submitting", !didFinish else { return }
             sheet = nil
@@ -160,7 +248,7 @@ struct ComplaintPage: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.destructive)
-            Text(CheinCopy(zh: "投诉没有提交：网络超时", en: "Complaint not submitted: network timeout").text(lang))
+            Text((liveFailure ?? CheinCopy(zh: "投诉没有提交：网络超时", en: "Complaint not submitted: network timeout")).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
