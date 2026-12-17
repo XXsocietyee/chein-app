@@ -172,7 +172,7 @@
     refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
     bg: () => data.topics[0] && data.topics[0].img,
     nav: { right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
-    dockHide: true, plus: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } },
+    dockHide: true, plus: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }, { t: '导入游戏', push: 'game-import' }] } },
     bind: (root) => {
       const tg = root.querySelector('.tgtabs .seg');
       if (tg) {
