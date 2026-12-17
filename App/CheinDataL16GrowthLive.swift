@@ -54,7 +54,7 @@ import L16Growth
             let overview = try await reader.overview()
             let center = overview.center.value
             let progress = overview.progress.value
-            let badges: [L16LiveBadge] = (center?.badges ?? []).compactMap { badge in
+            let badges: [L16LiveBadge] = (center?.badges ?? []).compactMap { (badge: GrowthCenterBadge) -> L16LiveBadge? in
                 guard let name = badge.displayName else { return nil }
                 return L16LiveBadge(code: badge.code ?? name, name: name, nameEn: nil, iconURL: badge.iconURL,
                                     earnedAt: Self.badgeDay(badge.obtainedAt) ?? "", about: nil, condition: nil, group: "")
