@@ -37,6 +37,161 @@ public protocol L18PublishData: AnyObject {
     /// topic's live lineup (old `PublisherPartnerView` → `PublisherLifecycleHTTP.partner`). `.empty` when the
     /// partner has neither a name nor profile rows (缺少合作方信息).
     func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo>
+
+    /// Uploads one picked photo through the app's player-content uploader (`api/common/uploadOSS`, the MP
+    /// `chooseImage` path), centre-cropped to `use`'s ratio. Topic covers / gallery and merchant on-site photos.
+    func l18UploadImage(_ image: Data, use: L18ImageUse) async -> L18CoverUploadResult
+
+    /// 主题 (merchant side, `pages/merchant/merchantinfo?topicId`): `MerchantContentService.load(.project(topicID:))`
+    /// (`api/project/home`, scope MERCHANT), the old `MerchantContentDocumentView(.project)` join facts.
+    func l18MerchantTopic(topicID: Int) async -> CheinLoad<L18MerchantTopicInfo>
+
+    /// 商家报名 target (`pages/merchant/merchantapply?topicId&nodeId`): `.chapters(topicID:)` through a
+    /// `MerchantContentCoordinator` plus the merchant's own store (`api/merchant/info`). `.empty` when the topic
+    /// is not open for registration, already registered, or the node is not in it.
+    func l18MerchantApplyTarget(topicID: Int, nodeID: Int) async -> CheinLoad<L18MerchantApplyTarget>
+
+    /// 提交报名: `MerchantContentCommand.register` prepared and confirmed on the same coordinator (its review,
+    /// journal lock and unknown-outcome handling unchanged).
+    func l18SubmitMerchantApply(_ draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult
+}
+
+/// What an uploaded picture is for (crop ratio + upload `bizType`, as the MP crop sheets).
+public enum L18ImageUse: Sendable, Equatable {
+    /// 竖版封面 3:4 (`image_3_4`).
+    case topicCover
+    /// 横版封面 16:9 (`image_16_9`).
+    case topicGallery
+    /// 承接图片 5:3 (`image_free`).
+    case merchantPhoto
+}
+
+/// The merchant's side of one topic (`api/project/home`, scope MERCHANT).
+public struct L18MerchantTopicInfo: Sendable, Equatable {
+    public var topicID: Int
+    public var title: String
+    public var about: String
+    /// First cover URL, empty when the topic has none.
+    public var coverURL: String
+    /// `yyyy-MM-dd`, empty when unknown.
+    public var start: String
+    public var end: String
+    /// Page state for the join: `normal` (submitted, awaiting the host), `done` (confirmed / running),
+    /// `closed` (ended, or a co-op partner without a station), `rejected`.
+    public var state: String
+    /// Server reason (rejected) or empty.
+    public var reason: String
+    public var chapterTitle: String
+    public var nodeName: String
+    public var nodeAddress: String
+    /// The registration's node (0 when none).
+    public var nodeID: Int
+    public var total: Int
+    public var verified: Int
+
+    public init(topicID: Int, title: String, about: String, coverURL: String, start: String, end: String,
+                state: String, reason: String, chapterTitle: String, nodeName: String, nodeAddress: String,
+                nodeID: Int, total: Int, verified: Int) {
+        self.topicID = topicID
+        self.title = title
+        self.about = about
+        self.coverURL = coverURL
+        self.start = start
+        self.end = end
+        self.state = state
+        self.reason = reason
+        self.chapterTitle = chapterTitle
+        self.nodeName = nodeName
+        self.nodeAddress = nodeAddress
+        self.nodeID = nodeID
+        self.total = total
+        self.verified = verified
+    }
+}
+
+/// A place the merchant can host at (their store, or the node's own address).
+public struct L18MerchantPlace: Sendable, Equatable {
+    public var name: String
+    public var address: String
+    /// Decimal strings, empty when unknown.
+    public var latitude: String
+    public var longitude: String
+
+    public init(name: String, address: String, latitude: String, longitude: String) {
+        self.name = name
+        self.address = address
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+public struct L18MerchantApplyTarget: Sendable, Equatable {
+    public var topicID: Int
+    public var nodeID: Int
+    public var topicTitle: String
+    public var chapterTitle: String
+    public var nodeName: String
+    /// The merchant's store (`api/merchant/info`), nil when it has none.
+    public var shop: L18MerchantPlace?
+    public var shopHours: String
+    public var shopCoverURL: String
+    /// Choices for 承接地点: the store first, then the node's address.
+    public var places: [L18MerchantPlace]
+
+    public init(topicID: Int, nodeID: Int, topicTitle: String, chapterTitle: String, nodeName: String,
+                shop: L18MerchantPlace?, shopHours: String, shopCoverURL: String, places: [L18MerchantPlace]) {
+        self.topicID = topicID
+        self.nodeID = nodeID
+        self.topicTitle = topicTitle
+        self.chapterTitle = chapterTitle
+        self.nodeName = nodeName
+        self.shop = shop
+        self.shopHours = shopHours
+        self.shopCoverURL = shopCoverURL
+        self.places = places
+    }
+}
+
+/// The 商家报名 form in wire shape (`MerchantRegistrationContentDraft` + `cooperateDate`).
+public struct L18MerchantApplyDraft: Sendable, Equatable {
+    public var topicID: Int
+    public var nodeID: Int
+    public var place: L18MerchantPlace
+    public var note: String
+    /// Uploaded photo URLs (1–9).
+    public var photoURLs: [String]
+    /// `yyyy-MM-dd`.
+    public var startDay: String
+    public var endDay: String
+    /// `HH:mm-HH:mm`, empty for 全天.
+    public var cooperateDate: String
+    /// Empty = no limit.
+    public var limit: String
+
+    public init(topicID: Int, nodeID: Int, place: L18MerchantPlace, note: String, photoURLs: [String],
+                startDay: String, endDay: String, cooperateDate: String, limit: String) {
+        self.topicID = topicID
+        self.nodeID = nodeID
+        self.place = place
+        self.note = note
+        self.photoURLs = photoURLs
+        self.startDay = startDay
+        self.endDay = endDay
+        self.cooperateDate = cooperateDate
+        self.limit = limit
+    }
+}
+
+public enum L18MerchantApplyResult: Sendable, Equatable {
+    /// The server took the registration (the host confirms it later).
+    case submitted(message: String?)
+    case signedOut
+    /// The form or the loaded topic did not pass the command's own validation.
+    case invalid(message: String?)
+    /// Rejected by the server or not sent.
+    case failed(message: String?)
+    /// Sent but the outcome is unknown; the journal keeps the topic locked (no resend).
+    case unknown
 }
 
 public struct L18PartnerRow: Sendable, Equatable {
@@ -99,11 +254,14 @@ public struct L18TopicChapter: Sendable, Equatable {
     public var title: String
     public var story: String
     public var stops: [L18TopicStop]
+    /// 章节奖励 (`rewardText`, one line on the chapter-end card; empty = none).
+    public var reward: String
 
-    public init(title: String, story: String, stops: [L18TopicStop]) {
+    public init(title: String, story: String, stops: [L18TopicStop], reward: String = "") {
         self.title = title
         self.story = story
         self.stops = stops
+        self.reward = reward
     }
 }
 
@@ -140,10 +298,12 @@ public struct L18TopicDraft: Sendable, Equatable {
     public var recruitDeadline: String
     public var chapters: [L18TopicChapter]
     public var tickets: [L18TopicTicket]
+    /// Uploaded 16:9 cover URLs (`imgArr`), in order.
+    public var galleryURLs: [String]
 
     public init(name: String, about: String, categoryIDs: [Int], coverURL: String?, freeExplore: Bool,
                 start: String, end: String, recruitDeadline: String,
-                chapters: [L18TopicChapter], tickets: [L18TopicTicket]) {
+                chapters: [L18TopicChapter], tickets: [L18TopicTicket], galleryURLs: [String] = []) {
         self.name = name
         self.about = about
         self.categoryIDs = categoryIDs
@@ -154,6 +314,7 @@ public struct L18TopicDraft: Sendable, Equatable {
         self.recruitDeadline = recruitDeadline
         self.chapters = chapters
         self.tickets = tickets
+        self.galleryURLs = galleryURLs
     }
 }
 
@@ -274,13 +435,13 @@ public enum L18PublishWriteResult: Sendable, Equatable {
     case unknown
 }
 
-/// Live entry state for the merchant topic pages. The app's bridge opens these pages without a topic /
-/// partner id and no Core reader is wired for their content yet, so a live viewer never sees the sample
-/// topic: they get the page's own gate (signed-out / not a merchant) or its missing-param state.
-/// Returns nil when there is no live provider or the page was opened in a prototype state.
+/// Live entry gate for the merchant topic pages. Returns the page state a live viewer sees before any content
+/// read — signed-out, not a merchant, or missing-param when the page was opened without its ids — or `"load"`
+/// when the page should read its live content. Returns nil when there is no live provider or the page was opened
+/// in a prototype state (previews / CheinHost keep the sample topic).
 enum L18MerchantGate {
     @MainActor
-    static func liveState(page: String, initial: String) async -> String? {
+    static func liveState(page: String, initial: String, params: [String: String] = [:]) async -> String? {
         guard initial == "normal", let data = CheinData.resolve(L18PublishData.self) else { return nil }
         if page == "topic-pricing-partner" { return "missing-param" }
         let access: L18MerchantAccess = await data.l18MerchantAccess()
@@ -289,8 +450,22 @@ enum L18MerchantGate {
             return "signed-out"
         case .notMerchant:
             return page == "topic-merchant-apply" ? "not-merchant" : "no-permission"
-        case .allowed, .unavailable:
+        case .unavailable:
             return "missing-param"
+        case .allowed:
+            break
         }
+        let topicID: Int = l18ID(params, "topicId", "topic", "id")
+        if topicID <= 0 { return "missing-param" }
+        if page == "topic-merchant-apply", l18ID(params, "nodeId", "node") <= 0 { return "missing-param" }
+        return "load"
+    }
+
+    /// The first positive integer among `keys` (MP links use `topicId` / `nodeId`; some callers send `id`).
+    static func l18ID(_ params: [String: String], _ keys: String...) -> Int {
+        for key in keys {
+            if let raw = params[key], let value = Int(raw.trimmingCharacters(in: .whitespaces)), value > 0 { return value }
+        }
+        return 0
     }
 }

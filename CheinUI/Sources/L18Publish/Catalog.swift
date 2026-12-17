@@ -100,9 +100,9 @@ public struct L18PublishScreen: View {
         case "topic-pricing-partner":
             TopicPricingPartnerScreen(state: state, params: params)
         case "topic-merchant-info":
-            TopicMerchantInfoScreen(state: state)
+            TopicMerchantInfoScreen(state: state, params: params)
         case "topic-merchant-apply":
-            TopicMerchantApplyScreen(state: state)
+            TopicMerchantApplyScreen(state: state, params: params)
         default:
             CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }

@@ -18,10 +18,18 @@ final class L18PublishLive: L18PublishData {
     private weak var session: AppSession?
     /// The new-activity cover target, one per provider like the old form's `draftID`.
     private let l18CoverDraftID: UUID = UUID()
+    /// One topic-media visit per provider (the `ProjectTopicMediaContext.visit` fence).
+    let l18TopicMediaVisit: UUID = UUID()
+    /// 商家报名: the `.chapters(topicID:)` coordinator per topic, kept so the review / journal lock survive
+    /// between the page's read and its submit.
+    var l18ApplyCoordinators: [Int: MerchantContentCoordinator] = [:]
 
     init(session: AppSession) {
         self.session = session
     }
+
+    /// The signed-in session, for the provider's extensions in this file.
+    var l18Session: AppSession? { session }
 
     var l18SignedIn: Bool { session?.isSignedIn ?? false }
 
@@ -226,6 +234,10 @@ extension L18PublishLive {
         wire.name = draft.name
         wire.description = draft.about
         wire.imgUrl = draft.coverURL ?? ""
+        let gallery: [String] = draft.galleryURLs.filter { !$0.isEmpty && !$0.contains(",") && !$0.contains(";") }
+        if !gallery.isEmpty {
+            wire.imgArr = gallery.prefix(9).joined(separator: ",")
+        }
         wire.categoryIDs = draft.categoryIDs
         wire.startDate = draft.start
         wire.endDate = draft.end
@@ -246,6 +258,8 @@ extension L18PublishLive {
                 nodes.append(node)
             }
             chapter.nodes = nodes
+            // 章节奖励: the editor's own setter (clipped to 24, never on opening / ending chapters).
+            ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter)
             chapters.append(chapter)
         }
         wire.chapters = chapters
@@ -395,6 +409,266 @@ extension L18PublishLive {
         }
         if let text = value?.text, let parsed = Double(text), parsed.isFinite { return parsed }
         return nil
+    }
+}
+
+extension L18PublishLive {
+    func l18UploadImage(_ image: Data, use: L18ImageUse) async -> L18CoverUploadResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        switch use {
+        case .topicCover:
+            return await l18UploadTopicImage(image, field: .cover, session: session)
+        case .topicGallery:
+            return await l18UploadTopicImage(image, field: .gallery, session: session)
+        case .merchantPhoto:
+            // MP merchantapply `chooseImage` → `api/common/uploadOSS` (old MerchantContentEditor photo row).
+            guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
+            guard let jpeg = PlayerContentImageUploader.jpeg(from: image, aspect: (width: 5, height: 3)) else {
+                return .failed(message: "这张照片无法上传，请换一张。")
+            }
+            do {
+                let url: String = try await uploader.upload(jpeg: jpeg, bizType: "image_free")
+                return .uploaded(url: url)
+            } catch PlayerContentImageUploader.Failure.notSignedIn {
+                return .signedOut
+            } catch PlayerContentImageUploader.Failure.rejected(let message) {
+                return .failed(message: message)
+            } catch {
+                return .failed(message: nil)
+            }
+        }
+    }
+
+    /// 竖版 / 横版封面 through the project editor's own topic image source (the old `ProjectTopicMediaPresentation`
+    /// upload: its approval, origins, policy and one-attempt fence apply; nothing uploads when it is not configured).
+    private func l18UploadTopicImage(_ image: Data, field: ProjectTopicImageField, session: AppSession) async -> L18CoverUploadResult {
+        guard session.projectEditorIsConfigured else { return .unavailable }
+        let coordinator: ProjectEditCoordinator = session.projectEditor(product: .city)
+        if coordinator.snapshot == nil {
+            await coordinator.load()
+        }
+        guard let source = coordinator.topicImageSource, let editSession = coordinator.session,
+              let identity = coordinator.identity, let snapshot = coordinator.snapshot else { return .unavailable }
+        let mode: String = snapshot.draft.preserved["publishMode"]?.text ?? "pro"
+        let context: ProjectTopicMediaContext
+        do {
+            context = try ProjectTopicMediaContext(session: editSession, identity: identity, product: snapshot.draft.product,
+                                                   owner: .personal, publishMode: mode, editScope: snapshot.scope,
+                                                   draftRevision: 0, visit: l18TopicMediaVisit)
+        } catch {
+            return .unavailable
+        }
+        guard let policy = source.policy(context: context, field: field), let limit = policy.kinds.first else { return .unavailable }
+        let maxBytes: Int = Int(min(policy.maximumTotalBytes, limit.maximumBytes, UInt64(RetainedSelectedImage.maximumBytes)))
+        guard let selected: RetainedSelectedImage = Self.l18Crop(image, widthUnits: field.widthUnits, heightUnits: field.heightUnits,
+                                                                maxWidth: Int(min(limit.maximumWidth, 1920)),
+                                                                maxHeight: Int(min(limit.maximumHeight, 2560)), maxBytes: maxBytes) else {
+            return .failed(message: "这张照片无法用作封面，请换一张。")
+        }
+        do {
+            let receipt: ProjectTopicUploadedImage = try await source.upload(selected, attemptID: UUID(), context: context, field: field)
+            guard let url = source.permittedURL(receipt, context: context, field: field) else { return .failed(message: nil) }
+            return .uploaded(url: url)
+        } catch ProjectTopicImageFailure.outcomeUnknown {
+            return .locked
+        } catch APIError.unauthorized {
+            return .signedOut
+        } catch ProjectTopicImageFailure.notConfigured {
+            return .unavailable
+        } catch {
+            return .failed(message: nil)
+        }
+    }
+
+    /// Centre-crops to exactly `widthUnits:heightUnits`, within the size limits, re-encoded as JPEG without metadata.
+    static func l18Crop(_ data: Data, widthUnits: Int, heightUnits: Int, maxWidth: Int, maxHeight: Int, maxBytes: Int) -> RetainedSelectedImage? {
+        guard widthUnits > 0, heightUnits > 0, let image = UIImage(data: data) else { return nil }
+        let size: CGSize = image.size
+        let wu: CGFloat = CGFloat(widthUnits)
+        let hu: CGFloat = CGFloat(heightUnits)
+        guard size.width >= wu, size.height >= hu else { return nil }
+        var crop = CGRect(origin: .zero, size: size)
+        if size.width * hu > size.height * wu {
+            let width: CGFloat = size.height * wu / hu
+            crop = CGRect(x: (size.width - width) / 2, y: 0, width: width, height: size.height)
+        } else {
+            let height: CGFloat = size.width * hu / wu
+            crop = CGRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height)
+        }
+        let byWidth: Int = max(1, maxWidth / widthUnits)
+        let byHeight: Int = max(1, maxHeight / heightUnits)
+        let units: Int = max(1, min(byWidth, byHeight, Int(crop.width / wu)))
+        let width: Int = units * widthUnits
+        let height: Int = units * heightUnits
+        let target = CGSize(width: width, height: height)
+        let scale: CGFloat = target.width / crop.width
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let output: UIImage = UIGraphicsImageRenderer(size: target, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: target))
+            image.draw(in: CGRect(x: -crop.minX * scale, y: -crop.minY * scale,
+                                  width: size.width * scale, height: size.height * scale))
+        }
+        for quality in [0.9, 0.75, 0.55, 0.4] {
+            if let bytes = output.jpegData(compressionQuality: quality), bytes.count <= maxBytes {
+                return try? RetainedSelectedImage(jpeg: bytes, width: width, height: height)
+            }
+        }
+        return nil
+    }
+}
+
+extension L18PublishLive {
+    func l18MerchantTopic(topicID: Int) async -> CheinLoad<L18MerchantTopicInfo> {
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后查看主题。") }
+        guard topicID > 0 else { return .empty }
+        let service: MerchantContentService = session.merchantContentService
+        let snapshot: MerchantContentSnapshot
+        do {
+            snapshot = try await service.load(.project(topicID: topicID))
+        } catch let failure as MerchantContentFailure {
+            if failure == .denied { return .empty }
+            return .failed(message: Self.l18Text(failure.key) ?? "")
+        } catch {
+            return .failed(message: "")
+        }
+        let home: MerchantContentValue = snapshot.value
+        // The old merchantinfo join facts (state, dates, counts) over the `project/home` registration projection.
+        let facts = MerchantInfoJoinFacts(home: home, detail: nil)
+        // Not a merchant on this topic (no station, chapter application or co-op invite): 只对受邀商家开放.
+        guard facts.registrationID != nil || facts.isChapterProject || facts.coopOnly else { return .empty }
+        let state: String
+        switch facts.state {
+        case .pending: state = "normal"
+        case .rejected: state = "rejected"
+        case .confirmed, .running: state = "done"
+        case .ended, .cooped: state = "closed"
+        }
+        let detail: MerchantContentValue = facts.detail
+        func text(_ value: MerchantContentValue) -> String {
+            (value.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        func day(_ value: String) -> String { String(value.prefix(10)) }
+        let start: String = day(text(detail["topicStartDate"]).isEmpty ? text(home["topic"]["startDate"]) : text(detail["topicStartDate"]))
+        let end: String = day(text(detail["topicEndDate"]).isEmpty ? text(home["topic"]["endDate"]) : text(detail["topicEndDate"]))
+        let nodeName: String = text(detail["nodeName"]).isEmpty ? text(detail["addressName"]) : text(detail["nodeName"])
+        let info = L18MerchantTopicInfo(
+            topicID: topicID,
+            title: facts.name ?? "",
+            about: text(home["topic"]["description"]),
+            coverURL: facts.coverURL?.absoluteString ?? "",
+            start: start,
+            end: end,
+            state: state,
+            reason: facts.state == .rejected ? text(detail["reason"]) : "",
+            chapterTitle: text(detail["chapterName"]),
+            nodeName: nodeName,
+            nodeAddress: text(detail["address"]),
+            nodeID: facts.nodeID ?? 0,
+            total: facts.total,
+            verified: facts.verified
+        )
+        return .loaded(info)
+    }
+
+    func l18MerchantApplyTarget(topicID: Int, nodeID: Int) async -> CheinLoad<L18MerchantApplyTarget> {
+        guard let session = l18Session, session.isSignedIn else { return .failed(message: "登录后填写报名。") }
+        guard topicID > 0, nodeID > 0 else { return .empty }
+        let coordinator = MerchantContentCoordinator(service: session.merchantContentService, query: .chapters(topicID: topicID))
+        l18ApplyCoordinators[topicID] = coordinator
+        await coordinator.load()
+        guard let snapshot = coordinator.snapshot else {
+            if coordinator.issue == "merchant.content.denied" { return .empty }
+            return .failed(message: Self.l18Text(coordinator.issue) ?? "")
+        }
+        let value: MerchantContentValue = snapshot.value
+        // Only a registration-mode topic the merchant has not registered for yet (the `.register` validation).
+        guard value["mode"].text == "registration", value["registered"].flag != true else { return .empty }
+        var chapterTitle: String = ""
+        var node: MerchantContentValue = .null
+        for chapter in value["topic"]["chaptersList"].array ?? [] {
+            for row in chapter["nodes"].array ?? [] where row["id"].integer == nodeID {
+                chapterTitle = chapter["name"].text ?? ""
+                node = row
+            }
+        }
+        guard node != .null else { return .empty }
+        var places: [L18MerchantPlace] = []
+        var shop: L18MerchantPlace?
+        var hours: String = ""
+        var shopCover: String = ""
+        if let gap = session.makeMerchantApplyShopService() {
+            let reply: PlayerGapReply = await gap.fetchMerchantPrefillInfo()
+            if case .ok(let data, _) = reply {
+                let row = MerchantApplyShop(data)
+                if !row.isEmpty {
+                    let place = L18MerchantPlace(name: row.name, address: row.address,
+                                                 latitude: row.latitude.map { String($0) } ?? "",
+                                                 longitude: row.longitude.map { String($0) } ?? "")
+                    shop = place
+                    hours = row.businessTime
+                    shopCover = row.cover?.absoluteString ?? ""
+                    if !row.address.isEmpty { places.append(place) }
+                }
+            }
+        }
+        let nodeAddress: String = (node["address"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let nodeName: String = (node["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !nodeAddress.isEmpty {
+            places.append(L18MerchantPlace(name: nodeName.isEmpty ? nodeAddress : nodeName, address: nodeAddress,
+                                           latitude: node["latitude"].display ?? "", longitude: node["longitude"].display ?? ""))
+        }
+        let target = L18MerchantApplyTarget(
+            topicID: topicID,
+            nodeID: nodeID,
+            topicTitle: value["topic"]["name"].text ?? "",
+            chapterTitle: chapterTitle,
+            nodeName: nodeName,
+            shop: shop,
+            shopHours: hours,
+            shopCoverURL: shopCover,
+            places: places
+        )
+        return .loaded(target)
+    }
+
+    func l18SubmitMerchantApply(_ draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard let coordinator = l18ApplyCoordinators[draft.topicID], let snapshot = coordinator.snapshot else {
+            return .failed(message: "报名信息已过期，请返回后重新打开。")
+        }
+        if coordinator.locked { return .unknown }
+        // MP merchantapply `validateForm` (source order, first message).
+        let missing: [MerchantApplyXcx.Failure] = MerchantApplyXcx.allMissing(
+            address: draft.place.address, startDay: draft.startDay, endDay: draft.endDay,
+            cooperateDate: draft.cooperateDate, description: draft.note, photoCount: draft.photoURLs.count)
+        if let first = missing.first { return .invalid(message: first.message) }
+        var wire = MerchantRegistrationContentDraft()
+        wire.addressName = draft.place.name
+        wire.address = draft.place.address
+        wire.latitude = draft.place.latitude
+        wire.longitude = draft.place.longitude
+        wire.activityDesc = draft.note
+        wire.picUrl = draft.photoURLs.prefix(MerchantApplyXcx.maximumPhotos).joined(separator: ",")
+        wire.limitNum = draft.limit
+        wire.createStartDay = draft.startDay
+        wire.createEndDay = draft.endDay
+        let command: MerchantContentCommand = .register(topicID: draft.topicID, nodeID: draft.nodeID, draft: wire,
+                                                        cooperateDate: draft.cooperateDate)
+        coordinator.prepare(command)
+        guard let review = coordinator.review, review.baseline == snapshot else {
+            if coordinator.issue == "merchant.content.signedOut" { return .signedOut }
+            return .invalid(message: Self.l18Text(coordinator.issue) ?? coordinator.serverMessage)
+        }
+        await coordinator.confirm(review)
+        if coordinator.receipt != nil {
+            return .submitted(message: coordinator.serverMessage)
+        }
+        if coordinator.locked { return .unknown }
+        if coordinator.issue == "merchant.content.signedOut" { return .signedOut }
+        return .failed(message: coordinator.serverMessage ?? Self.l18Text(coordinator.issue))
     }
 }
 

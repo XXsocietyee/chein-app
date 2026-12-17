@@ -157,7 +157,7 @@ private struct L18RoutePage: View {
 
     @ViewBuilder private var page: some View {
         if Self.ownsPage(route.pageID) {
-            L18PublishScreen(pageID: route.pageID, state: route.state)
+            L18PublishScreen(pageID: route.pageID, state: route.state, params: route.params)
         } else {
             CheinRoutedPage(id: route.pageID, state: route.state, params: route.params) {
                 L18RouteFallback(pageID: route.pageID)
