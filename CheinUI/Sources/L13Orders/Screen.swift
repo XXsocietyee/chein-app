@@ -79,7 +79,10 @@ struct L13Page: View {
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state)
         case CheinLink.to("ticket-detail"):
-            if let ref, let ticket = session.tickets.first(where: { $0.id == ref }) {
+            if session.data != nil && session.liveTickets == nil {
+                // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).
+                L13TicketDetailLoading()
+            } else if let ref, let ticket = session.tickets.first(where: { $0.id == ref }) {
                 if let reason = session.codeBlockReason(for: ref) {
                     L13StatusBlock(title: reason)
                 } else {
@@ -431,7 +434,7 @@ struct L13SheetTitle: View {
         case .seats: L13Copy.seatTitle(session.order().qty)
         case .stamp: L13Copy.stamps
         case .couponRules: L13Copy.couponHelp
-        case .couponInfo: L13Fixtures.coupon(session.couponID).name
+        case .couponInfo: session.currentCoupon.name
         case .walletPass: L13Copy.addWalletTitle
         case .companionSeats: L13Copy.companionSeats
         case .squadInvite: L13Copy.inviteFriends
@@ -494,7 +497,7 @@ struct L13SheetHost: View {
         case .ticketDetailMenu:
             menu([
                 row(L13Copy.viewOrder) {
-                    let ticket = L13Fixtures.ticket(session.ticketID)
+                    let ticket = session.currentTicket
                     session.orderID = ticket.orderID
                     session.go("order-detail")
                 },
@@ -717,7 +720,7 @@ struct L13SheetHost: View {
     }
 
     private var couponInfo: some View {
-        let coupon = L13Fixtures.coupon(session.couponID)
+        let coupon = session.currentCoupon
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L13Group {
                 L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
@@ -807,7 +810,7 @@ struct L13SheetHost: View {
     }
 
     private func confirmTicketRefund() {
-        let ticket = L13Fixtures.ticket(session.ticketID)
+        let ticket = session.currentTicket
         session.sheet = nil
         session.ask(L13Dialog(
             title: L13Copy.refundAsk,
@@ -833,7 +836,7 @@ struct L13SheetRow: Identifiable {
 struct L13WalletPass: View {
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
-    private var ticket: L13Ticket { L13Fixtures.ticket(session.ticketID) }
+    private var ticket: L13Ticket { session.currentTicket }
 
     var body: some View {
         if let reason = session.codeBlockReason(for: session.ticketID) {

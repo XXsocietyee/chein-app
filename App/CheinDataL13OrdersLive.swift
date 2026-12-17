@@ -1,0 +1,369 @@
+import Foundation
+import CheinDesign
+import CheinRoute
+import L13Orders
+
+/// Live data for the L13 pages (我的订单 / 订单详情 / 取消并退款 / 票夹 / 入场码 / 优惠券 / 出示核销码).
+/// Built from the same AppSession readers and reviewed services as the old screens:
+/// - orders: `ownedOrderReader` (`ProfileOrdersView` / `ProfileOrderDetailView`), state from `historyState()`;
+/// - cancel / cancel-refund: `OrderLifecycleCoordinator` fenced by `OwnedOrderLifecycleReader` and the session's
+///   reviewed write factory (`OwnedOrdersLifecycleHost`), so every existing gate still applies;
+/// - tickets: `ticketWalletReader` (`SessionTicketWalletHost`), MP 票夹 rule F13 (`isWalletUsable` / `isRefunding`);
+/// - entry codes: `makeVerificationCodeCoordinator` (`api/verify/dyncode/issue`), memory only;
+/// - coupons: `accountCollectionReader` (`AccountCollectionCouponsView`).
+@MainActor
+final class L13OrdersLive: L13OrdersData {
+    private weak var session: AppSession?
+    private var lifecycle: OrderLifecycleCoordinator?
+    private var lifecycleIdentity: ProfileReadIdentity?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    // MARK: Access
+
+    var access: L13Access {
+        guard let session, session.account != nil, session.token != nil else { return .signedOut }
+        // MP order.js:20-21: a merchant's 我的订单 is 我的项目 (MERCHANT scope).
+        if PlayerLaunch.merchantCenterEnabled, session.account?.effectiveRole == "merchant" { return .noPermission }
+        return .allowed
+    }
+
+    // MARK: Orders
+
+    func orders() async -> CheinLoad<[L13Order]> {
+        guard let session else { return .failed(message: L13LiveText.unavailable) }
+        let reader = session.ownedOrderReader
+        do {
+            var rows: [ProfileOrder] = []
+            var page = 1
+            // Paged like 我的订单 (`scene-member-order-history`), bounded so a bad `total` cannot loop.
+            while page <= 30 {
+                let next = try await reader.profileOrderHistory(pageNum: page)
+                rows.append(contentsOf: next.rows)
+                if !next.hasMore { break }
+                page += 1
+            }
+            if rows.isEmpty { return .empty }
+            let now = Date()
+            let mapped: [L13Order] = rows.map { L13LiveMap.order($0, now: now) }
+            return .loaded(mapped)
+        } catch {
+            return .failed(message: L13LiveText.message(error))
+        }
+    }
+
+    func order(id: String) async -> CheinLoad<L13Order> {
+        guard let session, let number = Int(id), number > 0 else { return .failed(message: L13LiveText.unavailable) }
+        do {
+            let row = try await session.ownedOrderReader.profileOrder(id: number)
+            guard row.id == number else { return .failed(message: L13LiveText.unavailable) }
+            return .loaded(L13LiveMap.order(row, now: Date()))
+        } catch {
+            return .failed(message: L13LiveText.message(error))
+        }
+    }
+
+    // MARK: Writes
+
+    func cancelOrder(id: String) async -> L13WriteResult {
+        await runLifecycle(.cancel, id: id)
+    }
+
+    func refundOrder(id: String) async -> L13WriteResult {
+        await runLifecycle(.refund, id: id)
+    }
+
+    /// load (fresh `info`) → local review → confirm, the same steps the old detail's review sheet takes.
+    private func runLifecycle(_ action: OrderLifecycleAction, id: String) async -> L13WriteResult {
+        guard let coordinator = currentLifecycle() else { return .needsSignIn }
+        guard let number = Int(id), number > 0 else { return .refused(message: L13LiveText.unavailable) }
+        await coordinator.load(id: number)
+        if let issue = coordinator.issue { return L13LiveText.result(issue, server: coordinator.serverMessage) }
+        coordinator.prepare(action, orderID: number)
+        guard let review = coordinator.review else {
+            return L13LiveText.result(coordinator.issue ?? .ineligible, server: coordinator.serverMessage)
+        }
+        await coordinator.confirm(reviewID: review.id)
+        if let issue = coordinator.issue { return L13LiveText.result(issue, server: coordinator.serverMessage) }
+        guard let attempt = coordinator.attempt(orderID: number) else { return .unknown }
+        switch attempt {
+        case .responseReceived, .acknowledged:
+            return .done
+        case .submitted, .outcomeUnknown, .paymentObserved:
+            return .unknown
+        }
+    }
+
+    private func currentLifecycle() -> OrderLifecycleCoordinator? {
+        guard let session else { return nil }
+        let identity = session.ownedOrderReader.identity
+        guard identity != nil else { return nil }
+        if let lifecycle, lifecycleIdentity == identity { return lifecycle }
+        let made = OrderLifecycleCoordinator(
+            reader: OwnedOrderLifecycleReader(origin: session.ownedOrderReader, base: session.orderLifecycleReader),
+            production: { [weak session] in session?.makeOrderLifecycleDispatcher() })
+        lifecycle = made
+        lifecycleIdentity = identity
+        return made
+    }
+
+    // MARK: Tickets
+
+    func tickets() async -> CheinLoad<[L13Ticket]> {
+        guard let session else { return .failed(message: L13LiveText.unavailable) }
+        do {
+            let snapshot = try await session.ticketWalletReader.ticketWallet()
+            // MP 票夹 F13: usable tickets, plus refunding ones (shown locked); upcoming ones last.
+            let held = snapshot.tickets.filter { $0.isWalletUsable || $0.isRefunding }
+            let ordered = held.filter { !$0.isUpcoming } + held.filter { $0.isUpcoming }
+            if ordered.isEmpty { return .empty }
+            let mapped: [L13Ticket] = ordered.map { L13LiveMap.ticket($0) }
+            return .loaded(mapped)
+        } catch {
+            return .failed(message: L13LiveText.message(error))
+        }
+    }
+
+    func entryCode(ticketID: String) async -> L13EntryCode {
+        guard let session else { return .failed(message: L13LiveText.unavailable) }
+        guard let number = Int(ticketID), number > 0 else { return .failed(message: L13LiveText.unavailable) }
+        let coordinator = session.makeVerificationCodeCoordinator(target: VerificationCodeTarget(kind: .ticket, id: number))
+        await coordinator.present()
+        switch coordinator.phase {
+        case .ready:
+            guard let code = coordinator.displayCode else { return .failed(message: L13LiveText.codeFailed) }
+            return .code(value: code, seconds: coordinator.remainingSeconds > 0 ? coordinator.remainingSeconds : 30)
+        case .chooseSeat:
+            return .chooseSeat(count: coordinator.seatCount)
+        case .login:
+            return .needsSignIn
+        default:
+            return .failed(message: coordinator.serverMessage ?? L13LiveText.codeFailed)
+        }
+    }
+
+    // MARK: Coupons
+
+    func coupons() async -> CheinLoad<[L13Coupon]> {
+        guard let session else { return .failed(message: L13LiveText.unavailable) }
+        do {
+            let rows = try await session.accountCollectionReader.ownedCoupons(keyword: nil)
+            if rows.isEmpty { return .empty }
+            let now = Date()
+            let mapped: [L13Coupon] = rows.map { L13LiveMap.coupon($0, now: now) }
+            return .loaded(mapped)
+        } catch {
+            return .failed(message: L13LiveText.message(error))
+        }
+    }
+
+    func coupon(id: String) async -> CheinLoad<L13Coupon> {
+        guard let session, let number = Int(id), number > 0 else { return .empty }
+        do {
+            let row = try await session.accountCollectionReader.ownedCoupon(id: number)
+            guard row.id == number else { return .empty }
+            return .loaded(L13LiveMap.coupon(row, now: Date()))
+        } catch {
+            return .failed(message: L13LiveText.message(error))
+        }
+    }
+}
+
+@MainActor
+enum L13OrdersLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L13OrdersData.self, L13OrdersLive(session: session))
+    }
+}
+
+/// Core → L13 value types. Unknown values stay a dash; nothing is synthesized.
+enum L13LiveMap {
+    static func text(_ value: String?) -> CheinCopy {
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let shown = trimmed.isEmpty ? "—" : trimmed
+        return CheinCopy(zh: shown, en: shown)
+    }
+
+    /// `yyyy-MM-dd HH:mm:ss` → `MM.dd HH:mm` (source text only; never parsed into a status).
+    static func short(_ value: String?) -> String? {
+        guard let value, value.count >= 16 else { return value }
+        let chars = Array(value)
+        return String(chars[5...6]) + "." + String(chars[8...9]) + " " + String(chars[11...15])
+    }
+
+    static func number(_ value: Decimal?) -> Double {
+        guard let value else { return 0 }
+        return NSDecimalNumber(decimal: value).doubleValue
+    }
+
+    static func status(_ state: OrderLifecycleState) -> L13OrderStatus {
+        switch state {
+        case .manualRefund: return .manualRefund
+        case .refunding: return .refunding
+        case .refunded: return .refunded
+        case .pendingPayment: return .pendingPayment
+        case .cancelled, .expired: return .cancelled
+        case .completed: return .completed
+        case .nonRefundable: return .nonRefundable
+        case .notStarted: return .notStarted
+        // Unknown offers no write (the detail shows no cancel / refund for 进行中).
+        case .inProgress, .unknown: return .inProgress
+        }
+    }
+
+    static func order(_ row: ProfileOrder, now: Date) -> L13Order {
+        let state = status(row.historyState(now: now))
+        let mode: CheinCopy
+        let tone: L13Tone
+        if row.ownerType == 2 {
+            mode = CheinCopy(zh: "活动", en: "Events"); tone = .mute
+        } else if row.sourceMode == .freeExplore {
+            mode = CheinCopy(zh: "自由探索", en: "Free Explore"); tone = .ok
+        } else {
+            mode = CheinCopy(zh: "城市定向", en: "City Orienteering"); tone = .warn
+        }
+        let start = short(row.startDate) ?? ""
+        let end = short(row.endDate) ?? ""
+        let when = start.isEmpty && end.isEmpty ? "—" : (end.isEmpty ? start : "\(start) – \(end)")
+        let qty = max(row.orderNum ?? 1, 1)
+        let pointYuan = number(row.pointDeductAmount)
+        let cash = number(row.actualPaidAmount)
+        let free = row.historyFacts.totalAmountIsZero && cash == 0 && pointYuan == 0
+        let address = row.addressName ?? row.meetingPoint
+        let facts = L13OrderFacts(
+            paidAt: row.paymentTime,
+            registrant: row.realName,
+            phone: row.phone,
+            signupDate: row.createTime,
+            redeemedAt: row.verificationTime,
+            validUntil: row.expiresAt ?? row.endDate)
+        let reason: CheinCopy? = row.detailFacts.refundReason.map { CheinCopy(zh: $0, en: $0) }
+        return L13Order(
+            id: String(row.id),
+            title: text(row.title),
+            mode: mode,
+            modeTone: tone,
+            when: CheinCopy(zh: when, en: when),
+            address: address.map { CheinCopy(zh: $0, en: $0) },
+            status: state,
+            price: (cash + pointYuan) / Double(qty),
+            qty: qty,
+            points: row.pointUsed ?? 0,
+            pointYuan: pointYuan,
+            number: row.registrationNo ?? String(row.id),
+            ticket: text(row.ticketName ?? row.party?.text),
+            org: text(row.organizerName ?? row.club?.name),
+            team: false,
+            free: free,
+            reason: reason,
+            transactionID: row.detailFacts.transactionID,
+            canRefund: row.refundable,
+            facts: facts)
+    }
+
+    static func ticket(_ row: TicketWalletTicket) -> L13Ticket {
+        let activity = row.ownerType == 2
+        let explore = row.productType == 2
+        let mode = activity ? "活动" : (explore ? "自由探索" : "城市定向")
+        let modeEN = activity ? "Events" : (explore ? "Free Explore" : "City Orienteering")
+        let place = row.addressName.map { " · \($0)" } ?? ""
+        var tag: CheinCopy?
+        if row.isRefunding {
+            tag = CheinCopy(zh: "退款中", en: "Refunding")
+        } else if row.isUpcoming {
+            if let day = row.upcomingStartMonthDay {
+                tag = CheinCopy(zh: "\(day.month)月\(day.day)日开始", en: "Starts \(day.month)/\(day.day)")
+            } else {
+                tag = CheinCopy(zh: "即将开始", en: "Starting soon")
+            }
+        } else if let cleared = row.clearedFlag {
+            tag = cleared ? CheinCopy(zh: "已通关", en: "Cleared") : CheinCopy(zh: "未通关", en: "Not cleared")
+        }
+        let until = short(row.usableUntil ?? row.endDate)
+        let expiry: CheinCopy? = until.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
+        return L13Ticket(
+            id: String(row.id),
+            title: text(row.title),
+            subtitle: CheinCopy(zh: mode + place, en: modeEN + place),
+            tag: tag,
+            expiry: expiry,
+            tone: activity ? .info : (explore ? .ok : .warn),
+            team: nil,
+            orderID: String(row.id),
+            locked: row.isRefunding || row.isUpcoming,
+            completed: row.clearedFlag == true,
+            noGame: activity)
+    }
+
+    static func coupon(_ row: AccountCollectionCoupon, now: Date) -> L13Coupon {
+        let state: L13CouponState
+        switch row.useStatus {
+        case 0?: state = .ready
+        case 1?: state = .used
+        case 2?: state = .expired
+        default: state = .voided
+        }
+        let notStarted = state == .ready && (sourceDate(row.startTime).map { $0 > now } ?? false)
+        var shop: CheinCopy?
+        if let name = row.shopName {
+            let line = row.shopAddress.map { "\(name) · \($0)" } ?? name
+            shop = CheinCopy(zh: line, en: line)
+        }
+        let endDay = row.endTime.map { String($0.prefix(10)) }
+        let date = endDay.map { CheinCopy(zh: "有效期至 \($0)", en: "Valid until \($0)") } ?? text(nil)
+        let used: CheinCopy? = row.usedTime.map { CheinCopy(zh: "\($0) 已核销", en: "Redeemed \($0)") }
+        return L13Coupon(
+            id: String(row.id),
+            name: text(row.name),
+            status: state,
+            notStarted: notStarted,
+            detail: text(row.displayDescription),
+            shop: shop,
+            date: date,
+            merchant: text(row.shopName ?? row.name),
+            used: used)
+    }
+
+    /// Source times are Beijing `yyyy-MM-dd HH:mm:ss`.
+    static func sourceDate(_ value: String?) -> Date? {
+        guard let value, !value.isEmpty else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter.date(from: value)
+    }
+}
+
+/// Short player-facing failure lines (zh first, as the old screens).
+enum L13LiveText {
+    private static var chinese: Bool { Locale.preferredLanguages.first?.hasPrefix("zh") ?? true }
+    private static func pick(_ zh: String, _ en: String) -> String { chinese ? zh : en }
+
+    static var unavailable: String { pick("暂时无法读取，请稍后重试", "Couldn't load. Try again later") }
+    static var codeFailed: String { pick("入场码生成失败，请重试", "Couldn't create the entry code. Try again") }
+
+    static func message(_ error: Error) -> String {
+        if let api = error as? APIError, api == .unauthorized { return pick("登录已失效，请重新登录", "Session expired. Sign in again") }
+        return unavailable
+    }
+
+    static func result(_ issue: OrderLifecycleCoordinatorIssue, server: String?) -> L13WriteResult {
+        switch issue {
+        case .login:
+            return .needsSignIn
+        case .ineligible:
+            return .refused(message: server ?? pick("当前订单状态不支持此操作", "This order can't do that right now"))
+        case .alreadyAttempted:
+            return .unknown
+        case .dispatchDisabled, .notConfigured:
+            return .refused(message: pick("此版本暂不支持该操作，请联系客服", "Not available in this version. Contact Support"))
+        case .network:
+            return .refused(message: pick("网络不可用，请稍后重试", "No connection. Try again later"))
+        default:
+            return .refused(message: server ?? unavailable)
+        }
+    }
+}

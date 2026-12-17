@@ -57,8 +57,31 @@ struct L13RefundView: View {
             if next != showTitle { showTitle = next }
         }
         .onAppear(perform: prime)
+        .task { await reloadLive() }
         .task(id: live) {
             guard live == "submitting" else { return }
+            if let data = session.data {
+                // Live: the reviewed cancel-refund service; the whole order is refunded.
+                let id = order.id
+                let result = await data.refundOrder(id: id)
+                switch result {
+                case .done:
+                    _ = await session.l13LoadOrder(data, id: id)
+                    session.updateOrder(id) { $0.reason = reason >= 0 ? L13Fixtures.reasons[reason] : nil }
+                    live = "success"
+                    session.pulse(.success)
+                case .needsSignIn:
+                    live = "normal"
+                    session.go("login")
+                case .refused(let message):
+                    live = "failed"
+                    session.toast(CheinCopy(zh: message, en: message), haptic: .error)
+                case .unknown:
+                    live = "failed"
+                    session.toast(L13LiveCopy.writeUnknown, haptic: .warning)
+                }
+                return
+            }
             try? await Task.sleep(nanoseconds: 1_400_000_000)
             session.updateOrder(order.id) {
                 $0.status = .refunding
@@ -67,6 +90,20 @@ struct L13RefundView: View {
             live = "success"
             session.pulse(.success)
         }
+    }
+
+    /// Live: make sure this order is read (deep link), and show 不可退款 when the server says it can't be refunded.
+    private func reloadLive() async {
+        guard state == "normal", let data = session.data else { return }
+        let id = ref ?? session.orderID
+        if !session.orders.contains(where: { $0.id == id }) {
+            live = "loading"
+            let next = await session.l13LoadOrder(data, id: id)
+            live = next == "normal" ? "normal" : "failed"
+            primed = false
+            prime()
+        }
+        if live == "normal", order.canRefund == false { live = "closed" }
     }
 
     private func prime() {
@@ -143,7 +180,8 @@ struct L13RefundView: View {
                 L13LargeTitle(copy: L13Copy.refundTitle)
                 summary
                     .padding(.top, CheinSpace.side)
-                if order.qty > 1 {
+                // Live refunds cover the whole order (cancel-refund has no seat count), so no seat stepper.
+                if order.qty > 1 && session.data == nil {
                     L13SectionTitle(copy: L13Copy.howMany)
                     L13Group {
                         HStack {
@@ -381,6 +419,12 @@ struct L13RefundView: View {
                 guard refreshing == false else { return }
                 refreshing = true
                 Task {
+                    if let data = session.data {
+                        let next = await session.l13LoadOrder(data, id: order.id)
+                        refreshing = false
+                        live = next == "normal" ? (order.canRefund == false ? "closed" : "normal") : "failed"
+                        return
+                    }
                     try? await Task.sleep(nanoseconds: 900_000_000)
                     refreshing = false
                     live = "normal"
@@ -409,7 +453,10 @@ struct L13RefundView: View {
                         confirm: L13Copy.submitRequest,
                         cancel: L13Copy.cancel,
                         destructive: false,
-                        onConfirm: { session.toast(L13Copy.manualSent, haptic: .success) }
+                        onConfirm: {
+                            // Live: no manual after-sale write is wired here; the request goes through Support.
+                            if session.data != nil { session.sheet = .customerService } else { session.toast(L13Copy.manualSent, haptic: .success) }
+                        }
                     ))
                 }
                 CheinButton(L13Copy.contact.text(lang), kind: .secondary) { session.sheet = .customerService }

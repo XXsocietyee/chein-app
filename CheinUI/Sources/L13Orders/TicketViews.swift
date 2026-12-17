@@ -393,6 +393,9 @@ struct L13TicketWalletView: View {
     @State private var lit = false
     @State private var launchHaptic = 0
     @State private var covers: [L13Cover] = []
+    /// Live: the server-issued entry code for the flipped ticket (memory only) and its lifetime.
+    @State private var liveCode: String?
+    @State private var liveCodeSeconds = 0
 
     init(state: String) {
         self.state = state
@@ -416,7 +419,8 @@ struct L13TicketWalletView: View {
     }
 
     private var tickets: [L13Ticket] { session.tickets }
-    private var current: L13Ticket { tickets[min(max(index, 0), tickets.count - 1)] }
+    // A live wallet can be empty; the deck is hidden then, so the placeholder is never drawn.
+    private var current: L13Ticket { tickets.isEmpty ? L13Fixtures.tickets[0] : tickets[min(max(index, 0), tickets.count - 1)] }
 
     private var showsDeck: Bool {
         switch live {
@@ -504,6 +508,24 @@ struct L13TicketWalletView: View {
         }
         .task(id: qr) { await resolveCode() }
         .task(id: launching) { await finishLaunch() }
+        .task { await reloadLive() }
+    }
+
+    /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state.
+    private func reloadLive() async {
+        guard state == "normal", let data = session.data else { return }
+        live = "loading"
+        live = await session.l13LoadTickets(data)
+        index = min(index, max(tickets.count - 1, 0))
+    }
+
+    private func retryLive() {
+        if session.data != nil {
+            Task { await reloadLive() }
+        } else {
+            live = "normal"
+            session.pulse(.success)
+        }
     }
 
     // At accessibility sizes the title, team, ticket and controls own their height.
@@ -540,7 +562,7 @@ struct L13TicketWalletView: View {
             // `.ticketing-b-wbg`: the current ticket's own picture (or home-bg), blurred 22,
             // saturate 1.15, scale 1.1, cross-fading with the deck; then `.ticketing-b-wmask`.
             CheinColor.ground
-            ForEach(L13Fixtures.tickets) { item in
+            ForEach(tickets) { item in
                 CheinPicture(L13Pictures.walletBackdrop(item.id))
                     .scaleEffect(1.1)
                     .blur(radius: 22)
@@ -594,13 +616,11 @@ struct L13TicketWalletView: View {
             .padding(.horizontal, CheinSpace.side)
         case "error":
             L13BusyStatus(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, actionTitle: L13Copy.retry) {
-                live = "normal"
-                session.pulse(.success)
+                retryLive()
             }
         case "focus-missing":
             L13BusyStatus(title: L13Copy.focusMissing, detail: L13Copy.focusMissingDetail, actionTitle: L13Copy.retry) {
-                live = "normal"
-                session.pulse(.success)
+                retryLive()
             }
         case "signed-out":
             L13BusyStatus(title: L13Copy.walletLogin, detail: L13Copy.walletLoginDetail, symbol: "person", actionTitle: L13Copy.logIn, waits: false) {
@@ -745,6 +765,7 @@ struct L13TicketWalletView: View {
             flipped: isCurrent && flipped && !ticket.locked,
             qr: qr,
             seed: seed,
+            liveCode: isCurrent ? liveCode : nil,
             dragging: !reduceMotion && drag != 0 && isCurrent,
             drag: displayDrag,
             onFlip: flip,
@@ -1046,12 +1067,52 @@ struct L13TicketWalletView: View {
     }
 
     private func resolveCode() async {
+        if let data = session.data {
+            await resolveLiveCode(data)
+            return
+        }
         guard qr == "loading" else { return }
         let bump = bumpSeed
         try? await Task.sleep(nanoseconds: bump ? 700_000_000 : 650_000_000)
         guard !Task.isCancelled, qr == "loading" else { return }
         if bump { seed += 1 }
         qr = "ready"
+    }
+
+    /// Live: issue the entry code (`api/verify/dyncode/issue`); when it lapses the card asks to regenerate.
+    private func resolveLiveCode(_ data: L13OrdersData) async {
+        if qr == "ready", liveCode != nil {
+            let seconds = max(liveCodeSeconds, 1)
+            try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
+            guard !Task.isCancelled, qr == "ready" else { return }
+            liveCode = nil
+            qr = "error"
+            return
+        }
+        guard qr == "loading" else {
+            if qr == "idle" { liveCode = nil }
+            return
+        }
+        let result = await data.entryCode(ticketID: current.id)
+        guard !Task.isCancelled, qr == "loading" else { return }
+        switch result {
+        case .code(let value, let seconds):
+            liveCode = value
+            liveCodeSeconds = seconds
+            qr = "ready"
+        case .chooseSeat:
+            liveCode = nil
+            qr = "error"
+            session.toast(L13LiveCopy.chooseSeat, haptic: .warning)
+        case .needsSignIn:
+            liveCode = nil
+            qr = "error"
+            session.toast(L13LiveCopy.codeSignIn, haptic: .warning)
+        case .failed(let message):
+            liveCode = nil
+            qr = "error"
+            session.toast(CheinCopy(zh: message, en: message), haptic: .error)
+        }
     }
 
     private func finishLaunch() async {
@@ -1069,6 +1130,8 @@ private struct L13TicketFace: View {
     let flipped: Bool
     let qr: String
     let seed: Int
+    /// Live: the server code to draw as a real QR; nil keeps the prototype art (samples).
+    var liveCode: String? = nil
     let dragging: Bool
     let drag: CGFloat
     let onFlip: () -> Void
@@ -1325,7 +1388,13 @@ private struct L13TicketFace: View {
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "重新生成入场码", en: "Regenerate the entry code").text(lang)))
             } else if qr == "ready" {
-                L13QRCode(seed: ticket.id + "\(seed)")
+                Group {
+                    if let liveCode {
+                        L13LiveQR(text: liveCode)
+                    } else {
+                        L13QRCode(seed: ticket.id + "\(seed)")
+                    }
+                }
                     .padding(CheinRadius.xs)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onFlip)
@@ -1373,6 +1442,9 @@ struct L13TicketDetailView: View {
     @State private var brightTold: Date?
     @State private var brightnessHint: CheinCopy?
     @State private var covers: [L13Cover] = []
+    /// Live: the server-issued entry code (memory only); nil while issuing.
+    @State private var liveCode: String?
+    @State private var issuing = false
 
     let ticket: L13Ticket
 
@@ -1422,6 +1494,7 @@ struct L13TicketDetailView: View {
         .onAppear(perform: announceBright)
         .onChange(of: live) { _, _ in announceBright() }
         .task(id: live) { await tick() }
+        .task { await issueLive() }
     }
 
     private var loading: some View {
@@ -1580,7 +1653,16 @@ struct L13TicketDetailView: View {
                 retryPrompt
             } else {
                 Button(action: refresh) {
-                    L13QRCode(seed: ticket.id + "\(seed)")
+                    Group {
+                        if let liveCode {
+                            L13LiveQR(text: liveCode)
+                        } else if session.data != nil {
+                            L13QRCode(seed: "error", dimmed: true)
+                                .blur(radius: CheinRadius.s / 2)
+                        } else {
+                            L13QRCode(seed: ticket.id + "\(seed)")
+                        }
+                    }
                         .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
                         .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
                         .overlay { if live != "offline" { L13ScanBand() } }
@@ -1782,15 +1864,51 @@ struct L13TicketDetailView: View {
     }
 
     private func refresh() {
+        if session.data != nil {
+            Task { await issueLive(announce: true) }
+            return
+        }
         seed += 1
         left = 30
         session.toast(L13Copy.codeRefreshed, haptic: .light)
+    }
+
+    /// Live: issue this ticket's entry code (`api/verify/dyncode/issue`); the countdown is the server's lifetime.
+    private func issueLive(announce: Bool = false) async {
+        guard let data = session.data, !issuing else { return }
+        issuing = true
+        defer { issuing = false }
+        liveCode = nil
+        let result = await data.entryCode(ticketID: ticket.id)
+        switch result {
+        case .code(let value, let seconds):
+            liveCode = value
+            left = max(seconds, 1)
+            if live == "error" { live = "normal" }
+            if announce { session.toast(L13Copy.codeRefreshed, haptic: .light) }
+        case .chooseSeat:
+            live = "error"
+            session.toast(L13LiveCopy.chooseSeat, haptic: .warning)
+        case .needsSignIn:
+            live = "error"
+            session.toast(L13LiveCopy.codeSignIn, haptic: .warning)
+        case .failed(let message):
+            live = "error"
+            session.toast(CheinCopy(zh: message, en: message), haptic: .error)
+        }
     }
 
     private func retry() {
         guard !retrying else { return }
         retrying = true
         session.pulse(.light)
+        if session.data != nil {
+            Task {
+                await issueLive()
+                retrying = false
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
             retrying = false
@@ -1818,6 +1936,12 @@ struct L13TicketDetailView: View {
             if spoken {
                 left -= 1
                 if left <= 0 {
+                    if session.data != nil {
+                        // Live: the code lapsed; issue a fresh one (the old one is dead server-side).
+                        left = 30
+                        await issueLive()
+                        continue
+                    }
                     left = 30
                     seed += 1
                 }
@@ -2025,7 +2149,7 @@ struct L13CoverHost: View {
         case .ticketMenu(let refundOrderID):
             rows([
                 item(L13Copy.viewOrder) {
-                    let ticket = L13Fixtures.ticket(session.ticketID)
+                    let ticket = session.currentTicket
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("order-detail"))
                 },
@@ -2153,7 +2277,7 @@ struct L13CoverHost: View {
     }
 
     private var info: some View {
-        let coupon = L13Fixtures.coupon(session.couponID)
+        let coupon = session.currentCoupon
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
             L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
@@ -2174,7 +2298,7 @@ struct L13CoverHost: View {
                 drag = 0
                 stack.removeAll()
                 if refunding {
-                    let ticket = L13Fixtures.ticket(session.ticketID)
+                    let ticket = session.currentTicket
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("refund"))
                 } else {
@@ -2199,7 +2323,7 @@ struct L13CoverHost: View {
         case .wallet: L13Copy.addWalletTitle
         case .service: L13Copy.contact
         case .couponRules: L13Copy.couponHelp
-        case .couponInfo: L13Fixtures.coupon(session.couponID).name
+        case .couponInfo: session.currentCoupon.name
         case .map(let address): address
         case .call: L13Copy.callTitle
         case .refund: L13Copy.refundAsk

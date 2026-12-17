@@ -75,7 +75,18 @@ final class L13Session: ObservableObject {
     @Published var path: [L13Hop] = []
     @Published var projectDestination: L13Hop?
     var rootBack: (@MainActor () -> Void)?
-    @Published var orders: [L13Order] = L13Fixtures.orders
+    /// The app's live provider; nil in previews, CheinHost and tests (the prototype samples stay).
+    let data: L13OrdersData?
+    @Published var orders: [L13Order]
+    /// Live wallet tickets and coupons; nil until read (and always nil without a live provider).
+    @Published var liveTickets: [L13Ticket]?
+    @Published var liveCoupons: [L13Coupon]?
+
+    init() {
+        let resolved = CheinData.resolve(L13OrdersData.self)
+        data = resolved
+        orders = resolved == nil ? L13Fixtures.orders : []
+    }
     @Published var sheetStack: [L13Presented] = []
     @Published var sheetDrag: CGFloat = 0
     @Published var holdMenu: [L13HoldAction]?
@@ -216,7 +227,10 @@ final class L13Session: ObservableObject {
     }
 
     var tickets: [L13Ticket] {
-        L13Fixtures.tickets.map { ticket in
+        // Live tickets arrive already locked / completed from the server facts.
+        if let liveTickets { return liveTickets }
+        if data != nil { return [] }
+        return L13Fixtures.tickets.map { ticket in
             let status = orders.first { $0.id == ticket.orderID }?.status
             switch status {
             case .completed:
@@ -238,6 +252,21 @@ final class L13Session: ObservableObject {
         if ticket.locked { return ticket.tag ?? L13Copy.focusMissing }
         return ticket.completed ? L13Copy.clearedNoCode : nil
     }
+
+    var coupons: [L13Coupon] {
+        if let liveCoupons { return liveCoupons }
+        return data == nil ? L13Fixtures.coupons : []
+    }
+
+    /// The coupon with this id; samples fall back to the first sample (as before), live data to nil.
+    func coupon(_ id: String) -> L13Coupon? {
+        if let found = coupons.first(where: { $0.id == id }) { return found }
+        return data == nil ? L13Fixtures.coupon(id) : nil
+    }
+
+    /// The ticket / coupon sheets and menus act on (`ticketID` / `couponID`). They only open from a shown item.
+    var currentTicket: L13Ticket { tickets.first { $0.id == ticketID } ?? tickets.first ?? L13Fixtures.ticket(ticketID) }
+    var currentCoupon: L13Coupon { coupon(couponID) ?? coupons.first ?? L13Fixtures.coupon(couponID) }
 
     func order(id: String? = nil) -> L13Order {
         L13Fixtures.order(id ?? orderID, in: orders)

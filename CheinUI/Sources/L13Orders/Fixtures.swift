@@ -1,6 +1,6 @@
 import CheinDesign
 
-enum L13Tone {
+public enum L13Tone: Sendable {
     case ok
     case warn
     case info
@@ -8,7 +8,7 @@ enum L13Tone {
     case err
 }
 
-enum L13OrderStatus: String {
+public enum L13OrderStatus: String, Sendable {
     case pendingPayment = "pending_payment"
     case notStarted = "not_started"
     case inProgress = "in_progress"
@@ -80,8 +80,8 @@ enum L13OrderStatus: String {
     }
 }
 
-struct L13Order: Identifiable {
-    let id: String
+public struct L13Order: Identifiable, Sendable {
+    public let id: String
     let title: CheinCopy
     let mode: CheinCopy
     let modeTone: L13Tone
@@ -98,6 +98,23 @@ struct L13Order: Identifiable {
     let team: Bool
     let free: Bool
     var reason: CheinCopy?
+    /// Live only: the payment transaction id from the order read (nil in samples and when absent).
+    var transactionID: String?
+    /// Live only: the order can be refunded right now (`refundable`, paid, not scanned). Nil in samples.
+    var canRefund: Bool?
+    /// Live only: server display facts for the detail page. Nil in samples (the prototype lines show).
+    var facts: L13OrderFacts?
+
+    public init(id: String, title: CheinCopy, mode: CheinCopy, modeTone: L13Tone, when: CheinCopy, address: CheinCopy?,
+                status: L13OrderStatus, price: Double, qty: Int, points: Int, pointYuan: Double, number: String,
+                ticket: CheinCopy, org: CheinCopy, team: Bool, free: Bool, reason: CheinCopy?,
+                transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil) {
+        self.id = id; self.title = title; self.mode = mode; self.modeTone = modeTone; self.when = when
+        self.address = address; self.status = status; self.price = price; self.qty = qty; self.points = points
+        self.pointYuan = pointYuan; self.number = number; self.ticket = ticket; self.org = org; self.team = team
+        self.free = free; self.reason = reason; self.transactionID = transactionID; self.canRefund = canRefund
+        self.facts = facts
+    }
 
     var gross: Double { price * Double(qty) }
     var wechat: Double { gross - pointYuan }
@@ -105,13 +122,34 @@ struct L13Order: Identifiable {
     var explore: Bool { mode.zh == "自由探索" }
 }
 
-struct L13TeamRef {
-    let title: CheinCopy
-    let count: String
+/// Display text from the live order read (already formatted by the app). Missing values stay nil and show a dash.
+public struct L13OrderFacts: Sendable {
+    var paidAt: String?
+    var registrant: String?
+    /// Server-masked; never unmasked locally.
+    var phone: String?
+    var signupDate: String?
+    var redeemedAt: String?
+    var validUntil: String?
+
+    public init(paidAt: String?, registrant: String?, phone: String?, signupDate: String?, redeemedAt: String?, validUntil: String?) {
+        self.paidAt = paidAt; self.registrant = registrant; self.phone = phone
+        self.signupDate = signupDate; self.redeemedAt = redeemedAt; self.validUntil = validUntil
+    }
 }
 
-struct L13Ticket: Identifiable {
-    let id: String
+public struct L13TeamRef: Sendable {
+    let title: CheinCopy
+    let count: String
+
+    public init(title: CheinCopy, count: String) {
+        self.title = title
+        self.count = count
+    }
+}
+
+public struct L13Ticket: Identifiable, Sendable {
+    public let id: String
     let title: CheinCopy
     let subtitle: CheinCopy
     var tag: CheinCopy?
@@ -122,17 +160,24 @@ struct L13Ticket: Identifiable {
     var locked: Bool
     var completed: Bool
     let noGame: Bool
+
+    public init(id: String, title: CheinCopy, subtitle: CheinCopy, tag: CheinCopy?, expiry: CheinCopy?, tone: L13Tone,
+                team: L13TeamRef?, orderID: String, locked: Bool, completed: Bool, noGame: Bool) {
+        self.id = id; self.title = title; self.subtitle = subtitle; self.tag = tag; self.expiry = expiry
+        self.tone = tone; self.team = team; self.orderID = orderID; self.locked = locked
+        self.completed = completed; self.noGame = noGame
+    }
 }
 
-enum L13CouponState: Int {
+public enum L13CouponState: Int, Sendable {
     case ready = 0
     case used = 1
     case expired = 2
     case voided = 3
 }
 
-struct L13Coupon: Identifiable {
-    let id: String
+public struct L13Coupon: Identifiable, Sendable {
+    public let id: String
     let name: CheinCopy
     let status: L13CouponState
     let notStarted: Bool
@@ -141,6 +186,12 @@ struct L13Coupon: Identifiable {
     let date: CheinCopy
     let merchant: CheinCopy
     let used: CheinCopy?
+
+    public init(id: String, name: CheinCopy, status: L13CouponState, notStarted: Bool, detail: CheinCopy,
+                shop: CheinCopy?, date: CheinCopy, merchant: CheinCopy, used: CheinCopy?) {
+        self.id = id; self.name = name; self.status = status; self.notStarted = notStarted; self.detail = detail
+        self.shop = shop; self.date = date; self.merchant = merchant; self.used = used
+    }
 
     var label: CheinCopy {
         if notStarted { return L13Copy.notStarted }
@@ -227,7 +278,8 @@ enum L13Fixtures {
     ]
 
     static func order(_ id: String, in orders: [L13Order]) -> L13Order {
-        orders.first { $0.id == id } ?? orders[0]
+        // Live lists can be empty (still loading, or a deep link); the page shows its loading state then.
+        orders.first { $0.id == id } ?? orders.first ?? Self.orders[0]
     }
 
     static func ticket(_ id: String) -> L13Ticket {

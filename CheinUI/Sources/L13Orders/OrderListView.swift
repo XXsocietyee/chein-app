@@ -55,6 +55,14 @@ struct L13OrderListView: View {
         .onPreferenceChange(L13ScrollMinY.self) { y in
             hasScrolled = y < -1
         }
+        .task { await reloadLive() }
+    }
+
+    /// Live: read the owner's orders and show the page's loading / empty / error / signed-out state from them.
+    private func reloadLive() async {
+        guard state == "normal", let data = session.data else { return }
+        live = "loading"
+        live = await session.l13LoadOrders(data)
     }
 
     private var chipRow: some View {
@@ -137,6 +145,14 @@ struct L13OrderListView: View {
     private func recover() {
         guard retrying == false else { return }
         retrying = true
+        if session.data != nil {
+            Task {
+                await reloadLive()
+                retrying = false
+                if live == "normal" { session.pulse(.success) }
+            }
+            return
+        }
         Task {
             try? await Task.sleep(nanoseconds: 900_000_000)
             retrying = false
@@ -173,6 +189,10 @@ struct L13OrderListView: View {
                 cancel: L13Copy.notNow,
                 destructive: true,
                 onConfirm: {
+                    if let data = session.data {
+                        Task { _ = await session.l13Finish(await data.cancelOrder(id: order.id), orderID: order.id, success: L13Copy.cancelledToast, data: data) }
+                        return
+                    }
                     session.updateOrder(order.id) { $0.status = .cancelled }
                     session.toast(L13Copy.cancelledToast, haptic: .success)
                 }
@@ -185,6 +205,11 @@ struct L13OrderListView: View {
                 cancel: L13Copy.notNow,
                 destructive: true,
                 onConfirm: {
+                    if let data = session.data {
+                        // A free signup is paid (0 元): the server cancels it through cancel-refund.
+                        Task { _ = await session.l13Finish(await data.refundOrder(id: order.id), orderID: order.id, success: L13Copy.signupCancelled, data: data) }
+                        return
+                    }
                     session.updateOrder(order.id) { $0.status = .cancelled }
                     session.toast(L13Copy.signupCancelled, haptic: .success)
                 }
@@ -199,6 +224,11 @@ struct L13OrderListView: View {
 
     private func pay(_ order: L13Order) {
         guard payingID == nil else { return }
+        if session.data != nil {
+            // Payment stays behind the app's release switch; no simulated success on live orders.
+            session.toast(L13LiveCopy.payUnavailable, haptic: .warning)
+            return
+        }
         payingID = order.id
         session.pulse(.medium)
         Task {
