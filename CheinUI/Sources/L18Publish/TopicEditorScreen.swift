@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 enum TopicEditorMode { case publish, edit }
 
@@ -14,6 +15,10 @@ struct TopicEditorScreen: View {
     @Environment(\.l18PopAction) private var popAction
     @State private var live: String
     @State private var form: Draft
+    /// Live topic categories (`L18PublishData`); nil keeps the prototype category set.
+    @State private var liveCats: [L18PublishOption]?
+    /// Live reason under 这次还没有保存.
+    @State private var liveFail: CheinCopy?
     @State private var soldLocked: Bool
     @State private var seq = 40
     @State private var storyIndex = 0
@@ -290,8 +295,17 @@ struct TopicEditorScreen: View {
             undo = nil
             undoFloating = false
         }
+        .task { await loadLive() }
         .task(id: live) {
             guard live == "submitting" else { return }
+            if CheinData.resolve(L18PublishData.self) != nil {
+                // The topic submit (ProjectEditCoordinator draft → review) is not wired to this form yet:
+                // never report 已提交审核 for a theme that was not sent.
+                liveFail = c("这个版本暂时还不能在这里提交主题，已填写的内容会保留。", "This version can't submit themes from here yet. What you've entered is kept.")
+                buzz.play(.warning)
+                live = "failed"
+                return
+            }
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             guard live == "submitting" else { return }
             form.saved = "saved"
@@ -955,7 +969,7 @@ struct TopicEditorScreen: View {
     private var statusBanner: some View {
         if live == "failed" {
             VStack(alignment: .leading, spacing: 0) {
-                L18TopicEdResult(tone: .bad, title: c("这次还没有保存", "Not saved yet"), message: c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish.")) {
+                L18TopicEdResult(tone: .bad, title: c("这次还没有保存", "Not saved yet"), message: liveFail ?? c("网络开小差了，发布没有完成。", "Network hiccup; publishing didn’t finish.")) {
                     L18TopicEdPill(title: L18Copy.retry, kind: .primary, small: true, busy: busy == "retry") { retryPublish() }
                         .accessibilityLabel(c("重新发布", "Republish").text(lang))
                 }
@@ -1749,9 +1763,9 @@ struct TopicEditorScreen: View {
                     areaField(c("填写主题描述", "Enter theme description"), text: descBinding)
                 }
                 .id("fabu-desc")
-                labeled(c("主题类别", "Theme category"), trailing: form.cats.isEmpty ? c("选择类别", "Choose a category") : c(form.cats.map { Self.catName[$0] ?? $0 }.joined(separator: "、"), form.cats.map { Self.catEn[$0] ?? $0 }.joined(separator: ", "))) {
+                labeled(c("主题类别", "Theme category"), trailing: form.cats.isEmpty ? c("选择类别", "Choose a category") : c(form.cats.map { catZH($0) }.joined(separator: "、"), form.cats.map { catENName($0) }.joined(separator: ", "))) {
                     L18Flow(spacing: CheinRadius.xs) {
-                        ForEach(Self.catOrder, id: \.self) { key in
+                        ForEach(catOrder, id: \.self) { key in
                             catChip(key)
                         }
                     }
@@ -1833,13 +1847,47 @@ struct TopicEditorScreen: View {
         }
     }
 
+    // MARK: live data (L18PublishData)
+
+    private var catOrder: [String] {
+        guard let liveCats else { return Self.catOrder }
+        return liveCats.map { String($0.id) }
+    }
+
+    private func catZH(_ key: String) -> String {
+        if let liveCats { return liveCats.first(where: { String($0.id) == key })?.name ?? key }
+        return Self.catName[key] ?? key
+    }
+
+    private func catENName(_ key: String) -> String {
+        if let liveCats { return liveCats.first(where: { String($0.id) == key })?.name ?? key }
+        return Self.catEn[key] ?? key
+    }
+
+    /// Live publish entry: signed-out viewers get the prototype's signed-out state (deferred sign-in, as the
+    /// old screen's gate); signed-in viewers get the server's topic categories (`api/category/list` type 1).
+    private func loadLive() async {
+        guard mode == .publish, state == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
+        guard data.l18SignedIn else {
+            live = "signed-out"
+            return
+        }
+        var rows: [L18PublishOption] = []
+        if case .loaded(let loaded) = await data.l18Options(.topicCategories) { rows = loaded }
+        liveCats = rows
+        let keys: [String] = rows.map { String($0.id) }
+        form.cats = form.cats.filter { keys.contains($0) }
+    }
+
     private func catChip(_ key: String) -> some View {
         let on = form.cats.contains(key)
         return Button { toggleCat(key) } label: {
             HStack(spacing: 6) {
-                CheinPicture("topic-template/cat/" + key + ".png", mode: .fit)
-                    .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
-                L18Label(copy: c(Self.catName[key] ?? key, Self.catEn[key] ?? key), style: .footnote, weight: on ? .semibold : .medium, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
+                if liveCats == nil {
+                    CheinPicture("topic-template/cat/" + key + ".png", mode: .fit)
+                        .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                }
+                L18Label(copy: c(catZH(key), catENName(key)), style: .footnote, weight: on ? .semibold : .medium, color: on ? CheinColor.primaryText : CheinColor.textPrimary)
             }
             .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
             .padding(.leading, 6)
@@ -2759,7 +2807,7 @@ struct TopicEditorScreen: View {
                             L18Flow(spacing: 6) {
                                 L18TopicEdTag(copy: modeName(form.playMode))
                                 ForEach(form.cats, id: \.self) { key in
-                                    L18TopicEdTag(copy: c(Self.catName[key] ?? key, Self.catEn[key] ?? key))
+                                    L18TopicEdTag(copy: c(catZH(key), catENName(key)))
                                 }
                                 if !form.chapters.isEmpty {
                                     let count = form.chapters.reduce(0) { $0 + $1.nodes.count }
