@@ -14,6 +14,11 @@ struct InvitePage: View {
     @State private var shareOpen = false
     @State private var retried = false
     @State private var moreTaps = 0
+    /// Live invitees (L16GrowthData); nil keeps the prototype sample.
+    @State private var liveInvitees: [L16LiveInvitee]?
+    @State private var liveTotal: Int?
+    @State private var livePage = 1
+    @State private var liveTick = 0
 
     init(state: String) {
         self.state = state
@@ -21,7 +26,82 @@ struct InvitePage: View {
     }
 
     private var syncing: Bool { phase == "pending-sync" }
-    private var months: [L16InviteMonth] { L16Library.invites + (more ? [L16Library.moreInvites] : []) }
+    private var months: [L16InviteMonth] {
+        if let liveInvitees { return L16LiveMap.inviteMonths(liveInvitees) }
+        return L16Library.invites + (more ? [L16Library.moreInvites] : [])
+    }
+
+    private var liveEarned: [String] {
+        (liveInvitees ?? []).compactMap { item in
+            if case .earned(let points) = item.reward { return points }
+            return nil
+        }
+    }
+
+    private var rewardTotal: String {
+        guard liveInvitees != nil else { return "+360" }
+        var sum = Decimal(0)
+        for value in liveEarned { sum += Decimal(string: value) ?? 0 }
+        return "+" + NSDecimalNumber(decimal: sum).stringValue
+    }
+
+    private var invitedLine: CheinCopy {
+        guard let liveInvitees else {
+            return syncing
+                ? CheinCopy(zh: "已邀请 4 人", en: "4 invited")
+                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · Received by 3")
+        }
+        let invited = liveTotal ?? liveInvitees.count
+        let paid = liveEarned.count
+        return syncing
+            ? CheinCopy(zh: "已邀请 \(invited) 人", en: "\(invited) invited")
+            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · Received by \(paid)")
+    }
+
+    private func loadLive() async {
+        guard state == "normal", let data = L16Live.data else { return }
+        guard data.isSignedIn else { phase = "signed-out"; return }
+        phase = "loading"
+        let result = await data.invites(page: 1)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let page):
+            liveInvitees = page.invitees
+            liveTotal = page.total
+            livePage = 1
+            more = !page.hasMore
+            phase = page.invitees.isEmpty ? "empty" : (page.rewardsReady ? "normal" : "pending-sync")
+        case .empty:
+            liveInvitees = []
+            phase = "empty"
+        case .failed(let message):
+            phase = message == "signed-out" ? "signed-out" : "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func loadMoreLive(_ data: any L16GrowthData) {
+        Task { @MainActor in
+            let next = livePage + 1
+            let result = await data.invites(page: next)
+            loadingMore = false
+            switch result {
+            case .loaded(let page):
+                livePage = next
+                liveInvitees = (liveInvitees ?? []) + page.invitees
+                liveTotal = page.total ?? liveTotal
+                more = !page.hasMore
+                failedOnce = false
+                retried = false
+            case .empty:
+                more = true
+            case .failed, .loading:
+                failedOnce = true
+                retried = false
+            }
+        }
+    }
 
     var body: some View {
         L16Page(title: CheinCopy(zh: "邀请记录", en: "Invite history"), trail: {
@@ -38,7 +118,7 @@ struct InvitePage: View {
                 L16ComplSkeleton(kind: .list)
             case "error":
                 L16ComplStateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "邀请记录加载失败", en: "Couldn't load invite history"), detail: L16Network.detail, actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
-                    phase = "normal"
+                    if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
                 }
             case "empty":
                 L16ComplStateBox(symbol: "gift", title: CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet"), detail: CheinCopy(zh: "好友通过你的邀请首次购买后，你会获得积分", en: "You'll earn points after a friend makes their first purchase through your invite"), actionTitle: CheinCopy(zh: "邀请好友", en: "Invite friends")) {
@@ -46,7 +126,7 @@ struct InvitePage: View {
                 }
             case "normal", "pending-sync":
                 L16Arrive(index: 0) { summary }
-                if !syncing {
+                if !syncing, liveInvitees == nil || newestEarned != nil {
                     L16Arrive(index: 1) { earn }
                 }
                 ForEach(Array(months.enumerated()), id: \.element.id) { offset, month in
@@ -62,6 +142,7 @@ struct InvitePage: View {
                 EmptyView()
             }
         }
+        .task(id: liveTick) { await loadLive() }
         .animation(CheinMotion.push, value: more)
         .animation(CheinMotion.push, value: phase)
         .l16EdgeBack(enabled: !shareCard && !shareOpen)
@@ -121,7 +202,7 @@ struct InvitePage: View {
                     HStack(spacing: CheinRadius.xs / 2) {
                         Image(systemName: "star.fill")
                             .font(.chein(.caption))
-                        Text(CheinCopy(zh: "余额 1,280", en: "Balance 1,280").text(lang))
+                        Text((liveInvitees == nil ? CheinCopy(zh: "余额 1,280", en: "Balance 1,280") : CheinCopy(zh: "积分明细", en: "Points history")).text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -133,7 +214,7 @@ struct InvitePage: View {
                     .contentShape(Rectangle())
                 }
             }
-            Text(syncing ? CheinCopy(zh: "待同步", en: "Pending sync").text(lang) : "+360")
+            Text(syncing ? CheinCopy(zh: "待同步", en: "Pending sync").text(lang) : rewardTotal)
                 .font(syncing ? Font.chein(.title1, weight: .heavy) : Font.chein(.largeTitle, weight: .heavy).monospacedDigit())
                 .foregroundStyle(syncing ? CheinColor.textTertiary : CheinColor.textPrimary)
                 .contentTransition(.numericText())
@@ -151,9 +232,7 @@ struct InvitePage: View {
                     }
                 }
                 .accessibilityHidden(true)
-                Text(syncing
-                    ? CheinCopy(zh: "已邀请 4 人", en: "4 invited").text(lang)
-                    : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · Received by 3").text(lang))
+                Text(invitedLine.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -188,27 +267,37 @@ struct InvitePage: View {
     }
 
     private var faceAvatars: [String] {
-        L16Library.invites.flatMap(\.people).prefix(4).map(\.avatar)
+        months.flatMap(\.people).prefix(4).map(\.avatar)
+    }
+
+    /// Newest live invitee whose reward arrived.
+    private var newestEarned: L16InvitePerson? {
+        guard let liveInvitees else { return nil }
+        for item in liveInvitees {
+            if case .earned = item.reward { return L16LiveMap.invitePerson(item) }
+        }
+        return nil
     }
 
     /// `.member-earn`: the newest reward, with the green scan beam over the avatar and the check that pops in after it.
     private var earn: some View {
         Button {
-            bus.push(CheinLink.to("user-profile"), param: "u2", lang: lang)
+            // Live rows carry no member link the profile page can open safely; the sample keeps its demo profile.
+            if liveInvitees == nil { bus.push(CheinLink.to("user-profile"), param: "u2", lang: lang) }
         } label: {
             HStack(spacing: CheinSpace.side - CheinRadius.xs / 4) {
-                L16InvScan(avatar: L16Library.invites[0].people[0].avatar)
+                L16InvScan(avatar: newestEarned?.avatar ?? L16Library.invites[0].people[0].avatar)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                    Text(CheinCopy(zh: "+120 积分", en: "+120 pts").text(lang))
+                    Text((newestEarned.map { CheinCopy(zh: "\($0.reward.zh) 积分", en: "\($0.reward.en) pts") } ?? CheinCopy(zh: "+120 积分", en: "+120 pts")).text(lang))
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                    Text(CheinCopy(zh: "阿柚 · 首购奖励已到账", en: "A-You · First purchase reward received").text(lang))
+                    Text((newestEarned.map { CheinCopy(zh: "\($0.name.zh) · 首购奖励已到账", en: "\($0.name.en) · First purchase reward received") } ?? CheinCopy(zh: "阿柚 · 首购奖励已到账", en: "A-You · First purchase reward received")).text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(CheinCopy(zh: "12月9日", en: "Dec 9").text(lang))
+                Text((newestEarned.map { CheinCopy(zh: String($0.when.zh.prefix(10)), en: String($0.when.en.prefix(10))) } ?? CheinCopy(zh: "12月9日", en: "Dec 9")).text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
             }
@@ -320,6 +409,10 @@ struct InvitePage: View {
     private func loadMore() {
         loadingMore = true
         if failedOnce { retried = true }
+        if liveInvitees != nil, let data = L16Live.data {
+            loadMoreLive(data)
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
             loadingMore = false
