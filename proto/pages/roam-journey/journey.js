@@ -43,11 +43,12 @@
   RJ.act('mode', (t) => { if (t.classList.contains('off')) return; const g = t.closest('[data-pickgroup]'); g.querySelectorAll('[data-rjact="mode"]').forEach((x) => x.classList.toggle('on', x === t)); const r = t.closest('.screen').querySelector('[data-h="rules"]'); if (r) r.innerHTML = X((RULES[+t.dataset.i] || []).map(([k, on], i) => `<div class="§rule §rise" style="animation-delay:${i * 0.06}s"><i class="${on ? 'on' : ''}"></i>${k}<span>${on ? '开' : '关'}</span></div>`).join('')); });
   RJ.page({
     id: 'journey-landing', title: '同行邀请', area: AREA, route: '/subpackageJourney/pages/landing/index',
-    states: ['normal', 'claimed', 'gift', 'gift-claimed', 'loading', 'missing-param', 'error', 'expired'],
+    // signed-out / full: owner review pending (state-gap lane, play) — an invite link opened by a guest, or after every seat went
+    states: ['normal', 'claimed', 'gift', 'gift-claimed', 'loading', 'missing-param', 'error', 'expired', 'signed-out', 'full'],
     refs: { 'missing-param': 'F310-journey-landing-missing-param' },
     render: ({ state }) => {
-      const st = { loading: ['加载中'], 'missing-param': ['链接已失效', '返回', { back: '' }], error: ['链接暂未读取', '重试', { busy: '', 'busy-then': { state: 'normal' } }], expired: ['邀请已过期'], 'gift-claimed': ['礼物已被领取', '先逛逛', { tab: 'home' }] }[state];
-      if (st) return ctitle('') + (state === 'loading' ? ui.skeleton('profile') : RJ.empty(st[0], '', st[1], st[2], state === 'gift-claimed' ? 'gift' : 'route'));
+      const st = { loading: ['加载中'], 'missing-param': ['链接已失效', '返回', { back: '' }], error: ['链接暂未读取', '重试', { busy: '', 'busy-then': { state: 'normal' } }], expired: ['邀请已过期'], 'gift-claimed': ['礼物已被领取', '先逛逛', { tab: 'home' }], 'signed-out': ['登录后领取同行席位', '登录', { push: 'login' }, '阿柚给你留了一席，登录后回到这里领取', 'person'], full: ['席位已经领完了', '先逛逛', { tab: 'home' }, '这一局的同行席位都有人了，可以请阿柚再开一局', 'people'] }[state];
+      if (st) return ctitle('') + (state === 'loading' ? ui.skeleton('profile') : RJ.empty(st[0], st[3] || '', st[1], st[2], st[4] || (state === 'gift-claimed' ? 'gift' : 'route')));
       const gift = state === 'gift', claimed = state === 'claimed';
       return `${ctitle(gift ? '朋友送你一张票' : claimed ? '已领取同行席位' : '阿柚邀请你同行')}
         <div class="§duo"><div class="§av">${gift ? I('gift', 36) : `<img src="${RJ.memoji[0]}" alt="" style="background:#fff">`}</div><div class="§link"><i></i><i></i><i></i></div><div class="§av you${claimed ? ' on' : ''}">${claimed ? '2' : I('plus', 30)}</div></div>
@@ -62,13 +63,15 @@
   /* ======================= journey-seats (开局大厅) ======================= */
   RJ.page({
     id: 'journey-seats', title: '开局大厅', area: AREA, route: '/subpackageJourney/pages/seats/index',
-    states: ['normal', 'solo', 'loading', 'missing-param', 'no-permission', 'error'],
+    // signed-out: owner review pending (state-gap lane, play) — the lobby link is shared, seats belong to an account
+    states: ['normal', 'solo', 'loading', 'missing-param', 'no-permission', 'error', 'signed-out'],
     refs: { 'missing-param': 'F311-journey-seats-missing-param' },
     render: ({ state }) => {
       const head = RJ.lt('开局大厅');
       if (state === 'loading') return head + ui.skeleton('profile');
       if (state === 'missing-param') return head + RJ.empty('链接已失效', '', '返回', { back: '' }, 'route');
       if (state === 'no-permission') return head + RJ.empty('席位管理仅购票人可看', '', '', null, 'lock');
+      if (state === 'signed-out') return head + RJ.empty('登录后进入开局大厅', '席位、邀请和转赠都跟着账号走', '登录', { push: 'login' }, 'person');
       if (state === 'error') return head + RJ.err('席位暂未加载', '重新加载');
       const solo = state === 'solo';
       const seat = (k, label, inner, tag, on) => `<div class="§seat ${k}"${ui.attrs(on)}><div class="c">${inner}${tag ? `<span class="tag">${tag}</span>` : ''}</div><small>${label}</small></div>`;

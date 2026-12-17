@@ -74,6 +74,9 @@ struct JourneySeatsPage: View {
             }
         case "no-permission":
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
+        case "signed-out":
+            // State-gap lane (play): the lobby link is shared; seats, invites and transfers belong to an account.
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后进入开局大厅", en: "Log in to enter the lobby"), detail: CheinCopy(zh: "席位、邀请和转赠都跟着账号走", en: "Seats, invites and transfers stay with your account"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "error":
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
         default:
