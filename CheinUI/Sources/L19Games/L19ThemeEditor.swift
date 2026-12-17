@@ -507,7 +507,7 @@ struct L19Confirm: View {
                 L19Text(text: message.text(lang), style: .subhead, color: CheinColor.textSecondary, align: .center)
                     .padding(.horizontal, CheinSpace.side / 4)
                     .padding(.bottom, CheinSpace.side - 4)
-                CheinButton(confirm.text(lang), haptic: .warning) { onConfirm() }
+                CheinButton(confirm.text(lang), haptic: .light) { onConfirm() }
                 CheinButton(cancel.text(lang), kind: .secondary) { onCancel() }
             }
             .padding(.top, CheinSpace.sectionTop)

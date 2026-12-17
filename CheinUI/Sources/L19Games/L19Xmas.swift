@@ -248,7 +248,7 @@ struct L19XmasIntro: View {
             L19XmasSmallButton(title: L19Copy.startOver.text(lang), primary: false) {
                 clearing = true
             }
-            L19XmasSmallButton(title: L19Copy.continueWalk.text(lang), primary: true, haptic: .success) {
+            L19XmasSmallButton(title: L19Copy.continueWalk.text(lang), primary: true, haptic: .light) {
                 openHunt("sh", state: "hunting")
             }
         }
@@ -428,7 +428,7 @@ struct L19XmasHunt: View {
                                 cardOn = false
                                 model.saveImage()
                             }
-                            L19XmasButton(L19Copy.sendFriend.text(lang), haptic: .success) {
+                            L19XmasButton(L19Copy.sendFriend.text(lang), haptic: .light) {
                                 shareOn = true
                             }
                         }
@@ -588,7 +588,7 @@ struct L19XmasHunt: View {
                             weight: .bold
                         )
                     }
-                    L19XmasSmallButton(title: L19Copy.continueWalk.text(lang), primary: true, haptic: .success) {
+                    L19XmasSmallButton(title: L19Copy.continueWalk.text(lang), primary: true, haptic: .light) {
                         model.show("hunting")
                     }
                 }
@@ -701,7 +701,7 @@ struct L19XmasHunt: View {
                 if sessionPage != nil {
                     L19XmasButton(L19Copy.officialHunt.text(lang)) { model.go("journey-xmas") }
                 } else {
-                    L19XmasButton(L19Copy.chooseRoute.text(lang), haptic: .success) {
+                    L19XmasButton(L19Copy.chooseRoute.text(lang), haptic: .selection) {
                         model.xmasStep = 0
                         model.show("flip")
                     }
@@ -742,7 +742,7 @@ struct L19XmasHunt: View {
                     weight: .bold,
                     align: .center
                 )
-                L19XmasButton(L19Proto.text(L19Copy.makeCard, lang), haptic: .success) {
+                L19XmasButton(L19Proto.text(L19Copy.makeCard, lang), haptic: .light) {
                     cardOn = true
                 }
                 actionLayout {
@@ -907,14 +907,16 @@ struct L19XmasHunt: View {
                 .contentShape(Rectangle())
                 .onTapGesture { beginWalk() }
             VStack(alignment: .leading, spacing: 18) {
-                L19Knit(
-                    title: L19Proto.text(L19Copy.christmasCarol, lang),
-                    subtitle: "\(model.city?.name.text(lang) ?? "") · \(route?.name.text(lang) ?? "")"
-                )
-                .frame(height: 300)
-                .contentShape(Rectangle())
-                .onTapGesture { beginWalk() }
-                L19XmasButton(L19Copy.go.text(lang), haptic: .success) { beginWalk() }
+                Button(action: beginWalk) {
+                    L19Knit(
+                        title: L19Proto.text(L19Copy.christmasCarol, lang),
+                        subtitle: "\(model.city?.name.text(lang) ?? "") · \(route?.name.text(lang) ?? "")"
+                    )
+                    .frame(height: 300)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(L19PressStyle())
+                L19XmasButton(L19Copy.go.text(lang), haptic: .light) { beginWalk() }
                     .modifier(L19Rise(delay: 1.1))
             }
             .padding(24)
@@ -1405,11 +1407,13 @@ private struct L19XmasMap: View {
                     let line = routePath(index, size)
                     let scale = min(size.width, 400) / 400
                     // xmas.js keeps the casing visible while animating the colored polyline.
-                    line.stroke(L19XmasInk.routeCase.opacity(opacity(index)),
-                                style: StrokeStyle(lineWidth: 10 * scale, lineCap: .round, lineJoin: .round))
-                        .contentShape(line.strokedPath(StrokeStyle(lineWidth: 24 * scale)))
-                        .onTapGesture { onRoute(index) }
-                        .accessibilityHidden(true)
+                    Button { onRoute(index) } label: {
+                        line.stroke(L19XmasInk.routeCase.opacity(opacity(index)),
+                                    style: StrokeStyle(lineWidth: 10 * scale, lineCap: .round, lineJoin: .round))
+                            .contentShape(line.strokedPath(StrokeStyle(lineWidth: 24 * scale)))
+                    }
+                    .buttonStyle(L19PressStyle())
+                    .accessibilityHidden(true)
                     line.trim(from: 0, to: selected == index ? drawn : 1)
                         .stroke(routeTint(index).opacity(opacity(index)),
                                 style: StrokeStyle(lineWidth: 6 * scale, lineCap: .round, lineJoin: .round))

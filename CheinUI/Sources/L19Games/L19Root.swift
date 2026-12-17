@@ -33,8 +33,12 @@ struct L19Stage: View {
     private var pageCovered: Bool { model.sheet != nil || model.dialog != nil || cardVisible }
 
     @State private var drag: CGFloat = 0
+    @State private var dragOrigin: CGFloat = 0
     @State private var dragging = false
-    @State private var samples: [(time: Date, y: CGFloat)] = []
+    @State private var dismissArmed = false
+    @State private var expandArmed = false
+    @State private var edgeOrigin: CGFloat = 0
+    @State private var edgeTracking = false
     @State private var largeOverride: Bool?
     private var large: Bool { largeOverride ?? (model.sheet?.prefersLarge == true) }
     @State private var shown = false
@@ -141,7 +145,8 @@ struct L19Stage: View {
         .onChange(of: model.sheet?.id) { _, id in
             drag = 0
             dragging = false
-            samples.removeAll()
+            dismissArmed = false
+            expandArmed = false
             largeOverride = nil
             if id == nil {
                 shown = false
@@ -235,40 +240,62 @@ struct L19Stage: View {
         }
     }
 
-    private func toggleHeight() {
+    private func toggleHeight(pulse: Bool = true) {
         withAnimation(reduceMotion ? nil : CheinMotion.sheet) { largeOverride = !large }
-        model.pulse(.selection)
+        if pulse { model.pulse(.selection) }
+    }
+
+    private func sheetSpring(_ velocity: CGFloat) -> Animation? {
+        reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L19Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
     }
 
     private func sheetDrag(height: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
-                dragging = true
-                let dy = value.translation.height
-                drag = dy < 0 ? -pow(-dy, 0.7) : dy
-                samples.append((value.time, drag))
-                if samples.count > 6 { samples.removeFirst() }
-            }
-            .onEnded { _ in
-                dragging = false
-                // proto.js sheetDrag projects the resisted displacement, not the finger velocity.
-                var projected = drag
-                if let start = samples.first, let end = samples.last {
-                    let duration = max(0.001, end.time.timeIntervalSince(start.time))
-                    projected += (end.y - start.y) / duration * 0.2
+                if dragging == false {
+                    dragging = true
+                    dragOrigin = drag
                 }
-                samples.removeAll(keepingCapacity: true)
-                if projected > height * 0.45, let sheet = model.sheet {
+                let raw = dragOrigin + value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                }
+                let inDismiss = raw > height * 0.45
+                if inDismiss, dismissArmed == false {
+                    dismissArmed = true
                     model.pulse(.light)
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                } else if inDismiss == false {
+                    dismissArmed = false
+                }
+                let inExpand = raw < -40 && !large
+                if inExpand, expandArmed == false {
+                    expandArmed = true
+                    model.pulse(.selection)
+                } else if inExpand == false {
+                    expandArmed = false
+                }
+            }
+            .onEnded { value in
+                dragging = false
+                let raw = dragOrigin + value.predictedEndTranslation.height
+                let velocity = value.velocity.height
+                if raw > height * 0.45, let sheet = model.sheet {
+                    if dismissArmed == false { model.pulse(.light) }
+                    dismissArmed = false
+                    expandArmed = false
+                    withAnimation(sheetSpring(velocity)) {
                         drag = height + 40
                     } completion: {
                         guard model.sheet == sheet, drag == height + 40 else { return }
                         model.sheet = nil
                     }
                 } else {
-                    if projected < -40 && !large { toggleHeight() }
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                    if raw < -40 && !large { toggleHeight(pulse: expandArmed == false) }
+                    dismissArmed = false
+                    expandArmed = false
+                    withAnimation(sheetSpring(velocity)) { drag = 0 }
                 }
             }
     }
@@ -278,24 +305,43 @@ struct L19Stage: View {
             .onChanged { value in
                 guard !model.stack.isEmpty, !pageCovered else { return }
                 guard value.startLocation.x <= CheinSpace.titleToContent else { return }
-                edge = max(0, value.translation.width)
+                if edgeTracking == false {
+                    edgeTracking = true
+                    edgeOrigin = edge
+                }
+                let raw = edgeOrigin + value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    edge = L19Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
             }
             .onEnded { value in
-                guard edge > 0, !model.stack.isEmpty, !pageCovered else {
-                    if edge != 0 { withAnimation(CheinMotion.swipeBackCancel) { edge = 0 } }
+                let wasTracking = edgeTracking
+                edgeTracking = false
+                let velocity = value.velocity.width
+                guard wasTracking, !model.stack.isEmpty, !pageCovered else {
+                    if edge != 0 {
+                        let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L19Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                        withAnimation(motion) { edge = 0 }
+                    }
                     return
                 }
-                // P.nav velocity swipe-back: past half the width, or a flick whose projected end clears the screen
-                let flick: Bool = value.predictedEndTranslation.width > width && value.translation.width > CheinSpace.titleToContent
-                let go: Bool = value.translation.width > width * 0.5 || flick
+                let traveled = edgeOrigin + value.translation.width
+                let projected = edgeOrigin + value.predictedEndTranslation.width
+                // Past half the width, or a flick whose projected end clears the screen.
+                let flick = projected > width && traveled > CheinSpace.titleToContent
+                let go = traveled > width * 0.5 || flick
                 if go {
-                    withAnimation(CheinMotion.swipeBackFinish) { edge = width }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L19Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { edge = width }
                     model.back()
                     var reset = Transaction()
                     reset.disablesAnimations = true
                     withTransaction(reset) { edge = 0 }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { edge = 0 }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L19Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { edge = 0 }
                 }
             }
     }
