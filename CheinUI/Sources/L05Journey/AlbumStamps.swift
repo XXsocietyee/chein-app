@@ -331,7 +331,39 @@ struct StampCameraPage: View {
     @State private var picking = false
     @State private var blocked: CheinCopy?
 
-    private var shot: Bool { state == "shot" || state == "saving" || state == "save-error" }
+    private var shot: Bool {
+        switch state {
+        case "shot", "saving", "save-error", "save-blocked", "pending", "confirm-pending":
+            return true
+        default:
+            return false
+        }
+    }
+    private var liveFinder: Bool { state == "normal" || state == "shutter-fail" }
+    private var confirmCopy: CheinCopy {
+        CheinCopy(zh: "请先确认上次入册结果", en: "Confirm the last save first")
+    }
+    private var saveCopy: (title: CheinCopy, detail: CheinCopy)? {
+        switch state {
+        case "save-error":
+            return (
+                CheinCopy(zh: "没有存进去", en: "Not saved"),
+                CheinCopy(zh: "网络开小差了，照片还在", en: "Network hiccup; your photo is still here")
+            )
+        case "save-blocked":
+            return (
+                CheinCopy(zh: "暂时未能存入", en: "Couldn't save it yet"),
+                CheinCopy(zh: "暂时无法安全保存，请稍后重试", en: "It can't be saved safely yet. Try again later.")
+            )
+        case "pending", "confirm-pending":
+            return (
+                CheinCopy(zh: "入册结果待确认", en: "Save result isn't confirmed yet"),
+                CheinCopy(zh: "保存结果待确认，请重试", en: "Save result isn't confirmed. Try again.")
+            )
+        default:
+            return nil
+        }
+    }
     private var cardHeight: CGFloat { CheinSpace.rowHeight * 7 + CheinRadius.xs - 2 }
 
     var body: some View {
@@ -352,9 +384,11 @@ struct StampCameraPage: View {
             startSway()
             checkLive()
             if state == "saving" { armSave() }
+            noteConfirmIfNeeded()
         }
         .modifier(L05JourneyCameraSheet(isPresented: $picking, finished: took))
         .onChange(of: state) { _, value in
+            if value == "confirm-pending" { noteConfirmIfNeeded() }
             if value == "normal" {
                 shooting = false
                 photo = nil
@@ -388,14 +422,18 @@ struct StampCameraPage: View {
 
     @ViewBuilder
     private var controls: some View {
-        if state == "normal" {
+        if liveFinder {
             shutter
                 .padding(.top, CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s)
                 .transition(.opacity)
         } else if shot {
             HStack(spacing: CheinRadius.s) {
                 L05AlbPillButton(title: CheinCopy(zh: "重拍", en: "Retake"), kind: .secondary, enabled: state != "saving", haptic: .selection) {
-                    state = "normal"
+                    if state == "confirm-pending" {
+                        l05.notice(confirmCopy)
+                    } else {
+                        state = "normal"
+                    }
                 }
                 L05AlbPillButton(
                     title: state == "saving" ? CheinCopy(zh: "存入中…", en: "Saving…") : CheinCopy(zh: "存入集邮册", en: "Save to stamp album"),
@@ -412,24 +450,9 @@ struct StampCameraPage: View {
 
     private var finder: some View {
         ZStack {
-            if state == "cam-denied" {
+            if state == "cam-denied" || state == "cam-fail" || state == "cam-noset" {
                 CheinColor.ground
-                VStack(spacing: CheinRadius.s) {
-                    L05Text(copy: CheinCopy(zh: "相机没有打开", en: "Camera didn’t open"), style: .body, weight: .bold, align: .center)
-                    L05Text(copy: CheinCopy(zh: "需要相机权限才能拍邮票", en: "Camera permission is needed to capture stamps"), style: .footnote, color: CheinColor.textSecondary, align: .center)
-                    L05AlbPillButton(title: CheinCopy(zh: "去设置里开启", en: "Turn on in Settings"), compact: true) {
-                        ask = L05Ask(
-                            title: CheinCopy(zh: "去设置里开启相机？", en: "Turn on camera in Settings?"),
-                            message: nil,
-                            confirm: CheinCopy(zh: "去设置", en: "Go to settings"),
-                            destructive: false
-                        ) {
-                            if L05JourneyLive.data != nil { L05JourneyCameraAccess.openSettings() }
-                            state = "normal"
-                        }
-                    }
-                }
-                .padding(CheinSpace.titleToContent)
+                cameraFault
             } else if let blocked {
                 CheinColor.ground
                 VStack(spacing: CheinRadius.s) {
@@ -449,7 +472,7 @@ struct StampCameraPage: View {
                 .accessibilityHidden(true)
             } else {
                 L05AlbStampArt()
-                if state == "normal" {
+                if liveFinder {
                     L05AlbStampArt()
                         .scaleEffect(sway ? 1.08 : 1)
                         .offset(x: sway ? -CheinRadius.xs : 0, y: sway ? CheinRadius.xs * 0.75 : 0)
@@ -467,8 +490,13 @@ struct StampCameraPage: View {
             CheinColor.primaryFill
                 .opacity(flash)
                 .allowsHitTesting(false)
-            if state == "save-error" {
-                saveError
+            if let saveCopy {
+                saveBanner(saveCopy.title, saveCopy.detail)
+            }
+            if state == "shutter-fail" {
+                L05NoteBanner(copy: CheinCopy(zh: "拍摄失败", en: "The photo didn't take"))
+                    .padding(CheinRadius.s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
             CheinGlassClose {
                 if !l05.isRoot {
@@ -484,11 +512,46 @@ struct StampCameraPage: View {
         .clipShape(CheinRadius.continuous(CheinRadius.l))
     }
 
-    private var saveError: some View {
+    @ViewBuilder
+    private var cameraFault: some View {
+        VStack(spacing: CheinRadius.s) {
+            switch state {
+            case "cam-denied":
+                L05Text(copy: CheinCopy(zh: "相机没有打开", en: "Camera didn’t open"), style: .body, weight: .bold, align: .center)
+                L05Text(copy: CheinCopy(zh: "需要相机权限才能拍邮票", en: "Camera permission is needed to capture stamps"), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                settingsButton
+            case "cam-noset":
+                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
+                L05AlbPillButton(title: CheinCopy(zh: "返回上一页", en: "Back to previous page"), kind: .secondary, compact: true) {
+                    l05.back()
+                }
+            default:
+                L05Text(copy: CheinCopy(zh: "相机没能启动", en: "The camera didn't start"), style: .body, weight: .bold, align: .center)
+                settingsButton
+            }
+        }
+        .padding(CheinSpace.titleToContent)
+    }
+
+    private var settingsButton: some View {
+        L05AlbPillButton(title: CheinCopy(zh: "去设置里开启", en: "Turn on in Settings"), compact: true) {
+            ask = L05Ask(
+                title: CheinCopy(zh: "去设置里开启相机？", en: "Turn on camera in Settings?"),
+                message: nil,
+                confirm: CheinCopy(zh: "去设置", en: "Go to settings"),
+                destructive: false
+            ) {
+                if L05JourneyLive.data != nil { L05JourneyCameraAccess.openSettings() }
+                state = "normal"
+            }
+        }
+    }
+
+    private func saveBanner(_ title: CheinCopy, _ detail: CheinCopy) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                L05Text(copy: CheinCopy(zh: "没有存进去", en: "Not saved"), style: .footnote, weight: .bold, color: CheinColor.destructive)
-                L05Text(copy: CheinCopy(zh: "网络开小差了，照片还在", en: "Network hiccup; your photo is still here"), style: .caption, color: CheinColor.textSecondary)
+                L05Text(copy: title, style: .footnote, weight: .bold, color: CheinColor.destructive)
+                L05Text(copy: detail, style: .caption, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             L05BusyButton(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary) { state = "saving" }
@@ -499,6 +562,11 @@ struct StampCameraPage: View {
         .padding(CheinRadius.s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func noteConfirmIfNeeded() {
+        guard state == "confirm-pending" else { return }
+        l05.notice(confirmCopy)
     }
 
     /// §shutter: 76 pt ring (5 pt white border, 25 % white fill, white core inset 5 pt), presses to 0.88.
@@ -569,7 +637,7 @@ struct StampCameraPage: View {
         withAnimation(reduce ? nil : CheinMotion.glass.speed(0.55)) { flash = 0 }
         shotTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 420_000_000)
-            guard !Task.isCancelled, state == "normal" else { return }
+            guard !Task.isCancelled, state == "normal" || state == "shutter-fail" else { return }
             state = "shot"
         }
     }

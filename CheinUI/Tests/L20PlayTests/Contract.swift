@@ -15,7 +15,8 @@ enum L20PlayContract {
         "play-recap",
         "fe-play",
         "free-explore",
-        "poi-challenge"
+        "poi-challenge",
+        "playkit-holder"
     ]
 }
 

@@ -11,7 +11,8 @@ struct RecordPage: View {
     @State private var playing = false
     @State private var progress: Int = 100
     @State private var hasPlayed = false
-    @State private var showCard = false
+    @State private var showCard: Bool
+    @State private var askPhotos: Bool
     @State private var pinID: String?
     @State private var showDirections = false
     @State private var castTick = 0
@@ -21,6 +22,18 @@ struct RecordPage: View {
         self.state = state
         self.params = params
         _mode = State(initialValue: state)
+        _showCard = State(initialValue: Self.opensShare(state))
+        _askPhotos = State(initialValue: state == "share-denied")
+    }
+
+    /// The share-card sheet opens over the record. The open-error replaces the page; the denial is a dialog.
+    private static func opensShare(_ state: String) -> Bool {
+        switch state {
+        case "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade":
+            return true
+        default:
+            return false
+        }
     }
 
     private var run: L04Run { L04Data.run(params["ts"]) }
@@ -42,6 +55,23 @@ struct RecordPage: View {
         }
         .l04Fill(CheinColor.ground)
         .overlay { recordSheets }
+        .overlay {
+            if askPhotos {
+                L04Confirm(
+                    title: L04Copy.needPhotos,
+                    message: L04Copy.photosRetrySave,
+                    confirm: L04Copy.goSettings,
+                    cancel: L04Copy.cancel,
+                    onConfirm: {
+                        askPhotos = false
+                        session.say(L04Copy.goSettings)
+                    },
+                    onCancel: { askPhotos = false }
+                )
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(CheinMotion.pop, value: askPhotos)
         .onChange(of: session.overlayTick) { _, _ in
             showCard = false
             pinID = nil
@@ -66,11 +96,11 @@ struct RecordPage: View {
             detailSkeleton
         case "error":
             L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.cannotOpenRoam, actionTitle: L04Copy.retry) {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(900))
-                    session.succeed()
-                    mode = "normal"
-                }
+                recover()
+            }
+        case "share-open-error":
+            L04StateBox(symbol: "exclamationmark.triangle", title: L04Copy.trailWontOpen, actionTitle: L04Copy.retry) {
+                recover()
             }
         case "missing-param":
             L04StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L04Copy.missingRoam, actionTitle: L04Copy.backToHistory) {
@@ -80,7 +110,7 @@ struct RecordPage: View {
             L04StateBox(symbol: "lock", title: L04Copy.footprintHidden, actionTitle: L04Copy.goRoam) {
                 session.open(CheinLink.to("roam"))
             }
-        case "normal":
+        case "normal", "share-drawing", "share-no-track", "share-private", "share-nolink", "share-fail", "share-unmade", "share-denied":
             replay
             facts
             section(L04Copy.rewards)
@@ -108,6 +138,14 @@ struct RecordPage: View {
                 .padding(.top, CheinSpace.side)
         default:
             EmptyView()
+        }
+    }
+
+    private func recover() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            session.succeed()
+            mode = "normal"
         }
     }
 
@@ -383,46 +421,170 @@ struct RecordPage: View {
                 .l04Wrap(.center)
                 .frame(maxWidth: .infinity)
             ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    L04FogMap(scene: .share)
-                        .frame(height: L04Metric.cardMap)
-                        .clipShape(CheinRadius.continuous(CheinRadius.m))
-                    Text(L04Copy.miniLoop.text(lang))
-                        .font(.chein(.body, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .l04Wrap()
-                    Text(L04Copy.cardWhen.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .l04Wrap()
-                    HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
-                        cardStat(L04Data.cardKm, L04Copy.kmUnit)
-                        cardStat(L04Data.cardExplore, L04Copy.exploreLevel)
-                        cardStat(L04Data.cardReached, L04Copy.placesReached)
-                    }
-                    Text(L04Copy.cityFog.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .l04Wrap()
+                if shareVariant {
+                    shareStateBody
+                } else {
+                    happyShareBody
                 }
-                .padding(CheinSpace.side)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
-                        session.dismissOverlays()
-                        session.say(L04Copy.savedPhotos)
-                    }
-                    CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
-                        session.presentShare()
-                    }
-                }
-                CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
         }
         .padding(.top, CheinSpace.side)
         .frame(maxHeight: L04Metric.photoWidth + L04Metric.replay + L04Metric.tile)
+    }
+
+    private var shareVariant: Bool { Self.opensShare(mode) }
+
+    private var happyShareBody: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            VStack(alignment: .leading, spacing: CheinSpace.side) {
+                L04FogMap(scene: .share)
+                    .frame(height: L04Metric.cardMap)
+                    .clipShape(CheinRadius.continuous(CheinRadius.m))
+                Text(L04Copy.miniLoop.text(lang))
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap()
+                Text(L04Copy.cardWhen.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l04Wrap()
+                HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
+                    cardStat(L04Data.cardKm, L04Copy.kmUnit)
+                    cardStat(L04Data.cardExplore, L04Copy.exploreLevel)
+                    cardStat(L04Data.cardReached, L04Copy.placesReached)
+                }
+                Text(L04Copy.cityFog.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .l04Wrap()
+            }
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            HStack(alignment: .top, spacing: CheinSpace.side) {
+                L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
+                    session.dismissOverlays()
+                    session.say(L04Copy.savedPhotos)
+                }
+                CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
+                    session.presentShare()
+                }
+            }
+            CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }
+        }
+    }
+
+    private var shareStateBody: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            if mode == "share-drawing" {
+                drawingCard
+            } else if mode != "share-unmade" {
+                trailTicket
+            }
+            if let problem = shareProblem {
+                L04Banner(text: problem.text, actionTitle: problem.action, busy: true, flush: true) {
+                    session.say(problem.toast)
+                }
+            }
+            if let limit = shareLimit {
+                shareLimitRow(limit)
+            }
+            if mode != "share-drawing" && mode != "share-unmade" {
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    L04BusyButton(title: L04Copy.savePhotos, busyTitle: L04Copy.savedPhotos) {
+                        session.say(L04Copy.savedPhotos)
+                    }
+                    CheinButton(L04Copy.wechatShare.text(lang), kind: .secondary) {
+                        session.presentShare()
+                    }
+                }
+            }
+            CheinButton(L04Copy.backToThisRoam.text(lang), kind: .secondary) { showCard = false }
+        }
+    }
+
+    private var drawingCard: some View {
+        VStack(spacing: CheinSpace.side) {
+            ProgressView()
+                .tint(CheinColor.textPrimary)
+            Text(L04Copy.makingCard.text(lang))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l04Wrap(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CheinSpace.sectionTop)
+    }
+
+    private var trailTicket: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack {
+                CheinColor.ground
+                if mode == "share-no-track" {
+                    Text(L04Copy.noPath.text(lang))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l04Wrap(.center)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: CheinCityStamp.photoHeight)
+            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                Text(L04Copy.miniLoop.text(lang))
+                    .font(.chein(.body, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .l04Wrap()
+                Text(L04Copy.trailDate.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .l04Wrap()
+                Text(L04Copy.cityFog.text(lang))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .l04Wrap()
+                    .padding(.top, CheinRadius.xs)
+            }
+            .padding(CheinCityStamp.inset)
+        }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.card)
+                .strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5)
+        }
+    }
+
+    private var shareProblem: (text: CheinCopy, action: CheinCopy, toast: CheinCopy)? {
+        switch mode {
+        case "share-fail":
+            return (L04Copy.saveFailedRetry, L04Copy.retrySaving, L04Copy.retryingSave)
+        case "share-unmade":
+            return (L04Copy.cardNotReady, L04Copy.regenerate, L04Copy.generatingAgain)
+        default:
+            return nil
+        }
+    }
+
+    private var shareLimit: CheinCopy? {
+        switch mode {
+        case "share-private": return L04Copy.sharePrivate
+        case "share-nolink": return L04Copy.shareNoLink
+        default: return nil
+        }
+    }
+
+    private func shareLimitRow(_ copy: CheinCopy) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+            Text(copy.text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l04Wrap()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if mode == "share-nolink" {
+                L04TextBusy(title: L04Copy.retry, label: L04Copy.regenerateLink, outcome: L04Copy.regeneratingLink)
+            }
+        }
     }
 
     private func cardStat(_ value: String, _ label: CheinCopy) -> some View {
@@ -542,5 +704,44 @@ struct RecordPage: View {
                 progress = 100
             }
         }
+    }
+}
+
+/// A text link that waits, then toasts. Used for the missing trail-link retry.
+private struct L04TextBusy: View {
+    let title: CheinCopy
+    let label: CheinCopy
+    let outcome: CheinCopy
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L04Session
+    @State private var busy = false
+
+    var body: some View {
+        Button {
+            guard busy == false else { return }
+            busy = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                session.succeed()
+                busy = false
+                session.say(outcome)
+            }
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                Text(title.text(lang))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.accent)
+                    .l04Wrap()
+                if busy {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(CheinColor.accent)
+                }
+            }
+            .frame(minHeight: CheinHit.minimum)
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityLabel(Text(label.text(lang)))
     }
 }

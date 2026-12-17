@@ -679,6 +679,8 @@ struct L04Banner: View {
     /// RJ.banner retry buttons are `data-busy`: the pill dims for 0.9 s, a success haptic lands, then the action runs.
     /// Login buttons push straight away (busy: false).
     var busy: Bool = false
+    /// Skip the page margin when the banner already sits inside a padded sheet.
+    var flush: Bool = false
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
     @State private var working = false
@@ -710,7 +712,7 @@ struct L04Banner: View {
         .padding(.trailing, CheinRadius.s)
         .padding(.vertical, CheinRadius.xs)
         .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
-        .padding(.horizontal, CheinSpace.side)
+        .padding(.horizontal, flush ? 0 : CheinSpace.side)
         .cheinHaptic(.success, trigger: done)
         .animation(CheinMotion.press, value: working)
     }
@@ -743,7 +745,10 @@ struct L04Confirm: View {
 
     var body: some View {
         ZStack {
-            CheinColor.settingsGround.ignoresSafeArea()
+            CheinColor.ground.opacity(0.45)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { onCancel() }
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 Text(title.text(lang))
                     .font(.chein(.title3, weight: .bold))

@@ -20,12 +20,19 @@ public enum L04Passport {
         CheinPageSpec(
             id: "roam-record",
             title: "本次漫游",
-            states: ["normal", "loading", "error", "missing-param", "shared-loading", "gone"]
+            states: [
+                "normal", "loading", "error", "missing-param", "shared-loading", "gone",
+                "share-open-error", "share-drawing", "share-no-track", "share-private",
+                "share-nolink", "share-fail", "share-unmade", "share-denied"
+            ]
         ),
         CheinPageSpec(
             id: "city-stamp",
             title: "今日城市签",
-            states: ["cam", "normal", "sending", "print", "print-empty", "cam-denied"]
+            states: [
+                "cam", "normal", "sending", "print", "print-empty", "cam-denied",
+                "album-denied", "mail-fail", "save-miss", "exchange-fail", "print-guard", "print-noimg"
+            ]
         ),
         CheinPageSpec(
             id: "citynode-code",
@@ -50,7 +57,10 @@ public enum L04Passport {
         CheinPageSpec(
             id: "tools-export",
             title: "导出探索记录",
-            states: ["normal", "prepared", "reading", "ready", "no-records", "error", "signed-out"]
+            states: [
+                "normal", "prepared", "reading", "ready", "no-records", "error", "signed-out",
+                "stale", "incomplete"
+            ]
         )
     ]
 }

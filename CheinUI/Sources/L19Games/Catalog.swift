@@ -8,7 +8,7 @@ public enum L19Games {
         CheinPageSpec(
             id: "monopoly",
             title: "城市大富翁",
-            states: ["normal", "place", "place-mine", "place-rival", "claim", "deed", "pay", "challenge", "dice", "dice-win", "dice-lose", "chance", "buyout", "buyout-sent", "offer-in", "wall", "settings", "privacy-off", "my-shops", "rent", "weekly", "season", "season-end", "list", "loading", "empty", "unavailable"]
+            states: ["normal", "place", "place-mine", "place-rival", "claim", "deed", "pay", "challenge", "dice", "dice-win", "dice-lose", "chance", "buyout", "buyout-sent", "offer-in", "wall", "settings", "privacy-off", "my-shops", "rent", "weekly", "season", "season-end", "list", "loading", "empty", "unavailable", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"]
         ),
         CheinPageSpec(
             id: "city-fog",
@@ -18,13 +18,18 @@ public enum L19Games {
         CheinPageSpec(
             id: "orienteering",
             title: "城市定向",
-            states: ["normal", "running", "checkpoint", "paused", "done", "loading", "no-location", "not-started"]
+            states: ["normal", "running", "checkpoint", "paused", "done", "loading", "no-location", "not-started", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"]
         ),
         CheinPageSpec(
             id: "play-session",
             // zz-games.js: def('play-session', 'orient', { title: '城市定向' }) — the play screen is the theme-world game
             title: "城市定向",
-            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param"]
+            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent"]
+        ),
+        CheinPageSpec(
+            id: "play-nav",
+            title: "导航",
+            states: ["navigating", "arrive", "reroute", "weak", "paused"]
         ),
         CheinPageSpec(
             id: "theme-picker",

@@ -4,13 +4,14 @@ import CheinAssets
 import CheinRoute
 
 enum NearbySheet: Identifiable {
-    case team(String), range, style, pin(String)
+    case team(String), range, style, pin(String), apply(String)
     var id: String {
         switch self {
         case .team(let id): "team-\(id)"
         case .range: "range"
         case .style: "style"
         case .pin(let id): "pin-\(id)"
+        case .apply(let id): "apply-\(id)"
         }
     }
 }
@@ -26,6 +27,8 @@ struct RoamNearbyPage: View {
     @State private var style = 0
     @State private var sheet: NearbySheet?
     @State private var joining = false
+    @State private var applyNote = ""
+    @State private var agreeing = false
     @State private var menu: L03Menu?
     @State private var confirm: L03Confirm?
     @State private var zoomTarget: String?
@@ -49,6 +52,8 @@ struct RoamNearbyPage: View {
     }
     private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
     private var expanded: Bool { shown == "list" }
+    /// Leader docks use the tall height; only `list` flips the grabber label.
+    private var tallDock: Bool { expanded || shown == "leader" || shown == "leader-empty" }
     private var showTeams: Bool { shown == "normal" || shown == "list" }
 
     var body: some View {
@@ -82,7 +87,7 @@ struct RoamNearbyPage: View {
                     Spacer(minLength: 0)
                     panel
                         .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
-                        .animation(dragging ? nil : CheinMotion.sheet, value: expanded)
+                        .animation(dragging ? nil : CheinMotion.sheet, value: tallDock)
                         .animation(dragging ? nil : CheinMotion.sheet, value: panelDrag)
                 }
                 navBar
@@ -123,6 +128,7 @@ struct RoamNearbyPage: View {
         .task {
             guard isLive, !liveStarted else { return }
             liveStarted = true
+            if state == "leader" || state == "leader-empty" { return }
             await loadLive()
         }
     }
@@ -172,6 +178,7 @@ struct RoamNearbyPage: View {
             joining = false
             switch result {
             case .applied:
+                if case .apply = sheet { sheet = .team(team.id) }
                 chrome.say(L03Text.joined, lang)
                 await loadLive()
             case .needsTicket:
@@ -272,7 +279,7 @@ struct RoamNearbyPage: View {
 
     /// The dock follows the finger between 40 % and 62 % and snaps by velocity (prototype grabber).
     private func panelHeight(_ total: CGFloat) -> CGFloat {
-        let base = total * (expanded ? 0.62 : 0.40)
+        let base = total * (tallDock ? 0.62 : 0.40)
         let raw = base - panelDrag
         let low = total * 0.40
         let high = total * 0.62
@@ -289,6 +296,10 @@ struct RoamNearbyPage: View {
             }
             .onEnded { value in
                 dragging = false
+                if shown == "leader" || shown == "leader-empty" {
+                    panelDrag = 0
+                    return
+                }
                 let predicted = value.predictedEndTranslation.height
                 let next: String
                 if predicted < -CheinSpace.rowHeight { next = "list" }
@@ -331,6 +342,10 @@ struct RoamNearbyPage: View {
             L03StateBox(symbol: "lock", title: L03Text.cantView.text(lang), actionTitle: L03Text.back.text(lang)) {
                 chrome.pop()
             }
+        case "leader":
+            leaderPanel(empty: false)
+        case "leader-empty":
+            leaderPanel(empty: true)
         default:
             list
                 .task(id: zoomTarget) { [target = zoomTarget] in
@@ -469,6 +484,10 @@ struct RoamNearbyPage: View {
                 style = index
                 chrome.say(L03Text.stylePrefix.text(lang) + L03Data.styles[index].text(lang))
             }
+        case .apply(let id):
+            if let team = teams.first(where: { $0.id == id }) ?? (isLive ? nil : L03Data.teams.first) {
+                applySheet(team)
+            }
         }
     }
 
@@ -514,16 +533,12 @@ struct RoamNearbyPage: View {
                         ])
                     }
                     CheinButton(joinTitle(team), enabled: !joining && canJoin(team)) {
-                        if isLive {
-                            applyLive(team)
+                        if isLive, liveTeam(team.id)?.status == .needsTicket {
+                            chrome.say(L03NearbyLive.needsTicket, lang)
                             return
                         }
-                        joining = true
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(900))
-                            joining = false
-                            chrome.say(L03Text.joined, lang)
-                        }
+                        applyNote = ""
+                        sheet = .apply(team.id)
                     }
                 }
                 CheinButton(L03Text.viewTeam.text(lang), kind: .secondary) {
@@ -534,6 +549,118 @@ struct RoamNearbyPage: View {
             .padding(CheinSpace.side)
         }
         .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    private func leaderPanel(empty: Bool) -> some View {
+        VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
+            Text(L03NearbyLive.leaderTitle.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
+            Text(L03Text.join.text(lang) + "(\(empty ? 0 : 1))")
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l03Fit()
+            if empty {
+                Text(L03NearbyLive.noRequests.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, CheinSpace.side)
+            } else {
+                leaderRequest
+            }
+        }
+    }
+
+    private var leaderRequest: some View {
+        VStack(alignment: .leading, spacing: L03Measure.tight * 1.25) {
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                L03Face(
+                    path: L03Data.memoji[1],
+                    size: CheinHit.minimum,
+                    ring: CheinColor.ground,
+                    ringWidth: L03Measure.tight / 4,
+                    fill: CheinColor.primaryFill
+                )
+                VStack(alignment: .leading, spacing: L03Measure.tight / 2) {
+                    Text(L03NearbyLive.applicant.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l03Fit()
+                    Text(L03NearbyLive.applicantNote.text(lang))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .l03Fit()
+                }
+            }
+            HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                CheinButton(L03NearbyLive.decline.text(lang), kind: .secondary, enabled: !agreeing) {
+                    askDecline()
+                }
+                CheinButton(agreeing ? L03Text.processing.text(lang) : L03NearbyLive.agree.text(lang), enabled: !agreeing) {
+                    agreeRequest()
+                }
+            }
+        }
+    }
+
+    private func askDecline() {
+        confirm = L03Confirm(
+            title: L03NearbyLive.declineTitle,
+            message: L03NearbyLive.declineMsg,
+            confirm: L03NearbyLive.declineRequest,
+            destructive: true
+        ) {
+            chrome.say(L03NearbyLive.declined, lang)
+        }
+    }
+
+    private func agreeRequest() {
+        agreeing = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            agreeing = false
+            chrome.say(L03NearbyLive.agreed, lang)
+        }
+    }
+
+    private func applySheet(_ team: L03Team) -> some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            L03SheetHeader(title: L03NearbyLive.applyTitle.text(lang)) { sheet = .team(team.id) }
+                .l03HeaderDrag()
+            TextField(L03NearbyLive.applyHint.text(lang), text: $applyNote, axis: .vertical)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(3...6)
+                .padding(CheinSpace.side)
+                .frame(minHeight: CheinSpace.fieldHeight, alignment: .topLeading)
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                .onChange(of: applyNote) { _, next in
+                    if next.count > 200 { applyNote = String(next.prefix(200)) }
+                }
+            CheinButton(joining ? L03Text.processing.text(lang) : L03NearbyLive.submitApply.text(lang), enabled: !joining) {
+                submitApply(team)
+            }
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+
+    private func submitApply(_ team: L03Team) {
+        if isLive {
+            applyLive(team)
+            return
+        }
+        joining = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            joining = false
+            sheet = .team(team.id)
+            chrome.say(L03Text.joined, lang)
+        }
     }
 
     private func facePath(_ team: L03Team, _ index: Int) -> String {
@@ -613,6 +740,20 @@ enum L03NearbyLive {
     static let inTeam = CheinCopy(zh: "已在队伍中", en: "Already in this team")
     static let rejected = CheinCopy(zh: "申请未通过", en: "Request declined")
     static let unavailable = CheinCopy(zh: "暂不可申请", en: "Can't request right now")
+    static let leaderTitle = CheinCopy(zh: "我的队伍 · 外滩夜行 周五场", en: "My team · The Bund night walk, Friday")
+    static let noRequests = CheinCopy(zh: "暂无申请", en: "No requests")
+    static let applicant = CheinCopy(zh: "小北", en: "Xiao Bei")
+    static let applicantNote = CheinCopy(zh: "同场两个人，十九点半到外滩源", en: "同场两个人，十九点半到外滩源")
+    static let decline = CheinCopy(zh: "拒绝", en: "Decline")
+    static let agree = CheinCopy(zh: "同意", en: "Agree")
+    static let declineTitle = CheinCopy(zh: "拒绝这条申请？", en: "Decline this application?")
+    static let declineMsg = CheinCopy(zh: "拒绝后对方不能再申请加入这支队伍。此操作不可撤销。", en: "After you decline, they can't apply to this team again. This can't be undone.")
+    static let declineRequest = CheinCopy(zh: "拒绝申请", en: "Decline request")
+    static let declined = CheinCopy(zh: "已拒绝申请", en: "已拒绝申请")
+    static let agreed = CheinCopy(zh: "已同意", en: "Agreed")
+    static let applyTitle = CheinCopy(zh: "申请加入这支队伍", en: "Apply to join this team")
+    static let applyHint = CheinCopy(zh: "想跟队长说一句（可选）：同场打算、几个人…", en: "A note for the leader (optional)")
+    static let submitApply = CheinCopy(zh: "提交申请", en: "Submit request")
 
     static func team(_ team: L03LiveTeam, around area: L03LiveNearby) -> L03Team {
         let point = position(latitude: team.latitude, longitude: team.longitude, around: area, seed: team.id)

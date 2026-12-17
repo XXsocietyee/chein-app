@@ -48,6 +48,26 @@ struct L19GameShell: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLang) private var lang
+    @State private var webLive: L19NavLive?
+    @State private var command = L19WebCommand()
+
+    private var reviewPhase: L19NavPhase? {
+        L19NavPhase.of(pageID: model.pageID, state: model.state)
+    }
+
+    /// City Fog keeps the plain fog map. A review nav state wins over whatever the page just posted.
+    private var islandLive: L19NavLive? {
+        if model.pageID == "city-fog" { return nil }
+        if let reviewPhase {
+            return L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase).live(phase: reviewPhase)
+        }
+        return webLive
+    }
+
+    private var monopolyNav: String? {
+        guard model.pageID == "monopoly", let reviewPhase else { return nil }
+        return reviewPhase.rawValue
+    }
 
     /// zz-games.js registers every state of these pages as the same full-screen game frame plus a back button.
     var body: some View {
@@ -78,17 +98,29 @@ struct L19GameShell: View {
             CheinColor.settingsGround.ignoresSafeArea()
             #if canImport(WebKit)
             if let url = L19GameFile.url(for: model.pageID) {
-                L19WebBox(url: url, launch: launch) { haptic in model.pulse(haptic) }
+                L19WebBox(url: url, launch: launch, navPhase: monopolyNav, command: command, onHaptic: { model.pulse($0) }, onNav: { webLive = $0 })
                     // Both maps draw their first counter under the native back button.
                     .padding(.top, model.pageID == "city-fog" || model.pageID == "monopoly" ? CheinHit.minimum + CheinRadius.s : 0)
                     .ignoresSafeArea()
+                    .id(model.pageID + ":" + (monopolyNav ?? ""))
             } else {
                 missing
             }
             #else
             missing
             #endif
+            if let reviewPhase, L19NavPhase.showsSheet(pageID: model.pageID, state: model.state) {
+                let preset = L19NavPreset.make(pageID: model.pageID, tn: model.routeParams["tn"], phase: reviewPhase)
+                L19TurnSheet(phase: reviewPhase, preset: preset, onEnd: endNav, onBegin: beginNav, onResume: resumeNav)
+            }
+            if model.pageID == "play-session", L19AuditOverlay.applies(model.state) {
+                L19AuditOverlay()
+            }
             edgeStrip
+            if let islandLive {
+                L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
+                    .frame(maxWidth: .infinity)
+            }
             HStack(spacing: CheinRadius.xs) {
                 gameBack
                 if sessionPage != nil {
@@ -137,6 +169,44 @@ struct L19GameShell: View {
         .buttonStyle(L19GameBackPress())
         .padding(.leading, CheinRadius.s)
         .accessibilityLabel(Text(L19Copy.back.text(lang)))
+    }
+
+    private func endNav() {
+        model.show("normal")
+        model.report(CheinCopy(zh: "导航已结束", en: "Navigation ended"))
+    }
+
+    private func beginNav() {
+        model.pulse(.success)
+        model.show(model.pageID == "orienteering" ? "running" : "normal")
+    }
+
+    private func resumeNav() {
+        model.show("nav")
+    }
+
+    private func pauseNav() {
+        if let reviewPhase {
+            if reviewPhase == .paused {
+                model.show("nav")
+                model.report(CheinCopy(zh: "继续导航", en: "Resume navigation"))
+            } else if reviewPhase != .arrive {
+                model.show("nav-paused")
+                model.report(CheinCopy(zh: "导航已暂停", en: "Navigation paused"), haptic: .warning)
+            }
+        } else {
+            command.run(L19GameNav.pauseScript)
+        }
+    }
+
+    private func hintNav() {
+        let hint = islandLive?.hint ?? "沿路线继续"
+        model.report(CheinCopy(zh: hint, en: hint))
+    }
+
+    private func openNav() {
+        if reviewPhase != nil { return }
+        model.report(CheinCopy(zh: "导航", en: "导航"))
     }
 
     /// Without the bundled game file, show the play platform's card art for that mode
@@ -204,16 +274,27 @@ enum L19GameHaptic {
     }
 }
 
+@MainActor
+final class L19WebCommand {
+    var run: (String) -> Void = { _ in }
+}
+
 #if canImport(WebKit)
 @MainActor
 final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
     var play: (CheinHaptic) -> Void
+    var nav: (L19NavLive?) -> Void
 
-    init(play: @escaping (CheinHaptic) -> Void) {
+    init(play: @escaping (CheinHaptic) -> Void, nav: @escaping (L19NavLive?) -> Void) {
         self.play = play
+        self.nav = nav
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == L19GameNav.channel {
+            nav(L19NavLive.decode(message.body))
+            return
+        }
         guard message.name == L19GameHaptic.channel else { return }
         let values: [Double]
         if let list = message.body as? [NSNumber] {
@@ -227,18 +308,38 @@ final class L19GameHapticRelay: NSObject, WKScriptMessageHandler {
     }
 }
 
+@MainActor
+private func l19LoadGame(_ web: WKWebView, url: URL, navPhase: String?) {
+    var target = url
+    if let navPhase, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+        parts.queryItems = [URLQueryItem(name: "nav", value: navPhase)]
+        if let next = parts.url { target = next }
+    }
+    web.loadFileURL(target, allowingReadAccessTo: url.deletingLastPathComponent())
+}
+
+@MainActor
+private func l19Bind(_ web: WKWebView, command: L19WebCommand) {
+    command.run = { [weak web] script in
+        web?.evaluateJavaScript(script, completionHandler: nil)
+    }
+}
+
 #if os(iOS)
 private struct L19WebBox: UIViewRepresentable {
     let url: URL
     let launch: String?
-    var onHaptic: (CheinHaptic) -> Void = { _ in }
+    var navPhase: String?
+    var command: L19WebCommand
+    var onHaptic: (CheinHaptic) -> Void
+    var onNav: (L19NavLive?) -> Void
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic)
+        L19GameHapticRelay(play: onHaptic, nav: onNav)
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch))
+        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
         web.isOpaque = false
         web.backgroundColor = .black
         web.scrollView.backgroundColor = .black
@@ -246,52 +347,65 @@ private struct L19WebBox: UIViewRepresentable {
         // the iframe never rubber-bands; the games scroll their own panels
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false
-        web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        l19LoadGame(web, url: url, navPhase: navPhase)
+        l19Bind(web, command: command)
         return web
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
+        context.coordinator.nav = onNav
+        l19Bind(uiView, command: command)
     }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: L19GameHapticRelay) {
         // leaving the page removes the iframe in the prototype: sound and timers stop with it
         uiView.pauseAllMediaPlayback(completionHandler: nil)
         uiView.stopLoading()
-        uiView.configuration.userContentController.removeScriptMessageHandler(forName: L19GameHaptic.channel)
+        let controller = uiView.configuration.userContentController
+        controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
+        controller.removeScriptMessageHandler(forName: L19GameNav.channel)
     }
 }
 #elseif os(macOS)
 private struct L19WebBox: NSViewRepresentable {
     let url: URL
     let launch: String?
-    var onHaptic: (CheinHaptic) -> Void = { _ in }
+    var navPhase: String?
+    var command: L19WebCommand
+    var onHaptic: (CheinHaptic) -> Void
+    var onNav: (L19NavLive?) -> Void
 
     func makeCoordinator() -> L19GameHapticRelay {
-        L19GameHapticRelay(play: onHaptic)
+        L19GameHapticRelay(play: onHaptic, nav: onNav)
     }
 
     func makeNSView(context: Context) -> WKWebView {
-        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch))
+        let web = WKWebView(frame: .zero, configuration: L19WebBox.configuration(relay: context.coordinator, launch: launch, navPhase: navPhase))
         web.setValue(false, forKey: "drawsBackground")
         web.allowsBackForwardNavigationGestures = false
-        web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        l19LoadGame(web, url: url, navPhase: navPhase)
+        l19Bind(web, command: command)
         return web
     }
 
     func updateNSView(_ nsView: WKWebView, context: Context) {
         context.coordinator.play = onHaptic
+        context.coordinator.nav = onNav
+        l19Bind(nsView, command: command)
     }
 
     static func dismantleNSView(_ nsView: WKWebView, coordinator: L19GameHapticRelay) {
         nsView.stopLoading()
-        nsView.configuration.userContentController.removeScriptMessageHandler(forName: L19GameHaptic.channel)
+        let controller = nsView.configuration.userContentController
+        controller.removeScriptMessageHandler(forName: L19GameHaptic.channel)
+        controller.removeScriptMessageHandler(forName: L19GameNav.channel)
     }
 }
 #endif
 
 private extension L19WebBox {
-    static func configuration(relay: L19GameHapticRelay, launch: String?) -> WKWebViewConfiguration {
+    static func configuration(relay: L19GameHapticRelay, launch: String?, navPhase: String?) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         // the prototype's iframe allows autoplay + fullscreen
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -310,14 +424,28 @@ private extension L19WebBox {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
+        let bridge = WKUserScript(
+            source: L19GameNav.shim,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
         configuration.userContentController.addUserScript(embedded)
         configuration.userContentController.addUserScript(vibrate)
+        configuration.userContentController.addUserScript(bridge)
+        if let navPhase {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: L19GameNav.phaseScript(navPhase),
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
         if let launch {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: launch, injectionTime: .atDocumentEnd, forMainFrameOnly: true
             ))
         }
         configuration.userContentController.add(relay, name: L19GameHaptic.channel)
+        configuration.userContentController.add(relay, name: L19GameNav.channel)
         return configuration
     }
 }

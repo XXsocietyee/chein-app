@@ -9,7 +9,7 @@ public struct L19GamesRoot: View {
     public init(pageID: String, state: String = "normal", cityID: String? = nil, params: [String: String] = [:]) {
         _model = StateObject(wrappedValue: L19Session(
             pageID: pageID, state: state, cityID: cityID,
-            params: params.filter { $0.key == "activityId" || $0.key == "topicId" }
+            params: params.filter { ["activityId", "topicId", "tn"].contains($0.key) }
         ))
     }
 
@@ -314,6 +314,8 @@ struct L19Stage: View {
             .task(id: model.routeParams) { await model.loadLivePlay() }
         case "monopoly", "city-fog", "orienteering":
             L19GameShell()
+        case "play-nav":
+            L19PlayNavPage()
         case "theme-picker":
             L19ThemePicker()
         case "theme-editor":

@@ -6,17 +6,17 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-report",
             title: "本局战报",
-            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error"]
+            states: ["normal", "in-progress", "legacy", "loading", "missing-param", "signed-out", "gone", "no-permission", "error", "memory-loading", "memory-empty", "memory-fail"]
         ),
         CheinPageSpec(
             id: "journey-landing",
             title: "同行邀请",
-            states: ["normal", "claimed", "gift", "gift-claimed", "loading", "missing-param", "error", "expired", "signed-out", "full"]
+            states: ["normal", "claimed", "gift", "gift-claimed", "loading", "missing-param", "error", "expired", "signed-out", "full", "gift-signed-out", "pending", "claim-fail", "closed"]
         ),
         CheinPageSpec(
             id: "journey-seats",
             title: "开局大厅",
-            states: ["normal", "solo", "loading", "missing-param", "no-permission", "error", "signed-out"]
+            states: ["normal", "solo", "loading", "missing-param", "no-permission", "error", "signed-out", "invite-unknown", "invite-fail", "revoke-fail", "transfer-pending"]
         ),
         CheinPageSpec(
             id: "journey-promo",
@@ -26,7 +26,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-settle",
             title: "结算",
-            states: ["normal", "rank", "rate", "rated", "share", "loading", "missing-param", "signed-out", "not-ended", "error"]
+            states: ["normal", "rank", "rate", "rated", "share", "loading", "missing-param", "signed-out", "not-ended", "error", "rate-failed", "rate-blocked", "rate-denied", "poster-fail", "poster-wait"]
         ),
         CheinPageSpec(
             id: "journey-xmas",
@@ -56,12 +56,12 @@ public enum L05Journey {
         CheinPageSpec(
             id: "p3-stamp-camera",
             title: "集邮相机",
-            states: ["normal", "shot", "saving", "save-error", "cam-denied"]
+            states: ["normal", "shot", "saving", "save-error", "cam-denied", "save-blocked", "cam-fail", "cam-noset", "pending", "confirm-pending", "shutter-fail"]
         ),
         CheinPageSpec(
             id: "p3-object-cards",
             title: "藏品",
-            states: ["normal", "gathered", "filtered", "filtered-empty", "loading", "empty", "error", "signed-out", "no-permission"]
+            states: ["normal", "gathered", "filtered", "filtered-empty", "loading", "empty", "error", "signed-out", "no-permission", "cat-failed", "rename-fail", "rename-net"]
         )
     ]
 }

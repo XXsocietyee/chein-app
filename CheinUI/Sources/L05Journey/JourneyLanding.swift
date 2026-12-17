@@ -202,7 +202,14 @@ struct JourneyLandingPage: View {
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
 
-    private var live: Bool { state == "normal" || state == "claimed" || state == "gift" }
+    private var live: Bool {
+        switch state {
+        case "normal", "claimed", "gift", "pending", "claim-fail", "closed":
+            return true
+        default:
+            return false
+        }
+    }
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "同行邀请", en: "Walk invite")) {
@@ -237,6 +244,8 @@ struct JourneyLandingPage: View {
         case "signed-out":
             // State-gap lane (play): a guest opens the invite link — the seat waits for an account.
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后领取同行席位", en: "Log in to claim your seat"), detail: CheinCopy(zh: "阿柚给你留了一席，登录后回到这里领取", en: "Ayou saved you a seat. Log in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
+        case "gift-signed-out":
+            L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "登录后回到这里领取"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "full":
             // State-gap lane (play): every companion seat was claimed before this player opened the link.
             L05Status(symbol: "person.2", title: CheinCopy(zh: "席位已经领完了", en: "All seats are taken"), detail: CheinCopy(zh: "这一局的同行席位都有人了，可以请阿柚再开一局", en: "Every seat in this round is taken. Ask Ayou to start another"), actionTitle: CheinCopy(zh: "先逛逛", en: "Browse first"), boxed: true) { l05.swap(CheinLink.to("home")) }
@@ -271,6 +280,13 @@ struct JourneyLandingPage: View {
                     value: state == "claimed" ? CheinCopy(zh: "第 2 席 · 已领取", en: "Seat 2 · claimed") : CheinCopy(zh: "剩 2 席", en: "2 spots left"),
                     strong: true
                 )
+                if state == "closed" {
+                    L05Cell(
+                        title: CheinCopy(zh: "报名", en: "Sign up"),
+                        value: CheinCopy(zh: "已关闭", en: "Off"),
+                        strong: true
+                    )
+                }
             }
             .padding(.bottom, CheinSpace.titleToContent)
         }
@@ -293,18 +309,35 @@ struct JourneyLandingPage: View {
         state = state == "gift" ? "gift-claimed" : "claimed"
     }
 
+    private var claimTitle: CheinCopy {
+        if state == "gift" { return CheinCopy(zh: "领取礼物", en: "Claim gift") }
+        return CheinCopy(zh: "领取同行席位", en: "Claim companion seat")
+    }
+
+    private func claimLine(_ copy: CheinCopy) -> some View {
+        L05Text(copy: copy, style: .footnote, color: CheinColor.destructive, align: .center)
+            .frame(maxWidth: .infinity)
+    }
+
     private var claimBar: some View {
-        let gift = state == "gift"
-        let claimed = state == "claimed"
-        return L05InvCTA {
-            if claimed {
+        L05InvCTA {
+            switch state {
+            case "pending":
+                claimLine(CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly."))
+                L05BusyButton(title: CheinCopy(zh: "查询领取结果", en: "Check the claim result")) {
+                    state = "claimed"
+                }
+            case "claim-fail":
+                claimLine(CheinCopy(zh: "领取失败", en: "Couldn't claim it"))
+                L05BusyButton(title: CheinCopy(zh: "自己购买", en: "Buy it yourself"), kind: .secondary) {
+                    state = "claimed"
+                }
+            case "claimed":
                 CheinButton(CheinCopy(zh: "去开局大厅", en: "Go to the game lobby").text(lang)) {
                     l05.open(CheinLink.to("journey-seats"))
                 }
-            } else {
-                L05BusyButton(title: gift ? CheinCopy(zh: "领取礼物", en: "Claim gift") : CheinCopy(zh: "领取同行席位", en: "Claim companion seat")) {
-                    claim()
-                }
+            default:
+                L05BusyButton(title: claimTitle) { claim() }
             }
             L05LinkButton(title: CheinCopy(zh: "先逛逛", en: "Browse first")) {
                 l05.swap(CheinLink.to("home"))

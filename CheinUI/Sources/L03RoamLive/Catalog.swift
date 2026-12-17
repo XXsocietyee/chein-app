@@ -11,15 +11,16 @@ public enum L03RoamLive {
             title: "漫游中",
             states: [
                 "normal", "paused", "arrived", "recap", "offline", "no-permission", "signed-out",
-                "recover", "bg-denied", "approx", "nearby", "reward", "challenge", "event", "hidden"
+                "recover", "bg-denied", "approx", "nearby", "reward", "challenge", "event", "hidden",
+                "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused"
             ]
         ),
         CheinPageSpec(id: "roam-map", title: "城市地图", states: ["normal", "loading", "no-permission", "offline", "empty", "zoomed-out"]),
-        CheinPageSpec(id: "roam-nearby", title: "附近的局", states: ["normal", "list", "loading", "empty", "error", "denied", "no-permission"]),
+        CheinPageSpec(id: "roam-nearby", title: "附近的局", states: ["normal", "list", "loading", "empty", "error", "denied", "no-permission", "leader", "leader-empty"]),
         CheinPageSpec(
             id: "poi-detail",
             title: "据点详情",
-            states: ["normal", "loading", "error", "unavailable", "missing-param", "catalog", "completed", "pending", "merchant-error"]
+            states: ["normal", "loading", "error", "unavailable", "missing-param", "catalog", "completed", "pending", "merchant-error", "review-fail"]
         ),
         CheinPageSpec(id: "official-routes", title: "官方线路", states: ["normal", "loading", "error", "empty"]),
         CheinPageSpec(id: "official-route", title: "线路详情", states: ["normal", "loading", "error", "notfound", "no-nodes"])

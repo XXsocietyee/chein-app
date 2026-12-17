@@ -59,7 +59,12 @@ struct RoamSessionPage: View {
     @State private var dimDot = false
     @State private var showRecapTitle = false
 
-    private var shown: String { mode ?? state }
+    /// `nav` and `nav-*` are the same fog session. The prototype forces them back to normal.
+    private var shown: String {
+        let value = mode ?? state
+        if value == "nav" || value.hasPrefix("nav-") { return "normal" }
+        return value
+    }
     private static let holds: Set<String> = ["signed-out", "recap", "no-permission"]
 
     var body: some View {

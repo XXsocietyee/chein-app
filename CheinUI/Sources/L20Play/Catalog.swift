@@ -17,7 +17,12 @@ public enum L20Play {
         CheinPageSpec(id: "play-recap", title: "本局回顾", states: ["normal", "explore", "orient", "score", "monopoly"]),
         CheinPageSpec(id: "fe-play", title: "自由探索", states: ["pack", "dealt", "station", "station-done", "all-done", "empty", "expired", "loading", "offline", "signed-out"]),
         CheinPageSpec(id: "free-explore", title: "自由探索权益", states: ["normal", "loading", "catalog", "reserve", "pending", "empty", "error", "signed-out", "missing-param"]),
-        CheinPageSpec(id: "poi-challenge", title: "地点挑战", states: ["photo", "quiz", "done", "repeat", "too-far", "loading", "error", "missing-param", "offline", "signed-out"])
+        CheinPageSpec(id: "poi-challenge", title: "地点挑战", states: [
+            "photo", "quiz", "done", "repeat", "too-far", "loading", "error", "missing-param", "offline", "signed-out",
+            "too-far-block", "offline-poi", "node-offline", "no-location", "unconfigured", "pending", "wrong",
+            "photo-missing", "photo-addr", "photo-account", "photo-check"
+        ]),
+        CheinPageSpec(id: "playkit-holder", title: "玩法", states: ["normal"])
     ]
 
     /// L20 has prototype shop indexes, not authenticated activity, team or order IDs.
