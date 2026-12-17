@@ -17,6 +17,8 @@ import L02Discover
     private var savedPosts: [Int: SquarePost] = [:]
     private var savedScope: UUID?
     private let ownerID = UUID()
+    /// Inbox conversations last read, by id, so a row write reviews the exact row the page showed.
+    private var noticeRows: [Int: MessagingConversation] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -187,6 +189,9 @@ import L02Discover
         guard reader.isConfigured else { return .failed(message: "") }
         do {
             let rows: [MessagingConversation] = try await reader.messagingConversations()
+            var byID: [Int: MessagingConversation] = [:]
+            for row in rows { byID[row.id] = row }
+            noticeRows = byID
             if rows.isEmpty { return .empty }
             return .loaded(rows.map { row in Self.notice(row) })
         } catch {
@@ -194,7 +199,8 @@ import L02Discover
         }
     }
 
-    /// An inbox conversation as a notice row. Every row opens the conversation list (L06 `im-list`).
+    /// An inbox conversation as a notice row. Every row opens its own conversation (L06 `im-chat` with
+    /// `params["conversation"]`, which shows the session's live chat).
     private static func notice(_ row: MessagingConversation) -> L02LiveNotice {
         let kind: Int
         let symbol: String
@@ -214,7 +220,80 @@ import L02Discover
         }
         return L02LiveNotice(id: "im-\(row.id)", kind: kind, unread: (row.unread ?? 0) > 0, symbol: symbol,
                              title: name(row.counterparty?.nickname), body: row.lastMessageText ?? "",
-                             when: row.lastMessageAt ?? "", page: "im-list", param: String(row.id))
+                             when: row.lastMessageAt ?? "", page: "im-chat", param: String(row.id))
+    }
+
+    // MARK: notifications · row writes (MessagingHomeView.rowSwipeActions: IMConversationRowActions + IMSafetyCoordinator)
+
+    func noticeRead(param: String) async -> L02LiveWrite {
+        guard session.account != nil else { return .signInRequired }
+        guard let id = Int(param), id > 0, let row = noticeRows[id] else { return .failed(message: "") }
+        // Already read on the server: nothing to send.
+        if (row.unread ?? 0) <= 0 { return .done }
+        return await noticeRowWrite(row, action: .markRead)
+    }
+
+    func noticeMute(param: String) async -> L02LiveWrite {
+        guard session.account != nil else { return .signInRequired }
+        guard let id = Int(param), id > 0, let row = noticeRows[id] else { return .failed(message: "") }
+        // An absent muted value is unknown; the old inbox offers no mute for it either.
+        guard let muted: Bool = row.muted else { return .failed(message: "") }
+        if muted { return .done }
+        return await noticeRowWrite(row, action: .setMuted(true))
+    }
+
+    func noticeHide(param: String) async -> L02LiveWrite {
+        guard session.account != nil else { return .signInRequired }
+        guard let id = Int(param), id > 0 else { return .failed(message: "") }
+        guard let owner: IMSafetyCoordinator = session.imExpandedNavigation.safetyCoordinator?(id) else { return .failed(message: "") }
+        let action: IMSafetyAction = .hide(conversationID: id)
+        guard owner.permits(action) else { return .failed(message: "") }
+        if case .outcomeUnknown = owner.visibleState {
+            // Resend the exact reviewed hide (same request id), as the old review sheet does.
+            await owner.retryUnchanged()
+        } else {
+            guard owner.review(action) else { return .failed(message: "") }
+            await owner.confirm()
+        }
+        if case .outcomeUnknown = owner.visibleState { await owner.verify() }
+        switch owner.visibleState {
+        case .acknowledged:
+            noticeRows[id] = nil
+            return .done
+        case .outcomeUnknown, .verifying, .submitting:
+            return .unknown
+        case .rejected(_, let message):
+            return .failed(message: message ?? "")
+        default:
+            owner.cancelReview()
+            return .failed(message: "")
+        }
+    }
+
+    private func noticeRowWrite(_ row: MessagingConversation, action: IMConversationRowAction) async -> L02LiveWrite {
+        let reader: MessagingSessionReader = session.messagingReader
+        guard let identity: MessagingReadIdentity = reader.identity,
+              let coordinator: IMExpandedCoordinator = session.imExpandedNavigation.coordinator(row.id) else {
+            return .failed(message: "")
+        }
+        let actions = IMConversationRowActions(conversation: row, identity: identity, coordinator: coordinator, reader: reader)
+        guard actions.prepare(action) else { return .failed(message: "") }
+        // prepare() re-presents a different pending action on this row; never report that one as this write.
+        guard actions.action == action else { return .unknown }
+        if case .outcomeUnknown = actions.state {
+            // A pending write on this row is resent unchanged instead of starting a new one.
+            return await actions.retryUnchanged() ? .done : .unknown
+        }
+        if await actions.confirm() { return .done }
+        switch actions.state {
+        case .outcomeUnknown, .submitting:
+            return .unknown
+        case .reviewing:
+            actions.cancelReview()
+            return .failed(message: "")
+        default:
+            return .failed(message: "")
+        }
     }
 
     // MARK: notify-settings

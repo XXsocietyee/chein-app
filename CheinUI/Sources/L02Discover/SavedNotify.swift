@@ -605,7 +605,7 @@ struct L02Notifications: View {
                         L02SNSwipe(
                             onRead: { markRead(item.id, toast: true) },
                             onPin: { pin(item.id) },
-                            onMute: { session.say(L02SNCopy.muted, lang) },
+                            onMute: { mute(item.id) },
                             onDelete: { delete(item.id) }
                         ) {
                             L02SNNoticeRow(
@@ -739,11 +739,15 @@ struct L02Notifications: View {
     // MARK: actions
 
     private func open(_ item: L02Notice) {
-        markRead(item.id, toast: false)
+        // Opening a live conversation reads it in the chat itself; only the row's dot clears here.
+        withAnimation(CheinMotion.glass) { session.markRead(item.id) }
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.beat / 4)
             if item.page == "friend-profile" {
                 session.open(CheinLink.to(item.page), params: ["name": item.param])
+            } else if item.page == "im-chat" {
+                // Live inbox row: L06 opens the session's own chat for this conversation id.
+                session.open(CheinLink.to(item.page), params: ["conversation": item.param])
             } else {
                 let merchant: Bool = item.page == "merchant-intro"
                 var params: [String: String] = [:]
@@ -754,10 +758,64 @@ struct L02Notifications: View {
     }
 
     private func markRead(_ id: String, toast: Bool) {
+        if let data = L02SocialLive.data, let item = session.notices.first(where: { $0.id == id }) {
+            // Live: the dot clears now; it comes back if the server does not take the read.
+            let wasUnread: Bool = item.unread
+            withAnimation(CheinMotion.glass) { session.markRead(id) }
+            guard wasUnread else {
+                if toast { session.say(L02SNCopy.markedRead, lang) }
+                return
+            }
+            Task { @MainActor in
+                let result: L02LiveWrite = await data.noticeRead(param: item.param)
+                if result == .done {
+                    if toast {
+                        selectTaps += 1
+                        session.say(L02SNCopy.markedRead, lang)
+                    }
+                } else {
+                    restoreUnread(id)
+                    session.say(writeFailure(result), lang)
+                }
+            }
+            return
+        }
         withAnimation(CheinMotion.glass) { session.markRead(id) }
         if toast {
             selectTaps += 1
             session.say(L02SNCopy.markedRead, lang)
+        }
+    }
+
+    private func restoreUnread(_ id: String) {
+        guard let index = session.notices.firstIndex(where: { $0.id == id }) else { return }
+        withAnimation(CheinMotion.glass) { session.notices[index].unread = true }
+    }
+
+    private func writeFailure(_ result: L02LiveWrite) -> CheinCopy {
+        switch result {
+        case .unknown:
+            return CheinCopy(zh: "结果还不确定，下拉刷新看看", en: "Not confirmed yet. Pull down to refresh.")
+        case .signInRequired:
+            return CheinCopy(zh: "请先登录", en: "Please log in first")
+        case .done, .failed:
+            return CheinCopy(zh: "没有成功，请稍后再试", en: "That didn't go through. Try again later.")
+        }
+    }
+
+    /// 免打扰: live rows mute the conversation through the app; the prototype only shows the toast.
+    private func mute(_ id: String) {
+        guard let data = L02SocialLive.data, let item = session.notices.first(where: { $0.id == id }) else {
+            session.say(L02SNCopy.muted, lang)
+            return
+        }
+        Task { @MainActor in
+            let result: L02LiveWrite = await data.noticeMute(param: item.param)
+            if result == .done {
+                session.say(CheinCopy(zh: "已设为免打扰", en: "Conversation muted"), lang)
+            } else {
+                session.say(writeFailure(result), lang)
+            }
         }
     }
 
@@ -775,6 +833,32 @@ struct L02Notifications: View {
     }
 
     private func markAll() {
+        if let data = L02SocialLive.data {
+            // Live: one read per unread conversation, in order, like the old inbox's row action.
+            let pending: [L02Notice] = session.notices.filter(\.unread)
+            withAnimation(CheinMotion.glass) { session.markAllRead() }
+            guard !pending.isEmpty else {
+                session.say(L02SNCopy.markedAll, lang)
+                return
+            }
+            Task { @MainActor in
+                var failed: L02LiveWrite?
+                for item in pending {
+                    let result: L02LiveWrite = await data.noticeRead(param: item.param)
+                    if result != .done {
+                        restoreUnread(item.id)
+                        if failed == nil { failed = result }
+                    }
+                }
+                if let failed {
+                    session.say(writeFailure(failed), lang)
+                } else {
+                    successTaps += 1
+                    session.say(L02SNCopy.markedAll, lang)
+                }
+            }
+            return
+        }
         withAnimation(CheinMotion.glass) { session.markAllRead() }
         session.say(L02SNCopy.markedAll, lang)
     }
@@ -787,6 +871,20 @@ struct L02Notifications: View {
             withAnimation(CheinMotion.push) {
                 session.notices.insert(item, at: min(index, session.notices.count))
             }
+        }
+        guard let data = L02SocialLive.data else { return }
+        // Live: the conversation is hidden once the undo window has passed and the row is still gone.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: L02Timing.toast)
+            guard !session.notices.contains(where: { $0.id == id }) else { return }
+            let result: L02LiveWrite = await data.noticeHide(param: item.param)
+            guard result != .done else { return }
+            if result != .unknown, !session.notices.contains(where: { $0.id == id }) {
+                withAnimation(CheinMotion.push) {
+                    session.notices.insert(item, at: min(index, session.notices.count))
+                }
+            }
+            session.say(writeFailure(result), lang)
         }
     }
 
