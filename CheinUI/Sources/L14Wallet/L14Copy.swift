@@ -263,6 +263,17 @@ enum L14Copy {
     static let nov2026 = CheinCopy(zh: "2026年11月", en: "Nov 2026")
     static let oct2026 = CheinCopy(zh: "2026年10月", en: "Oct 2026")
 
+    // Live data (CheinData): outcomes the sample flow never reaches.
+    static let notFoundYet = CheinCopy(zh: "暂未查到这次申请，请稍后再查", en: "This request wasn't found yet. Check again later")
+    static let applyNotSubmitted = CheinCopy(zh: "申请未提交，请重试", en: "Request not submitted. Please try again")
+    static let titleLimit = CheinCopy(zh: "发票抬头数量已达上限", en: "You've reached the invoice title limit")
+    static let taxInvalid = CheinCopy(zh: "税号格式不正确", en: "The tax ID format is invalid")
+    static let deleteFailed = CheinCopy(zh: "删除失败，请重试", en: "Couldn't delete. Please try again")
+    static let deleteUnconfirmed = CheinCopy(zh: "删除结果未确认，请稍后查询", en: "Delete result unconfirmed. Check again later")
+    static let cancelFailed = CheinCopy(zh: "撤回失败，请重试", en: "Couldn't withdraw. Please try again")
+    static let withdrawStatusUnknown = CheinCopy(zh: "状态待确认", en: "Status unconfirmed")
+    static let signInFirst = CheinCopy(zh: "请先登录", en: "Please sign in first")
+
     static func deleteNamed(_ name: String, lang: CheinLang) -> String {
         lang == .en ? "Delete \(name)" : "删除 \(name)"
     }
