@@ -251,6 +251,9 @@
     },
     "App/TopicXcxSections.swift": {
       "extra primary": "one primary per mutually exclusive state (switch/if branches never render together): the bottom bar renders one case of `TopicXcxFacts.action` (去票夹 / 确认票价 / 去设置票价 / 自玩 / 报名)"
+    },
+    "App/QuestifyApp.swift": {
+      "dark root": "12-17 ci-retire: since b5040145e (owner-approved retirement of the old screens) the window hosts CheinUI only (NativeSessionRoot / CheinAppRoot); CheinUI owns its own appearance (CheinDesign), so the old Questify player-root dark forcing does not apply."
     }
   },
   "baseline": {}
