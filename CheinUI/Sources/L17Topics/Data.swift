@@ -362,6 +362,7 @@ enum L17Data {
     }
 
     static func game(_ id: String?) -> L17Game {
+        if let id, let live = L17LiveCache.games[id] { return live }
         let pool = games + shelfGames + guideTemplates
         if let id, let found = pool.first(where: { $0.id == id }) { return found }
         return games[0]

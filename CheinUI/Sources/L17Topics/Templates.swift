@@ -13,6 +13,55 @@ struct L17TemplateDetail: View {
     @State private var capsOpen = false
     @State private var heartTick = 0
     @State private var gameID = L17TplHandoff.gameID ?? "g1"
+    /// Live read (`L17TopicsData.l17Game`, `api/template/info` like the old template detail): loading / normal / error.
+    @State private var livePhase = "loading"
+
+    /// Server id of the game on screen: a live id (`live-12`, `live-template-12`) or a curated shelf game the server listed.
+    private var serverID: Int? { L17Live.serverID(gameID) ?? L17LiveCache.gameServerIDs[gameID] }
+
+    private var liveMode: Bool {
+        L17Live.isLive && serverID != nil && ["normal", "mine"].contains(session.pageState)
+    }
+
+    private var phase: String {
+        guard liveMode else { return session.pageState }
+        return livePhase == "normal" ? session.pageState : livePhase
+    }
+
+    /// The my-project template behind this page (owner writes), if it is one.
+    private var ownRef: (kind: String, id: Int)? { L17LiveCache.projectRefs[gameID] }
+
+    private func loadLive() async {
+        guard liveMode, let id = serverID, let provider = L17Live.provider else { return }
+        if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
+        switch await provider.l17Game(id: id) {
+        case .loaded(let value):
+            L17LiveCache.games[gameID] = L17Live.game(value, samples: L17Data.sampleShelfGames + L17Data.sampleGuideTemplates, id: gameID)
+            livePhase = "normal"
+        case .empty:
+            livePhase = "missing-param"
+        case .failed:
+            livePhase = L17LiveCache.games[gameID] == nil ? "error" : "normal"
+        case .loading:
+            break
+        }
+    }
+
+    private func ownWrite(_ action: L17LiveProjectAction, done: CheinCopy, then: @escaping () -> Void) {
+        guard let provider = L17Live.provider else { return }
+        Task {
+            switch await provider.l17ProjectAction(action) {
+            case .done:
+                L17LiveCache.projects["template"] = nil
+                session.report(done)
+                then()
+            case .failed(let message):
+                session.report(L17Copy(message.isEmpty ? "操作失败，请重试" : message, message.isEmpty ? "Couldn't finish. Please try again" : message))
+            case .unavailable:
+                session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
+            }
+        }
+    }
 
     private var effectiveSize: DynamicTypeSize { max(typeSize, reading.size) }
     private var game: L17Game { L17Data.game(gameID) }
@@ -23,7 +72,7 @@ struct L17TemplateDetail: View {
 
     var body: some View {
         Group {
-            switch session.pageState {
+            switch phase {
             case "loading":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -39,7 +88,9 @@ struct L17TemplateDetail: View {
                     L17LoadBack(
                         title: L17Copy("玩法没能打开", "Couldn’t open gameplay"),
                         detail: L17Copy("网络异常，玩法详情加载失败。", "Network error. The gameplay details failed to load."),
-                        retry: { session.pageState = "normal" },
+                        retry: {
+                            if liveMode { Task { await loadLive() } } else { session.pageState = "normal" }
+                        },
                         back: { session.back() }
                     )
                     Spacer(minLength: 0)
@@ -57,6 +108,7 @@ struct L17TemplateDetail: View {
         }
         .onChange(of: session.menuTick) { _, _ in handleMenu() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
+        .task { await loadLive() }
         .cheinHaptic(.light, trigger: heartTick)
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, effectiveSize)
@@ -696,6 +748,18 @@ struct L17TemplateDetail: View {
         switch session.dialogPick {
         case "tpl-report-go":
             session.present(.report)
+        case "tpl-relist-go" where ownRef != nil:
+            ownWrite(.setTemplateLibrary(id: ownRef?.id ?? 0, published: true), done: L17Copy("已重新上架", "Listed again")) {
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "mine" }
+            }
+        case "tpl-unlist-go" where ownRef != nil:
+            ownWrite(.setTemplateLibrary(id: ownRef?.id ?? 0, published: false), done: L17Copy("已下架，可随时重新上架", "Unlisted; you can relist anytime")) {
+                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "off-shelf" }
+            }
+        case "tpl-delete-go" where ownRef != nil:
+            ownWrite(.deleteTemplate(id: ownRef?.id ?? 0), done: L17Copy("已删除", "Deleted")) {
+                session.back()
+            }
         case "tpl-relist-go":
             withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "mine" }
             session.report(L17Copy("已重新上架", "Listed again"))

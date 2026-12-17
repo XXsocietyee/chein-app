@@ -335,6 +335,8 @@ enum L17LiveCache {
     static var chaptersKey: String?
     /// Server ids of shelf / guide games and themes whose lane id is a curated sample id.
     static var gameServerIDs: [String: Int] = [:]
+    /// Games read from `api/template/info`, by lane id.
+    static var games: [String: L17Game] = [:]
     static var themeServerIDs: [String: Int] = [:]
 
     static var hasProjects: Bool { !projects.isEmpty }
@@ -476,14 +478,14 @@ enum L17LiveCache {
     }
 
     /// A guide card for a live game. A curated sample with the same title keeps its group and symbol.
-    static func game(_ live: L17LiveGame, samples: [L17Game]) -> L17Game {
+    static func game(_ live: L17LiveGame, samples: [L17Game], id laneID: String? = nil) -> L17Game {
         let curated: L17Game? = samples.first(where: { $0.title.zh == live.title })
         var short: CheinCopy = copy(live.summary)
         if let curated, live.summary.isEmpty || curated.short.zh == live.summary {
             short = curated.short
         }
         return L17Game(
-            id: "live-\(live.id)",
+            id: laneID ?? "live-\(live.id)",
             title: curated?.title ?? copy(live.title),
             short: short,
             group: curated?.group ?? "city",
@@ -503,6 +505,7 @@ enum L17LiveCache {
         var rows: [L17Game] = []
         for sample in samples {
             guard let match = live.first(where: { $0.title == sample.title.zh }) else { continue }
+            L17LiveCache.gameServerIDs[sample.id] = match.id
             var game = sample
             game.uses = match.uses
             if match.minutes > 0 { game.minutes = match.minutes }
@@ -518,6 +521,7 @@ enum L17LiveCache {
         for sample in samples {
             guard let match = live.first(where: { $0.name == sample.key }) else { continue }
             used.insert(match.id)
+            L17LiveCache.themeServerIDs[sample.id] = match.id
             var theme = sample
             if match.minutes > 0 { theme.minutes = match.minutes }
             if match.chapters > 0 { theme.chapters = match.chapters }
