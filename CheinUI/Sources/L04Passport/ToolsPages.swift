@@ -1026,7 +1026,12 @@ struct AnniversaryPage: View {
             day = String(format: "%04d-%02d-%02d", value.referenceYear, value.month, value.day)
             liveItems = value.items
             liveCursor = value.nextCursor
-            withAnimation(CheinMotion.push) { mode = "normal" }
+            if value.items.isEmpty {
+                // A day with no memories is the prototype `empty` state, not a bare 读取更多.
+                mode = "empty"
+            } else {
+                withAnimation(CheinMotion.push) { mode = "normal" }
+            }
         case .empty:
             liveItems = []
             liveCursor = nil
