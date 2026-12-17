@@ -5,11 +5,11 @@ import CheinDesign
 public enum L17Topics {
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "loading", "empty", "error", "signed-out"]),
-        CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty"]),
+        CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty", "no-permission"]),
         CheinPageSpec(id: "info-guide", title: "城瘾玩法", states: ["normal", "loading", "empty", "error"]),
         CheinPageSpec(id: "info-detail", title: "玩法详情", states: ["normal", "loading", "missing-param", "unavailable", "error"]),
         CheinPageSpec(id: "earnings", title: "账户收益", states: ["normal", "loading", "empty", "error", "signed-out"]),
-        CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty"]),
+        CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty", "loading", "signed-out"]),
         CheinPageSpec(id: "earnings-analysis", title: "分析", states: ["normal", "loading", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected"]),
         CheinPageSpec(id: "topic-preview", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),

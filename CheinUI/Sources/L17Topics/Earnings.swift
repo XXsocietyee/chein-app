@@ -371,11 +371,21 @@ struct L17IncomeDetail: View {
     var body: some View {
         L17Screen(title: L17Copy("收益明细", "Earnings details")) {
             VStack(alignment: .leading, spacing: 0) {
+                if session.pageState == "signed-out" {
+                    // State gap (create area): income is the creator's own ledger; guests sign in first.
+                    L17SignedOut(title: L17Copy("登录后查看你的收益和分佣明细", "Log in to view your earnings and commission details")) { session.go("login") }
+                } else {
                 L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment)
                     .padding(.horizontal, L17Metric.inset)
                 if session.pageState == "error" {
                     filterBar
                     L17ErrorState(title: L17Copy("收益明细加载失败", "Couldn't load earnings details")) { session.pageState = "normal" }
+                } else if session.pageState == "loading" {
+                    // State gap (create area): the ledger loads before the rows appear.
+                    filterBar
+                    L17Skeleton()
+                        .l17EarnShimmer()
+                        .padding(.top, L17Metric.inset)
                 } else if segment == 1 {
                     commission
                         .padding(.top, L17Metric.stack)
@@ -386,6 +396,7 @@ struct L17IncomeDetail: View {
                         rows
                     }
                     .transition(.opacity)
+                }
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)

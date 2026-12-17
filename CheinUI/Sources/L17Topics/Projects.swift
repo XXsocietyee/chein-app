@@ -805,6 +805,20 @@ struct L17ProjectDetail: View {
                     .padding(.top, L17Metric.inset)
                     Spacer(minLength: 0)
                 }
+            } else if session.pageState == "no-permission" {
+                // State gap (create area): a shared link or a removed co-host opens a project that is not theirs to manage.
+                VStack(alignment: .leading, spacing: 0) {
+                    navBar
+                    L17ProjStateBox(
+                        symbol: "lock",
+                        title: L17Copy("无法管理这个项目", "You can't manage this project"),
+                        detail: L17Copy("这个项目不属于你，或者你已不再是协作者", "This project isn't yours, or you're no longer a co-host"),
+                        actionTitle: L17Copy("回到我的项目", "Back to My projects"),
+                        action: { session.back() }
+                    )
+                    .padding(.top, L17Metric.inset)
+                    Spacer(minLength: 0)
+                }
             } else {
                 GeometryReader { geo in
                     detail(inset: geo.safeAreaInsets.top)
