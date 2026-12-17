@@ -45,7 +45,7 @@ public enum CheinSessionPage {
     /// Page ids whose native page reads live data (12-17 data wave). While live providers are registered
     /// (signed in), these no longer open an old screen; guests, previews and CheinHost keep the old mapping.
     public static let nativeWhenLive: Set<String> = [
-        "badges", "growth", "leaderboard", "report-list", "report-detail", "complaint", "appeal", "invite",
+        "badges", "growth", "leaderboard", "report-list", "report-detail", "complaint", "appeal", "invite", "video-bounty",
         "invoice-list", "invoice-apply", "invoice-detail", "invoice-titles", "invoice-title-edit", "points-history",
         "withdraw-history", "settings", "about", "marketing", "privacy", "legal", "deregister", "market",
         "market-pass", "market-pass-order", "market-membership", "market-library", "market-gift", "pass-reveal",

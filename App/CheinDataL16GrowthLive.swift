@@ -10,7 +10,7 @@ import L16Growth
 /// - report-list / report-detail: `makeMemberReportProgressReader()` (SquareReportProgressView)
 /// - appeal: `makeMemberScoreAppealListClient()` (MemberScoreAppealListView)
 /// - complaint: `cooperationFlowReader` + `WP06ComplaintWrite` (ProfileComplaintDeepLinkScreen)
-/// - video-bounty: `VideoBountySessionModel` (VideoBountyHost)
+/// - video-bounty: `VideoBountySessionModel` (VideoBountyHost): lists, campaigns, submit (ops-link campaign), appeal, cancel
 /// No new endpoints; writes go only through the existing services.
 @MainActor final class L16GrowthLive: L16GrowthData {
     private weak var session: AppSession?
@@ -403,23 +403,60 @@ import L16Growth
         let accruals: [L16LiveAccrual]? = model.state.accruals.value.map { rows in
             rows.map { row in L16LiveAccrual(id: row.id, amount: row.amountText, views: row.views, groupViews: row.groupViews) }
         }
+        let campaigns: [L16LiveBountyCampaign]? = model.campaigns.value.map { rows in
+            rows.map { row in
+                L16LiveBountyCampaign(key: row.campaignKey, title: GrowthCenterFormatting.nonempty(row.title),
+                                      about: GrowthCenterFormatting.nonempty(row.description), windowDays: row.windowDays)
+            }
+        }
         if submissions == nil && accruals == nil { return .failed(message: "") }
-        if (submissions ?? []).isEmpty && (accruals ?? []).isEmpty && submissions != nil { return .empty }
-        return .loaded(L16LiveBounties(submissions: submissions, accruals: accruals))
+        if (submissions ?? []).isEmpty && (accruals ?? []).isEmpty && submissions != nil {
+            // Keep the campaign list: a player with no entries yet can still submit from an ops link.
+            if campaigns == nil || campaigns?.isEmpty == true { return .empty }
+        }
+        return .loaded(L16LiveBounties(submissions: submissions, accruals: accruals, campaigns: campaigns))
+    }
+
+    /// Waits (bounded) for the model's in-flight write, then maps its sentence to a write result.
+    private func bountyWriteResult(_ model: VideoBountySessionModel) async -> L16LiveWrite {
+        var waited = 0
+        while model.state.submitting && waited < 300 {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            waited += 1
+        }
+        if model.state.submitting { return .pending(message: VideoBountyCopy.pending) }
+        if let field = model.state.fieldError { return .rejected(message: field.text) }
+        guard let message = model.state.submitError else { return .done }
+        if message == VideoBountyCopy.pending || message == VideoBountyCopy.pendingSubmit { return .pending(message: message) }
+        return .rejected(message: message)
+    }
+
+    func submitBounty(campaignKey: String, topicID: String, platform: String, url: String, group: String) async -> L16LiveWrite {
+        guard isSignedIn, let model = bounty() else { return .signedOut }
+        guard !campaignKey.isEmpty, !topicID.isEmpty else { return .unavailable }
+        guard !model.state.submitting else { return .pending(message: VideoBountyCopy.pendingSubmit) }
+        let before = model.state.submitRevision
+        model.submit(campaignKey: campaignKey, topicID: topicID, platform: VideoBountyPlatform(rawValue: platform),
+                     sourceURL: url, originGroupKey: group)
+        let result = await bountyWriteResult(model)
+        if case .done = result, model.state.submitRevision == before { return .pending(message: VideoBountyCopy.pendingSubmit) }
+        return result
+    }
+
+    func appealBounty(id: String, note: String) async -> L16LiveWrite {
+        guard isSignedIn, let model = bounty() else { return .signedOut }
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .rejected(message: "") }
+        guard !model.state.submitting else { return .pending(message: VideoBountyCopy.pending) }
+        model.appeal(submissionID: id, note: String(trimmed.prefix(140)))
+        return await bountyWriteResult(model)
     }
 
     func cancelBounty(id: String) async -> L16LiveWrite {
         guard isSignedIn, let model = bounty() else { return .signedOut }
         guard !model.state.submitting else { return .pending(message: "") }
         model.cancel(submissionID: id)
-        var waited = 0
-        while model.state.submitting && waited < 300 {
-            try? await Task.sleep(nanoseconds: 100_000_000)
-            waited += 1
-        }
-        guard let message = model.state.submitError else { return .done }
-        if message == VideoBountyCopy.pending { return .pending(message: message) }
-        return .rejected(message: message)
+        return await bountyWriteResult(model)
     }
 }
 

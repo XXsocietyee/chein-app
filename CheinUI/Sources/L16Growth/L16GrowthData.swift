@@ -226,12 +226,25 @@ public struct L16LiveAccrual: Sendable, Equatable {
     }
 }
 
+/// One server campaign (`/api/video-bounty/campaign` list). The topic id only comes from the ops link.
+public struct L16LiveBountyCampaign: Sendable, Equatable {
+    public let key: String
+    public let title: String?
+    public let about: String?
+    public let windowDays: Int?
+    public init(key: String, title: String?, about: String?, windowDays: Int?) {
+        self.key = key; self.title = title; self.about = about; self.windowDays = windowDays
+    }
+}
+
 public struct L16LiveBounties: Sendable, Equatable {
     /// nil when that half failed to read.
     public let submissions: [L16LiveBounty]?
     public let accruals: [L16LiveAccrual]?
-    public init(submissions: [L16LiveBounty]?, accruals: [L16LiveAccrual]?) {
-        self.submissions = submissions; self.accruals = accruals
+    /// Active campaigns as the server lists them; nil when that read failed.
+    public let campaigns: [L16LiveBountyCampaign]?
+    public init(submissions: [L16LiveBounty]?, accruals: [L16LiveAccrual]?, campaigns: [L16LiveBountyCampaign]? = nil) {
+        self.submissions = submissions; self.accruals = accruals; self.campaigns = campaigns
     }
 }
 
@@ -253,6 +266,11 @@ public struct L16LiveBounties: Sendable, Equatable {
     func submitComplaint(topicID: String, kind: String?, reason: String, contact: String) async -> L16LiveWrite
     func bounties() async -> CheinLoad<L16LiveBounties>
     func cancelBounty(id: String) async -> L16LiveWrite
+    /// Submit through the app's video-bounty service. `platform`: "tiktok" / "reels" / "youtube".
+    /// `campaignKey` and `topicID` come from the ops link (page param); the page never invents them.
+    func submitBounty(campaignKey: String, topicID: String, platform: String, url: String, group: String) async -> L16LiveWrite
+    /// Appeal a refused entry with the player's note (required, at most 140 characters).
+    func appealBounty(id: String, note: String) async -> L16LiveWrite
 }
 
 @MainActor enum L16Live {

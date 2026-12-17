@@ -74,6 +74,38 @@ private struct L16BountyTabs: View {
     }
 }
 
+/// Ops-link campaign for the live page: `campaignKey` + `topicId` (the app's `subpackageA/pages/video-bounty/index`
+/// query). Arrives as the page param, either `campaignKey=…&topicId=…` or `<campaignKey>:<topicId>`.
+struct L16BountyCampaignLink: Equatable {
+    let campaignKey: String
+    let topicID: String
+
+    init?(param: String?) {
+        guard let raw = param?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        var key: String?
+        var topic: String?
+        if raw.contains("=") {
+            let query = raw.hasPrefix("?") ? String(raw.dropFirst()) : raw
+            for pair in query.split(separator: "&") {
+                let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                guard parts.count == 2 else { continue }
+                let value = parts[1].removingPercentEncoding ?? parts[1]
+                if parts[0] == "campaignKey" { key = value }
+                if parts[0] == "topicId" || parts[0] == "topicID" { topic = value }
+            }
+        } else {
+            let parts = raw.split(whereSeparator: { $0 == ":" || $0 == "|" }).map(String.init)
+            if parts.count == 2 { key = parts[0]; topic = parts[1] }
+        }
+        guard let key, let topic else { return nil }
+        // Same guards as the app link parser: a safe identifier and a positive numeric topic id.
+        guard key.count <= 64, key.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else { return nil }
+        guard let number = Int64(topic), number > 0 else { return nil }
+        campaignKey = key
+        topicID = String(number)
+    }
+}
+
 /// proto/pages/member/growth.js `video-bounty`.
 struct VideoBountyPage: View {
     @Environment(\.cheinLang) private var lang
@@ -106,9 +138,17 @@ struct VideoBountyPage: View {
     @State private var liveAccruals: [L16LiveAccrual]?
     @State private var live = false
     @State private var liveTick = 0
+    /// Ops-link campaign (page param). Nil on the live page → list only (`missing-param`), as the app page.
+    private let link: L16BountyCampaignLink?
+    /// The server's entry for the linked campaign, when it lists one.
+    @State private var liveCampaign: L16LiveBountyCampaign?
+    @State private var appealTarget: String?
+    @State private var appealNote = ""
+    @State private var appealBusy = false
 
-    init(state: String) {
+    init(state: String, campaign: String? = nil) {
         self.state = state
+        self.link = L16BountyCampaignLink(param: campaign)
         _phase = State(initialValue: state)
     }
 
@@ -135,14 +175,13 @@ struct VideoBountyPage: View {
             url: item.url,
             win: item.windowEnd.map { CheinCopy(zh: "统计窗口至 \($0)", en: "Stats window until \($0)") },
             note: item.note.map(L16LiveMap.same),
-            // The app's appeal needs a written note (VideoBountyAppealSheet); this page's confirm dialog has no
-            // note field, so the live row does not offer 申诉 (listed in the PR as not wired).
-            canAppeal: false,
+            // 申诉 asks for a written note (the app's VideoBountyAppealSheet), see `appealSheet`.
+            canAppeal: item.canAppeal,
             canCancel: item.canCancel
         )
     }
 
-    /// The native route carries no campaign link (campaignKey + topicId), so the live page is the list only
+    /// With an ops-link campaign the live page shows the submit form; without one it is the list only
     /// (`missing-param`, as the app page opened without a campaign).
     private func loadLive() async {
         guard state == "normal", let data = L16Live.data else { return }
@@ -156,11 +195,16 @@ struct VideoBountyPage: View {
             guard let rows = value.submissions else { phase = "error"; return }
             subs = rows.map(Self.sub)
             liveAccruals = value.accruals ?? []
-            phase = rows.isEmpty && (value.accruals ?? []).isEmpty ? "empty" : "missing-param"
+            if let link {
+                liveCampaign = (value.campaigns ?? []).first { $0.key == link.campaignKey }
+                phase = "normal"
+            } else {
+                phase = rows.isEmpty && (value.accruals ?? []).isEmpty ? "empty" : "missing-param"
+            }
         case .empty:
             subs = []
             liveAccruals = []
-            phase = "empty"
+            phase = link == nil ? "empty" : "normal"
         case .failed(let message):
             phase = message == "signed-out" ? "signed-out" : "error"
         case .loading:
@@ -205,7 +249,7 @@ struct VideoBountyPage: View {
                     action: { bus.push(CheinLink.to("login"), lang: lang) }
                 )
             case "loading", "error", "empty", "missing-param", "submitting", "normal":
-                if phase != "missing-param" {
+                if phase != "missing-param" && !(live && link == nil) {
                     form.l16GrowRise(0)
                         .padding(.top, -4)
                 }
@@ -240,11 +284,14 @@ struct VideoBountyPage: View {
                 CheinButton(CheinCopy(zh: "知道了", en: "Got it").text(lang)) { rules = false }
             }
         }
+        .l16Sheet(isPresented: Binding<Bool>(get: { appealTarget != nil }, set: { if !$0 { appealTarget = nil } })) {
+            appealSheet
+        }
         .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.success, trigger: submitted)
         .cheinHaptic(.light, trigger: linkCopied)
         .task(id: phase) {
-            guard phase == "submitting", !didFinish else { return }
+            guard phase == "submitting", !didFinish, !live else { return }
             try? await Task.sleep(nanoseconds: 1_100_000_000)
             guard !Task.isCancelled else { return }
             didFinish = true
@@ -269,19 +316,23 @@ struct VideoBountyPage: View {
     private var form: some View {
         L16Card {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
-                Text(CheinCopy(zh: "外滩夜行 · 12 月视频征集", en: "Bund Night Walk · December video call-out").text(lang))
+                Text(formTitle.text(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: CheinRadius.s)
-                L16Tag(text: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: .success)
+                if !live || liveCampaign != nil {
+                    L16Tag(text: CheinCopy(zh: "进行中", en: "In progress").text(lang), tone: .success)
+                }
             }
-            Text(CheinCopy(zh: "每 1,000 有效播放 ¥8 · 单条上限 ¥400", en: "¥8 per 1,000 valid plays · ¥400 cap per video").text(lang))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, -10)
+            if let formDetail {
+                Text(formDetail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, -10)
+            }
             L16Wrap(spacing: CheinRadius.xs) {
                 ForEach(platforms) { item in
                     L16GrowChip(title: item.name, isOn: platform == item.id, outlined: true) {
@@ -307,6 +358,56 @@ struct VideoBountyPage: View {
         }
     }
 
+    private var formTitle: CheinCopy {
+        guard live else { return CheinCopy(zh: "外滩夜行 · 12 月视频征集", en: "Bund Night Walk · December video call-out") }
+        if let title = liveCampaign?.title { return L16LiveMap.same(title) }
+        return CheinCopy(zh: "视频征集", en: "Video call-out")
+    }
+
+    private var formDetail: CheinCopy? {
+        guard live else { return CheinCopy(zh: "每 1,000 有效播放 ¥8 · 单条上限 ¥400", en: "¥8 per 1,000 valid plays · ¥400 cap per video") }
+        if let about = liveCampaign?.about { return L16LiveMap.same(about) }
+        if let days = liveCampaign?.windowDays, days > 0 {
+            return CheinCopy(zh: "审核通过后统计 \(days) 天播放", en: "Plays are counted for \(days) days after approval")
+        }
+        return nil
+    }
+
+    private func submitLive() {
+        guard let data = L16Live.data, let link else { return }
+        let link0 = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        let group0 = group.trimmingCharacters(in: .whitespacesAndNewlines)
+        let platform0 = platform
+        focus = nil
+        phase = "submitting"
+        Task { @MainActor in
+            let result: L16LiveWrite = await data.submitBounty(campaignKey: link.campaignKey, topicID: link.topicID,
+                                                               platform: platform0, url: link0, group: group0)
+            switch result {
+            case .done:
+                phase = "normal"
+                url = ""
+                group = ""
+                tab = 0
+                submitted += 1
+                bus.say(CheinCopy(zh: "投稿已提交，等待审核", en: "Submission sent, awaiting review"), lang: lang)
+                liveTick += 1
+            case .rejected(let message):
+                phase = "normal"
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "投稿没有提交成功", en: "The entry wasn't submitted")), lang: lang)
+            case .pending(let message):
+                phase = "normal"
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result pending; refresh later")), lang: lang)
+                liveTick += 1
+            case .signedOut:
+                phase = "signed-out"
+            case .unavailable:
+                phase = "normal"
+                bus.say(CheinCopy(zh: "暂时无法投稿", en: "Submissions aren't available right now"), lang: lang)
+            }
+        }
+    }
+
     @ViewBuilder
     private var submit: some View {
         if phase == "submitting" {
@@ -323,6 +424,7 @@ struct VideoBountyPage: View {
                 CheinCopy(zh: "提交投稿", en: "Submit entry").text(lang),
                 enabled: check.ok
             ) {
+                if live { submitLive(); return }
                 focus = nil
                 didFinish = false
                 phase = "submitting"
@@ -485,7 +587,73 @@ struct VideoBountyPage: View {
         L16BountyDangerPill(title: title.text(lang), action: action)
     }
 
+    /// 申诉 note sheet (app VideoBountyAppealSheet: required, at most 140 characters).
+    private var appealSheet: some View {
+        let trimmed = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L16Sheet(
+            title: CheinCopy(zh: "申诉审核结果", en: "Appeal review result"),
+            ready: !trimmed.isEmpty && !appealBusy,
+            missing: CheinCopy(zh: "请写下申诉理由", en: "Write the reason for your appeal").text(lang),
+            onConfirm: { sendAppeal() }
+        ) {
+            Text(CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform will re-review this submission and notify you of the result by in-app message").text(lang))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField(CheinCopy(zh: "说明为什么需要重新审核", en: "Explain why it should be reviewed again").text(lang), text: $appealNote, axis: .vertical)
+                .font(.chein(.body))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(4...8)
+                .padding(CheinRadius.m - 2)
+                .background(CheinColor.secondaryFill.opacity(0.6), in: CheinRadius.continuous(CheinRadius.s))
+                .onChange(of: appealNote) { _, value in
+                    if value.count > 140 { appealNote = String(value.prefix(140)) }
+                }
+            CheinButton(CheinCopy(zh: "提交申诉", en: "Submit appeal").text(lang), enabled: !trimmed.isEmpty && !appealBusy) {
+                sendAppeal()
+            }
+        }
+    }
+
+    private func sendAppeal() {
+        guard let data = L16Live.data, let id = appealTarget, !appealBusy else { return }
+        let note = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !note.isEmpty else { return }
+        appealBusy = true
+        Task { @MainActor in
+            let result: L16LiveWrite = await data.appealBounty(id: id, note: note)
+            appealBusy = false
+            switch result {
+            case .done:
+                appealTarget = nil
+                appealNote = ""
+                update(id) { sub in
+                    sub.status = CheinCopy(zh: "申诉中", en: "Appeal in progress")
+                    sub.canAppeal = false
+                }
+                bus.say(CheinCopy(zh: "已提交申诉", en: "Appeal submitted"), lang: lang)
+                liveTick += 1
+            case .rejected(let message):
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "申诉没有提交成功", en: "The appeal wasn't submitted")), lang: lang)
+            case .pending(let message):
+                appealTarget = nil
+                bus.say(L16LiveMap.message(message, fallback: CheinCopy(zh: "结果待确认，请稍后刷新", en: "Result pending; refresh later")), lang: lang)
+                liveTick += 1
+            case .signedOut:
+                appealTarget = nil
+                phase = "signed-out"
+            case .unavailable:
+                bus.say(CheinCopy(zh: "暂时无法申诉", en: "Appeals aren't available right now"), lang: lang)
+            }
+        }
+    }
+
     private func askAppeal(_ id: String) {
+        if live {
+            appealNote = ""
+            appealTarget = id
+            return
+        }
         bus.ask(L16DialogSpec(
             title: CheinCopy(zh: "申诉审核结果？", en: "Appeal review result?"),
             message: CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform will re-review this submission and notify you of the result by in-app message"),
