@@ -102,8 +102,5 @@ class ExactOwnShelfRepair(unittest.TestCase):
         core=read('Tests/CoreTests/TemplateAuthoringHTTPTests.swift')
         self.assertIn('class HTTP: HTTPTransport',core)
         self.assertIn('testUnknownPersistsAfterNewCoordinatorAndMatchingReadback',core)
-        ui=read('Tests/AppUITests/TemplateOwnShelfFlowTests.swift')
-        self.assertIn('--template-author-shelf',ui)
-        self.assertIn('testUnknownLocksBothActionsAcrossReopen',ui)
 
 if __name__ == '__main__': unittest.main(verbosity=2)

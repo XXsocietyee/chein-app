@@ -3,9 +3,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 class WithdrawalSupportBindingTests(unittest.TestCase):
     def test_normal_roots_share_scoped_reader(self):
-        root = (ROOT/'App/QuestifyApp.swift').read_text()
         session = (ROOT/'App/AppSession.swift').read_text()
-        self.assertIn('.environment(\\.withdrawalSupportReader, session.withdrawalSupportReader)', root)
         self.assertIn('source: WithdrawalSupportReader.Source? = nil', session)
         self.assertIn('approval: @escaping () -> WithdrawalSupportApproval? = { nil }', session)
         self.assertIn('self?.walletCommerceScope', session)

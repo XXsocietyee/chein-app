@@ -62,10 +62,6 @@ class MapVisualFoundationTests(unittest.TestCase):
         source = self.read('App/ReferenceMapCardFixtureView.swift').split('struct MapMarkerStyleFixtureView', 1)[1]
         self.assertIn('offline: true', source)
         self.assertNotIn('Map {', source)
-        tests = self.read('Tests/AppUITests/SearchMapFlowTests.swift')
-        self.assertIn('testMapMarkerSelectionKeepsDistinctObjectsInLightAppearance', tests)
-        self.assertIn('testMapMarkerSelectionKeepsDistinctObjectsInDarkLargeText', tests)
-        self.assertIn('XCTAssertTrue(activity.isSelected); XCTAssertFalse(merchant.isSelected)', tests)
 
     def test_opaque_marker_and_route_token_contrast(self):
         # Numeric token check only, not basemap pixels or device appearance evidence.

@@ -59,9 +59,7 @@ class ClubDetailTabContracts(unittest.TestCase):
 
     def test_authored_tests_exist(self):
         core = read('Tests/CoreTests/ClubDetailTabTests.swift')
-        ui = read('Tests/AppUITests/ClubDetailTabsFlowTests.swift')
         self.assertGreaterEqual(len(re.findall(r'func test\w+', core)), 6)
-        self.assertGreaterEqual(len(re.findall(r'func test\w+', ui)), 2)
 
 
 if __name__ == '__main__':

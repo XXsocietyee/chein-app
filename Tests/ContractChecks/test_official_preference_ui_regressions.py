@@ -19,8 +19,6 @@ class OfficialPreferenceUIRegressions(unittest.TestCase):
                          'loadedKey != key || loading', 'generation == operation, key == captured',
                          'if isPrivate && !reader.isAuthenticated', '!(error is CancellationError)']:
             self.assertIn(required, screen)
-        tests = source('Tests/AppUITests/OfficialEventFlowTests.swift')
-        self.assertIn('XCTAssertFalse(app.buttons["official.event.71"].exists)\n        retry.tap()', tests)
 
     def test_official_browser_does_not_override_search_and_retry_identity(self):
         text = source('App/OfficialEventsBrowserView.swift')
@@ -40,11 +38,6 @@ class OfficialPreferenceUIRegressions(unittest.TestCase):
         text = source('App/OfficialEventDetailView.swift')
         # R7-PC-C4-3 (r8): the MP official detail has no price row, so the app shows none (no 暂无价格信息, no Free).
         self.assertNotIn('.accessibilityIdentifier("official.price")', text)
-        tests = source('Tests/AppUITests/OfficialEventFlowTests.swift')
-        self.assertEqual(tests.count('        expectNoPriceRow()'), 2)
-        self.assertIn('XCTAssertFalse(app.descendants(matching: .any)["official.price"].exists)', tests)
-        self.assertIn('XCTAssertFalse(app.staticTexts["Free"].exists)', tests)
-        self.assertIn('XCTAssertFalse(app.buttons["Sign up"].exists)', tests)
 
     def test_preference_and_summary_leaf_identifiers_keep_runtime_guards(self):
         runtime = source('App/PlayExperienceView.swift')
@@ -57,13 +50,3 @@ class OfficialPreferenceUIRegressions(unittest.TestCase):
         self.assertIn('.accessibilityIdentifier("playx.os.tag.\\(tag.id)")', views)
         self.assertIn('else { Button("playx.os.revoke", role: .destructive)', views)
         self.assertIn('.disabled(model.phase != "ready")', views)
-
-    def test_preference_ui_reveals_lazy_rows_and_asserts_exact_content(self):
-        tests = source('Tests/AppUITests/PlayPreferenceFlowTests.swift')
-        for required in ['continueAfterFailure = false', 'attachFailureScreenshot',
-                         'reveal(link); XCTAssertEqual(link.label, "Preference questionnaire")',
-                         'reveal(tag); XCTAssertEqual(tag.label, "Synthetic tag")',
-                         'XCTAssertEqual(privacy.label, "Private build. Only visible to you.")',
-                         'app.descendants(matching: .any)["playx.preference.step.FIRST"]',
-                         'app.buttons["Synthetic first option"]']:
-            self.assertIn(required, tests)

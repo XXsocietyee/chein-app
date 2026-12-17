@@ -9,17 +9,11 @@
   "large title": 7
  },
  "files": {
-  "App/AccessibilityReadinessSectionView.swift": {
-   "raw text style": 1
-  },
   "App/AccountCollectionComponents.swift": {
    "raw text style": 1
   },
   "App/AccountComplianceViews.swift": {
    "raw text style": 8
-  },
-  "App/AccountDeletionAndGDPRPIPLSectionView.swift": {
-   "raw text style": 1
   },
   "App/AccountDeregistrationImpactSection.swift": {
    "raw text style": 3,
@@ -46,38 +40,14 @@
   "App/ActivityReviewsSection.swift": {
    "raw text style": 1
   },
-  "App/AppStoreConnectMetadataAndScreenshotSectionView.swift": {
-   "raw text style": 2
-  },
-  "App/AppStorePrivacyManifestSectionView.swift": {
-   "raw text style": 3
-  },
-  "App/AppStoreReviewDemoAccountAndFixtureSectionView.swift": {
-   "raw text style": 2
-  },
-  "App/AppStoreSubmissionFinalPreflightGateView.swift": {
-   "raw text style": 2
-  },
   "App/AppStoreSubmissionReadinessSectionView.swift": {
    "raw text style": 3
   },
   "App/AssetPointsAndOrderCancellationSectionView.swift": {
    "raw text style": 1
   },
-  "App/AudioAndMediaPipelineSectionView.swift": {
-   "raw text style": 4
-  },
-  "App/AuthAndSessionAdmissionSectionView.swift": {
-   "raw text style": 4
-  },
   "App/AuthChannelView.swift": {
    "raw text style": 2
-  },
-  "App/BackendRolloutAllowlistSwitchboardSectionView.swift": {
-   "raw text style": 2
-  },
-  "App/BackendSyncAndContractGateSectionView.swift": {
-   "raw text style": 3
   },
   "App/BundleAppealView.swift": {
    "raw text style": 1
@@ -96,9 +66,6 @@
   },
   "App/ChapterStoryView.swift": {
    "raw text style": 1
-  },
-  "App/CityAcquisitionPresentationStyle.swift": {
-   "Theme.Font": 2
   },
   "App/CityGamePanel.swift": {
    "raw text style": 1
@@ -143,9 +110,6 @@
   "App/CityPlayerView.swift": {
    "raw text style": 1
   },
-  "App/CitySwitchAndCrossCityRoamingSectionView.swift": {
-   "raw text style": 3
-  },
   "App/CityTaskHistoryRuntimeHostView.swift": {
    "raw text style": 1
   },
@@ -154,9 +118,6 @@
   },
   "App/ClubAIDesignView.swift": {
    "raw text style": 2
-  },
-  "App/ClubAccessAndSettlementSectionView.swift": {
-   "raw text style": 3
   },
   "App/ClubActivityListContent.swift": {
    "raw text style": 3
@@ -231,9 +192,6 @@
   "App/ClubWelcomeNoteEditor.swift": {
    "Theme.Font": 4
   },
-  "App/CommerceAndWalletSafetySectionView.swift": {
-   "raw text style": 3
-  },
   "App/CoopFinanceSummarySection.swift": {
    "raw text style": 1
   },
@@ -251,9 +209,6 @@
   },
   "App/CooperationFlowWorkbench.swift": {
    "raw text style": 3
-  },
-  "App/CouponAndSponsoredRewardSafetySectionView.swift": {
-   "raw text style": 1
   },
   "App/CouponCodeView.swift": {
    "raw text style": 1
@@ -423,9 +378,6 @@
   "App/DesignSystem/CYStateView.swift": {
    "raw size": 1
   },
-  "App/DeviceOrientationAndSplitViewAdaptationSectionView.swift": {
-   "raw text style": 1
-  },
   "App/DiscoveryComponents.swift": {
    "raw text style": 1
   },
@@ -458,14 +410,8 @@
    "back chevron": 1,
    "hidden back": 1
   },
-  "App/EndToEndReleaseCandidateGateSectionView.swift": {
-   "raw text style": 2
-  },
   "App/EnvironmentBranchAndRewardLedgerSectionView.swift": {
    "raw text style": 9
-  },
-  "App/ExplorationPrivateToolsAndCapsuleSectionView.swift": {
-   "raw text style": 3
   },
   "App/ExploreCompletionView.swift": {
    "raw text style": 7
@@ -503,9 +449,6 @@
   "App/HomeSearchTabParityViews.swift": {
    "raw text style": 9
   },
-  "App/IMAndSocialSafetyParitySectionView.swift": {
-   "raw text style": 1
-  },
   "App/IMExpandedViews.swift": {
    "raw text style": 2
   },
@@ -515,23 +458,8 @@
   "App/IMInboxViews.swift": {
    "raw text style": 2
   },
-  "App/ImageAndVideoDiskCacheBudgetSectionView.swift": {
-   "raw text style": 3
-  },
   "App/JourneyLandingViews.swift": {
    "raw text style": 2
-  },
-  "App/KeychainAndBiometricSessionSecuritySectionView.swift": {
-   "raw text style": 3
-  },
-  "App/LBSGeofenceAndBatteryThermalSectionView.swift": {
-   "raw text style": 3
-  },
-  "App/LocalizationCompletenessSectionView.swift": {
-   "raw text style": 4
-  },
-  "App/LocalizationPluralAndFormatterConsistencySectionView.swift": {
-   "raw text style": 3
   },
   "App/LocationShareAndSideQuestSectionView.swift": {
    "raw text style": 3
@@ -548,16 +476,10 @@
   "App/MapVisualLayerControlSectionView.swift": {
    "raw text style": 4
   },
-  "App/MapVisualMV01ToMV41ComplianceSectionView.swift": {
-   "raw text style": 2
-  },
   "App/MemberIdentityAvatarView.swift": {
    "raw text style": 1
   },
   "App/MemberScoreAppealListView.swift": {
-   "raw text style": 2
-  },
-  "App/MemberSubscriptionAndOrderInvoiceSectionView.swift": {
    "raw text style": 2
   },
   "App/MerchantAcceptedProjectView.swift": {
@@ -565,9 +487,6 @@
   },
   "App/MerchantAftercareEvidenceFlow.swift": {
    "raw text style": 4
-  },
-  "App/MerchantAndPublishAuthoringSectionView.swift": {
-   "raw text style": 3
   },
   "App/MerchantAuthoringLocalization.swift": {
    "Theme.Font": 2
@@ -612,9 +531,6 @@
    "raw text style": 11
   },
   "App/MerchantDecorTagEditor.swift": {
-   "raw text style": 1
-  },
-  "App/MerchantDeskSkuPage.swift": {
    "raw text style": 1
   },
   "App/MerchantDiscoverView.swift": {
@@ -731,9 +647,6 @@
   "App/MessagingHistoryView.swift": {
    "raw text style": 1
   },
-  "App/MiniProgram99PageParitySectionView.swift": {
-   "raw text style": 5
-  },
   "App/ModCreatorIncomeViews.swift": {
    "raw text style": 1
   },
@@ -745,9 +658,6 @@
   },
   "App/ModInstallationTopicEditor.swift": {
    "raw text style": 3
-  },
-  "App/NPCAISceneGuardSectionView.swift": {
-   "raw text style": 1
   },
   "App/NativeAttributeAuthorViews.swift": {
    "hidden back": 1
@@ -773,10 +683,6 @@
   },
   "App/NativeChannelForegroundUnreadEntry.swift": {
    "Theme.Font": 2
-  },
-  "App/NativeChannelManagementPresentation.swift": {
-   "raw text style": 1,
-   "Theme.Font": 1
   },
   "App/NativeChannelMessageActionSheet.swift": {
    "raw text style": 1,
@@ -869,9 +775,6 @@
   "App/NearbyTeamViews.swift": {
    "raw text style": 1
   },
-  "App/NetworkReachabilityAndRetryBackoffSectionView.swift": {
-   "raw text style": 1
-  },
   "App/NonCashRewardDetailReadSupport.swift": {
    "Theme.Font": 1
   },
@@ -895,9 +798,6 @@
   },
   "App/OfficialOrganizerConsoleView.swift": {
    "raw text style": 1
-  },
-  "App/OfflineDurableRecoverySectionView.swift": {
-   "raw text style": 3
   },
   "App/OpsSafetyViews.swift": {
    "raw text style": 1
@@ -962,9 +862,6 @@
   "App/PlayRouteMapView.swift": {
    "raw text style": 3
   },
-  "App/PlayRuntimeAndAuxiliaryBindingSectionView.swift": {
-   "raw text style": 1
-  },
   "App/PlayRuntimeGapViews.swift": {
    "raw text style": 1
   },
@@ -987,22 +884,10 @@
   "App/PlayThemeRecordsView.swift": {
    "raw text style": 1
   },
-  "App/PrivacyAndSecurityRedactionSectionView.swift": {
-   "raw text style": 1
-  },
-  "App/ProductionSigningAndLocalXcconfigSectionView.swift": {
-   "raw text style": 1
-  },
-  "App/ProductionTelemetryAndPrivacyRedactionSectionView.swift": {
-   "raw text style": 1
-  },
   "App/ProfileComplaintPreparationView.swift": {
    "raw text style": 2
   },
   "App/ProfileCurrentAvatarView.swift": {
-   "raw text style": 2
-  },
-  "App/ProfileDraftReviewSection.swift": {
    "raw text style": 2
   },
   "App/ProfileEditView.swift": {
@@ -1104,9 +989,6 @@
   "App/PublicPlayTemplateFixtureHost.swift": {
    "raw text style": 1
   },
-  "App/PublishMediaEditorSectionView.swift": {
-   "raw text style": 3
-  },
   "App/PublishTopicAndCommentModerationSectionView.swift": {
    "raw text style": 7
   },
@@ -1124,9 +1006,6 @@
   "App/PublishingModesViews.swift": {
    "raw text style": 2
   },
-  "App/PushNotificationAndLiveActivitySectionView.swift": {
-   "raw text style": 1
-  },
   "App/QmodAuthorImportView.swift": {
    "raw text style": 2
   },
@@ -1140,23 +1019,11 @@
    "raw text style": 4,
    "Theme.Font": 1
   },
-  "App/ReceivedStampsAndPassportToolsSectionView.swift": {
-   "raw text style": 1
-  },
-  "App/ReformWorkPackagesW02ToW20SectionView.swift": {
-   "raw text style": 1
-  },
-  "App/ReformWorldHostWorkbenchView.swift": {
-   "raw text style": 3
-  },
   "App/RegionalEndpointAllowlistSectionView.swift": {
    "raw text style": 1
   },
   "App/ReleaseArchiveChecklistSectionView.swift": {
    "raw text style": 2
-  },
-  "App/ReleasePreflightDiagnosticsView.swift": {
-   "raw text style": 9
   },
   "App/RoamBrowserView.swift": {
    "raw text style": 6
@@ -1207,14 +1074,8 @@
   "App/RoamSubpageParityViews.swift": {
    "raw text style": 6
   },
-  "App/RunAuthorityHostSectionView.swift": {
-   "raw text style": 3
-  },
   "App/SQLiteAndJSONJournalCorruptionRecoverySectionView.swift": {
    "raw text style": 2
-  },
-  "App/ScheduleAndLeadProgressPollingSectionView.swift": {
-   "raw text style": 3
   },
   "App/SearchMapCanvas.swift": {
    "raw text style": 2
@@ -1240,17 +1101,11 @@
   "App/SettingsView.swift": {
    "large title": 1
   },
-  "App/SevenDayLaunchCriticalPathSectionView.swift": {
-   "raw text style": 6
-  },
   "App/ShopNPCScriptedGuideView.swift": {
    "raw text style": 4
   },
   "App/ShopNPCView.swift": {
    "raw text style": 7
-  },
-  "App/SideQuestAndPersonalFogAuditSectionView.swift": {
-   "raw text style": 2
   },
   "App/SocialGraphAndProfilePrivacySectionView.swift": {
    "raw text style": 3
@@ -1336,13 +1191,7 @@
   "App/TemplateMiniGameConfigurationView.swift": {
    "raw text style": 1
   },
-  "App/TemplatePreferenceDraftEditor.swift": {
-   "raw text style": 1
-  },
   "App/TestFlightInternalAndExternalSmokeSectionView.swift": {
-   "raw text style": 2
-  },
-  "App/ThreeDocumentMasterCrosswalkSectionView.swift": {
    "raw text style": 2
   },
   "App/TicketWalletDetailView.swift": {
@@ -1375,20 +1224,8 @@
   "App/TopicXcxSections.swift": {
    "raw text style": 3
   },
-  "App/UITestFlowReadinessAnchorSectionView.swift": {
-   "raw text style": 2
-  },
-  "App/UltimateReleaseReadinessExecutiveSummaryView.swift": {
-   "raw text style": 1
-  },
-  "App/UnifiedDecisionsU01ToU08SectionView.swift": {
-   "raw text style": 3
-  },
   "App/UnifiedReleaseAuditHubView.swift": {
    "raw text style": 2
-  },
-  "App/UnifiedTicketExecutionMatrixSectionView.swift": {
-   "raw text style": 8
   },
   "App/UsageConsentGateView.swift": {
    "raw text style": 1
@@ -1402,18 +1239,6 @@
   "App/WalletIncomeAnalysisView.swift": {
    "Theme.Font": 1
   },
-  "App/Wave3HandoffStatusSectionView.swift": {
-   "raw text style": 4
-  },
-  "App/WeChatAndAppleSignInNonceStateSectionView.swift": {
-   "raw text style": 2
-  },
-  "App/WeChatShareCardAndPosterExportSectionView.swift": {
-   "raw text style": 1
-  },
-  "App/WebViewAndExternalSafariSandboxSectionView.swift": {
-   "raw text style": 1
-  },
   "App/WorkshopCommerceView.swift": {
    "Theme.Font": 12
   },
@@ -1424,12 +1249,6 @@
    "raw text style": 3
   },
   "App/WorkshopPaidInstalledTextView.swift": {
-   "raw text style": 1
-  },
-  "App/WorldAndCityLifecycleSectionView.swift": {
-   "raw text style": 2
-  },
-  "App/XcodeGenAndScaffoldDiagnosticsSectionView.swift": {
    "raw text style": 1
   },
   "App/ZeroRegressionLegacyServerIsolationSectionView.swift": {

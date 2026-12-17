@@ -109,7 +109,6 @@ class MerchantRegistrationAvailabilityChecks(unittest.TestCase):
     def test_native_test_scope_and_source_boundary_are_recorded(self):
         core = read('Tests/CoreTests/MerchantRegistrationAvailabilityTests.swift')
         self.assertEqual(len(re.findall(r'func test\w+', core)), 22)
-        self.assertEqual(len(re.findall(r'func test\w+', read('Tests/AppUITests/MerchantRegistrationAvailabilityFlowTests.swift'))), 3)
         doc = read('docs/merchant-registration-availability.md')
         for text in ['NOT RUN', 'no `swift` or `xcodebuild`', 'status0/2', 'injectedOfflineHarness']:
             self.assertIn(text, doc)

@@ -88,7 +88,6 @@ class CouponCommandReceiptChecks(unittest.TestCase):
     def test_usable_recovery_surface_and_apple_tests_are_authored(self):
         self.assertIn('await model.core.recoverPendingCommands()', self.read('App/CouponManagementView.swift'))
         self.assertIn('func pendingCommands(ownerKey:', self.read('App/SessionCouponManagementView.swift'))
-        self.assertIn('testV1ReadOnlyReceiptRecoveryAfterRestartAndNotFoundKeepsJournal', self.read('Tests/AppUITests/CouponCommandRecoveryFlowTests.swift'))
         self.assertIn('testV1FinalBoundaryRevocationRetainsJournalWithoutDispatch', self.read('Tests/AppUnitTests/CouponRuntimeCompositionTests.swift'))
         self.assertIn('testPersistedWireMismatchAndUnrelatedCorruptFileNeverUnlock', self.read('Tests/CoreTests/CouponCommandReceiptTests.swift'))
 

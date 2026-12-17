@@ -51,7 +51,6 @@ CLASSIFIED = {
     "App/SettingsView.swift": "gated",                     # 商家工具 (BeGap merchant hub)
     "App/SessionHomeFeedView.swift": "gated",              # 成为商家 home banner action
     "App/HomeSearchTabParityViews.swift": "gated",         # merchant root mode + banner list
-    "App/QuestifyApp.swift": "gated",                      # merchant gate actions (申请入驻); root mode via coordinator
     "App/ProjectOwnedContentViews.swift": "gated",         # 我的项目 › 查看申请 (received coop applies)
     "App/IMCoopInviteStripFactory.swift": "gated",         # 消息 coop invite strip
     "App/ClubDetailR8Mounts.swift": "gated",               # club coop pool (可对接的活动 / 我的合作)

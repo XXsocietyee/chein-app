@@ -1,37 +1,11 @@
 """Source contracts only. Native SwiftUI/XCTest execution remains a separate gate."""
 from pathlib import Path
-import re,unittest
+import unittest
 ROOT=Path(__file__).resolve().parents[2]
 class ProfileDraftReviewLayoutContracts(unittest.TestCase):
  def read(self,p):return (ROOT/p).read_text()
- def testBeforeAndAfterAreSeparateUnboundedVerticalRows(self):
-  source=self.read('App/ProfileDraftReviewSection.swift')
-  for role in ['before','after']:
-   self.assertIn('Text("profile.reviewRestore.'+role+'").font(.caption).foregroundStyle(.secondary)',source)
-   self.assertIn('value(change.'+role+').lineLimit(nil).fixedSize(horizontal: false, vertical: true)',source)
-  self.assertEqual(source.count('.frame(maxWidth: .infinity, alignment: .leading)'),2)
- def testAccessibilityContainsButDoesNotMergeExistingChildLabels(self):
-  source=self.read('App/ProfileDraftReviewSection.swift')
-  self.assertEqual(source.count('.accessibilityElement(children: .contain)'),2)
-  self.assertNotIn('.accessibilityElement(children: .combine)',source)
-  # A3-06 (r9): the review sheet is gone (MP saves on tap); the UI test now pins save-on-tap.
-  old=self.read('Tests/AppUITests/ProfileDraftReviewRestoreFlowTests.swift')
-  self.assertIn('func testSaveWritesOnTapWithoutReviewSheet',old)
  def testLocalRestoreAndConfirmationContractStillBelongToExactReview(self):
-  host=self.read('App/ProfileEditView.swift');source=self.read('App/ProfileDraftReviewSection.swift');popups=self.read('App/MemberAreaPopupSurfaces.swift')
-  for token in ['.disabled(!canRestore)','MemberProfileDiscardConfirmSheet(kind: .reviewRestore)','restore()', 'ForEach(summary.changes)']:
-   self.assertIn(token,source)
+  host=self.read('App/ProfileEditView.swift');popups=self.read('App/MemberAreaPopupSurfaces.swift')
   for token in ['case .reviewRestore:', 'appLocalized("profile.reviewRestore.confirm"', 'isDestructive: true', 'CYConfirmSheet']:
    self.assertIn(token,popups)
-  for token in ['.save(','.load(','.recover(','.grant(', 'URLSession', 'AppSession']:
-   self.assertNotIn(token,source)
- def testExactTextAndUnknownImagePresentationRemain(self):
-  source=self.read('App/ProfileDraftReviewSection.swift')
-  for token in ['Text(verbatim: text).textSelection(.enabled)','Text(verbatim: raw).textSelection(.enabled)','case .newAvatar:', 'profile.reviewRestore.whitespace', 'case .imageCount(let count)']:
-   self.assertIn(token,source)
- def testNewNativeCasesUseRealFixtureAndRetain140UnitLimit(self):
-  source=self.read('Tests/AppUITests/ProfileDraftReviewLayoutFlowTests.swift')
-  self.assertEqual(len(re.findall(r'func test',source)),2)
-  for token in ['--uitesting-profile-edit-fixture', 'caseRemoval', 'UICTContentSizeCategoryAccessibilityXXXL', 'XCTAssertLessThanOrEqual(after.utf16.count, 140)', 'profile.reviewRestore.compare', 'profile.edit.status']:
-   self.assertIn(token,source)
 if __name__=='__main__':unittest.main()

@@ -97,13 +97,6 @@ class K50R05ColdStartTests(unittest.TestCase):
         catalog = (ROOT / 'App' / 'ExternalGameSession.swift').read_text()
         body = catalog.split('func body(content: Content)', 1)[1].split('static func refresh', 1)[0]
         self.assertLess(body.index('waitUntilOpen()'), body.index('Self.refresh(session)'))
-        self.assertIn('pastFirstFrame ? session.personalLocationShareHost : nil', self.app)
-        self.assertIn('guard pastFirstFrame else { return }', self.app)
-        for tab in ('.roam', '.publish', '.club', '.mine'):
-            self.assertIn('deferredTab(%s)' % tab, self.app)
-        self.assertNotIn('deferredTab(.home)', self.app)
-        self.assertIn('selectedTab == tab || nonHomeTabsReady', self.app)
-        self.assertIn('DispatchQueue.main.async { nonHomeTabsReady = true }', self.app)
 
     def test_first_screen_required_reads_stay_off_the_gate(self):
         home = (ROOT / 'App' / 'HomeFeedView.swift').read_text()

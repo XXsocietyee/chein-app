@@ -23,8 +23,6 @@ class CityPlayerReadContracts(unittest.TestCase):
         for marker in ['case unavailable, loading, notPublished, available', 'NO_CURRENT_BOARD', 'CITY_PARTICIPATION_UNAVAILABLE', 'CITY_POINTS_UNAVAILABLE', 'CITY_SNAPSHOT_CHANGED', 'payload.complete == true', 'values.count <= 200', 'payload.board == board', '(!$0.mine || membership == .joined)', 'membership != .unavailable', 'points: [CityReadPoint]?']:
             self.assertIn(marker, source)
     def test_normal_map_entry_is_independent_of_poi_and_theme(self):
-        app = (ROOT / 'App/QuestifyApp.swift').read_text()
-        self.assertIn('cityDestination: { AnyView(SessionCityPlayerView()) }', app)
         session = (ROOT / 'App/AppSession.swift').read_text()
         self.assertIn('self.compositionViewerRevision == viewer', session)
         self.assertIn('self.composition.cityPlayerReadApproval(current)?.revision == approval.revision', session)

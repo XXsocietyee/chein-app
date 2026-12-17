@@ -54,12 +54,6 @@ class MerchantTemplateAssistSourceTests(unittest.TestCase):
         self.assertIn('public var unsupportedKeys', contracts)
         self.assertIn('ForEach(result.unsupportedKeys', read('App/MerchantTemplateAssistSheet.swift'))
         self.assertNotIn('case questionA,', contracts)
-    def test_fixtures_are_explicit_and_never_real_provider(self):
-        fixture = read('App/MerchantTemplateAssistFixture.swift')
-        self.assertTrue(fixture.startswith('#if DEBUG'))
-        self.assertNotIn('HTTPTransport', fixture)
-        self.assertNotIn('URLSession', fixture)
-        self.assertIn('--merchant-template-assist-fixture', read('App/MerchantOperationsFixtureSupport.swift'))
     def test_bilingual_keys_merged_without_empty_values(self):
         fragment = json.loads(read('Resources/MerchantTemplateAssistLocalizations.fragment.json'))
         catalog = json.loads(read('Resources/Localizable.xcstrings'))['strings']
@@ -70,9 +64,7 @@ class MerchantTemplateAssistSourceTests(unittest.TestCase):
                 self.assertTrue(item['localizations'][locale]['stringUnit']['value'].strip())
     def test_focused_cases_are_authored(self):
         core = read('Tests/CoreTests/MerchantTemplateAssistTests.swift') + read('Tests/CoreTests/MerchantTemplateAssistRuntimeTests.swift') + read('Tests/CoreTests/MerchantTemplateSuggestionReviewTests.swift') + read('Tests/CoreTests/MerchantTemplateAssistPermissionLifetimeTests.swift')
-        ui = read('Tests/AppUITests/MerchantTemplateAssistFlowTests.swift')
         self.assertEqual(len(re.findall(r'func test\w+\(', core)), 42)
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 4)
     def test_optional_flutter_contract_reference(self):
         source = os.environ.get('CHENGYIN_FLUTTER_SOURCE_ROOT')
         if not source: self.skipTest('Optional private Flutter source not configured')

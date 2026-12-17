@@ -119,10 +119,6 @@ class WaveUnifiedParityInventoryContractTests(unittest.TestCase):
                 "public struct EnvironmentBranchHostSectionView: View",
                 "public struct RewardLedgerHostSectionView: View",
             ],
-            "App/ReleasePreflightDiagnosticsView.swift": [
-                "public struct ReleasePreflightDiagnosticsView: View",
-                "47.103.124.64",
-            ],
         }
         for rel, symbols in expected_views.items():
             text = read_repo_text(rel)

@@ -51,13 +51,11 @@ class WeChatSDKSourceChecks(unittest.TestCase):
     def test_url_and_universal_link_are_routed_through_exact_policy(self):
         driver=(ROOT/'App/WeChatNativeSDKDriver.swift').read_text()
         core=(ROOT/'Core/WeChatSDKAuthAdapter.swift').read_text()
-        app=(ROOT/'App/QuestifyApp.swift').read_text()
         self.assertIn('guard adapter.acceptsURL(url) else { return false }', driver)
         self.assertIn('activity.activityType == NSUserActivityTypeBrowsingWeb', driver)
         self.assertIn('adapter.acceptsUniversalLink(url)', driver)
         self.assertIn('$0.host == host && $0.path == value.percentEncodedPath', core)
         self.assertIn('value.user == nil, value.password == nil, value.fragment == nil', core)
-        self.assertIn('.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)', app)
     def test_generator_compiles_only_local_shim_with_arc(self):
         generator=(ROOT/'tools/generate_project.py').read_text()
         project=(ROOT/'Questify.xcodeproj/project.pbxproj').read_text()

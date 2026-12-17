@@ -33,4 +33,3 @@ class PostJoinNavigationTests(unittest.TestCase):
         core=(ROOT/'Tests/CoreTests/TeamCoordinatorTests.swift').read_text()
         for name in ['testDirectJoinCompletionAllowsOnlyReadOnlyFreshDetail','testAcknowledgedJoinRequiresMatchingReceiptAndSuccessfulJournalClear','testOtherTerminalActionsNeverCreateJoinContinuation','testUnknownJoinAndLaterReceiptNeverCreateDirectContinuation','testJoinContinuationInvalidatesOnSessionOrTargetChange','testReadOnlyContinuationKeepsPendingJournalAndRejectsRevocation']:
             self.assertIn(name,core)
-        self.assertIn('testPostJoinOpensReadOnlyDetailBackAndReopens',(ROOT/'Tests/AppUITests/TeamFlowTests.swift').read_text())

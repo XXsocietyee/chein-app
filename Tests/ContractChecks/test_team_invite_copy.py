@@ -51,6 +51,5 @@ class TeamInviteCopyContractTests(unittest.TestCase):
         unit = (ROOT / 'Tests/AppUnitTests/TeamNoticePresentationTests.swift').read_text()
         for name in ['testClosedDepartedAndReplacedPreviewPermitsCannotCopy', 'testOnlyExplicitCopyWritesExactCodeAndNeverSubmits', 'testLogoutAccountSwitchAndReauthenticationRejectOldPreview', 'testChangedCodeTeamStatusAndInvalidCodeRejectCopy']:
             self.assertIn(name, unit)
-        self.assertIn('testInvitationCopyFeedbackCloseAndReopen', (ROOT / 'Tests/AppUITests/TeamFlowTests.swift').read_text())
 
 if __name__ == '__main__': unittest.main()

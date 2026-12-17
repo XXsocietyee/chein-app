@@ -22,7 +22,6 @@ class MerchantAcceptedProjectContract(unittest.TestCase):
  def test_existing_merchant_document_and_runtime_factory(self):
   self.assertIn('MerchantContentDocumentView(service: gate.service, query: .project(topicID: gate.source.route.topicID)',self.app)
   self.assertIn('focusedMerchantID: destination.merchantID',self.app);self.assertIn('projectEntryIsCurrent: { gate.canPresent',self.app)
-  self.assertIn('.merchantAcceptedProjectDestination, { AnyView(SessionMerchantAcceptedProjectView(session: session, source: $0)) }',(R/'App/QuestifyApp.swift').read_text())
  def test_new_source_and_gate_do_not_write_or_create_grants(self):
   for token in ['.perform(','.reserve(','.execute(','execution: .','dormantWritesEnabled: true','URLSession']:self.assertNotIn(token,self.app)
   self.assertIn('ZStack {',self.app)

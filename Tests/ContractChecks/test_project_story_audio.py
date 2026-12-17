@@ -115,13 +115,6 @@ class ProjectStoryAudioSourceContract(unittest.TestCase):
         unit = self.read("Tests/AppUnitTests/ProjectStoryAudioPresentationTests.swift")
         for name in ("testInsertSavesEmptyBlockBeforePickerAndCancellationKeepsIt", "testRealReorderThenRestoreAndDeleteThenRestoreRetireOldPresentation", "testReceiptFailureReopenSavesOriginalReceiptLocallyWithoutSecondUpload", "testOldDismissAndQueuedUploadCannotAffectNewPresentation"):
             self.assertIn(name, unit)
-        for name in ("ProjectStoryAudioFlowTests", "ProjectStoryAudioRecoveryFlowTests"):
-            ui = self.read("Tests/AppUITests/" + name + ".swift")
-            self.assertIn("assertFixtureEnvironment", ui)
-            self.assertIn("UNMEASURED complete-method estimate: 900 seconds", ui)
-            self.assertIn("projectEdit.fixture.reopen", ui)
-            self.assertIn("projectStoryAudio.remove.", ui)
-            self.assertIn('value["submissionCount"] as? Int, 0', ui)
 
 
 if __name__ == "__main__":

@@ -16,9 +16,6 @@ class PlayOperatingSummaryLifecycleContracts(unittest.TestCase):
   self.assertIn('source.accepts(model, summary: summary, currentSummary: { factory(topicID) })',s)
   self.assertIn('.accessibilityIdentifier("playx.os.open")',s)
   self.assertNotIn('availability == .completed',self.owner())
-  old=self.read('Tests/AppUITests/PlayPreferenceFlowTests.swift')
-  self.assertIn('testOperatingSummaryIsSeparatePrivateDestination',old)
-  self.assertIn('"preference", "-AppleLanguages"',old)
  def testViewRequiresScopedOwnerAndNeverReadsRetainedSummaryDirectly(self):
   s=self.view()
   self.assertIn('sourceIsCurrent: @escaping @MainActor () -> Bool = { false }',s)

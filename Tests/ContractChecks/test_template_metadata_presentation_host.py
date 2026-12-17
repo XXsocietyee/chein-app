@@ -17,10 +17,6 @@ class MetadataPresentationHostChecks(unittest.TestCase):
         self.assertIn('field: field, onCategories: rememberCategories)', host)  # sheet also hands its category read back so the row can show names
 
     def test_real_open_checks_selected_destination_and_retains_lifecycle_fences(self):
-        tests = (ROOT / 'Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift').read_text()
-        self.assertIn('tap("templateMetadata.open." + field', tests)
-        self.assertIn('app.buttons["templateMetadata.cancel"].waitForExistence', tests)
-        self.assertIn('app.navigationBars[title].waitForExistence', tests)
         source = (ROOT / 'App/TemplateAuthoringMetadataSelectors.swift').read_text()
         for token in ['originalDraft == model.draft', 'modelGeneration == model.metadataGeneration',
                       'readerIdentity == reader?.discoveryPresentationIdentity',

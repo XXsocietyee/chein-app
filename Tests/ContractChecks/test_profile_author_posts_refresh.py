@@ -103,8 +103,7 @@ class ProfileAuthorPostsRefreshSourceChecks(unittest.TestCase):
     def test_native_test_inventory_and_interruption_coverage(self):
         core=read('Tests/CoreTests/ProfileAuthorPostsRefreshTests.swift')
         app=read('Tests/AppUnitTests/ProfileAuthorPostsRefreshAppTests.swift')
-        ui=read('Tests/AppUITests/ProfileAuthorPostsRefreshFlowTests.swift')
-        self.assertGreaterEqual(core.count('func test'), 25); self.assertGreaterEqual(app.count('func test'), 10); self.assertGreaterEqual(ui.count('func test'), 5)
+        self.assertGreaterEqual(core.count('func test'), 25); self.assertGreaterEqual(app.count('func test'), 10)
         for term in ['ActivatePreservesAllPages', 'ActivateKeepsFailedRetry', 'InvalidActivationClearsPages', 'HeaderDenialOnlyRetires']:
             self.assertIn(term, core)
         self.assertIn('ReconstructedSectionsSharePageOwnedFeed', app)

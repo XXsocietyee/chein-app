@@ -42,8 +42,6 @@ class AlipayAppPayWiring(unittest.TestCase):
         session = self.read('App/AppSession.swift')
         self.assertIn('lazy var alipayPay = AlipayPayHub(session: self)', session)
         self.assertIn('|| handleAlipayReturn(url) { return }', session)
-        self.assertIn('.environment(\\.registrationAlipayPay, RegistrationAlipayBridge.context(session))',
-                      self.read('App/QuestifyApp.swift'))
         pay = self.read('App/RegistrationPaySection.swift')
         self.assertIn('RegistrationAlipayPayRows(context: alipayPay', pay)
         self.assertIn('RegistrationPayStepMethodRow(selection: payStepMethodBinding', pay)

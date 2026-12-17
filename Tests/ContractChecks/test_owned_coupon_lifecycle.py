@@ -104,19 +104,6 @@ class OwnedCouponLifecycleContracts(unittest.TestCase):
         for name in ['testConfirmationQueuedThenClosedCannotIssue', 'testOldConfirmationCannotBorrowReopenedPresentation',
                      'testQueuedForegroundCannotUndoLaterBackground', 'testQueuedRetryCannotDispatchAfterApprovalRevocation']:
             self.assertIn('func ' + name + '(', core)
-        ui = self.read('Tests/AppUITests/OwnedCouponCodeJourneyUITests.swift')
-        for step in ['accountCollection.openCoupons', 'accountCollection.coupon.701', 'couponCode.open', 'couponCode.review', 'couponCode.qr']:
-            self.assertIn('"' + step + '"', ui)
-        # fix-r9 MKT-9-2 (ec9c8a528): MP coupon-qr issues the code on show, no 出示 confirm sheet.
-        # The journey still proves list/detail never issue, opening issues exactly one code,
-        # leaving drops the rendered code, and the review button no longer exists.
-        self.assertIn('XCTAssertFalse(app.buttons["couponCode.review"].exists)', ui)
-        self.assertIn('XCTAssertTrue(app.staticTexts["Sample weekend benefit"].waitForExistence(timeout: 5)); assertIssues(0)', ui)
-        self.assertIn('XCTAssertTrue(app.images["couponCode.qr"].waitForExistence(timeout: 5)); assertIssues(1)', ui)
-        self.assertIn('XCTAssertFalse(app.images["couponCode.qr"].exists); assertIssues(1)', ui)
-        self.assertGreaterEqual(ui.count('assertIssues(0)'), 2)
-        self.assertGreaterEqual(ui.count('assertIssues(1)'), 2)
-        self.assertNotIn('XCTSkip', ui)
 
     def test_no_mutation_or_production_approval_is_added_to_metadata_or_fixture(self):
         service = self.read('Core/AccountCollectionService.swift')

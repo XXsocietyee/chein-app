@@ -51,13 +51,6 @@ class ClubMemberDisplayTests(unittest.TestCase):
                      "testMalformedMemberDisplayTypesFailWithoutCoercion"]:
             self.assertIn("func " + name, source)
 
-    def test_existing_ui_flow_asserts_display_and_suppression(self):
-        source = (ROOT / "Tests/AppUITests/ModuleFlowTests.swift").read_text()
-        for token in ['creator.contains("Lv.7")', 'creator.contains("2026-01-01")',
-                      'administrator.contains("Lv.4")', 'administrator.contains("Joined 2026-02-03 10:15:00")',
-                      'ordinary.contains("Lv.0")', 'ordinary.contains("Joined")']:
-            self.assertIn(token, source)
-
 
 if __name__ == "__main__":
     unittest.main()

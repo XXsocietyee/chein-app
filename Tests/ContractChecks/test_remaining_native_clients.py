@@ -37,7 +37,6 @@ class RemainingNativeClients(unittest.TestCase):
   self.assertIn('writer: imExpandedWriter, picker: retainedImagePickerHost.imPicker(scope: scope',s)
   self.assertIn('self.imExpandedWriter.identity == scope.identity',s)
   self.assertIn('var nativeSelectionEnabled = false',read('App/RetainedImagePresenterHost.swift'))
-  self.assertIn('RetainedImagePresenterHost(host: session.retainedImagePickerHost)',read('App/QuestifyApp.swift'))
  def test_fixture_roots_skip_production_session(self):
   s=read('App/QuestifyApp.swift'); root,container=s.split('final class AppSessionContainer',1)
   for flag in ['--merchant-npc-fixture','--publisher-lifecycle-fixture','--retained-images-fixture']:

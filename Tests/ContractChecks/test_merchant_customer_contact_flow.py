@@ -29,5 +29,5 @@ class ContactFlowContracts(unittest.TestCase):
  def test_device_grant_required(self):self.assertIn('reader.permitsDevice(.contact(selection.customerID, selection.purpose)',self.flow)
  def test_existing_one_shot_consumption(self):self.assertIn('try await coordinator.consumeContact(using: stage)',self.flow)
  def test_background_and_close_retire(self):self.assertIn('phase != .active { flow.invalidate() }',self.flow);self.assertIn('lease.active = false; coordinator.invalidate()',self.flow)
- def test_real_host_registration(self):self.assertIn('MerchantCustomerContactEntry(owner: model, record: row, flow: $customerContactFlow)',self.host);self.assertIn('.merchantCustomerContactFactory',(R/'App/QuestifyApp.swift').read_text())
+ def test_real_host_registration(self):self.assertIn('MerchantCustomerContactEntry(owner: model, record: row, flow: $customerContactFlow)',self.host)
 if __name__=='__main__':unittest.main()

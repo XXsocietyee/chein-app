@@ -75,9 +75,6 @@ class PlayGameplayModeSeparationContracts(unittest.TestCase):
             for language in ['en','zh-Hans']:
                 loc=strings[key]['localizations'][language]
                 self.assertTrue((loc.get('stringUnit') or loc['variations']['plural']['other']['stringUnit'])['value'])
-        tests=self.read('Tests/AppUITests/PlayExperienceFlowTests.swift')
-        for name in ['testMode2ShowsSeparateVerificationStep','testChineseFreePackKeepsStoreChoiceAfterBackAndRefresh',
-                     'testOrdinaryReadFallbackUsesFreeStoreCardsAndNoOrientationAnswerForm']:self.assertIn(name,tests)
     def test_authored_core_cases_cover_actions_not_just_hidden_buttons(self):
         tests=self.read('Tests/CoreTests/PlayModeLifecycleTests.swift')
         for name in ['testFreeModeCannotTouchOrientationClockStorageOrRunEndpointsEvenWithCapability',

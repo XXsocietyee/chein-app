@@ -18,7 +18,6 @@ class PlayRouteMapCameraContracts(unittest.TestCase):
         cls.core = (ROOT / 'Core/PlayRouteMapCamera.swift').read_text()
         cls.host = (ROOT / 'App/PlayRouteMapView.swift').read_text()
         cls.controls = (ROOT / 'App/PlayRouteMapCameraControls.swift').read_text()
-        cls.tests = '\n'.join((ROOT / ('Tests/AppUITests/' + name + '.swift')).read_text() for name in ['PlayRouteMapCameraFlowTests', 'PlayRouteMapCameraFallbackFlowTests'])
 
     def test_bound_camera_uses_existing_safe_projection_and_fit(self):
         for text in ['PlayRouteMapPresentation(snapshot: snapshot)', 'presentation.mappedStops', 'presentation.currentNodeID', 'MapMarkerDensity.fit(', 'stop.coordinate.map { [$0] } ?? []', '.missingCoordinates : .unsupportedExtent']:
@@ -76,11 +75,5 @@ class PlayRouteMapCameraContracts(unittest.TestCase):
             self.assertTrue(all(v['stringUnit']['value'] for v in entry.values()))
         self.assertIn('current task stays the same', catalog['playRouteCamera.notice']['localizations']['en']['stringUnit']['value'])
         self.assertIn('相机保持不变', catalog['playRouteCamera.issue.missingCoordinates']['localizations']['zh-Hans']['stringUnit']['value'])
-
-    def test_only_new_camera_journeys_are_in_new_suite(self):
-        self.assertEqual(len(re.findall(r'    func test\w+\(', self.tests)), 5)
-        for text in ['playRouteCamera.current', 'playRouteCamera.overview', 'playRouteCamera.choose', 'playRouteCamera.openTask', 'routeMapFocusMissingCurrent', 'routeMapFocusPolar', 'playRoute.fixture.read', 'assertFixtureEnvironment']:
-            self.assertIn(text, self.tests)
-        self.assertNotIn('func testCurrentCompletedAndOldTaskEntrancesRemainReachable', self.tests)
 
 if __name__ == '__main__': unittest.main()

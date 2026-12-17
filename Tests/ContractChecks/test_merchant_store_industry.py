@@ -138,14 +138,5 @@ class MerchantStoreIndustryChecks(unittest.TestCase):
                      'transport.replies += [access, canonical]; await owner.load()', 'testNoApprovalStillPreventsStoreWrite']:
             self.assertIn(text, tests)
 
-    def test_authored_ui_tests_cover_cancel_review_discard_save_reload(self):
-        tests = read('Tests/AppUITests/MerchantStoreIndustryFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', tests)), 3)
-        for text in ['merchant.industry.cancel', 'merchant.industry.review.previous', 'merchant.industry.review.new',
-                     'nativeAlertAction("merchant.operations.keepEditing", in: app)', 'nativeAlertAction("merchant.operations.discardReload", in: app)',
-                     'keepEditing.waitForExistence(timeout: 5)', 'discardReload.waitForExistence(timeout: 5)',
-                     'merchant.operations.exampleSaved', 'merchant.industry.reload']:
-            self.assertIn(text, tests)
-
 
 if __name__ == '__main__': unittest.main()

@@ -47,8 +47,5 @@ class JoinedInvitationDetailNavigationTests(unittest.TestCase):
 
     def test_authored_behavior_tests_cover_back_revocation_and_locks(self):
         core = (ROOT / 'Tests/CoreTests/TeamCoordinatorTests.swift').read_text()
-        ui = (ROOT / 'Tests/AppUITests/TeamFlowTests.swift').read_text()
         for name in ['testJoinedInvitationContinuationRequiresFreshMembership', 'testJoinedContinuationRejectsInvitationLookupAndUnknownMembership', 'testJoinedContinuationClearsRosterWhenRefreshFails', 'testJoinedContinuationDiscardsReadAfterSessionChanges', 'testJoinedContinuationPreservesUnknownJournalLock']:
             self.assertIn(name, core)
-        self.assertIn('testAlreadyJoinedInvitationOpensDetailBackAndReopens', ui)
-        self.assertIn('testNonmemberInvitationHasNoOwnedDetailShortcut', ui)

@@ -79,10 +79,6 @@ class MerchantListToolsTests(unittest.TestCase):
         self.assertIn('coordinator.invalidate(); listFilters = .init(); filterScope = nil; filterMerchantID = nil', app)
 
     def test_ui_exercises_features_and_fixtures_remain_opt_in(self):
-        ui = self.read('Tests/AppUITests/MerchantBusinessFlowTests.swift')
-        for name in ['testReviewFiltersUseCurrentPageAndKeepServerMetrics', 'testChineseAftercareSearchSpansLoadedPages']:
-            self.assertEqual(ui.count('func ' + name), 1)
-        self.assertIn('let app = launch("listTools", language: "zh-Hans")', ui)
         fixture = self.read('App/MerchantBusinessFixtureSupport.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
         self.assertIn('scenario == .listTools', fixture)

@@ -6,18 +6,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class CoinToggleFailureDiagnosticChecks(unittest.TestCase):
-    def test_failed_value_assertion_never_retries_or_accepts_the_unchanged_switch(self):
-        s = (ROOT / 'Tests/AppUITests/TemplateCompositionFlowTests.swift').read_text()
-        helper = s.split('private func disableCoin(')[1].split('func testOpening')[0]
-        self.assertEqual(helper.count('tapFixtureNativeSwitch(coin, in: app)'), 1)
-        self.assertIn('NSPredicate(format: "value == %@", "0")', helper)
-        self.assertIn('let outcome = XCTWaiter.wait(for: [disabled], timeout: 5)', helper)
-        self.assertIn('if outcome != .completed', helper)
-        self.assertIn('XCTAssertEqual(outcome, .completed, app.debugDescription)', helper)
-        self.assertNotIn('coin.tap()', helper)
-        self.assertIn('Coin toggle before diagnostic inspection', helper)
-        self.assertIn('attachment.lifetime = .keepAlways', helper)
-
     def test_probe_is_debug_and_requires_all_explicit_synthetic_flags(self):
         s = (ROOT / 'App/TemplateAdvancedGameConfigurationView.swift').read_text()
         section = s.split('#if DEBUG')[2].split('#endif')[0]

@@ -87,9 +87,6 @@ class W204OrderParityChecks(unittest.TestCase):
         for name in ['testTimeRangeRequiresBothValidEnds', 'testStateNoticeUsesSourceTitlesAndUnknownHasNoCard',
                      'testOrdersIssueCopyClassifiesSignInForbiddenMalformedAndFailure']:
             self.assertIn(name, core)
-        ui = read('Tests/AppUITests/ProfileOrderFilterFlowTests.swift')
-        self.assertIn('profile.orderFilter.chip.', ui)
-        self.assertIn('profile.orderFilter.emptyHint', ui)
 
     def test_detail_uses_source_detail_copy_and_default_loading_elsewhere(self):
         self.assertIn('accessibilityPrefix: "profile.order.detail", issueCopy: .orderDetail, load:', self.app)

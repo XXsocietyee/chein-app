@@ -1,15 +1,13 @@
-"""Source contract guards for ReformWorldHostWorkbenchView and Batch 7/8 release & audit contracts.
+"""Source contract guards for Batch 7/8 release & audit contracts.
 
 Verifies:
-1. `App/ReformWorldHostWorkbenchView.swift` exists and embeds `ReleasePreflightDiagnosticsView`,
-   `RunAuthorityHostSectionView`, and `NPCAISceneGuardSectionView`.
-2. Batch 7 & Batch 8 `Core/` contracts (`AppStoreSubmissionReadinessAudit.swift`,
+1. Batch 7 & Batch 8 `Core/` contracts (`AppStoreSubmissionReadinessAudit.swift`,
    `UnifiedTicketExecutionMatrix.swift`, `MiniProgram99PageParityRegistry.swift`,
    `CloudCIShardExecutionContract.swift`, `Wave3HandoffVerificationRegistry.swift`,
    `RegionalEndpointAllowlistAudit.swift`, `LocalizationZeroMissingKeysAudit.swift`,
    `AccessibilityVoiceOverAndDynamicTypeAudit.swift`, `OfflineDurableRecoveryAudit.swift`)
    exist and contain their expected public types.
-3. Batch 7 & Batch 8 `App/*SectionView.swift` files use `Text(verbatim:)` with zero bare
+2. Batch 7 & Batch 8 `App/*SectionView.swift` files use `Text(verbatim:)` with zero bare
    localized `Text("...")` calls.
 """
 import re
@@ -41,21 +39,6 @@ def read_repo_text(rel_path: str) -> str:
 
 
 class ReleaseAndAuditContractsTests(unittest.TestCase):
-    def test_reform_world_host_workbench_view_embeds_required_sections(self):
-        rel = "App/ReformWorldHostWorkbenchView.swift"
-        text = read_repo_text(rel)
-        self.assertIn("public struct ReformWorldHostWorkbenchView: View", text)
-        self.assertIn("ReleasePreflightDiagnosticsView", text)
-        self.assertIn("RunAuthorityHostSectionView", text)
-        self.assertIn("NPCAISceneGuardSectionView", text)
-        self.assertIn("Text(verbatim:", text)
-        bare_text_calls = re.findall(r'\bText\(\s*"', text)
-        self.assertEqual(
-            bare_text_calls,
-            [],
-            f"{rel} must use Text(verbatim:) with zero bare localized Text(\"...\") calls",
-        )
-
     def test_batch7_and_batch8_core_audit_contracts_exist_with_expected_public_types(self):
         expected_core_contracts = {
             "Core/AppStoreSubmissionReadinessAudit.swift": [
@@ -115,14 +98,8 @@ class ReleaseAndAuditContractsTests(unittest.TestCase):
     def test_batch7_and_batch8_section_views_use_text_verbatim_without_bare_localized_text(self):
         section_views = [
             "App/AppStoreSubmissionReadinessSectionView.swift",
-            "App/UnifiedTicketExecutionMatrixSectionView.swift",
-            "App/MiniProgram99PageParitySectionView.swift",
             "App/CloudCIShardStatusSectionView.swift",
-            "App/Wave3HandoffStatusSectionView.swift",
             "App/RegionalEndpointAllowlistSectionView.swift",
-            "App/LocalizationCompletenessSectionView.swift",
-            "App/AccessibilityReadinessSectionView.swift",
-            "App/OfflineDurableRecoverySectionView.swift",
             "App/DeepLinkSafetyDiagnosticsSectionView.swift",
         ]
         for rel in section_views:

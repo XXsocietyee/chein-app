@@ -63,6 +63,4 @@ class ProfileSelfOrdersChecks(unittest.TestCase):
     def test_native_cases_cover_late_errors_and_stale_rows(self):
         s=read('Tests/CoreTests/ProfileSelfOrdersTests.swift')
         for t in ['testLateUnauthorizedCannotChangeNewPresentation','testFailedRefreshRetainsButDisablesStaleCard','testOrderApprovalRevisionRetiresContext','testMalformedOwnerAndDuplicateIDsDoNotPublish']:self.assertIn(t,s)
-    def test_native_flow_covers_full_reader_and_retry(self):
-        s=read('Tests/AppUITests/ProfileSelfOrdersFlowTests.swift');self.assertIn('testAllOrdersUsesExistingList',s);self.assertIn('testInitialFailureRetriesWithoutFalseEmpty',s)
 if __name__=='__main__':unittest.main()

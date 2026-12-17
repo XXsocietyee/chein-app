@@ -18,13 +18,3 @@ class CoopRelationFixtureNavigationScope(unittest.TestCase):
             self.assertIn(text,source)
         self.assertNotIn('URLSession',source)
         self.assertNotIn('Approval(',source)
-    def test_navigation_negative_assertions_are_retained(self):
-        ui=(ROOT/'Tests/AppUITests/CoopRelationDiscoveryFlowTests.swift').read_text()
-        for text in ['Public owner 41','Public club 9','"1:0"','"0:0"',
-                     'XCTAssertFalse(app.buttons["club.openManagement"].exists)',
-                     'XCTAssertFalse(app.buttons["cooprelation.open.merchants.1"].exists)',
-                     'XCTAssertFalse(app.buttons["coopflow.invite.reply"].exists)',
-                     'XCTAssertFalse(app.staticTexts["Public owner 41"].exists)',
-                     'XCTAssertFalse(app.buttons["context.coop.new"].exists)',
-                     'context.label, "主题信息、Synthetic topic context"']:
-            self.assertIn(text,ui)

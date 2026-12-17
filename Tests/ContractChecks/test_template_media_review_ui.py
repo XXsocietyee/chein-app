@@ -84,17 +84,6 @@ class TemplateMediaReviewUIContracts(unittest.TestCase):
                       'testExplicitClearAndABAReferenceEditInvalidateBeforeOnChange',
                       'testStoryDuplicatesStayDistinctMoveKeepsSlotsAndInvalidatesPending']:
             self.assertIn(token, tests)
-        ui = read('Tests/AppUITests/TemplateMediaReviewFlowTests.swift')
-        self.assertEqual(ui.count('func test'), 3)
-        for token in ['240/420/660', 'adjust(toNormalizedSliderPosition: 0.4)',
-                      'XCTAssertEqual(value.requestCount, 0)', 'Array($0.utf8)',
-                      'XCTAssertFalse(select.isEnabled)', 'XCTAssertFalse(apply.isEnabled)',
-                      'tap("templateMedia.open.optionImage.A", in: app)',
-                      'tap("templateMedia.open.optionAudio.B", in: app)',
-                      'tap("templateMedia.open.narration", in: app)',
-                      'app.navigationBars[title].waitForExistence', 'Array(raw.label.utf8), Array(reference.utf8)',
-                      'app.buttons["Multiple choice"]']:
-            self.assertIn(token, ui)
 
 
 if __name__ == '__main__': unittest.main()

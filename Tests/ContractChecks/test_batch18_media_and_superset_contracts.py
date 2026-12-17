@@ -41,20 +41,8 @@ BATCH18_APP_VIEWS = [
         "PhotoLibraryAndCameraPermissionSectionView",
     ),
     (
-        "App/HapticFeedbackAndMotionReduceSectionView.swift",
-        "HapticFeedbackAndMotionReduceSectionView",
-    ),
-    (
-        "App/ProductionTelemetryAndPrivacyRedactionSectionView.swift",
-        "ProductionTelemetryAndPrivacyRedactionSectionView",
-    ),
-    (
         "App/SQLiteAndJSONJournalCorruptionRecoverySectionView.swift",
         "SQLiteAndJSONJournalCorruptionRecoverySectionView",
-    ),
-    (
-        "App/AppStoreReviewDemoAccountAndFixtureSectionView.swift",
-        "AppStoreReviewDemoAccountAndFixtureSectionView",
     ),
     (
         "App/NativeSupersetOverMiniProgramSectionView.swift",
@@ -73,10 +61,7 @@ BATCH18_CORE_TESTS = [
 
 BATCH18_APP_UNIT_TESTS = [
     "Tests/AppUnitTests/PhotoLibraryAndCameraPermissionSectionViewTests.swift",
-    "Tests/AppUnitTests/HapticFeedbackAndMotionReduceSectionViewTests.swift",
-    "Tests/AppUnitTests/ProductionTelemetryAndPrivacyRedactionSectionViewTests.swift",
     "Tests/AppUnitTests/SQLiteAndJSONJournalCorruptionRecoverySectionViewTests.swift",
-    "Tests/AppUnitTests/AppStoreReviewDemoAccountAndFixtureSectionViewTests.swift",
     "Tests/AppUnitTests/NativeSupersetOverMiniProgramSectionViewTests.swift",
 ]
 

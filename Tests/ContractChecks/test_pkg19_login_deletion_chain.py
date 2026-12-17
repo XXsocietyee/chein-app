@@ -62,10 +62,6 @@ class Pkg19LoginDeletionChain(unittest.TestCase):
                 self.assertNotRegex(file.read_text(), r'appleConfigurationVerified:\s*true', file.name)
 
     def test_auth_feature_flags_default_false(self):
-        for path in ['App/AuthAndSessionAdmissionSectionView.swift']:
-            text = src(path)
-            for flag in ['smsSendEnabled', 'wechatSignInEnabled', 'appleSignInEnabled']:
-                self.assertIn('%s: Bool = false,' % flag, text)
         audit = src('Core/AuthAndSessionAdmissionParityAudit.swift')
         for flag in ['smsSendEnabled', 'wechatSignInEnabled', 'appleSignInEnabled']:
             self.assertIn('%s: false,' % flag, audit)

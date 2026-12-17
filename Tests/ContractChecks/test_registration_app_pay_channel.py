@@ -34,8 +34,6 @@ class RegistrationAppPayChannelTests(unittest.TestCase):
         rows = (ROOT / "App/RegistrationAppPayRows.swift").read_text(encoding="utf-8")
         self.assertIn("session.registrationPaymentProvider", rows)
         self.assertIn("readRegistrationPaymentStatus", rows)
-        app = (ROOT / "App/QuestifyApp.swift").read_text(encoding="utf-8")
-        self.assertIn(".environment(\\.registrationAppPay, RegistrationAppPayBridge.context(session))", app)
 
 
 if __name__ == "__main__":

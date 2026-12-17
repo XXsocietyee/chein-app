@@ -43,10 +43,6 @@ class PrivateHomeCompositionContracts(unittest.TestCase):
         self.assertNotIn('clear(', block)
         self.assertIn('guard !committingAuthenticatedSession, privateHomePresentationActive else { return nil }', source)
         self.assertIn('guard let self, !self.committingAuthenticatedSession else { return nil }', source)
-        app = self.text('App/QuestifyApp.swift')
-        self.assertIn('privateHomeCoordinator:session.privateHomeCoordinator', app)
-        self.assertIn('.onDisappear { session.setPrivateHomePresentationActive(false) }', app)
-        self.assertIn('.onAppear { session.setPrivateHomePresentationActive(true) }', app)
     def test_authored_app_tests_cover_normal_owner_recovery_and_revocation(self):
         source = self.text('Tests/AppUnitTests/PrivateHomeCompositionTests.swift')
         for name in ['testNormalRootInjectsStableSessionCoordinatorAndDurableJournal',

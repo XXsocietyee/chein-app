@@ -58,7 +58,7 @@ class CityTemplateHandoffContracts(unittest.TestCase):
   keys=set(re.findall(r'(?:Text\(|Button\(|return |\.appNavigationTitle\()"(merchant\.cityTemplate\.[^"]+)"',source))
   self.assertTrue(keys <= set(catalog), keys-set(catalog))
  def test_15_native_test_scenarios_are_authored_not_claimed_run(self):
-  for path,count in [('Tests/CoreTests/MerchantCityTemplateHandoffTests.swift',12),('Tests/AppUnitTests/MerchantCityTemplateHandoffPresentationTests.swift',19),('Tests/AppUITests/MerchantCityTemplateHandoffFlowTests.swift',3)]:
+  for path,count in [('Tests/CoreTests/MerchantCityTemplateHandoffTests.swift',12),('Tests/AppUnitTests/MerchantCityTemplateHandoffPresentationTests.swift',19)]:
    self.assertEqual(len(re.findall(r'func test\w+\(',read(path))),count)
   self.assertIn('NOT_RUN',read('docs/merchant-city-template-handoff.md'))
  def test_16_stable_editor_and_fixture_own_presentation_not_lazy_entry(self):

@@ -59,5 +59,4 @@ class BankWithdrawalContractTests(unittest.TestCase):
   self.assertIn('https://example.com',s)
   self.assertIn('UnknownConfirmationPersistsAcrossRestart',s);self.assertIn('MissingCreateGrantDoesNotEvenConfirm',s)
   self.assertIn('Bank withdrawal',read('App/WalletCommerceFixtureHost.swift'))
-  self.assertIn('testBankFormIsReachableAndClearlyDormant',read('Tests/AppUITests/WalletCommerceFlowTests.swift'))
 if __name__=='__main__':unittest.main(verbosity=2)

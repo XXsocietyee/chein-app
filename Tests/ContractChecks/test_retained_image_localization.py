@@ -36,10 +36,3 @@ class RetainedImageLocalizationTests(unittest.TestCase):
             self.assertEqual(strings[key]["localizations"]["en"]["stringUnit"]["value"], expected)
             for language in ["en", "zh-Hans"]:
                 self.assertEqual(strings[key]["localizations"][language]["stringUnit"]["value"].count("%lld"), 1)
-
-    def test_ui_regression_preserves_explicit_preference_across_relaunch(self):
-        source = (ROOT / "Tests/AppUITests/RetainedImageUITests.swift").read_text()
-        self.assertIn('let systemLanguage = language == "en" ? "zh-Hans" : "en"', source)
-        self.assertIn('app.launchArguments = ["--retained-images-fixture", "success"] + arguments', source)
-        self.assertIn('count.label.hasPrefix(prefix)', source)
-        self.assertIn('XCTAssertEqual(app.staticTexts["region.market.value"].label, "US")', source)

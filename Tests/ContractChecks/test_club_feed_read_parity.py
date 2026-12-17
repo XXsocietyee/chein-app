@@ -1,6 +1,5 @@
 """Native-local structural guards. No Apple execution or external source acceptance."""
 from pathlib import Path
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,15 +43,10 @@ class ClubFeedReadParityContracts(unittest.TestCase):
 
     def test_club_home_uses_existing_reader_without_inheriting_mutation_context(self):
         # r11 A8-03: MP talent/list/index.wxml:57-95 (chengyinhub-xcx) — the 俱乐部 tab root is 创建俱乐部 + one club
-        # list, so the governance feed entry left ClubHomeView. The feed binding is still pinned on its fixture host.
+        # list, so the governance feed entry left ClubHomeView.
         view = source('App/ClubHomeView.swift')
         self.assertNotIn('ClubGovernanceHomeEntries(', view)
         self.assertIn('ClubDetailView(id: id, reader: reader, onSignIn: onSignIn, actionCoordinator: actionCoordinator, management:management, community:community, publicRoster:publicRoster)', view)
-        host = source('App/ClubFeedFixtureHost.swift')
-        binding = host.split('ClubGovernanceHomeEntries(feedContext:')[1].split('identity: reader.clubIdentity')[0]
-        self.assertIn('readerIdentity: ObjectIdentifier(reader)', binding)
-        self.assertIn('viewerRevision:', binding)
-        self.assertEqual(binding.count('ClubDetailView('), 1)
 
     def test_navigation_rechecks_exact_snapshot_row_reader_and_content(self):
         core = source('Core/ClubFeedPresentation.swift')
@@ -103,11 +97,3 @@ class ClubFeedReadParityContracts(unittest.TestCase):
                      'testRemovedRetargetedOrChangedContentCannotRenderOldDestination', 'testLateSuccessAnd401AfterAccountEpochOrLogoutAreRejected',
                      'testLateSuccessAnd401AfterRevisionABAAndNewerReloadAreRejected', 'testCurrent401StillExpiresOnceForEnvelopeAndHTTP']:
             self.assertIn(name, tests)
-        fixture = source('App/ClubFeedFixtureHost.swift')
-        self.assertTrue(fixture.startswith('#if DEBUG'))
-        self.assertIn('let allowsOfflineWrites = false', fixture)
-        self.assertNotIn('URLSession', fixture)
-        self.assertIn('ClubDetailView(id: id, reader: reader)', fixture)
-        ui = source('Tests/AppUITests/ClubFeedReadFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 6)
-        self.assertIn('testAccountChangeClosesSelectedClubAndClearsPriorFeed', ui)

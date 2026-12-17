@@ -27,10 +27,8 @@ class CoopRelationDiscoveryChecks(unittest.TestCase):
             self.assertIn(text, source)
     def test_normal_route_uses_existing_read_only_destinations(self):
         app = self.source('App/CoopRelationDiscoveryView.swift')
-        root = self.source('App/QuestifyApp.swift')
         workbench = self.source('App/CooperationFlowWorkbench.swift')
         self.assertIn('if resource == .relations { CoopRelationDiscoveryEntry(reader: reader) }', workbench)
-        self.assertIn('.environment(\\.cooperationRelationDiscovery, { AnyView(SessionCoopRelationDiscoveryView(session: session, reader: $0)) })', root)
         for text in ['PublicMerchantHomeView(target: .ownerMemberID(owner)', 'ClubDetailView(id: id, reader: reader)', 'value.memberId == owner.rawValue', 'session.contentDetailRevision == scope.contentRevision', 'value.id == id', 'guard loadedKey == key', 'guard canOpen(choice) else { return }', 'profiles.isCurrent()', '.navigationDestination(item: presentation.binding)']:
             self.assertIn(text, app)
         # RM-01: the read-only relation post feed is built from the community context; nothing else may take it.

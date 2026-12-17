@@ -18,9 +18,4 @@ class PlayExperienceReturnMountChecks(unittest.TestCase):
   self.assertIn('CYSkeleton(label: "topic.loading")\n                        .padding(CYSpacing.lg)\n                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)\n                        .accessibilityIdentifier("playMode.loading")',s)
   self.assertNotIn('Label("designR2Play.run.loading", systemImage: "hourglass")',s)
   self.assertNotIn('.padding().accessibilityIdentifier("playMode.loading")',s)
- def test_original_real_ui_journeys_remain(self):
-  s=(ROOT/'Tests/AppUITests/PlayExperienceFlowTests.swift').read_text()
-  self.assertIn('XCTAssertTrue(store.waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["playx.run.resume"].exists)',s)
-  self.assertIn('XCTAssertTrue(app.staticTexts["playx.disabled"].waitForExistence(timeout: 5))',s)
-  self.assertIn('XCTAssertFalse(app.buttons["playx.node.701"].exists); XCTAssertEqual(app.alerts.count, 0)',s)
 if __name__=='__main__':unittest.main()

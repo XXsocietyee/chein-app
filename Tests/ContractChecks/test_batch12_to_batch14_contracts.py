@@ -65,41 +65,11 @@ class Batch12ToBatch14ContractTests(unittest.TestCase):
     }
 
     EXPECTED_APP_VIEWS = {
-        "App/ReformWorkPackagesW02ToW20SectionView.swift": (
-            "public struct ReformWorkPackagesW02ToW20SectionView: View",
-        ),
-        "App/AppSessionCompositionDiagnosticsSectionView.swift": (
-            "public struct AppSessionCompositionDiagnosticsSectionView: View",
-        ),
-        "App/XcodeGenAndScaffoldDiagnosticsSectionView.swift": (
-            "public struct XcodeGenAndScaffoldDiagnosticsSectionView: View",
-        ),
-        "App/EndToEndReleaseCandidateGateSectionView.swift": (
-            "public struct EndToEndReleaseCandidateGateSectionView: View",
-        ),
         "App/UnifiedReleaseAuditHubView.swift": (
             "public struct UnifiedReleaseAuditHubView: View",
         ),
-        "App/SideQuestAndPersonalFogAuditSectionView.swift": (
-            "public struct SideQuestAndPersonalFogAuditSectionView: View",
-        ),
-        "App/UITestFlowReadinessAnchorSectionView.swift": (
-            "public struct UITestFlowReadinessAnchorSectionView: View",
-        ),
-        "App/NPCChatAndSceneAISafetySectionView.swift": (
-            "public struct NPCChatAndSceneAISafetySectionView: View",
-        ),
-        "App/PlayRuntimeAndAuxiliaryBindingSectionView.swift": (
-            "public struct PlayRuntimeAndAuxiliaryBindingSectionView: View",
-        ),
-        "App/AppStorePrivacyManifestSectionView.swift": (
-            "public struct AppStorePrivacyManifestSectionView: View",
-        ),
         "App/GrowthAndLeaderboardParitySectionView.swift": (
             "public struct GrowthAndLeaderboardParitySectionView: View",
-        ),
-        "App/ScheduleAndLeadProgressPollingSectionView.swift": (
-            "public struct ScheduleAndLeadProgressPollingSectionView: View",
         ),
     }
 

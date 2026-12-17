@@ -18,11 +18,6 @@ BATCH16_CORE_TYPES = {
 
 BATCH16_APP_VIEWS = {
     "App/CrashResilienceAndMetricKitDiagnosticsSectionView.swift": "CrashResilienceAndMetricKitDiagnosticsSectionView",
-    "App/PushNotificationAndLiveActivitySectionView.swift": "PushNotificationAndLiveActivitySectionView",
-    "App/NetworkReachabilityAndRetryBackoffSectionView.swift": "NetworkReachabilityAndRetryBackoffSectionView",
-    "App/KeychainAndBiometricSessionSecuritySectionView.swift": "KeychainAndBiometricSessionSecuritySectionView",
-    "App/ImageAndVideoDiskCacheBudgetSectionView.swift": "ImageAndVideoDiskCacheBudgetSectionView",
-    "App/BackgroundTaskAndScenePhaseLifecycleSectionView.swift": "BackgroundTaskAndScenePhaseLifecycleSectionView",
 }
 
 BATCH16_CORE_TESTS = {
@@ -36,11 +31,6 @@ BATCH16_CORE_TESTS = {
 
 BATCH16_APP_UNIT_TESTS = {
     "Tests/AppUnitTests/CrashResilienceAndMetricKitDiagnosticsSectionViewTests.swift": "CrashResilienceAndMetricKitDiagnosticsSectionViewTests",
-    "Tests/AppUnitTests/PushNotificationAndLiveActivitySectionViewTests.swift": "PushNotificationAndLiveActivitySectionViewTests",
-    "Tests/AppUnitTests/NetworkReachabilityAndRetryBackoffSectionViewTests.swift": "NetworkReachabilityAndRetryBackoffSectionViewTests",
-    "Tests/AppUnitTests/KeychainAndBiometricSessionSecuritySectionViewTests.swift": "KeychainAndBiometricSessionSecuritySectionViewTests",
-    "Tests/AppUnitTests/ImageAndVideoDiskCacheBudgetSectionViewTests.swift": "ImageAndVideoDiskCacheBudgetSectionViewTests",
-    "Tests/AppUnitTests/BackgroundTaskAndScenePhaseLifecycleSectionViewTests.swift": "BackgroundTaskAndScenePhaseLifecycleSectionViewTests",
 }
 
 

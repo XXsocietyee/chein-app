@@ -82,10 +82,6 @@ class MerchantEngagementProductionContracts(unittest.TestCase):
         self.assertGreaterEqual(source.count('    func test'), 20)
         self.assertIn('testFinalHTTPBarrierCancellationPreventsDispatch', source)
         self.assertIn('testAfterReservationPermissionRevocationRetainsUncertainLock', source)
-        self.assertIn('testOrdinaryHTTPProductionFactoryReviewUsesExplicitConfirmation', self.read('Tests/AppUITests/MerchantEngagementFlowTests.swift'))
-        fixture = self.read('App/MerchantEngagementFixtureSupport.swift')
-        self.assertTrue(fixture.startswith('#if DEBUG'))
-        self.assertIn('struct MerchantEngagementOrdinaryFixtureTransport: HTTPTransport', fixture)
     def test_production_review_bilingual_and_not_hardcoded_synthetic(self):
         app = self.read('App/MerchantEngagementComposer.swift')
         self.assertIn('synthetic ? "merchant.engagement.confirmSynthetic" : "merchant.engagement.confirmProduction"', app)

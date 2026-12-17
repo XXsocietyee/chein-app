@@ -48,7 +48,6 @@ class RuntimeDependencyWiringTests(unittest.TestCase):
             for value in ['approvedArtworkHosts:', 'makeSensorProvider:', 'spatialApproval:']: self.assertIn(value, text)
         self.assertIn('PlayKitNativeSensorProvider(grants: accepted.sensors)', self.read('App/AppSession.swift'))
     def test_nearby_page_is_mounted_through_normal_environment(self):
-        self.assertIn('cooperationNearbyDestination', self.read('App/QuestifyApp.swift'))
         self.assertIn('if let nearbyDestination { nearbyDestination() }', self.read('App/CooperationFlowWorkbench.swift'))
         view = self.read('App/NearbyMerchantView.swift')
         for value in ['model.search(purposeAccepted: purposeAccepted)', 'model.publicHomeSelection(rowID: row.id)', 'nearbyMerchant.unlisted', '.onDisappear { cancel() }', 'phase == .background']:

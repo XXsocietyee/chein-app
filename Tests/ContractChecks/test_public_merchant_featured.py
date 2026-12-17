@@ -56,12 +56,6 @@ class PublicMerchantFeaturedChecks(unittest.TestCase):
             self.assertIn(text, fixture)
         core = self.source('Tests/CoreTests/PublicMerchantFeaturedTests.swift')
         self.assertEqual(core.count('    func test'), 10)
-        ui = self.source('Tests/AppUITests/PublicMerchantHomeFlowTests.swift')
-        for text in ['testFeaturedActivityUsesExactIDAfterBackAndUnavailableDetail',
-                     'testFeaturedCouponOpensWalletWithoutOwnedIDOrCodeInChineseLargeText',
-                     'testMissingUnknownAndMalformedFeaturedCardsLeaveProfileUsable',
-                     'testFeaturedSelectionClosesWhenReadScopeChangesThenUsesNewSnapshot']:
-            self.assertIn(text, ui)
 
 if __name__ == '__main__':
     unittest.main()

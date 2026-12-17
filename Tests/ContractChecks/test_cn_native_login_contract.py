@@ -34,16 +34,6 @@ class CNNativeLoginContracts(unittest.TestCase):
         self.assertIn('authChannels.cancel()', cancel)
         self.assertLess(cancel.index('authChannels.cancel()'), cancel.index('gate.cancelLogin()'))
 
-    def test_dormant_ui_checks_do_not_require_removed_password_fields(self):
-        for path in ['Tests/AppUITests/EntryFlowTests.swift', 'Tests/AppUITests/WeChatAppAuthFlowTests.swift']:
-            source = self.text(path)
-            self.assertNotIn('XCTAssertTrue(app.buttons["auth.signIn"].exists)', source)
-            self.assertIn('XCTAssertFalse(app.secureTextFields.firstMatch.exists)', source)
-        entry = self.text('Tests/AppUITests/EntryFlowTests.swift')
-        self.assertIn('phone.typeText("10000000000")', entry)
-        self.assertIn('code.typeText("123456")', entry)
-        self.assertIn('XCTAssertFalse(app.buttons["auth.channels.phoneSignIn"].isEnabled)', entry)
-
     def test_login_copy_matches_exact_otp_and_account_creation_contract(self):
         catalog = json.loads(self.text('Resources/Localizable.xcstrings'))['strings']
         english = lambda key: catalog[key]['localizations']['en']['stringUnit']['value']

@@ -94,10 +94,6 @@ class MerchantTemplateBrowserChecks(unittest.TestCase):
         for text in ['configureTemplateBrowserFixture(count: Int = 105)', 'templatePageFailures.remove(page)',
                      'templatePageRequests.append(page)', 'fields["title"] = current.title']:
             self.assertIn(text, fixture)
-        host = read('App/MerchantOperationsFixtureSupport.swift')
-        self.assertTrue(host.startswith('#if DEBUG'))
-        for text in ['--merchant-template-browser-pages', '--merchant-template-browser-first-failure', '--merchant-template-browser-more-failure', '--merchant-template-browser-empty']:
-            self.assertIn(text, host)
 
     def test_authored_core_matrix_covers_pages_recovery_access_and_transport(self):
         tests = read('Tests/CoreTests/MerchantTemplateBrowserTests.swift')
@@ -106,13 +102,6 @@ class MerchantTemplateBrowserChecks(unittest.TestCase):
                      'testRefreshSupersedesLateAppendWithoutMixingSnapshots', 'testChangedMerchantAccessClearsEarlierMerchantRows',
                      'testAccountSwitchCannotReceivePriorAccountLatePage', 'testCancelledCallerCannotCommitItsResponse',
                      'testExactReadFormPreservesMiniPagingAndExistingGrant', 'testUnauthorizedListUsesExistingSessionCallback']:
-            self.assertIn(text, tests)
-
-    def test_authored_ui_matrix_covers_first_append_save_return_and_empty(self):
-        tests = read('Tests/AppUITests/MerchantTemplateBrowserFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', tests)), 4)
-        for text in ['merchant.templateBrowser.retryRefresh', 'merchant.templateBrowser.retryMore', 'merchant.operations.template.81',
-                     'Synthetic template 11', 'Synthetic template 1 refreshed', 'Loaded 0 of 0 templates', 'merchant.operations.newTemplate']:
             self.assertIn(text, tests)
 
 

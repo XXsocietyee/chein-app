@@ -87,9 +87,5 @@ class ProfileParticipantValidationTests(unittest.TestCase):
         self.assertIn('testPhoneIsNextAfterFixingName', core)
         self.assertIn('testValidCorrectionClearsIssueWithoutAnotherAction', core)
         for name in ['testInvalidReviewHasNoConfirmationOrDispatch', 'testReadIdentityChangeBlocksLocalAction', 'testUnknownWriteKeepsExistingLock', 'testRepeatedValidTapCannotReplacePendingConfirmation']: self.assertIn(name, app)
-    def test_native_ui_cases_cover_cancel_reenter(self):
-        s = read('Tests/AppUITests/ProfileParticipantValidationFlowTests.swift')
-        self.assertIn('testReenterStartsWithoutOldFeedbackOrDraft', s)
-        self.assertIn('testNameCorrectionThenPhoneCorrectionReachesExistingConfirmation', s)
 
 if __name__ == '__main__': unittest.main()

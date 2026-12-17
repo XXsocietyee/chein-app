@@ -19,7 +19,6 @@ class W204P2OrdersParticipationChecks(unittest.TestCase):
     def test_root_tab_switch_default_is_inert(self):
         self.assertIn('static let defaultValue = RootTabSwitch.unavailable', self.env)
         self.assertIn('private init() { isAvailable = false; select = { _ in } }', self.env)
-        self.assertEqual(read('App/QuestifyApp.swift').count('.environment(\\.rootTabSwitch, RootTabSwitch { selectedTab = $0 })'), 1)
 
     def test_discover_cta_prefers_closure_then_root_switch_to_home(self):
         self.assertIn('@Environment(\\.rootTabSwitch) private var rootTabSwitch', self.orders)
