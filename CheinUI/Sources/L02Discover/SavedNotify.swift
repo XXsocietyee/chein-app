@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // MARK: - 我的收藏 (my-likes) — proto/pages/home-search/social.js
 
@@ -20,6 +21,9 @@ struct L02MyLikes: View {
     @State private var offset: CGFloat = 0
     @State private var likeTaps = 0
     @State private var successTaps = 0
+    /// Live 我的收藏 (nil = prototype sample data).
+    @State private var livePosts: [L02PostCard]?
+    @State private var liveTopics: [L02Fav]?
 
     private let space = "l02sn.likes"
     private var live: String { phase.isEmpty ? state : phase }
@@ -42,8 +46,9 @@ struct L02MyLikes: View {
         .onAppear(perform: openTab)
         .cheinHaptic(.light, trigger: likeTaps)
         .cheinHaptic(.success, trigger: successTaps)
+        .task { await loadLive(first: true) }
         .task(id: live) {
-            guard live == "refreshing" else { return }
+            guard live == "refreshing", L02SocialLive.data == nil else { return }
             try? await Task.sleep(nanoseconds: L02Timing.toast / 2)
             if live == "refreshing" {
                 withAnimation(CheinMotion.push) { phase = "normal" }
@@ -232,7 +237,7 @@ struct L02MyLikes: View {
                 .lineSpacing(CheinRadius.xs / 2)
                 .l02Wrap()
                 .padding(.vertical, CheinRadius.xs)
-            CheinPicture(L02Pic.post(post.id))
+            L02LivePicture(url: post.imageURL, fallback: L02Pic.post(post.id))
                 .frame(maxWidth: .infinity, minHeight: picHeight, maxHeight: picHeight)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
@@ -293,7 +298,7 @@ struct L02MyLikes: View {
     private func favCard(_ item: L02Fav) -> some View {
         let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "stronghold") : CheinCopy(zh: "主题", en: "theme")
         return ZStack(alignment: .bottomLeading) {
-            CheinPicture(item.kind == "node" ? L02Pic.node(item.id) : L02Pic.topic(item.id))
+            L02LivePicture(url: item.imageURL, fallback: item.kind == "node" ? L02Pic.node(item.id) : L02Pic.topic(item.id))
                 .onTapGesture { openFav(item) }
                 .accessibilityLabel(Text(CheinCopy(zh: "打开\(item.name.zh)", en: "Open \(item.name.en)").text(lang)))
                 .accessibilityAddTraits(.isButton)
@@ -335,9 +340,11 @@ struct L02MyLikes: View {
     private var favHeight: CGFloat { CheinSpace.rowHeight * 3 + CheinRadius.xs + 2 }
     private var picHeight: CGFloat { CheinSpace.rowHeight * 2 + CheinSpace.titleToContent + 2 }
 
-    private var visiblePosts: [L02PostCard] { L02Favs.posts.filter { !session.hiddenFavs.contains($0.id) } }
+    private var visiblePosts: [L02PostCard] { (livePosts ?? L02Favs.posts).filter { !session.hiddenFavs.contains($0.id) } }
     private var visibleFavs: [L02Fav] {
-        (tab == 1 ? L02Favs.topics : L02Favs.nodes).filter { !session.hiddenFavs.contains($0.id) }
+        // Live: saved strongholds have no reader in the app yet, so the tab is empty instead of showing samples.
+        let nodes: [L02Fav] = livePosts == nil ? L02Favs.nodes : []
+        return (tab == 1 ? (liveTopics ?? L02Favs.topics) : nodes).filter { !session.hiddenFavs.contains($0.id) }
     }
     private var currentIDs: [String] { tab == 0 ? visiblePosts.map(\.id) : visibleFavs.map(\.id) }
 
@@ -383,11 +390,70 @@ struct L02MyLikes: View {
         session.beginUndo(L02SNCopy.unsaved) { [session] in
             withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(id) }
         }
+        guard let data = L02SocialLive.data else { return }
+        let kind: String = (livePosts ?? []).contains(where: { $0.id == id }) ? "post" : "topic"
+        // The write goes out once the undo window has passed and the item is still removed.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: L02Timing.toast)
+            guard session.hiddenFavs.contains(id) else { return }
+            let result: L02LiveWrite = await data.unsave(kind: kind, id: id)
+            switch result {
+            case .done:
+                livePosts = livePosts?.filter { $0.id != id }
+                liveTopics = liveTopics?.filter { $0.id != id }
+                _ = session.hiddenFavs.remove(id)
+            case .unknown:
+                session.say(CheinCopy(zh: "取消收藏的结果还不确定，稍后刷新看看", en: "Not sure the item was unsaved yet. Refresh in a moment."), lang)
+            case .signInRequired, .failed:
+                withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(id) }
+                session.say(CheinCopy(zh: "取消收藏没有成功", en: "Couldn't unsave"), lang)
+            }
+        }
+    }
+
+    /// Reads 我的收藏 from the app. Without a live provider the prototype states stay as they are.
+    private func loadLive(first: Bool) async {
+        guard let data = L02SocialLive.data else { return }
+        guard data.isSignedIn else {
+            phase = "signed-out"
+            return
+        }
+        let hadData = livePosts != nil
+        if first { phase = "loading" }
+        let result: CheinLoad<L02LiveSaved> = await data.saved()
+        switch result {
+        case .loaded(let value):
+            livePosts = value.posts.map { item in
+                L02PostCard(id: item.id, who: CheinCopy(zh: item.author, en: item.author), when: CheinCopy(zh: item.when, en: item.when),
+                            text: CheinCopy(zh: item.text, en: item.text), likes: item.likes, comments: item.comments, imageURL: item.imageURL)
+            }
+            liveTopics = value.topics.map { item in
+                L02Fav(id: item.id, name: CheinCopy(zh: item.name, en: item.name), type: CheinCopy(zh: item.detail, en: item.detail),
+                       page: "topic-detail", kind: "topic", imageURL: item.imageURL)
+            }
+            withAnimation(CheinMotion.push) { phase = "normal" }
+        case .empty:
+            livePosts = []
+            liveTopics = []
+            withAnimation(CheinMotion.push) { phase = "empty" }
+        case .failed:
+            withAnimation(CheinMotion.push) { phase = hadData ? "partial" : "error" }
+        case .loading:
+            break
+        }
     }
 
     private func retry() {
         guard !busy else { return }
         busy = true
+        if L02SocialLive.data != nil {
+            Task { @MainActor in
+                await loadLive(first: false)
+                busy = false
+                if live == "normal" { successTaps += 1 }
+            }
+            return
+        }
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.beat * 2)
             busy = false
@@ -397,6 +463,14 @@ struct L02MyLikes: View {
     }
 
     private func pullRefresh() async {
+        if L02SocialLive.data != nil {
+            await loadLive(first: false)
+            if live == "normal" {
+                successTaps += 1
+                session.say(L02SNCopy.refreshed, lang)
+            }
+            return
+        }
         try? await Task.sleep(nanoseconds: L02Timing.beat + L02Timing.beat / 2)
         successTaps += 1
         if live == "partial" || live == "error" { phase = "normal" }
@@ -453,6 +527,7 @@ struct L02Notifications: View {
         .l02Screen()
         .cheinHaptic(.success, trigger: successTaps)
         .cheinHaptic(.selection, trigger: selectTaps)
+        .task { await loadLive(first: true) }
     }
 
     private var scroll: some View {
@@ -600,7 +675,18 @@ struct L02Notifications: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             L02SNPill(title: CheinCopy(zh: "打开", en: "Open").text(lang), kind: .primary, compact: true) {
                 withAnimation(CheinMotion.push) { session.pushOn = true }
-                askPush = true
+                if let data = L02SocialLive.data {
+                    // Live: the real iOS prompt (or the app's notification settings) instead of the prototype dialog.
+                    Task { @MainActor in
+                        let status: L02LivePushStatus = await data.requestPush()
+                        if status == .allowed {
+                            successTaps += 1
+                            session.say(CheinCopy(zh: "已打开推送通知", en: "Push notifications turned on"), lang)
+                        }
+                    }
+                } else {
+                    askPush = true
+                }
             }
             .fixedSize()
         }
@@ -704,9 +790,48 @@ struct L02Notifications: View {
         }
     }
 
+    /// Reads the inbox from the app. Without a live provider the prototype states stay as they are.
+    private func loadLive(first: Bool) async {
+        guard let data = L02SocialLive.data else { return }
+        guard data.isSignedIn else {
+            phase = "signed-out"
+            return
+        }
+        let hadData = phase == "normal" || phase == "offline"
+        if first { phase = "loading" }
+        let push: L02LivePushStatus = await data.pushStatus()
+        session.pushOn = push != .notDetermined
+        let result: CheinLoad<[L02LiveNotice]> = await data.notices()
+        switch result {
+        case .loaded(let rows):
+            session.notices = rows.map { row in
+                L02Notice(id: row.id, kind: row.kind, unread: row.unread, symbol: row.symbol,
+                          title: CheinCopy(zh: row.title, en: row.title), body: CheinCopy(zh: row.body, en: row.body),
+                          when: CheinCopy(zh: row.when, en: row.when), page: row.page, param: row.param)
+            }
+            withAnimation(CheinMotion.push) { phase = "normal" }
+        case .empty:
+            session.notices = []
+            withAnimation(CheinMotion.push) { phase = "empty" }
+        case .failed:
+            // Keep the last rows under the offline banner; with nothing loaded yet show the error box.
+            withAnimation(CheinMotion.push) { phase = hadData ? "offline" : "error" }
+        case .loading:
+            break
+        }
+    }
+
     private func retry() {
         guard !busy else { return }
         busy = true
+        if L02SocialLive.data != nil {
+            Task { @MainActor in
+                await loadLive(first: false)
+                busy = false
+                if live == "normal" { successTaps += 1 }
+            }
+            return
+        }
         Task {
             try? await Task.sleep(nanoseconds: L02Timing.beat * 2)
             busy = false
@@ -716,6 +841,14 @@ struct L02Notifications: View {
     }
 
     private func pullRefresh() async {
+        if L02SocialLive.data != nil {
+            await loadLive(first: false)
+            if live == "normal" {
+                successTaps += 1
+                session.say(L02SNCopy.refreshed, lang)
+            }
+            return
+        }
         try? await Task.sleep(nanoseconds: L02Timing.beat + L02Timing.beat / 2)
         successTaps += 1
         if live == "offline" || live == "error" { phase = "normal" }
@@ -907,6 +1040,7 @@ struct L02NotifySettings: View {
         .cheinHaptic(.warning, trigger: warnTaps)
         .cheinHaptic(.success, trigger: successTaps)
         .onAppear(perform: seed)
+        .task { await readLivePush() }
     }
 
     private var deniedBanner: some View {
@@ -983,6 +1117,14 @@ struct L02NotifySettings: View {
                 message: CheinCopy(zh: "设置 › 城瘾 › 通知 › 允许通知", en: "Settings › Chein › Notifications › Allow Notifications"),
                 ok: L02Copy.settings,
                 onOK: {
+                    if let data = L02SocialLive.data {
+                        // Live: open the app's page in iOS Settings; the switch follows the real permission on return.
+                        Task { @MainActor in
+                            _ = await data.requestPush()
+                            await readLivePush()
+                        }
+                        return
+                    }
                     successTaps += 1
                     withAnimation(CheinMotion.push) { phase = "normal" }
                 },
@@ -999,6 +1141,13 @@ struct L02NotifySettings: View {
                 guard !denied else { return }
                 flags[key] = value
                 if key == "push" { session.pushOn = value }
+                if key == "push", let data = L02SocialLive.data {
+                    // iOS owns this switch: ask (first time) or open Settings, then show what iOS says.
+                    Task { @MainActor in
+                        _ = await data.requestPush()
+                        await readLivePush()
+                    }
+                }
             }
         )
     }
@@ -1020,6 +1169,25 @@ struct L02NotifySettings: View {
     private func seed() {
         if state == "quiet", session.quietLabel == nil {
             session.quietLabel = L02Copy.quietNight
+        }
+    }
+
+    /// The real iOS notification permission drives 允许推送通知 and the denied banner.
+    private func readLivePush() async {
+        guard let data = L02SocialLive.data else { return }
+        let status: L02LivePushStatus = await data.pushStatus()
+        withAnimation(CheinMotion.push) {
+            switch status {
+            case .denied:
+                phase = "denied"
+            case .allowed:
+                flags["push"] = true
+                session.pushOn = true
+                if denied { phase = "normal" }
+            case .notDetermined:
+                flags["push"] = false
+                if denied { phase = "normal" }
+            }
         }
     }
 }
