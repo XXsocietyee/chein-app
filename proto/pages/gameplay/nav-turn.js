@@ -695,7 +695,7 @@
 .tn-arrived .k{font:700 13px var(--sys);letter-spacing:.08em;color:#30D158}
 .tn-arrived h3{margin:4px 0 2px;font:800 28px/1.15 var(--sys)}
 .tn-arrived p{margin:0 0 14px;font:500 15px/1.35 var(--sys);color:rgba(255,255,255,.78)}
-.tn-go{width:100%;height:50px;border:0;border-radius:25px;background:#0A84FF;color:#fff;font:700 17px var(--sys);cursor:pointer;margin-bottom:8px}
+.tn-go{width:100%;height:50px;border:0;border-radius:25px;background:#fff;color:#000;font:700 17px var(--sys);cursor:pointer;margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){.tn-cone{animation:none}}
 `;
     document.head.appendChild(st);
