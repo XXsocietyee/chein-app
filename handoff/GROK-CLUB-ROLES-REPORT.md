@@ -1,6 +1,6 @@
 # Club roles + 导演台 — report
 
-Commit: `PENDING`
+Commit: `66a3c437c30eba802b108a0f2ec5763006a0663d`
 
 Branch `proto/club-roles`. Not pushed. New page id: `club-director`.
 
