@@ -321,10 +321,13 @@ struct ClubMembersPage: View {
 
     private func acts(_ person: L08Person) -> some View {
         L08RsWrap(spacing: CheinRadius.xs * 0.75) {
+            // Prototype: 权限 only for the owner (`c.owner`); live admins manage members without assigning roles.
+            if canRemove {
             L08RsMini(title: CheinCopy(zh: "权限", en: "Permissions"), haptic: .selection, label: CheinCopy(zh: "\(person.name.zh) 的权限", en: "Permissions for \(person.name.en)")) {
                 L08OpLaunch.member = person.name.zh
                 L08OpLaunch.activityID = nil
                 session.open("club-roles", clubID: liveClub?.id ?? clubID)
+            }
             }
             if person.role != "owner" {
                 L08RsMini(
