@@ -24,11 +24,13 @@ public struct L12LiveProduct: Sendable, Hashable {
     public let price: String?
     public let points: Int?
     public let topics: [String]
+    /// Topic ids in the same order as `topics` (may be shorter when the server leaves some out).
+    public let topicIDs: [String]
     public let canGift: Bool
     public let giftOnly: Bool
 
     public init(id: String, kind: String, city: String, name: String, validity: String, seats: String?, price: String?,
-                points: Int?, topics: [String], canGift: Bool, giftOnly: Bool) {
+                points: Int?, topics: [String], topicIDs: [String], canGift: Bool, giftOnly: Bool) {
         self.id = id
         self.kind = kind
         self.city = city
@@ -38,6 +40,7 @@ public struct L12LiveProduct: Sendable, Hashable {
         self.price = price
         self.points = points
         self.topics = topics
+        self.topicIDs = topicIDs
         self.canGift = canGift
         self.giftOnly = giftOnly
     }
