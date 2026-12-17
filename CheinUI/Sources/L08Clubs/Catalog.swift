@@ -24,7 +24,8 @@ public enum L08Clubs {
             states: [
                 "normal", "guest", "guest-review", "pending", "rejected", "owner", "admin",
                 "loading", "error", "signed-out", "gone", "posts-empty", "posts-error",
-                "events-empty", "offline", "dissolved"
+                "events-empty", "offline", "dissolved",
+                "manage-loading", "manage-empty", "manage-error", "manage-offline", "admin-removed"
             ]
         ),
         CheinPageSpec(

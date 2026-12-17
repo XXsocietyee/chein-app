@@ -3,6 +3,8 @@ import SwiftUI
 
 /// `club-workbench` is the mini-program's legacy redirect shell: it shows a skeleton and, after 1.6 s,
 /// pushes the club detail "manage" tab. The error state offers a busy retry and a way back to the club.
+/// State-gap conditions (signed-out, no-permission, pick-club, offline, gone, admin-removed) each show one
+/// forward action, matching `proto/pages/clubs-b/club-ops.js`.
 struct WorkbenchScreen: View {
     @State private var state: String
     /// Set once the automatic 1.6 s redirect has fired (or the page was left), so it never fires twice.
@@ -25,6 +27,11 @@ struct WorkbenchScreen: View {
         ) {
             if state == "error" {
                 errorBody
+            } else if WorkbenchGap.states.contains(state) {
+                WorkbenchGapBody(state: state, retrying: retrying, onRetry: {
+                    guard !retrying else { return }
+                    retrying = true
+                })
             } else {
                 redirectBody
             }
@@ -42,7 +49,12 @@ struct WorkbenchScreen: View {
             guard !Task.isCancelled, retrying else { return }
             retrying = false
             arrived += 1
-            enterClub()
+            if state == "offline" {
+                // The offline box retries into the normal redirect shell, as the prototype's busy-then state.
+                state = "normal"
+            } else {
+                enterClub()
+            }
         }
         .cheinHaptic(.success, trigger: arrived)
     }
@@ -123,6 +135,118 @@ struct WorkbenchScreen: View {
     }
 }
 
+enum WorkbenchGap {
+    static let states: [String] = ["signed-out", "no-permission", "pick-club", "offline", "gone", "admin-removed"]
+}
+
+/// One managed club in the `pick-club` list.
+struct WorkbenchClub: Identifiable {
+    let id: String
+    let name: CheinCopy
+    let detail: CheinCopy
+    let roleState: String
+
+    static let samples: [WorkbenchClub] = [
+        WorkbenchClub(
+            id: "c1",
+            name: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"),
+            detail: CheinCopy(zh: "主理人 · 26 名成员 · 3 条入会申请", en: "Host · 26 members · 3 join requests"),
+            roleState: "owner"
+        ),
+        WorkbenchClub(
+            id: "c2",
+            name: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"),
+            detail: CheinCopy(zh: "管理员 · 58 名成员", en: "Admin · 58 members"),
+            roleState: "admin"
+        )
+    ]
+}
+
+/// The workbench's state-gap boxes. Each has exactly one forward action.
+struct WorkbenchGapBody: View {
+    let state: String
+    let retrying: Bool
+    let onRetry: () -> Void
+    @Environment(\.office) private var office
+
+    var body: some View {
+        switch state {
+        case "signed-out":
+            OfficeStatus(
+                symbol: "person",
+                title: CheinCopy(zh: "登录后管理俱乐部", en: "Sign in to manage your club"),
+                detail: CheinCopy(zh: "主理人和管理员登录后，从这里进入俱乐部管理", en: "Hosts and admins sign in to open club management here"),
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+                hugAction: true,
+                action: { office.open(CheinLink.to("login")) }
+            )
+        case "no-permission":
+            OfficeStatus(
+                symbol: "lock",
+                title: CheinCopy(zh: "你还没有可管理的俱乐部", en: "You don't manage a club yet"),
+                detail: CheinCopy(zh: "成为主理人，或被主理人任命为管理员后，就能在这里管理俱乐部", en: "Become a host, or be made an admin by a host, to manage a club here"),
+                actionTitle: CheinCopy(zh: "成为主理人", en: "Become a host"),
+                hugAction: true,
+                action: { office.open(CheinLink.to("club-apply")) }
+            )
+        case "admin-removed":
+            OfficeStatus(
+                symbol: "lock",
+                title: CheinCopy(zh: "你已不是这个俱乐部的管理员", en: "You're no longer an admin of this club"),
+                detail: CheinCopy(zh: "主理人调整了管理员名单，管理入口已关闭。你仍是俱乐部成员。", en: "The host changed the admin list, so management is closed to you. You're still a member."),
+                actionTitle: CheinCopy(zh: "回到俱乐部", en: "Back to the club"),
+                hugAction: true,
+                action: { office.open(CheinLink.to("club-detail") + "?id=c1&state=admin-removed") }
+            )
+        case "gone":
+            OfficeStatus(
+                symbol: "exclamationmark.triangle",
+                title: CheinCopy(zh: "俱乐部已解散", en: "This club has been disbanded"),
+                detail: CheinCopy(zh: "这个俱乐部已解散或已被下架，不能再进入管理", en: "This club was disbanded or taken down, so it can't be managed anymore"),
+                actionTitle: CheinCopy(zh: "返回", en: "Back"),
+                hugAction: true,
+                action: { office.back() }
+            )
+        case "offline":
+            OfficeStatus(
+                symbol: "wifi.slash",
+                title: CheinCopy(zh: "网络未连接", en: "You're offline"),
+                detail: CheinCopy(zh: "进入俱乐部管理需要联网，连上网络后重试", en: "Club management needs a connection. Reconnect and try again"),
+                actionTitle: CheinCopy(zh: "重试进入", en: "Try again"),
+                busy: retrying,
+                hugAction: true,
+                action: onRetry
+            )
+        default:
+            pickClub
+        }
+    }
+
+    private var pickClub: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            OfficeText(copy: CheinCopy(zh: "选择要管理的俱乐部", en: "Choose a club to manage"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                .padding(.horizontal, CheinSpace.side + CheinSpace.side)
+                .padding(.bottom, CheinRadius.xs)
+            OfficeCard {
+                ForEach(WorkbenchClub.samples) { club in
+                    OfficeLine(title: club.name.text(lang), subtitle: club.detail.text(lang), showsChevron: true) {
+                        office.open(CheinLink.to("club-detail") + "?id=\(club.id)&tab=manage&state=\(club.roleState)")
+                    }
+                }
+            }
+            OfficeText(
+                copy: CheinCopy(zh: "你在多个俱乐部担任主理人或管理员。选一个进入它的「管理」。", en: "You host or help run more than one club. Pick one to open its Manage tab."),
+                style: .footnote,
+                color: CheinColor.textTertiary
+            )
+            .padding(.horizontal, CheinSpace.side + CheinSpace.side)
+            .padding(.top, CheinRadius.xs)
+        }
+    }
+
+    @Environment(\.cheinLang) private var lang
+}
+
 #Preview("club-workbench") {
-    OfficeStateGallery(states: ["normal", "error"]) { WorkbenchScreen(state: $0) }
+    OfficeStateGallery(states: ["normal", "error"] + WorkbenchGap.states) { WorkbenchScreen(state: $0) }
 }
