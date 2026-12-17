@@ -119,9 +119,9 @@
       }[state] || '';
       const steps = ['approaching', 'in-range', 'passed'].indexOf(state);
       const bar = {
-        approaching: `<button class="btn primary" disabled>我已到达 · 走近后点亮</button><button class="btn secondary" data-sheet="opWhy">为什么还不能到达</button>`,
+        approaching: `<button class="btn primary" disabled>我已到达 · 走近后点亮</button><button class="btn secondary" data-gp="tn-open" data-tn="station">开始导航</button><button class="btn secondary" data-sheet="opWhy">为什么还不能到达</button>`,
         'in-range': `<button class="btn primary" data-op-arrive>按住盖印 · 我已到达</button><button class="btn secondary" data-push="play-scan">扫现场的码</button>`,
-        'too-far': `<button class="btn primary" data-push="play-hub">换一条近的路线</button><button class="btn secondary" data-sheet="opWhy">判定规则</button>`,
+        'too-far': `<button class="btn primary" data-push="play-hub">换一条近的路线</button><button class="btn secondary" data-gp="tn-open" data-tn="station">开始导航</button><button class="btn secondary" data-sheet="opWhy">判定规则</button>`,
         'weak-gps': `<button class="btn primary" data-push="play-scan">扫码到达</button><button class="btn secondary" data-busy data-busy-then='{"state":"in-range"}'>重新定位</button>`,
         guard: `<button class="btn primary" data-push="play-scan">现场扫码</button><button class="btn secondary" data-state="appeal">申诉</button>`,
         appeal: `<button class="btn primary" data-sheet="opAppeal">填写申诉</button><button class="btn secondary" data-back>先不申诉</button>`,

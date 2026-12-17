@@ -34,7 +34,7 @@
 
   const nodeCard = (s, i) => {
     const done = S.done[s.id];
-    return `<div class="gameplay-nx${done ? ' done' : ''}" ${done ? `data-toast="${esc(s.name + ' · ' + (S.results[s.id] || '已完成'))}"` : `data-gp="open-stop" data-id="${s.id}"`} role="button" tabindex="0"><div class="m">${GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: GP.routePins.slice(Math.max(0, s.num - 2), s.num + 1).map((p, k) => Object.assign({ label: s.num - 1 + k }, p)), done: 0, streets: false, cls: '' })}<span class="gameplay-pill" style="position:absolute;left:6px;bottom:6px;height:22px;font-size:12px" data-gp="map-popup">${I('map', 12)}地图</span></div><div class="b"><span class="gameplay-k">${done ? `第 ${s.num} 站 · 已完成` : `下一站 · 第 ${s.num} 站 · 步行约 ${3 + (s.num % 4)} 分钟`}</span><b>${esc(s.name)}</b>${done ? `<span class="gameplay-sub">✓ ${esc(S.results[s.id] || '已完成')}</span>` : `<span class="gameplay-sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.addr)}</span><div class="go"><span class="gameplay-pill white" style="height:30px">到了，开始</span><button class="link" style="background:none;border:0;color:inherit;opacity:.7;cursor:pointer" data-gp="how-to" data-id="${s.id}">怎么走</button></div>`}</div></div>`;
+    return `<div class="gameplay-nx${done ? ' done' : ''}" ${done ? `data-toast="${esc(s.name + ' · ' + (S.results[s.id] || '已完成'))}"` : `data-gp="open-stop" data-id="${s.id}"`} role="button" tabindex="0"><div class="m">${GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: GP.routePins.slice(Math.max(0, s.num - 2), s.num + 1).map((p, k) => Object.assign({ label: s.num - 1 + k }, p)), done: 0, streets: false, cls: '' })}<span class="gameplay-pill" style="position:absolute;left:6px;bottom:6px;height:22px;font-size:12px" data-gp="map-popup">${I('map', 12)}地图</span></div><div class="b"><span class="gameplay-k">${done ? `第 ${s.num} 站 · 已完成` : `下一站 · 第 ${s.num} 站 · 步行约 ${3 + (s.num % 4)} 分钟`}</span><b>${esc(s.name)}</b>${done ? `<span class="gameplay-sub">✓ ${esc(S.results[s.id] || '已完成')}</span>` : `<span class="gameplay-sub" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.addr)}</span><div class="go"><span class="gameplay-pill white" style="height:30px">到了，开始</span><button class="link" style="background:none;border:0;color:inherit;cursor:pointer" data-gp="tn-open" data-tn="story" data-id="${s.id}">开始导航</button><button class="link" style="background:none;border:0;color:inherit;opacity:.7;cursor:pointer" data-gp="how-to" data-id="${s.id}">怎么走</button></div>`}</div></div>`;
   };
 
   /* story stream for chapter ci */
@@ -84,7 +84,7 @@
     const t = th(); const ci = Math.min(S.ci, playable().length - 1); const s = GP.chapterStops(t, ci)[0] || allStops()[0];
     return `<div class="gameplay-full" style="background:#0b0d12">${GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: GP.routePins, done: Math.max(0, s.num - 2), streets: false, ps: 0.6, me: { x: GP.routePins[Math.max(0, s.num - 2)].x - 3, y: GP.routePins[Math.max(0, s.num - 2)].y + 2 } })}
       <div class="gameplay-hud" style="background:linear-gradient(#000a,transparent)"><button class="glass-btn" data-dialog='${esc(JSON.stringify({ title: '回到主题列表？', msg: '进度会保存在这一站，回来时从这里继续。', cancel: '留在故事里', ok: '回到主题', then: { back: '' } }))}' aria-label="返回">${I('back', 21)}</button><span class="t">${esc(t.name)} · 第${GP.cn(ci + 1)}章</span><span class="gameplay-pill">约 5 分钟</span></div>
-      <div class="gameplay-card gameplay-rise" style="position:absolute;left:12px;right:12px;bottom:34px;background:rgba(28,28,32,.94)"><div class="between"><div><div class="gameplay-k">第${GP.cn(ci + 1)}章 · 下一站</div><div class="gameplay-h2">${esc(s.name)}</div></div><div style="text-align:right"><b style="font:700 24px var(--cond)">5 分</b><div class="gameplay-sub">步行 · 350 米</div></div></div><div class="row gameplay-sub" style="margin:6px 0 14px">${I('pin', 14)}${esc(s.addr)}</div><div class="row"><button class="btn primary" data-gp="leg-start">开始第${GP.cn(ci + 1)}章</button><button class="btn secondary" data-toast="已在 Apple 地图打开步行导航">Apple 地图</button></div></div></div>`;
+      <div class="gameplay-card gameplay-rise" style="position:absolute;left:12px;right:12px;bottom:34px;background:rgba(28,28,32,.94)"><div class="between"><div><div class="gameplay-k">第${GP.cn(ci + 1)}章 · 下一站</div><div class="gameplay-h2">${esc(s.name)}</div></div><div style="text-align:right"><b style="font:700 24px var(--cond)">5 分</b><div class="gameplay-sub">步行 · 350 米</div></div></div><div class="row gameplay-sub" style="margin:6px 0 14px">${I('pin', 14)}${esc(s.addr)}</div><div class="row"><button class="btn primary" data-gp="tn-open" data-tn="story">开始导航</button><button class="btn secondary" data-gp="leg-start">开始第${GP.cn(ci + 1)}章</button></div></div></div>`;
   }
   function journal() {
     const t = th();
@@ -125,7 +125,7 @@
 
   P.page({
     id: 'play-session', title: '游玩', area: '玩法', route: '/pages/play/index',
-    states: ['normal', 'loading', 'intro', 'flight', 'gate', 'leg', 'hold', 'journal', 'story', 'success', 'free', 'ended', 'offline', 'need-pass', 'signup', 'signed-out', 'error', 'empty', 'missing-param'],
+    states: ['normal', 'loading', 'intro', 'flight', 'gate', 'leg', 'hold', 'journal', 'story', 'success', 'free', 'ended', 'offline', 'need-pass', 'signup', 'signed-out', 'error', 'empty', 'missing-param', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused'],
     refs: { normal: 'B12-play-classic', free: 'B13-play-free' },
     nav: false,
     sheets: {
@@ -153,7 +153,7 @@
       bag: () => { const cap = 9; const it = S.items; return `<h4>背包</h4><div class="pad"><div class="row" style="justify-content:space-around;margin-bottom:12px">${GP.stat('♥ 5', '生命值')}${GP.stat('✦ ' + (10 + it.length), '体力')}${GP.stat('★ 3', '幸运')}</div><p class="gameplay-sub">每走完一站，会发一件这一站的东西。 · 已用 ${it.length} / ${cap} 格</p>${ui.seg(['物品', '线索', '任务'], 0, 'bag')}<div style="height:12px"></div>${ui.pane('bag', 0, it.length ? `<div class="gameplay-bag">${it.map((x, i) => `<div data-asheet='${esc(JSON.stringify({ title: x, items: [{ t: '使用', toast: '用掉了 ' + x.split(' ')[1] + ' · 体力 +1' }, { t: '收着', toast: '收好了' }, { t: '丢弃', destructive: true, dialog: { title: '丢掉 ' + x.split(' ')[1] + '？', danger: true, ok: '丢弃', then: { toast: '已丢弃' } } }] }))}' role="button" aria-label="${esc(x)}">${x.split(' ')[0]}</div>`).join('')}${'<div class="empty"></div>'.repeat(Math.max(0, cap - it.length))}</div>` : `<div class="gameplay-bag">${'<div class="empty"></div>'.repeat(6)}</div><div style="text-align:center;margin:16px 0"><b>背包还是空的</b><p class="gameplay-sub">一次答对的站会送你一件东西：吃的能回体力，护身符涨幸运。</p></div>`)}${ui.pane('bag', 1, `<div class="gameplay-card" style="margin-bottom:8px">墙上的三张启事 · 同一只猫</div><div class="gameplay-card">周伯的扇面 · 和右边那张一个笔路</div>`)}${ui.pane('bag', 2, `<div class="gameplay-kv"><span>找到白袜团长</span><b>进行中</b></div><div class="gameplay-kv"><span>拍下三张启事</span><b>${doneCount() ? '已完成' : '未完成'}</b></div>`)}<div style="height:24px"></div></div>`; },
       stop: () => {
         const s = Object.assign({ id: S.cur }, th().nodes[S.cur]);
-        if (S.arrived !== S.cur) return `<h4 style="text-align:left;padding:0 20px">第 ${s.num} 站 · 就在前方</h4><div class="pad"><div class="gameplay-h2">${esc(s.name)}</div><div class="gameplay-sub">${esc(s.addr)}</div><p class="gameplay-p" style="font-size:15px;margin-top:10px">${esc(s.story)}</p><div class="row" style="gap:16px;margin-bottom:14px;font-size:13px"><button class="link" style="background:none;border:0;color:var(--link);cursor:pointer" data-gp="lock-walk">锁屏走过去</button><button class="link" style="background:none;border:0;color:var(--link);cursor:pointer" data-toast="AR 箭头：前方 120 米右转">AR 箭头</button><button class="link" style="background:none;border:0;color:var(--link);cursor:pointer" data-gp="scan-arrive">扫码到达</button></div><div class="row"><button class="btn secondary" data-close>还在路上</button><button class="btn primary" data-gp="arrive">我到了</button></div><div style="height:24px"></div></div>`;
+        if (S.arrived !== S.cur) return `<h4 style="text-align:left;padding:0 20px">第 ${s.num} 站 · 就在前方</h4><div class="pad"><div class="gameplay-h2">${esc(s.name)}</div><div class="gameplay-sub">${esc(s.addr)}</div><p class="gameplay-p" style="font-size:15px;margin-top:10px">${esc(s.story)}</p><div class="row" style="gap:16px;margin-bottom:14px;font-size:13px"><button class="link" style="background:none;border:0;color:var(--link);cursor:pointer" data-gp="tn-open" data-tn="story" data-id="${s.id}">开始导航</button><button class="link" style="background:none;border:0;color:var(--link);cursor:pointer" data-gp="lock-walk">锁屏走过去</button><button class="link" style="background:none;border:0;color:var(--link);cursor:pointer" data-toast="AR 箭头：前方 120 米右转">AR 箭头</button><button class="link" style="background:none;border:0;color:var(--link);cursor:pointer" data-gp="scan-arrive">扫码到达</button></div><div class="row"><button class="btn secondary" data-close>还在路上</button><button class="btn primary" data-gp="arrive">我到了</button></div><div style="height:24px"></div></div>`;
         return { html: `<div class="pad" style="padding-top:6px"><div class="gameplay-k">第 ${s.num} 站 · ${esc(s.name)}</div>${GP.nodeKit(s)}<div style="height:24px"></div></div>`, full: true };
       },
       qr: () => `<h4>入场码</h4><div class="pad" style="text-align:center"><div class="gameplay-sub">优惠券</div><div style="font:800 40px var(--sysd)">入场</div><div class="gameplay-sub">凭码核销</div><div class="gameplay-qr">${I('qr', 160)}</div><div class="gameplay-sub">第 1 席 · 5 分钟内有效</div><div style="margin:12px 0"><b>一只猫咖啡</b><div class="gameplay-sub">永嘉路 291 弄 · 合作商家</div></div><button class="btn primary" data-busy data-busy-then='{"toast":"商家已核销"}'>现在核销！</button><button class="btn" style="background:none;color:var(--ink2);height:44px" data-toast="已切换席位">重新选择席位</button><div style="height:16px"></div></div>`,
@@ -171,6 +171,7 @@
       mappop: () => ({ html: `<div class="pad"><div class="gameplay-k">导航 · 第 1 站</div><div class="gameplay-h2">201 米后到达</div><div class="gameplay-sub">永嘉路红砖街角</div><div style="height:420px;border-radius:22px;overflow:hidden;margin:12px 0">${GP.map({ img: 'assets/gameplay/map-9914601-dark.jpg', pins: GP.routePins, done: doneCount() - 1, streets: false, ps: 0.7, me: { x: 78, y: 30 } })}</div><button class="btn primary" data-close>好的</button></div>`, full: true }),
     },
     render: ({ state }) => {
+      if (state === 'nav' || (state && state.indexOf('nav-') === 0)) return GP.turnNav.view('story', state);
       const t = th();
       if (state === 'loading') return `<div style="padding-top:110px">${ui.skeleton('detail')}</div><button class="glass-btn" style="position:absolute;left:16px;top:60px" data-back aria-label="返回">${I('back', 21)}</button>`;
       if (state === 'missing-param') return mask('链接已失效', ['返回活动详情', { back: '' }]);
@@ -193,18 +194,19 @@
       return lookWrap(banner + stream(Math.min(S.ci, playable().length - 1)));
     },
     bind: (root, { state }) => {
+      if (state === 'nav' || (state && state.indexOf('nav-') === 0)) { GP.turnNav.mount(root, 'story', state); return; }
       if (state === 'success' || state === 'ended') { const c = root.querySelector('.gameplay-count'); if (c) GP.countUp(c, +c.dataset.to, 1200); }
       if (state === 'flight') { const t = setTimeout(() => {}, 0); clearTimeout(t); }
     },
   });
 
-  GP.on('open-stop', (el, e) => { if (e.target.closest('[data-gp="how-to"],[data-gp="map-popup"]')) return; S.cur = el.dataset.id; S.arrived = el.dataset.id; P.openSheet('stop'); });
+  GP.on('open-stop', (el, e) => { if (e.target.closest('[data-gp="how-to"],[data-gp="map-popup"],[data-gp="tn-open"]')) return; S.cur = el.dataset.id; S.arrived = el.dataset.id; P.openSheet('stop'); });
   GP.on('how-to', (el) => { S.cur = el.dataset.id; S.arrived = null; P.openSheet('stop'); });
   GP.on('map-popup', () => P.openSheet('mappop'));
   GP.on('arrive', () => { S.arrived = S.cur; P.closeOverlays(); setTimeout(() => P.openSheet('stop'), 320); });
   GP.on('scan-arrive', () => { P.closeOverlays(); P.toast('已扫到这一站的二维码'); const nx = allStops().find((s) => !S.done[s.id]); if (nx) { S.cur = nx.id; S.arrived = nx.id; setTimeout(() => P.openSheet('stop'), 600); } });
   GP.on('lock-walk', () => { P.closeOverlays(); P.toast('锁屏走过去 · 到达时轻敲手腕'); setTimeout(() => { S.arrived = S.cur; P.openSheet('stop'); }, 1400); });
-  GP.on('next-chapter', () => { S.ci = Math.min(S.ci + 1, playable().length - 1); P.nav.setState('leg'); });
+  GP.on('next-chapter', () => { S.ci = Math.min(S.ci + 1, playable().length - 1); GP.turnNav.key = 'story'; GP.turnNav.patch = null; GP.turnNav._armed = { page: 'play-session', state: 'normal', pop: false }; P.nav.setState('nav'); });
   GP.on('leg-start', () => P.nav.setState('gate'));
   GP.on('gate-open', (el) => { el.classList.add('on'); setTimeout(() => P.nav.setState('normal'), GP.reduced() ? 50 : 520); });
   GP.on('jump-chapter', (el) => { S.ci = +el.dataset.ci; P.closeOverlays(); setTimeout(() => P.nav.setState('gate'), 300); });

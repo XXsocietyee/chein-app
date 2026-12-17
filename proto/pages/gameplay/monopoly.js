@@ -44,12 +44,12 @@
   if (!document.getElementById('mono9-css')) {
     const st = document.createElement('style'); st.id = 'mono9-css';
     st.textContent = `
-.mono9{position:absolute;inset:0;overflow:hidden;background:#E9E5DC;color:#1C1C1E;touch-action:none}
+.mono9{position:absolute;inset:0;overflow:hidden;background:#0e1218;color:#1C1C1E;touch-action:none}
 .mono9-persp{position:absolute;inset:-10% -20% -6%;perspective:900px;perspective-origin:50% 30%}
-.mono9-plane{position:absolute;inset:0;transform-origin:50% 60%;transform:rotateX(38deg) translate3d(var(--cx,0px),var(--cy,0px),0) scale(1.08);transition:transform .9s cubic-bezier(.22,.8,.2,1);background:url(assets/gameplay/map-9914601-light.jpg) center/cover;box-shadow:inset 0 0 120px rgba(0,0,0,.08)}
-.mono9-plane::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(233,229,220,.85),rgba(233,229,220,0) 30%)}
+.mono9-plane{position:absolute;inset:0;transform-origin:50% 60%;transform:rotateX(38deg) translate3d(var(--cx,0px),var(--cy,0px),0) scale(1.08);transition:transform .9s cubic-bezier(.22,.8,.2,1);background:url(assets/gameplay/map-9914601-dark.jpg) center/cover;box-shadow:inset 0 0 120px rgba(0,0,0,.45)}
+.mono9-plane::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,10,14,.72),rgba(8,10,14,.15) 42%,rgba(8,10,14,.35))}
 .mono9-pin{position:absolute;transform:translate(-50%,-100%) rotateX(-38deg);transform-origin:50% 100%;cursor:pointer;display:flex;flex-direction:column;align-items:center;z-index:2}
-.mono9-pin .lbl{margin-top:4px;font:700 12px var(--sys);color:#1C1C1E;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 6px #fff}
+.mono9-pin .lbl{margin-top:4px;font:700 12px var(--sys);color:#F4F6FA;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8)}
 .mono9-tile{position:relative;width:52px;height:58px;border-radius:8px;background:#fff;box-shadow:0 6px 14px rgba(0,0,0,.22);overflow:hidden;transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
 .mono9-pin.sel .mono9-tile{transform:scale(1.18)}
 .mono9-tile .awn{position:absolute;left:0;right:0;top:0;height:17px;background:repeating-linear-gradient(90deg,#E5484D 0 8px,#fff 8px 16px);-webkit-mask:radial-gradient(circle 4px at 4px 100%,transparent 3.6px,#000 4px) 0 0/8px 100% repeat-x;mask:radial-gradient(circle 4px at 4px 100%,transparent 3.6px,#000 4px) 0 0/8px 100% repeat-x;z-index:2}
@@ -238,7 +238,13 @@
   GP.on('mono-roll', () => { M.bal -= 90; P.nav.setState('dice'); });
   GP.on('mono-collect', (el) => { const s = M.shops[+el.dataset.i]; M.bal += s.rent; const n = s.rent; s.rent = 0; el.style.transition = 'transform .5s cubic-bezier(.3,1.3,.5,1),opacity .5s'; el.style.transform = 'translate(-50%,-60px) scale(1.4)'; el.style.opacity = '0'; P.toast(`收租 ✦${n}`); GP.haptic(); setTimeout(() => P.nav.setState((location.hash.match(/state=([\w-]+)/) || [0, 'normal'])[1]), 520); });
   GP.on('mono-collect-all', () => { mine().forEach((s) => { M.bal += s.rent || 0; s.rent = 0; }); P.toast('已全部领取'); P.nav.setState('rent'); });
-  GP.on('mono-route', () => P.toast('已在地图 App 打开步行路线'));
+  GP.on('mono-route', () => {
+    const s = cur(); const name = s && s.n ? s.n : '这家店';
+    GP.turnNav.key = 'shop'; GP.turnNav.patch = { key: 'shop', dest: name };
+    const b = document.createElement('button');
+    b.dataset.gp = 'tn-open'; b.dataset.tn = 'shop'; b.dataset.dest = name; b.hidden = true;
+    document.getElementById('phone').appendChild(b); b.click(); b.remove();
+  });
   GP.on('mono-share', () => P.openSheet('share'));
   GP.on('mono-post', () => { P.toast('已贴上留言墙'); P.nav.setState('wall'); });
   GP.on('mono-up', (el) => { const s = M.shops[+el.dataset.i]; if (s.lv >= 4) return P.toast('已经是酒店了'); const cost = Math.round(s.price * 0.5); P.openDialog({ title: `给 ${s.n} 加盖`, msg: `${LV[s.lv]} → ${LV[s.lv + 1]}，租金 ×${MULT[s.lv + 1]}。需要本人在店里停留 1 分钟。`, ok: `加盖 · ✦${cost}`, then: { gp: 'mono-up-ok', i: String(M.shops.indexOf(s)) } }); });

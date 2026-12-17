@@ -23,7 +23,27 @@
   const di = { acts: [], idx: 0, mode: 'idle', banner: null, timer: null };
   const elapsed = (t0) => { const s = Math.max(0, Math.floor((Date.now() - t0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   function actRoute() {
+    const liveNow = () => P.gp && P.gp.turnNav && P.gp.turnNav.live;
     const a = P.play && P.play.active;
+    if (liveNow()) {
+      return {
+        id: 'route',
+        get icon() { const l = liveNow(); return '<i class="di-arrow">' + ((l && l.glyph) || '↑') + '</i>'; },
+        get lead() { const l = liveNow(); return (l && l.distLabel) || ''; },
+        trail: () => { const l = liveNow(); return (l && l.street) || ''; },
+        get title() { const l = liveNow(); return (l && l.title) || (a && a.title) || '导航'; },
+        get sub() { const l = liveNow(); return (l && l.sub) || ''; },
+        get ring() { const l = liveNow(); return l ? (l.progress || 0) : 0; },
+        get actions() {
+          const l = liveNow(); const paused = !!(l && l.phase === 'paused');
+          return [
+            { t: paused ? '继续' : '暂停', on: () => { const was = liveNow() && liveNow().phase === 'paused'; if (P.gp.turnNav && P.gp.turnNav.pause) P.gp.turnNav.pause(); P.toast(was ? '继续导航' : '导航已暂停'); } },
+            { t: '提示', on: () => { const l2 = liveNow(); P.toast((l2 && l2.hint) || '沿路线继续'); } },
+            { t: '打开', primary: true, on: () => { if (P.gp.turnNav && P.gp.turnNav.open) P.gp.turnNav.open(); } },
+          ];
+        },
+      };
+    }
     if (!a) return null;
     return { id: 'route', icon: '<i class="di-arrow">↑</i>', get lead() { return Math.round(a.dist != null ? a.dist : 320) + ' m'; }, trail: () => elapsed(a.startedAt || Date.now()),
       title: a.title, get sub() { const d = a.dist != null ? a.dist : 320; return (a.chapter ? a.chapter + ' · ' : '') + '下一站 ' + (a.next || '老码头') + ' · 步行 ' + Math.max(1, Math.round(d / 80)) + ' 分钟'; }, ring: a.progress || 0.4,
