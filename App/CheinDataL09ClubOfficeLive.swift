@@ -1,0 +1,174 @@
+import CheinRoute
+import Foundation
+import L09ClubOffice
+import SwiftUI
+
+/// Live data for the native `club-workbench` and `club-settlement` pages (lane L09ClubOffice).
+///
+/// Built from the same readers the old screens used:
+/// - workbench (`MPReviewedPageScreen` `pages/club/workbench/index` → `ClubSingleOwnedEntry`): `AppSession.clubOwned()`;
+/// - settlement (`MPParityRoute.clubSettlement(mine: true)` → `ClubSettlementMineView` → `ClubPersonalSettlementView`):
+///   `PayoutReceiverBridge` `settlementClubs`, `settlementSummary(personal: true)` and `directLedger(.club)`, and the
+///   funds stages through `AppSession.clubOwnerFundsContext()`.
+/// Reads only. No write leaves from here; withdrawal stays the platform-support contact.
+@MainActor final class L09ClubOfficeLive: L09ClubOfficeData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var l09SignedIn: Bool {
+        guard let session else { return false }
+        return session.token != nil && session.clubIdentity.isSignedIn
+    }
+
+    /// Owner 2026-12-01: settlement opens only while payouts are on (else the old route's unavailable state), and the
+    /// reads need a configured API (else the old page's closed note).
+    var l09SettlementOpen: Bool {
+        guard let session else { return false }
+        return ReleaseMoneyWriteSwitch.payoutEnabled && PayoutReceiverBridge.readsOpen(session)
+    }
+
+    var l09WithdrawalOpen: Bool { ReleaseMoneyWriteSwitch.withdrawalEnabled }
+
+    func l09OwnedClubs() async -> CheinLoad<[L09OwnedClub]> {
+        guard let session else { return .failed(message: "") }
+        do {
+            let rows: [ClubRecord] = try await session.clubOwned()
+            if rows.isEmpty { return .empty }
+            return .loaded(rows.map { (row: ClubRecord) -> L09OwnedClub in L09OwnedClub(id: row.id, name: row.name) })
+        } catch {
+            return .failed(message: error is URLError ? L09LoadMessage.offline : "")
+        }
+    }
+
+    func l09SettlementClubs() async -> CheinLoad<[L09OwnedClub]> {
+        guard let session else { return .failed(message: "") }
+        do {
+            let clubs: [PayoutSettlementClub] = try await PayoutReceiverBridge.call(session) { service, token in
+                try await service.settlementClubs(token: token)
+            }
+            if clubs.isEmpty { return .empty }
+            return .loaded(clubs.map { (club: PayoutSettlementClub) -> L09OwnedClub in L09OwnedClub(id: club.id, name: club.name) })
+        } catch {
+            return Self.failure(error)
+        }
+    }
+
+    func l09SettlementSummary(clubID: Int) async -> CheinLoad<L09LiveSummary> {
+        guard let session else { return .failed(message: "") }
+        do {
+            let summary: ClubSettlementSummaryView = try await PayoutReceiverBridge.call(session) { service, token in
+                try await service.settlementSummary(clubID: clubID, personal: true, token: token)
+            }
+            return .loaded(Self.summary(summary))
+        } catch {
+            return Self.failure(error)
+        }
+    }
+
+    func l09DirectLedger(clubID: Int) async -> CheinLoad<[L09LiveLedgerRow]> {
+        guard let session else { return .failed(message: "") }
+        do {
+            let ledger: ClubDirectLedger = try await PayoutReceiverBridge.call(session) { service, token in
+                try await service.directLedger(.club(clubID: clubID, topicID: nil), token: token)
+            }
+            if ledger.rows.isEmpty { return .empty }
+            return .loaded(ledger.rows.map { (row: ClubDirectLedger.Row) -> L09LiveLedgerRow in
+                L09LiveLedgerRow(id: row.id, redemptionID: row.redemptionID, amountText: ClubDirectLedger.amountText(row.amountCents),
+                                 status: row.status, claimNumber: row.claimNumber, voucher: row.voucher, timeText: row.timeText)
+            })
+        } catch {
+            return Self.failure(error)
+        }
+    }
+
+    func l09Funds() async -> CheinLoad<L09LiveFunds> {
+        guard let session else { return .failed(message: "") }
+        let context: ClubOwnerFundsContext = session.clubOwnerFundsContext()
+        guard let reader = context.reader, reader.isConfigured else { return .failed(message: "") }
+        do {
+            let value: WalletFundsStages = try await reader.readClubOwnerFunds()
+            guard context.isCurrent() else { return .failed(message: "") }
+            let periods: [L09LiveComplaintPeriod] = value.complaintPeriod.map { (item: WalletFundsStages.Period) -> L09LiveComplaintPeriod in
+                L09LiveComplaintPeriod(amountText: Self.money(item.amount),
+                                       availableDate: LocaleDisplay.civil(item.availableDate, locale: .current))
+            }
+            return .loaded(L09LiveFunds(
+                amountsKnown: value.amountsKnown,
+                pendingText: Self.money(value.pendingSettlement),
+                disputedText: Self.money(value.disputed),
+                withdrawableText: Self.money(value.withdrawable),
+                withdrawablePositive: ClubOwnerFundsAvailability(value) == .positive,
+                complaintPeriod: periods
+            ))
+        } catch {
+            return .failed(message: error is URLError ? L09LoadMessage.offline : "")
+        }
+    }
+
+    func l09SignInView() -> AnyView {
+        AnyView(NativeLoginHost(session: session))
+    }
+
+    // MARK: mapping
+
+    /// Owner decision 9: ¥ with two decimals through the shared club formatter.
+    private static func money(_ amount: WalletAmount) -> String {
+        ClubMoneyText.display("¥" + amount.text)
+    }
+
+    private static func summary(_ value: ClubSettlementSummaryView) -> L09LiveSummary {
+        let topics: [L09LiveTopic] = value.topics.map { (row: ClubSettlementSummaryView.Topic) -> L09LiveTopic in
+            L09LiveTopic(
+                id: row.id,
+                name: row.name,
+                amountText: row.amountText.map { (text: String) -> String in ClubMoneyText.display(text) },
+                originalAmountText: ClubMoneyText.display(row.originalAmountText),
+                executedAdjustmentText: ClubMoneyText.display(row.executedAdjustmentText),
+                netAmountText: ClubMoneyText.display(row.netAmountText),
+                arrivedText: row.arrivedText,
+                paidText: row.paidText,
+                status: row.status
+            )
+        }
+        let sessions: [L09LiveSession] = value.sessions.map { (row: ClubSettlementSummaryView.Session) -> L09LiveSession in
+            L09LiveSession(
+                activityID: row.activityID,
+                name: row.name,
+                dateText: row.dateText,
+                netText: row.netText,
+                payeeText: row.payeeText,
+                grossText: row.grossText,
+                feeText: row.feeText,
+                feeRateText: row.feeRateText,
+                merchantFeeText: row.merchantFeeText
+            )
+        }
+        return L09LiveSummary(
+            settledAmountText: value.settledAmountText.map { (text: String) -> String in ClubMoneyText.display(text) },
+            unverifiedCount: value.unverifiedSettledCount,
+            topics: topics,
+            sessions: sessions,
+            isOwner: value.isOwner,
+            personal: value.personal
+        )
+    }
+
+    /// A transport failure is the offline state; a known code or a human server sentence is the error detail.
+    private static func failure<Value: Sendable>(_ error: Error) -> CheinLoad<Value> {
+        guard let issue = error as? PayoutReceiverIssue else {
+            return .failed(message: error is URLError ? L09LoadMessage.offline : "")
+        }
+        if issue == .network { return .failed(message: L09LoadMessage.offline) }
+        if let key = issue.codeKey { return .failed(message: payoutText(key, Locale.current)) }
+        return .failed(message: issue.serverSentence ?? "")
+    }
+}
+
+@MainActor enum L09ClubOfficeLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L09ClubOfficeData.self, L09ClubOfficeLive(session: session))
+    }
+}

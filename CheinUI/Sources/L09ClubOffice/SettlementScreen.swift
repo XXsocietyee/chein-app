@@ -1,9 +1,12 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 import SwiftUI
 
 /// `club-settlement` (俱乐部结算). Prototype: `proto/pages/clubs-b/club-ops.js`.
 /// The page reads amounts only; it never computes them (金额以平台入账记录为准).
+/// With a registered `L09ClubOfficeData` it reads the signed-in owner's clubs, the club's settlement summary,
+/// its direct ledger and the 资金 stages; without one (previews, CheinHost, tests) it shows the prototype samples.
 struct SettlementScreen: View {
     @State private var mode: String
     @State private var sheet: L09SettlementSheet?
@@ -11,6 +14,17 @@ struct SettlementScreen: View {
     @State private var reloading = false
     @State private var reloaded = 0
     @State private var picks = 0
+    // Live data (nil / empty while previewing).
+    @State private var liveClubs: [L09OwnedClub] = []
+    @State private var liveClub: L09OwnedClub?
+    @State private var liveSummary: L09LiveSummary?
+    @State private var liveLedger: [L09LiveLedgerRow] = []
+    @State private var liveLedgerFailed = false
+    @State private var liveFunds: L09LiveFunds?
+    @State private var liveFundsFailed = false
+    @State private var liveMessage = ""
+    @State private var liveRun = 0
+    @State private var signingIn = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -18,19 +32,47 @@ struct SettlementScreen: View {
         _mode = State(initialValue: state)
     }
 
-    private let topics = L09SettlementData.topics
-    private let ledgers = L09SettlementData.ledgers
-    private let session = L09SettlementData.session
+    @MainActor private var live: L09ClubOfficeData? { L09Live.data }
+    private var isLive: Bool { liveSummary != nil }
 
-    private var owner: Bool { mode != "admin" }
+    private var topics: [L09SettlementTopic] {
+        if let summary = liveSummary {
+            return summary.topics.map { (row: L09LiveTopic) -> L09SettlementTopic in L09Live.topic(row) }
+        }
+        return L09SettlementData.topics
+    }
+
+    private var ledgers: [L09SettlementLedger] {
+        if liveSummary != nil {
+            return liveLedger.map { (row: L09LiveLedgerRow) -> L09SettlementLedger in L09Live.ledger(row) }
+        }
+        return L09SettlementData.ledgers
+    }
+
+    private var sessions: [L09SettlementSession] {
+        if let summary = liveSummary {
+            return summary.sessions.map { (row: L09LiveSession) -> L09SettlementSession in L09Live.session(row) }
+        }
+        return owner ? [L09SettlementData.session] : []
+    }
+
+    private var owner: Bool {
+        if let summary = liveSummary { return summary.isOwner }
+        return mode != "admin"
+    }
+
     private var withdraw: String {
+        if isLive {
+            guard let funds = liveFunds, funds.amountsKnown else { return "unknown" }
+            return funds.withdrawablePositive ? "positive" : "zero"
+        }
         if mode == "zero-balance" { return "zero" }
         if mode == "admin" { return "unknown" }
         return "positive"
     }
 
     var body: some View {
-        OfficePage(title: CheinCopy(zh: "俱乐部结算", en: "Club settlement")) {
+        OfficePage(title: CheinCopy(zh: "俱乐部结算", en: "Club settlement"), onBack: back) {
             content
                 .id(mode)
                 .transition(.opacity)
@@ -45,20 +87,148 @@ struct SettlementScreen: View {
         .cheinWithdrawalContact(isPresented: $askWithdraw)
         .task(id: reloading) {
             guard reloading else { return }
+            if live != nil {
+                reloading = false
+                liveRun += 1
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, reloading else { return }
             reloading = false
             reloaded += 1
             mode = "normal"
         }
+        .task(id: liveRun) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            signInSheet
+        }
         .cheinHaptic(.success, trigger: reloaded)
         .cheinHaptic(.selection, trigger: picks)
+    }
+
+    @MainActor @ViewBuilder private var signInSheet: some View {
+        if let live {
+            live.l09SignInView()
+        }
+    }
+
+    /// Back from one club's settlement returns to the club list when there is more than one club.
+    private func back() {
+        if liveClub != nil, liveClubs.count > 1 {
+            liveClub = nil
+            liveSummary = nil
+            mode = "clubs"
+        } else {
+            office.back()
+        }
+    }
+
+    // MARK: live reads
+
+    @MainActor private func loadLive() async {
+        guard let live else { return }
+        guard live.l09SettlementOpen else { mode = "unavailable"; return }
+        guard live.l09SignedIn else { mode = "signed-out"; return }
+        if let club = liveClub {
+            await loadClub(club, live: live)
+            return
+        }
+        mode = "loading"
+        let result: CheinLoad<[L09OwnedClub]> = await live.l09SettlementClubs()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            liveClubs = []
+            mode = "no-club"
+        case .failed(let message):
+            fail(message)
+        case .loaded(let clubs):
+            liveClubs = clubs
+            if clubs.count == 1, let only = clubs.first {
+                liveClub = only
+                await loadClub(only, live: live)
+            } else {
+                mode = clubs.isEmpty ? "no-club" : "clubs"
+            }
+        }
+    }
+
+    @MainActor private func loadClub(_ club: L09OwnedClub, live: L09ClubOfficeData) async {
+        mode = "loading"
+        liveSummary = nil
+        liveLedger = []
+        liveLedgerFailed = false
+        liveFunds = nil
+        liveFundsFailed = false
+        let result: CheinLoad<L09LiveSummary> = await live.l09SettlementSummary(clubID: club.id)
+        guard !Task.isCancelled else { return }
+        let summary: L09LiveSummary
+        switch result {
+        case .loading:
+            return
+        case .failed(let message):
+            fail(message)
+            return
+        case .empty:
+            summary = L09LiveSummary(settledAmountText: nil, unverifiedCount: 0, topics: [], sessions: [], isOwner: false, personal: true)
+        case .loaded(let value):
+            summary = value
+        }
+        liveSummary = summary
+        mode = summary.isEmpty ? "empty" : "normal"
+        if summary.isOwner {
+            await loadLedger(club.id, live: live)
+        }
+        await loadFunds(live: live)
+    }
+
+    @MainActor private func loadLedger(_ clubID: Int, live: L09ClubOfficeData) async {
+        liveLedgerFailed = false
+        let result: CheinLoad<[L09LiveLedgerRow]> = await live.l09DirectLedger(clubID: clubID)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let rows): liveLedger = rows
+        case .failed: liveLedger = []; liveLedgerFailed = true
+        case .empty, .loading: liveLedger = []
+        }
+    }
+
+    @MainActor private func loadFunds(live: L09ClubOfficeData) async {
+        liveFundsFailed = false
+        let result: CheinLoad<L09LiveFunds> = await live.l09Funds()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let funds): liveFunds = funds
+        case .failed: liveFunds = nil; liveFundsFailed = true
+        case .empty, .loading: liveFunds = nil
+        }
+    }
+
+    private func fail(_ message: String) {
+        if message == L09LoadMessage.offline {
+            liveMessage = ""
+            mode = "offline"
+        } else {
+            liveMessage = message
+            mode = "error"
+        }
     }
 
     /// Cards built from plain buttons report the tap with the same selection tick as the office rows.
     private func present(_ item: L09SettlementSheet) {
         picks += 1
         sheet = item
+    }
+
+    /// 联系客服: live pages open the platform support contact; the prototype only confirms.
+    private func contactSupport() {
+        if isLive {
+            askWithdraw = true
+        } else {
+            office.report(CheinCopy(zh: "已为你接通客服", en: "Connected you to support"), .success)
+        }
     }
 
     @ViewBuilder
@@ -76,11 +246,27 @@ struct SettlementScreen: View {
                 hugAction: true,
                 action: { office.back() }
             )
+        case "signed-out":
+            L09SignedOutStatus(
+                detail: CheinCopy(zh: "登录后查看你的俱乐部结算", en: "Sign in to see your club settlement"),
+                onSignIn: { signingIn = true }
+            )
+        case "unavailable":
+            OfficeStatus(symbol: "exclamationmark.triangle",
+                         title: CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"))
+        case "no-club":
+            OfficeStatus(
+                symbol: "tray",
+                title: CheinCopy(zh: "还没有平台分润记录", en: "No platform revenue-share records yet"),
+                detail: CheinCopy(zh: "主题有报名并完成结算后，分润会出现在这里", en: "Once a theme has sign-ups and settlement completes, revenue share will appear here")
+            )
         case "error":
             OfficeStatus(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "结算数据暂不可用", en: "Settlement data is unavailable right now"),
-                detail: CheinCopy(zh: "结算数据需要重新加载", en: "Settlement data needs to be reloaded"),
+                detail: liveMessage.isEmpty
+                    ? CheinCopy(zh: "结算数据需要重新加载", en: "Settlement data needs to be reloaded")
+                    : CheinCopy(zh: liveMessage, en: liveMessage),
                 actionTitle: CheinCopy(zh: "重新加载", en: "Reload"),
                 busy: reloading,
                 hugAction: true,
@@ -88,7 +274,10 @@ struct SettlementScreen: View {
             )
         case "offline":
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                // Only the prototype has a cached copy to keep showing.
+                if live == nil {
+                    OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                }
                 OfficeStatus(
                     symbol: "wifi.slash",
                     title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"),
@@ -113,9 +302,18 @@ struct SettlementScreen: View {
             OfficeText(copy: CheinCopy(zh: "选择要查看结算的俱乐部", en: "Choose a club to view settlement"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
                 .padding(.horizontal, CheinSpace.side)
             L09SettlementCard {
-                ForEach(Array(L09SettlementData.clubs.enumerated()), id: \.offset) { index, club in
-                    L09SettlementRow(title: club, divided: index > 0) {
-                        mode = "normal"
+                if liveClubs.isEmpty {
+                    ForEach(Array(L09SettlementData.clubs.enumerated()), id: \.offset) { index, club in
+                        L09SettlementRow(title: club, divided: index > 0) {
+                            mode = "normal"
+                        }
+                    }
+                } else {
+                    ForEach(Array(liveClubs.enumerated()), id: \.offset) { index, club in
+                        L09SettlementRow(title: L09Live.server(club.name), divided: index > 0) {
+                            liveClub = club
+                            liveRun += 1
+                        }
                     }
                 }
             }
@@ -126,7 +324,13 @@ struct SettlementScreen: View {
 
     private var ledgerBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if owner {
+            if isLive {
+                if owner, !ledgers.isEmpty || liveLedgerFailed {
+                    directPay
+                }
+                // MP settlement wxml:13: the funds stages show for the owner or the personal view (always personal here).
+                funds
+            } else if owner {
                 directPay
                 funds
                 L09SettlementCard {
@@ -159,21 +363,31 @@ struct SettlementScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             L09SettlementSection(CheinCopy(zh: "俱乐部直接付款", en: "Club pays directly"))
             L09SettlementCard {
-                ForEach(Array(ledgers.enumerated()), id: \.offset) { index, item in
+                if liveLedgerFailed {
                     L09SettlementRow(
-                        title: item.title,
-                        subtitle: item.subtitle,
-                        value: CheinCopy(zh: item.amount, en: item.amount),
-                        divided: index > 0
+                        title: CheinCopy(zh: "直接付款记录暂不可用", en: "Direct payments are unavailable right now"),
+                        value: CheinCopy(zh: "重试", en: "Retry")
                     ) {
-                        sheet = .ledger(index)
+                        guard let live, let club = liveClub else { return }
+                        Task { await loadLedger(club.id, live: live) }
+                    }
+                } else {
+                    ForEach(Array(ledgers.enumerated()), id: \.offset) { index, item in
+                        L09SettlementRow(
+                            title: item.title,
+                            subtitle: item.subtitle,
+                            value: CheinCopy(zh: item.amount, en: item.amount),
+                            divided: index > 0
+                        ) {
+                            sheet = .ledger(index)
+                        }
                     }
                 }
             }
             HStack(spacing: CheinRadius.xs) {
                 OfficeText(copy: CheinCopy(zh: "有疑问请联系客服", en: "Contact support if you have questions"), style: .caption, color: CheinColor.textTertiary)
                 Button {
-                    office.report(CheinCopy(zh: "已为你接通客服", en: "Connected you to support"), .success)
+                    contactSupport()
                 } label: {
                     OfficeText(copy: CheinCopy(zh: "联系客服", en: "Contact support"), style: .footnote, weight: .semibold)
                         .frame(minHeight: CheinHit.minimum)
@@ -183,6 +397,24 @@ struct SettlementScreen: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
+    }
+
+    private var pendingText: String {
+        if isLive { return liveFunds?.pendingText ?? "—" }
+        return "¥3,072"
+    }
+
+    private var disputedText: String {
+        if isLive { return liveFunds?.disputedText ?? "—" }
+        return "¥1,280"
+    }
+
+    private var withdrawableText: String {
+        if isLive {
+            guard let funds = liveFunds, funds.amountsKnown else { return "—" }
+            return funds.withdrawableText
+        }
+        return withdraw == "zero" ? "¥0" : "¥8,128"
     }
 
     /// 资金: the three stage tiles; each one, and 说明, explains the stages.
@@ -203,75 +435,152 @@ struct SettlementScreen: View {
                 .buttonStyle(ClubPressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "资金阶段说明", en: "Funding stage details").text(lang)))
             }
-            HStack(alignment: .top, spacing: CheinRadius.xs) {
-                L09SettlementStat(value: "¥3,072", label: CheinCopy(zh: "待结算（活动未结束）", en: "Awaiting settlement (event not ended)")) { sheet = .stage }
-                L09SettlementStat(value: "¥1,280", label: CheinCopy(zh: "客诉处理中", en: "Complaint in progress")) { sheet = .stage }
-                L09SettlementStat(value: withdraw == "zero" ? "¥0" : "¥8,128", label: CheinCopy(zh: "可提现", en: "Withdrawable")) { sheet = .stage }
+            if isLive, liveFundsFailed {
+                L09SettlementCard {
+                    L09SettlementRow(
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        value: CheinCopy(zh: "重试", en: "Retry")
+                    ) {
+                        guard let live else { return }
+                        Task { await loadFunds(live: live) }
+                    }
+                }
+            } else {
+                if isLive, let known = liveFunds?.amountsKnown, !known {
+                    OfficeText(copy: CheinCopy(zh: "金额暂时无法确认", en: "Amounts can't be confirmed right now"), style: .footnote, color: CheinColor.textTertiary)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinRadius.xs)
+                }
+                HStack(alignment: .top, spacing: CheinRadius.xs) {
+                    L09SettlementStat(value: pendingText, label: CheinCopy(zh: "待结算（活动未结束）", en: "Awaiting settlement (event not ended)")) { sheet = .stage }
+                    L09SettlementStat(value: disputedText, label: CheinCopy(zh: "客诉处理中", en: "Complaint in progress")) { sheet = .stage }
+                    L09SettlementStat(value: withdrawableText, label: CheinCopy(zh: "可提现", en: "Withdrawable")) { sheet = .stage }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinSpace.side)
+                if let periods = liveFunds?.complaintPeriod, !periods.isEmpty {
+                    VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                        ForEach(Array(periods.enumerated()), id: \.offset) { _, period in
+                            OfficeText(
+                                copy: CheinCopy(zh: "客诉期 \(period.amountText) · \(period.availableDate) 后可提现",
+                                                en: "Complaint period \(period.amountText) · withdrawable after \(period.availableDate)"),
+                                style: .footnote,
+                                color: CheinColor.textTertiary
+                            )
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.xs)
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, CheinSpace.side)
         }
     }
 
-    private var profit: some View {
-        let reason = withdraw == "zero"
+    private var complaintWaiting: Bool {
+        !(liveFunds?.complaintPeriod.isEmpty ?? true)
+    }
+
+    private var withdrawReason: CheinCopy {
+        if isLive {
+            if withdraw == "zero" {
+                return complaintWaiting
+                    ? CheinCopy(zh: "客诉期结束后可提现", en: "Withdrawable after the complaint period ends")
+                    : CheinCopy(zh: "当前没有可提现金额", en: "Nothing is withdrawable right now")
+            }
+            return CheinCopy(zh: "可提现余额待确认", en: "Withdrawable balance not yet confirmed")
+        }
+        return withdraw == "zero"
             ? CheinCopy(zh: "客诉期结束后可提现", en: "Withdrawable after the complaint period ends")
             : CheinCopy(zh: "仅主理人可发起提现", en: "Only the club host can start a withdrawal")
+    }
+
+    /// Live: the credited card follows the topic rows, and the withdraw button only while withdrawals are on.
+    @MainActor private var showsWithdraw: Bool {
+        guard isLive else { return true }
+        return (live?.l09WithdrawalOpen ?? false) && !(liveSummary?.isEmpty ?? true)
+    }
+
+    private var creditedText: String {
+        if let summary = liveSummary {
+            return summary.settledAmountText ?? CheinCopy(zh: "金额待核验", en: "Amount pending verification").text(lang)
+        }
+        return "¥12,480.00"
+    }
+
+    private var profit: some View {
+        let reason = withdrawReason
         let title = CheinCopy(zh: "联系平台客服提现", en: "Contact platform support to withdraw").text(lang)
+        let unverified = liveSummary?.unverifiedCount ?? 0
         return VStack(alignment: .leading, spacing: 0) {
-            L09SettlementCard {
-                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                    OfficeText(copy: CheinCopy(zh: "已入账分润", en: "Credited revenue share"), style: .footnote, color: CheinColor.textTertiary)
-                    Text("¥12,480.00")
-                        .font(.chein(.largeTitle, weight: .heavy))
-                        .monospacedDigit()
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                .padding(CheinSpace.side)
-                .accessibilityElement(children: .combine)
-            }
-            .padding(.top, owner ? CheinRadius.s : 0)
-
-            Group {
-                if withdraw == "positive" {
-                    CheinButton(title) {
-                        askWithdraw = true
+            if !isLive || !topics.isEmpty {
+                L09SettlementCard {
+                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                        OfficeText(copy: CheinCopy(zh: "已入账分润", en: "Credited revenue share"), style: .footnote, color: CheinColor.textTertiary)
+                        Text(creditedText)
+                            .font(.chein(.largeTitle, weight: .heavy))
+                            .monospacedDigit()
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        if unverified > 0 {
+                            OfficeText(
+                                copy: CheinCopy(zh: "\(unverified) 笔已结算记录缺少入账证据，合计待核验",
+                                                en: "\(unverified) settled records lack credit evidence; the total is pending verification"),
+                                style: .caption,
+                                color: CheinColor.textTertiary
+                            )
+                        }
                     }
-                } else {
-                    // Looks dimmed like the prototype, but a tap still says why it is unavailable.
-                    CheinButton(title, kind: .secondary, haptic: .warning) {
-                        office.report(reason, .warning)
+                    .padding(CheinSpace.side)
+                    .accessibilityElement(children: .combine)
+                }
+                .padding(.top, owner || isLive ? CheinRadius.s : 0)
+            }
+
+            if showsWithdraw {
+                Group {
+                    if withdraw == "positive" {
+                        CheinButton(title) {
+                            askWithdraw = true
+                        }
+                    } else {
+                        // Looks dimmed like the prototype, but a tap still says why it is unavailable.
+                        CheinButton(title, kind: .secondary, haptic: .warning) {
+                            office.report(reason, .warning)
+                        }
+                        .opacity(0.45)
                     }
-                    .opacity(0.45)
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, CheinRadius.s)
+                .accessibilityLabel(Text(withdrawLabel))
+
+                if withdraw != "positive" {
+                    OfficeText(copy: reason, style: .caption, color: CheinColor.textTertiary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs)
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinRadius.s)
-            .accessibilityLabel(Text(withdrawLabel))
 
-            if withdraw != "positive" {
-                OfficeText(copy: reason, style: .caption, color: CheinColor.textTertiary, alignment: .center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
-            }
-
-            if owner {
+            if !sessions.isEmpty {
                 L09SettlementSection(CheinCopy(zh: "各场次结算", en: "Settlement by session"))
                 L09SettlementCard {
-                    sessionRow
+                    ForEach(Array(sessions.enumerated()), id: \.offset) { index, item in
+                        sessionRow(item, index: index)
+                    }
                 }
             }
 
-            L09SettlementSection(CheinCopy(zh: "各主题结算", en: "Settlement by theme"))
-            VStack(spacing: CheinRadius.s) {
-                ForEach(Array(topics.enumerated()), id: \.offset) { index, topic in
-                    topicCard(topic, index: index)
+            if !topics.isEmpty {
+                L09SettlementSection(CheinCopy(zh: "各主题结算", en: "Settlement by theme"))
+                VStack(spacing: CheinRadius.s) {
+                    ForEach(Array(topics.enumerated()), id: \.offset) { index, topic in
+                        topicCard(topic, index: index)
+                    }
                 }
+                .padding(.horizontal, CheinSpace.side)
             }
-            .padding(.horizontal, CheinSpace.side)
 
             OfficeText(
                 copy: CheinCopy(zh: "金额以平台入账记录为准，前端不做计算", en: "Amounts follow platform ledger records; the app does no calculations"),
@@ -285,8 +594,8 @@ struct SettlementScreen: View {
         }
     }
 
-    private var sessionRow: some View {
-        Button { present(.session) } label: {
+    private func sessionRow(_ session: L09SettlementSession, index: Int) -> some View {
+        Button { present(isLive ? .liveSession(index) : .session) } label: {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
                     OfficeText(copy: session.name, style: .subhead, weight: .semibold)
@@ -308,6 +617,14 @@ struct SettlementScreen: View {
             .padding(.vertical, CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
+            .overlay(alignment: .top) {
+                if index > 0 {
+                    VStack(spacing: 0) {
+                        Divider()
+                    }
+                    .padding(.leading, CheinSpace.side)
+                }
+            }
         }
         .buttonStyle(L09SettlementRowPress())
         .accessibilityElement(children: .combine)
@@ -397,7 +714,21 @@ struct SettlementScreen: View {
                     office.report(CheinCopy(zh: "对账单已复制", en: "Statement copied"), .success)
                 }
             }
+        case .liveSession(let index):
+            let item = sessions[min(max(index, 0), max(sessions.count - 1, 0))]
+            L09SettlementSheetBody(title: CheinCopy(zh: "本场结算明细", en: "This session's settlement details")) {
+                L09SettlementKVList(rows: [
+                    (CheinCopy(zh: "日期", en: "Date").text(lang), item.date.text(lang)),
+                    (CheinCopy(zh: "销售额", en: "Sales").text(lang), item.gross),
+                    (item.feeLabel.text(lang), item.feeText),
+                    (CheinCopy(zh: "商家核销费", en: "Merchant redemption fee").text(lang), item.merchant),
+                    (CheinCopy(zh: "本场净入", en: "This session's net income").text(lang), item.net),
+                    (CheinCopy(zh: "收款", en: "Payee").text(lang), item.payee.text(lang))
+                ])
+                L09SettlementSheetButton(title: CheinCopy(zh: "知道了", en: "Got it"), haptic: .light)
+            }
         case .session:
+            let session = L09SettlementData.session
             L09SettlementSheetBody(title: CheinCopy(zh: "本场结算明细", en: "This session's settlement details")) {
                 L09SettlementKVList(rows: [
                     (CheinCopy(zh: "日期", en: "Date").text(lang), session.date.text(lang)),
@@ -418,10 +749,10 @@ struct SettlementScreen: View {
                     (CheinCopy(zh: "记录编号", en: "Record number").text(lang), entry.record),
                     (CheinCopy(zh: "凭证", en: "Voucher").text(lang), entry.voucher),
                     (CheinCopy(zh: "金额", en: "Amount").text(lang), entry.amount),
-                    (CheinCopy(zh: "状态", en: "Status").text(lang), CheinCopy(zh: "已计酬", en: "Paid out").text(lang))
+                    (CheinCopy(zh: "状态", en: "Status").text(lang), (entry.status ?? CheinCopy(zh: "已计酬", en: "Paid out")).text(lang))
                 ])
                 L09SettlementSheetButton(title: CheinCopy(zh: "有疑问请联系客服", en: "Contact support if you have questions")) {
-                    office.report(CheinCopy(zh: "已为你接通客服", en: "Connected you to support"), .success)
+                    contactSupport()
                 }
             }
         case .stage:

@@ -97,8 +97,24 @@ private struct OfficeEntry: View {
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.dismiss) private var dismiss
 
+    /// `club-workbench` and `club-settlement` read live data natively once the app registered `L09ClubOfficeData`.
+    /// The other office ids that the host re-selects through `club-workbench` (check-in, customers, event ops,
+    /// governance) open the same live workbench, which resolves the owned club and opens its 管理 tab.
+    static let livePages: Set<String> = ["club-workbench", "club-settlement"]
+
+    @MainActor private var liveDestination: String? {
+        guard sessionPage != nil, CheinData.resolve(L09ClubOfficeData.self) != nil,
+              let destination = L09ClubOffice.hostedDestination(for: id),
+              OfficeEntry.livePages.contains(destination) else { return nil }
+        return destination
+    }
+
     var body: some View {
-        if let sessionPage {
+        if let destination = liveDestination {
+            OfficeHost {
+                L09ClubOffice.page(id: destination, state: "normal")
+            }
+        } else if let sessionPage {
             if let destination = L09ClubOffice.hostedDestination(for: id),
                let path = CheinSessionPage.path(for: destination) {
                 sessionPage(path)
