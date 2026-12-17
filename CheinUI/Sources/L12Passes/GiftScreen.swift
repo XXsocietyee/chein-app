@@ -303,11 +303,14 @@ struct MarketGiftScreen: View {
                     }
                 }
             } else {
-                Text((live == "unknown" ? L12Copy.stillChecking : L12Copy.fromAyou).text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Live: the claim link carries no product / sender, so the sample 来自 阿柚 line stays out.
+                if live == "unknown" || L12Live.data == nil {
+                    Text((live == "unknown" ? L12Copy.stillChecking : L12Copy.fromAyou).text(lang))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if busy {
                     L12BusyButton()
                 } else {
