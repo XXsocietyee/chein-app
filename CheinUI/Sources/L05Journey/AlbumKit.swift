@@ -343,7 +343,7 @@ struct L05AlbPerf: View {
     var body: some View {
         ZStack {
             CheinColor.primaryFill
-            CheinPicture(picture)
+            L05JourneyPicture(path: picture)
                 .padding(CheinRadius.xs - 1)
         }
         .compositingGroup()

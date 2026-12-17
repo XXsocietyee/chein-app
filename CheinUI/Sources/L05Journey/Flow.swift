@@ -28,8 +28,14 @@ struct L05Frame: Identifiable {
 enum L05Entry: Equatable {
     case local, session(String), missing(String)
 
-    static func resolve(_ id: String, hosted: Bool) -> Self {
+    @MainActor static func resolve(_ id: String, hosted: Bool) -> Self {
         guard hosted else { return .local }
+        // With live data (L05JourneyData) these pages read the session themselves; the 3D badge opens only
+        // for a badge of the live wall the player just loaded.
+        let live = CheinData.resolve(L05JourneyData.self) != nil
+        // journey-xmas-city opens from the live city grid with a catalogue city id (never from a link's params).
+        if live && (id == "journey-xmas" || id == "journey-xmas-city" || id == "p3-badge-wall") { return .local }
+        if live && id == "p3-badge-3d" && !L05JourneyLiveCache.badges.isEmpty { return .local }
         switch id {
         case "journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d":
             return .missing("missing-param")

@@ -9,6 +9,8 @@ struct BadgeWallPage: View {
     @Environment(\.l05) private var l05
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var badge: BadgePick?
+    /// Live wall (nil = prototype samples).
+    @State private var live: [L05Badge]?
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "收集册", en: "Collection")) {
@@ -31,6 +33,40 @@ struct BadgeWallPage: View {
                     }
                 }
             }
+        }
+        .task { await load() }
+    }
+
+    /// Live read: signed out → `signed-out`; identities without medals → `partial`; nothing → `empty`.
+    private func load() async {
+        guard let data = L05JourneyLive.data else { return }
+        guard data.l05IsSignedIn else {
+            state = "signed-out"
+            return
+        }
+        state = "loading"
+        switch await data.l05Badges() {
+        case .loaded(let wall):
+            let badges = wall.badges.map { L05JourneyLive.badge($0) }
+            L05JourneyLiveCache.badges = badges
+            live = badges
+            state = wall.partial ? "partial" : (badges.isEmpty ? "empty" : "normal")
+        case .empty:
+            L05JourneyLiveCache.badges = []
+            live = []
+            state = "empty"
+        case .failed(let message):
+            state = L05JourneyLive.failedState(message)
+        case .loading:
+            state = "loading"
+        }
+    }
+
+    private func retry() {
+        if L05JourneyLive.data != nil {
+            Task { await load() }
+        } else {
+            state = "normal"
         }
     }
 
@@ -55,13 +91,13 @@ struct BadgeWallPage: View {
         case "error":
             ScrollView {
                 L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true, busy: true) {
-                    state = "normal"
+                    retry()
                 }
             }
         case "partial":
             ScrollView {
                 L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true, busy: true) {
-                    state = "normal"
+                    retry()
                 }
             }
         case "empty":
@@ -72,7 +108,7 @@ struct BadgeWallPage: View {
             }
         default:
             ScrollView {
-                L05AlbBadgeWall { badge = BadgePick(id: $0) }
+                L05AlbBadgeWall(badges: live ?? L05Badges.all) { badge = BadgePick(id: $0) }
             }
         }
     }
@@ -81,6 +117,7 @@ struct BadgeWallPage: View {
 /// The lit wall: ring of 24 dots (lit with a 40 ms stagger, 200 ms after landing), grouped 3-column grid of tilted
 /// cards rising in with a 40 ms stagger.
 private struct L05AlbBadgeWall: View {
+    let badges: [L05Badge]
     var pick: (Int) -> Void
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -94,14 +131,14 @@ private struct L05AlbBadgeWall: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ring
-            ForEach(Array(L05Badges.groups.enumerated()), id: \.offset) { _, group in
+            ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                 L05Text(copy: group, style: .subhead, weight: .bold, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
                     .padding(.bottom, gap)
                     .accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: 3), alignment: .leading, spacing: gap) {
-                    ForEach(Array(L05Badges.all.enumerated()), id: \.offset) { index, item in
+                    ForEach(Array(badges.enumerated()), id: \.offset) { index, item in
                         if item.group.zh == group.zh {
                             cell(item, index: index)
                         }
@@ -114,8 +151,17 @@ private struct L05AlbBadgeWall: View {
         .onAppear(perform: land)
     }
 
-    private var lit: Int { L05Badges.litCount }
-    private var total: Int { L05Badges.all.count }
+    private var lit: Int { badges.filter { !$0.locked }.count }
+    private var total: Int { badges.count }
+    private var groups: [CheinCopy] {
+        var seen: [String] = []
+        var result: [CheinCopy] = []
+        for item in badges where !seen.contains(item.group.zh) {
+            seen.append(item.group.zh)
+            result.append(item.group)
+        }
+        return result
+    }
 
     private var ring: some View {
         let on = Int((Double(lit) / Double(max(total, 1)) * Double(dots)).rounded())
@@ -207,7 +253,7 @@ struct BadgeSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.l05DismissSheet) private var dismissSheet
 
-    private var badge: L05Badge { L05Badges.all[min(max(index, 0), L05Badges.all.count - 1)] }
+    private var badge: L05Badge { L05Badges.current[min(max(index, 0), L05Badges.current.count - 1)] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -291,7 +337,7 @@ struct Badge3DPage: View {
     @State private var share = false
     @State private var toast: CheinCopy?
 
-    private var badge: L05Badge { L05Badges.all[min(max(l05.badgeIndex, 0), L05Badges.all.count - 1)] }
+    private var badge: L05Badge { L05Badges.current[min(max(l05.badgeIndex, 0), L05Badges.current.count - 1)] }
     private var interactive: Bool { state == "normal" || state == "reduced" }
 
     var body: some View {

@@ -167,6 +167,9 @@ enum L05Badges {
     ]
 
     static var litCount: Int { all.filter { !$0.locked }.count }
+
+    /// The live wall once p3-badge-wall loaded it, else the samples (sheet and 3D page read by index).
+    static var current: [L05Badge] { L05JourneyLiveCache.badges.isEmpty ? all : L05JourneyLiveCache.badges }
     static var groups: [CheinCopy] {
         var seen: [String] = []
         var result: [CheinCopy] = []
@@ -183,9 +186,11 @@ struct L05Stamp: Identifiable {
     let place: CheinCopy
     let date: String
     let tone: Int
+    /// Live stamp picture (`https://…`); nil for prototype samples.
+    var remote: String? = nil
 
-    /// `RJ.stamps[i].src` = `RJ.covers[i]`.
-    var picture: String { L05Pic.cover(Int(id.dropFirst(2)) ?? 0) }
+    /// `RJ.stamps[i].src` = `RJ.covers[i]`, or the live picture.
+    var picture: String { remote ?? L05Pic.cover(Int(id.dropFirst(2)) ?? 0) }
 }
 
 enum L05Stamps {
@@ -209,9 +214,11 @@ struct L05Object: Identifiable {
     let symbol: String
     let tone: Int
     let generating: Bool
+    /// Live card picture (`https://…`); nil for prototype samples.
+    var remote: String? = nil
 
-    /// `RJ.A('cat-<key>.png')`.
-    var picture: String { L05Pic.category(key) }
+    /// `RJ.A('cat-<key>.png')`, or the live card picture.
+    var picture: String { remote ?? L05Pic.category(key) }
 }
 
 struct L05Category: Identifiable {
@@ -233,6 +240,11 @@ enum L05Objects {
         L05Object(id: "o6", title: CheinCopy(zh: "围巾", en: "Scarf"), category: CheinCopy(zh: "服饰", en: "Apparel"), key: "clothing", place: CheinCopy(zh: "北外滩", en: "North Bund"), symbol: "tshirt", tone: 1, generating: false),
         L05Object(id: "o7", title: CheinCopy(zh: "小熊挂件", en: "Little bear charm"), category: CheinCopy(zh: "玩具", en: "Toy"), key: "toys", place: CheinCopy(zh: "豫园", en: "Yu Garden"), symbol: "teddybear", tone: 2, generating: false)
     ]
+
+    /// A live card once p3-object-cards loaded it, else a sample.
+    static func find(_ id: String) -> L05Object? {
+        L05JourneyLiveCache.objects.first { $0.id == id } ?? all.first { $0.id == id }
+    }
 
     static let categories: [L05Category] = [
         L05Category(name: CheinCopy(zh: "全部", en: "All"), key: "all", symbol: "square.grid.2x2"),

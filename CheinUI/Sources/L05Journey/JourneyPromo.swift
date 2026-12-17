@@ -6,10 +6,14 @@ struct JourneyPromoPage: View {
     @Environment(\.l05) private var l05
     @State private var covers: [L05Cover] = []
     @State private var toast: CheinCopy?
+    /// Live summary (nil = prototype samples).
+    @State private var summary: L05JourneyPromoLive?
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "邀请与收益", en: "Invites & earnings")) {
-            if state == "normal" {
+            if state == "normal", let summary {
+                ScrollView { liveBody(summary) }
+            } else if state == "normal" {
                 ScrollView { live }
             } else {
                 ScrollView { blockedBody }
@@ -21,6 +25,119 @@ struct JourneyPromoPage: View {
             }
         }
         .l05Toast($toast)
+        .task { await load() }
+    }
+
+    /// Live: `affiliate/summary`. Signed out or 401 → `signed-out`; links alone still read 暂无可核实记录 (MP `hasRecords`).
+    private func load() async {
+        guard let data = L05JourneyLive.data else { return }
+        guard data.l05IsSignedIn else {
+            state = "signed-out"
+            return
+        }
+        state = "loading"
+        switch await data.l05Promo() {
+        case .loaded(let value):
+            summary = value
+            state = value.hasRecords || !value.links.isEmpty ? "normal" : "empty"
+        case .empty:
+            state = "empty"
+        case .failed(let message):
+            state = L05JourneyLive.failedState(message)
+        case .loading:
+            state = "loading"
+        }
+    }
+
+    private func retry() {
+        if L05JourneyLive.data != nil {
+            Task { await load() }
+        } else {
+            state = "normal"
+        }
+    }
+
+    private static func bucketTitle(_ kind: String) -> CheinCopy {
+        switch kind {
+        case "pending": return CheinCopy(zh: "待确认", en: "Pending")
+        case "confirmed": return CheinCopy(zh: "已确认", en: "Confirmed")
+        case "paid": return CheinCopy(zh: "已标记付款", en: "Marked paid")
+        default: return CheinCopy(zh: "已冲销", en: "Reversed")
+        }
+    }
+
+    private static func countText(_ value: Int?) -> CheinCopy {
+        guard let value else { return CheinCopy(zh: "未知", en: "unknown") }
+        return CheinCopy(zh: "\(value)", en: "\(value)")
+    }
+
+    private static func amount(_ bucket: L05JourneyPromoBucket) -> CheinCopy {
+        if let amount = bucket.amount { return CheinCopy(zh: amount, en: amount) }
+        if bucket.multiCurrency { return CheinCopy(zh: "多币种暂不合计", en: "Not summed across currencies") }
+        return CheinCopy(zh: "未知", en: "unknown")
+    }
+
+    /// MP promo wxml:19 — 来源 N · 已付 M (· 退款 K); a count the server did not send reads 未知.
+    private static func dealLine(_ deal: L05JourneyPromoDeal) -> CheinCopy {
+        let attributed: CheinCopy = countText(deal.attributed)
+        let paid: CheinCopy = countText(deal.paid)
+        var zh: String = "来源 " + attributed.zh + " · 已付 " + paid.zh
+        var en: String = "Sources " + attributed.en + " · Paid " + paid.en
+        if let refunded = deal.refunded, refunded > 0 {
+            zh += " · 退款 \(refunded)"
+            en += " · Refunded \(refunded)"
+        }
+        return CheinCopy(zh: zh, en: en)
+    }
+
+    private func liveBody(_ value: L05JourneyPromoLive) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !value.buckets.isEmpty || value.heldOrders != nil {
+                L05Group {
+                    ForEach(value.buckets) { bucket in
+                        L05Cell(
+                            title: Self.bucketTitle(bucket.kind),
+                            subtitle: bucket.count.map { CheinCopy(zh: "\($0) 笔", en: $0 == 1 ? "1 payout" : "\($0) payouts") },
+                            value: Self.amount(bucket),
+                            strong: bucket.kind == "paid" || bucket.kind == "confirmed"
+                        )
+                    }
+                    if let held = value.heldOrders {
+                        L05Cell(
+                            title: CheinCopy(zh: "待核算", en: "To be reconciled"),
+                            value: CheinCopy(zh: "\(held) 笔待核算", en: "\(held) to reconcile")
+                        )
+                    }
+                }
+            }
+            if !value.deals.isEmpty {
+                L05InvGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
+                L05Group {
+                    ForEach(value.deals) { deal in
+                        L05Cell(
+                            title: deal.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
+                            subtitle: Self.dealLine(deal)
+                        )
+                    }
+                }
+            }
+            if !value.hasRecords {
+                L05Status(symbol: "tray", title: CheinCopy(zh: "暂无可核实记录", en: "No verifiable records"), boxed: true)
+            }
+            if !value.links.isEmpty {
+                L05InvGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
+                L05Group {
+                    ForEach(value.links) { link in
+                        L05Cell(
+                            title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
+                            subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                            value: link.active ? CheinCopy(zh: "有效", en: "Valid") : CheinCopy(zh: "已失效", en: "Expired")
+                        )
+                    }
+                }
+            }
+            Color.clear.frame(height: CheinSpace.titleToContent)
+        }
     }
 
     @ViewBuilder
@@ -34,7 +151,7 @@ struct JourneyPromoPage: View {
             }
         case "error":
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "收益暂未加载", en: "Earnings not loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) {
-                state = "normal"
+                retry()
             }
         case "missing-param":
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) {
