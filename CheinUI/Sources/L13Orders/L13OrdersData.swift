@@ -1,4 +1,7 @@
 import Foundation
+import SwiftUI
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import CheinRoute
 import CheinDesign
 
@@ -166,5 +169,63 @@ extension L13Session {
             toast(L13LiveCopy.writeUnknown, haptic: .warning)
             return false
         }
+    }
+}
+
+/// A scannable QR for a live, server-issued code (the prototype's `L13QRCode` is decorative art).
+struct L13LiveQR: View {
+    let text: String
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Group {
+            if let image = L13LiveQR.render(text) {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .interpolation(.none)
+                    .aspectRatio(1, contentMode: .fit)
+            } else {
+                CheinColor.primaryFill
+            }
+        }
+        .background(CheinColor.primaryFill)
+        .accessibilityLabel(Text(CheinCopy(zh: "入场码", en: "Entry code").text(lang)))
+    }
+
+    static func render(_ text: String) -> CGImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+        return CIContext().createCGImage(scaled, from: scaled.extent)
+    }
+}
+
+/// `ticket-detail` opened before the wallet was read (a deep link): read it, then the page re-renders.
+struct L13TicketDetailLoading: View {
+    @EnvironmentObject private var session: L13Session
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if failed {
+                L13StatusBlock(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                    failed = false
+                    Task { await load() }
+                }
+            } else {
+                L13Skeleton(detail: true)
+            }
+        }
+        .modifier(L13Chrome(title: L13Copy.tickets, showsHeading: false, clear: true, trailing: nil))
+        .task { await load() }
+    }
+
+    private func load() async {
+        guard let data = session.data else { return }
+        let next = await session.l13LoadTickets(data)
+        if next == "error" { failed = true }
+        if next == "signed-out" { session.liveTickets = [] }
     }
 }

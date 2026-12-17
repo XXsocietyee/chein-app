@@ -79,7 +79,10 @@ struct L13Page: View {
         case CheinLink.to("ticket-wallet"):
             L13TicketWalletView(state: state)
         case CheinLink.to("ticket-detail"):
-            if let ref, let ticket = session.tickets.first(where: { $0.id == ref }) {
+            if session.data != nil && session.liveTickets == nil {
+                // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).
+                L13TicketDetailLoading()
+            } else if let ref, let ticket = session.tickets.first(where: { $0.id == ref }) {
                 if let reason = session.codeBlockReason(for: ref) {
                     L13StatusBlock(title: reason)
                 } else {

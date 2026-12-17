@@ -22,7 +22,14 @@ struct L13CouponWalletView: View {
     private var shownTab: Int { live == "normal" ? tab : 0 }
 
     private var visible: [L13Coupon] {
-        L13Fixtures.coupons.filter { matches($0, tab) }
+        session.coupons.filter { matches($0, tab) }
+    }
+
+    /// Live: read the owner's coupons and show the page's loading / empty / error / signed-out state from them.
+    private func reloadLive() async {
+        guard state == "normal", let data = session.data else { return }
+        live = "loading"
+        live = await session.l13LoadCoupons(data)
     }
 
     var body: some View {
@@ -56,6 +63,7 @@ struct L13CouponWalletView: View {
             }
         }
         .overlay { L13CoverHost(stack: $covers) }
+        .task { await reloadLive() }
     }
 
     private var showsTabs: Bool {
@@ -89,8 +97,12 @@ struct L13CouponWalletView: View {
             .accessibilityLabel(Text(L13Copy.coupons.text(lang)))
         case "error":
             L13BusyStatus(title: L13Copy.couponError, detail: L13Copy.walletErrorDetail, actionTitle: L13Copy.retry) {
-                live = "normal"
-                session.pulse(.success)
+                if session.data != nil {
+                    Task { await reloadLive() }
+                } else {
+                    live = "normal"
+                    session.pulse(.success)
+                }
             }
         case "empty":
             L13BusyStatus(title: L13Copy.noCoupons, detail: L13Copy.noCouponsDetail, symbol: "gift", actionTitle: L13Copy.seeEvents, waits: false) {
@@ -344,7 +356,19 @@ struct L13CouponDetailView: View {
         _land = State(initialValue: state == "landscape")
     }
 
-    private var coupon: L13Coupon { L13Fixtures.coupon(ref ?? session.couponID) }
+    // Live coupons not read yet fall back to a sample only behind the loading state (never shown).
+    private var coupon: L13Coupon { session.coupon(ref ?? session.couponID) ?? L13Fixtures.coupon(ref ?? session.couponID) }
+
+    /// Live: read this coupon of the owner and open in its state (used / expired / void / not started / not mine).
+    private func reloadLive() async {
+        guard state == "normal", let data = session.data else { return }
+        guard let id = ref, !id.isEmpty else {
+            live = "missing-param"
+            return
+        }
+        live = "loading"
+        live = await session.l13LoadCoupon(data, id: id)
+    }
     private var counting: Bool { live == "normal" || live == "landscape" || live == "poll-error" }
 
     var body: some View {
@@ -422,6 +446,7 @@ struct L13CouponDetailView: View {
         }
         .overlay { L13CoverHost(stack: $covers) }
         .task(id: live) { await tick() }
+        .task { await reloadLive() }
     }
 
     private var usedLine: CheinCopy {
@@ -486,6 +511,7 @@ struct L13CouponDetailView: View {
                 L13Text(copy: L13Copy.showStaff, style: .caption, color: CheinColor.textSecondary, alignment: .center)
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.code)
                     .padding(.top, -2)
+                if session.data == nil {
                 Button {
                     live = "used"
                     session.pulse(.light)
@@ -506,6 +532,7 @@ struct L13CouponDetailView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(L13PressStyle())
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, L13PresentMetrics.landMargin)
@@ -542,14 +569,24 @@ struct L13CouponDetailView: View {
                     .accessibilityHidden(true)
                 retryPrompt
             } else {
-                Button(action: refresh) {
-                    L13QRCode(seed: coupon.id + "\(seed)", couponMark: true)
+                if session.data != nil {
+                    // Live: the coupon redeem-code mint is not wired here yet; never show a fake code.
+                    L13QRCode(seed: "e", dimmed: true, couponMark: true)
                         .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
-                        .overlay { L13ScanBand() }
-                        .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
+                        .blur(radius: CheinRadius.s / 2)
+                        .accessibilityHidden(true)
+                    L13Text(copy: L13LiveCopy.couponCodeLater, style: .footnote, color: CheinColor.primaryText, alignment: .center)
+                        .padding(CheinSpace.side)
+                } else {
+                    Button(action: refresh) {
+                        L13QRCode(seed: coupon.id + "\(seed)", couponMark: true)
+                            .padding((L13PresentMetrics.codeBox - L13PresentMetrics.code) / 2)
+                            .overlay { L13ScanBand() }
+                            .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
+                    }
+                    .buttonStyle(L13PressStyle())
+                    .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
                 }
-                .buttonStyle(L13PressStyle())
-                .accessibilityLabel(Text(L13Copy.refreshCode.text(lang)))
             }
         }
         .aspectRatio(1, contentMode: .fit)
