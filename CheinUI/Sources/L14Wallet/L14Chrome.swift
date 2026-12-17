@@ -466,7 +466,7 @@ struct L14PrimaryButton: View {
             }
             .buttonStyle(L14Press())
             .cheinHaptic(.medium, trigger: goTaps)
-            .cheinHaptic(.warning, trigger: warnTaps)
+            .cheinHaptic(.light, trigger: warnTaps)
 
             if let note, !note.isEmpty {
                 Text(note)
@@ -498,7 +498,7 @@ struct L14DangerButton: View {
                 .background(CheinColor.destructive.opacity(0.16), in: Capsule())
         }
         .buttonStyle(L14Press())
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
