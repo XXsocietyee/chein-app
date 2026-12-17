@@ -30,9 +30,9 @@ struct RoamPage: View {
         guard let live else { return state }
         if !liveSignedIn { return "signed-out" }
         switch live {
-        case .loading: return "normal"
+        case .loading: return "loading"
         case .empty: return "empty"
-        case .failed: return "empty"
+        case .failed: return "error"
         case .loaded(let value): return value.tickets.isEmpty ? "empty" : "normal"
         }
     }
@@ -97,6 +97,15 @@ struct RoamPage: View {
         if let first = ticketTopics.first?.id, !ticketTopics.contains(where: { $0.id == ticketID }) { ticketID = first }
     }
 
+    /// Prototype error detail, or the live read's message.
+    private var roamErrorDetail: CheinCopy {
+        if case .failed(let text)? = live {
+            let copy = L01Live.failedCopy(text)
+            return CheinCopy(zh: copy.zh, en: copy.en)
+        }
+        return CheinCopy(zh: "附近路线没有加载出来，检查网络后重试", en: "Nearby routes didn't load. Check your connection and try again.")
+    }
+
     private var signedOut: Bool { shown == "signed-out" }
     private var passportOn: Bool { !signedOut && session.roamTab == 1 }
     private var showsPins: Bool { shown != "signed-out" && shown != "no-permission" && shown != "loading" && shown != "error" }
@@ -115,19 +124,23 @@ struct RoamPage: View {
                         taps += 1
                         session.open("login")
                     }
-                } else if state == "loading" {
+                } else if shown == "loading" {
                     // State gap (create area): the first open waits for nearby routes and the passport.
                     L01ClubsSkeleton(kind: .cards)
                         .padding(.top, CheinSpace.side)
-                } else if state == "error" {
+                } else if shown == "error" {
                     L01RoamStateBox(
                         symbol: "exclamationmark.triangle",
                         title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
-                        detail: CheinCopy(zh: "附近路线没有加载出来，检查网络后重试", en: "Nearby routes didn't load. Check your connection and try again."),
+                        detail: roamErrorDetail,
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) {
                         taps += 1
-                        session.setState("roam", "normal")
+                        if live != nil {
+                            reloads += 1
+                        } else {
+                            session.setState("roam", "normal")
+                        }
                     }
                 } else {
                     if shown == "no-permission" {
