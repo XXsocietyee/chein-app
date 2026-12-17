@@ -41,8 +41,11 @@ enum L05Entry: Equatable {
             return .missing("missing-param")
         case "journey-xmas-city":
             return .missing("notfound")
-        case "journey-xmas", "order-list", "p3-badge-wall":
+        case "journey-xmas", "p3-badge-wall":
             return .session(id)
+        // order-list (from the seats page's 查看我的订单) is L13's page: it goes through the central router
+        // (`L05ExternalPage` → `CheinRoutedPage`), which opens the native list once live data is registered and
+        // the same old screen as before otherwise — never a direct bridge from this lane.
         default:
             return .local
         }

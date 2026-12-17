@@ -1,9 +1,12 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct CityStampPage: View {
     let state: String
+    /// `kind` (sticker / sign) and `place` from the opening link (old citystamp query keys).
+    var params: [String: String] = [:]
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L04Session
@@ -22,11 +25,22 @@ struct CityStampPage: View {
     @State private var draggingNote = false
     /// The prototype prints a static `10/30` until the first `input` event.
     @State private var edited = false
+    // Live (L04PassportData registered): the real shot, the created stamp (a retry reuses it), the ticket.
+    @State private var shot: L04Shot?
+    @State private var cameraOpen = false
+    @State private var stampID: Int?
+    @State private var ticket: L04LiveTicket?
+    @State private var problem: CheinCopy?
+    @State private var openedAt = Date()
 
-    init(state: String) {
+    init(state: String, params: [String: String] = [:]) {
         self.state = state
+        self.params = params
         _mode = State(initialValue: state)
     }
+
+    private var live: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var guest: Bool { live.map { $0.l04SignedIn == false } ?? false }
 
     /// `maxlength="30"` on the prototype textarea. English copy runs about three times longer per thought,
     /// so the translated build counts against 90 instead of cutting the sample line mid-word.
@@ -42,16 +56,32 @@ struct CityStampPage: View {
         }
         .animation(CheinMotion.pop, value: askSettings)
         .l04SwipeBack { session.pop() }
+        .modifier(L04CameraSheet(isPresented: $cameraOpen) { taken in
+            cameraOpen = false
+            guard let taken else { return }
+            shot = taken
+            // A new photo is a new stamp: the old one (if any) stays in the album, the next drop creates another.
+            stampID = nil
+            problem = nil
+            shoot()
+        })
         .onAppear {
             guard seeded == false else { return }
             seeded = true
+            if let live {
+                // Live: the player writes their own line; the counter counts from the first character.
+                edited = true
+                if live.l04SignedIn == false && (mode == "cam" || mode == "cam-denied") { mode = "normal" }
+                if mode == "cam" && L04CameraAccess.current == .denied { mode = "cam-denied" }
+                return
+            }
             note = L04Copy.c(
                 "巷口那家豆浆七点才开",
                 "The soy milk stand at the alley entrance only opens at seven"
             ).text(lang)
         }
         .task(id: mode) {
-            guard mode == "sending" else { return }
+            guard mode == "sending", live == nil else { return }
             try? await Task.sleep(for: .milliseconds(1500))
             if Task.isCancelled == false { mode = "print" }
         }
@@ -197,7 +227,7 @@ struct CityStampPage: View {
     }
 
     private var shutter: some View {
-        L04Hit(haptic: .medium) { shoot() } label: {
+        L04Hit(haptic: .medium) { shutterTapped() } label: {
             Circle()
                 .stroke(paper, lineWidth: CheinRadius.xs / 2)
                 .background(Circle().fill(paper.opacity(0.25)))
@@ -232,6 +262,13 @@ struct CityStampPage: View {
                 .opacity(mode == "sending" ? 0 : 1)
                 .animation(CheinMotion.push, value: mode)
                 .animation(draggingNote ? nil : CheinMotion.push, value: drag)
+            if guest {
+                L04Banner(text: L04Copy.loginFirst, actionTitle: L04Copy.login) { session.open(CheinLink.to("login")) }
+                    .padding(.top, CheinRadius.s)
+            } else if let problem, mode == "normal" {
+                L04Banner(text: problem, actionTitle: L04Copy.retry) { dropIn() }
+                    .padding(.top, CheinRadius.s)
+            }
             Spacer(minLength: CheinSpace.side)
             mailbox
             Text(hint.text(lang))
@@ -285,11 +322,11 @@ struct CityStampPage: View {
             }
             .accessibilityLabel(Text(L04Copy.back.text(lang)))
             VStack(spacing: CheinRadius.xs / 2) {
-                Text(L04Copy.cityStamp.text(lang))
+                Text((params["kind"] == "sticker" ? L04Copy.citySticker : L04Copy.cityStamp).text(lang))
                     .font(.chein(.body, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l04Wrap(.center)
-                Text(L04Copy.stampNav.text(lang))
+                Text(navLine)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l04Wrap(.center)
@@ -314,7 +351,7 @@ struct CityStampPage: View {
                         .foregroundStyle(mute)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                L04Hit(haptic: .light) { session.open(CheinLink.to("city-stamp"), state: "cam") } label: {
+                L04Hit(haptic: .light) { retake() } label: {
                     shotPhoto
                         .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
@@ -323,6 +360,7 @@ struct CityStampPage: View {
                 .accessibilityLabel(Text(L04Copy.retake.text(lang)))
             }
             TextField(L04Copy.sampleHint.text(lang), text: $note, axis: .vertical)
+                .disabled(stampID != nil)
                 .font(.chein(.body, weight: .semibold))
                 .padding(.leading, CheinRadius.s)
                 .frame(minHeight: CheinSpace.fieldHeight, alignment: .top)
@@ -336,10 +374,10 @@ struct CityStampPage: View {
                 .accessibilityLabel(Text(L04Copy.c("留一句给下一个人", "Leave a line for the next person").text(lang)))
             DashLine(color: ink.opacity(0.2))
             HStack(alignment: .top) {
-                Text(L04Copy.stampPlace.text(lang))
+                Text(placeLine)
                     .l04Wrap()
                 Spacer(minLength: CheinSpace.side)
-                Text(L04Copy.stampWhen.text(lang))
+                Text(timeLine)
             }
             .font(.chein(.caption))
             .foregroundStyle(mute)
@@ -487,11 +525,11 @@ struct CityStampPage: View {
                     Text(L04Copy.departed.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
-                    Text(L04Copy.stampPlace.text(lang))
+                    Text(placeLine)
                         .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(ink)
                         .l04Wrap()
-                    Text(L04Copy.stampWhen.text(lang))
+                    Text(timeLine)
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
                 }
@@ -500,7 +538,7 @@ struct CityStampPage: View {
                     Text(L04Copy.slipNo.text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(mute)
-                    Text(L04Copy.slipNumber.text(lang))
+                    Text(ticket?.serial ?? L04Copy.slipNumber.text(lang))
                         .font(.chein(.title3, weight: .heavy).monospaced())
                         .foregroundStyle(ink)
                         .l04Wrap(.trailing)
@@ -509,7 +547,7 @@ struct CityStampPage: View {
             DashLine(color: ink.opacity(0.2))
             HStack(alignment: .top, spacing: CheinCityStamp.paperInset) {
                 labeled(L04Copy.signedBy, L04Copy.someone.text(lang))
-                labeled(L04Copy.leftOn, L04Copy.leftWhen.text(lang))
+                labeled(L04Copy.leftOn, leftLine)
             }
             DashLine(color: ink.opacity(0.2))
             placePhoto
@@ -524,7 +562,7 @@ struct CityStampPage: View {
                 revealed: $revealed,
                 prompt: L04Copy.scratchHere.text(lang),
                 label: L04Copy.scratchLine.text(lang),
-                poem: L04Copy.poem.text(lang),
+                poem: poemLine,
                 ink: ink,
                 armed: scratchReady
             )
@@ -551,14 +589,59 @@ struct CityStampPage: View {
         }
     }
 
-    /// The print slip's photo is RJ.covers[5] (midlife-day.jpg), object-fit cover.
-    private var placePhoto: some View {
-        CheinPicture("midlife-day.jpg")
+    /// The print slip's photo is RJ.covers[5] (midlife-day.jpg), object-fit cover. Live: the exchanged stamp.
+    @ViewBuilder private var placePhoto: some View {
+        if let ticket {
+            L04RemotePicture(url: ticket.picture, placeholder: "midlife-day.jpg")
+        } else {
+            CheinPicture("midlife-day.jpg")
+        }
     }
 
-    /// `.§shot.has`: the shot just taken, RJ.covers[2] (flavor-tour.jpg), cover-cropped.
-    private var shotPhoto: some View {
-        CheinPicture("flavor-tour.jpg")
+    /// `.§shot.has`: the shot just taken, RJ.covers[2] (flavor-tour.jpg), cover-cropped. Live: the real shot.
+    @ViewBuilder private var shotPhoto: some View {
+        if let shot {
+            shot.image.resizable().scaledToFill()
+        } else {
+            CheinPicture("flavor-tour.jpg")
+        }
+    }
+
+    // MARK: Live text (the prototype sample when nothing is registered)
+
+    private var placeLine: String {
+        guard live != nil else { return L04Copy.stampPlace.text(lang) }
+        let place: String = (params["place"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return place.isEmpty ? L04Copy.thisStop.text(lang) : place
+    }
+
+    private var timeLine: String {
+        guard live != nil else { return L04Copy.stampWhen.text(lang) }
+        return Self.format(openedAt, "HH:mm")
+    }
+
+    private var navLine: String {
+        guard live != nil else { return L04Copy.stampNav.text(lang) }
+        return Self.format(openedAt, "M.dd") + " · " + placeLine
+    }
+
+    private var leftLine: String {
+        guard let ticket else { return L04Copy.leftWhen.text(lang) }
+        return ticket.leftAt ?? "—"
+    }
+
+    private var poemLine: String {
+        guard let ticket else { return L04Copy.poem.text(lang) }
+        let caption: String = (ticket.caption ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return caption.isEmpty ? L04Copy.noLineLeft.text(lang) : caption
+    }
+
+    private static func format(_ date: Date, _ pattern: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        formatter.dateFormat = pattern
+        return formatter.string(from: date)
     }
 
     private var barcode: some View {
@@ -633,6 +716,7 @@ struct CityStampPage: View {
                 .l04Wrap()
             CheinButton(L04Copy.goSettings.text(lang)) {
                 askSettings = false
+                if live != nil { L04CameraAccess.openSettings() }
                 mode = "cam"
             }
             CheinButton(L04Copy.cancel.text(lang), kind: .secondary) { askSettings = false }
@@ -651,15 +735,104 @@ struct CityStampPage: View {
         }
     }
 
+    private func shutterTapped() {
+        guard live != nil else { shoot(); return }
+        switch L04CameraAccess.current {
+        case .allowed: cameraOpen = true
+        case .denied: mode = "cam-denied"
+        case .unavailable: session.say(L04Copy.cameraOff)
+        }
+    }
+
+    private func retake() {
+        if live != nil { mode = "cam" } else { session.open(CheinLink.to("city-stamp"), state: "cam") }
+    }
+
     private func dropIn() {
         drag = .zero
         armed = false
+        guard let live else {
+            mode = "sending"
+            return
+        }
+        guard live.l04SignedIn else {
+            session.open(CheinLink.to("login"))
+            return
+        }
+        guard let shot else {
+            session.say(L04Copy.shootFirst)
+            mode = "cam"
+            return
+        }
+        guard mode != "sending" else { return }
+        problem = nil
         mode = "sending"
+        Task { @MainActor in await sendLive(live, shot: shot) }
+    }
+
+    /// 投一张换一张: create the stamp once (upload + `api/roam/stamp/create`), then exchange it.
+    /// A failed exchange keeps the created stamp, so 重试 only resends the (idempotent) exchange.
+    @MainActor private func sendLive(_ data: L04PassportData, shot: L04Shot) async {
+        let started = Date()
+        var created: Int? = stampID
+        if created == nil {
+            let result: L04LiveStampCreate = await data.l04CityStampCreate(jpeg: shot.jpeg, caption: note)
+            switch result {
+            case .created(let id):
+                stampID = id
+                created = id
+            case .signedOut:
+                failLive(L04Copy.loginFirst)
+                return
+            case .unavailable:
+                failLive(L04Copy.stampOff)
+                return
+            case .failed:
+                failLive(L04Copy.saveFailed)
+                return
+            }
+        }
+        guard let id = created else { return }
+        let exchange: L04LiveStampExchange = await data.l04CityStampExchange(stampID: id)
+        // Keep the prototype's drop beat (the note falls into the box) before the slip prints.
+        let elapsed = Date().timeIntervalSince(started)
+        if elapsed < 1.5 { try? await Task.sleep(for: .milliseconds(Int((1.5 - elapsed) * 1000))) }
+        switch exchange {
+        case .ticket(let value):
+            ticket = value
+            mode = "print"
+        case .noTicket:
+            mode = "print-empty"
+        case .signedOut:
+            failLive(L04Copy.loginFirst)
+        case .failed:
+            failLive(L04Copy.swapFailed)
+        }
+    }
+
+    @MainActor private func failLive(_ copy: CheinCopy) {
+        problem = copy
+        mode = "normal"
+        session.warn()
     }
 
     private func savePhoto() {
         guard saving == false else { return }
         saving = true
+        if let live, let ticket {
+            Task { @MainActor in
+                let result: L04LiveWrite = await live.l04CityStampSavePhoto(picture: ticket.picture)
+                saving = false
+                if result == .done {
+                    session.succeed()
+                    session.say(L04Copy.savedPhotos)
+                } else {
+                    session.warn()
+                    session.say(L04Copy.saveFailed)
+                }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             session.succeed()

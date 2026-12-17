@@ -39,7 +39,8 @@ enum L05JourneyContract {
     }
     #expect(L05Entry.resolve("journey-xmas", hosted: true) == .session("journey-xmas"))
     #expect(L05Entry.resolve("journey-xmas-city", hosted: true) == .missing("notfound"))
-    #expect(L05Entry.resolve("order-list", hosted: true) == .session("order-list"))
+    // order-list goes through the central router (CheinRoutedPage), not a lane bridge.
+    #expect(L05Entry.resolve("order-list", hosted: true) == .local)
     #expect(L05Entry.resolve("p3-badge-wall", hosted: true) == .session("p3-badge-wall"))
     for id in L05JourneyContract.ids {
         #expect(L05Entry.resolve(id, hosted: false) == .local)
@@ -67,6 +68,6 @@ enum L05JourneyContract {
         #expect(L05Entry.resolve(id, hosted: true) == .local)
     }
     #expect(L05Entry.resolve("p3-badge-3d", hosted: true) == .missing("missing-param"))
-    #expect(L05Entry.resolve("order-list", hosted: true) == .session("order-list"))
+    #expect(L05Entry.resolve("order-list", hosted: true) == .local)
     CheinData.reset()
 }

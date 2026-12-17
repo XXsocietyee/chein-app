@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CheinRoute
 import L04Passport
 
@@ -7,6 +8,9 @@ import L04Passport
 /// `RoamMonthlyRecapView` / `RoamAnniversaryView` (passport tools reader), `RoamExplorationGoalsView`
 /// and `RoamExplorationExportView` (private tools reader through the Core coordinators, so the
 /// pending-request journal, one-way cancel and snapshot rules stay exactly as before).
+/// city-stamp (今日城市签 / 城市贴纸) uses the old citystamp route's pipeline: `RoamStampCaptureCoordinator`
+/// (4:5 crop, upload, `api/roam/stamp/create`), `AppSession.exchangeStamp` (`api/roam/stamp/exchange`),
+/// `RoamStampSlip` for the ticket and `RoamSharePhotoLibraryWriter` (add-only) for 保存到相册.
 @MainActor final class L04PassportLive: L04PassportData {
     private weak var session: AppSession?
 
@@ -281,6 +285,69 @@ import L04Passport
         default: return .failed(message: describe(issue))
         }
     }
+
+    // MARK: 今日城市签 (city-stamp)
+
+    var l04CityStampEnabled: Bool { session?.stampCameraEnabled ?? false }
+
+    func l04CityStampCreate(jpeg: Data, caption: String) async -> L04LiveStampCreate {
+        guard let session else { return .unavailable }
+        guard session.account != nil else { return .signedOut }
+        guard session.stampCameraEnabled, RoamExperienceCapabilities.mediaUpload,
+              let coordinator = session.makeRoamStampCaptureCoordinator() else { return .unavailable }
+        defer { if case .created = coordinator.phase {} else { coordinator.cancel() } }
+        // Same 4:5 crop, resize and metadata strip as the old camera.
+        guard let image = UIImage(data: jpeg), let selection = try? RoamStampPixelCrop.render(image) else {
+            return .failed(message: Self.saveFailedText)
+        }
+        coordinator.captured(selection)
+        // MP citystamp: the line is at most 30 characters.
+        coordinator.updateCaption(String(caption.trimmingCharacters(in: .whitespacesAndNewlines).prefix(RoamStampSlip.captionLimit)))
+        guard coordinator.canUpload else { return .failed(message: Self.saveFailedText) }
+        await coordinator.upload()
+        guard coordinator.phase == .awaitingCreate else { return .failed(message: Self.saveFailedText) }
+        await coordinator.create()
+        if case .created(let id) = coordinator.phase { return .created(id: id) }
+        return .failed(message: Self.saveFailedText)
+    }
+
+    func l04CityStampExchange(stampID: Int) async -> L04LiveStampExchange {
+        guard let session else { return .failed(message: Self.saveFailedText) }
+        guard session.account != nil else { return .signedOut }
+        guard RoamExperienceCapabilities.stampExchange else { return .failed(message: "暂未开放 / Not available yet") }
+        do {
+            let receipt: RoamStampExchangeReceipt = try await session.exchangeStamp(givenStampID: stampID)
+            let slip = RoamStampSlip(receipt)
+            guard slip.got else { return .noTicket }
+            let picture: String = RoamStampSlipPhotoPort.displayURL(slip.pictureURL)?.absoluteString ?? ""
+            return .ticket(L04LiveTicket(serial: slip.serial, picture: picture, caption: slip.caption, leftAt: slip.leftAt))
+        } catch let api as APIError {
+            if case .unauthorized = api { return .signedOut }
+            return .failed(message: Self.describe(api))
+        } catch {
+            return .failed(message: Self.describe(error))
+        }
+    }
+
+    func l04CityStampSavePhoto(picture: String) async -> L04LiveWrite {
+        guard let url = RoamStampSlipPhotoPort.displayURL(picture) else { return .failed(message: Self.saveFailedText) }
+        let writer = RoamSharePhotoLibraryWriter()
+        var status: RoamSharePhotoSaveState.Authorization = writer.authorizationStatus()
+        if case .notDetermined = status { status = await writer.requestAuthorization() }
+        guard case .authorized = status else { return .failed(message: "没有相册权限 / No Photos access") }
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) else {
+                return .failed(message: Self.saveFailedText)
+            }
+            try await writer.add(image)
+            return .done
+        } catch {
+            return .failed(message: Self.saveFailedText)
+        }
+    }
+
+    private static let saveFailedText = "没存进去，请重试 / Couldn't save it. Please retry"
 
     private static func clamp(_ value: Int64) -> Int {
         value > Int64(Int.max) ? Int.max : Int(value)
