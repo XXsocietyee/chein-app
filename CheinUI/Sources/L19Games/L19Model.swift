@@ -255,17 +255,25 @@ final class L19Session: ObservableObject {
         return city.routes[min(xmasRoute, city.routes.count - 1)]
     }
 
-    var finishPoints: Int { points == 0 ? 480 : points }
+    var finishPoints: Int { points == 0 && livePlay == nil ? 480 : points }
     var finishLit: Int {
         if !doneStops.isEmpty { return doneStops.count }
         if state == "ended" { return 5 }
         return theme.orderedStops.count
     }
 
-    init(pageID: String, state: String, cityID: String? = nil) {
+    /// play-session live gate (wave 2): the last real play read for `routeParams`' `activityId` / `topicId`.
+    /// nil while nothing is registered, no scope was passed, or the read has not finished.
+    @Published private(set) var livePlay: L19PlayRead?
+    /// True while play-session shows a state decided by the live read (signed out, sign-up, empty, ended, error,
+    /// loading) instead of the embedded local game.
+    @Published private(set) var livePlayGated = false
+
+    init(pageID: String, state: String, cityID: String? = nil, params: [String: String] = [:]) {
         let id = CheinLink.to(pageID)
         self.pageID = id
         self.state = L19Session.known(id, state)
+        self.routeParams = params
         let author = L19Look.author(for: L19Content.theme(0))
         self.look = author
         self.authorLook = author
@@ -687,6 +695,60 @@ final class L19Session: ObservableObject {
             show("leg")
             report(CheinCopy(zh: "下一章在前面", en: "The next chapter is ahead"))
         }
+    }
+
+    /// play-session with a live provider and a real `activityId` / `topicId`: read the play the way the old
+    /// `PlaySessionView` did and gate the embedded game on it. Without a provider or a scope nothing changes
+    /// (the local game keeps its prototype states).
+    func loadLivePlay() async {
+        guard pageID == "play-session", let data = CheinData.resolve(L19GamesData.self) else { return }
+        guard let scope = L19PlayScope.from(params: routeParams) else {
+            livePlay = nil
+            livePlayGated = false
+            return
+        }
+        guard data.l19SignedIn else {
+            livePlay = nil
+            livePlayGated = true
+            show("signed-out")
+            return
+        }
+        livePlayGated = true
+        show("loading")
+        let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
+        guard pageID == "play-session", L19PlayScope.from(params: routeParams) == scope else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            livePlay = nil
+            show("missing-param")
+        case .failed:
+            livePlay = nil
+            show("error")
+        case .loaded(let read):
+            livePlay = read
+            doneStops = Set(read.stations.filter { $0.done }.map { String($0.id) })
+            switch read.availability {
+            case .active:
+                livePlayGated = false
+                show("normal")
+            case .completed:
+                show("success")
+            case .registrationRequired:
+                show("signup")
+            case .unavailable:
+                show("ended")
+            case .empty, .unknown:
+                show("empty")
+            }
+        }
+    }
+
+    /// Sign-up target for the live 未报名 mask: the real activity when the read named one.
+    var liveSignUpParams: [String: String] {
+        guard let id = livePlay?.activityID, id > 0 else { return [:] }
+        return ["id": String(id)]
     }
 
     func holdIfNeeded() async {
