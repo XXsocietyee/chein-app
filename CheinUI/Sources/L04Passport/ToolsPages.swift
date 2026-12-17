@@ -1286,6 +1286,10 @@ struct ExportPage: View {
     @State private var read = 0
     @State private var dateField: L04DateField?
     @State private var shareOpen = false
+    /// Live export when the app registered `L04PassportData`; nil keeps the prototype's 128 rows.
+    @State private var liveTotal: Int?
+    @State private var liveFile: L04LiveExportFile?
+    @State private var liveRanges: [L04LiveRange] = []
 
     init(state: String) {
         self.state = state
@@ -1295,7 +1299,82 @@ struct ExportPage: View {
         if state == "no-records" { _read = State(initialValue: 0) }
     }
 
-    private var total: Int { mode == "no-records" ? 0 : 128 }
+    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var total: Int {
+        if mode == "no-records" { return 0 }
+        if liveData != nil { return liveTotal ?? 0 }
+        return 128
+    }
+    private var ranges: [(CheinCopy, String, String)] {
+        let sample = L04Data.exportRanges
+        guard liveRanges.count == sample.count else { return sample }
+        var result: [(CheinCopy, String, String)] = []
+        for index in sample.indices {
+            result.append((sample[index].0, liveRanges[index].start, liveRanges[index].endExclusive))
+        }
+        return result
+    }
+
+    private func setUpLive() {
+        guard let data = liveData else { return }
+        if data.l04SignedIn == false {
+            mode = "signed-out"
+            return
+        }
+        if liveRanges.isEmpty {
+            liveRanges = data.l04ExportRanges()
+            if let first = liveRanges.first, mode == "normal" {
+                startDate = first.start
+                endDate = first.endExclusive
+            }
+        }
+    }
+
+    private func apply(_ step: L04LiveExportStep) {
+        switch step {
+        case .prepared(let done, let expected):
+            read = done
+            liveTotal = expected
+            if mode != "reading" { mode = "prepared" }
+        case .ready(let file):
+            liveFile = file
+            liveTotal = file.rows
+            read = file.rows
+            session.succeed()
+            mode = "ready"
+        case .noRecords:
+            liveFile = nil
+            liveTotal = 0
+            read = 0
+            mode = "no-records"
+        case .signedOut:
+            mode = "signed-out"
+        case .restart:
+            liveFile = nil
+            session.warn()
+            session.say(L04Copy.c("记录有变化，请重新选择范围", "Your records changed. Choose the range again"))
+            mode = "normal"
+        case .failed:
+            mode = "error"
+        }
+    }
+
+    private func prepareLive(_ data: L04PassportData) {
+        if endDate <= startDate {
+            session.warn()
+            session.say(L04Copy.endAfterStart)
+            return
+        }
+        read = 0
+        liveTotal = nil
+        liveFile = nil
+        let start = startDate
+        let end = endDate
+        Task { @MainActor in
+            let step: L04LiveExportStep = await data.l04PrepareExport(start: start, endExclusive: end)
+            apply(step)
+        }
+    }
     private var percent: Int {
         if total == 0 { return 100 }
         return Int((Double(read) / Double(total) * 100).rounded())
@@ -1322,6 +1401,10 @@ struct ExportPage: View {
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     .padding(.horizontal, CheinSpace.side)
                     L04SpinButton(title: L04Copy.prepareExport, enabled: mode != "signed-out", disabledReason: L04Copy.loginFirst) {
+                        if let data = liveData {
+                            prepareLive(data)
+                            return
+                        }
                         read = 0
                         mode = "prepared"
                     }
@@ -1350,6 +1433,7 @@ struct ExportPage: View {
         .overlay { shareLayer }
         .l04SwipeBack { session.pop() }
         .task(id: mode) { await readForward() }
+        .task { setUpLive() }
         .animation(CheinMotion.push, value: mode)
     }
 
@@ -1377,11 +1461,11 @@ struct ExportPage: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CheinRadius.xs) {
-                ForEach(L04Data.exportRanges.indices, id: \.self) { index in
-                    L04Chip(title: L04Data.exportRanges[index].0.text(lang), isOn: range == index) {
+                ForEach(ranges.indices, id: \.self) { index in
+                    L04Chip(title: ranges[index].0.text(lang), isOn: range == index) {
                         range = index
-                        startDate = L04Data.exportRanges[index].1
-                        endDate = L04Data.exportRanges[index].2
+                        startDate = ranges[index].1
+                        endDate = ranges[index].2
                     }
                 }
             }
@@ -1440,7 +1524,22 @@ struct ExportPage: View {
 
     @ViewBuilder private var actions: some View {
         VStack(spacing: CheinSpace.side) {
-            if mode == "ready" {
+            if mode == "ready", let url = liveFile?.url {
+                ShareLink(item: url) {
+                    Text(L04Copy.share.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.primaryFill, in: Capsule())
+                }
+                ShareLink(item: url) {
+                    Text(L04Copy.savePhone.text(lang))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                        .background(CheinColor.secondaryFill, in: Capsule())
+                }
+            } else if mode == "ready" {
                 CheinButton(L04Copy.share.text(lang)) { shareOpen = true }
                 L04SpinButton(title: L04Copy.savePhone, kind: .secondary) {
                     session.say(L04Copy.fileShared)
@@ -1453,7 +1552,7 @@ struct ExportPage: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             } else if mode == "prepared" {
                 CheinButton(L04Copy.startReading.text(lang)) {
-                    read = 64
+                    if liveData == nil { read = 64 }
                     mode = "reading"
                 }
             }
@@ -1464,6 +1563,20 @@ struct ExportPage: View {
 
     private func readForward() async {
         guard mode == "reading" else { return }
+        if let data = liveData {
+            // Read chunk after chunk until the snapshot is complete or a step needs the player.
+            while mode == "reading" {
+                let step: L04LiveExportStep = await data.l04ReadExport()
+                if Task.isCancelled { return }
+                if case .prepared = step {
+                    apply(step)
+                    continue
+                }
+                apply(step)
+                return
+            }
+            return
+        }
         var count = read
         while count < 128 {
             try? await Task.sleep(for: .milliseconds(450))
