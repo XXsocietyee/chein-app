@@ -223,8 +223,8 @@ struct L14SheetRouter: View {
                 L14Group(inset: false) {
                     L14KV(key: session.t(L14Copy.reason), value: session.t(point.reason))
                     L14KV(key: session.t(L14Copy.time), value: session.t(point.time), rule: true)
-                    L14KV(key: session.t(L14Copy.change), value: session.deltaText(point.delta), valueColor: point.delta > 0 ? CheinColor.success : CheinColor.textPrimary, rule: true)
-                    L14KV(key: session.t(L14Copy.balanceAfter), value: "\(point.after)", rule: true)
+                    L14KV(key: session.t(L14Copy.change), value: session.pointDeltaText(point), valueColor: point.delta > 0 ? CheinColor.success : CheinColor.textPrimary, rule: true)
+                    L14KV(key: session.t(L14Copy.balanceAfter), value: session.pointAfterText(point), rule: true)
                 }
                 switch point.link {
                 case .order(let orderID):
@@ -251,7 +251,7 @@ struct L14SheetRouter: View {
         let status = session.withdrawStatus(item.status)
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             VStack(spacing: CheinRadius.xs) {
-                Text(L14Money.full(item.amount))
+                Text(session.withdrawAmountText(item))
                     .font(.chein(.title1, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
                 Text(session.t(status.0))
@@ -263,13 +263,17 @@ struct L14SheetRouter: View {
             .frame(maxWidth: .infinity)
             L14StageTrack(stages: session.withdrawStages(item.status).map { (session.t($0.0), $0.1) })
             L14Group(inset: false) {
-                L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
-                L14KV(key: session.t(L14Copy.appliedAt), value: item.time, rule: true)
+                // Live rows carry no fee, so the sample ¥0.00 row is prototype-only.
+                if !session.isLive {
+                    L14KV(key: session.t(L14Copy.fee), value: session.t(L14Copy.feeValue))
+                }
+                L14KV(key: session.t(L14Copy.appliedAt), value: item.time, rule: !session.isLive)
                 L14KV(key: session.t(L14Copy.serial), value: session.serial(for: item.id), showsCopy: true, rule: true) {
                     session.copyText(session.serial(for: item.id), outcome: L14Copy.serialCopied)
                 }
             }
-            if item.status == 2 {
+            // The sample reason is prototype copy; live rows carry no failure reason.
+            if item.status == 2, !session.isLive {
                 L14FootNote(text: session.t(L14Copy.failReason))
             }
             primaryButton
@@ -693,6 +697,8 @@ struct L14Host: View {
         .cheinWithdrawalContact(isPresented: $session.showContact)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: session.routes.count > 1) }
         .onDisappear { session.newTitleDraft = nil }
+        // Live data: each time a page comes to the top (push, back, first show) it re-reads its data.
+        .task(id: session.route.token) { await session.liveLoad() }
         .coordinateSpace(name: "l14")
         .onPreferenceChange(L14TitleYKey.self) { y in
             let next = y < CheinSpace.hit && y != 0

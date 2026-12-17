@@ -71,6 +71,8 @@ struct L14Title: Identifiable, Equatable {
 struct L14InvoiceOrder: Equatable {
     let name: CheinCopy
     let amount: Double
+    /// Live order id for 订单详情; nil for sample rows.
+    var orderID: String? = nil
 }
 
 struct L14Invoice: Identifiable, Equatable {
@@ -85,6 +87,10 @@ struct L14Invoice: Identifiable, Equatable {
     var invoiceNo: String?
     var issued: CheinCopy?
     var reason: CheinCopy?
+    /// Live: the title as the application recorded it (the saved title may since have changed or gone).
+    var title: L14Title? = nil
+    /// Live: the application's order count (list rows may arrive without their orders).
+    var orderCount: Int? = nil
 }
 
 struct L14ApplyOrder: Identifiable, Equatable {
@@ -107,6 +113,9 @@ struct L14Point: Identifiable, Equatable {
     let delta: Int
     let after: Int
     let link: L14PointLink
+    /// Live rows can lack the change or the balance; those read as a dash, never zero.
+    var deltaKnown = true
+    var afterKnown = true
 }
 
 struct L14PointGroup: Identifiable, Equatable {
@@ -120,6 +129,8 @@ struct L14Withdrawal: Identifiable, Equatable {
     let time: String
     let amount: Double
     let status: Int
+    /// Live rows without a received amount read as a dash.
+    var amountKnown = true
 }
 
 enum L14Money {
@@ -206,7 +217,21 @@ enum L14Fixture {
     static let successFallbackAmount = 126.0
 }
 
+@MainActor
 final class L14Session: ObservableObject {
+    /// Live data when the app registered it (`CheinData`); nil keeps the sample data (previews, CheinHost, tests).
+    let live: L14WalletData?
+    var isLive: Bool { live != nil }
+    @Published var applyGroups: [L14ApplyGroup]
+    @Published var liveDetail: L14Invoice?
+    @Published var livePoints: [L14PointGroup]?
+    @Published var pointLimit = 20
+    @Published var liveWithdrawals: [L14Withdrawal]?
+    @Published var liveWithdrawalsMore = false
+    @Published var appliedInvoiceID: String?
+    @Published var appliedCount = 0
+    @Published var appliedTotal = 0.0
+    var liveOverviewLoaded = false
     @Published var lang: CheinLang
     @Published var routes: [L14Route]
     // Only while adding a title from the current title list. Never cache the tax ID.
@@ -251,18 +276,23 @@ final class L14Session: ObservableObject {
     private var titleSeq = 10
 
     init(pageID: String, state: String, lang: CheinLang, params: [String: String] = [:]) {
+        let live = CheinData.resolve(L14WalletData.self)
+        self.live = live
         self.lang = lang
         var titleID: String? = pageID == "invoice-title-edit" ? params["id"] : nil
-        if pageID == "invoice-title-edit", state == "edit", titleID == nil {
+        if live == nil, pageID == "invoice-title-edit", state == "edit", titleID == nil {
             titleID = "h1"
         }
-        let invoiceID = pageID == "invoice-detail" ? (params["id"] ?? "i1") : "i1"
+        let fallbackID = live == nil ? "i1" : ""
+        let invoiceID = pageID == "invoice-detail" ? (params["id"] ?? fallbackID) : fallbackID
         routeSeq = 1
-        routes = [L14Route(token: 1, pageID: pageID, state: state, invoiceID: invoiceID, titleID: titleID, params: params)]
-        titles = L14Fixture.titles
-        invoices = L14Fixture.invoices
-        selectedTitleID = L14Fixture.titles.first(where: \.isDefault)?.id ?? "h1"
-        seedApply(pageID: pageID, params: params)
+        let entry = live == nil ? state : L14Session.liveEntryState(pageID: pageID, state: state, overviewLoaded: false)
+        routes = [L14Route(token: 1, pageID: pageID, state: entry, invoiceID: invoiceID, titleID: titleID, params: params)]
+        titles = live == nil ? L14Fixture.titles : []
+        invoices = live == nil ? L14Fixture.invoices : []
+        applyGroups = live == nil ? L14Fixture.applyGroups : []
+        selectedTitleID = live == nil ? (L14Fixture.titles.first(where: \.isDefault)?.id ?? "h1") : ""
+        if live == nil { seedApply(pageID: pageID, params: params) }
     }
 
     /// invoice-apply opened from an order (`params.order`) starts with that order ticked, like the prototype's
@@ -283,6 +313,12 @@ final class L14Session: ObservableObject {
         copy.routes = Array(routes.dropLast())
         copy.titles = titles
         copy.invoices = invoices
+        copy.applyGroups = applyGroups
+        copy.liveDetail = liveDetail
+        copy.livePoints = livePoints
+        copy.pointLimit = pointLimit
+        copy.liveWithdrawals = liveWithdrawals
+        copy.liveWithdrawalsMore = liveWithdrawalsMore
         copy.selectedTitleID = selectedTitleID
         copy.selectedOrders = selectedOrders
         copy.issuerID = issuerID
@@ -328,8 +364,9 @@ final class L14Session: ObservableObject {
                 newTitleDraft = nil
             }
             routeSeq += 1
-            routes.append(L14Route(token: routeSeq, pageID: pageID, state: state, invoiceID: invoiceID ?? params["id"] ?? "i1", titleID: titleID, params: params))
-            seedApply(pageID: pageID, params: params)
+            let entry = live == nil ? state : L14Session.liveEntryState(pageID: pageID, state: state, overviewLoaded: liveOverviewLoaded)
+            routes.append(L14Route(token: routeSeq, pageID: pageID, state: entry, invoiceID: invoiceID ?? params["id"] ?? (live == nil ? "i1" : ""), titleID: titleID, params: params))
+            if live == nil { seedApply(pageID: pageID, params: params) }
         }
     }
 
@@ -460,6 +497,7 @@ final class L14Session: ObservableObject {
     }
 
     func withdrawInvoice(_ id: String) {
+        if live != nil { liveCancel(id); return }
         guard let index = invoices.firstIndex(where: { $0.id == id }) else { return }
         var copy = invoices
         copy[index].status = "CANCELLED"
@@ -477,16 +515,22 @@ final class L14Session: ObservableObject {
     }
 
     var applyCount: Int {
-        L14Fixture.applyGroups.flatMap(\.rows).filter { selectedOrders.contains($0.id) }.count
+        applyGroups.flatMap(\.rows).filter { selectedOrders.contains($0.id) }.count
     }
 
     var applyTotal: Double {
-        L14Fixture.applyGroups.flatMap(\.rows).filter { selectedOrders.contains($0.id) }.reduce(0) { $0 + $1.amount }
+        applyGroups.flatMap(\.rows).filter { selectedOrders.contains($0.id) }.reduce(0) { $0 + $1.amount }
     }
 
-    var successCount: Int { applyCount == 0 ? L14Fixture.successFallbackCount : applyCount }
+    var successCount: Int {
+        if live != nil { return appliedCount }
+        return applyCount == 0 ? L14Fixture.successFallbackCount : applyCount
+    }
 
-    var successTotal: Double { applyTotal == 0 ? L14Fixture.successFallbackAmount : applyTotal }
+    var successTotal: Double {
+        if live != nil { return appliedTotal }
+        return applyTotal == 0 ? L14Fixture.successFallbackAmount : applyTotal
+    }
 
     func successMessage() -> String {
         let countLine = lang == .en
@@ -569,6 +613,7 @@ final class L14Session: ObservableObject {
             return
         }
         guard route.pageID == "invoice-apply", route.state == "normal" else { return }
+        if live != nil { liveApply(); return }
         let submittedRoute = route.token
         submitNonce += 1
         let nonce = submitNonce
@@ -583,7 +628,13 @@ final class L14Session: ObservableObject {
     }
 
     func detailInvoice() -> L14Invoice {
-        invoices.first { $0.id == route.invoiceID } ?? invoices[0]
+        if let liveDetail, liveDetail.id == route.invoiceID { return liveDetail }
+        return invoices.first { $0.id == route.invoiceID } ?? invoices.first ?? L14Fixture.invoices[0]
+    }
+
+    /// The title an invoice was issued to: the application's own record when live, else the saved title.
+    func invoiceTitle(_ invoice: L14Invoice) -> L14Title? {
+        invoice.title ?? titles.first { $0.id == invoice.titleID }
     }
 
     func detailKey(for invoice: L14Invoice) -> String {
@@ -598,11 +649,13 @@ final class L14Session: ObservableObject {
 
     func displayedNumber(for invoice: L14Invoice, key: String) -> String? {
         guard key == "issued" else { return nil }
+        if live != nil { return invoice.invoiceNo }
         return invoice.invoiceNo ?? L14Fixture.fallbackNumber
     }
 
     func displayedIssued(for invoice: L14Invoice, key: String) -> CheinCopy? {
         guard key == "issued" else { return nil }
+        if live != nil { return invoice.issued }
         return invoice.issued ?? L14Copy.fallbackIssued
     }
 
@@ -618,6 +671,7 @@ final class L14Session: ObservableObject {
 
     func deleteTitle(_ id: String) {
         newTitleDraft = nil
+        if live != nil { liveDeleteTitle(id); return }
         withAnimation(CheinMotion.push) {
             titles.removeAll { $0.id == id }
         }
@@ -636,6 +690,7 @@ final class L14Session: ObservableObject {
             say(missing, .warning)
             return
         }
+        if live != nil { liveSaveTitle(name: name, tax: tax, company: company, isDefault: isDefault); return }
         submitNonce += 1
         let nonce = submitNonce
         let submittedRoute = route.token
@@ -704,6 +759,7 @@ final class L14Session: ObservableObject {
     }
 
     func confirmList() {
+        if live != nil { liveRecheck("list-query"); return }
         afterBusy("list-query") {
             self.setState("normal")
             self.say(L14Copy.confirmedSubmitted, .success)
@@ -712,6 +768,7 @@ final class L14Session: ObservableObject {
 
     func confirmApply() {
         guard route.pageID == "invoice-apply", route.state == "unknown" else { return }
+        if live != nil { liveRecheck("apply-query"); return }
         afterBusy("apply-query") {
             guard self.route.state == "unknown" else { return }
             self.setState("success")
@@ -720,6 +777,7 @@ final class L14Session: ObservableObject {
     }
 
     func confirmTitles() {
+        if live != nil { liveRecheck("titles-query"); return }
         afterBusy("titles-query") {
             self.setState("normal")
             self.newTitleDraft = nil
@@ -729,6 +787,7 @@ final class L14Session: ObservableObject {
 
     func confirmEdit() {
         guard route.pageID == "invoice-title-edit", route.state == "unknown" else { return }
+        if live != nil { liveRecheck("edit-query"); return }
         afterBusy("edit-query") {
             guard self.route.state == "unknown" else { return }
             self.newTitleDraft = nil
@@ -738,6 +797,7 @@ final class L14Session: ObservableObject {
     }
 
     func refreshPending() {
+        if live != nil { liveRefreshPending(); return }
         afterBusy("refresh") {
             self.setState("cancelled")
             self.say(L14Copy.withdrawConfirmed, .success)
@@ -745,6 +805,7 @@ final class L14Session: ObservableObject {
     }
 
     func retryPage() {
+        if live != nil { liveRetry(); return }
         afterBusy("retry") {
             self.setState("normal")
             self.chime(.success)
@@ -768,6 +829,7 @@ final class L14Session: ObservableObject {
     func pointGroups() -> [L14PointGroup] {
         var groups = L14Fixture.recentPoints
         if showOlderPoints { groups.append(L14Fixture.olderPoints) }
+        if let livePoints { groups = livePointWindow(livePoints) }
         return groups.compactMap { group in
             let rows = group.rows.filter { row in
                 switch pointFilter {
@@ -784,12 +846,13 @@ final class L14Session: ObservableObject {
     }
 
     func pickedPoint() -> L14Point? {
-        let all = L14Fixture.recentPoints.flatMap(\.rows) + L14Fixture.olderPoints.rows
+        let all = (livePoints ?? (L14Fixture.recentPoints + [L14Fixture.olderPoints])).flatMap(\.rows)
         return all.first { $0.id == pickedPointID }
     }
 
     func loadOlderPoints() {
         guard !showOlderPoints, !loadingOlderPoints else { return }
+        if let livePoints { revealMorePoints(livePoints); return }
         loadingOlderPoints = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
@@ -800,10 +863,14 @@ final class L14Session: ObservableObject {
     }
 
     func withdrawals() -> [L14Withdrawal] {
-        showOlderWithdrawals ? L14Fixture.withdrawals + L14Fixture.olderWithdrawals : L14Fixture.withdrawals
+        if let liveWithdrawals { return liveWithdrawals }
+        return showOlderWithdrawals ? L14Fixture.withdrawals + L14Fixture.olderWithdrawals : L14Fixture.withdrawals
     }
 
     func pickedWithdrawal() -> L14Withdrawal {
+        if let liveWithdrawals {
+            return liveWithdrawals.first { $0.id == pickedWithdrawID } ?? liveWithdrawals.first ?? L14Fixture.withdrawals[0]
+        }
         let all = L14Fixture.withdrawals + L14Fixture.olderWithdrawals
         return all.first { $0.id == pickedWithdrawID } ?? L14Fixture.withdrawals[0]
     }
@@ -812,12 +879,13 @@ final class L14Session: ObservableObject {
         switch status {
         case 1: return (L14Copy.withdrawOK, .ok)
         case 2: return (L14Copy.withdrawFail, .err)
+        case 3: return (L14Copy.withdrawStatusUnknown, .mute)
         default: return (L14Copy.withdrawing, .warn)
         }
     }
 
     func withdrawStages(_ status: Int) -> [(CheinCopy, Bool)] {
-        let past = status != 0
+        let past = status == 1 || status == 2
         let last = status == 2 ? L14Copy.returnedBalance : L14Copy.credited
         return [
             (L14Copy.stageRequest, true),
@@ -827,10 +895,14 @@ final class L14Session: ObservableObject {
         ]
     }
 
-    func serial(for id: String) -> String { "TX\(id.uppercased())20261208" }
+    func serial(for id: String) -> String {
+        if live != nil { return id }
+        return "TX\(id.uppercased())20261208"
+    }
 
     func loadOlderWithdrawals() {
         guard !showOlderWithdrawals, !loadingOlderWithdrawals else { return }
+        if live != nil { liveMoreWithdrawals(); return }
         loadingOlderWithdrawals = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
