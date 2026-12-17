@@ -14,18 +14,27 @@
   ];
   P.page({
     id: 'club-join-requests', title: '入会申请', area: '俱乐部', route: '/pages/club/detail/index (设置 › 入会审核)',
-    states: ['normal', 'empty', 'all-done'],
+    // loading … no-permission were lost when this page replaced the ops.js registration; restored (state gap).
+    states: ['normal', 'empty', 'all-done', 'loading', 'error', 'offline', 'action-failed', 'no-permission'],
     render: ({ state }) => {
-      const list = state === 'normal' ? REQS : [];
+      if (state === 'loading') return `<div role="status" aria-label="正在加载入会申请">${ui.skeleton('list')}</div>`;
+      if (state === 'error') return ui.error({ title: '入会申请没能加载', label: '重新加载' });
+      if (state === 'no-permission') return ui.noPermission({ title: '只有主理人和管理员可以审核', detail: '你的管理员身份可能已被调整，回到俱乐部看看', action: { label: '返回俱乐部', on: { back: '' } } });
+      const off = state === 'offline';
+      const top = off ? `<div class="banner err" role="status">${I('wifioff', 16)}网络未连接，联网后才能通过或拒绝</div>`
+        : state === 'action-failed' ? `<div class="banner err" role="alert">${I('warn', 16)}没能通过「小满」的申请，网络不稳定，请再试一次</div>` : '';
+      const dis = off ? ' disabled aria-disabled="true" style="opacity:.4"' : '';
+      const list = ['normal', 'offline', 'action-failed'].includes(state) ? REQS : [];
       if (!list.length) return ui.empty({ icon: 'people', title: state === 'all-done' ? '都处理完了' : '没有待处理的申请', detail: '新的入会申请会出现在这里，也会在频道 #公告 提醒管理员' });
-      return `<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all>全部通过</button></div>
-        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)}">拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)}">通过</button></div></div>`).join('')}</div>
+      return `${top}<div class="between" style="margin:0 16px 8px"><span class="small muted" data-jr-n>${list.length} 条待处理</span><button class="link small" data-jr-all${dis}>全部通过</button></div>
+        <div class="group">${list.map((r, i) => `<div class="cell jr-row" data-jr="${i}" role="group" aria-label="${esc(r.n)} 的入会申请"><img class="avatar" src="${r.a}" width="44" height="44" alt=""><div class="tx"><b>${esc(r.n)} <span class="tiny faint" style="display:inline">${esc(r.when)}</span></b><span style="white-space:normal">${r.note ? '“' + esc(r.note) + '”' : '没有留言'}</span>${r.mutual ? `<span class="tiny">${esc(r.mutual)}</span>` : ''}</div><div class="jr-acts"><button class="btn secondary small" data-jr-no aria-label="拒绝 ${esc(r.n)}"${dis}>拒绝</button><button class="btn small" style="background:#0A84FF;color:#fff" data-jr-ok aria-label="通过 ${esc(r.n)}"${dis}>通过</button></div></div>`).join('')}</div>
         <div class="group-foot">通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以选择理由。</div>`;
     },
     bind: (root) => {
       const left = () => root.querySelectorAll('.jr-row:not(.gone)').length;
       const done = (row, ok) => { row.classList.add('gone', ok ? 'ok' : 'no'); setTimeout(() => { row.remove(); const n = left(); const el = root.querySelector('[data-jr-n]'); if (el) el.textContent = n + ' 条待处理'; if (!n) P.nav.setState('all-done'); }, 360); };
       root.addEventListener('click', (e) => {
+        if (e.target.closest('[disabled]')) return;
         const row = e.target.closest('.jr-row');
         if (e.target.closest('[data-jr-ok]')) { done(row, true); P.toast('已通过'); }
         if (e.target.closest('[data-jr-no]')) P.openActionSheet({ title: '拒绝理由（会告诉对方）', items: ['名额已满', '和俱乐部方向不符', '信息不完整', '不说明理由'].map((t) => ({ t, toast: '已拒绝' })) }), done(row, false);
@@ -36,11 +45,17 @@
 
   P.page({
     id: 'club-transfer', title: '转让主理人', area: '俱乐部', route: null,
-    states: ['normal', 'confirm', 'done'],
+    // loading … no-permission: state gap (owner review pending).
+    states: ['normal', 'confirm', 'done', 'loading', 'error', 'empty', 'failed', 'pending', 'no-permission'],
     render: ({ state }) => {
+      if (state === 'loading') return `<div role="status" aria-label="正在加载可转让的成员">${ui.skeleton('list')}</div>`;
+      if (state === 'error') return ui.error({ title: '成员名单没能加载', label: '重新加载' });
+      if (state === 'no-permission') return ui.noPermission({ title: '只有主理人可以转让', detail: '管理员不能转让俱乐部，有需要请联系主理人', action: { label: '返回俱乐部', on: { back: '' } } });
+      if (state === 'empty') return ui.empty({ icon: 'people', title: '暂时没有可转让的成员', detail: '只能转让给已加入 30 天以上、完成实名认证的成员', action: { label: '邀请成员', on: { sheet: 'share' } } });
+      if (state === 'pending') return `<div class="state-box"><span class="ico">${I('clock', 26)}</span><b>转让等待阿柚确认</b><p>对方确认后生效，48 小时内未确认会自动取消。期间你仍是主理人。</p><button class="btn secondary" data-dialog='${J({ title: '撤回这次转让？', msg: '撤回后阿柚会收到通知，你可以稍后重新发起。', ok: '撤回转让', danger: true, then: { state: 'normal' } })}'>撤回转让</button></div>`;
       if (state === 'done') return `<div class="state-box">${I('check', 26)}<b>已发起转让</b><p>阿柚确认后生效，48 小时内未确认会自动取消。</p><button class="btn primary" data-back>完成</button></div>`;
       const cands = [['阿柚', '管理员 · 带队 34 次', 'assets/member/memoji-2.webp'], ['林野', '领队 · 带队 12 次', 'assets/member/memoji-1.webp'], ['老周', '成员 · 加入 1 年', 'assets/member/memoji-3.webp']];
-      return `<div class="banner" role="note">${I('warn', 16)}<span>转让后你会变成管理员，俱乐部收入和结算账户也会交给新主理人。</span></div>
+      return `${state === 'failed' ? `<div class="banner err" role="alert">${I('warn', 16)}<span>转让没有发起：阿柚还没完成实名认证，换一位成员或稍后再试</span></div>` : ''}<div class="banner" role="note">${I('warn', 16)}<span>转让后你会变成管理员，俱乐部收入和结算账户也会交给新主理人。</span></div>
         <div class="group-title">选择新主理人</div><div class="group">${cands.map(([n, d, a], i) => `<label class="cell"><img class="avatar" src="${a}" width="36" height="36" alt=""><div class="tx"><b>${n}</b><span>${d}</span></div><input type="radio" name="ct"${i === 0 ? ' checked' : ''} aria-label="选择 ${n}"></label>`).join('')}</div>
         <div class="group-foot">只能转让给已加入 30 天以上的成员。对方需要完成实名认证。</div>
         <div class="cta"><button class="btn danger" data-dialog='${J({ title: '把俱乐部转让给阿柚？', msg: '对方确认后立即生效，不能撤回。', ok: '确认转让', danger: true, then: { state: 'done' } })}'>转让</button></div>`;
@@ -76,10 +91,11 @@
           share.removeAttribute('data-sheet');
           share.addEventListener('click', () => P.poster && P.poster({ kind: 'club', title: name, sub: (root.querySelector('.clubs-a-meta span') || {}).textContent || '', img: (root.querySelector('.clubs-a-cover') || {}).dataset ? root.querySelector('.clubs-a-cover').dataset.img : '', stats: [['26', '成员'], ['4', '近期活动'], ['3', '条路线']] }));
         }
-        const manageable = ['owner', 'admin'].includes(ctx.state);
+        const ownerLike = ctx.state === 'owner' || (P.clubsA.manageStates || []).includes(ctx.state);
+        const manageable = ownerLike || ctx.state === 'admin';
         if (manageable) {
           const feed = root.querySelector('.clubs-a-feed');
-          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span><em>3</em></button><button data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}'>${I('hash', 18)}<span>频道管理</span></button>${ctx.state === 'owner' ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
+          if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span><em>3</em></button><button data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}'>${I('hash', 18)}<span>频道管理</span></button>${ownerLike ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
         }
       };
     }

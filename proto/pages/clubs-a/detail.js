@@ -8,11 +8,15 @@
   const I = P.icon;
   const at = ui.attrs;
 
+  const MANAGE_STATES = ['manage-loading', 'manage-empty', 'manage-error', 'manage-offline'];
+  A.manageStates = MANAGE_STATES;
   function ctxOf(state, params) {
     const reviewStates = ['guest-review', 'pending', 'rejected'];
     const club = Object.assign({}, A.club(params && params.id ? params : (reviewStates.includes(state) ? { id: 'c2' } : params)));
-    const role = state === 'owner' ? 'owner' : state === 'admin' ? 'admin'
+    // manage-* states are the owner's 管理 tab conditions; admin-removed is a former admin who is now a member.
+    const role = state === 'owner' || MANAGE_STATES.includes(state) ? 'owner' : state === 'admin' ? 'admin'
       : ['guest', 'guest-review', 'rejected'].includes(state) ? 'guest' : state === 'pending' ? 'pending' : 'member';
+    if (state === 'manage-empty') Object.assign(club, { members: 1, topics: 0, pending: 0 }); // a brand-new club: only the owner
     const joined = ['owner', 'admin', 'member'].includes(role);
     return { club, role, joined, manage: role === 'owner' || role === 'admin', owner: role === 'owner' };
   }
@@ -62,7 +66,7 @@
         <div class="tools">${I('clubs-a-image', 20)}${I('pin', 20)}${I('flag', 20)}</div></div></div>` : '';
     if (state === 'loading') return ui.skeleton('cards');
     if (state === 'posts-error') return composer + ui.error({ title: '帖文加载失败', detail: '网络开小差了，请稍后重试', on: { busy: '', 'busy-then': { state: c.role === 'member' ? 'normal' : c.role } } });
-    if (state === 'posts-empty' || c.club.id === 'c3') return composer + ui.empty({ icon: 'bubble', title: '暂无帖文', detail: c.joined ? '' : '入会后可发布' });
+    if (state === 'posts-empty' || state === 'manage-empty' || c.club.id === 'c3') return composer + ui.empty({ icon: 'bubble', title: '暂无帖文', detail: c.joined ? '' : '入会后可发布' });
     const notice = A.posts.find((p) => p.notice);
     return `${notice ? `<div class="clubs-a-notice" data-ca="goto-notice" role="button">${I('clubs-a-pin', 15)}<span>${esc(notice.text)}</span>${I('chev', 12)}</div>` : ''}${composer}${A.posts.map((p, i) => postCard(p, c, i)).join('')}`;
   }
@@ -71,7 +75,7 @@
   function eventsPane(state, c) {
     if (state === 'loading') return ui.skeleton('list');
     const head = c.owner ? `<div class="clubs-a-sechead"><i></i><button data-sheet="publish" aria-label="发布主题">发布${I('plus', 14)}</button></div>` : '';
-    if (state === 'events-empty' || c.club.topics === 0) return head + ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.owner ? { label: '发布主题', on: { sheet: 'publish' } } : null });
+    if (state === 'events-empty' || state === 'manage-empty' || c.club.topics === 0) return head + ui.empty({ icon: 'calendar', title: '暂时俱乐部还没有活动', action: c.owner ? { label: '发布主题', on: { sheet: 'publish' } } : null });
     return head + A.events.map((e, i) => `<div class="clubs-a-ev ev2" style="animation-delay:${i * 80}ms" ${at({ push: 'activity-detail', params: { id: e.id, clubId: c.club.id } })} role="button" aria-label="${esc(e.name)}">
       <div class="cv" style="background-image:url(${e.img})">
         <span class="st ${e.tone === 'live' ? 'live' : ''}"><i></i>${esc(e.tag)}</span>
@@ -114,16 +118,30 @@
   /* ---------------- manage ---------------- */
   function managePane(state, c) {
     const cl = c.club;
+    // 管理 tab conditions (state gap, owner review pending): loading / first use with nothing yet / failed / offline.
+    if (state === 'manage-loading') return `<div role="status" aria-label="正在加载管理数据">${ui.skeleton('list')}</div>`;
+    if (state === 'manage-error') return ui.error({ title: '管理数据没能加载', detail: '项目、成员和活动数据暂时取不到，请重试', label: '重新加载', on: { busy: '', 'busy-then': { state: 'owner' } } });
+    const off = state === 'manage-offline';
+    if (state === 'manage-empty') {
+      return `<div class="clubs-a-quick">
+          <button data-sheet="share" aria-label="分享俱乐部"><span>${I('share', 22)}</span>分享</button>
+          <button data-ca="settings" aria-label="打开俱乐部设置"><span>${I('ellipsis', 22)}</span>设置</button></div>
+        <div class="clubs-a-now"><div class="k"><i></i>现在要做</div><div class="t">发布第一个主题</div><div class="h">有了主题，成员才能报名；游玩和完成数据会出现在这里</div></div>
+        <div class="group-title">项目</div>${ui.empty({ icon: 'calendar', title: '还没有项目', detail: '发布第一个主题后，成员就能报名', action: { label: '发布主题', on: { sheet: 'publish' } } })}
+        <div class="group-title">成员</div>${ui.empty({ icon: 'people', title: '还没有其他成员', detail: '把俱乐部分享给朋友，邀请他们加入', action: { label: '邀请成员', on: { sheet: 'share' } } })}`;
+    }
+    const offBanner = off ? `<div class="banner err" role="status">${I('wifioff', 16)}网络未连接，显示的是上次缓存的数据；扫码核销和开一场需要联网</div>` : '';
+    const dis = off ? ' disabled aria-disabled="true" style="opacity:.4"' : '';
     const fold = (key, title, body) => `<div class="clubs-a-fold" data-fold="${key}"><button data-ca="fold" aria-expanded="false">${esc(title)}${I('chev', 14)}</button><div class="panel" hidden>${body}</div></div>`;
     const tools = { asheet: { title: '场次工具', items: [{ t: '现场名册与核销', push: 'club-event-ops', params: { clubId: cl.id } }, { t: '分配领队与核销员', push: 'club-roles', params: { clubId: cl.id }, pstate: 'event-scope' }, { t: '通知本场成员', push: 'club-notify', params: { clubId: cl.id, activityId: 'a1' } }] } };
-    return `<div class="clubs-a-quick">
-        <button data-ca="scan" aria-label="扫码核销"><span>${I('clubs-a-scan', 22)}</span>扫码</button>
+    return `${offBanner}<div class="clubs-a-quick">
+        <button data-ca="scan" aria-label="扫码核销"${dis}><span>${I('clubs-a-scan', 22)}</span>扫码</button>
         <button ${at({ push: 'club-group-code', params: { clubId: cl.id } })} aria-label="出示二维码"><span>${I('qr', 22)}</span>出示二维码</button>
         <button data-sheet="share" aria-label="分享俱乐部"><span>${I('share', 22)}</span>分享</button>
         ${c.owner ? `<button ${at({ push: 'club-settlement', params: { clubId: cl.id } })} aria-label="结算与分润"><span>${I('clubs-a-yuan', 22)}</span>结算</button>` : ''}
         <button data-ca="settings" aria-label="打开俱乐部设置"><span>${I('ellipsis', 22)}</span>设置</button></div>
       <div class="clubs-a-now"><div class="k"><i></i>现在要做</div><div class="t">${c.owner ? '邀请商家' : '带好眼下这一场'}</div><div class="h">${c.owner ? '选择一个项目，开始对接商家' : '管理员：成员与现场执行'}</div>
-        ${c.owner ? `<div class="row" style="gap:10px"><button class="btn primary" style="height:44px" data-ca="invite-merchant">邀请商家</button><button class="btn secondary" style="height:44px;width:auto;padding:0 18px;white-space:nowrap;flex:0 0 auto" data-ca="open-session">开一场</button></div>` : `<button class="btn secondary" style="height:44px" ${at({ push: 'club-event-ops', params: { clubId: cl.id } })}>现场名册与核销</button>`}</div>
+        ${c.owner ? `<div class="row" style="gap:10px"><button class="btn primary" style="height:44px" data-ca="invite-merchant">邀请商家</button><button class="btn secondary" style="height:44px;width:auto;padding:0 18px;white-space:nowrap;flex:0 0 auto" data-ca="open-session"${dis}>开一场</button></div>` : `<button class="btn secondary" style="height:44px" ${at({ push: 'club-event-ops', params: { clubId: cl.id } })}>现场名册与核销</button>`}</div>
       ${c.owner ? `<div class="group-title" style="margin-top:0">成员与活动概况</div><div class="clubs-a-stats"><div data-push="club-workbench" role="button" aria-label="项目 3 个，打开俱乐部管理"><b>3</b><span>项目</span></div><div data-push="club-customers" role="button" aria-label="游玩人次 128，查看客户"><b>128</b><span>游玩人次</span></div><div data-push="club-customers" role="button" aria-label="完成人次 97，查看客户"><b>97</b><span>完成人次</span></div><div data-push="club-settlement" role="button" aria-label="完成率 75.8%，查看结算"><b>75.8%</b><span>完成率</span></div></div>
         <div class="group" style="margin-bottom:6px">${A.events.map((e) => ui.cell({ title: e.name, sub: '', value: e.id === 'a1' ? '6 / 8 · 75%' : '12 / 16 · 75%', chev: false, on: { push: 'club-topic-detail', params: { topicId: e.id } } })).join('')}</div>` : ''}
       <div class="group-title">项目</div>
@@ -165,7 +183,8 @@
   /* ---------------- page ---------------- */
   P.page({
     id: 'club-detail', title: '俱乐部', area: '俱乐部', route: '/pages/club/detail/index',
-    states: ['normal', 'guest', 'guest-review', 'pending', 'rejected', 'owner', 'admin', 'loading', 'error', 'signed-out', 'gone', 'posts-empty', 'posts-error', 'events-empty', 'offline'],
+    states: ['normal', 'guest', 'guest-review', 'pending', 'rejected', 'owner', 'admin', 'loading', 'error', 'signed-out', 'gone', 'posts-empty', 'posts-error', 'events-empty', 'offline',
+      'manage-loading', 'manage-empty', 'manage-error', 'manage-offline', 'admin-removed'],
     
     nav: ({ state, params }) => {
       const c = ctxOf(state, params);
@@ -190,7 +209,8 @@
           <button class="glass-btn" data-sheet="share" aria-label="分享俱乐部">${I('share', 19)}</button></div>
           <div class="clubs-a-meta"><div>${I('people', 16)}<span>${esc(cl.type)} · ${cl.members} 名成员</span></div>
             <div>${I(cl.joinPolicy === 1 ? 'lock' : 'check', 16)}<span class="grow">${policyText}加入</span>${c.joined && !c.owner ? '<button class="clubs-a-quit" data-ca="quit" aria-label="退出俱乐部">退出</button>' : ''}</div></div>
-          ${state === 'rejected' ? '<span class="clubs-a-reason">申请未通过：本月名额已满，下月初再来吧</span>' : ''}</div>
+          ${state === 'rejected' ? '<span class="clubs-a-reason">申请未通过：本月名额已满，下月初再来吧</span>' : ''}
+          ${state === 'admin-removed' ? `<div class="banner" role="status" data-removed style="margin:12px 0 0">${I('info', 16)}<span style="flex:1">你已不是这个俱乐部的管理员，管理入口已收起。成员功能照常可用。</span><button class="btn secondary small" style="width:auto;padding:0 14px" data-ca="ack-removed">知道了</button></div>` : ''}</div>
         <div class="clubs-a-tabs">${ui.seg(tabs, defTab, 'cdt').replace('style=""', '')}</div>
         <div class="clubs-a-feed">
           ${ui.pane('cdt', 0, postsPane(state, c), defTab)}
@@ -269,6 +289,7 @@
           }, 800);
         },
         quit: () => quitSheet(cl),
+        'ack-removed': (el) => { const b = el.closest('[data-removed]'); if (b) b.remove(); },
       });
       // merchant search filter (manage › 可对接商家)
       const ms = root.querySelector('[data-ca-filter="merchant"]');
