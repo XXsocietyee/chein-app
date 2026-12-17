@@ -516,6 +516,8 @@ struct GoalsPage: View {
             goals = []
             mode = data.l04GoalPending ? "pending" : "empty"
         case .failed:
+            // Never show the prototype goals g1 / g2 under a live read failure.
+            if liveGoals == nil { goals = [] }
             mode = "error"
         case .loading:
             break
@@ -586,7 +588,7 @@ struct GoalsPage: View {
                 ForEach(listed) { goal in
                     goalCard(goal)
                 }
-                if listed.isEmpty && mode != "loading" {
+                if listed.isEmpty && mode != "loading" && mode != "error" {
                     L04StateBox(symbol: "flag", title: L04Copy.noGoals)
                 }
                 if listed.isEmpty == false {
@@ -1024,7 +1026,12 @@ struct AnniversaryPage: View {
             day = String(format: "%04d-%02d-%02d", value.referenceYear, value.month, value.day)
             liveItems = value.items
             liveCursor = value.nextCursor
-            withAnimation(CheinMotion.push) { mode = "normal" }
+            if value.items.isEmpty {
+                // A day with no memories is the prototype `empty` state, not a bare 读取更多.
+                mode = "empty"
+            } else {
+                withAnimation(CheinMotion.push) { mode = "normal" }
+            }
         case .empty:
             liveItems = []
             liveCursor = nil
