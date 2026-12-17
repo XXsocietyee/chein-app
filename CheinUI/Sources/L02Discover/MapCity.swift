@@ -43,7 +43,43 @@ struct L02SearchMap: View {
     /// Pins on the map: none while loading / empty / error (search.js render).
     private var points: [L02MapPoint] {
         guard live != "empty", live != "error", live != "loading" else { return [] }
-        return L02Map.points
+        return mapPoints
+    }
+
+    // Live data (nil: prototype sample data).
+    @State private var livePoints: [L02MapPoint]?
+    @State private var liveToken = 0
+
+    private var mapPoints: [L02MapPoint] { livePoints ?? L02Map.points }
+    private var isLive: Bool { L02Live.data != nil }
+
+    /// Live: pins around the area the player chose (roam map / located city), like the old 地图找活动.
+    private func loadLive(_ word: String) async {
+        guard let data = L02Live.data else { return }
+        liveToken += 1
+        let token = liveToken
+        mode = "loading"
+        let result = await data.l02SearchMap(L02Live.query(keyword: word, categoryID: nil, filter: session.filter))
+        guard token == liveToken, !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            if value.needsArea {
+                livePoints = []
+                mode = "no-permission"
+            } else {
+                livePoints = L02Live.mapPoints(value)
+                mode = (livePoints ?? []).isEmpty ? "empty" : "normal"
+            }
+        case .empty:
+            livePoints = []
+            mode = "empty"
+        case .failed:
+            livePoints = []
+            mode = "error"
+        case .loading:
+            mode = "loading"
+        }
+        listID = livePoints?.first?.id
     }
 
     private func visible(_ point: L02MapPoint) -> Bool {
@@ -64,9 +100,10 @@ struct L02SearchMap: View {
         .l02Screen()
         .cheinHaptic(.selection, trigger: layerTaps)
         .onAppear {
-            if mode.isEmpty { mode = state }
-            listID = L02Map.points.first?.id
+            if mode.isEmpty { mode = isLive ? "loading" : state }
+            listID = mapPoints.first?.id
         }
+        .task { await loadLive("") }
         .onChange(of: state) { mode = state }
         .onChange(of: mode) { rerender() }
     }
@@ -224,7 +261,11 @@ struct L02SearchMap: View {
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             L02MCBusyPill(title: L02MCCopy.retryConn.l02(lang), small: true) {
-                mode = "normal"
+                if isLive {
+                    Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                } else {
+                    mode = "normal"
+                }
             }
         }
         .foregroundStyle(CheinColor.destructive)
@@ -399,7 +440,7 @@ struct L02SearchMap: View {
     }
 
     private var allResults: String {
-        let count = L02Map.points.count
+        let count = mapPoints.count
         return CheinCopy(zh: "查看全部 \(count) 个结果", en: "View all \(count) results").l02(lang)
     }
 
@@ -423,7 +464,7 @@ struct L02SearchMap: View {
             }
             .zIndex(2)
         }
-        if let id = selectedID, let point = L02Map.points.first(where: { $0.id == id }) {
+        if let id = selectedID, let point = mapPoints.first(where: { $0.id == id }) {
             L02MCSheet(title: point.name.l02(lang), detent: .medium, sunk: address != nil, onClose: { selectedID = nil }) {
                 selectedBody(point)
             }
@@ -451,7 +492,11 @@ struct L02SearchMap: View {
                 cancel: L02Copy.cancel.l02(lang),
                 onConfirm: {
                     askLocation = false
-                    mode = "normal"
+                    if isLive {
+                        Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    } else {
+                        mode = "normal"
+                    }
                 },
                 onCancel: { askLocation = false }
             )
@@ -462,7 +507,7 @@ struct L02SearchMap: View {
 
     private var listTitle: String {
         if live == "normal" || live == "no-permission" || live == "offline" {
-            let count = L02Map.points.count
+            let count = mapPoints.count
             return CheinCopy(zh: "全部 \(count) 个结果", en: "All \(count) results").l02(lang)
         }
         return L02MCCopy.results.l02(lang)
@@ -502,7 +547,11 @@ struct L02SearchMap: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l02Wrap()
             L02MCBusyPill(title: L02Copy.retry.l02(lang), primary: true, wide: true) {
-                mode = "normal"
+                if isLive {
+                    Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                } else {
+                    mode = "normal"
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -513,7 +562,7 @@ struct L02SearchMap: View {
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: CheinRadius.s) {
-                    ForEach(L02Map.points) { point in
+                    ForEach(mapPoints) { point in
                         card(point)
                             .containerRelativeFrame(.horizontal)
                             .id(point.id)
@@ -536,10 +585,10 @@ struct L02SearchMap: View {
 
     /// `.dots`: 6 pt dots 5 pt apart, the current one a 16 pt white bar; follows the card pager.
     private var dots: some View {
-        let current = listID ?? L02Map.points.first?.id
-        let index = L02Map.points.firstIndex { $0.id == current } ?? 0
+        let current = listID ?? mapPoints.first?.id
+        let index = mapPoints.firstIndex { $0.id == current } ?? 0
         return HStack(spacing: CheinRadius.xs - 3) {
-            ForEach(L02Map.points) { point in
+            ForEach(mapPoints) { point in
                 let on = current == point.id
                 Capsule()
                     .fill(on ? CheinColor.primaryFill : CheinColor.textTertiary)
@@ -552,15 +601,15 @@ struct L02SearchMap: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L02MCCopy.page.l02(lang)))
-        .accessibilityValue(Text("\(index + 1) / \(L02Map.points.count)"))
+        .accessibilityValue(Text("\(index + 1) / \(mapPoints.count)"))
         .accessibilityAdjustableAction { direction in
             var next = index
             switch direction {
-            case .increment: next = min(L02Map.points.count - 1, index + 1)
+            case .increment: next = min(mapPoints.count - 1, index + 1)
             case .decrement: next = max(0, index - 1)
             @unknown default: break
             }
-            withAnimation(CheinMotion.push) { listID = L02Map.points[next].id }
+            withAnimation(CheinMotion.push) { listID = mapPoints[next].id }
         }
     }
 
@@ -593,7 +642,7 @@ struct L02SearchMap: View {
     private func open(_ point: L02MapPoint) {
         selectedID = nil
         showList = false
-        session.open(CheinLink.to(point.page), item: point.id)
+        session.open(CheinLink.to(point.page), item: point.item ?? point.id)
     }
 
     private func captionTap() {
@@ -601,6 +650,14 @@ struct L02SearchMap: View {
         if live == "error" {
             guard !retrying else { return }
             retrying = true
+            if isLive {
+                Task { @MainActor in
+                    await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines))
+                    retrying = false
+                    retryDone += 1
+                }
+                return
+            }
             Task {
                 try? await Task.sleep(nanoseconds: L02MCTiming.busy)
                 retrying = false
@@ -608,7 +665,7 @@ struct L02SearchMap: View {
                 mode = "normal"
             }
         } else {
-            listID = L02Map.points.first?.id
+            listID = mapPoints.first?.id
             showList = true
         }
     }
@@ -618,7 +675,11 @@ struct L02SearchMap: View {
         areaTaps += 1
         searchingArea = true
         Task {
-            try? await Task.sleep(nanoseconds: L02MCTiming.search)
+            if isLive {
+                await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines))
+            } else {
+                try? await Task.sleep(nanoseconds: L02MCTiming.search)
+            }
             searchingArea = false
             showArea = false
             dropStagger = L02MCTiming.redrop
@@ -634,6 +695,10 @@ struct L02SearchMap: View {
         let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
         session.say(word.isEmpty ? L02MCCopy.showAll : CheinCopy(zh: "搜索「\(word)」", en: "Search “\(word)”"), lang)
         dropStagger = L02MCTiming.drop
+        if isLive {
+            Task { @MainActor in await loadLive(word) }
+            return
+        }
         mode = "loading"
         Task {
             try? await Task.sleep(nanoseconds: L02MCTiming.busy)
@@ -642,6 +707,10 @@ struct L02SearchMap: View {
     }
 
     private func reloadAfterFilter() {
+        if isLive {
+            Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            return
+        }
         Task {
             try? await Task.sleep(nanoseconds: L02MCTiming.short)
             dropStagger = L02MCTiming.drop
