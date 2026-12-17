@@ -192,8 +192,9 @@ struct L02ScanEntry: View {
         HStack(spacing: CheinRadius.s) {
             tool(
                 system: "qrcode",
-                title: CheinCopy(zh: "模拟扫码", en: "Simulate scan"),
-                label: CheinCopy(zh: "模拟扫到门店码", en: "Simulate scanning shop code")
+                // Live opens the real camera scanner, so the button must not say 模拟 (simulate).
+                title: L02SocialLive.data != nil ? CheinCopy(zh: "扫码", en: "Scan") : CheinCopy(zh: "模拟扫码", en: "Simulate scan"),
+                label: L02SocialLive.data != nil ? CheinCopy(zh: "打开相机扫码", en: "Open the camera to scan") : CheinCopy(zh: "模拟扫到门店码", en: "Simulate scanning shop code")
             ) {
                 if L02SocialLive.data != nil {
                     // Live: the real camera scanner instead of the simulated shop code.
