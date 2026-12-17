@@ -386,7 +386,7 @@ struct MyTeamsView: View {
             .buttonStyle(L10Press())
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
-            .cheinHaptic(.medium, trigger: createTaps)
+            .cheinHaptic(.light, trigger: createTaps)
         }
     }
 
@@ -442,10 +442,10 @@ struct MyTeamsView: View {
     }
 
     private func teamCard(_ row: MyTeam, group: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                open(row, group: group)
-            } label: {
+        Button {
+            open(row, group: group)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     faceStack(count: row.faceCount)
                     VStack(alignment: .leading, spacing: 2) {
@@ -455,31 +455,37 @@ struct MyTeamsView: View {
                     Spacer(minLength: 0)
                     L10Badge(text: row.badge.text(lang), tone: row.tone)
                 }
-                .contentShape(Rectangle())
+                HStack(alignment: .center, spacing: CheinRadius.s) {
+                    HStack(spacing: 4) {
+                        L10Text(copy: row.members, style: .footnote, color: CheinColor.textSecondary)
+                        if let pending = row.pending {
+                            L10Text(copy: CheinCopy(zh: "·", en: "·"), style: .footnote, color: CheinColor.textSecondary)
+                            L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if row.action != nil {
+                        Color.clear.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    }
+                }
             }
-            .buttonStyle(L10Press())
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                HStack(spacing: 4) {
-                    L10Text(copy: row.members, style: .footnote, color: CheinColor.textSecondary)
-                    if let pending = row.pending {
-                        L10Text(copy: CheinCopy(zh: "·", en: "·"), style: .footnote, color: CheinColor.textSecondary)
-                        L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
-                    }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(L10Press())
+        .overlay(alignment: .bottomTrailing) {
+            if let action = row.action {
+                L10MiniButton(title: action.text(lang), kind: row.actionPrimary ? .primary : .plain, teamMini: true) {
+                    act(row, group: group)
                 }
-                Spacer(minLength: 0)
-                if let action = row.action {
-                    L10MiniButton(title: action.text(lang), kind: row.actionPrimary ? .primary : .plain, teamMini: true) {
-                        act(row, group: group)
-                    }
-                }
+                .padding(.trailing, CheinSpace.side)
+                .padding(.bottom, 8)
             }
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .contentShape(CheinRadius.continuous(CheinRadius.m))
-        .onTapGesture { open(row, group: group) }
         .padding(.horizontal, CheinSpace.side)
         .transition(.opacity.combined(with: .move(edge: .trailing)))
         .accessibilityElement(children: .contain)
@@ -500,10 +506,10 @@ struct MyTeamsView: View {
     }
 
     private func nearbyCard(_ team: NearbyTeam) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                applyTapped(team)
-            } label: {
+        Button {
+            applyTapped(team)
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
                     faceStack(count: team.faceCount)
                     VStack(alignment: .leading, spacing: 2) {
@@ -518,26 +524,31 @@ struct MyTeamsView: View {
                         tone: team.applied ? .warn : .neutral
                     )
                 }
+                HStack {
+                    L10Text(copy: team.members, style: .footnote, color: CheinColor.textSecondary)
+                    Spacer(minLength: 0)
+                    Color.clear.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                }
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 14)
+            .padding(.bottom, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        }
+        .buttonStyle(L10Press())
+        .overlay(alignment: .bottomTrailing) {
+            Button {
+                router.to(CheinLink.to("roam-map"))
+            } label: {
+                L10Text(copy: CheinCopy(zh: "在地图上看", en: "View on map"), style: .footnote, color: CheinColor.accent)
+                    .frame(minHeight: CheinHit.minimum)
             }
             .buttonStyle(L10Press())
-            HStack {
-                L10Text(copy: team.members, style: .footnote, color: CheinColor.textSecondary)
-                Spacer(minLength: 0)
-                Button {
-                    router.to(CheinLink.to("roam-map"))
-                } label: {
-                    L10Text(copy: CheinCopy(zh: "在地图上看", en: "View on map"), style: .footnote, color: CheinColor.accent)
-                        .frame(minHeight: CheinHit.minimum)
-                }
-                .buttonStyle(L10Press())
-            }
+            .padding(.trailing, CheinSpace.side)
+            .padding(.bottom, 2)
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 14)
-        .padding(.bottom, 2)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-        .contentShape(CheinRadius.continuous(CheinRadius.m))
-        .onTapGesture { applyTapped(team) }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .contain)
     }
