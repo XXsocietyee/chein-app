@@ -1,8 +1,11 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// `club-workbench` is the mini-program's legacy redirect shell: it shows a skeleton and, after 1.6 s,
 /// pushes the club detail "manage" tab. The error state offers a busy retry and a way back to the club.
+/// With a registered `L09ClubOfficeData` it reads the account's owned clubs (as the old route did): exactly one opens
+/// that club's 管理 tab, several show a picker, none shows 还没有可管理的俱乐部, a failed read shows the error state.
 struct WorkbenchScreen: View {
     @State private var state: String
     /// Set once the automatic 1.6 s redirect has fired (or the page was left), so it never fires twice.
@@ -11,6 +14,10 @@ struct WorkbenchScreen: View {
     @State private var backTaps = 0
     @State private var arrived = 0
     @State private var skeletonShown = false
+    @State private var liveOwned: [L09OwnedClub] = []
+    @State private var liveSingle: Int?
+    @State private var liveRun = 0
+    @State private var signingIn = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -18,19 +25,36 @@ struct WorkbenchScreen: View {
         _state = State(initialValue: state)
     }
 
+    @MainActor private var live: L09ClubOfficeData? { L09Live.data }
+
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "俱乐部管理", en: "Club management"),
             onBack: leave
         ) {
-            if state == "error" {
+            switch state {
+            case "error":
                 errorBody
-            } else {
+            case "clubs":
+                clubPicker
+            case "no-club":
+                noClubBody
+            case "signed-out":
+                L09SignedOutStatus(
+                    detail: CheinCopy(zh: "登录后管理你的俱乐部", en: "Sign in to manage your club"),
+                    onSignIn: { signingIn = true }
+                )
+            default:
                 redirectBody
             }
         }
+        .task(id: liveRun) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            signInSheet
+        }
         .task(id: state) {
-            guard state == "normal" else { return }
+            // Live pages redirect from the owned-clubs read, never from the sample timer.
+            guard live == nil, state == "normal" else { return }
             try? await Task.sleep(nanoseconds: OfficeWait.redirect)
             guard !Task.isCancelled, state == "normal", !redirected else { return }
             redirected = true
@@ -38,6 +62,11 @@ struct WorkbenchScreen: View {
         }
         .task(id: retrying) {
             guard retrying else { return }
+            if live != nil {
+                retrying = false
+                liveRun += 1
+                return
+            }
             try? await Task.sleep(nanoseconds: OfficeWait.save)
             guard !Task.isCancelled, retrying else { return }
             retrying = false
@@ -45,6 +74,71 @@ struct WorkbenchScreen: View {
             enterClub()
         }
         .cheinHaptic(.success, trigger: arrived)
+    }
+
+    @MainActor @ViewBuilder private var signInSheet: some View {
+        if let live {
+            live.l09SignInView()
+        }
+    }
+
+    @MainActor private func loadLive() async {
+        guard let live else { return }
+        guard live.l09SignedIn else {
+            state = "signed-out"
+            return
+        }
+        state = "loading"
+        liveSingle = nil
+        let result: CheinLoad<[L09OwnedClub]> = await live.l09OwnedClubs()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            liveOwned = []
+            state = "no-club"
+        case .failed:
+            state = "error"
+        case .loaded(let clubs):
+            liveOwned = clubs
+            if clubs.count == 1, let only = clubs.first {
+                liveSingle = only.id
+                guard !redirected else { return }
+                redirected = true
+                arrived += 1
+                enterClub()
+            } else {
+                state = clubs.isEmpty ? "no-club" : "clubs"
+            }
+        }
+    }
+
+    /// Several owned clubs: pick the one to manage (the old route's owned-clubs list).
+    private var clubPicker: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            OfficeText(copy: CheinCopy(zh: "选择要管理的俱乐部", en: "Choose a club to manage"), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+                .padding(.horizontal, CheinSpace.side)
+            L09SettlementCard {
+                ForEach(Array(liveOwned.enumerated()), id: \.offset) { index, club in
+                    L09SettlementRow(title: L09Live.server(club.name), divided: index > 0) {
+                        open(club.id)
+                    }
+                }
+            }
+        }
+    }
+
+    /// No owned club: one forward action, 创建俱乐部.
+    private var noClubBody: some View {
+        OfficeStatus(
+            symbol: "person.3",
+            title: CheinCopy(zh: "还没有可管理的俱乐部", en: "No club to manage yet"),
+            detail: CheinCopy(zh: "成为俱乐部主理人后，可在这里管理俱乐部", en: "Once you host a club, you can manage it here"),
+            actionTitle: CheinCopy(zh: "创建俱乐部", en: "Create a club"),
+            hugAction: true,
+            action: { office.open(CheinLink.to("club-create")) }
+        )
     }
 
     private var redirectBody: some View {
@@ -119,7 +213,17 @@ struct WorkbenchScreen: View {
     }
 
     private func enterClub() {
-        office.open(CheinLink.to("club-detail") + "?id=c1&tab=manage")
+        if let id = liveSingle {
+            open(id)
+        } else if liveOwned.isEmpty, live == nil {
+            office.open(CheinLink.to("club-detail") + "?id=c1&tab=manage")
+        } else if !liveOwned.isEmpty {
+            state = "clubs"
+        }
+    }
+
+    private func open(_ clubID: Int) {
+        office.open(CheinLink.to("club-detail") + "?id=\(clubID)&tab=manage")
     }
 }
 

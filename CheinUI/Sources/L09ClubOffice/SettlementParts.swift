@@ -24,6 +24,8 @@ struct L09SettlementTopic: Sendable {
     let ok: Bool
     /// Only a credited topic has a ledger number. A pending one shows "—" in its sheet.
     let creditNo: String?
+    /// A live (server) topic: the sheet lists only the server's lines, never the sample fee or credit number.
+    var live: Bool = false
 
     var sheetTitle: CheinCopy {
         CheinCopy(zh: "\(name.zh) · 主题结算", en: "\(name.en) · Theme settlement")
@@ -37,6 +39,7 @@ struct L09SettlementTopic: Sendable {
     var sheetRows: [L09SettlementLine] {
         var rows = lines
         rows.append(paid)
+        if live { return rows }
         rows.append(L09SettlementLine(key: CheinCopy(zh: "平台服务费", en: "Platform service fee"), value: CheinCopy(zh: "6%", en: "6%")))
         let number = creditNo.map { CheinCopy(zh: $0, en: $0) }
         rows.append(L09SettlementLine(key: CheinCopy(zh: "入账单号", en: "Credit no."), value: number))
@@ -49,6 +52,8 @@ struct L09SettlementLedger: Sendable {
     let record: String
     let voucher: String
     let amount: String
+    /// Live ledger status; the sample rows are all 已计酬.
+    var status: CheinCopy? = nil
 
     var title: CheinCopy {
         CheinCopy(zh: "核销 #\(number)", en: "Redeem #\(number)")
@@ -130,6 +135,7 @@ enum L09SettlementData {
 enum L09SettlementSheet: Identifiable, Equatable {
     case topic(Int)
     case session
+    case liveSession(Int)
     case ledger(Int)
     case stage
 
@@ -137,6 +143,7 @@ enum L09SettlementSheet: Identifiable, Equatable {
         switch self {
         case .topic(let index): return "topic-\(index)"
         case .session: return "session"
+        case .liveSession(let index): return "live-session-\(index)"
         case .ledger(let index): return "ledger-\(index)"
         case .stage: return "stage"
         }
