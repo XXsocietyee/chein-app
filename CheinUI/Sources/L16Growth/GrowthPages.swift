@@ -769,7 +769,8 @@ struct LeaderboardPage: View {
     private func podiumColumn(_ row: L16BoardRow, rank: Int) -> some View {
         let side = rank == 1 ? CheinSpace.rowHeight + CheinRadius.s : CheinSpace.fieldHeight
         return Button {
-            bus.push(CheinLink.to("user-profile"), param: "u\(rank + 2)", lang: lang)
+            // Live board rows carry no member link the profile page can open safely; the sample keeps its demo profile.
+            if liveBoard == nil { bus.push(CheinLink.to("user-profile"), param: "u\(rank + 2)", lang: lang) }
         } label: {
             VStack(spacing: CheinRadius.xs / 2) {
                 if rank == 1 {
@@ -820,7 +821,7 @@ struct LeaderboardPage: View {
 
     private func rankRow(place: Int, row: L16BoardRow) -> some View {
         Button {
-            bus.push(CheinLink.to("user-profile"), param: "u5", lang: lang)
+            if liveBoard == nil { bus.push(CheinLink.to("user-profile"), param: "u5", lang: lang) }
         } label: {
             rankLine(place: place, name: row.name.text(lang), mark: row.mark, tone: row.tone, points: score(row.points), mine: false)
                 .padding(.horizontal, CheinSpace.side)
