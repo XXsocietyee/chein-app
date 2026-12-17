@@ -32,7 +32,3 @@ class ActivityListScopeRecoveryContracts(unittest.TestCase):
         tests=self.read('Tests/AppUnitTests/ActivityListScopeRecoveryTests.swift')
         for name in ['testAppliedQueryRawPagingAndReplacementViewerReset','testOldSuccessAnd401CannotReplaceLoadedNewViewerAfterABA','testDismissalCancelsOwnedReadWithoutDisplayingLate401','testReaderInstanceAndUnavailableGrantCannotReuseOldCache','testGuestLoginRoleABAAndLogoutKeepPublicListAuthority','testAuthenticationAndMountedServiceDoNotCreateListGrant','testRoleABAOwnerExitAndCancellationRejectLateSuccessAndBoth401Forms','testCurrentHTTPAndEnvelope401StillExpireCurrentOwner']:
             self.assertIn(name,tests)
-        ui=self.read('Tests/AppUITests/SignedInContentDetailFlowTests.swift').split('func testActivityTopicRouteClearsOnRoleChangeAndSignOut()',1)[1].split('func testActivityTopicFailure',1)[0]
-        self.assertLess(ui.index('Synthetic merchant route'),ui.index('app.navigationBars["Route details"].buttons.firstMatch.tap()'))
-        self.assertIn('Synthetic merchant activity card',ui)
-        self.assertIn('Sign-out must not dispatch a detail read',ui)

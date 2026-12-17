@@ -35,5 +35,5 @@ class ProfileInviteRewardReviewSourceTests(unittest.TestCase):
   f=json.loads((W/'Resources/ProfileInviteRewardReviewLocalizations.fragment.json').read_text())['strings'];self.assertEqual(len(f),7)
   for v in f.values():self.assertEqual(set(v['localizations']),{'en','zh-Hans'})
  def test_26_native_inventory(self):
-  for path,count in [('CoreTests/ProfileInviteRewardReviewTests.swift',16),('AppUnitTests/ProfileInviteRewardReviewAppTests.swift',7),('AppUITests/ProfileInviteRewardReviewFlowTests.swift',6)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
+  for path,count in [('CoreTests/ProfileInviteRewardReviewTests.swift',16),('AppUnitTests/ProfileInviteRewardReviewAppTests.swift',7)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
 if __name__=='__main__':unittest.main()

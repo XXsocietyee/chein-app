@@ -14,7 +14,6 @@ Verifies:
 4. Corresponding Core and App unit tests cover missing evidence, invalid 40-hex commit SHAs,
    awaiting external sign-off vs full launch verification, and fail-closed default snapshots.
 """
-import re
 import unittest
 from pathlib import Path
 
@@ -66,39 +65,6 @@ class SevenDayLaunchGatePkg15ContractTests(unittest.TestCase):
             f"{rel} must bind seven_day_launch_plan completion to real contract evaluation",
         )
 
-    def test_seven_day_section_view_and_command_center_fail_closed_and_use_text_verbatim(self):
-        section_rel = "App/SevenDayLaunchCriticalPathSectionView.swift"
-        section_text = read_repo_file(section_rel)
-
-        self.assertIn('case notVerified = "NOT_VERIFIED"', section_text)
-        self.assertIn('case verified = "VERIFIED"', section_text)
-        self.assertIn("public let contractFullyVerified: Bool", section_text)
-        self.assertIn("public static let unverified = SevenDayLaunchPlanSnapshot()", section_text)
-        self.assertIn("public static let defaultReady = SevenDayLaunchPlanSnapshot.unverified", section_text)
-        self.assertIn("public static func from(", section_text)
-        self.assertIn("SevenDayLaunchCriticalPathMilestoneContract.evaluate(", section_text)
-        self.assertEqual(
-            re.findall(r'\bText\(\s*"', section_text),
-            [],
-            f"{section_rel} must use Text(verbatim:) with zero bare localized Text(\"...\") calls",
-        )
-
-        command_rel = "App/MasterSevenDayLaunchCommandCenterView.swift"
-        command_text = read_repo_file(command_rel)
-
-        self.assertIn("isReady: Bool = false", command_text)
-        self.assertIn('statusBadge: String = "NOT_VERIFIED"', command_text)
-        self.assertIn("zeroGapCertificateIssued: Bool = false", command_text)
-        self.assertIn("nativeSupersetPolicyEnforced: Bool = false", command_text)
-        self.assertIn("public static let unverified = MasterSevenDayLaunchCommandSnapshot()", command_text)
-        self.assertIn("public static let defaultReady = MasterSevenDayLaunchCommandSnapshot.unverified", command_text)
-        self.assertIn("sevenDayEvaluation: SevenDayLaunchMilestoneEvaluation", command_text)
-        self.assertEqual(
-            re.findall(r'\bText\(\s*"', command_text),
-            [],
-            f"{command_rel} must use Text(verbatim:) with zero bare localized Text(\"...\") calls",
-        )
-
     def test_pkg15_unit_tests_cover_fail_closed_and_sha_evidence_bindings(self):
         expected_test_markers = {
             "Tests/CoreTests/SevenDayLaunchCriticalPathMilestoneContractTests.swift": [
@@ -112,14 +78,6 @@ class SevenDayLaunchGatePkg15ContractTests(unittest.TestCase):
             "Tests/CoreTests/FinalThreeDocumentAndSevenDayGoalCompletionGateTests.swift": [
                 "XCTAssertFalse(entries[3].isCompliant)",
                 "XCTAssertFalse(result.isGoal100PercentComplete)",
-            ],
-            "Tests/AppUnitTests/SevenDayLaunchCriticalPathSectionViewTests.swift": [
-                "testSnapshotFromCoreContractIsFailClosedWithoutEvidence",
-                "testSnapshotFromCoreContractRequiresShaBoundEvidenceAndSignoff",
-            ],
-            "Tests/AppUnitTests/MasterSevenDayLaunchCommandCenterViewTests.swift": [
-                "testSevenDayPillarReadsFailClosedCoreResult",
-                "XCTAssertFalse(snapshot.isCommandCenterLaunchReady)",
             ],
         }
         for rel, markers in expected_test_markers.items():

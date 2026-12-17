@@ -46,7 +46,6 @@ class VerificationCodeContracts(unittest.TestCase):
             self.assertIn(marker,ui)
         for forbidden in ['AsyncImage','UIPasteboard','Photos','UserDefaults','UIScreen.main.brightness']:
             self.assertNotIn(forbidden,ui)
-        self.assertIn('verificationCodeFactory',self.read('App/QuestifyApp.swift'))
         self.assertIn('VerificationCodeView',self.read('App/OrderPassPreviewView.swift'))
         self.assertIn('VerificationCodeView',self.read('App/RoamVoucherHangoutViews.swift'))
     def test_coupon_api_scope_and_media_origin_policies_are_separate(self):

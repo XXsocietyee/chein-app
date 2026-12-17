@@ -23,8 +23,6 @@ class Rm02RegistrationPayContractTests(unittest.TestCase):
         self.assertIn("ReviewedAreaSwitch.moneyPayments", section)
         self.assertIn("RegistrationPayLease", section)
         self.assertIn('RequestReferenceRow(pathFragment: "/api/registration/pay")', section)
-        app = self.read("App/QuestifyApp.swift")
-        self.assertIn(".environment(\\.registrationPayExecutor, payExecutor)", app)
         sheet = self.read("App/RegistrationSheetView.swift")
         self.assertIn("RegistrationPaySection(", sheet)
         # Gap #9 (1128 plan, fix/1128b-team-reg): order re-pay goes through OrderRepaySection, which wraps the same

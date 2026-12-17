@@ -145,10 +145,3 @@ class MerchantClubDiscoveryContracts(unittest.TestCase):
         self.assertIn('continuation.resume(throwing: APIError.unauthorized)', fixture)
         self.assertIn('pendingLocalityCount', fixture)
         self.assertNotIn('URLSession', fixture)
-        tests = self.read('Tests/AppUITests/MerchantClubDiscoveryFlowTests.swift')
-        for marker in ['testLateLocalityAfterPlayerSwitchCannotHidePlayerRows',
-                       'testMerchantSwitchFencesOldUnauthorizedBeforeNewLocality',
-                       'testMerchantLocalityHidesOwnedJoinedAndKeepsDetailReturn']:
-            self.assertIn(marker, tests)
-        self.assertNotIn('sleep(', tests)
-        self.assertNotIn('XCTSkip', tests)

@@ -30,17 +30,11 @@
     "App/HostTipViews.swift": {
       "yuan": 1
     },
-    "App/MPGap/PlayRoam/NearbyAndHistoryGapViews.swift": {
-      "unit": 3
-    },
     "App/MPParityPassSession.swift": {
       "yuan": 2
     },
     "App/ModUpgradeView.swift": {
       "joinzh": 4
-    },
-    "App/NativeR2/Components/CYJoinCountdownRow.swift": {
-      "unit": 1
     },
     "App/NativeR2/Motion/MotionR2Metrics.swift": {
       "unit": 1

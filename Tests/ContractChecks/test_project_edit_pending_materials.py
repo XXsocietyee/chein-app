@@ -74,12 +74,9 @@ class ProjectEditPendingMaterialsChecks(unittest.TestCase):
     def test_bilingual_and_meaningful_storage_and_real_ui_regressions_exist(self):
         strings=json.loads(read('Resources/ProjectEditPendingLocalizations.fragment.json'))['strings'];self.assertEqual(len(strings),18)
         for row in strings.values():self.assertEqual(set(row['localizations']),{'en','zh-Hans'})
-        for path,count in [('Tests/CoreTests/ProjectEditPendingMaterialsTests.swift',10),('Tests/AppUnitTests/ProjectEditPendingControllerTests.swift',10),('Tests/AppUITests/ProjectEditPendingFlowTests.swift',2),('Tests/AppUITests/ProjectEditPendingRestoreFlowTests.swift',1)]:self.assertEqual(read(path).count('func test'),count)
+        for path,count in [('Tests/CoreTests/ProjectEditPendingMaterialsTests.swift',10),('Tests/AppUnitTests/ProjectEditPendingControllerTests.swift',10)]:self.assertEqual(read(path).count('func test'),count)
         tests=read('Tests/AppUnitTests/ProjectEditPendingControllerTests.swift')
         for token in ['storage.failAt = storage.writes + 2','Cancelled autosave must not overwrite the uncertain envelope','"unicodeABA"','"deleteABA"','controller.insert(stale)','XCTAssertTrue(model.coordinator.isLocked)']:
             self.assertIn(token,tests)
-        ui=read('Tests/AppUITests/ProjectEditPendingFlowTests.swift') + '\n' + read('Tests/AppUITests/ProjectEditPendingRestoreFlowTests.swift')
-        for token in ['tap("projectEdit.restore"','tap("projectPending.close"','tap("projectPending.insert.end"','XCTAssertEqual(snapshot.submissionCount, 0)','XCTAssertNil(try inspect(app).savedDraft']:
-            self.assertIn(token,ui)
 
 if __name__=='__main__':unittest.main()

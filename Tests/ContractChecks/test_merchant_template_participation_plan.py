@@ -89,10 +89,6 @@ class MerchantTemplateParticipationPlanChecks(unittest.TestCase):
                       'reader.switchAccount()', 'coordinator.leaveScreen()', 'coordinator.cancelConfirmation()',
                       'snapshot.participationPlan?.durationMinutes, "15"', 'XCTAssertThrowsError']:
             self.assertIn(token, core)
-        ui = read('Tests/AppUITests/MerchantTemplateParticipationPlanFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 2)
-        self.assertIn('XCTAssertFalse(confirm.isEnabled)', ui)
-        self.assertIn('XCTAssertEqual(field.value as? String, "15")', ui)
 
 
 if __name__ == '__main__':

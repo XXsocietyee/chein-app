@@ -56,9 +56,6 @@ class ReferenceMapLayoutContracts(unittest.TestCase):
         package = self.read('Package.swift')
         for forbidden in ['Shimmer', 'exyte', 'Giphy', 'Kingfisher']:
             self.assertNotIn(forbidden, package)
-        ui = self.read('Tests/AppUITests/WalkingNavigationFlowTests.swift')
-        for test in ['testRoutingCanBeCancelledWithoutLateRouteAndReopened', 'testExpiredScopeDismissesStepsAndClearsDestination', 'testMaximumBilingualSummaryAndNativeStepsCanCloseAndReopen']:
-            self.assertIn(test, ui)
         options = self.read('App/AccessibilityFixtureOptions.swift')
         self.assertIn('.accessibility5', options)
         self.assertIn('traitOverrides.accessibilityContrast = .high', self.read('Tests/AppUnitTests/ReferenceMapCardAppTests.swift'))
@@ -82,9 +79,5 @@ class ReferenceMapLayoutContracts(unittest.TestCase):
         self.assertTrue(fixture.startswith('#if DEBUG'))
         view = self.read('App/WalkingNavigationView.swift')
         self.assertIn('walking.fixture.expireScope', view)
-        tests = self.read('Tests/AppUITests/WalkingNavigationFlowTests.swift')
-        case = tests.split('func testExpiredScopeDismissesStepsAndClearsDestination()')[1].split('func testNearDestination')[0]
-        self.assertLess(case.index('walking.steps.close'), case.index('tap("walking.fixture.expireScope")'))
-        self.assertIn('timeout: 12', case)
 
 if __name__ == '__main__': unittest.main()

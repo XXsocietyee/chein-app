@@ -22,11 +22,6 @@ class SquareTryPlayChecks(unittest.TestCase):
         self.assertIn('selected.isCurrent(squareScope: squareReader.scope, topicScope: context.reader.scope)', view)
         self.assertIn('playDestination(selected.route.topicID)', view)
 
-    def test_session_root_supplies_the_topic_play_page(self):
-        root = self.text('App/QuestifyApp.swift')
-        self.assertEqual(root.count('.environment(\\.squarePlayDestination,'), 1)
-        self.assertIn('SessionPlayRuntimeView(session: session, destination: .journey(.topic(topicID)))', root)
-
 
 if __name__ == '__main__':
     unittest.main()

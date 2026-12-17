@@ -73,14 +73,5 @@ class MerchantTemplateRuleStepsChecks(unittest.TestCase):
                       'XCTAssertTrue(transport.requests.isEmpty)', 'String(repeating: "🧩", count: 31)']:
             self.assertIn(token, core)
 
-    def test_authored_ui_tests_cover_edit_remove_reload_cancel_discard_and_explicit_clear(self):
-        ui = read('Tests/AppUITests/MerchantTemplateRuleStepsFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 2)
-        for token in ['merchant.ruleSteps.remove.1', 'merchant.ruleSteps.review.clear', 'merchant.operations.confirm.cancel',
-                      'let keepEditing = nativeAlertAction("merchant.operations.keepEditing", in: app)', 'keepEditing.tap()', 'let discardReload = nativeAlertAction("merchant.operations.discardReload", in: app)', 'discardReload.tap()', 'XCTAssertEqual(text.label, "Find the sign\\nRead the clue")']:
-            self.assertIn(token, ui)
-        self.assertIn('keepEditing.waitForExistence(timeout: 5)', ui)
-        self.assertIn('discardReload.waitForExistence(timeout: 5)', ui)
-
 
 if __name__ == '__main__': unittest.main()

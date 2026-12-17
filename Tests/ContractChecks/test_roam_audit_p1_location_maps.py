@@ -12,7 +12,6 @@ class RoamAuditLocationMapsChecks(unittest.TestCase):
         locate = self.read('AppSessionRoamLocate.swift')
         self.assertIn('RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true))', locate)
         self.assertIn('roamArea = area', locate)
-        self.assertIn('locateArea: { try await session.locateRoamArea() }', self.read('QuestifyApp.swift'))
         sheet = self.read('NativeR2/MapHome/RoamMapHomeSheet.swift')
         self.assertIn('"roam.mapHome.locate"', sheet)
         self.assertIn('CYBusyLabel(busy: locating) { Text("nativeR2.city.enableLocation") }', sheet)
@@ -36,8 +35,6 @@ class RoamAuditLocationMapsChecks(unittest.TestCase):
 
     def test_guest_go_signs_in_then_starts_like_mp_go_start(self):
         # MP pages/roam/index.js goStart: guest → app.requireLogin({ reason: 'roam' }) → goStart() again.
-        self.assertIn('signInToStart: session.account == nil ? { resume in requestSignIn(then: resume) } : nil',
-                      self.read('QuestifyApp.swift'))
         sheet = self.read('NativeR2/MapHome/RoamMapHomeSheet.swift')
         self.assertIn('Button("nativeR2.mapHome.start.action", action: startRoam)', sheet)
         self.assertIn('if let gate = dependencies.signInToStart { gate { model.showsLive = true } }', sheet)

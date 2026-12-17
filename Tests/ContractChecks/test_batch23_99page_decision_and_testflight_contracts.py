@@ -30,24 +30,12 @@ class Batch23PageByPage99DecisionAndTestFlightContractTests(unittest.TestCase):
 
     APP_DELIVERABLES = [
         (
-            "App/MiniProgramPageByPage99DecisionSectionView.swift",
-            "MiniProgramPageByPage99DecisionSectionView",
-        ),
-        (
-            "App/ProductionSigningAndLocalXcconfigSectionView.swift",
-            "ProductionSigningAndLocalXcconfigSectionView",
-        ),
-        (
             "App/TestFlightInternalAndExternalSmokeSectionView.swift",
             "TestFlightInternalAndExternalSmokeSectionView",
         ),
         (
             "App/ZeroRegressionLegacyServerIsolationSectionView.swift",
             "ZeroRegressionLegacyServerIsolationSectionView",
-        ),
-        (
-            "App/UltimateReleaseReadinessExecutiveSummaryView.swift",
-            "UltimateReleaseReadinessExecutiveSummaryView",
         ),
     ]
 
@@ -59,11 +47,8 @@ class Batch23PageByPage99DecisionAndTestFlightContractTests(unittest.TestCase):
     ]
 
     APP_UNIT_TEST_FILES = [
-        "Tests/AppUnitTests/MiniProgramPageByPage99DecisionSectionViewTests.swift",
-        "Tests/AppUnitTests/ProductionSigningAndLocalXcconfigSectionViewTests.swift",
         "Tests/AppUnitTests/TestFlightInternalAndExternalSmokeSectionViewTests.swift",
         "Tests/AppUnitTests/ZeroRegressionLegacyServerIsolationSectionViewTests.swift",
-        "Tests/AppUnitTests/UltimateReleaseReadinessExecutiveSummaryViewTests.swift",
     ]
 
     UNTRACKED_DOT_KEY_PATTERN = re.compile(

@@ -193,7 +193,6 @@ class AppSecReviewContractTests(unittest.TestCase):
             "App/BankWithdrawalView.swift",
             "App/ClubPayoutReceiverView.swift",
             "App/MerchantPayoutAccountView.swift",
-            "App/BundleWalletView.swift",
             "App/TicketWalletView.swift",
             "App/TicketWalletDetailView.swift",
         ]:

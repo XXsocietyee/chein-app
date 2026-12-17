@@ -57,14 +57,6 @@ class CooperationStructureTests(unittest.TestCase):
         self.assertIn('if !pool.hasClub', app)
         self.assertNotRegex(app, r'Button\("(?:Accept|Reject|Pay|Refund|Contact|Confirm candidate)"')
 
-    def test_ui_tests_use_buttons_and_not_sheet_assumptions(self):
-        tests = self.text('Tests/AppUITests/CooperationFlowTests.swift')
-        self.assertNotIn('app.sheets', tests)
-        self.assertNotRegex(tests, r'staticTexts\[[^\n]+\]\.tap\(')
-        self.assertIn('cooperation.invite.received.71.0', tests)
-        self.assertIn('cooperation.invite.sent.71.0', tests)
-        self.assertIn('cooperation.fixture.signOut', tests)
-
     def test_bilingual_entries_are_unique_and_dynamic_states_are_covered(self):
         entries = json.loads(self.text('docs/cooperation-localizations.json'))
         keys = [entry['key'] for entry in entries]

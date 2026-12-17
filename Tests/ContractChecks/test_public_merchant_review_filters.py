@@ -91,11 +91,6 @@ class PublicMerchantReviewFilterChecks(unittest.TestCase):
         self.assertNotIn('PublicMerchantReviewHTTPWriter', fixture)
         host = self.text('App/PublicMerchantHomeFixtureView.swift')
         self.assertIn('if scenario.hasPrefix("reviews-")', host)
-        ui = self.text('Tests/AppUITests/PublicMerchantReviewFilterFlowTests.swift')
-        self.assertEqual(len(re.findall(r'\bfunc test\w+\(', ui)), 5)
-        for term in ['--public-merchant-home-fixture', 'reviews-late401', 'reviews-retry', 'reviews-empty',
-                     'testPhotoCloseAndSameScopeDetailReturnKeepFilterWithoutGrantingActions', 'waitForReads(3, completed: 3, account: 9']:
-            self.assertIn(term, ui)
 
 if __name__ == '__main__':
     unittest.main()

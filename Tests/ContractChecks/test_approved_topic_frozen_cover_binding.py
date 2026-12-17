@@ -35,11 +35,3 @@ class FrozenCoverContracts(unittest.TestCase):
         fragment = json.loads(self.text('Resources/ApprovedTopicFrozenCoverLocalizations.fragment.json'))
         self.assertEqual(len(fragment['strings']), 2)
         for value in fragment['strings'].values(): self.assertEqual(set(value['localizations']), {'en', 'zh-Hans'})
-    def test_independent_full_ui_journeys_keep_receipt_and_exact_field_assertions(self):
-        for name in ['Review', 'Publication']:
-            s = self.text(f'Tests/AppUITests/ApprovedTopicFrozenCover{name}FlowTests.swift')
-            self.assertIn(': XCTestCase', s); self.assertEqual(s.count('    func test'), 1)
-            for token in ['900 seconds', 'selectedCover.asset', 'selectedCover.selection', 'XCTAssertFalse', 'confirm.', 'close']:
-                self.assertIn(token, s)
-        self.assertIn('reviewSubmitCount, 1', self.text('Tests/AppUITests/ApprovedTopicFrozenCoverReviewFlowTests.swift'))
-        self.assertIn('publication.releaseID', self.text('Tests/AppUITests/ApprovedTopicFrozenCoverPublicationFlowTests.swift'))

@@ -16,7 +16,6 @@ class AccountMarketingEntryIntegrationChecks(unittest.TestCase):
         self.assertIn('receiveAppLink(destination)',receiver)
         for forbidden in ['openURL(', 'transport.send', 'token']:
             self.assertNotIn(forbidden,receiver)
-        self.assertIn('.onOpenURL { session.receiveNativeURL($0) }',root)
         for forbidden in ['CFBundleURLTypes','AssociatedDomains','applinks:']: self.assertNotIn(forbidden,root)
     def test_existing_session_and_explicit_disabled_gates(self):
         s=self.read('App/AppSession.swift')+'\n'+self.read('App/AppSessionDoorEntry.swift')

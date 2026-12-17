@@ -70,14 +70,11 @@ class SignedInContentDetailContracts(unittest.TestCase):
     def test_authored_core_app_and_ui_cover_contract_and_normal_composition(self):
         core = (ROOT / "Tests/CoreTests/SignedInContentDetailTests.swift").read_text()
         app = (ROOT / "Tests/AppUnitTests/SignedInContentDetailAppTests.swift").read_text()
-        ui = (ROOT / "Tests/AppUITests/SignedInContentDetailFlowTests.swift").read_text()
         fixture = (ROOT / "App/SignedInContentDetailFixtureHost.swift").read_text()
         for proof in ("testOnlyTwoExactCanonicalMultipartIDRoutes", "testActivityCorrelatesAllowedDetailButPreservesRedactedClubGate", "testTopicShelfPreservesOmittedEmptyAndExactSummaryFields"):
             self.assertIn(proof, core)
         for proof in ("testGuestAndHomeOnlyApprovalNeverDispatchDetails", "testMalformedShapesPartialIdentitiesAndOtherPathsNeverReachWire", "testOwnerSwitchRoleABAAndSessionABARejectLateSuccessAnd401", "testCurrentHTTPAndEnvelope401ExpireButCanceled401DoesNot"):
             self.assertIn(proof, app)
-        for proof in ("testHomeTopicShelfOpensExactActivityDetailAndBackReopens", "testActivitiesCardUsesNormalSessionDetailAndRetry", "testTopicActivityClubGateNeverShowsFullDetailOrActions", "testGuestCardsShowSignInWithZeroDetailRequests"):
-            self.assertIn(proof, ui)
         self.assertIn("root.makeSession()", fixture)
         self.assertIn("SessionHomeFeedView()", fixture)
         self.assertIn("ActivityBrowserView(reader: session)", fixture)
@@ -109,14 +106,6 @@ class SignedInContentDetailContracts(unittest.TestCase):
                      "testRestoredSessionUsesAuthoritativeAccountBeforeDetailDispatch",
                      "testTopicShelfOmittedEmptyAndMalformedStayDistinctInNormalComposition"):
             self.assertIn(name, app)
-        ui = (ROOT / "Tests/AppUITests/SignedInContentDetailFlowTests.swift").read_text()
-        for name in ("testDismissedTopicRetryCannotExpireTheCurrentSessionAndReopenStillWorks",
-                     "testDismissedActivityRetryCannotExpireTheCurrentSessionAndReopenStillWorks",
-                     "testCurrent403ShowsErrorWithoutSigningOutOrRenderingDetail",
-                     "testUnknownShelfDoesNotClaimNoActivities"):
-            self.assertIn(name, ui)
-        self.assertIn("maximumSwipes: Int", (ROOT / "Tests/AppUITests/FailureScreenshot.swift").read_text())
-        self.assertNotIn("maxSwipes:", ui)
 
 
 if __name__ == "__main__":

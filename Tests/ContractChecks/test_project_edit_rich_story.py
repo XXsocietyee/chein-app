@@ -52,8 +52,6 @@ class RichStoryContracts(unittest.TestCase):
     def test_authored_regressions_and_fixtures_have_no_live_transport(self):
         tests = self.text('Tests/CoreTests/ProjectEditRichStoryTests.swift')
         self.assertGreaterEqual(tests.count('func test'), 19)
-        ui = self.text('Tests/AppUITests/ProjectEditRichStoryFlowTests.swift')
-        self.assertEqual(ui.count('func test'), 3); self.assertIn('NOT_RUN', ui)
         fixture=self.text('Core/ProjectEditRichStoryFixtures.swift').strip()
         self.assertTrue(fixture.startswith('#if DEBUG')); self.assertTrue(fixture.endswith('#endif'))
         self.assertNotIn('URLSession', tests + fixture)

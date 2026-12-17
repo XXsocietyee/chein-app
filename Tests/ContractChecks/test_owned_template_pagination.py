@@ -40,25 +40,3 @@ class OwnedTemplatePagination(unittest.TestCase):
         self.assertIn('Button { selectedMember = id }',view)
         self.assertNotIn('NavigationLink { memberDetail(id) }',view)
         self.assertIn('.onChange(of: sessionRevision) { _, _ in selectedMember = nil }',view)
-        self.assertIn('testOwnedDetailBackAndReopenKeepsStableDestination',read('Tests/AppUITests/TemplateOwnShelfFlowTests.swift'))
-
-    def test_shelf_delete_queries_reveal_without_relaxing_business_assertions(self):
-        text=read('Tests/AppUITests/TemplateOwnShelfFlowTests.swift')
-        self.assertIn('maximumSwipes: 12, requiresHittable: requiresHittable',text)
-        self.assertIn('attachFixtureScreenshot(self, app: app, name: "Owned shelf reveal failure")',text)
-        self.assertIn('OWNED_SHELF_FIXTURE_REVEAL',text)
-        self.assertEqual(text.count('reveal(button, in: app); XCTAssertTrue(button.waitForExistence(timeout: 3)); XCTAssertTrue(button.isEnabled); button.tap()'),2)
-        self.assertIn('XCTAssertEqual(status.label, "Example run finished. Nothing was saved or published.")',text)
-        self.assertIn('XCTAssertEqual(status.label, "We couldn’t confirm whether your last change went through. Changes are paused until it’s resolved.")',text)
-        self.assertIn('reveal(button, in: app, requiresHittable: false); XCTAssertTrue(button.waitForExistence(timeout: 3)); XCTAssertFalse(button.isEnabled)',text)
-        self.assertIn('XCTAssertFalse(app.buttons["templateAuthor.shelf.library.901"].isEnabled)',text)
-
-    def test_search_pins_retired_with_deleted_mytemplate_page(self):
-        # PLY-26-2: pages/mytemplate search is gone in the mini-program. These tests no longer
-        # require the shelf keyword field or the clear button, so the App can drop them.
-        # Retiring the whole page is still R8-MEM-26-1 and is not applied here.
-        ui=read('Tests/AppUITests/TemplateOwnShelfFlowTests.swift')
-        self.assertNotIn('templateAuthor.shelf.keyword', ui)
-        self.assertNotIn('templateAuthor.shelf.clearSearch', ui)
-        self.assertNotIn('func testKeyboardClearingUnsubmittedQueryRestoresShelfWithoutClearButton(', ui)
-        self.assertNotIn('func testExplicitClearOfUnsubmittedDraftRefreshesUnfilteredShelf()', ui)

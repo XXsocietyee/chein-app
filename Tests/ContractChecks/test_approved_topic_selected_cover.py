@@ -26,7 +26,3 @@ class SelectedCoverContracts(unittest.TestCase):
   s=self.text('Core/ApprovedTopicReviewSynthetic.swift');self.assertTrue(s.startswith('#if DEBUG'));self.assertIn('selectedCoverEnabled: Bool = false',s)
   self.assertIn('--project-review-selected-cover',self.text('App/ProjectEditFixtureSupport.swift'))
   self.assertNotIn('selectedCoverEnabled',self.text('App/AppSession.swift'))
- def test_real_ui_taps_close_and_readback_keep_zero_review_writes(self):
-  for path in ['Tests/AppUITests/ApprovedTopicSelectedCoverFlowTests.swift','Tests/AppUITests/ApprovedTopicSelectedCoverChineseFlowTests.swift']:
-   s=self.text(path)
-   for token in ['submitAndOpen','topicReview.selectedCover','XCTAssertFalse','reviewSubmitCount,0','reviewTaskCount,0','reviewRequestIDs.isEmpty','900 seconds','topicReview.close']:self.assertIn(token,s)

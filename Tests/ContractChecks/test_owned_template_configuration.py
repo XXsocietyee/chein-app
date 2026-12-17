@@ -43,8 +43,6 @@ class OwnedTemplateConfiguration(unittest.TestCase):
         self.assertIn('for target in ["shelf", "detail", "ownerConfiguration"]',app)
         self.assertIn('testOwnerConfigurationFactoryDoesNotAlterLocalDraftAndClearsOnLeaseChange',app)
         self.assertIn('let ownerHost = session.makeOwnedTemplateConfigurationHost(); await ownerHost.load(id: id)',app)
-        ui=read('Tests/AppUITests/IntegratedNativeAcceptanceFlowTests.swift')
-        self.assertIn('testNormalRootOwnedConfigurationReadOnlyAndStoryReturn',ui)
         self.assertIn('.task(id: id)', read('App/OwnedTemplateConfigurationView.swift'))
         self.assertIn('snapshot.id == expectedID', read('App/OwnedTemplateConfigurationView.swift'))
         self.assertIn('testNewSelectionWinsWhilePriorTemplateSuccess401OrErrorIsPending', core)

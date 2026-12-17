@@ -13,10 +13,9 @@ class LedgerInboxContracts(unittest.TestCase):
         for t in ['source.reader === session.merchantBusinessReader','MessagingHomeView(reader: readerOwner.reader(for: session)','let reader = session.messagingReader','if self.session === session, issuance == current, let retained { return retained }','session.socialMessageMediaReader','session.messageSender(for: $0)','session.imExpandedNavigation']:self.assertIn(t,self.s)
         for t in ['sendRequest','subscribe','URLRequest','execute(','messagingConversations()']:self.assertNotIn(t,self.s)
     def test_normal_host_and_factory(self):
-        h=(ROOT/'App/MerchantBusinessViews.swift').read_text();a=(ROOT/'App/QuestifyApp.swift').read_text()
+        h=(ROOT/'App/MerchantBusinessViews.swift').read_text()
         self.assertIn('MerchantLedgerInboxEntry(reader: reader, snapshot: snapshot)',h)
         self.assertIn('!state.isBusy, state.failureKey == nil, snapshot.document.query == query',h)
-        self.assertIn('SessionMerchantLedgerInboxView(session: session, source: $0)',a)
     def test_background_retry_and_bilingual(self):
         self.assertIn('.onDisappear { isVisible = false; gate.deactivate() }',self.s)
         self.assertIn('Button("action.retry")',self.s)

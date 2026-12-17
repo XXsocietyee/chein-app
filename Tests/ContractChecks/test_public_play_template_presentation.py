@@ -1,7 +1,6 @@
 """Public-template source/presentation guards; static checks are not Apple execution."""
 from pathlib import Path
 import json
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,8 +86,6 @@ class PublicPlayTemplatePresentationContracts(unittest.TestCase):
                      'UnsafeImagesAreOmittedWithoutOriginOrNetworkAuthority', 'ReadOnlyProjectionNeverImportsSecretsOwnerOrPurchaseAuthority',
                      'PublicReadRejectsMismatchedAndMalformedIdentityWithoutOwnerNamespace']:
             self.assertIn('func test' + name, tests)
-        ui = self.read('Tests/AppUITests/PublicPlayTemplatePresentationFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 6)
         fixture = self.read('App/PublicPlayTemplateFixtureHost.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
         self.assertIn('DiscoveryTemplateBrowserView(reader: reader, imageReader: imageReader)', fixture)

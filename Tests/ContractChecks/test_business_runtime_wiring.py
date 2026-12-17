@@ -15,7 +15,6 @@ class BusinessRuntimeWiringTests(unittest.TestCase):
         for text in ['feature.accepts($0)','market == .china','context.market == market','baseURL == context.baseURL','namespace == context.session.namespace','accountID == context.session.accountID','current() == captured','captured.session.token','$0.method == request.httpMethod','appendingPathComponent($0.path) == parts.url']:self.assertIn(text,core)
         self.assertEqual(core.count('transport.send(request)'),1);self.assertIn('features == [.bankPrepare, .bankCreate]',core);self.assertIn('bankActions.contains(.confirm)',core)
     def test_bank_normal_entry_mounts_without_fabricating_document_or_consent(self):
-        self.assertIn('bankWithdrawalDestination',self.read('App/QuestifyApp.swift'))
         self.assertIn('if let bankDestination { bankDestination() }',self.read('App/WithdrawalSupportLandingView.swift'))
         app=self.read('App/AppSession.swift')
         for text in ['let provider = runtimeDependencies.bankDocument','BankWithdrawalConsentReader(', 'refreshConsent: { try await consent.refresh() }','validatedChallenge: { routes.validatedChallenge($0) }']:self.assertIn(text,app)

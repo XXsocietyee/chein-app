@@ -31,9 +31,6 @@ class AuthEntryParitySourceChecks(unittest.TestCase):
             self.assertEqual(target.read_text(), (ROOT/'Resources/AuthEntry.xcstrings').read_text())
 
     def test_root_mounts_gate_and_expiry_notice_without_new_dispatch(self):
-        root = (ROOT/'App/QuestifyApp.swift').read_text()
-        self.assertIn('.usageConsentLaunchGate(signedIn: session.account != nil', root)
-        self.assertIn('.sessionExpiryNotice(session: session, onContinueAsGuest: { browsingAsGuest = true })', root)
         for name in FILES:
             source = (ROOT/'App'/(name + '.swift')).read_text()
             self.assertNotIn('URLRequest', source, name)

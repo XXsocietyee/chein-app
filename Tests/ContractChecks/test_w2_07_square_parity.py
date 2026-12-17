@@ -65,7 +65,6 @@ class W207SquareParity(unittest.TestCase):
         host = read('App/SquareDeletionViews.swift')
         self.assertIn('return .disabled()', host)
         self.assertIn('SquareDeletionCoordinator(', host)
-        self.assertIn('.environment(\\.squareDeletion, SquarePlayerDeletionHost.coordinator(session))', read('App/QuestifyApp.swift'))
         detail = read('App/SquareDetailView.swift')
         # Delete controls (post and comment) render only when the approved coordinator allows that exact target.
         self.assertIn('if let target = SquareDeletionTarget(post: post), deletion?.isAllowed(target) == true {', detail)

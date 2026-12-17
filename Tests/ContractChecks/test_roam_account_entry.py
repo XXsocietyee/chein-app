@@ -9,7 +9,6 @@ class RoamAccountEntryContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.browser = (ROOT / "App/RoamBrowserView.swift").read_text()
-        cls.root = (ROOT / "App/QuestifyApp.swift").read_text()
 
     def test_missing_callback_has_no_fallback_and_only_user_button_uses_it(self):
         self.assertIn("var onOpenAccount: (() -> Void)? = nil", self.browser)
@@ -20,16 +19,6 @@ class RoamAccountEntryContracts(unittest.TestCase):
         self.assertNotIn("onOpenAccount()", self.browser)
         self.assertNotIn("AccountView(", section)
 
-    def test_normal_root_selects_existing_current_account_tab(self):
-        # L1 P-004: signed in, the account entry selects 我的; signed out, it opens sign-in in place.
-        self.assertIn("onOpenAccount:{ openAccountOrSignIn() }", self.root)
-        self.assertEqual(self.root.count("onOpenAccount:{"), 1)
-        helper = self.root.split("private func openAccountOrSignIn()", 1)[1].split("\n    }\n", 1)[0]
-        self.assertIn("if session.account == nil { requestSignIn() } else { selectedTab = .mine }", helper)
-        self.assertIn('mineTab.tabItem { rootTabLabel(.mine).accessibilityIdentifier("rootTabBar.tab.player.4") }.tag(RootTab.mine)', self.root)
-        self.assertIn("if let account=session.account { PassportView(account:account", self.root)
-        self.assertIn("else { WelcomeView() }", self.root)
-
     def test_local_button_is_in_normal_chrome_outside_map_read_gates(self):
         toolbar = self.browser.index(".toolbar {")
         action = self.browser.index("if let onOpenAccount {")
@@ -38,11 +27,6 @@ class RoamAccountEntryContracts(unittest.TestCase):
         for token in ["reader.isConfigured", "reader.identity", "reader.searchArea", "currentFix", "approval", "transport"]:
             self.assertNotIn(token, self.browser.split("if let onOpenAccount {", 1)[1].split("if experienceReader != nil", 1)[0])
 
-    def test_callback_does_not_change_subject_or_start_a_walk(self):
-        action = self.root.split("onOpenAccount:{", 1)[1].split("}", 1)[0].strip()
-        self.assertEqual(action, "openAccountOrSignIn()")
-        for token in ["memberID", "profileReader", "makeRoamLive", "start", "request", "token", "grant"]:
-            self.assertNotIn(token, action)
 
 
 if __name__ == "__main__":

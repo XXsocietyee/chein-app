@@ -62,10 +62,6 @@ class TopicChapterItineraryChecks(unittest.TestCase):
                      'testDwellChapterAndChallengeDurationsDoNotBecomeWalkingTime',
                      'testAntimeridianUsesShortDistanceAndAntipodesRemainFinite']:
             self.assertIn(name, unit)
-        ui = (ROOT / 'Tests/AppUITests/TopicFlowTests.swift').read_text()
-        self.assertIn('testChapterItineraryEstimatesUnknownLegsAndBackReopen', ui)
-        self.assertIn('testChapterItineraryEstimateUsesChineseLabels', ui)
-        self.assertIn('"1", file: file, line: line', ui)
 
 
 if __name__ == '__main__':

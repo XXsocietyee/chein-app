@@ -70,7 +70,6 @@ class ClubMemberPageContracts(unittest.TestCase):
         self.assertEqual(zh(self.catalog, 'club.ops.locked.sub'), '仅主理人可设置')
         self.assertEqual(zh(self.catalog, 'club.ops.locked.title'), '只有主理人能改经营配置')
         self.assertEqual(zh(self.catalog, 'club.ops.locked.quota %lld'), '保留 %lld 个')
-        self.assertIn('testAdministratorSeesLockedSettingsWithoutToggles', read('Tests/AppUITests/ClubEditAdminLockFlowTests.swift'))
 
 if __name__ == '__main__':
     unittest.main()

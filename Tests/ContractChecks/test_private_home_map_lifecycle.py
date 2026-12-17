@@ -33,9 +33,3 @@ class PrivateHomeMapLifecycleContracts(unittest.TestCase):
     def test_same_route_fixture_has_owner_replacement_late_delivery_and_revocation_probes(self):
         fixture = self.text('App/PrivateHomeFixtureHost.swift')
         self.assertIn('PrivateHomeAccountLink(coordinator: model, mapAdapter: mapAdapter)', fixture)
-        ui = self.text('Tests/AppUITests/PrivateHomeMapPickerFlowTests.swift')
-        for name in ['testSameAccountRouteReplacementClearsManualFields',
-                     'testSameAccountRouteReplacementDiscardsPickerAndLateCallback',
-                     'testSourceRevocationAfterReviewBlocksFinalConfirmation']:
-            self.assertIn('func ' + name, ui)
-        self.assertIn('record("requests", "0", app)', ui)

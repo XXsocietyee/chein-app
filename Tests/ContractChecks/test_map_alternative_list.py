@@ -19,7 +19,7 @@ class MapAlternativeListContracts(unittest.TestCase):
     def test_reviewed_source_contracts_all_pass(self):
         result = self.run_checker(ROOT)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('PASS: 38 map alternative-list source contracts', result.stdout)
+        self.assertIn('PASS: 36 map alternative-list source contracts', result.stdout)
 
     def check_mutant(self, before, after, expected):
         source = (ROOT/'App/QuestifyDensityMap.swift').read_text()

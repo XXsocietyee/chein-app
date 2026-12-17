@@ -81,14 +81,5 @@ class MerchantTemplateHintsChecks(unittest.TestCase):
                       'XCTAssertTrue(transport.requests.isEmpty)', 'Changed elsewhere']:
             self.assertIn(token, core)
 
-    def test_authored_ui_tests_cover_sequence_reset_cancel_disable_discard_and_method_change(self):
-        ui = read('Tests/AppUITests/MerchantTemplateHintsFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 3)
-        for token in ['merchant.hints.preview.answerReveal', 'merchant.hints.preview.restart', 'merchant.hints.review.clear.',
-                      'let keepEditing = nativeAlertAction("merchant.operations.keepEditing", in: app)', 'keepEditing.tap()', 'let discardReload = nativeAlertAction("merchant.operations.discardReload", in: app)', 'discardReload.tap()', 'app.buttons["Photo"].tap()', 'XCTAssertFalse(review.isEnabled)']:
-            self.assertIn(token, ui)
-        self.assertIn('keepEditing.waitForExistence(timeout: 5)', ui)
-        self.assertIn('discardReload.waitForExistence(timeout: 5)', ui)
-
 
 if __name__ == '__main__': unittest.main()

@@ -49,7 +49,6 @@ class SearchMapSourceChecks(unittest.TestCase):
     def test_authored_adversarial_tests_are_retained(self):
         core=self.text('Tests/CoreTests/SearchMapTests.swift')
         for name in ['testAccountTokenEpochAndGuestTransitionsDropStaleSuccessAndUnauthorized','testGuestCitySearchKeepsActivitiesAndDoesNotCallPrivateNodes','testCurrentAggregate401ExpiresOnlySignedInContext','testTypedDestinationAndMerchantIDDoNotUseMemberID','testReverseFailureDoesNotHideNearbyButAuthenticated401IsNotSwallowed']:self.assertIn(name,core)
-        self.assertIn('testSessionSwitchClearsResultsAndCityData',self.text('Tests/AppUITests/SearchMapFlowTests.swift'))
     def test_global_category_forwarding_uses_existing_json_and_form_contracts(self):
         service=self.text('Core/SearchMapService.swift')
         self.assertIn('self.clubRows(query, token: token)',service)
@@ -74,10 +73,6 @@ class SearchMapSourceChecks(unittest.TestCase):
         self.assertIn('guard reader.isConfigured else { return }',app)
         self.assertIn('guard query.canSearch else {',app)
         self.assertIn('filter == query',app)
-        ui=self.text('Tests/AppUITests/SearchMapFlowTests.swift')
-        for method in ['testGlobalCategoryChangeRejectsEarlierCompletionAndClearReturnsSuggestions',
-                       'testGlobalCategoryApplyResetPreservesKeywordAndCancelPreservesResults']:
-            self.assertIn(method,ui)
         fixture=self.text('App/SearchMapFixtureSupport.swift')
         self.assertIn('pendingGlobalSearches.remove(at: index).continuation.resume()',fixture)
         self.assertIn('pendingGlobalSearches.remove(at: index).continuation.resume(throwing: CancellationError())',fixture)

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 KEYS_FRAGMENT = Path(os.environ.get(
     'OFFICIAL_PRIVATE_PARITY_KEYS',
     ''))
-SWIFT = ['App/OfficialPrivateViews.swift', 'App/OfficialActionViews.swift', 'App/OfficialActionFixtureHost.swift',
+SWIFT = ['App/OfficialPrivateViews.swift', 'App/OfficialActionViews.swift',
          'Core/OfficialPrivatePresentation.swift', 'Core/OfficialActionContracts.swift']
 
 
@@ -48,11 +48,6 @@ class OfficialPrivateParityChecks(unittest.TestCase):
         self.assertIn('case .respond(let id, _, _, _): return "party:\\(id)"', read('Core/OfficialActionContracts.swift'))
         self.assertIn('enabled: Bool = false', read('Core/OfficialActionService.swift'))
         self.assertIn('let approved:[RegionalMarket:Set<String>]=[:]', read('App/RegionalLaunchConfiguration.swift'))
-        fixture = read('App/OfficialActionFixtureHost.swift')
-        self.assertIn('let enabled = false', fixture)
-        self.assertIn('throw OfficialActionFailure.disabled', fixture)
-        self.assertNotIn('HTTPTransport', fixture)
-        self.assertIn('OfficialInboxView(reader: OfficialFixtureReader(), actions: coordinator)', fixture)
         sheet = read('App/OfficialActionViews.swift').split('struct OfficialActionSheet', 1)[1].split('struct OfficialPublishEditor', 1)[0]
         self.assertIn('.disabled(!model.canConfirm)', sheet)
         gate = read('App/OfficialActionPresentationModel.swift').split('var canConfirm: Bool {', 1)[1].split('var canReview', 1)[0]

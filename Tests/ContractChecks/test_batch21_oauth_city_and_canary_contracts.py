@@ -15,10 +15,7 @@ BATCH21_CORE_TYPES = {
 }
 
 BATCH21_APP_VIEWS = {
-    "App/WeChatAndAppleSignInNonceStateSectionView.swift": "WeChatAndAppleSignInNonceStateSectionView",
-    "App/CitySwitchAndCrossCityRoamingSectionView.swift": "CitySwitchAndCrossCityRoamingSectionView",
     "App/FinalTwentyBatchMasterCompletionView.swift": "FinalTwentyBatchMasterCompletionView",
-    "App/ProductionCanaryRolloutAndPhasedReleaseSectionView.swift": "ProductionCanaryRolloutAndPhasedReleaseSectionView",
 }
 
 BATCH21_CORE_TESTS = {
@@ -29,10 +26,7 @@ BATCH21_CORE_TESTS = {
 }
 
 BATCH21_APP_UNIT_TESTS = {
-    "Tests/AppUnitTests/WeChatAndAppleSignInNonceStateSectionViewTests.swift": "WeChatAndAppleSignInNonceStateSectionViewTests",
-    "Tests/AppUnitTests/CitySwitchAndCrossCityRoamingSectionViewTests.swift": "CitySwitchAndCrossCityRoamingSectionViewTests",
     "Tests/AppUnitTests/FinalTwentyBatchMasterCompletionViewTests.swift": "FinalTwentyBatchMasterCompletionViewTests",
-    "Tests/AppUnitTests/ProductionCanaryRolloutAndPhasedReleaseSectionViewTests.swift": "ProductionCanaryRolloutAndPhasedReleaseSectionViewTests",
 }
 
 

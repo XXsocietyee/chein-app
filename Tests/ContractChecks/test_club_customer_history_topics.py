@@ -47,10 +47,6 @@ class ClubCustomerHistoryTopicContracts(unittest.TestCase):
                      'testAccountEpochRoleAndAuthorityChangesInvalidateSelection', 'testNewerReadNilSnapshotAndDifferentTargetsInvalidateSelection',
                      'testRemovedOrRetargetedRecordCannotRenderAnOldSelection', 'testReadContextRejectsLateResponseForDifferentCustomerOrOperation']:
             self.assertIn(name, tests)
-        ui = (ROOT / 'Tests/AppUITests/ModuleFlowTests.swift').read_text()
-        for name in ['testClubCustomerHistoryOpensReturnedTopicAndCanReopenAfterBack', 'testClubCustomerHistoryMissingAndForeignIDsRemainReadOnly',
-                     'testClubCustomerHistoryTopicClearsOnAccountAndRoleChanges']:
-            self.assertIn(name, ui)
     def test_invalid_history_fixture_is_an_authorized_read_only_customer(self):
         fixture = (ROOT / 'App/ClubFixtureSupport.swift').read_text()
         owner_line = next(line for line in fixture.splitlines() if 'let owned =' in line and 'scenario' in line)

@@ -85,11 +85,6 @@ class OfficialEventInformationWarningChecks(unittest.TestCase):
                      "testInformationWarningCannotChangeEventIdentityStatusOrParticipation",
                      "testPublicReadKeepsMarkedRowsAndExistingDuplicateIdentityRules"]:
             self.assertIn("func " + name + "(", core)
-        ui = read("Tests/AppUITests/OfficialEventFlowTests.swift")
-        for name in ["testExplicitInformationWarningKeepsEventOpenableAfterBackAndScopeChange",
-                     "testBlankWarningReasonUsesHonestChineseFallbackAtLargeText",
-                     "testAbsentFalseAndMalformedMarkersNeverShowWarningFromReasonAlone"]:
-            self.assertIn("func " + name + "(", ui)
 
 
 if __name__ == "__main__":

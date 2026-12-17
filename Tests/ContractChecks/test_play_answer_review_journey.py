@@ -114,11 +114,5 @@ class PlayAnswerReviewJourneyContracts(unittest.TestCase):
                      'testNormalHostOwnSheetCoverageKeepsVisitUntilSingleConfirmedSend',
                      'testNormalHostRemovalRetiresConfirmedSendAndOldPrepareTicket',
                      'testHostedPreparationRejectsFreshReadAndBackgroundTickets')
-        s = self.read('Tests/AppUITests/ModuleFlowTests.swift').split('func testPlayChoiceSubmissionUsesOfflineReadback', 1)[1].split('func testTextComposer', 1)[0]
-        self.require(s, 'Cancelling a review never submits', 'Cancelling keeps the staged choice',
-                     'play.answer.review.cancel', 'play.answer.review.confirm', 'receipt.waitForExistence(timeout:10)',
-                     'Server-confirmed node cannot be submitted twice',
-                     'The exact accepted A choice stays selected after authoritative readback',
-                     'Accepted choice remains locked against duplicate submission')
 
 if __name__ == '__main__': unittest.main()

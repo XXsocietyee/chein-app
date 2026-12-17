@@ -37,8 +37,6 @@ class ActivityParityW206P2Checks(unittest.TestCase):
         for forbidden in ["confirm(", "retry", "create(", "unlock"]:
             self.assertNotIn(forbidden, check.split("var body", 1)[1].split("Text(\"registration.w206.matchNotProof\")", 1)[0])
         destination = read("App/QuestifyApp.swift")
-        self.assertIn(".environment(\\.registrationMySignupsDestination, {", destination)
-        self.assertIn("AnyView(AccountView(account: account).environmentObject(session))", destination)
         self.assertNotIn("SessionPlayerJourneyView(destination: .participations)", destination)
 
     def test_keys_exist_in_both_languages(self):

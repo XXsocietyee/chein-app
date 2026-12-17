@@ -31,7 +31,8 @@ CATALOG_NAME = 'StoryGuide.json'
 SWIFT_ENUMS = ROOT / 'Core/StoryContent.swift'
 
 # Narrative still compiled into a view. Lane-owned; this gate does not edit those screens.
-# docs/release/receipts/k29-story-data.md lists the same six.
+# docs/release/receipts/k29-story-data.md lists six; App/NPCAISceneGuardSectionView.swift was deleted with
+# the old screens (b5040145e), so five remain.
 REMAINING = (
     ('App/ShopNPCFixtureView.swift',
      'Ah, a fellow wanderer! The tea house has stood here since 1920. Look for the third red lantern near the courtyard: the stamp is tucked behind it. 欢迎来到老茶馆，印章就在第三盏红灯笼后面。'),
@@ -43,8 +44,6 @@ REMAINING = (
      'A separate synthetic chapter story.'),
     ('App/StoryRuleEditorView.swift',
      'A quiet corner of the square.'),
-    ('App/NPCAISceneGuardSectionView.swift',
-     'Tea is still warm. Keep your voice low near the window.'),
 )
 
 

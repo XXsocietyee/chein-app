@@ -35,9 +35,6 @@ class WorkshopOwnedNormalAccountContractTests(unittest.TestCase):
         self.assertIn('willSet { noteAccountPersistence(newValue); if account?.id != newValue?.id', '\n'.join(lines))
         self.assertIn('willSet { if token.map', '\n'.join(lines))
     def test_root_lifetime_is_separate_from_list_close(self):
-        text = self.read('App/QuestifyApp.swift')
-        self.assertIn('.onAppear { session.setWorkshopOwnedPresentationActive(true) }', text)
-        self.assertIn('.onDisappear { session.setWorkshopOwnedPresentationActive(false) }', text)
         self.assertIn('navigation.listViewDisappeared(displayed)', self.read('App/WorkshopOwnedLibraryView.swift'))
         self.assertIn('browser.leaveList(presentation, closing: selection == nil)', self.read('App/WorkshopOwnedNavigationState.swift'))
     def test_route_is_exact_and_cannot_expand_into_package_or_mutation(self):

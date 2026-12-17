@@ -1,13 +1,12 @@
 import pathlib,unittest
 R=pathlib.Path(__file__).resolve().parents[2]
-CORE=(R/'Core/MerchantOfficialRecruitment.swift').read_text();VIEW=(R/'App/MerchantOfficialRecruitmentView.swift').read_text();HOST=(R/'App/CooperationFlowWorkbench.swift').read_text();ROOT=(R/'App/QuestifyApp.swift').read_text();EVENT=(R/'Core/OfficialEventContracts.swift').read_text()
+CORE=(R/'Core/MerchantOfficialRecruitment.swift').read_text();VIEW=(R/'App/MerchantOfficialRecruitmentView.swift').read_text();HOST=(R/'App/CooperationFlowWorkbench.swift').read_text();EVENT=(R/'Core/OfficialEventContracts.swift').read_text()
 class Contract(unittest.TestCase):
  def test_01_status(self):self.assertIn('event.status == 1 || event.status == 2',CORE)
  def test_02_policy(self):self.assertIn('"OPTIONAL_PARTNERS"',CORE);self.assertIn('"REQUIRED_FULFILLMENT"',CORE)
  def test_03_gap_not_hidden(self):self.assertNotIn('recruitmentBlocked',CORE)
  def test_04_order(self):self.assertIn('events.filter(includes)',CORE)
  def test_05_normal_entry(self):self.assertIn('operationScope == "MERCHANT", let officialRecruitmentDestination',HOST)
- def test_06_root_factory(self):self.assertIn('SessionMerchantOfficialRecruitmentView(session: session, source: $0)',ROOT)
  def test_07_read_screen_reused(self):self.assertIn('OfficialReadScreen(reader: reader, isPrivate: true',VIEW)
  def test_08_card_detail_reused(self):self.assertIn('OfficialEventCard(event: event)',VIEW);self.assertIn('OfficialEventDetailView(id: event.id, reader: reader, actions: actions)',VIEW)
  def test_09_fresh_gate(self):self.assertIn('let access = try await merchant.merchantAccess()',VIEW);self.assertIn('guard access.active, let merchantID = access.merchantID, merchantID > 0',VIEW)

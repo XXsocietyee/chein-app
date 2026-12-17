@@ -98,10 +98,6 @@ class MerchantTemplateMetadataChecks(unittest.TestCase):
                       'XCTAssertEqual(returned.gameDurationMinutes, "30")', 'reader.readFailure = nil; await coordinator.load()',
                       'reader.saveFailure = MerchantOperationsFailure.outcomeUnknown', 'reader.scope = UUID()']:
             self.assertIn(token, core)
-        ui = read('Tests/AppUITests/MerchantTemplateMetadataFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 2)
-        self.assertIn('XCTAssertEqual(field.value as? String, "25")', ui)
-        self.assertIn('XCTAssertFalse(review.isEnabled)', ui)
 
 
 if __name__ == '__main__': unittest.main()

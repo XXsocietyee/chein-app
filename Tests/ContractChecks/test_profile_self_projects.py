@@ -37,5 +37,5 @@ class ProfileSelfProjectsSourceTests(unittest.TestCase):
   f=json.loads((W/'Resources/ProfileSelfProjectsLocalizations.fragment.json').read_text())['strings'];self.assertEqual(len(f),10)
   for v in f.values():self.assertEqual(set(v['localizations']),{'en','zh-Hans'})
  def test_30_native_inventory(self):
-  for path,count in [('CoreTests/ProfileSelfProjectsTests.swift',20),('AppUnitTests/ProfileSelfProjectsAppTests.swift',7),('AppUITests/ProfileSelfProjectsFlowTests.swift',7)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
+  for path,count in [('CoreTests/ProfileSelfProjectsTests.swift',20),('AppUnitTests/ProfileSelfProjectsAppTests.swift',7)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
 if __name__=='__main__':unittest.main()

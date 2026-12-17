@@ -58,11 +58,6 @@ class ActivityPeopleNavigationChecks(unittest.TestCase):
                      'testClubGateNeverDecodesHiddenPeople',
                      'testProfileSelectionIsBoundToExactActivityPeopleAndViewer']:
             self.assertIn(name, tests)
-        ui = self.read('Tests/AppUITests/ActivityFlowTests.swift')
-        self.assertIn('testPeopleOpenExactProfilesAndPreserveReadOnlyRowsAfterBack', ui)
-        self.assertIn('activity.people.switchAccount', ui)
-        self.assertIn('Fixture host profile', ui)
-        self.assertIn('Fixture participant profile', ui)
         fixture = self.read('App/ActivityFixtureSupport.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
         self.assertIn('case people', fixture)

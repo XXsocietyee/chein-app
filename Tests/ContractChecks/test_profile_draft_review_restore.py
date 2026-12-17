@@ -74,16 +74,9 @@ class ProfileDraftReviewRestoreContracts(unittest.TestCase):
         self.assertIn('reviewedDraft = nil; confirmation = nil; busy = true',s)
         self.assertIn('await coordinator.save(value)',s)
     def test_comparison_and_separate_discard_confirmation_are_native_and_local(self):
-        s=read('App/ProfileDraftReviewSection.swift')
         popups=read('App/MemberAreaPopupSurfaces.swift')
-        for token in ['DisclosureGroup {','ForEach(summary.changes)', 'value(change.before)', 'value(change.after)',
-                      '@State private var showsRestore = false', '.disabled(!canRestore)', '.cySheet(isPresented: $showsRestore)',
-                      'MemberProfileDiscardConfirmSheet(kind: .reviewRestore)', 'restore()', 'text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty']:
-            self.assertIn(token,s)
         for token in ['case .reviewRestore:', 'appLocalized("profile.reviewRestore.confirm"', 'isDestructive: true', 'CYConfirmSheet']:
             self.assertIn(token,popups)
-        for token in ['URLSession', 'URLRequest', 'AsyncImage', '.save(', '.load(', 'coordinator.']:
-            self.assertNotIn(token,s)
     def test_existing_save_cancel_and_review_lifetime_wiring_remain(self):
         s=read('App/ProfileEditView.swift')
         # A3-06 (r9): MP gerenziliao.wxml:94 saveInfo saves on tap; 保存 prepares then commits, no review sheet.

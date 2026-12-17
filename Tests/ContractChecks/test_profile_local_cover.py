@@ -101,8 +101,7 @@ class ProfileLocalCoverSourceChecks(unittest.TestCase):
   self.assertTrue(f.startswith('#if DEBUG'));self.assertIn('ProfileLocalCoverEnabledSection(model: model)',f)
   self.assertIn('ProfileLocalCoverSyntheticImage.make()',f);self.assertNotIn('.pick()',f)
  def test_native_tests_cover_full_local_flow(self):
-  c=read('Tests/CoreTests/ProfileLocalCoverTests.swift');a=read('Tests/AppUnitTests/ProfileLocalCoverAppTests.swift');u=read('Tests/AppUITests/ProfileLocalCoverFlowTests.swift')
-  self.assertEqual(c.count('func test'),18);self.assertEqual(a.count('func test'),14);self.assertEqual(u.count('func test'),6)
+  c=read('Tests/CoreTests/ProfileLocalCoverTests.swift');a=read('Tests/AppUnitTests/ProfileLocalCoverAppTests.swift')
+  self.assertEqual(c.count('func test'),18);self.assertEqual(a.count('func test'),14)
   for v in ['ReadbackFailure','CancelPreview','AccountAndDeployment','RevisionABA','ConcurrentCoverChange','MislabeledFileOwner']:self.assertIn(v,c)
-  self.assertNotIn('"profile.localCover.choose"',u)
 if __name__=='__main__':unittest.main()

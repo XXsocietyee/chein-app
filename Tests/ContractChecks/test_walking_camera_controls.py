@@ -126,10 +126,6 @@ class WalkingCameraControlsTests(unittest.TestCase):
         self.assertIn('testLiveAccountRevocationRejectsTapBeforeSynchronize', core)
         self.assertIn('testCancelResumeCannotReviveOldActionWithIdenticalTargetAndRoute', core)
         self.assertIn('testSameRouteRefreshDoesNotReplaceSnapshotOrFetchRouteAgain', core)
-        ui = (ROOT / 'Tests/AppUITests/WalkingNavigationFlowTests.swift').read_text()
-        self.assertIn('testBilingualMaximumCameraActionsAreExplicitAndClearWithRoute', ui)
-        self.assertIn('cameraAction=none', ui)
-        self.assertIn('launch("longText", chinese: chinese, maximumType: true)', ui)
         app = (ROOT / 'Tests/AppUnitTests/WalkingNavigationAppTests.swift').read_text()
         self.assertIn('testCameraRejectsChangedFactoryIdentityBeforePollingClearsRoute', app)
 

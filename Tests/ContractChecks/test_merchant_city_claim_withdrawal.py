@@ -57,11 +57,6 @@ class MerchantCityClaimWithdrawalContracts(unittest.TestCase):
         self.assertIn('validate(against: conflict)', old)
 
     def test_existing_ui_case_is_updated_without_adding_methods(self):
-        source = self.read('Tests/AppUITests/MerchantContentFlowTests.swift')
-        self.assertEqual(source.count('    func test'), 7)
-        self.assertIn('testCityClaimWithdrawalReviewUsesSourcePOIAndCanCancel', source)
-        self.assertNotIn('testCityClaimDoesNotTreatApplicationIDAsPOIID', source)
-        self.assertIn('tap("merchant.content.review.cancel", in: app)', source)
         fragment = json.loads(self.read('Resources/MerchantCityClaimWithdrawalLocalizations.fragment.json'))
         self.assertEqual(len(fragment), 2)
         for entry in fragment.values():

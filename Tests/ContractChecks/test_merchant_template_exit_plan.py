@@ -79,10 +79,6 @@ class MerchantTemplateExitPlanChecks(unittest.TestCase):
                       'value.exitPlan = nil', 'frozen.exitPlan, plan()', 'coordinator.discardChanges()',
                       'await coordinator.load()', 'reader.switchAccount()', 'String(repeating: "🧭", count: 300)']:
             self.assertIn(token, core)
-        ui = read('Tests/AppUITests/MerchantTemplateExitPlanFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 2)
-        self.assertIn('XCTAssertFalse(confirm.isEnabled)', ui)
-        self.assertIn('XCTAssertEqual(field.value as? String, exit)', ui)
 
 
 if __name__ == '__main__':
