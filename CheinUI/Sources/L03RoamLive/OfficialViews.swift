@@ -27,7 +27,7 @@ struct OfficialRoutesPage: View {
                 L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
                     mode = "loading"
                     Task {
-                        if L03Live.data != nil {
+                        if L03Wire.data != nil {
                             await loadLive()
                         } else {
                             try? await Task.sleep(for: .milliseconds(700))
@@ -49,16 +49,16 @@ struct OfficialRoutesPage: View {
         .l03EdgeBack(enabled: !isRoot)
         .task {
             // Loaded once per visit (MP onLoad): popping back from a route keeps the list.
-            guard L03Live.data != nil, liveRoutes == nil else { return }
+            guard L03Wire.data != nil, liveRoutes == nil else { return }
             await loadLive()
         }
         .refreshable {
-            if L03Live.data != nil { await loadLive(refreshing: true) }
+            if L03Wire.data != nil { await loadLive(refreshing: true) }
         }
     }
 
     private func loadLive(refreshing: Bool = false) async {
-        guard let data = L03Live.data else { return }
+        guard let data = L03Wire.data else { return }
         liveSeq += 1
         let seq = liveSeq
         if !refreshing { mode = "loading" }
@@ -69,7 +69,7 @@ struct OfficialRoutesPage: View {
             mode = "loading"
         case .loaded(let rows):
             liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = rows.map { L03Live.official($0) }
+            liveRoutes = rows.map { L03Wire.official($0) }
             mode = rows.isEmpty ? "empty" : "normal"
         case .empty:
             liveTopics = []
@@ -104,7 +104,7 @@ struct OfficialRoutesPage: View {
                             picture: (index > 0 || liveRoutes != nil) ? route.cover : nil,
                             snowing: false,
                             title: route.name.text(lang),
-                            line: L03Live.routeLine(route, lang: lang)
+                            line: L03Wire.routeLine(route, lang: lang)
                         )
                     }
                     .buttonStyle(L03OfficialPressStyle())
@@ -233,7 +233,7 @@ struct OfficialRoutePage: View {
                 L03StateBox(symbol: "exclamationmark.triangle", title: L03Text.routeFail.text(lang), actionTitle: L03Text.retry.text(lang)) {
                     mode = "loading"
                     Task {
-                        if L03Live.data != nil {
+                        if L03Wire.data != nil {
                             await loadLive()
                         } else {
                             try? await Task.sleep(for: .milliseconds(700))
@@ -277,19 +277,19 @@ struct OfficialRoutePage: View {
             if shown == "normal", !nodes.isEmpty { alongButton }
         }
         .onAppear {
-            guard L03Live.data == nil else { return }
+            guard L03Wire.data == nil else { return }
             if let id = routeParam ?? chrome.routeID {
                 route = L03Data.official(id)
             }
         }
         .task {
-            guard L03Live.data != nil, !isLive else { return }
+            guard L03Wire.data != nil, !isLive else { return }
             await loadLive()
         }
     }
 
     private func loadLive() async {
-        guard let data = L03Live.data else { return }
+        guard let data = L03Wire.data else { return }
         guard let id = routeParam ?? chrome.routeID, !id.isEmpty else {
             mode = "notfound"
             return
@@ -300,7 +300,7 @@ struct OfficialRoutePage: View {
         case .loading:
             mode = "loading"
         case .loaded(let detail):
-            route = L03Live.official(detail)
+            route = L03Wire.official(detail)
             var stops: [Int: L03LiveStop] = [:]
             for (index, stop) in detail.stops.enumerated() { stops[index] = stop }
             liveStops = stops
@@ -391,7 +391,7 @@ struct OfficialRoutePage: View {
     }
 
     private var subtitle: String {
-        if isLive { return L03Live.routeLine(route, lang: lang) }
+        if isLive { return L03Wire.routeLine(route, lang: lang) }
         let km = route.km.rounded() == route.km ? String(format: "%.0f", route.km) : String(format: "%.1f", route.km)
         return "\(route.city.text(lang)) · \(km) km"
     }

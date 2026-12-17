@@ -41,7 +41,7 @@ struct RoamMapPage: View {
     @State private var livePast: [L03Past]?
     @State private var liveStarted = false
 
-    private var isLive: Bool { L03Live.data != nil }
+    private var isLive: Bool { L03Wire.data != nil }
     private var routes: [L03Official] { liveRoutes ?? (isLive ? [] : L03Data.officials) }
     private var pasts: [L03Past] { livePast ?? (isLive ? [] : L03Data.recent) }
     private var largeText: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -143,20 +143,20 @@ struct RoamMapPage: View {
 
     /// Official routes (推荐) and the local finished-roam history (最近), plus the real location permission.
     private func loadLive() async {
-        guard let data = L03Live.data else { return }
+        guard let data = L03Wire.data else { return }
         if !data.locationAllowed { mode = "no-permission" }
         let routeResult: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
         let pastResult: CheinLoad<[L03LivePast]> = await data.recentRoams()
         switch routeResult {
         case .loaded(let rows):
             liveTopics = Set(rows.filter { $0.isTopic }.map { $0.id })
-            liveRoutes = rows.map { L03Live.official($0) }
+            liveRoutes = rows.map { L03Wire.official($0) }
         case .empty, .failed, .loading:
             liveRoutes = []
         }
         switch pastResult {
         case .loaded(let rows):
-            livePast = rows.map { L03Live.past($0) }
+            livePast = rows.map { L03Wire.past($0) }
         case .empty, .failed, .loading:
             livePast = []
         }
@@ -293,7 +293,7 @@ struct RoamMapPage: View {
                 Spacer(minLength: 0)
                 Button {
                     confirm = L03Confirm(title: L03Text.allowTitle, message: L03Text.allowCity, confirm: L03Text.allow, destructive: false) {
-                        if let data = L03Live.data {
+                        if let data = L03Wire.data {
                             Task {
                                 if await data.requestLocation() { mode = "normal" }
                             }
@@ -467,7 +467,7 @@ struct RoamMapPage: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
-                Text(L03Live.routeLine(route, lang: lang))
+                Text(L03Wire.routeLine(route, lang: lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()

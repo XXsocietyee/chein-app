@@ -185,7 +185,7 @@ public protocol L03RoamLiveData: AnyObject {
 
 // MARK: - Page helpers
 
-enum L03Live {
+enum L03Wire {
     @MainActor static var data: L03RoamLiveData? { CheinData.resolve(L03RoamLiveData.self) }
 
     /// Live route → the lane's card model (covers stay remote; nodes come from the detail read).
@@ -254,7 +254,7 @@ struct L03Picture: View {
     }
 
     var body: some View {
-        if L03Live.isRemote(path), let url = URL(string: path) {
+        if L03Wire.isRemote(path), let url = URL(string: path) {
             Color.clear.overlay {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image {
