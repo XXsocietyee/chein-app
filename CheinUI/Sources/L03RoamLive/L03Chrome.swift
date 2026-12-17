@@ -396,13 +396,15 @@ enum L03Entry: Equatable {
     case local, session(String), missingPOI, missingRoute
 
     /// `live`: the app registered `L03RoamLiveData` (signed in). The native start / map / route pages then read
-    /// live data themselves; only the walk itself (`roam-session`) still opens the app's walk recorder
-    /// (`RoamLiveSessionController`: consent, GPS track, presence, settlement).
-    static func resolve(_ id: String, hosted: Bool, live: Bool = false) -> Self {
+    /// live data themselves.
+    /// `walk`: the app registered `L03RoamWalkData` and `L03WalkSwitch.useAppRecorder` is off: the walk itself
+    /// (`roam-session`) is native too, on the app's `RoamLiveSessionController`. Otherwise it still opens the
+    /// app's old walk recorder screen (the rollback path).
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false, walk: Bool = false) -> Self {
         guard hosted else { return .local }
         switch id {
         case "roam-map", "roam-start", "official-routes": return live ? .local : .session(id)
-        case "roam-session": return .session("roam-start")
+        case "roam-session": return walk ? .local : .session("roam-start")
         case "poi-detail": return .missingPOI
         case "official-route": return live ? .local : .missingRoute
         default: return .local
@@ -460,7 +462,7 @@ struct L03Root: View {
 
     @ViewBuilder
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
-        switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil) {
+        switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil, walk: L03WalkWire.native) {
         case .local:
             NavigationStack {
                 L03Page(pageID: id, state: state, params: params, isRoot: root)
@@ -617,7 +619,12 @@ struct L03Page: View {
     var body: some View {
         switch pageID {
         case "roam-start": RoamStartPage(state: state, isRoot: isRoot, topicID: params["id"])
-        case "roam-session": RoamSessionPage(state: state, isRoot: isRoot)
+        case "roam-session":
+            if L03WalkWire.native, let walk = L03WalkWire.data {
+                L03WalkLivePage(data: walk, isRoot: isRoot)
+            } else {
+                RoamSessionPage(state: state, isRoot: isRoot)
+            }
         case "roam-map": RoamMapPage(state: state, isRoot: isRoot)
         case "roam-nearby": RoamNearbyPage(state: state, isRoot: isRoot)
         case "poi-detail": POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
