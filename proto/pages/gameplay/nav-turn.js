@@ -1,6 +1,7 @@
 /* gameplay · shared Apple-Maps turn-by-turn layer.
-   One component (GP.turnNav) for the story leg, the orienteering course, the roam walk,
-   and the play-nav page the other destination cards push. Dark map, no sounds. */
+   One component (GP.turnNav) for the story leg, the orienteering course,
+   and the play-nav page the other destination cards push. It floats as a dark
+   sheet over the game (the game stays visible). Dark map, no sounds. */
 (function (P) {
   'use strict';
   const GP = P.gp;
@@ -195,7 +196,7 @@
       const g = geomOf(pr.pts, pr.meters);
       const casing = pr.pts.map((p) => p.x + ',' + p.y).join(' ');
       const sw = pr.stroke, cw = (sw * 1.65).toFixed(2);
-      return `<div class="tn" data-phase="${ph}" data-bg="${pr.bg}">
+      return `<div class="tn-pop"><button type="button" class="tn-scrim" data-gp="tn-end" aria-label="结束导航"></button><div class="tn" data-phase="${ph}" data-bg="${pr.bg}">
         <div class="tn-map"><div class="tn-world">${bgHtml(pr)}
           <svg class="tn-svg" viewBox="0 0 ${pr.vb.w} ${pr.vb.h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <polyline data-tn-case points="${casing}" fill="none" stroke="#08315c" stroke-width="${cw}" stroke-linejoin="round" stroke-linecap="round"/>
@@ -231,7 +232,7 @@
           <button type="button" class="tn-go" data-gp="tn-begin">开始这一关</button>
           <button type="button" class="tn-end" data-gp="tn-end">结束导航</button>
         </div>
-      </div>`;
+      </div></div>`;
     },
     mount(root, key, state) {
       const my = ++seq;
@@ -450,10 +451,20 @@
         resumeBtn.hidden = phase !== 'paused';
         const showArr = phase === 'arrive';
         card.hidden = showArr; arrived.hidden = !showArr;
-        if (phase === 'reroute') showStatus('已偏离路线，正在重新规划', '', false);
-        else if (phase === 'weak') showStatus('GPS 信号弱', '到开阔处等几秒', true);
-        else if (phase === 'paused') showStatus('导航已暂停', '', false);
-        else showMan(man);
+        if (phase === 'arrive') ban.hidden = true;
+        else {
+          ban.hidden = false;
+          if (phase === 'reroute') showStatus('已偏离路线，正在重新规划', '', false);
+          else if (phase === 'weak') showStatus('GPS 信号弱', '到开阔处等几秒', true);
+          else if (phase === 'paused') showStatus('导航已暂停', '', false);
+          else showMan(man);
+        }
+        const dock = showArr ? arrived : card;
+        const side = el.querySelector('.tn-side');
+        if (side && dock && !dock.hidden) {
+          const lift = dock.offsetHeight + 26;
+          if (side._lift !== lift) { side._lift = lift; side.style.bottom = lift + 'px'; }
+        }
         publish(man, remain);
         buttons();
         if (!sess.told) { sess.told = true; if (P.island) P.island.refresh(); }
@@ -538,10 +549,14 @@
       };
       requestAnimationFrame(() => requestAnimationFrame(() => { if (alive()) loop(performance.now()); }));
     },
-    pause() { if (this._sess && this._sess.togglePause) this._sess.togglePause(); },
+    pause() {
+      if (this._sess && this._sess.togglePause) this._sess.togglePause();
+      else if (this._iframePause) this._iframePause();
+    },
     open() {
       const top = GP.top();
       if (top && top.querySelector('.tn')) return;
+      if (this._iframeOpen) return;
       const key = this.key || 'story';
       const paused = this.live && this.live.phase === 'paused';
       this._keep = true;
@@ -651,7 +666,7 @@
   P.page({
     id: 'play-nav', title: '导航', area: '玩法', route: null, nav: false,
     states: ['navigating', 'arrive', 'reroute', 'weak', 'paused'],
-    render: ({ state }) => GP.turnNav.view(GP.turnNav.key || 'story', state),
+    render: ({ state }) => `<div class="tn-stage" aria-hidden="true"></div>` + GP.turnNav.view(GP.turnNav.key || 'story', state),
     bind: (root, { state }) => GP.turnNav.mount(root, GP.turnNav.key || 'story', state),
   });
 
@@ -660,7 +675,10 @@
     st.textContent = `
 .screen:has(.tn){overflow:hidden}
 .phone:has(.tn) .tabbar{opacity:0;pointer-events:none;transform:translateY(16px)}
-.tn{position:absolute;inset:0;background:#0c1014;color:#fff;overflow:hidden}
+.tn-stage{position:absolute;inset:0;background:#0e1218 url(assets/gameplay/map-9914601-dark.jpg) center/cover}
+.tn-pop{position:absolute;inset:0;z-index:40;pointer-events:none}
+.tn-scrim{position:absolute;inset:0;border:0;padding:0;background:rgba(0,0,0,.28);pointer-events:auto;cursor:pointer}
+.tn{position:absolute;left:8px;right:8px;bottom:8px;top:100px;border-radius:34px;overflow:hidden;background:#1C1C1E;color:#fff;pointer-events:auto;box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .tn-map{position:absolute;inset:0;overflow:hidden;background:#0c1014;container-type:size}
 .tn-map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 42%,rgba(0,0,0,.38))}
 .tn-world{position:absolute;inset:0;transform-origin:0 0;will-change:transform;overflow:visible}
@@ -669,7 +687,7 @@
 .tn-photo{background:center/cover no-repeat #0c1014}
 .tn-rj svg{width:100%;height:100%;display:block}
 .tn-cone{fill:rgba(10,132,255,.38)}
-.tn-ban{position:absolute;left:12px;right:12px;top:58px;z-index:4;border-radius:26px;overflow:hidden;background:rgba(12,18,28,.78);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:.5px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.38);transform-origin:50% 0}
+.tn-ban{position:absolute;left:12px;right:12px;top:12px;z-index:4;border-radius:26px;overflow:hidden;background:rgba(12,18,28,.78);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:.5px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.38);transform-origin:50% 0}
 .tn-man{display:flex;align-items:center;gap:6px;padding:8px 16px 8px 8px}
 .tn-arrow{width:64px;height:64px;flex:0 0 auto}
 .tn-man b{display:block;font:700 32px/1 var(--sys);font-variant-numeric:tabular-nums;letter-spacing:-.4px}
@@ -680,11 +698,11 @@
 .tn-status b{display:block;font:700 18px/1.3 var(--sys)}
 .tn-status span{display:block;margin-top:4px;font:500 13px/1.35 var(--sys);color:rgba(255,255,255,.74)}
 .tn-status.warn b{color:#FFB340}
-.tn-side{position:absolute;right:12px;bottom:188px;z-index:4;display:flex;flex-direction:column;gap:10px}
+.tn-side{position:absolute;right:12px;bottom:172px;z-index:4;display:flex;flex-direction:column;gap:10px}
 .tn-side .glass-btn{width:44px;min-width:44px;padding:0}
 .tn-side .glass-btn.tn-on{background:#0A84FF;color:#fff;border-color:transparent}
 .tn-side .glass-btn.on{box-shadow:0 0 0 2px #0A84FF}
-.tn-card,.tn-arrived{position:absolute;left:12px;right:12px;bottom:26px;z-index:4;border-radius:28px;padding:14px 14px 12px;background:rgba(16,20,28,.78);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:.5px solid rgba(255,255,255,.16);box-shadow:0 16px 40px rgba(0,0,0,.42)}
+.tn-card,.tn-arrived{position:absolute;left:12px;right:12px;bottom:14px;z-index:4;border-radius:28px;padding:14px 14px 12px;background:rgba(16,20,28,.78);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:.5px solid rgba(255,255,255,.16);box-shadow:0 16px 40px rgba(0,0,0,.42)}
 .tn-metrics{display:flex;gap:8px;margin-bottom:12px}
 .tn-metrics div{flex:1;min-width:0}
 .tn-metrics b{display:block;font:700 20px/1.15 var(--sys);font-variant-numeric:tabular-nums;white-space:nowrap}
