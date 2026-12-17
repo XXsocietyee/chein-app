@@ -10,7 +10,7 @@ from tools import export_current_ui_audit as audit
 
 
 class ExportCurrentUIAuditTests(unittest.TestCase):
-    method = 'QuestifyUITests/ModuleFlowTests/testProfileOrderReadbackAndBack'
+    method = 'QuestifyUITests/NativeShellSmokeUITests/testRootTabsRespondAndSwipeBackPops'
     image = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6SAAAAABJRU5ErkJggg==')
 
     def setUp(self):
@@ -33,7 +33,7 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
         if 'help' in argv: return 'OK', b'--path --output-path --test-id'
         folder = Path(argv[argv.index('--output-path') + 1])
         names = {
-            'QuestifyUITests/ModuleFlowTests/testProfileOrderReadbackAndBack': ['Order detail – synthetic data'],
+            'QuestifyUITests/NativeShellSmokeUITests/testRootTabsRespondAndSwipeBackPops': ['Native shell home tab'],
             'QuestifyUITests/HomeFeedFlowTests/testEmptyStateIsNotAnError': ['Home feed known empty state – synthetic fixture'],
             'QuestifyUITests/TicketWalletFlowTests/testWalletDetailEntitlementsBackAndReopenNeverOffersCodeOrPayment': [
                 'Ticket wallet initial content – synthetic fixture', 'Ticket detail entitlements – synthetic fixture'],
@@ -48,8 +48,19 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
         audit.n.write_json(folder / 'manifest.json', [{'testIdentifier': self.method, 'attachments': attachments}])
         return 'OK', b''
 
+    # Synthetic selections for exporter behaviour that the one current capture cannot exercise (two images, a
+    # second label). The UI tests they were named after were retired 12-16 (b5040145e); only the names remain.
+    SYNTHETIC_WANTED = {
+        'QuestifyUITests/HomeFeedFlowTests/testEmptyStateIsNotAnError': ['Home feed known empty state'],
+        'QuestifyUITests/TicketWalletFlowTests/testWalletDetailEntitlementsBackAndReopenNeverOffersCodeOrPayment': [
+            'Ticket wallet initial content', 'Ticket detail entitlements'],
+    }
+
     def export_fixture(self):
-        with patch.object(audit.n, 'reparse_actual_result', return_value=self.receipt), \
+        selection = dict(audit.WANTED)
+        if self.method in self.SYNTHETIC_WANTED:
+            selection = {self.method.removeprefix('QuestifyUITests/'): self.SYNTHETIC_WANTED[self.method]}
+        with patch.dict(audit.WANTED, selection, clear=True), patch.object(audit.n, 'reparse_actual_result', return_value=self.receipt), \
                 patch.object(audit.n, 'screenshot_probe_command', side_effect=self.probe), \
                 patch.object(audit.n.control, 'source_identity', return_value=self.identity), \
                 contextlib.redirect_stdout(io.StringIO()) as captured:
@@ -92,7 +103,7 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
         self.assertEqual(report['probes'], {
             'version': {'status': 'OK', 'output_bytes': len(b'xcresulttool version 24757, schema version: 0.1.0')},
             'attachments_help': {'status': 'OK', 'output_bytes': len(b'--path --output-path --test-id')}})
-        expected = {'Order detail – synthetic data'}
+        expected = {'Native shell home tab'}
         self.assertEqual({item['attachment'] for item in report['files']}, expected)
         self.assertEqual(len(report['files']), 1)
         for item in report['files']:
@@ -175,7 +186,7 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
                 self.packet.rmdir()
 
     def testExactNameAndFilenameExtensionsKeepCanonicalLabel(self):
-        label = 'Order detail – synthetic data'
+        label = 'Native shell home tab'
         uuid = 'C52033D6-9B99-4918-891E-3575FBC6E417'
         for suffix in ('', '.png', '.jpg', '.jpeg', '_0_' + uuid + '.png',
                        '_1_' + uuid.lower() + '.jpg', '_23_' + uuid + '.jpeg'):
@@ -201,7 +212,7 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
         self.assertEqual(audit.n.digest(self.packet / report['files'][0]['path']), report['files'][0]['sha256'])
 
     def testWrongNamesAndDuplicateAliasesStayIncompleteWithDiagnostics(self):
-        label = 'Order detail – synthetic data'
+        label = 'Native shell home tab'
         uuid = 'C52033D6-9B99-4918-891E-3575FBC6E417'
         for names in (['Wrong screenshot'], [label + '.png.extra'], [label + '.PNG'], [label, label + '.png'],
                       [label + '_0_bad-uuid.png'], [label + '_-1_' + uuid + '.png'],
