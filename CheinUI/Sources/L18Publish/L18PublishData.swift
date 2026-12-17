@@ -23,6 +23,163 @@ public protocol L18PublishData: AnyObject {
 
     /// 发布活动 submit through the existing publishing service (prepare + submit).
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult
+
+    /// 活动封面: centre-crops the picked photo to 16:9 and uploads it through the existing activity cover
+    /// service (old `ActivityCoverAuthoringOwner`: prepare → upload → apply). `image` is the picked file's bytes.
+    func l18UploadActivityCover(_ image: Data) async -> L18CoverUploadResult
+
+    /// 发布主题 submit through the existing project editor (`AppSession.projectEditor(product:)` →
+    /// `ProjectEditCoordinator.load` / `prepare` / `confirm`, the old topicadd → fabu path). The coordinator's own
+    /// validation, preflight (quota / capability), durable lock and outcome reading apply unchanged.
+    func l18SubmitTopic(_ draft: L18TopicDraft) async -> L18TopicSubmitResult
+
+    /// 合作方 (`pages/topic/pricing/partner/index?topicId&toId&toType`): the partner's profile and its terms in the
+    /// topic's live lineup (old `PublisherPartnerView` → `PublisherLifecycleHTTP.partner`). `.empty` when the
+    /// partner has neither a name nor profile rows (缺少合作方信息).
+    func l18Partner(topicID: Int, type: String, partnerID: Int) async -> CheinLoad<L18PartnerInfo>
+}
+
+public struct L18PartnerRow: Sendable, Equatable {
+    public var label: String
+    public var value: String
+    /// The address row opens the map (the profile has coordinates).
+    public var mapLink: Bool
+
+    public init(label: String, value: String, mapLink: Bool = false) {
+        self.label = label
+        self.value = value
+        self.mapLink = mapLink
+    }
+}
+
+public struct L18PartnerInfo: Sendable, Equatable {
+    public var partnerID: Int
+    public var club: Bool
+    public var name: String
+    public var about: String
+    public var rows: [L18PartnerRow]
+    /// 0 引流型 · 1 分成型 · 2 固定型.
+    public var mode: Int
+    /// Percent (mode 1).
+    public var shareRate: Double
+    /// Yuan per person (mode 2).
+    public var fixedFee: Double
+    public var foot: String
+
+    public init(partnerID: Int, club: Bool, name: String, about: String, rows: [L18PartnerRow],
+                mode: Int, shareRate: Double, fixedFee: Double, foot: String) {
+        self.partnerID = partnerID
+        self.club = club
+        self.name = name
+        self.about = about
+        self.rows = rows
+        self.mode = mode
+        self.shareRate = shareRate
+        self.fixedFee = fixedFee
+        self.foot = foot
+    }
+}
+
+public struct L18TopicStop: Sendable, Equatable {
+    public var name: String
+    public var address: String
+    public var about: String
+    /// Minutes at this stop (`nodeTime`).
+    public var minutes: Int
+
+    public init(name: String, address: String, about: String, minutes: Int) {
+        self.name = name
+        self.address = address
+        self.about = about
+        self.minutes = minutes
+    }
+}
+
+public struct L18TopicChapter: Sendable, Equatable {
+    public var title: String
+    public var story: String
+    public var stops: [L18TopicStop]
+
+    public init(title: String, story: String, stops: [L18TopicStop]) {
+        self.title = title
+        self.story = story
+        self.stops = stops
+    }
+}
+
+public struct L18TopicTicket: Sendable, Equatable {
+    public var name: String
+    public var price: String
+    public var stock: String
+    /// `yyyy-MM-dd HH:mm`, or empty.
+    public var saleStart: String
+    public var saleEnd: String
+    public var note: String
+
+    public init(name: String, price: String, stock: String, saleStart: String, saleEnd: String, note: String) {
+        self.name = name
+        self.price = price
+        self.stock = stock
+        self.saleStart = saleStart
+        self.saleEnd = saleEnd
+        self.note = note
+    }
+}
+
+/// The 发布主题 form in wire shape. Dates are `yyyy-MM-dd HH:mm` (deadline `yyyy-MM-dd`), empty when unset.
+public struct L18TopicDraft: Sendable, Equatable {
+    public var name: String
+    public var about: String
+    public var categoryIDs: [Int]
+    /// An uploaded cover URL; `nil` while the cover is still a local / sample picture.
+    public var coverURL: String?
+    /// 自由探索 (`productType` 2) instead of 城市路线 (1).
+    public var freeExplore: Bool
+    public var start: String
+    public var end: String
+    public var recruitDeadline: String
+    public var chapters: [L18TopicChapter]
+    public var tickets: [L18TopicTicket]
+
+    public init(name: String, about: String, categoryIDs: [Int], coverURL: String?, freeExplore: Bool,
+                start: String, end: String, recruitDeadline: String,
+                chapters: [L18TopicChapter], tickets: [L18TopicTicket]) {
+        self.name = name
+        self.about = about
+        self.categoryIDs = categoryIDs
+        self.coverURL = coverURL
+        self.freeExplore = freeExplore
+        self.start = start
+        self.end = end
+        self.recruitDeadline = recruitDeadline
+        self.chapters = chapters
+        self.tickets = tickets
+    }
+}
+
+public enum L18TopicSubmitResult: Sendable, Equatable {
+    /// The server took the theme into review.
+    case review
+    case signedOut
+    /// The project editor's own validation stopped it; each line names a missing / invalid field (zh).
+    case invalid(missing: [String])
+    /// Preflight refused (no publish capability, shelf full, editor not configured); `message` is the reason.
+    case blocked(message: String?)
+    /// Rejected by the server or not sent; nothing was created.
+    case failed(message: String?)
+    /// Sent but the outcome is unknown; the editor keeps its durable lock (check 我的项目 later).
+    case unknown
+}
+
+public enum L18CoverUploadResult: Sendable, Equatable {
+    /// The uploaded picture's URL (goes into the draft's `coverURL`).
+    case uploaded(url: String)
+    case signedOut
+    /// This account / build cannot upload activity covers (not a club or merchant host, or the picker is off).
+    case unavailable
+    /// An earlier upload's outcome is still unknown; the service keeps re-uploads locked.
+    case locked
+    case failed(message: String?)
 }
 
 /// Activity publish gate.
