@@ -77,3 +77,6 @@ The first version of `.github/workflows/cheinui-compile.yml` was invalid YAML (e
 "workflow file issue"). Fixed on `swift/cheinui-only` at 1bc6ebd7d. Run `git fetch origin swift/cheinui-only &&
 git merge origin/swift/cheinui-only` on your branch and push; ignore any 0-second "push" failures from before that.
 The real result is the `pull_request` run of "CheinUI compile check" (jobs `cheinui` and `app`).
+**Queue (06:25Z):** macOS runners are limited (~4 at once) and 24 lanes share them; the check is now one job (`app`).
+Do not wait for it longer than 20 minutes in total. If it hasn't finished by then, finish your work, write
+"compile: pending" in the PR body, and end. The owner's session compiles the merged batch and sends errors back.
