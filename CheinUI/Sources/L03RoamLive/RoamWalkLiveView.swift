@@ -583,7 +583,11 @@ struct L03WalkLivePage: View {
     private func pulseWhileActive() async {
         guard snap.phase == .active else { return }
         while !Task.isCancelled && model.snap.phase == .active {
-            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            // The clock ticks every second; the recorder samples every 3 s (old walk screen cadence).
+            for _ in 0..<3 {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                model.refresh()
+            }
             // A walk holding background location keeps pulsing after Home; otherwise only in the foreground.
             guard !Task.isCancelled, scenePhase == .active || model.snap.continuesInBackground else { return }
             await data.pulse()

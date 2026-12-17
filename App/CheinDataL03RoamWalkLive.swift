@@ -1,0 +1,268 @@
+import Foundation
+import CoreLocation
+import CheinRoute
+import L03RoamLive
+#if canImport(QuestifyCore)
+import QuestifyCore
+#endif
+
+/// Live walk for the native `roam-session` page, on the same recorder the old walk screen drives
+/// (`RoamLiveSessionView` → `AppSession.makeRoamLiveSessionController()`):
+/// - consent: the stored `roamLivePurposeAcceptedV1` answer + the controller's `locationConsent` hook
+///   (`ensureRoamLocationAgree`), started inside `SessionOfflineSyncModel.performWriteOptIn` like the old GO;
+/// - walk: `prepare` / `start` / `pulse` (every 3 s from the page) / `pause` / `resume` / `recover` /
+///   `continueUnstartedRoam` / `finish`, foreground via `setForeground` (background hold keeps pulsing);
+/// - places: the controller's `/roam/pois` read, `discover` / `visitShop`, `retryNearbyRead`;
+/// - presence: `setRoamPresenceVisibility` (server-confirmed) → `setPresenceSharing`;
+/// - settlement: the controller archives the fact; the in-memory tile times go through
+///   `RoamFinishedRecordsUpload` once per server session; the widget board reads the new history;
+/// - Live Activity: already attached to the controller by `makeRoamLiveSessionController()`.
+/// No new endpoints; every write is the controller's reviewed service.
+@MainActor final class L03RoamWalkLive: L03RoamWalkData {
+    private weak var session: AppSession?
+    private var controller: RoamLiveSessionController?
+    private var observer: (@MainActor () -> Void)?
+    /// Distance and settlement facts frozen before the controller clears the record on archive.
+    private var lastDistanceMeters: Double = 0
+    private var uploadedSessions: Set<Int> = []
+    private var publishedSessions: Set<Int> = []
+    private static let purposeKey = "roamLivePurposeAcceptedV1"
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    private var signedIn: Bool { session?.account != nil }
+
+    /// The session's one retained walk recorder (shared with the old walk screen while it still exists).
+    private func recorder() -> RoamLiveSessionController? {
+        if let controller { return controller }
+        guard let session, signedIn else { return nil }
+        let made: RoamLiveSessionController = session.makeRoamLiveSessionController()
+        controller = made
+        return made
+    }
+
+    var purposeAccepted: Bool { UserDefaults.standard.bool(forKey: Self.purposeKey) }
+
+    // MARK: observe
+
+    func appear(foreground: Bool, onChange: @escaping @MainActor () -> Void) {
+        observer = onChange
+        guard let owner = recorder() else { onChange(); return }
+        owner.onChange = { [weak self] in self?.changed() }
+        ActiveSessionStore.shared.setRoamScreenVisible(true)
+        owner.setForeground(foreground)
+        owner.prepare()
+        changed()
+    }
+
+    func disappear() {
+        ActiveSessionStore.shared.setRoamScreenVisible(false)
+        if let owner = controller {
+            owner.pause()
+            owner.onChange = nil
+        }
+        observer = nil
+    }
+
+    func setForeground(_ foreground: Bool) {
+        controller?.setForeground(foreground)
+        changed()
+    }
+
+    private func changed() {
+        if let owner = controller {
+            if let record = owner.record { lastDistanceMeters = record.distanceMeters }
+            if owner.phase == .finished { settled(owner) }
+        }
+        observer?()
+    }
+
+    // MARK: snapshot
+
+    func snapshot() -> L03WalkSnapshot {
+        guard signedIn, let owner = recorder() else { return .signedOut }
+        let record: RoamLiveRecord? = owner.record
+        let fix: L03WalkPoint? = owner.lastFix.map { L03WalkPoint(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
+        let route: [RoamHistoryPoint] = owner.currentRouteTrack ?? owner.finishedRouteTrack ?? []
+        let track: [L03WalkPoint] = route.map { L03WalkPoint(latitude: $0.lat, longitude: $0.lng) }
+        return L03WalkSnapshot(
+            phase: Self.phase(owner.phase),
+            issue: Self.issue(owner.error),
+            elapsedSeconds: owner.localForegroundElapsedSeconds,
+            distanceMeters: record?.distanceMeters ?? (owner.phase == .finished ? lastDistanceMeters : 0),
+            tiles: record?.allTiles.count ?? 0,
+            explorationPercent: owner.explorationPercent,
+            track: track,
+            fix: fix,
+            places: places(owner),
+            placesFailed: owner.nearbyReadFailed,
+            canRetryPlaces: owner.canRetryNearbyRead,
+            presenceAvailable: owner.presenceAvailable,
+            presenceOn: owner.presenceEnabled,
+            presenceError: owner.presenceError,
+            pendingActions: owner.pendingActionCount,
+            canContinueUnstarted: owner.canContinueUnstartedRoam,
+            busy: owner.busy,
+            continuesInBackground: owner.continuesInBackground,
+            result: result(owner)
+        )
+    }
+
+    private func places(_ owner: RoamLiveSessionController) -> [L03WalkPlace] {
+        let rows: [RoamPlace] = owner.places.filter { $0.isSupported && !$0.isDemoBrowse }
+        return rows.map { place in
+            let shop: Bool = place.type == 2
+            let point: L03WalkPoint? = place.coordinate.map { L03WalkPoint(latitude: $0.latitude, longitude: $0.longitude) }
+            return L03WalkPlace(
+                id: String(place.id),
+                name: place.name,
+                isShop: shop,
+                point: point,
+                gapMeters: owner.gapMeters(place, shop: shop),
+                confirmed: owner.actionConfirmed(place, shop: shop),
+                unresolved: owner.actionUnresolved(place, shop: shop)
+            )
+        }
+    }
+
+    private func result(_ owner: RoamLiveSessionController) -> L03WalkResult? {
+        guard owner.phase == .finished, let fact = owner.settlement, fact.hasCompleteSettlement, let settlement = fact.result else { return nil }
+        let recordID: String = owner.completedHistory.map { String($0.timestamp) } ?? ""
+        return L03WalkResult(
+            recordID: recordID,
+            distanceKm: max(0, lastDistanceMeters) / 1000,
+            totalXp: settlement.totalXp,
+            newTiles: settlement.newTiles,
+            newPlaces: settlement.newPois,
+            shops: settlement.sessionShops,
+            tilesEver: settlement.tilesEver,
+            medal: settlement.medal ?? settlement.shopMedal?.name,
+            story: settlement.routeStory
+        )
+    }
+
+    private static func phase(_ phase: RoamLivePhase) -> L03WalkPhase {
+        switch phase {
+        case .ready: return .ready
+        case .acquiring: return .acquiring
+        case .active: return .active
+        case .paused: return .paused
+        case .recoveryRequired: return .recoveryRequired
+        case .recovering: return .recovering
+        case .finishing: return .finishing
+        case .finished: return .finished
+        case .unavailable: return .unavailable
+        case .locationDenied: return .locationDenied
+        }
+    }
+
+    private static func issue(_ error: Error?) -> L03WalkIssue {
+        guard let error else { return .none }
+        if let failure = error as? RoamLiveFailure {
+            switch failure {
+            case .consentRequired: return .consentRequired
+            case .foregroundRequired: return .foregroundRequired
+            case .locationQuality: return .locationQuality
+            case .outOfRange: return .outOfRange
+            case .unresolvedVisit: return .unresolvedVisit
+            case .recoveryRequired, .journalUnavailable: return .recoveryRequired
+            case .unavailable, .staleIdentity, .capacityReached: return .other
+            }
+        }
+        if let urlError = error as? URLError, HTTPRequestRetrySupport.isTransientTransportError(urlError) { return .offline }
+        return .other
+    }
+
+    // MARK: walk
+
+    func start(presence: Bool) async {
+        guard let owner = recorder() else { return }
+        // The page's 同意并开始 card is the explicit purpose answer (old screen: inline consent card).
+        UserDefaults.standard.set(true, forKey: Self.purposeKey)
+        if CLLocationManager().authorizationStatus == .notDetermined {
+            CYPermissionSystemPrompt.notePrimed(.location)
+        }
+        let target: AppSession? = session
+        await SessionOfflineSyncModel.shared.performWriteOptIn(
+            environmentSession: target,
+            routes: ["/api/roam/reveal", "/api/compliance/consents"]
+        ) {
+            await owner.start(purposeAccepted: true, presenceAccepted: presence)
+        }
+        changed()
+    }
+
+    func pulse() async {
+        guard let owner = controller else { return }
+        await owner.pulse()
+    }
+
+    func pause() {
+        controller?.pause()
+    }
+
+    func resume(presence: Bool) async {
+        guard let owner = controller else { return }
+        await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence)
+    }
+
+    func recover() async {
+        guard let owner = recorder() else { return }
+        if owner.record == nil { owner.prepare() }
+        await owner.recover()
+    }
+
+    func continueUnstarted() {
+        controller?.continueUnstartedRoam()
+    }
+
+    func finish() async {
+        guard let owner = controller else { return }
+        if let record = owner.record { lastDistanceMeters = record.distanceMeters }
+        await owner.finish()
+        changed()
+    }
+
+    func retryPlaces() async {
+        guard let owner = controller else { return }
+        await owner.retryNearbyRead()
+    }
+
+    func visit(placeID: String) async -> L03WalkVisitResult {
+        guard let owner = controller, let raw = Int(placeID),
+              let place = owner.places.first(where: { $0.id == raw }) else { return .failed }
+        let shop: Bool = place.type == 2
+        if shop { await owner.visitShop(place) } else { await owner.discover(place) }
+        if owner.actionConfirmed(place, shop: shop) { return .confirmed }
+        if owner.actionUnresolved(place, shop: shop) { return .unresolved }
+        if let failure = owner.error as? RoamLiveFailure, failure == .outOfRange {
+            return .tooFar(meters: owner.gapMeters(place, shop: shop))
+        }
+        return .failed
+    }
+
+    func setPresence(visible: Bool) async -> Bool? {
+        guard let session, let owner = controller,
+              owner.phase == .active || owner.phase == .paused, owner.presenceAvailable else { return nil }
+        let saved: Bool? = await session.setRoamPresenceVisibility(sessionID: owner.record?.sessionID, visible: visible)
+        if let saved { owner.setPresenceSharing(saved) }
+        return saved
+    }
+
+    // MARK: settlement side effects (old screen `settledSessionChanged`)
+
+    private func settled(_ owner: RoamLiveSessionController) {
+        guard let id = owner.completedHistory?.serverSessionID else { return }
+        if publishedSessions.insert(id).inserted {
+            let reader: RoamFinishedHistoryReader = owner.makeFinishedHistoryReader()
+            QuestWidgetBoardPublisher.roamHistory((try? reader.history()) ?? [])
+        }
+        // The finish already settled. This posts the in-memory tile times and does not change that outcome.
+        if let session, let bundle = owner.settledSessionArchive, uploadedSessions.insert(id).inserted {
+            let upload: @MainActor (RoamSettledSessionArchive) async -> Void = RoamFinishedRecordsUpload.install(on: session)
+            Task { await upload(bundle) }
+        }
+    }
+}

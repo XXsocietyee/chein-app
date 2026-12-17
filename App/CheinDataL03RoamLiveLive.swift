@@ -276,5 +276,7 @@ import QuestifyCore
 @MainActor enum L03RoamLiveLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L03RoamLiveData.self, L03RoamLiveLive(session: session))
+        // roam-session: the native walk on the session's RoamLiveSessionController (CheinDataL03RoamWalkLive.swift).
+        CheinData.register(L03RoamWalkData.self, L03RoamWalkLive(session: session))
     }
 }
