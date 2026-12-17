@@ -5,9 +5,10 @@ import SwiftUI
 /// `club-workbench` is the mini-program's legacy redirect shell: it shows a skeleton and, after 1.6 s,
 /// pushes the club detail "manage" tab. The error state offers a busy retry and a way back to the club.
 /// With a registered `L09ClubOfficeData` it reads the account's owned clubs (as the old route did): exactly one opens
-/// that club's 管理 tab, several show a picker, none shows 还没有可管理的俱乐部, a failed read shows the error state.
+/// that club's 管理 tab, several show a picker, none shows the prototype's `no-permission` box (你还没有可管理的俱乐部),
+/// a failed read shows the error state.
 /// State-gap conditions (no-permission, pick-club, offline, gone, admin-removed) each show one forward action,
-/// matching `proto/pages/clubs-b/club-ops.js`; live `signed-out` / `clubs` / `no-club` take precedence.
+/// matching `proto/pages/clubs-b/club-ops.js`; live `signed-out` / `clubs` take precedence.
 struct WorkbenchScreen: View {
     @State private var state: String
     /// Set once the automatic 1.6 s redirect has fired (or the page was left), so it never fires twice.
@@ -42,10 +43,20 @@ struct WorkbenchScreen: View {
             case "no-club":
                 noClubBody
             case "signed-out":
-                L09SignedOutStatus(
-                    detail: CheinCopy(zh: "登录后管理你的俱乐部", en: "Sign in to manage your club"),
-                    onSignIn: { signingIn = true }
-                )
+                if live != nil {
+                    // Live: the prototype's signed-out copy, opening the app's deferred sign-in sheet.
+                    OfficeStatus(
+                        symbol: "person",
+                        title: CheinCopy(zh: "登录后管理俱乐部", en: "Sign in to manage your club"),
+                        detail: CheinCopy(zh: "主理人和管理员登录后，从这里进入俱乐部管理", en: "Hosts and admins sign in to open club management here"),
+                        actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
+                        hugAction: true,
+                        action: { signingIn = true }
+                    )
+                } else {
+                    // Fixture: the prototype's signed-out box (no sign-in sheet without a provider).
+                    WorkbenchGapBody(state: state, retrying: retrying, onRetry: {})
+                }
             case _ where WorkbenchGap.states.contains(state):
                 WorkbenchGapBody(state: state, retrying: retrying, onRetry: {
                     guard !retrying else { return }
@@ -109,7 +120,8 @@ struct WorkbenchScreen: View {
             return
         case .empty:
             liveOwned = []
-            state = "no-club"
+            // No owned club: the prototype's `no-permission` box (成为主理人 → club-apply).
+            state = "no-permission"
         case .failed:
             state = "error"
         case .loaded(let clubs):
@@ -121,7 +133,7 @@ struct WorkbenchScreen: View {
                 arrived += 1
                 enterClub()
             } else {
-                state = clubs.isEmpty ? "no-club" : "clubs"
+                state = clubs.isEmpty ? "no-permission" : "clubs"
             }
         }
     }
@@ -138,6 +150,13 @@ struct WorkbenchScreen: View {
                     }
                 }
             }
+            // The prototype's `pick-club` group footer.
+            OfficeText(
+                copy: CheinCopy(zh: "你在多个俱乐部担任主理人或管理员。选一个进入它的「管理」。", en: "You host or help run more than one club. Pick one to open its Manage tab."),
+                style: .footnote,
+                color: CheinColor.textTertiary
+            )
+            .padding(.horizontal, CheinSpace.side)
         }
     }
 
