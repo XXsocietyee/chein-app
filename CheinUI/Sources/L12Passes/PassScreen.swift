@@ -17,6 +17,7 @@ struct MarketPassScreen: View {
     @State private var giftOn: Bool
     @State private var successTick = 0
     @State private var segPick: Int?
+    @State private var retrying = false
     /// Live product; nil keeps the sample product (previews, CheinHost, tests).
     @State private var feed: L12LivePassDetail?
 
@@ -59,8 +60,11 @@ struct MarketPassScreen: View {
             case .signIn: live = "signed-out"
             case .purchasesOff, .unavailable: live = "unavailable"
             }
-        case .empty, .failed:
+        case .empty:
             live = "missing-param"
+        case .failed:
+            // A failed read is not a missing product: show the retryable error (live only).
+            live = "error"
         case .loading:
             break
         }
@@ -96,6 +100,14 @@ struct MarketPassScreen: View {
                     L12Status(symbol: "exclamationmark.triangle", title: L12Copy.missingItem.text(lang), actionTitle: L12Copy.back.text(lang)) {
                         session.back()
                     }
+                case "error":
+                    L12Status(
+                        symbol: "exclamationmark.triangle",
+                        title: L12Copy.loadFailed.text(lang),
+                        detail: L12Copy.networkBlip.text(lang),
+                        actionTitle: L12Copy.retry.text(lang),
+                        busy: retrying
+                    ) { retryLoad() }
                 case "normal", "gift", "signed-out", "unavailable", "requote":
                     ScrollView {
                         VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -359,6 +371,15 @@ struct MarketPassScreen: View {
         }
         .padding(CheinSpace.side)
         .l12Sheet(false)
+    }
+
+    private func retryLoad() {
+        guard !retrying else { return }
+        retrying = true
+        Task { @MainActor in
+            await loadLive()
+            retrying = false
+        }
     }
 
     private func retryQuote() {
