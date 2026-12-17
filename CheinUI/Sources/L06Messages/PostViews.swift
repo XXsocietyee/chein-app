@@ -41,6 +41,8 @@ struct PostDetailView: View {
     /// The post read from live data (L06MessagesData); nil shows the prototype catalog post.
     @State private var livePost: DetailPost?
     @State private var liveID: Int?
+    /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
+    @State private var liveGuest = false
     @FocusState private var writing: Bool
 
     private var showsThreads: Bool {
@@ -111,6 +113,8 @@ struct PostDetailView: View {
             L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "没有找到这条帖文", en: "Couldn't find this post"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
         case "closed":
             L06PostStateBox(icon: "lock", title: CheinCopy(zh: "社区暂未开放", en: "Community isn’t open yet"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
+        case "empty" where liveGuest:
+            L06PostStateBox(icon: "lock", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), action: { open("login") }, secondaryTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), secondary: { session.back() })
         default:
             L06PostStateBox(icon: "tray", title: CheinCopy(zh: "这条帖文暂不可用", en: "This post is unavailable right now"), actionTitle: CheinCopy(zh: "返回上一页", en: "Back to previous page"), action: { session.back() })
         }
@@ -197,10 +201,10 @@ struct PostDetailView: View {
                 .allowsHitTesting(false)
                 .ignoresSafeArea(edges: .bottom)
             // v36 hides the floating compose button on detail. The reply bar opens the full editor.
-            if !typeSize.isAccessibilitySize { replyBar }
+            if !typeSize.isAccessibilitySize { replySlot }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if typeSize.isAccessibilitySize { replyBar }
+            if typeSize.isAccessibilitySize { replySlot }
         }
     }
 
@@ -440,6 +444,18 @@ struct PostDetailView: View {
     private var targetReply: ThreadReply? {
         guard let replyTarget else { return nil }
         return replies.first { $0.id == replyTarget }
+    }
+
+    /// post.js signed-out: a live guest gets 登录后参与评论 instead of the reply field.
+    @ViewBuilder
+    private var replySlot: some View {
+        if liveGuest {
+            CheinButton(CheinCopy(zh: "登录后参与评论", en: "Sign in to join the comments").text(lang), kind: .secondary) { open("login") }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinRadius.s)
+        } else {
+            replyBar
+        }
     }
 
     private var replyBar: some View {
@@ -1043,11 +1059,13 @@ struct PostDetailView: View {
             case .signInRequired: next = "empty"
             case .network: next = "error"
             }
+            liveGuest = failure == .signInRequired
             withAnimation(CheinMotion.push) { phase = next }
         case .loaded(let detail):
             let item: DetailPost = Self.makeLivePost(detail.post, postID: postID)
             let rows: [ThreadReply] = Self.liveReplies(detail.comments)
             livePost = item
+            liveGuest = !data.isSignedIn
             likeCount = item.likes
             repostCount = item.reposts
             commentCount = item.comments
