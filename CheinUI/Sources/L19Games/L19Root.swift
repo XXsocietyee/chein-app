@@ -40,8 +40,12 @@ struct L19Stage: View {
 
     var body: some View {
         if let sessionPage, let entry = L19Games.entry(for: model.pageID, state: model.state, hosted: true) {
-            if let path = CheinSessionPage.path(for: entry) {
+            if let path = CheinSessionPage.pathUnlessNative(for: entry) {
                 sessionPage(path)
+                    .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
+            } else if let native = L19Games.nativeEntry(entry) {
+                // Signed in with live data: the owning lane's native page (journey-xmas → L05, live), not the old screen.
+                native
                     .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
             } else {
                 L19Empty(title: L19Copy.noCity.text(lang), detail: "", actionTitle: L19Copy.back.text(lang), icon: "tree.fill") {

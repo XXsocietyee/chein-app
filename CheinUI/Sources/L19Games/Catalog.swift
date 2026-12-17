@@ -1,4 +1,6 @@
 import CheinDesign
+import CheinRoute
+import SwiftUI
 
 public enum L19Games {
     /// Page ids, titles, and states from the prototype registrations in proto/pages.
@@ -54,6 +56,14 @@ public enum L19Games {
             return "journey-xmas"
         }
         return nil
+    }
+
+    /// Wave 2: once `entry` reads live data natively (`CheinSessionPage.nativeWhenLive`), open the owning lane's
+    /// page through the app resolver instead of the old screen. nil when no resolver (previews, tests).
+    @MainActor
+    static func nativeEntry(_ entry: String) -> AnyView? {
+        guard CheinSessionPage.nativeWhenLive.contains(entry) else { return nil }
+        return CheinRoute.view(entry)
     }
 
     public static func title(for id: String) -> String {
