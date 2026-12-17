@@ -43,7 +43,9 @@ struct JourneyPromoPage: View {
         case .empty:
             state = "empty"
         case .failed(let message):
-            state = L05JourneyLive.failedState(message)
+            // journey-promo has no `no-permission` state: show the error box instead of a blank page.
+            let failed: String = L05JourneyLive.failedState(message)
+            state = failed == "no-permission" ? "error" : failed
         case .loading:
             state = "loading"
         }
