@@ -2,6 +2,11 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 // L15Account part a (follow-list, user-profile-self, profile-edit, crop, address-list, address-edit).
 // Part b (settings, about, marketing, privacy, legal, deregister) owns its own protocol, so the two parts
@@ -137,6 +142,71 @@ public enum L15AWriteResult: Sendable, Equatable {
     case unknown
 }
 
+/// Which profile picture a photo replaces or adds (头像 / 探索作品 / 联系二维码).
+public enum L15AMediaKind: String, Sendable, Equatable {
+    case avatar
+    case workPicture
+    case contactQR
+}
+
+/// One photo the viewer picked from the system library, held by the provider until it is uploaded or cancelled.
+public struct L15APickedPhoto: Sendable, Equatable, Identifiable {
+    public var id: String
+    public var kind: L15AMediaKind
+    /// Sanitised JPEG bytes (upright, metadata-free) for the on-page preview.
+    public var jpeg: Data
+    public var width: Int
+    public var height: Int
+
+    public init(id: String, kind: L15AMediaKind, jpeg: Data, width: Int, height: Int) {
+        self.id = id
+        self.kind = kind
+        self.jpeg = jpeg
+        self.width = width
+        self.height = height
+    }
+}
+
+public enum L15APickResult: Sendable, Equatable {
+    case picked(L15APickedPhoto)
+    /// The viewer closed the picker without choosing.
+    case cancelled
+    /// Uploads are not available here now (no upload grant, editor busy, profile not loaded, limit reached).
+    case unavailable
+    case signedOut
+}
+
+/// The square crop window inside the source photo: travel 0...1 on each axis, zoom 1...4 (1 = largest square).
+public struct L15ACrop: Sendable, Equatable {
+    public var horizontal: Double
+    public var vertical: Double
+    public var zoom: Double
+
+    public init(horizontal: Double, vertical: Double, zoom: Double) {
+        self.horizontal = horizontal
+        self.vertical = vertical
+        self.zoom = zoom
+    }
+
+    public static let centred = L15ACrop(horizontal: 0.5, vertical: 0.5, zoom: 1)
+}
+
+/// Uploaded photos waiting for 保存 (they are part of the next profile save, not yet the profile).
+public struct L15AStagedPhotos: Sendable, Equatable {
+    public var avatar: Data?
+    public var workPictures: [Data]
+    public var contactQR: Data?
+
+    public init(avatar: Data?, workPictures: [Data], contactQR: Data?) {
+        self.avatar = avatar
+        self.workPictures = workPictures
+        self.contactQR = contactQR
+    }
+
+    public static let none = L15AStagedPhotos(avatar: nil, workPictures: [], contactQR: nil)
+    public var isEmpty: Bool { avatar == nil && workPictures.isEmpty && contactQR == nil }
+}
+
 @MainActor public protocol L15AccountProfileData: AnyObject {
     var isSignedIn: Bool { get }
 
@@ -150,7 +220,19 @@ public enum L15AWriteResult: Sendable, Equatable {
 
     func editableProfile() async -> CheinLoad<L15AEditableProfile>
     func preferenceOptions() async -> [L15APreference]
-    /// `preferenceIDs == nil` keeps the stored preferences unchanged.
+    /// Opens the system photo picker for one upload. Nothing is sent yet.
+    func pickPhoto(kind: L15AMediaKind) async -> L15APickResult
+    /// Uploads the picked photo (`crop` only for the avatar; nil = centred square) and stages it for the next
+    /// 保存. `.done` = uploaded and staged; the profile itself changes only when `saveProfile` succeeds.
+    func uploadPhoto(id: String, crop: L15ACrop?) async -> L15AWriteResult
+    /// Drops a picked photo that was not uploaded.
+    func cancelPhoto(id: String)
+    /// Photos uploaded and staged for the next save.
+    func stagedPhotos() -> L15AStagedPhotos
+    /// Forgets every staged upload (the uploaded files stay unused on the server, as in the old editor).
+    func discardStagedPhotos()
+
+    /// `preferenceIDs == nil` keeps the stored preferences unchanged. Staged photos are saved with it.
     func saveProfile(name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult
 
     func participants() async -> CheinLoad<[L15AParticipant]>
@@ -217,4 +299,35 @@ struct L15ARemotePicture: View {
     }
 
     static let notHere = C("暂不支持在这里修改，请稍后再试", "This can't be changed here yet")
+}
+
+/// Photos picked in this session, keyed by id, so 裁剪 can show the photo 个人资料 picked.
+@MainActor enum L15APhotoCache {
+    static var picked: [String: L15APickedPhoto] = [:]
+
+    static let unavailable = C("暂时无法上传图片，请稍后再试", "Photos can't be uploaded right now. Try again later")
+    static let staged = C("已上传，点保存后生效", "Uploaded. Tap Save to apply")
+}
+
+/// A picked or staged JPEG drawn from its bytes.
+struct L15APhotoView: View {
+    let jpeg: Data
+
+    var body: some View {
+        #if canImport(UIKit)
+        if let image = UIImage(data: jpeg) {
+            Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
+        } else {
+            Color.gray.opacity(0.2)
+        }
+        #elseif canImport(AppKit)
+        if let image = NSImage(data: jpeg) {
+            Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+        } else {
+            Color.gray.opacity(0.2)
+        }
+        #else
+        Color.gray.opacity(0.2)
+        #endif
+    }
 }

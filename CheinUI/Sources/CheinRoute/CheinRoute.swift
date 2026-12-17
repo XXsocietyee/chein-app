@@ -54,7 +54,7 @@ public enum CheinSessionPage {
         "earnings-analysis", "template-shelf", "order-list", "order-detail", "refund", "ticket-wallet",
         "coupon-wallet", "coupon-detail", "ticket-detail", "play-circle", "poi-challenge", "home-feed", "topic-list", "activity-list",
         "search", "search-results", "search-map", "follow-list", "follow-list-followers", "user-profile-self",
-        "address-list", "address-edit", "profile-edit", "publish-template", "club-workbench", "club-settlement",
+        "address-list", "address-edit", "profile-edit", "crop", "publish-template", "club-workbench", "club-settlement",
         "clubs", "post-feed", "template", "impact-month", "roam", "club-apply", "club-create", "club-enroll",
         "my-teams", "team-join", "im-list", "post-compose", "post-detail", "my-likes", "notify-settings",
         "scan-entry", "square", "official-routes", "roam-nearby", "roam-passport", "roam-history",

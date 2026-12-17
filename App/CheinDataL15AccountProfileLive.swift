@@ -10,6 +10,13 @@ import L15Account
     /// One retained flow per tab, so 加载更多 continues from the server cursor.
     private var followFlows: [ProfileFollowListKind: ProfileFollowListFlow] = [:]
     private var followAccountID: Int?
+    /// Profile photo uploads (头像 / 探索作品 / 联系二维码): one editor model owns the upload scope, the staged
+    /// replacements and the save that carries them, exactly as `ProfileEditView` + `ProfileAvatarDraftSection` do.
+    private var media: ProfileEditModel?
+    private var mediaAccountID: Int?
+    private var pendingPhotos: [String: L15APendingPhoto] = [:]
+    /// JPEG previews of staged uploads, keyed by the staged replacement id.
+    private var stagedPreviews: [UUID: Data] = [:]
 
     init(session: AppSession) {
         self.session = session
@@ -177,6 +184,9 @@ import L15Account
 
     func saveProfile(name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult {
         guard let session, accountID != nil else { return .signedOut }
+        if let model = media, mediaAccountID == accountID, !model.draft.stagedUploads.isEmpty {
+            return await saveWithPhotos(model: model, name: name, intro: intro, preferenceIDs: preferenceIDs)
+        }
         let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
         guard coordinator.isConfigured else { return .notSent }
         if coordinator.snapshot == nil {
@@ -207,6 +217,209 @@ import L15Account
             return .notSent
         default:
             return coordinator.isLocked ? .unknown : .notSent
+        }
+    }
+
+    // MARK: 头像 / 探索作品 / 联系二维码 uploads
+
+    func pickPhoto(kind: L15AMediaKind) async -> L15APickResult {
+        guard let session, accountID != nil else { return .signedOut }
+        guard let dependencies: ProfileAvatarDependencies = session.profileAvatarDependencies,
+              let host: RetainedImagePickerHost = dependencies.pickerHost else { return .unavailable }
+        guard let model: ProfileEditModel = await mediaModel() else { return .unavailable }
+        let coreKind: ProfileMediaKind = Self.coreKind(kind)
+        guard let target: ProfileAvatarTarget = model.mediaTarget(source: dependencies.source, kind: coreKind),
+              dependencies.source.permitsPicker(target.scope) else { return .unavailable }
+        let box = L15AStagedBox()
+        let flow = ProfileAvatarFlow(
+            target: target, source: dependencies.source, journal: dependencies.journal,
+            currentSnapshot: { [weak model] in
+                guard let model, !model.busy, !model.coordinator.isBusy else { return nil }
+                return model.coordinator.snapshot
+            },
+            currentDraft: { [weak model] in model?.draft },
+            currentRevision: { [weak model] in model?.avatarDraftRevision ?? 0 },
+            ownerCurrent: { [weak model] in model?.ownsAvatarScope(target.scope) == true },
+            kind: coreKind,
+            apply: { [weak model] replacement in
+                box.id = replacement.id
+                model?.stageMedia(replacement, kind: coreKind, preview: nil)
+            })
+        guard let pickID: UUID = flow.beginPicking() else {
+            flow.close()
+            return .unavailable
+        }
+        let source: ProfileAvatarUploadClient = dependencies.source
+        let picker: RetainedNativeImagePicker = host.makePicker { [weak flow] in
+            guard let flow else { return false }
+            return flow.ownsTarget && source.permitsPicker(flow.target.scope)
+        }
+        let image: RetainedSelectedImage?
+        do {
+            image = try await picker.select()
+        } catch {
+            flow.endPicking(pickID)
+            flow.close()
+            return .unavailable
+        }
+        flow.endPicking(pickID)
+        guard let image else {
+            flow.close()
+            return .cancelled
+        }
+        guard flow.ownsTarget else {
+            flow.close()
+            return .unavailable
+        }
+        let id: String = UUID().uuidString
+        pendingPhotos[id] = L15APendingPhoto(flow: flow, image: image, kind: coreKind, box: box)
+        return .picked(L15APickedPhoto(id: id, kind: kind, jpeg: image.jpeg, width: image.width, height: image.height))
+    }
+
+    func uploadPhoto(id: String, crop: L15ACrop?) async -> L15AWriteResult {
+        guard session != nil, accountID != nil else { return .signedOut }
+        guard let item: L15APendingPhoto = pendingPhotos[id] else { return .notSent }
+        let flow: ProfileAvatarFlow = item.flow
+        var image: RetainedSelectedImage = item.image
+        if item.kind == .avatar {
+            // Same 1:1 crop the old editor drew (MerchantImageCropRect .logo → MerchantImageCropRenderer).
+            let value: L15ACrop = crop ?? .centred
+            let horizontal: Double = min(1, max(0, value.horizontal.isFinite ? value.horizontal : 0.5))
+            let vertical: Double = min(1, max(0, value.vertical.isFinite ? value.vertical : 0.5))
+            let zoom: Double = min(4, max(1, value.zoom.isFinite ? value.zoom : 1))
+            guard let rect = try? MerchantImageCropRect(sourceWidth: image.width, sourceHeight: image.height, aspect: .logo,
+                                                        horizontal: horizontal, vertical: vertical, zoom: zoom),
+                  let rendered = try? MerchantImageCropRenderer.render(image, rect: rect),
+                  rendered.width == rendered.height else { return .notSent }
+            image = rendered
+        }
+        flow.prepare(image)
+        guard let review: ProfileAvatarFlow.Review = flow.review else {
+            if flow.state == .unknown {
+                dropPhoto(id)
+                return .unknown
+            }
+            return .notSent
+        }
+        await flow.confirm(review)
+        switch flow.state {
+        case .uploaded:
+            break
+        case .failed:
+            // Not sent or refused; the journal allows choosing this photo again.
+            return .notSent
+        case .unknown:
+            dropPhoto(id)
+            return .unknown
+        default:
+            dropPhoto(id)
+            return .notSent
+        }
+        flow.stage()
+        guard flow.state == .staged, let stagedID: UUID = item.box.id else {
+            dropPhoto(id)
+            return .unknown
+        }
+        stagedPreviews[stagedID] = image.jpeg
+        dropPhoto(id)
+        return .done
+    }
+
+    func cancelPhoto(id: String) {
+        dropPhoto(id)
+    }
+
+    func stagedPhotos() -> L15AStagedPhotos {
+        guard let model = media, let owner = accountID, mediaAccountID == owner else { return .none }
+        let draft: ProfileEditDraft = model.draft
+        let avatar: Data? = draft.avatarReplacement.map { stagedPreviews[$0.id] ?? Data() }
+        let works: [Data] = draft.addedCasePictures.map { stagedPreviews[$0.id] ?? Data() }
+        let qr: Data? = draft.contactQRReplacement.map { stagedPreviews[$0.id] ?? Data() }
+        return L15AStagedPhotos(avatar: avatar, workPictures: works, contactQR: qr)
+    }
+
+    func discardStagedPhotos() {
+        retireMedia()
+    }
+
+    /// The editor model that owns upload scopes for the signed-in viewer; a new one after each save or sign-in change.
+    private func mediaModel() async -> ProfileEditModel? {
+        guard let session, let owner = accountID else { return nil }
+        let coordinator: ProfileEditCoordinator = session.profileEditCoordinator
+        guard coordinator.isConfigured else { return nil }
+        if let model = media, mediaAccountID == owner, coordinator.identity?.accountID == owner,
+           coordinator.snapshot?.id == owner, !model.busy {
+            return model
+        }
+        retireMedia()
+        let model = ProfileEditModel(coordinator: coordinator)
+        await model.resetAndLoad()
+        guard accountID == owner, coordinator.snapshot?.id == owner, !model.busy else { return nil }
+        media = model
+        mediaAccountID = owner
+        return model
+    }
+
+    private func dropPhoto(_ id: String) {
+        guard let item = pendingPhotos[id] else { return }
+        item.flow.close()
+        pendingPhotos[id] = nil
+    }
+
+    private func retireMedia() {
+        for item in pendingPhotos.values { item.flow.close() }
+        pendingPhotos = [:]
+        stagedPreviews = [:]
+        media?.retireAvatar()
+        media = nil
+        mediaAccountID = nil
+    }
+
+    /// Save through the editor model, so the staged uploads pass the same validity fences as in `ProfileEditView`.
+    private func saveWithPhotos(model: ProfileEditModel, name: String, intro: String, preferenceIDs: [Int]?) async -> L15AWriteResult {
+        let coordinator: ProfileEditCoordinator = model.coordinator
+        if coordinator.isLocked { return .unknown }
+        let base: ProfileEditDraft = model.draft
+        let next: ProfileEditDraft = ProfileEditDraft(
+            name: name, introduction: intro, routePreferenceIDs: preferenceIDs,
+            avatarReplacement: base.avatarReplacement, caseIntroduction: base.caseIntroduction,
+            removesContactQR: base.removesContactQR, removesCasePictures: base.removesCasePictures,
+            casePictureSubset: base.casePictureSubset
+        ).carryingUploads(of: base)
+        model.draft = next
+        await model.prepare()
+        guard let confirmation: ProfileEditConfirmation = model.confirmation else {
+            switch coordinator.messageKey {
+            case "profile.edit.unchanged":
+                return .done
+            case "profile.edit.nameRequired":
+                return .rejected(message: nil)
+            default:
+                return coordinator.isLocked ? .unknown : .notSent
+            }
+        }
+        _ = await model.save(confirmation)
+        let key: String? = coordinator.messageKey
+        let remote: String? = coordinator.remoteMessage
+        switch key {
+        case "profile.edit.saved":
+            coordinator.leaveScreen()
+            retireMedia()
+            return .done
+        case "profile.edit.rejected", "profile.edit.nicknameTaken", "profile.edit.nicknameInvalid":
+            return .rejected(message: remote)
+        case "profile.edit.notSent", "profile.edit.changed", "profile.edit.loadFailed":
+            return .notSent
+        default:
+            return coordinator.isLocked ? .unknown : .notSent
+        }
+    }
+
+    private static func coreKind(_ kind: L15AMediaKind) -> ProfileMediaKind {
+        switch kind {
+        case .avatar: return .avatar
+        case .workPicture: return .casePicture
+        case .contactQR: return .contactQR
         }
     }
 
@@ -304,6 +517,19 @@ import L15Account
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
     }
+}
+
+/// One picked photo waiting for 选取 / upload.
+@MainActor private struct L15APendingPhoto {
+    let flow: ProfileAvatarFlow
+    let image: RetainedSelectedImage
+    let kind: ProfileMediaKind
+    let box: L15AStagedBox
+}
+
+/// Receives the id of the replacement the flow staged into the editor draft.
+@MainActor private final class L15AStagedBox {
+    var id: UUID?
 }
 
 @MainActor enum L15AccountProfileLiveRegistration {
