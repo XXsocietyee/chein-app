@@ -1240,6 +1240,22 @@ svg.wire path{fill:none}
 .mapv{height:440px;background:#F3F1EC}
 .nav2__foot{font:500 13px/1.5 var(--ui);color:var(--mute)}
 .nav2__foot b{font:700 17px/1 var(--ui);color:var(--ink);margin-right:8px}
+.nav2__dist{font:700 28px/1.05 var(--ui)!important;letter-spacing:-.3px}
+.nav2__then{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 10px;border-radius:14px;background:rgba(255,255,255,.08);font:600 13px/1.2 var(--ui);color:rgba(255,255,255,.88)}
+.nav2__status{margin:0 0 10px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.08)}
+.nav2__status b{display:block;font:700 17px/1.3 var(--ui)}
+.nav2__status span{display:block;margin-top:4px;font:500 13px/1.35 var(--ui);color:rgba(255,255,255,.74)}
+.nav2__status.warn b{color:#FFB340}
+.nav2__mets{display:flex;gap:8px;margin:12px 0}
+.nav2__mets div{flex:1;min-width:0}
+.nav2__mets b{display:block;font:700 18px/1.15 var(--ui);font-variant-numeric:tabular-nums}
+.nav2__mets span{font:500 11px/1.3 var(--ui);color:var(--mute)}
+.nav2__map{height:268px;border-radius:18px;overflow:hidden}
+.sh.neutral .sbtn2.end{background:rgba(255,69,58,.2)!important;color:#FF6961!important;border-radius:24px}
+.sh.neutral .sbtn2.go{background:#fff!important;color:#000!important;border-radius:25px;font-weight:700}
+.nav2__arrv .k{font:700 13px var(--ui);letter-spacing:.08em;color:#30D158}
+.nav2__arrv h3{margin:4px 0 2px;font:800 26px/1.15 var(--ui)}
+.nav2__arrv p{margin:0 0 12px;font:500 15px/1.35 var(--ui);color:rgba(255,255,255,.78)}
 /* gates */
 .gate{position:absolute;inset:0;z-index:60;background:var(--bg);opacity:0;transition:opacity 1s ease}
 .gate.on{opacity:1}.gate.out{opacity:0;pointer-events:none;transition:opacity .8s ease}
@@ -4810,20 +4826,76 @@ function leaveConfirm() { pop({k: '暂停', t: '回到主题列表？', b: '进�
 
 /* ---------- map popup: tap the radar; tap the map to switch view; chips switch base style ---------- */
 function mapPopup() {
-  const L = cityLayout(S.g); let sim = S._readP || 0, follow = true; const st = S.next(); if (!st) return toast('路线已经走完');
+  const L = cityLayout(S.g); const st = S.next(); if (!st) return toast('路线已经走完');
+  if (S._navPop || document.querySelector('.shw.on')) return;
+  S._navPop = true;
+  const N = { sim: Math.max(.04, Math.min(.9, S._readP || .04)), phase: 'go', follow: true, told: false };
+  let clearLive = () => {};
+  const parentNav = () => { try { const TN = window.parent && window.parent.Proto && window.parent.Proto.gp && window.parent.Proto.gp.turnNav; return TN || null; } catch (e) { return null; } };
   sheet(v => {
-    const arrow = h('div', {class: 'nav2__arr'}), turn = h('b'), sub = h('span'), left = h('b'), eta = h('span');
-    const cv = flatCanvas(342, 440, (ctx, W, H) => { sim = Math.min(.97, sim + .0006); const p = playerPos(L, sim), gd = guidance(L, sim);
-      const vw = follow ? {x: p.x + Math.cos(gd.ang) * 70, y: p.y + Math.sin(gd.ang) * 70, s: 1.05, rot: -(gd.ang + Math.PI / 2)} : legView(L, S.si, S.si + 1, W, H, 240);
-      drawFlat(ctx, W, H, L, S.mapKind, vw, {leg: [lerp(routeDist(L, S.si), routeDist(L, S.si + 1), sim), routeDist(L, S.si + 1)], next: S.si + 1, player: {...p, ang: gd.ang}, tag: follow ? null : st.n.name.slice(0, 12)}); });
-    const tick = () => { if (!cv.isConnected) { if (cv._seen) return; setTimeout(tick, 60); return; } const gd = guidance(L, sim), m = Math.max(0, Math.round(st.m * (1 - sim)));
-      arrow.className = 'nav2__arr ' + (gd.turn === '左转' ? 'l' : gd.turn === '右转' ? 'r' : gd.turn === '到达' ? 'end' : 's');
-      turn.textContent = gd.turn === '到达' ? Math.max(0, m) + ' 米后到达' : gd.toTurn + ' 米后' + gd.turn; sub.textContent = gd.turn === '到达' ? st.n.name : '进入 ' + gd.street;
-      left.textContent = m + ' 米'; eta.textContent = '约 ' + Math.max(1, Math.ceil(st.min * (1 - sim))) + ' 分钟 · ' + st.n.name; setTimeout(tick, 300); };
-    const lab = h('span', {class: 'mapv__lab', text: '跟随'}); const mv = h('div', {class: 'mapv', onclick: () => { follow = !follow; lab.textContent = follow ? '跟随' : '全段'; }}, cv, lab);
-    v.append(shTop('导航 · 第 ' + (st.i + 1) + ' 站', v), h('div', {class: 'nav2'}, arrow, h('div', {}, turn, sub)), mv, h('div', {class: 'nav2__foot'}, h('div', {}, left, eta)), h('div', {class: 'acts'}, P.mp ? sbtn('导航去这里', () => openInMaps(st), 'pri w') : null, sbtn('好的', () => v.close(), (P.mp ? '' : 'pri ') + 'w')));
+    const arrow = h('div', {class: 'nav2__arr'}), distB = h('b', {class: 'nav2__dist'}), street = h('span');
+    const then = h('div', {class: 'nav2__then'});
+    const status = h('div', {class: 'nav2__status'}), stT = h('b'), stS = h('span'); status.append(stT, stS); status.style.display = 'none';
+    const man = h('div', {class: 'nav2'}, arrow, h('div', {}, distB, street));
+    const etaB = h('b'), remB = h('b'), rdB = h('b');
+    const mets = h('div', {class: 'nav2__mets'}, h('div', {}, etaB, h('span', {text: '预计到达'})), h('div', {}, remB, h('span', {text: '剩余时间'})), h('div', {}, rdB, h('span', {text: '剩余距离'})));
+    const resume = sbtn('继续导航', () => { N.phase = N._resume || 'go'; resume.style.display = 'none'; }, 'pri w'); resume.style.display = 'none';
+    const end = sbtn('结束导航', () => v.close(), 'end w');
+    const card = h('div', {}, mets, resume, end);
+    const go = sbtn('开始这一关', () => { v.close(); setTimeout(() => openStop(st, null, true), 380); }, 'go w');
+    const arrived = h('div', {class: 'nav2__arrv'}, h('div', {class: 'k', text: '到达'}), h('h3', {text: st.n.name}), h('p', {text: '步行结束，就在这里'}), go, sbtn('结束导航', () => v.close(), 'end w'));
+    arrived.style.display = 'none';
+    const cv = flatCanvas(342, 268, (ctx, W, H) => {
+      if (N.phase === 'go') N.sim = Math.min(.985, N.sim + .00075);
+      if (N.phase === 'go' && N.sim >= .97) N.phase = 'arrive';
+      const sim = N.phase === 'arrive' ? .96 : N.sim;
+      const p = playerPos(L, sim), gd = guidance(L, sim);
+      const shift = N.phase === 'reroute' ? 16 : 0;
+      const player = {x: p.x + shift, y: p.y + shift * .6, ang: gd.ang};
+      const vw = N.follow ? {x: player.x + Math.cos(gd.ang) * 70, y: player.y + Math.sin(gd.ang) * 70, s: 1.05, rot: -(gd.ang + Math.PI / 2)} : legView(L, S.si, S.si + 1, W, H, 220);
+      drawFlat(ctx, W, H, L, S.mapKind, vw, {leg: [lerp(routeDist(L, S.si), routeDist(L, S.si + 1), sim), routeDist(L, S.si + 1)], next: S.si + 1, player, tag: N.follow ? null : st.n.name.slice(0, 12)});
+    });
+    const lab = h('span', {class: 'mapv__lab', text: '跟随'});
+    const mv = h('div', {class: 'mapv nav2__map', onclick: () => { N.follow = !N.follow; lab.textContent = N.follow ? '跟随' : '回到当前位置'; }}, cv, lab);
+    const clock = (mins) => { const d = new Date(Date.now() + Math.max(0, mins) * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const showStatus = (title, sub, warn) => { man.style.display = 'none'; then.style.display = 'none'; status.style.display = ''; status.classList.toggle('warn', !!warn); stT.textContent = title; stS.textContent = sub || ''; stS.style.display = sub ? '' : 'none'; };
+    clearLive = () => { const TN = parentNav(); if (!TN) return; if (TN._iframePause) TN._iframePause = null; TN._iframeOpen = false; TN.live = null; try { const isl = window.parent.Proto.island; if (isl) isl.refresh(); } catch (e) {} };
+    const publish = (gd, remain, mins) => {
+      const TN = parentNav(); if (!TN) return;
+      try { if (window.parent.document.querySelector('.tn')) return; } catch (e) {}
+      const turn = gd.turn || '直行';
+      const glyph = N.phase === 'reroute' || N.phase === 'weak' ? '!' : N.phase === 'paused' ? 'Ⅱ' : turn === '左转' ? '↰' : turn === '右转' ? '↱' : turn === '到达' || N.phase === 'arrive' ? '●' : '↑';
+      const hint = N.phase === 'reroute' ? '已偏离路线，正在重新规划' : N.phase === 'weak' ? 'GPS 信号弱' : N.phase === 'paused' ? '导航已暂停' : ('沿' + (gd.street || st.n.name));
+      TN._iframeOpen = true;
+      TN._iframePause = () => { if (N.phase === 'paused') N.phase = N._resume || 'go'; else if (N.phase !== 'arrive') { N._resume = N.phase; N.phase = 'paused'; } };
+      TN.live = { glyph, distLabel: Math.max(0, Math.round(N.phase === 'arrive' ? 0 : gd.toTurn)) + ' m', street: gd.street || st.n.name, title: st.n.name, progress: Math.max(0, Math.min(1, N.sim)), phase: N.phase, t: N.sim, hint, sub: hint && N.phase !== 'go' ? hint : (turn + ' · ' + (gd.street || st.n.name) + ' · 剩余 ' + remain + ' 米') };
+      try { const isl = window.parent.Proto.island; if (isl && !N.told) { N.told = true; isl.refresh(); } } catch (e) {}
+    };
+    const tick = () => {
+      if (!cv.isConnected) { if (cv._seen) { clearLive(); return; } setTimeout(tick, 80); return; }
+      const sim = N.phase === 'arrive' ? .96 : N.sim;
+      const gd = guidance(L, sim);
+      const remain = Math.max(0, Math.round(st.m * (1 - sim)));
+      const mins = N.phase === 'arrive' ? 0 : Math.max(1, Math.ceil(st.min * (1 - sim)));
+      const showArr = N.phase === 'arrive';
+      card.style.display = showArr ? 'none' : '';
+      arrived.style.display = showArr ? '' : 'none';
+      resume.style.display = N.phase === 'paused' ? '' : 'none';
+      if (N.phase === 'reroute') showStatus('已偏离路线，正在重新规划', '', false);
+      else if (N.phase === 'weak') showStatus('GPS 信号弱', '到开阔处等几秒', true);
+      else if (N.phase === 'paused') showStatus('导航已暂停', '', false);
+      else if (N.phase === 'arrive') { man.style.display = 'none'; then.style.display = 'none'; status.style.display = 'none'; }
+      else { status.style.display = 'none'; man.style.display = ''; arrow.className = 'nav2__arr ' + (gd.turn === '左转' ? 'l' : gd.turn === '右转' ? 'r' : gd.turn === '到达' ? 'end' : 's');
+        distB.textContent = (gd.turn === '到达' ? remain : gd.toTurn) + ' 米'; street.textContent = gd.turn === '到达' ? st.n.name : gd.street;
+        if (gd.turn !== '到达' && N.phase !== 'arrive') { then.style.display = ''; then.textContent = '然后前往 · ' + st.n.name; } else then.style.display = 'none'; }
+      etaB.textContent = clock(mins); remB.textContent = (N.phase === 'arrive' ? 0 : mins) + ' 分钟'; rdB.textContent = remain + ' 米';
+      publish(gd, remain, mins);
+      if (showArr && !N.hit) { N.hit = true; try { vibrate([12, 30, 18]); } catch (e) {} }
+      setTimeout(tick, 280);
+    };
+    v.append(shTop('导航 · 第 ' + (st.i + 1) + ' 站', v), man, then, status, mv, card, arrived);
     tick();
-  }, {cls: 'neutral' + (S.mapKind === 'light' ? ' light' : '')});
+  }, {cls: 'neutral' + (S.mapKind === 'light' ? ' light' : ''), onClose() { S._navPop = false; clearLive(); }});
 }
 /* hand the next stop to the phone's map app (wx.openLocation in the real mini-program; the prototype shows a notice) */
 /* WeChat's map in mainland China wants GCJ-02; our coordinates are WGS-84 (OpenStreetMap) — convert outside HK / Macau (audit A-04) */
@@ -7111,8 +7183,8 @@ function branchView(v, st, cb) {
 function doneView(v, st, cb, result, fb) {
   st.done = true; st.result = result; S.si = Math.max(S.si, st.i + 1);
   v.view(w => { w.append(shTop('第 ' + (st.i + 1) + ' 站 · 完成', w, false), okMark(), h('h2', {text: st.n.name}), st.n.pass ? h('p', {text: st.n.pass}) : null, fb ? h('div', {class: 'sub', text: fb}) : null);
-    const n = S.next(); if (n && n.ci === st.ci) w.append(h('div', {class: 'sub', text: '下一站：' + n.n.name + ' · 步行约 ' + n.min + ' 分钟'}));
-    w.append(h('div', {class: 'acts'}, sbtn('继续阅读', () => { w.close(); cb(); }, 'pri w'))); });
+    const n = S.next(); const same = n && n.ci === st.ci; if (same) w.append(h('div', {class: 'sub', text: '下一站：' + n.n.name + ' · 步行约 ' + n.min + ' 分钟'}));
+    w.append(h('div', {class: 'acts'}, sbtn(same ? '走去下一站' : '继续阅读', () => { w.close(); cb(); if (same) setTimeout(() => { if (!document.querySelector('.shw.on')) mapPopup(); }, 450); }, 'pri w'))); });
 }
 
 /* combine the perspectives (sheet): tap the clues in time order, then answer the case */
@@ -10791,6 +10863,26 @@ function xmCards() { const cs = XCARDS.get();
   const _oc3 = openChapter; openChapter = function () { const r = _oc3.apply(this, arguments); fixJie(SCR); return r; };
   new MutationObserver(ms => { if (!S || !S.g || !S.g.xmas) return; ms.forEach(m => { if (m.type === 'characterData') fix(m.target); else m.addedNodes.forEach(fixJie); }); })
     .observe(document.getElementById('ph') || document.body, {childList: true, subtree: true, characterData: true}); }
+
+/* walking to the next stop opens the map sheet on its own */
+{ const _ncNav = nextCard; nextCard = function () {
+    const el = _ncNav.apply(this, arguments);
+    if (el && !el._navWatch && typeof IntersectionObserver === 'function') {
+      el._navWatch = true;
+      const io = new IntersectionObserver((es) => {
+        if (!es.some((e) => e.isIntersecting && e.intersectionRatio >= .55)) return;
+        io.disconnect();
+        const card = el._st;
+        if (!card || card.done || !S || S.inEnding) return;
+        const n = S.next && S.next();
+        if (!n || n.done || n.i !== card.i || n.ci !== S.ci) return;
+        if (document.querySelector('.shw.on')) return;
+        mapPopup();
+      }, { threshold: [.55, .75] });
+      setTimeout(() => { if (el.isConnected) io.observe(el); }, 700);
+    }
+    return el;
+  }; }
 
 boot();
 </script>

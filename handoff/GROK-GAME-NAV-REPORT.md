@@ -56,3 +56,38 @@ Photo walks use `proto/assets/gameplay/map-9914601-dark.jpg`. The roam vector la
 - 到达 stays Chinese on purpose. A dictionary entry for that word would also translate unrelated copy. 预计到达 was already “ETA” and was left as it was.
 - 城市迷雾 and 城市大富翁 are the embedded games. Their stand-in dark CSS is not the screen those routes open. Both games are already dark. 开始导航 there pushes `play-nav`.
 - The roam live slice is about 14 minutes and 860 m. The brief’s sketch was about 12 minutes.
+
+## Round 2
+
+Turn-by-turn sits in the game’s floating window. The game stays visible behind a dim scrim. The full-screen takeover is gone.
+
+### What changed
+
+- `GP.turnNav` (`proto/pages/gameplay/nav-turn.js`) is a dark sheet: maneuver row, route, puck, destination pin, ETA / 剩余时间 / 剩余距离, 结束导航, and recenter. Arrival hides the maneuver row and shows 到达 plus a white 开始这一关 pill. Reroute, weak GPS, and paused stay in the same sheet. The side buttons sit above the card. The scrim ends navigation. The Dynamic Island still reads `GP.turnNav.live`.
+- `play-nav` is that same sheet over a wordless dark-map stage.
+- Story (`proto/games/world/index.html`): the next-stop card, once it is mostly on screen, opens the in-game map pop-up on its own. 走去下一站 does the same after a stop. The pop-up publishes the outer island. A shell review state does not also open that pop-up, because the iframe loads at home.
+- City Fog: 开始导航 is gone from the fog game and from the roam fog session. `#/roam-session?state=nav` is the dark fog map, with no turn-by-turn. POI and meetup 开始导航 are unchanged and open the popup `play-nav`.
+- City Monopoly: heading to a shop opens the same pop-up inside the board (`nav=go|arrive|reroute|weak|paused` on the iframe). There is no second shell sheet. The island still shows the next maneuver.
+- No new English copy, so `proto/i18n.js` was not edited. 到达 stays Chinese. No sounds.
+
+### Review URLs
+
+Serve `proto/` on port 8823. Use a fresh `v=` for each URL so the walk restarts. Example: `index.html?phone&v=r2#/<page>?state=<state>`.
+
+| Page | States | What you see |
+| --- | --- | --- |
+| `play-session` | `nav`, `nav-arrive`, `nav-reroute`, `nav-weak`, `nav-paused` | Sheet over the theme page. Island shows the maneuver. |
+| `orienteering` | same five | Same sheet over the theme world. Arrival names 永嘉路路牌. |
+| `play-nav` | `navigating`, `arrive`, `reroute`, `weak`, `paused` | Same sheet over a full-bleed dark map. |
+| `city-fog` | `normal` | Dark fog game. No 开始导航. |
+| `roam-session` | `nav` (and the other `nav-*` states) | Dark fog session. No turn-by-turn sheet and no 开始导航. |
+| `monopoly` | `nav`, `nav-arrive`, `nav-reroute`, `nav-weak`, `nav-paused` | Sheet inside the board. Island shows the shop maneuver. |
+
+Checked on simulator `B9EDBC65-4D27-40CB-9521-A41ED05EAE35`: go, arrive, reroute, weak GPS, and paused for the story sheet; orienteering go and arrive; play-nav arrive; city fog; roam fog; monopoly go, arrive, reroute, weak, and paused. A tap on 开始这一关 was not confirmed. The shared simulator had left the nav screen (a 结算 page was up) by the time the tap returned. 结束导航 and 开始这一关 still call the existing `tn-end` and `tn-begin` actions.
+
+### Open questions
+
+- The story pop-up opens when the next-stop card is about 55% visible, so the chapter text is not covered the moment the chapter opens. Say if it should open earlier.
+- The live story walk runs go, then arrive. Reroute, weak GPS, and paused are review states of the same sheet. The in-game walk does not enter those phases by itself.
+- Monopoly draws its route on a dark canvas inside the sheet. The board stays visible around it.
+- With an active play session, City Fog and roam can still show the older distance pill on the island. That pill is `P.play.active`, not turn-by-turn.

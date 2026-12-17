@@ -4359,6 +4359,159 @@ window.addEventListener("click", e => { const b = e.target.closest("[data-p]"); 
   if (k === "isl-hint") { e.stopImmediatePropagation(); previewState2("map"); TIPS.rent = 0; tipOnce("demo" + Date.now(), `<b>有人来你的店打卡了</b><small>点店上的金币气泡收租</small>`); }
   if (k === "isl-alert") { e.stopImmediatePropagation(); previewState2("map"); banner(avatar("zhou", 30), "小周 在你的 巷子面馆 打卡", "去点店上的金币气泡收租", "+7", PEOPLE.zhou.c); } }, true);
 
+/* round 2: heading to a shop opens the same floating turn-by-turn window. The board stays visible. */
+(function () {
+  const AR = { '直行': 'M36 58 V18 M24 30 L36 16 L48 30', '右转': 'M26 58 V36 C26 22 34 16 50 16 M40 8 L52 16 L40 24', '左转': 'M46 58 V36 C46 22 38 16 22 16 M32 8 L20 16 L32 24', '稍向右转': 'M28 58 L50 18 M38 20 L52 16 L46 30', '稍向左转': 'M44 58 L22 18 M34 20 L20 16 L26 30', '掉头': 'M50 58 V40 C50 22 24 20 24 38 V50 M14 40 L24 54 L34 40', '到达': 'M36 62 C36 62 18 40 18 30 a18 18 0 1 1 36 0 C54 40 36 62 36 62' };
+  const GL = { '直行': '↑', '右转': '↱', '左转': '↰', '稍向右转': '↗', '稍向左转': '↖', '掉头': '⤵', '到达': '●' };
+  if (!document.getElementById('mnav-css')) {
+    const st = document.createElement('style'); st.id = 'mnav-css';
+    st.textContent = '#phone.mnav-on .gintro{display:none!important}.mnav{position:absolute;inset:0;z-index:1000;pointer-events:none}.mnav-scrim{position:absolute;inset:0;border:0;padding:0;background:rgba(0,0,0,.28);pointer-events:auto}.mnav-sheet{position:absolute;left:8px;right:8px;bottom:8px;top:100px;border-radius:34px;overflow:hidden;background:#1C1C1E;color:#fff;pointer-events:auto;box-shadow:0 30px 80px rgba(0,0,0,.5)}.mnav-cv{position:absolute;inset:0;width:100%;height:100%;display:block}.mnav-ban{position:absolute;left:12px;right:12px;top:12px;z-index:2;border-radius:26px;overflow:hidden;background:rgba(12,18,28,.82);border:.5px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.38)}.mnav-man{display:flex;align-items:center;gap:6px;padding:8px 16px 8px 8px}.mnav-arr{width:64px;height:64px;flex:none}.mnav-arr svg{width:64px;height:64px;display:block}.mnav-dist{display:block;font:700 32px/1 -apple-system,PingFang SC,sans-serif}.mnav-street{font:600 15px/1.25 -apple-system,PingFang SC,sans-serif;margin-top:3px}.mnav-then{margin:0 10px 10px;padding:7px 10px;border-radius:14px;background:rgba(255,255,255,.08);font:600 13px/1.2 -apple-system,PingFang SC,sans-serif}.mnav-status{padding:16px 18px}.mnav-status b{display:block;font:700 18px/1.3 -apple-system,PingFang SC,sans-serif}.mnav-status span{display:block;margin-top:4px;font:500 13px/1.35 -apple-system,PingFang SC,sans-serif;color:rgba(255,255,255,.74)}.mnav-status.warn b{color:#FFB340}.mnav-loc{position:absolute;right:12px;bottom:176px;z-index:2;width:44px;height:44px;border:0;border-radius:22px;background:#0A84FF;color:#fff;font:700 18px -apple-system,sans-serif}.mnav-loc::before{content:"⊕"}.mnav-card,.mnav-arrived{position:absolute;left:12px;right:12px;bottom:14px;z-index:2;border-radius:28px;padding:14px;background:rgba(16,20,28,.82);border:.5px solid rgba(255,255,255,.16)}.mnav-mets{display:flex;gap:8px;margin-bottom:12px}.mnav-mets div{flex:1;min-width:0}.mnav-mets b{display:block;font:700 20px/1.15 -apple-system,PingFang SC,sans-serif;font-variant-numeric:tabular-nums}.mnav-mets span{font:500 11px/1.3 -apple-system,PingFang SC,sans-serif;color:rgba(255,255,255,.62)}.mnav-end{width:100%;height:48px;border:0;border-radius:24px;background:rgba(255,69,58,.2);color:#FF6961;font:700 17px -apple-system,PingFang SC,sans-serif}.mnav-resume{width:100%;height:48px;border:0;border-radius:24px;margin-bottom:8px;background:#0A84FF;color:#fff;font:700 17px -apple-system,PingFang SC,sans-serif}.mnav-go{width:100%;height:50px;border:0;border-radius:25px;margin-bottom:8px;background:#fff;color:#000;font:700 17px -apple-system,PingFang SC,sans-serif}.mnav-arrived .k{font:700 13px -apple-system,PingFang SC,sans-serif;letter-spacing:.08em;color:#30D158}.mnav-arrived h3{margin:4px 0 2px;font:800 26px/1.15 -apple-system,PingFang SC,sans-serif}.mnav-arrived p{margin:0 0 12px;color:rgba(255,255,255,.78);font:500 15px/1.35 -apple-system,PingFang SC,sans-serif}';
+    document.head.appendChild(st);
+  }
+  let host = null, timer = null, phase = 'go', follow = true, shopId = null, held = 'go', told = false, rerouteAt = 0, startDist = 1;
+  const qPhase = new URLSearchParams(location.search).get('nav');
+  let reviewPhase = qPhase;
+  const parentNav = () => { try { return window.parent && window.parent.Proto && window.parent.Proto.gp && window.parent.Proto.gp.turnNav; } catch (e) { return null; } };
+  function clock(mins) { const d = new Date(Date.now() + Math.max(0, mins) * 60000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function hap(kind) { try { const p = window.parent && window.parent.Proto; if (p && p.haptic) p.haptic(kind || 'light'); } catch (e) {} try { if (typeof vib === 'function') vib(kind === 'success' ? [12, 30, 18] : 8); } catch (e) {} }
+  function clearLive() {
+    const TN = parentNav(); if (!TN) return;
+    TN._iframePause = null; TN._iframeOpen = false; TN.live = null;
+    try { if (window.parent.Proto.island) window.parent.Proto.island.refresh(); } catch (e) {}
+  }
+  function mnavClose() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (host) { host.remove(); host = null; }
+    const phone = document.getElementById('phone'); if (phone) phone.classList.remove('mnav-on');
+    clearLive(); shopId = null;
+  }
+  function manOf(s) {
+    const path = (G.route && G.route.path) || [];
+    let bi = 0, bd = 1e9;
+    path.forEach((p, i) => { const d = Math.hypot(p.x - G.me.x, p.y - G.me.y); if (d < bd) { bd = d; bi = i; } });
+    const a = path[bi] || G.me, b = path[Math.min(bi + 1, Math.max(0, path.length - 1))] || s, c = path[Math.min(bi + 2, Math.max(0, path.length - 1))] || s;
+    let kind = '直行';
+    if (b && c && (b.x !== c.x || b.y !== c.y)) {
+      const a1 = Math.atan2(b.y - a.y, b.x - a.x), a2 = Math.atan2(c.y - b.y, c.x - b.x);
+      let deg = (a2 - a1) * 180 / Math.PI; while (deg > 180) deg -= 360; while (deg < -180) deg += 360;
+      if (Math.abs(deg) > 150) kind = '掉头';
+      else if (Math.abs(deg) >= 22) kind = deg > 0 ? (deg < 48 ? '稍向右转' : '右转') : (deg > -48 ? '稍向左转' : '左转');
+    }
+    const left = Math.max(0, Math.round(typeof dm === 'function' ? dm(s) : 0));
+    if (phase === 'arrive' || left < 36) kind = '到达';
+    const street = (typeof DIST !== 'undefined' && DIST[s.d]) ? DIST[s.d][0] : s.name;
+    const span = Math.max(1, path.length - bi);
+    const toTurn = kind === '到达' ? left : Math.max(12, Math.round(left * Math.min(1, span / Math.max(2, path.length))));
+    return { kind, street, left, toTurn, name: s.name };
+  }
+  function paintMap(cv, s) {
+    const g = cv.getContext('2d'); if (!g) return;
+    const W = cv.clientWidth || 340, H = cv.clientHeight || 460, dpr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const path = (G.route && G.route.path && G.route.path.length) ? G.route.path : [G.me, s];
+    const pad = follow ? 90 : 40;
+    let x0 = G.me.x, x1 = G.me.x, y0 = G.me.y, y1 = G.me.y;
+    (follow ? [G.me, s] : path.concat([G.me, s])).forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    const k = Math.min((W - 24) / Math.max(30, x1 - x0), (H - 24) / Math.max(30, y1 - y0));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = x => W / 2 + (x - cx) * k, Y = y => H / 2 + (y - cy) * k;
+    g.fillStyle = '#12161c'; g.fillRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
+    if (typeof SEGS !== 'undefined') {
+      const R = Math.max(W, H) / Math.max(.2, k);
+      for (const pass of [0, 1]) { g.beginPath(); for (const e of SEGS) { if ((e.c <= 1) !== !pass) continue; if (e.x1 < cx - R || e.x0 > cx + R || e.y1 < cy - R || e.y0 > cy + R) continue; g.moveTo(X(e.ax), Y(e.ay)); g.lineTo(X(e.bx), Y(e.by)); } g.strokeStyle = pass ? '#243041' : '#1a222c'; g.lineWidth = pass ? 6 : 3.5; g.stroke(); }
+    }
+    g.beginPath(); path.forEach((p, i) => { const x = X(p.x), y = Y(p.y); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.strokeStyle = '#0A84FF'; g.lineWidth = 5; g.stroke();
+    const px = X(s.x), py = Y(s.y); g.fillStyle = '#FF453A'; g.beginPath(); g.arc(px, py - 10, 8, 0, 7); g.fill(); g.beginPath(); g.moveTo(px - 6, py - 5); g.lineTo(px, py + 4); g.lineTo(px + 6, py - 5); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py - 10, 3, 0, 7); g.fill();
+    const off = phase === 'reroute' ? 16 : 0, mx = X(G.me.x + off), my = Y(G.me.y - off);
+    g.fillStyle = 'rgba(10,132,255,.28)'; g.beginPath(); g.arc(mx, my, 18, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(mx, my, 8, 0, 7); g.fill(); g.fillStyle = '#0A84FF'; g.beginPath(); g.arc(mx, my, 5, 0, 7); g.fill();
+  }
+  function mnavOpen(s, ph) {
+    if (!s || s.id == null) return;
+    mnavClose();
+    shopId = s.id; phase = ph || 'go'; follow = true; told = false; held = 'go';
+    startDist = Math.max(40, Math.round(typeof dm === 'function' ? dm(s) : 400));
+    rerouteAt = phase === 'reroute' ? performance.now() + 7000 : 0;
+    const phone = document.getElementById('phone') || document.body;
+    phone.classList.add('mnav-on');
+    const intro = phone.querySelector('.gintro'); if (intro) intro.remove();
+    host = document.createElement('div'); host.className = 'mnav';
+    host.innerHTML = '<button type="button" class="mnav-scrim" data-mnav="end" aria-label="结束导航"></button><div class="mnav-sheet"><canvas class="mnav-cv" aria-hidden="true"></canvas><div class="mnav-ban"><div class="mnav-man"><i class="mnav-arr"><svg viewBox="0 0 72 72" aria-hidden="true"><path fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M36 58 V18 M24 30 L36 16 L48 30"/></svg></i><div><b class="mnav-dist"></b><div class="mnav-street"></div></div></div><div class="mnav-then"></div><div class="mnav-status" hidden><b></b><span></span></div></div><button type="button" class="mnav-loc" data-mnav="recenter" aria-label="回到当前位置"></button><div class="mnav-card"><div class="mnav-mets"><div><b class="mnav-eta">--:--</b><span>预计到达</span></div><div><b class="mnav-rem"></b><span>剩余时间</span></div><div><b class="mnav-rd"></b><span>剩余距离</span></div></div><button type="button" class="mnav-resume" data-mnav="resume" hidden>继续导航</button><button type="button" class="mnav-end" data-mnav="end">结束导航</button></div><div class="mnav-arrived" hidden><div class="k">到达</div><h3></h3><p>步行结束，就在这里</p><button type="button" class="mnav-go" data-mnav="begin">开始这一关</button><button type="button" class="mnav-end" data-mnav="end">结束导航</button></div></div>';
+    phone.appendChild(host);
+    host.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mnav]'); if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      const k = b.dataset.mnav;
+      if (k === 'end') { hap('light'); if (G.route && typeof act2 === 'function') act2('route-x', {}); else mnavClose(); }
+      else if (k === 'begin') { const id = shopId; hap('success'); mnavClose(); G.route = null; G.walk = null; if (id) G.card = { id: id }; if (typeof render === 'function') render(); }
+      else if (k === 'recenter') follow = true;
+      else if (k === 'resume') { phase = held || 'go'; if (G.route && typeof act2 === 'function') act2('route-go', {}); }
+    });
+    const tick = () => {
+      if (!host || !host.isConnected) return mnavClose();
+      const shop = typeof shopById2 === 'function' ? shopById2(shopId) : null;
+      if (!shop) return mnavClose();
+      if (!G.route && phase !== 'arrive') {
+        const near = typeof dm === 'function' && dm(shop) <= 70;
+        if (near) phase = 'arrive'; else return mnavClose();
+      }
+      if (phase === 'reroute' && rerouteAt && performance.now() > rerouteAt) { phase = 'go'; rerouteAt = 0; hap('success'); }
+      const man = manOf(shop), showArr = phase === 'arrive';
+      const ban = host.querySelector('.mnav-man'), then = host.querySelector('.mnav-then'), status = host.querySelector('.mnav-status');
+      const card = host.querySelector('.mnav-card'), arrived = host.querySelector('.mnav-arrived'), resume = host.querySelector('.mnav-resume');
+      card.hidden = showArr; arrived.hidden = !showArr; resume.hidden = phase !== 'paused';
+      if (showArr) arrived.querySelector('h3').textContent = shop.name;
+      if (phase === 'reroute' || phase === 'weak' || phase === 'paused') {
+        ban.hidden = true; then.hidden = true; status.hidden = false; status.classList.toggle('warn', phase === 'weak');
+        status.querySelector('b').textContent = phase === 'reroute' ? '已偏离路线，正在重新规划' : phase === 'weak' ? 'GPS 信号弱' : '导航已暂停';
+        status.querySelector('span').textContent = phase === 'weak' ? '到开阔处等几秒' : '';
+      } else if (!showArr) {
+        status.hidden = true; ban.hidden = false; then.hidden = man.kind === '到达';
+        const path = host.querySelector('.mnav-arr path'); if (path) path.setAttribute('d', AR[man.kind] || AR['直行']);
+        host.querySelector('.mnav-dist').textContent = man.toTurn + ' 米';
+        host.querySelector('.mnav-street').textContent = man.kind === '到达' ? shop.name : man.street;
+        if (!then.hidden) then.textContent = '然后前往 · ' + shop.name;
+      } else { ban.hidden = true; then.hidden = true; status.hidden = true; }
+      const loc = host.querySelector('.mnav-loc');
+      const dock = showArr ? arrived : card;
+      if (loc && dock && !dock.hidden) loc.style.bottom = (dock.offsetHeight + 26) + 'px';
+      const mins = showArr ? 0 : Math.max(1, typeof walkMin === 'function' ? walkMin(man.left) : Math.max(1, Math.round(man.left / 80)));
+      host.querySelector('.mnav-eta').textContent = clock(mins);
+      host.querySelector('.mnav-rem').textContent = mins + ' 分钟';
+      host.querySelector('.mnav-rd').textContent = man.left + ' 米';
+      paintMap(host.querySelector('.mnav-cv'), shop);
+      const TN = parentNav();
+      if (TN) {
+        try { if (window.parent.document.querySelector('.tn')) return; } catch (e) {}
+        const glyph = phase === 'reroute' || phase === 'weak' ? '!' : phase === 'paused' ? 'Ⅱ' : (GL[man.kind] || '↑');
+        const hint = phase === 'reroute' ? '已偏离路线，正在重新规划' : phase === 'weak' ? 'GPS 信号弱' : phase === 'paused' ? '导航已暂停' : ('沿' + man.street);
+        TN._iframeOpen = true;
+        TN._iframePause = () => { if (phase === 'paused') { phase = held || 'go'; if (G.route) act2('route-go', {}); } else if (phase !== 'arrive') { held = phase === 'reroute' || phase === 'weak' ? phase : 'go'; phase = 'paused'; G.walk = null; } };
+        TN.live = { glyph, distLabel: Math.max(0, Math.round(showArr ? 0 : man.toTurn)) + ' m', street: man.street, title: shop.name, progress: Math.max(0, Math.min(1, 1 - man.left / startDist)), phase, t: 1 - man.left / startDist, hint, sub: phase === 'go' ? (man.kind + ' · ' + man.street + ' · 剩余 ' + man.left + ' 米') : hint };
+        try { if (!told && window.parent.Proto.island) { told = true; window.parent.Proto.island.refresh(); } } catch (e) {}
+      }
+    };
+    timer = setInterval(tick, 240); tick();
+  }
+  const _srNav = startRoute;
+  startRoute = function (s) { const out = _srNav.apply(this, arguments); const ph = reviewPhase || 'go'; reviewPhase = null; if (s && s.id != null) mnavOpen(s, ph); return out; };
+  const _actNav = act2;
+  act2 = function (a, d, el) { const out = _actNav.apply(this, arguments); if (a === 'route-x') mnavClose(); return out; };
+  if (qPhase) {
+    let tries = 0;
+    const bootNav = () => {
+      if (typeof G === 'undefined' || !G.shops || !G.shops.length) { if (++tries < 40) setTimeout(bootNav, 200); return; }
+      let s = null; try { if (typeof rival === 'function') s = rival(); } catch (e) {}
+      s = s || G.shops.find(x => x && !x.chance && x.x != null) || G.shops[0];
+      if (!s) return;
+      const intro = document.querySelector('.gintro'); if (intro) intro.remove();
+      startRoute(s);
+      if (qPhase === 'go' || qPhase === 'reroute') setTimeout(() => { if (G.route && typeof act2 === 'function') act2('route-go', {}); }, 500);
+    };
+    setTimeout(bootNav, 600);
+  }
+})();
+
 })();
 </script>
 </body></html>

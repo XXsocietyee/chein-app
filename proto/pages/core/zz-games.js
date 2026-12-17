@@ -3,9 +3,9 @@
    They live in games/ and open full screen from the play platform; the prototype only adds a back button and the session link. */
 (function (P) {
   const GAMES = {
-    monopoly: { src: 'games/monopoly.html?v=29', title: '城市大富翁', mode: 'monopoly', sub: '徐汇梧桐区' },
+    monopoly: { src: 'games/monopoly.html?v=30', title: '城市大富翁', mode: 'monopoly', sub: '徐汇梧桐区' },
     mist: { src: 'games/mist.html?v=29', title: '城市迷雾', mode: 'roam', sub: '迷雾漫游' },
-    orient: { src: 'games/world/index.html?v=29', title: '城市定向', mode: 'orient', sub: '主题路线' },
+    orient: { src: 'games/world/index.html?v=30', title: '城市定向', mode: 'orient', sub: '主题路线' },
   };
   const frame = (g) => `<div class="gm-wrap"><iframe class="gm-frame" src="${g.src}" title="${g.title}" allow="autoplay; fullscreen; clipboard-write" loading="eager"></iframe>
     <button class="glass-btn gm-back" data-back aria-label="返回">${P.icon('back', 20)}</button></div>`;
@@ -36,17 +36,38 @@
   }
   function withNav(id, key, extra, tn) {
     const prev = P.pages[id];
-    const saved = prev ? { render: prev.render, bind: prev.bind, states: (prev.states || []).slice() } : null;
+    const saved = prev ? { states: (prev.states || []).slice() } : null;
     def(id, key, extra);
     const d = P.pages[id];
     if (!saved || !d) return;
     const iframeRender = d.render, iframeBind = d.bind;
+    const navKey = tn === 'orient' ? 'orient' : (tn || 'story');
     d.states = ['normal'].concat(saved.states.filter(isNav));
-    d.render = (ctx) => (saved.render && isNav(ctx && ctx.state)) ? saved.render(ctx) : iframeRender(ctx);
+    d.render = (ctx) => {
+      const html = iframeRender(ctx);
+      if (!(ctx && isNav(ctx.state) && P.gp && P.gp.turnNav)) return html;
+      P.gp.turnNav.key = navKey;
+      return html + P.gp.turnNav.view(navKey, ctx.state);
+    };
     d.bind = (root, ctx) => {
-      if (isNav(ctx && ctx.state)) { if (saved.bind) saved.bind(root, ctx); return; }
       if (iframeBind) iframeBind(root, ctx);
-      pinStart(root, tn);
+      if (ctx && isNav(ctx.state) && P.gp && P.gp.turnNav) P.gp.turnNav.mount(root, navKey, ctx.state);
+      else pinStart(root, tn);
+    };
+    d.nav = () => false;
+  }
+  function withMonoNav() {
+    const d = P.pages.monopoly;
+    if (!d) return;
+    const phases = { nav: 'go', 'nav-arrive': 'arrive', 'nav-reroute': 'reroute', 'nav-weak': 'weak', 'nav-paused': 'paused' };
+    d.states = ['normal', 'nav', 'nav-arrive', 'nav-reroute', 'nav-weak', 'nav-paused'];
+    const render0 = d.render;
+    d.render = (ctx) => {
+      const ph = phases[ctx && ctx.state];
+      if (!ph) return render0(ctx);
+      const g = GAMES.monopoly;
+      const join = g.src.indexOf('?') >= 0 ? '&' : '?';
+      return frame(Object.assign({}, g, { src: g.src + join + 'nav=' + ph }));
     };
     d.nav = () => false;
   }
@@ -54,9 +75,8 @@
   const start = P.start;
   P.start = function () {
     def('monopoly', 'monopoly');
-    withEntry('monopoly', 'shop');
+    withMonoNav();
     def('city-fog', 'mist', { title: '城市迷雾' });
-    withEntry('city-fog', 'fog');
     def('orient-world', 'orient');
     withEntry('orient-world', 'story');
     // owner 12-12: the play screen IS the finished theme-world game, except the nav states (2026-12-17)

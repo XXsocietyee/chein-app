@@ -238,13 +238,7 @@
   GP.on('mono-roll', () => { M.bal -= 90; P.nav.setState('dice'); });
   GP.on('mono-collect', (el) => { const s = M.shops[+el.dataset.i]; M.bal += s.rent; const n = s.rent; s.rent = 0; el.style.transition = 'transform .5s cubic-bezier(.3,1.3,.5,1),opacity .5s'; el.style.transform = 'translate(-50%,-60px) scale(1.4)'; el.style.opacity = '0'; P.toast(`收租 ✦${n}`); GP.haptic(); setTimeout(() => P.nav.setState((location.hash.match(/state=([\w-]+)/) || [0, 'normal'])[1]), 520); });
   GP.on('mono-collect-all', () => { mine().forEach((s) => { M.bal += s.rent || 0; s.rent = 0; }); P.toast('已全部领取'); P.nav.setState('rent'); });
-  GP.on('mono-route', () => {
-    const s = cur(); const name = s && s.n ? s.n : '这家店';
-    GP.turnNav.key = 'shop'; GP.turnNav.patch = { key: 'shop', dest: name };
-    const b = document.createElement('button');
-    b.dataset.gp = 'tn-open'; b.dataset.tn = 'shop'; b.dataset.dest = name; b.hidden = true;
-    document.getElementById('phone').appendChild(b); b.click(); b.remove();
-  });
+  GP.on('mono-route', () => { P.toast('走向这家店时，导航浮在地图上'); });
   GP.on('mono-share', () => P.openSheet('share'));
   GP.on('mono-post', () => { P.toast('已贴上留言墙'); P.nav.setState('wall'); });
   GP.on('mono-up', (el) => { const s = M.shops[+el.dataset.i]; if (s.lv >= 4) return P.toast('已经是酒店了'); const cost = Math.round(s.price * 0.5); P.openDialog({ title: `给 ${s.n} 加盖`, msg: `${LV[s.lv]} → ${LV[s.lv + 1]}，租金 ×${MULT[s.lv + 1]}。需要本人在店里停留 1 分钟。`, ok: `加盖 · ✦${cost}`, then: { gp: 'mono-up-ok', i: String(M.shops.indexOf(s)) } }); });
