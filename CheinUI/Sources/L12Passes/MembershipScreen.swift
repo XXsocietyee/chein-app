@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 private let passGold = Color(red: 242 / 255, green: 207 / 255, blue: 99 / 255)
@@ -17,6 +18,9 @@ struct MarketMembershipScreen: View {
     @State private var settled = 0
     @State private var grown = false
 
+    /// Live pass overview; nil keeps the sample pass (previews, CheinHost, tests).
+    @State private var feed: L12LiveMembership?
+
     init(state: String, showsBack: Bool) {
         self.state = state
         self.showsBack = showsBack
@@ -24,7 +28,59 @@ struct MarketMembershipScreen: View {
     }
 
     private var active: Bool { live == "active" }
-    private var selectedPrice: String { session.plan == "YEAR" ? L12Data.priceYear : L12Data.priceMonth }
+    private var selectedPrice: String {
+        if let plan = livePlan(session.plan) { return plan.price }
+        return session.plan == "YEAR" ? L12Data.priceYear : L12Data.priceMonth
+    }
+
+    private func livePlan(_ code: String) -> L12LivePlan? {
+        feed?.plans.first { $0.code == code }
+    }
+
+    private var themesLine: CheinCopy {
+        guard let feed else { return L12Copy.twelveThemes }
+        guard let count = feed.libraryCount else { return L12Live.copy("—") }
+        return CheinCopy(zh: "\(count) 个主题", en: "\(count) themes")
+    }
+
+    private var validLine: CheinCopy {
+        guard let feed else { return L12Copy.validDec29 }
+        guard let validTo = feed.validTo, !validTo.isEmpty else { return L12Live.copy("—") }
+        return CheinCopy(zh: "有效期至 \(validTo)", en: "Valid until \(validTo)")
+    }
+
+    private var daysLine: CheinCopy {
+        guard let feed else { return L12Copy.daysLeft }
+        guard let left = feed.daysRemaining, let total = feed.daysTotal, total > 0 else { return L12Live.copy("—") }
+        return CheinCopy(zh: "剩余 \(left) 天 / 共 \(total) 天", en: "\(left) of \(total) days left")
+    }
+
+    private var daysFraction: CGFloat {
+        guard let feed else { return CGFloat(18) / CGFloat(30) }
+        guard let left = feed.daysRemaining, let total = feed.daysTotal, total > 0 else { return 0 }
+        return CGFloat(min(max(left, 0), total)) / CGFloat(total)
+    }
+
+    private func loadLive(quiet: Bool) async {
+        guard let data = L12Live.data else { return }
+        if !quiet { live = "loading" }
+        let result = await data.membership()
+        switch result {
+        case .loaded(let value):
+            feed = value
+            session.membershipActive = value.active
+            if livePlan(session.plan) == nil, let first = value.plans.first {
+                session.plan = first.code
+            }
+            live = value.pageState
+        case .empty:
+            live = "not-open"
+        case .failed:
+            live = "error"
+        case .loading:
+            break
+        }
+    }
 
     var body: some View {
         L12Nav(title: "", showsBack: showsBack, clear: true) {
@@ -55,6 +111,7 @@ struct MarketMembershipScreen: View {
         }
         .animation(CheinMotion.push, value: live)
         .cheinHaptic(.success, trigger: settled)
+        .task { await loadLive(quiet: false) }
     }
 
     private var content: some View {
@@ -62,7 +119,7 @@ struct MarketMembershipScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 hero
                 L12Group {
-                    L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: L12Copy.twelveThemes.text(lang), symbol: "flag", symbolColor: passGold.opacity(0.22), chevron: true) {
+                    L12Cell(title: L12Copy.viewThemes.text(lang), subtitle: themesLine.text(lang), symbol: "flag", symbolColor: passGold.opacity(0.22), chevron: true) {
                         session.open(CheinLink.to("market-library"))
                     }
                 }
@@ -93,7 +150,7 @@ struct MarketMembershipScreen: View {
                         .font(.chein(.title2, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                     if active {
-                        Text(L12Copy.validDec29.text(lang))
+                        Text(validLine.text(lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textSecondary)
                         ViewThatFits(in: .horizontal) {
@@ -106,10 +163,10 @@ struct MarketMembershipScreen: View {
                 L12KeyArt(mode: .spin, size: CheinSpace.cta)
             }
             if active {
-                L12Progress(fraction: grown ? CGFloat(18) / CGFloat(30) : 0, fill: passGold)
+                L12Progress(fraction: grown ? daysFraction : 0, fill: passGold)
                     .animation(CheinMotion.push, value: grown)
                     .onAppear { withAnimation(CheinMotion.push) { grown = true } }
-                Text(L12Copy.daysLeft.text(lang))
+                Text(daysLine.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -129,8 +186,14 @@ struct MarketMembershipScreen: View {
 
     private var plans: some View {
         HStack(alignment: .top, spacing: 10) {
-            planCard(code: "MONTH", price: L12Copy.monthPrice, line: L12Copy.monthPlan, best: false)
-            planCard(code: "YEAR", price: L12Copy.yearPrice, line: L12Copy.yearPlan, best: true)
+            if let feed {
+                ForEach(Array(feed.plans.enumerated()), id: \.element.code) { index, plan in
+                    planCard(code: plan.code, price: L12Live.copy(plan.price), line: L12Live.copy(plan.title), best: index == feed.plans.count - 1 && feed.plans.count > 1)
+                }
+            } else {
+                planCard(code: "MONTH", price: L12Copy.monthPrice, line: L12Copy.monthPlan, best: false)
+                planCard(code: "YEAR", price: L12Copy.yearPrice, line: L12Copy.yearPlan, best: true)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 14)
@@ -183,7 +246,10 @@ struct MarketMembershipScreen: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private var period: CheinCopy { session.plan == "YEAR" ? L12Copy.days365 : L12Copy.days30 }
+    private var period: CheinCopy {
+        if let days = livePlan(session.plan)?.validDays { return CheinCopy(zh: "\(days) 天", en: "\(days) days") }
+        return session.plan == "YEAR" ? L12Copy.days365 : L12Copy.days30
+    }
 
     private var buyLabel: CheinCopy {
         if active {
@@ -195,7 +261,7 @@ struct MarketMembershipScreen: View {
     private var facts: some View {
         let rows: [(CheinCopy, CheinCopy, CheinCopy)] = [
             (L12Copy.validity, period, session.plan == "YEAR" ? L12Copy.factYear : L12Copy.factMonth),
-            (L12Copy.playableThemes, L12Copy.twelveThemes, L12Copy.factThemes),
+            (L12Copy.playableThemes, themesLine, L12Copy.factThemes),
             (L12Copy.scope, L12Copy.youAndOne, L12Copy.factScope),
             (L12Copy.renewKey, L12Copy.renewOff, L12Copy.factRenew),
             (L12Copy.refundRules, L12Copy.wholeRefund, L12Copy.factRefund)
@@ -269,6 +335,11 @@ struct MarketMembershipScreen: View {
 
     private func buy() {
         guard !busy else { return }
+        // Live: opening / renewing is a payment and stays off in this release (MPCommerceGate).
+        if let feed, !feed.purchasesEnabled {
+            session.report(L12Copy.deviceBlock, lang: lang, haptic: .warning)
+            return
+        }
         guard session.agreed else {
             consentAlert = true
             consentTick += 1
@@ -286,6 +357,15 @@ struct MarketMembershipScreen: View {
 
     private func retryLoad() {
         guard !retrying else { return }
+        if L12Live.data != nil {
+            retrying = true
+            Task { @MainActor in
+                await loadLive(quiet: true)
+                retrying = false
+                if live != "error" { settled += 1 }
+            }
+            return
+        }
         retrying = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
