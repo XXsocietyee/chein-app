@@ -197,10 +197,13 @@
   const SUBS0 = [{ id: 'v1', p: 'TikTok', st: '已通过', url: 'https://www.tiktok.com/@cy/video/7312', win: '统计窗口 2026.12.01 – 2026.12.31', cancel: false }, { id: 'v2', p: 'YouTube', st: '未通过', url: 'https://youtube.com/shorts/aB3k', note: '视频未出现主题打卡点', appeal: true }, { id: 'v3', p: 'Instagram Reels', st: '审核中', url: 'https://instagram.com/reel/Cx9', cancel: true }];
   P.page({
     id: 'video-bounty', title: '视频悬赏', area: '我的', route: '/subpackageA/pages/video-bounty/index',
-    states: ['normal', 'missing-param', 'submitting', 'loading', 'empty', 'error', 'signed-out'],
+    states: ['normal', 'missing-param', 'submitting', 'loading', 'empty', 'error', 'signed-out', 'invalid', 'submit-error', 'appeal'],
     refs: { 'missing-param': 'F300-video-bounty-missing-param', error: 'F300-video-bounty-missing-param' },
     nav: { title: '', right: [{ icon: 'info', label: '规则', on: { sheet: 'vbRules' } }] },
-    sheets: { vbRules: () => `<h4>视频悬赏规则</h4><div class="pad"><p class="muted" style="margin-top:0">拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。</p><button class="btn primary" data-close>知道了</button></div>` },
+    sheets: {
+      vbRules: () => `<h4>视频悬赏规则</h4><div class="pad"><p class="muted" style="margin-top:0">拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。</p><button class="btn primary" data-close>知道了</button></div>`,
+      vbAppeal: () => `<h4>申诉</h4><div class="pad"><textarea class="member-ta" id="m-vb-appeal" maxlength="200" placeholder="说明理由" aria-label="说明理由"></textarea><div class="member-hint err" id="m-vb-appeal-h" hidden>请填写申诉说明</div><div style="height:12px"></div><button class="btn primary" data-mact="vbAppealSend">提交</button></div>`,
+    },
     render: ({ state }) => {
       const head = '<div class="lt">视频悬赏</div>';
       if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后投稿并查看应计奖励' });
@@ -208,16 +211,19 @@
       const campaign = state !== 'missing-param';
       const form = campaign ? `<div class="member-card"><div class="between"><h4 style="margin:0">外滩夜行 · 12 月视频征集</h4>${M.tag('进行中', 'green')}</div><p class="small" style="margin:6px 0 12px">每 1,000 有效播放 ¥8 · 单条上限 ¥400</p>
           <div class="member-chipsel" style="padding:0;margin-bottom:12px">${PLATFORMS.map(([k, l]) => `<button class="${S.bounty.platform === k ? 'on' : ''}" data-mact="vbPlat" data-v="${k}">${l}</button>`).join('')}</div>
-          <input class="member-in" id="m-vb-url" placeholder="视频页链接" maxlength="512" data-minput="vbUrl" inputmode="url"><div class="member-hint" id="m-vb-h">只支持 https 公开链接</div>
+          <input class="member-in" id="m-vb-url" placeholder="视频页链接" maxlength="512" data-minput="vbUrl" inputmode="url" value=""><div class="member-hint${state === 'invalid' || state === 'submit-error' ? ' err' : ''}" id="m-vb-h">${state === 'invalid' ? '请填写视频链接' : state === 'submit-error' ? '结果待确认，请刷新' : '只支持 https 公开链接'}</div>
           <input class="member-in" id="m-vb-g" placeholder="原视频分组（选填）" maxlength="64" style="margin-top:10px">
           <div style="height:12px"></div><button class="btn primary${state === 'submitting' ? ' busy' : ''}" id="m-vb-ok" disabled data-mact="vbSubmit">${state === 'submitting' ? '' : '提交投稿'}</button></div>` : '';
       const subs = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' || !S.bounty.subs.length ? ui.empty({ icon: 'm-video', title: '还没有投稿' })
-        : `<div class="group">${S.bounty.subs.map((s) => `<div class="member-row" style="cursor:default"><div class="main"><b>${esc(s.p)} · ${esc(s.st)}</b><span style="word-break:break-all"><button class="link small" data-toast="已复制链接">${esc(s.url)}</button></span>${s.win ? `<span>${esc(s.win)}</span>` : ''}${s.note ? `<span>${esc(s.note)}</span>` : ''}</div><div class="gap8">${s.appeal ? `<button class="btn secondary small" data-dialog='${esc(JSON.stringify({ title: '申诉审核结果？', msg: '平台会重新审核这条投稿，结果以站内消息通知', ok: '提交申诉', then: { mact: 'vbAppeal', id: s.id, toast: '已提交申诉' } }))}'>申诉</button>` : ''}${s.cancel ? `<button class="btn danger small" style="height:34px;width:auto;padding:0 14px" data-dialog='${esc(JSON.stringify({ title: '取消这条投稿？', msg: '取消后不再统计播放，也不能恢复', danger: true, ok: '取消投稿', then: { mact: 'vbCancel', id: s.id, toast: '已取消投稿' } }))}'>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
+        : `<div class="group">${S.bounty.subs.map((s) => `<div class="member-row" style="cursor:default"><div class="main"><b>${esc(s.p)} · ${esc(s.st)}</b><span style="word-break:break-all"><button class="link small" data-toast="已复制链接">${esc(s.url)}</button></span>${s.win ? `<span>${esc(s.win)}</span>` : ''}${s.note ? `<span>${esc(s.note)}</span>` : ''}</div><div class="gap8">${s.appeal ? `<button class="btn secondary small" data-mact="vbAppealOpen" data-id="${esc(s.id)}">申诉</button>` : ''}${s.cancel ? `<button class="btn danger small" style="height:34px;width:auto;padding:0 14px" data-dialog='${esc(JSON.stringify({ title: '取消投稿', msg: '取消后这条投稿不再参与悬赏', danger: true, ok: '取消投稿', cancel: '保留', then: { mact: 'vbCancel', id: s.id, toast: '已取消' } }))}'>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
       const acc = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' ? ui.empty({ icon: 'tray', title: '还没有应计记录' })
         : `<div class="group">${[['¥96.00', '12,040', '12,040', '已入账'], ['¥18.40', '2,300', '5,120', '统计中']].map(([a, v, g, s]) => `<div class="member-row" data-push="points-history"><div class="main"><b>${a}</b><span>有效播放 ${v} · 同组合计 ${g}</span></div><span class="small muted">${s}</span></div>`).join('')}</div>`;
       return `${head}${form}${ui.seg(['我的投稿', '播放与应计'], 0, 'vb')}<div style="height:14px"></div>${ui.pane('vb', 0, subs)}${ui.pane('vb', 1, acc)}<div style="height:40px"></div>`;
     },
-    bind: (root, { state }) => { if (state === 'submitting') setTimeout(() => { if (root.isConnected) { S.bounty.subs.unshift({ id: 'v' + Date.now(), p: (PLATFORMS.find((p) => p[0] === S.bounty.platform) || PLATFORMS[0])[1], st: '已提交', url: M.vbUrl || 'https://www.tiktok.com/@me/video/1', cancel: true }); P.nav.setState('normal'); P.toast('投稿已提交，等待审核'); } }, 1100); },
+    bind: (root, { state }) => {
+      if (state === 'submitting') setTimeout(() => { if (root.isConnected) { S.bounty.subs.unshift({ id: 'v' + Date.now(), p: (PLATFORMS.find((p) => p[0] === S.bounty.platform) || PLATFORMS[0])[1], st: '已提交', url: M.vbUrl || 'https://www.tiktok.com/@me/video/1', cancel: true }); P.nav.setState('normal'); P.toast('投稿已提交，等待审核'); } }, 1100);
+      if (state === 'appeal') setTimeout(() => { if (root.isConnected) { S.bounty.appealId = (S.bounty.subs.find((s) => s.appeal) || S.bounty.subs[1] || {}).id; P.openSheet('vbAppeal'); } }, 400);
+    },
   });
   M.inp.vbUrl = (el) => {
     const v = el.value.trim(); const h = document.getElementById('m-vb-h'); const b = document.getElementById('m-vb-ok');
@@ -236,6 +242,16 @@
     vbPlat: (el) => { S.bounty.platform = el.dataset.v; el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === el)); const u = document.getElementById('m-vb-url'); if (u) M.inp.vbUrl(u); },
     vbSubmit: () => { M.vbUrl = document.getElementById('m-vb-url').value.trim(); P.nav.setState('submitting'); },
     vbCancel: (el) => { const s = S.bounty.subs.find((x) => x.id === el.dataset.id); if (s) { s.st = '已取消'; s.cancel = false; } setTimeout(() => M.rerender(), 40); },
-    vbAppeal: (el) => { const s = S.bounty.subs.find((x) => x.id === el.dataset.id); if (s) { s.st = '申诉中'; s.appeal = false; } setTimeout(() => M.rerender(), 40); },
+    vbAppealOpen: (el) => { S.bounty.appealId = el.dataset.id; P.openSheet('vbAppeal'); },
+    vbAppealSend: () => {
+      const ta = document.getElementById('m-vb-appeal');
+      const h = document.getElementById('m-vb-appeal-h');
+      if (!ta || !ta.value.trim()) { if (h) h.hidden = false; return; }
+      const s = (S.bounty.subs || []).find((x) => x.id === S.bounty.appealId);
+      P.closeOverlays();
+      if (s) { s.st = '申诉中'; s.appeal = false; }
+      P.toast('已提交申诉');
+      setTimeout(() => M.rerender(), 40);
+    },
   });
 })(window.Proto);

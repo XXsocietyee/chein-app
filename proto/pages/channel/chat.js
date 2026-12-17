@@ -13,7 +13,7 @@
   /* ---------------- im-chat ---------------- */
   P.page({
     id: 'im-chat', large: false, title: '聊天', area: '频道与消息', route: '/subpackageB/pages/im/chat/index',
-    states: ['normal', 'loading', 'empty', 'error', 'missing', 'ended', 'no-permission', 'blocked', 'failed', 'offline', 'keyboard', 'voice', 'load-more', 'system', 'signed-out'],
+    states: ['normal', 'loading', 'empty', 'error', 'missing', 'ended', 'no-permission', 'blocked', 'failed', 'offline', 'keyboard', 'voice', 'load-more', 'system', 'signed-out', 'review', 'review-loading', 'review-error', 'routes-loading', 'routes-error'],
     refs: {},
     nav: (ctx) => {
       const c = CH.conv(ctx.params);
@@ -39,8 +39,9 @@
       else if (state === 'no-permission') body = ui.empty({ icon: 'lock', title: '这个会话无法打开', detail: '对方已注销或会话已失效', action: { label: '返回消息列表', on: { back: '' } } });
       else if (state === 'error') body = ui.error({ title: '消息加载失败', detail: '网络开小差了，请稍后重试' });
       else if (state === 'empty') body = ui.empty({ icon: 'bubble', title: '还没有消息', detail: '打个招呼吧' });
-      else if (sys) body = `<div class="channel-entry" data-push="report-list" role="button" aria-label="我的举报，1 条新进度"><b>我的举报</b><span class="badge">1</span>${I('chev', 14)}</div>${sc.msgs.map((m) => CH.msgHtml(sc, m, {})).join('')}`;
+      else if (sys) body = `<div class="channel-entry" data-push="report-list" role="button" aria-label="我的举报，1 条新进度"><b>我的举报</b><span class="badge">1</span>${I('chev', 14)}</div>${sc.msgs.map((m) => CH.msgHtml(sc, m, {})).join('')}<div class="card" style="margin:12px"><b>审核未通过</b><p class="small muted">你提交的内容未通过审核</p><button class="btn secondary" ${CH.act('openReview')}>查看生成时记录</button></div>`;
       else body = `${c.noMore ? '' : `<button class="channel-loadmore" ${CH.act('loadMore')}>加载更早消息</button>`}${CH.msgsHtml(c)}`;
+      if (['review', 'review-loading', 'review-error'].includes(state) && !sys) body += `<div class="card" style="margin:12px"><b>审核未通过</b><p class="small muted">你提交的内容未通过审核</p><button class="btn secondary" ${CH.act('openReview')}>查看生成时记录</button></div>`;
       const offline = state === 'offline' ? ui.offline() : '';
       const hero = sys ? '' : `<div class="channel-hero" data-chanact="profile" data-chanarg='"${esc(c.peer)}"' role="button">${esc(c.name)}${c.official ? ' <span class="channel-tag">官方</span>' : ''}<small>${state === 'blocked' ? '已拉黑' : state === 'offline' ? '未连接' : '在线'}</small></div>`;
       const comp = sys ? CH.composer(state, { readonly: '城瘾小助手不接收回复' }) : CH.composer(state === 'empty' ? 'normal' : state, {});
@@ -49,6 +50,13 @@
     bind: (root, ctx) => {
       const c = CH.conv(ctx.params);
       const sys = ctx.state === 'system' || c.sys;
+      const review = { review: 'ready', 'review-loading': 'loading', 'review-error': 'error' }[ctx.state];
+      if (review) { CH.reviewMode = review; setTimeout(() => { if (root.isConnected) P.openSheet('reviewLog'); }, 400); }
+      else if (ctx.state === 'system') CH.reviewMode = 'ready';
+      if (ctx.state === 'routes-loading' || ctx.state === 'routes-error') {
+        CH.routeMode = ctx.state === 'routes-loading' ? 'loading' : 'error';
+        setTimeout(() => { if (root.isConnected) P.openSheet('chanRoutes'); }, 400);
+      } else CH.routeMode = '';
       if (ctx.state === 'empty') { CH.bindChat(root, ctx, { id: 'tmp', kind: 'im', peer: c.peer, name: c.name, msgs: [], replies: c.replies, unread: 0 }); return; }
       CH.bindChat(root, ctx, sys ? CH.convs.sys : c);
     },

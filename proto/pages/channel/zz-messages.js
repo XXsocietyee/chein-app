@@ -270,7 +270,7 @@
     P.nav.switchTab('channel');
   };
   const push = P.nav.push;
-  P.nav.push = function (id, params, state) { if (REDIR[id]) return DC.openMessages(); return push.apply(this, arguments); };
+  P.nav.push = function (id, params, state) { if (REDIR[id] && (state == null || state === 'normal')) return DC.openMessages(); return push.apply(this, arguments); };
   // declarative data-push="im-list|notifications" (bell buttons in roots.js / feed.js, 查看动态 in threads, asheet items…)
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-push]');

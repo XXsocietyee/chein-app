@@ -418,14 +418,15 @@
 
   P.page({
     id: 'my-projects', title: '我的项目', area: '我的项目', route: '/subpackageA/pages/myproject/index',
-    states: ['normal', 'templates', 'activities', 'loading', 'empty', 'error', 'signed-out'],
+    states: ['normal', 'templates', 'activities', 'loading', 'empty', 'error', 'signed-out', 'no-permission', 'tpl-denied'],
     refs: { normal: 'B43-myproject-topic', templates: 'B44-myproject-template' },
     nav: { title: '', right: [{ icon: 'plus', label: '新建', on: { asheet: { title: '新建', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布单场活动', push: 'publish-activity' }, { t: '做一个玩法', push: 'publish-template' }] } } }] },
     sheets: { audit: auditSheet, appeal: appealSheet },
     render: ({ state }) => {
       const head = '<div class="lt">我的项目</div>';
       if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看我的项目', detail: '' });
-      const def = state === 'templates' ? 2 : state === 'activities' ? 1 : 0;
+      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看这些项目', detail: ' ', action: { label: '返回', on: { back: '' } } });
+      const def = state === 'templates' || state === 'tpl-denied' ? 2 : state === 'activities' ? 1 : 0;
       const sel = S.tabFor && S.tabFor.state === state ? S.tabFor.tab : def;
       const tabs = `<div class="topic-template-mp-tabs">${tt.tabs(['主题', '活动', '模板'], sel, 'mp')}</div>`;
       if (state === 'loading') return head + tabs + `<div class="topic-template-mp-loading"><i class="topic-template-mp-spin" aria-hidden="true"></i>项目加载中</div>${ui.skeleton('list')}`;
@@ -438,11 +439,14 @@
       const ttpls = empty ? [] : S.topicTpls.filter((t) => !S.removed[t.id]);
       const e1 = ui.empty({ icon: 'flag', title: '还没有主题', action: { label: '去发布', on: { push: 'publish-topic' } } });
       const e2 = ui.empty({ icon: 'calendar', title: '还没有活动', action: { label: '发布单场活动', on: { push: 'publish-activity' } } });
-      const e3 = ui.empty({ icon: 'sparkle', title: '还没有模板', action: { label: '做一个玩法', on: { push: 'publish-template' } } });
+      const e3 = state === 'tpl-denied'
+        ? ui.noPermission({ title: '当前身份不能查看这些模板', detail: ' ', action: { label: '返回', on: { back: '' } } })
+        : ui.empty({ icon: 'sparkle', title: '还没有模板', action: { label: '做一个玩法', on: { push: 'publish-template' } } });
+      const tplBody = state === 'tpl-denied' ? e3 : (tpls.length || ttpls.length ? `<div class="topic-template-mp-list">${ttpls.map(topicTplCard).join('')}${tpls.map(tplCard).join('')}</div>` : e3);
       const out = head + tabs
         + ui.pane('mp', 0, topics.length ? `<div class="topic-template-mp-list">${topics.map(projectCard).join('')}</div>` : e1, sel)
         + ui.pane('mp', 1, acts.length ? `<div class="topic-template-mp-list">${acts.map(projectCard).join('')}</div>` : e2, sel)
-        + ui.pane('mp', 2, tpls.length || ttpls.length ? `<div class="topic-template-mp-list">${ttpls.map(topicTplCard).join('')}${tpls.map(tplCard).join('')}</div>` : e3, sel);
+        + ui.pane('mp', 2, tplBody, sel);
       S.topicTpls.forEach((t) => { t.fresh = false; });
       return out;
     },
@@ -536,23 +540,33 @@
   const MODES = [['城市定向', 'flag', { tab: 'home' }], ['自由探索', 'route', { tab: 'home' }], ['漫游', 'nav', { tab: 'roam' }]];
   P.page({
     id: 'info-guide', title: '城瘾玩法', area: '我的项目', route: '/subpackageA/pages/infomation/infomation',
-    states: ['normal', 'loading', 'empty', 'error'],
+    states: ['normal', 'loading', 'empty', 'error', 'tpl-error', 'docs-error', 'tpl-empty', 'docs-empty'],
     refs: { normal: 'B35-infomation-content', empty: 'B36-infomation-empty' },
     nav: { title: '' },
     render: ({ state }) => {
       const modes = MODES.map((m) => `<div class="topic-template-ig-mode"><span class="topic-template-ig-ico">${I(m[1], 20)}</span><b>${m[0]}</b><button class="btn primary small" style="height:42px"${ui.attrs(m[2])}>去看看</button></div>`).join('');
       let tpls; let docs;
+      const tplErr = `<div class="topic-template-ig-err"><span class="ico" style="color:var(--ink3)">${I('warn', 24)}</span><b>现成玩法加载失败</b><p>网络异常，请重试</p><button class="btn secondary small" data-busy${ui.attrs({ 'busy-then': { state: 'normal' } })}>重新加载</button></div>`;
+      const docErr = `<div class="topic-template-ig-err"><span class="ico" style="color:var(--ink3)">${I('warn', 24)}</span><b>玩法文档加载失败</b><p>网络异常，请重试</p><button class="btn secondary small" data-busy${ui.attrs({ 'busy-then': { state: 'normal' } })}>重试</button></div>`;
+      const tplOk = () => TPLS.map((t) => `<div class="topic-template-ig-tpl"${ui.attrs({ push: 'template-detail', params: { id: t.id } })}><img src="${t.cover}" alt="" loading="lazy"><div class="m"><b>${esc(t.title)}</b><p>${esc(t.desc)}</p><div class="f"><span>${t.used > 0 ? '已玩 ' + t.used + ' 次' : ''}</span><button class="btn primary small"${ui.attrs({ push: 'template-detail', params: { id: t.id, start: 1 } })}>开始</button></div></div></div>`).join('')
+          + `<button class="topic-template-ig-more" data-tab="publish">更多玩法 ${I('arrowr', 14)}</button>`;
+      const docOk = () => ui.group(D.infoDocs.map((d) => ({ title: d.title, sub: d.description, on: { push: 'info-detail', params: { id: d.id } } })));
       if (state === 'loading') { tpls = ui.skeleton('list').replace(/<div class="row pad">/g, '<div class="row pad" style="margin-bottom:4px">'); docs = '<div class="pad gap8"><div class="sk" style="height:48px"></div><div class="sk" style="height:48px"></div></div>'; }
-      else if (state === 'error') {
-        tpls = `<div class="topic-template-ig-err"><span class="ico" style="color:var(--ink3)">${I('warn', 24)}</span><b>现成玩法加载失败</b><p>网络异常，请重试</p><button class="btn secondary small" data-busy${ui.attrs({ 'busy-then': { state: 'normal' } })}>重新加载</button></div>`;
-        docs = `<div class="topic-template-ig-err"><span class="ico" style="color:var(--ink3)">${I('warn', 24)}</span><b>玩法文档加载失败</b><p>网络异常，请重试</p><button class="btn secondary small" data-busy${ui.attrs({ 'busy-then': { state: 'normal' } })}>重试</button></div>`;
-      } else if (state === 'empty') {
+      else if (state === 'error') { tpls = tplErr; docs = docErr; }
+      else if (state === 'tpl-error') { tpls = tplErr; docs = docOk(); }
+      else if (state === 'docs-error') { tpls = tplOk(); docs = docErr; }
+      else if (state === 'empty') {
         tpls = ui.empty({ icon: 'sparkle', title: '还没有上架的现成玩法', action: { label: '去发布广场', primary: false, on: { tab: 'publish' } } });
         docs = ui.empty({ icon: 'doc', title: '暂无玩法说明' });
+      } else if (state === 'tpl-empty') {
+        tpls = ui.empty({ icon: 'sparkle', title: '还没有上架的现成玩法', action: { label: '去发布广场', primary: false, on: { tab: 'publish' } } });
+        docs = docOk();
+      } else if (state === 'docs-empty') {
+        tpls = tplOk();
+        docs = ui.empty({ icon: 'doc', title: '暂无玩法说明' });
       } else {
-        tpls = TPLS.map((t) => `<div class="topic-template-ig-tpl"${ui.attrs({ push: 'template-detail', params: { id: t.id } })}><img src="${t.cover}" alt="" loading="lazy"><div class="m"><b>${esc(t.title)}</b><p>${esc(t.desc)}</p><div class="f"><span>${t.used > 0 ? '已玩 ' + t.used + ' 次' : ''}</span><button class="btn primary small"${ui.attrs({ push: 'template-detail', params: { id: t.id, start: 1 } })}>开始</button></div></div></div>`).join('')
-          + `<button class="topic-template-ig-more" data-tab="publish">更多玩法 ${I('arrowr', 14)}</button>`;
-        docs = ui.group(D.infoDocs.map((d) => ({ title: d.title, sub: d.description, on: { push: 'info-detail', params: { id: d.id } } })));
+        tpls = tplOk();
+        docs = docOk();
       }
       return `<div class="lt">城瘾玩法</div>${modes}<div class="topic-template-ig-h">现成玩法</div>${tpls}<div class="topic-template-ig-h">玩法文档</div>${state === 'normal' ? '' : ''}${docs}<div style="height:40px"></div>`;
     },
@@ -568,8 +582,8 @@
       const head = '<div class="lt">玩法详情</div>';
       if (state === 'loading') return head + `<div class="pad gap12"><div class="sk" style="height:28px;width:70%"></div><div class="sk" style="height:14px;width:40%"></div><div class="sk" style="height:16px"></div><div class="sk" style="height:16px"></div><div class="sk" style="height:16px;width:85%"></div><div class="sk" style="height:140px"></div></div>`;
       if (state === 'missing-param') return head + `<div style="height:140px"></div>` + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } }).replace('class="state-box"', 'class="state-box" style="border:0"');
-      if (state === 'unavailable') return head + `<div style="height:140px"></div>` + ui.empty({ icon: 'doc', title: '这篇玩法说明不在了', action: { label: '返回玩法列表', primary: false, on: { push: 'info-guide' } } }).replace('class="state-box"', 'class="state-box" style="border:0"');
-      if (state === 'error') return head + ui.error({ title: '加载失败' });
+      if (state === 'unavailable') return head + `<div style="height:140px"></div>` + ui.empty({ icon: 'doc', title: '这篇玩法说明暂时没有内容', action: { label: '返回玩法列表', primary: false, on: { push: 'info-guide' } } }).replace('class="state-box"', 'class="state-box" style="border:0"');
+      if (state === 'error') return head + ui.error({ title: '玩法说明加载失败' });
       const d = D.infoDocs.find((x) => x.id === params.id) || D.infoDocs[0];
       return head + `<div class="topic-template-if-title">${esc(d.title)}</div><div class="topic-template-if-meta"><span>${esc(d.time)}</span><button class="link small" data-sheet="share">分享</button></div><div class="topic-template-if-html">${d.html.replace(/<a>/g, '<a data-push="badges">')}</div>
         ${ui.group(D.infoDocs.filter((x) => x.id !== d.id).map((x) => ({ title: x.title, sub: x.description, on: { push: 'info-detail', params: { id: x.id } } })), '更多玩法说明')}<div style="height:40px"></div>`;
@@ -614,7 +628,7 @@
   }
   P.page({
     id: 'earnings', title: '账户收益', area: '我的项目', route: '/subpackageA/pages/assetcenter/earnings/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
     nav: { title: '' },
     sheets: {
       withdraw: () => `<h4>提现</h4><div class="topic-template-wd-amt"><span>¥</span><input data-ttwd type="number" inputmode="decimal" placeholder="0.00" aria-label="提现金额"></div><div class="topic-template-wd-hint" data-ttwdhint><span>可提现 ¥${fmt(WITHDRAWABLE)}</span><button class="link small" data-ttwdall>全部提现</button></div>
@@ -626,6 +640,7 @@
       if (state === 'loading') return head + `<div class="topic-template-er-hero"><div class="sk" style="height:14px;width:110px"></div><div class="sk" style="height:52px;width:220px;margin-top:12px"></div><div class="row" style="gap:32px;margin-top:26px">${'<div class="sk" style="width:60px;height:60px;border-radius:50%"></div>'.repeat(4)}</div></div>${ui.skeleton('list')}`;
       if (state === 'error') return head + ui.error({ title: '收益加载失败' });
       if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看账户收益', detail: '' });
+      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看收益', detail: ' ', action: { label: '返回', on: { back: '' } } });
       const empty = state === 'empty';
       const acts = [['arrowr', '提现', { sheet: 'withdraw' }, true], ['list', '明细', { push: 'income-detail' }], ['chart', '分析', { push: 'earnings-analysis' }], ['ellipsis', '更多', { asheet: { items: [{ t: '本人俱乐部结算', push: 'club-settlement', params: { mine: 1 } }, { t: '个人收款', sheet: 'receiver' }, { t: '提现记录', push: 'withdraw-history' }, { t: '邀请记录', push: 'invite' }] } }]];
       const hero = `<div class="topic-template-er-hero"><span class="topic-template-er-label">账户收益（元）</span><span class="topic-template-er-amt" data-ttamt>${empty ? '0.00' : fmt(BAL)}</span>
@@ -655,22 +670,26 @@
     <div class="sec"><h3>各主题结算</h3></div>${ui.group([{ title: '城市线索路线', sub: '已入账 · 已打款', value: '¥117.00', on: { push: 'club-settlement', params: { topic: 'pj1' } } }, { title: '外滩夜行 · 周五场', sub: '待结算 · 待打款', value: '—', on: { push: 'club-settlement', params: { topic: 'pj5' } } }])}`;
   P.page({
     id: 'income-detail', title: '收益明细', area: '我的项目', route: '/subpackageA/pages/assetcenter/income-detail/income-detail',
-    states: ['normal', 'brand', 'empty', 'error', 'capsule-empty', 'loading', 'signed-out'],
+    states: ['normal', 'brand', 'empty', 'error', 'capsule-empty', 'loading', 'signed-out', 'no-permission', 'profit-empty', 'profit-denied', 'profit-error', 'profit-login'],
     nav: { title: '' },
     render: ({ state }) => {
       const head = '<div class="lt">收益明细</div>';
-      const sel = state === 'brand' ? 2 : state === 'capsule-empty' ? 1 : 0;
+      const sel = state === 'brand' ? 2 : state === 'capsule-empty' ? 1 : state === 'profit-empty' ? 3 : 0;
       const filter = `<div class="topic-template-id-filter">${ui.seg(FILTERS, sel, 'idf')}</div>`;
       const rev = `<div class="topic-template-rv"${ui.attrs({ push: 'club-settlement', params: { rev: 1 } })}><div class="topic-template-rv-h"><b>外滩夜行 · 周五场</b><span>已分配</span></div><div class="topic-template-rv-when">12月8日</div><div class="topic-template-rv-line"><span>推广分佣</span><em>+12.00</em></div><div class="topic-template-rv-line"><span>退款冲回</span><em class="rev">−3.40</em></div></div>
         <div class="topic-template-rv"${ui.attrs({ push: 'club-settlement', params: { rev: 2 } })}><div class="topic-template-rv-h"><b>城市线索路线</b><span class="wait">待分配</span></div><div class="topic-template-rv-when">12月10日</div><div class="topic-template-rv-line"><span>推广分佣</span><em>+5.85</em></div></div>`;
       if (state === 'error') return head + ui.seg(['收益', '分佣'], 0, 'idr') + filter + ui.error({ title: '收益明细加载失败' });
+      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看收益明细', detail: ' ', action: { label: '返回', on: { back: '' } } });
+      if (state === 'profit-denied') return head + ui.noPermission({ title: '当前身份不能查看分润', detail: ' ', action: { label: '返回', on: { back: '' } } });
+      if (state === 'profit-error') return head + ui.error({ title: '分润数据加载失败' });
+      if (state === 'profit-login') return head + ui.signedOut({ title: '登录后查看主办分润', detail: '' });
       // state gap (create area): income is the creator's own ledger — it loads, and needs sign-in
       if (state === 'loading') return head + ui.seg(['收益', '分佣'], 0, 'idr') + filter + ui.skeleton('list');
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后查看你的收益和分佣明细' });
+      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看收益明细', detail: '' });
       const all = state === 'empty' || state === 'capsule-empty' ? [] : INCOME.concat(extra.loaded ? MORE_INCOME : []);
       const lists = [all, all.filter((r) => r.ev === 1), all.filter((r) => r.ev === 2)];
       const pane = (i) => {
-        if (i === 3) return state === 'empty' ? ui.empty({ icon: 'tray', title: '还没有合作结算' }) : profitPane();
+        if (i === 3) return state === 'empty' || state === 'profit-empty' ? ui.empty({ icon: 'tray', title: '还没有合作结算' }) : profitPane();
         const l = lists[i];
         if (state === 'capsule-empty' && i === 0) return ui.empty({ icon: 'tray', title: '还没有收益记录' });
         if (!l.length) return ui.empty({ icon: 'tray', title: i === 0 ? '还没有收益记录' : FILTERS[i] + '还没有收益' });

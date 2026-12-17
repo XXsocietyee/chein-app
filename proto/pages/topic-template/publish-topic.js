@@ -55,7 +55,7 @@
       cast: [{ id: nid('r'), name: '苏禾', identity: '主唱，三年前先走的人', color: FACE[0], low: '你走吧，别回头。', mid: '下次再一起唱吧。', high: '谢谢你今晚来了。' }, { id: nid('r'), name: '老周', identity: '钟表铺老板', color: FACE[1], low: '', mid: '', high: '' }],
       look: { preset: '', style: 'STARDUST', palette: 0 }, foreshadow: '', passRule: 'all', square: true, club: '',
       chapters: [], tickets: [], dates: { start: '', end: '', recruit: '' }, merchantOpen: true, clubInvite: true, teamOn: false, teamWhen: 0, teamMax: 4,
-      realName: '', idNo: '', view: 'list', saved: '', flash: '', undo: null, failWhy: false,
+      realName: '', idNo: '', view: 'list', saved: '', flash: '', undo: null, failWhy: false, pending: [], needsResave: false,
     };
   }
   function fromTemplate(id) {
@@ -351,6 +351,7 @@
     .topic-template-fabu-why{margin:8px 16px 0;font-size:13px;color:var(--ink2);display:flex;flex-direction:column;gap:6px}
     .topic-template-fabu-why button{align-self:flex-start;background:none;border:0;color:var(--ink2);font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer;padding:0}
     .topic-template-fabu-skc{margin:0 16px 12px}
+    .topic-template-fabu-pend{margin:0 16px 4px}
     @media (prefers-reduced-motion: reduce){.topic-template-fabu-spin{animation-duration:2.4s}}
   `);
 
@@ -422,7 +423,9 @@
     const chapters = S.chapters.length
       ? `<div data-dnd="ch">${S.chapters.map((c, i) => chapterCard(S, c, i, lock)).join('')}</div>` + `<div class="topic-template-fabu-adds"><button class="topic-template-fabu-pill"${L('ch-new')}>${I('plus', 16)}添加章节</button>${S.mode === 1 ? `<button class="topic-template-fabu-pill"${L('ch-new', { opening: 1 })}>${I('plus', 16)}${S.chapters.some((c) => c.opening) ? '编辑序章' : '添加序章'}</button>` : ''}</div>`
       : `<div class="topic-template-fabu-empty"><span class="ico">${I('pin', 24)}</span><b>还没有章节</b><button class="btn primary small" style="height:40px;padding:0 20px"${act('ch-new')}>${I('plus', 15)}创建章节</button></div>`;
-    return `<div class="topic-template-fabu">
+    const pending = (S.pending || []).length ? `<div class="topic-template-fabu-h"><b>待编排</b><span class="small faint">${S.pending.length} 个素材</span></div><div class="topic-template-fabu-group topic-template-fabu-pend">${(S.pending || []).map((m) => row({ icon: 'fabu-photo', k: esc(m.name || '未命名素材'), v: '未入章', on: act('mat-del', { id: m.id }) })).join('')}</div>` : '';
+    const resave = S.needsResave ? `<div class="banner info">${I('info', 16)}<span style="flex:1">「外滩信号塔」要重新打开玩法，点一次保存，才能和这一章的设置一起用</span></div>` : '';
+    return `<div class="topic-template-fabu">${resave}
       <div class="topic-template-fabu-title" id="fabu-name"><i aria-hidden="true">*</i><textarea rows="1" maxlength="30" placeholder="未命名主题" data-ttin="S.name" aria-label="主题名称">${esc(S.name)}</textarea>${saveLabel(S, state)}</div>
       <div class="topic-template-fabu-entry" data-sheet="detail" data-full role="button" aria-label="打开主题详情"><div class="m"><b>主题详情</b><span class="s${dm.length ? ' topic-template-fabu-miss' : ''}" data-ttlive="detailSum">${dm.length ? '* 还有 ' + dm.length + ' 项未填' : '已填完'}</span></div>${I('chev', 15)}</div>
       <div class="topic-template-fabu-mcs">
@@ -430,6 +433,7 @@
         <button class="topic-template-fabu-mc" data-state="step3" aria-label="编辑票务设置"><span class="ico">${I('ticket', 18)}</span><span class="eb">票务</span><span class="nm">票务设置</span>${tm.total ? `<span class="ac topic-template-fabu-miss">* ${P.lang && P.lang() === 'en' ? `${tm.total} item${tm.total === 1 ? '' : 's'} to fill in` : `还有 ${tm.total} 项未填`}</span>` : `<span class="ac">编辑${I('chev', 11)}</span>`}</button>
       </div>
       ${S.mode === 1 ? `<div class="topic-template-fabu-entry"><div class="m" data-sheet="cast" role="button" aria-label="打开角色"><b>角色</b>${S.cast.length ? `<div class="topic-template-fabu-faces">${S.cast.slice(0, 4).map((r) => `<span class="topic-template-fabu-face" style="background:${r.color}">${esc((r.name || '?').slice(0, 1))}</span>`).join('')}<span class="n">${S.cast.length} 位${S.castOn ? '' : ' · 已隐藏'}</span></div>` : '<span class="s">还没有角色</span>'}</div>${toggle(S.castOn, 'tog', { k: 'castOn' }, '角色')}</div>` : ''}
+      ${pending}
       <div class="topic-template-fabu-h"><b>章节</b>${S.chapters.length ? `<span class="small faint">${S.chapters.length} 章 · ${S.chapters.reduce((n, c) => n + c.nodes.length, 0)} 个节点</span>` : ''}</div>
       <div data-fabu-chapters>${chapters}</div>
     </div>`;
@@ -486,7 +490,7 @@
     // owner review 5: text sits straight on the background (no card), everything else is a card you long-press to drag;
     // drag to the bottom to delete. No ↑/↓/✕ buttons.
     const blocks = c.blocks.map((b, bi) => {
-      if (b.type === 'text') return `<div class="tt5-tx${ins(S, b.k)}" data-dnd-slot="${bi}"><textarea class="tt5-auto" rows="1" placeholder="${bi === 0 ? '开始撰写…' : '继续写…'}" data-ttin="blk.text" data-ci="${ci}" data-bi="${bi}" aria-label="段落">${esc(b.text)}</textarea></div>`;
+      if (b.type === 'text') return `<div class="tt5-tx${ins(S, b.k)}" data-dnd-slot="${bi}" style="display:flex;align-items:flex-start;gap:6px"><textarea class="tt5-auto" rows="1" placeholder="${bi === 0 ? '开始撰写…' : '继续写…'}" data-ttin="blk.text" data-ci="${ci}" data-bi="${bi}" aria-label="段落" style="flex:1">${esc(b.text)}</textarea><button class="topic-template-fabu-ib del"${act('text-del', { ci, bi })} aria-label="删除这段文字">${I('xmark', 14)}</button></div>`;
       let body = '';
       if (b.type === 'divider') body = '<div class="dv" aria-label="分割线"></div>';
       else if (b.type === 'image') body = `<div class="im" style="background-image:url(${COVERS[(b.img || 0) % COVERS.length]})" role="img" aria-label="图片"></div><textarea class="tt5-auto cap" rows="1" placeholder="图片说明（选填）" data-ttin="blk.text" data-ci="${ci}" data-bi="${bi}" aria-label="图片说明">${esc(b.text || '')}</textarea>`;
@@ -543,6 +547,30 @@
   }
 
   /* ---------------- banners per state ---------------- */
+  const PUB_RESULTS = {
+    'published-ok': { kind: 'ok', title: '城市路线已发布', sub: '接下来去招商家承接节点、找俱乐部带团。' },
+    'published-fe': { kind: 'ok', title: '自由探索已发布', sub: '路线已进入你的项目列表。' },
+    'merchant-ok': { kind: 'ok', title: '城市路线已发布', sub: '路线已进入你的项目列表。' },
+    'publish-unknown': { kind: 'err', title: '发布结果待确认', sub: '请先确认项目列表' },
+    'save-unknown': { kind: 'wait', title: '保存结果待确认', sub: '原保存输入和当前修改均已保留，请再次核对', why: '草稿仍在本机' },
+    'save-kept': { kind: 'wait', title: '保存结果待确认', sub: '草稿已存本机，可重试', why: '草稿仍在本机' },
+    'draft-recheck': { kind: 'ok', title: '已核对上次保存，请再点发布', sub: '已存草稿，可在「我的项目」继续编辑' },
+    'draft-fail': { kind: 'err', title: '草稿还没有保存到云端', sub: '修改后重试', why: '草稿仍在本机' },
+    'rejected-unsaved': { kind: 'err', title: '审核未通过，修改尚未保存', sub: '内容仍保留，可以修改后重新提交。' },
+    'saved-cloud': { kind: 'ok', title: '草稿已保存到云端', sub: '已存草稿，可在「我的项目」继续编辑' },
+    'edit-published': { kind: 'ok', title: '已发布', sub: '这份主题的改动已经发布。' },
+    'edit-local': { kind: 'ok', title: '已发布', sub: '已发布提交时的版本；后续修改仍在本机，请继续编辑后另行保存。' },
+  };
+  const PUB_POPS = {
+    'draft-conflict': { title: '另一端草稿已更新', msg: '其他设备上的草稿已更新，是否用本机草稿覆盖？', ok: '使用本地草稿', cancel: '使用已保存版本' },
+    'resume-unknown': { title: '上次发布结果待确认', msg: '是否保留本机草稿，或使用当前已保存版本？', ok: '使用本地草稿', cancel: '使用已保存版本' },
+    'exit-blocked': { title: '草稿还没有保存', msg: '本机存储空间可能不足，直接返回会丢失本次修改。', ok: '仍要返回', cancel: '继续编辑' },
+    resave: { title: '还差一步', msg: '「外滩信号塔」要重新打开玩法，点一次保存，才能和这一章的设置一起用', ok: '知道了', cancel: false },
+    remap: { title: '请重新选择章节', msg: '设施1：引用的幕已删除，请重新选择', ok: '知道了', cancel: false },
+    onsale: { title: '发布开售', msg: '票价发布后锁定，玩家即可购票。确认发布？', ok: '发布', cancel: '再看看', then: { ttact: 'publish', force: 'onsale' } },
+    'publish-warn': { title: '发布前提示', msg: '第2站没有玩法', ok: '继续发布', cancel: '再改改', then: { ttact: 'publish', force: 'go' } },
+    'copy-notice': { title: '复制提醒', msg: '复制后需要重新选择：归零挑战需重新选择挑战节点、节点玩法资源绑定', ok: '知道了', cancel: false },
+  };
   function resultCard(kind, title, sub, why, actions) {
     const color = kind === 'ok' ? 'rgba(48,209,88,.16);color:#5BE584' : kind === 'wait' ? 'rgba(255,159,10,.16);color:#FFB340' : 'rgba(255,69,58,.16);color:#FF6961';
     const icon = kind === 'ok' ? 'check' : kind === 'wait' ? 'clock' : 'warn';
@@ -553,6 +581,8 @@
   function renderEditor(ctx, mode) {
     const { state, params } = ctx;
     const S = getS(mode, params);
+    if (state === 'staging' && !(S.pending && S.pending.length)) S.pending = [{ id: 'm1', name: '老照片' }];
+    if (state === 'resave') S.needsResave = true;
     const pj = mode === 'edit' ? D.findProject(params.id) : null;
     const wrap = (html) => `<div data-fabu-body>${html}</div>`;
     if (state === 'signed-out') return wrap(`<div class="lt">${mode === 'edit' ? '编辑主题' : '发布主题'}</div>${ui.signedOut({ title: '登录后创建主题', detail: '登录城瘾，创建你的城市路线主题' }).replace('>登录<', '>去登录<')}`);
@@ -587,7 +617,16 @@
       bar = `<div class="topic-template-fabu-bar"><button class="btn secondary" data-state="step3">票务设置</button><button class="btn primary grow"${act('publish')}>修改后重新提交</button></div>`;
     }
     if (state === 'failed') {
-      top = resultCard('err', '这次还没有保存', '网络开小差了，发布没有完成。', '', `<button class="btn primary small"${act('retry')} aria-label="重新发布">重试</button>`) + `<div class="topic-template-fabu-why" style="margin-top:-6px;margin-bottom:10px"><button${act('set', { k: 'failWhy', v: S.failWhy ? 0 : 1 })} aria-label="为什么会这样">为什么会这样 ${I(S.failWhy ? 'up' : 'down', 12)}</button>${S.failWhy ? '<span>草稿已存本机，可稍后重试</span>' : ''}</div>`;
+      top = resultCard('err', '这次还没有发布出去', '修改后重试', '草稿仍在本机', `<button class="btn primary small"${act('retry')} aria-label="重新发布">重试</button>`);
+    }
+    const pubRes = PUB_RESULTS[state];
+    if (pubRes) {
+      let why = pubRes.why || '';
+      if (state === 'publish-unknown') why = mode === 'edit'
+        ? '发布结果暂时无法确认，请到项目列表确认原主题。采用已保存版本前不会再次发布，本地草稿已保留。'
+        : '发布结果暂时无法确认，请到项目列表确认。为避免重复创建，当前草稿不会再次发布，内容仍在本机。';
+      if (state === 'merchant-ok') why = (S.chapters.length || 2) + ' 个章节';
+      top = resultCard(pubRes.kind, pubRes.title, pubRes.sub, why, `<button class="btn secondary small" data-push="my-projects">我的项目</button>`);
     }
     let mask = '';
     if (state === 'submitting') mask = `<div class="topic-template-fabu-mask" role="status"><div class="bx"><span class="topic-template-fabu-spin"></span><b>${mode === 'edit' ? '保存中...' : '发布中...'}</b><p>正在做内容安全检查</p></div></div>`;
@@ -621,7 +660,7 @@
             ${row({ icon: 'people', k: '归属俱乐部', v: S.club || '未选择', set: !!S.club, on: A({ asheet: { title: '归属俱乐部', items: P.data.clubs.map((c) => ({ t: c.name, ttact: 'set', k: 'club', v: c.name, resheet: 'detail' })).concat([{ t: '去创建俱乐部', push: 'club-create' }]) } }) })}
             ${row({ icon: 'gift', k: '线索与物品', sub: S.saved ? '' : '保存为主题后，才能在这里添加线索与物品。', on: S.saved ? A({ toast: '线索与物品：已有 2 条线索' }) : act('save-draft') })}
           </div>
-          <div class="topic-template-fabu-group">${row({ k: '<span style="color:var(--red)">清空本地草稿</span>', chev: false, on: A({ dialog: { title: '清空本地草稿？', msg: '本机保存的内容会被清空，云端草稿不受影响。', ok: '清空', danger: true, then: { ttact: 'clear-draft' } } }) })}</div>` };
+          <div class="topic-template-fabu-group">${row({ k: '<span style="color:var(--red)">清空本地草稿</span>', chev: false, on: A({ dialog: { title: '清空本地草稿？', msg: '当前未发布的章节和待编排素材都会从本机删除。', ok: '清空', danger: true, then: { ttact: 'clear-draft' } } }) })}</div>` };
       },
       covers: (ctx) => {
         const S = SS(ctx);
@@ -653,7 +692,7 @@
           <div class="topic-template-fabu-sbox"><label>声音</label><div class="row"><button class="btn secondary small" data-toast="正在试听：温柔女声">试听</button><button class="btn secondary small" data-toast="录音中，点一下停止">用自己的声音录</button></div></div>
           <div class="topic-template-fabu-sbox"><label>颜色</label><div class="topic-template-fabu-sw">${FACE.map((c, i) => `<button class="${r.color === c ? 'on' : ''}"${act('role-set-color', { c })} aria-label="颜色 ${i + 1}"><i style="background:${c}"></i></button>`).join('')}</div></div>
           <div class="topic-template-fabu-sbox"><label>结局台词</label><div class="topic-template-fabu-stack"><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="你走吧，别回头。" data-ttin="role.low"  aria-label="信任低时的结局台词">${esc(r.low)}</textarea><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="下次再一起唱吧。" data-ttin="role.mid"  aria-label="信任中等时的结局台词">${esc(r.mid)}</textarea><textarea class="topic-template-fabu-in tt5-auto" rows="1" placeholder="谢谢你今晚来了。" data-ttin="role.high"  aria-label="信任高时的结局台词">${esc(r.high)}</textarea></div><div class="tiny faint" style="margin-top:6px">依次为 信任低 / 信任中 / 信任高</div></div>
-          ${EDIT.role.i >= 0 ? `<div style="margin:0 16px"><button class="btn danger"${A({ dialog: { title: '删除这个角色？', msg: '故事流里这个角色的对白会改为旁白。', ok: '删除角色', danger: true, then: { ttact: 'role-del', i: EDIT.role.i } } })}>删除角色</button></div>` : ''}`;
+          ${EDIT.role.i >= 0 ? `<div style="margin:0 16px"><button class="btn danger"${A({ dialog: { title: '删除「' + (r.name || '未命名角色') + '」？', msg: '说过的 2 句对白会变成段落。删除后 5 秒内可以撤销。', ok: '删除', danger: true, then: { ttact: 'role-del', i: EDIT.role.i } } })}>删除角色</button></div>` : ''}`;
       },
       look: (ctx) => {
         const S = SS(ctx);
@@ -698,7 +737,7 @@
           <div class="topic-template-fabu-sbox"><label>文字说明</label><textarea class="topic-template-fabu-in" placeholder="玩家到这里要观察、寻找或完成什么？" data-ttin="node.desc">${esc(n.desc)}</textarea></div>
           ${S.mode === 2 ? `<div class="topic-template-fabu-sbox"><label>到访方式</label><div class="topic-template-fabu-segx">${VISITS.map((l, i) => `<button class="${n.visit === i ? 'on' : ''}"${act('nodef-set', { k: 'visit', v: i })} aria-label="到访方式选${l}">${l}</button>`).join('')}</div>${n.visit === 0 ? `<div class="between" style="margin-top:10px"><span class="small muted">范围（米）</span>${stepper(n.radius, 'nodef-radius', {}, (v) => v + ' 米')}</div>` : ''}</div>` : ''}
           <div class="topic-template-fabu-group" style="margin-bottom:12px">${row({ icon: 'route', k: '到达与引导', v: '导航到地点', on: A({ toast: '到达后自动打开玩法' }) })}${row({ icon: 'flag', k: '下一站', v: '按顺序', on: A({ asheet: { title: '下一站', items: [{ t: '按顺序', toast: '下一站：按顺序' }, { t: '玩家自选', toast: '下一站：玩家自选' }] } }) })}</div>
-          ${e.ni >= 0 ? `<div style="margin:0 16px"><button class="btn danger"${act('node-del-ask', { ci: e.ci, ni: e.ni })}>删除节点</button></div>` : ''}`;
+          ${e.ni >= 0 ? `<div style="margin:0 16px;display:flex;flex-direction:column;gap:8px"><button class="btn secondary"${act('node-stage-ask', { ci: e.ci, ni: e.ni })}>移到待编排</button><button class="btn danger"${act('node-del-ask', { ci: e.ci, ni: e.ni })}>删除节点</button></div>` : ''}`;
       },
       games: () => {
         const e = EDIT.node;
@@ -869,7 +908,22 @@
     scroll(d) { const t = CUR.root.querySelector('#' + d.to); if (t) CUR.root.scrollTo({ top: t.offsetTop - 110, behavior: 'smooth' }); },
     'mode-open'(d, S) { EDIT.mode = S.mode; P.openSheet('mode'); },
     'mode-pick'(d) { EDIT.mode = +d.v; resheet('mode'); },
-    'mode-use'(d, S) { const was = S.mode; S.mode = EDIT.mode; P.closeOverlays(); rerender(); if (was !== S.mode) P.toast('已切换为' + (S.mode === 2 ? '自由探索' : '城市定向')); },
+    'mode-use'(d, S) {
+      const was = S.mode;
+      const next = EDIT.mode;
+      if (was !== next && S.chapters.length && !d.copied) {
+        P.closeOverlays();
+        setTimeout(() => P.openDialog({ title: '复制为新草稿？', msg: '当前草稿会保留不变；将复制一份并切换主题模式。', ok: '复制并切换', cancel: '取消', then: { ttact: 'mode-use', copied: '1' } }), 300);
+        return;
+      }
+      S.mode = next;
+      P.closeOverlays();
+      rerender();
+      if (was !== S.mode) {
+        if (d.copied) setTimeout(() => P.openDialog(PUB_POPS['copy-notice']), 320);
+        else P.toast('已切换为' + (S.mode === 2 ? '自由探索' : '城市定向'));
+      }
+    },
     'close-re'() { P.closeOverlays(); rerender(); },
     cat(d, S) { const i = S.cats.indexOf(d.k); if (i >= 0) S.cats.splice(i, 1); else if (S.cats.length >= 3) { P.toast('最多选择 3 个类别'); return; } else S.cats.push(d.k); markDirty(S); resheet('detail', true); rerender(); },
     'cover-v'(d, S) { S.coverV = d.src; markDirty(S); resheet('detail', true); rerender(); P.toast('已上传竖版封面'); },
@@ -892,6 +946,15 @@
         setTimeout(() => P.openDialog({ title: '还有 ' + iss.length + ' 项未填', msg: iss.slice(0, 5).map((x) => x.label).join('、') + (iss.length > 5 ? ' 等' : '') + '。填完后才能发布。', ok: '去填写', then: { ttact: 'goissue', k: iss[0].k } }), 320);
         return;
       }
+      const soft = S.chapters.some((c) => c.nodes[1] && !c.nodes[1].gameId);
+      if (CUR.mode !== 'edit' && !d.force && S.mode === 2 && S.tickets.length) {
+        setTimeout(() => P.openDialog(PUB_POPS.onsale), 320);
+        return;
+      }
+      if (CUR.mode !== 'edit' && d.force !== 'go' && soft) {
+        setTimeout(() => P.openDialog(PUB_POPS['publish-warn']), 320);
+        return;
+      }
       if (CUR.mode === 'edit') setTimeout(() => ACTIONS['save-edit'](), 320);
       else P.nav.setState('submitting');
     },
@@ -908,7 +971,7 @@
       P.nav.setState('step3');
       setTimeout(() => ACTIONS.scroll({ to: k === 'dates' ? 'fabu-dates' : k === 'tickets' ? 'fabu-tickets' : 'fabu-identity' }), 120);
     },
-    undo(d, S) { if (!S.undo) return; S.chapters = S.undo.snap; S.undo = null; clearTimeout(undoTimer); rerender(); P.toast('已撤销'); },
+    undo(d, S) { if (!S.undo) return; S.chapters = S.undo.snap; if (S.undo.pending) S.pending = S.undo.pending; S.undo = null; clearTimeout(undoTimer); rerender(); P.toast('已撤销'); },
 
     /* chapters */
     'ch-new'(d, S) {
@@ -940,10 +1003,17 @@
       P.closeOverlays();
       const i = S.chapters.findIndex((c) => c.id === d.id);
       if (i < 0) return;
+      const wasEnding = !!S.chapters[i].ending;
       const snap = clone(S.chapters);
       const el = CUR.root.querySelector(`[data-fabu-ch="${d.id}"]`);
       if (el) el.classList.add('topic-template-out');
-      setTimeout(() => { S.chapters.splice(i, 1); markDirty(S); setUndo(S, '已删除章节', snap); rerender(); }, 220);
+      setTimeout(() => {
+        S.chapters.splice(i, 1);
+        markDirty(S);
+        setUndo(S, '已删除章节', snap);
+        rerender();
+        if (wasEnding) setTimeout(() => P.openDialog(PUB_POPS.remap), 360);
+      }, 220);
     },
     'ch-cover'(d, S) { const c = S.chapters[+d.ci]; c.cover = c.cover == null ? 0 : c.cover + 1; markDirty(S); refreshStory(); },
 
@@ -977,6 +1047,25 @@
       P.closeOverlays();
       setTimeout(() => P.openDialog({ title: '确认删除节点', msg: `删除「${n.name}」。删除后 5 秒内可以撤销，过后不可恢复。`, ok: '删除', danger: true, then: { ttact: 'node-del', id: n.id, ci: d.ci } }), 300);
     },
+    'node-stage-ask'(d) {
+      P.closeOverlays();
+      setTimeout(() => P.openDialog({ title: '确认删除', msg: '节点会移到待编排区，5 秒内可以撤销。', ok: '移到待编排', then: { ttact: 'node-stage', ci: d.ci, ni: d.ni } }), 300);
+    },
+    'node-stage'(d, S) {
+      P.closeOverlays();
+      const c = S.chapters[+d.ci];
+      const n = c && c.nodes[+d.ni];
+      if (!n) return;
+      const snap = clone(S.chapters);
+      const pendingSnap = clone(S.pending || []);
+      c.nodes.splice(+d.ni, 1);
+      c.blocks = c.blocks.filter((b) => !(b.type === 'game' && b.node === n.name));
+      S.pending = (S.pending || []).concat([{ id: n.id, name: n.name || '未命名节点' }]);
+      markDirty(S);
+      setUndo(S, '已移到待编排', snap);
+      S.undo.pending = pendingSnap;
+      rerender();
+    },
     'node-del'(d, S) {
       P.closeOverlays();
       const c = S.chapters[+d.ci];
@@ -997,7 +1086,7 @@
       P.openSheet('node');
     },
     'game-tab'(d) { EDIT.gameTab = +d.i; resheet('games'); },
-    'game-pick'(d) { if (!EDIT.node) return; EDIT.node.data.gameId = d.id; P.openSheet('node'); P.toast('已选用「' + D.findGame(d.id).title + '」'); },
+    'game-pick'(d, S) { if (!EDIT.node) return; EDIT.node.data.gameId = d.id; S.needsResave = true; P.openSheet('node'); P.toast('已选用「' + D.findGame(d.id).title + '」'); },
 
     /* story editor */
     'story-open'(d, S) { EDIT.story = +d.ci; P.closeOverlays(); setTimeout(() => P.openSheet('story', true), 320); },
@@ -1011,6 +1100,31 @@
     },
     'blk-move'(d, S) { const c = S.chapters[+d.ci]; const i = +d.bi; const j = i + +d.d; if (j < 0 || j >= c.blocks.length) return; const b = c.blocks.splice(i, 1)[0]; c.blocks.splice(j, 0, b); S.flash = b.k; refreshStory(); },
     'blk-del'(d, S) { const c = S.chapters[+d.ci]; c.blocks.splice(+d.bi, 1); markDirty(S); refreshStory(); P.toast('已删除，可在 5 秒内撤销'); },
+    'text-del'(d, S) {
+      const c = S.chapters[+d.ci];
+      const b = c && c.blocks[+d.bi];
+      if (!b) return;
+      if (!(b.text || '').trim()) { ACTIONS['blk-del'](d, S); return; }
+      P.openDialog({ title: '删除这段文字？', msg: '前后的文字块会保持原样，不会自动合并。', ok: '删除', danger: true, then: { ttact: 'text-del-do', ci: d.ci, bi: d.bi } });
+    },
+    'text-del-do'(d, S) {
+      const c = S.chapters[+d.ci];
+      if (!c || !c.blocks[+d.bi]) return;
+      const snap = clone(S.chapters);
+      c.blocks.splice(+d.bi, 1);
+      markDirty(S);
+      setUndo(S, '已删除段落', snap);
+      refreshStory();
+    },
+    'mat-del'(d) {
+      P.openDialog({ title: '删除这个素材？', msg: '素材尚未进入正式章节，删除后无法恢复。', ok: '删除', danger: true, then: { ttact: 'mat-del-do', id: d.id } });
+    },
+    'mat-del-do'(d, S) {
+      P.closeOverlays();
+      S.pending = (S.pending || []).filter((m) => m.id !== d.id);
+      rerender();
+      P.toast('已删除素材');
+    },
     'blk-img'(d, S) { const b = S.chapters[+d.ci].blocks[+d.bi]; b.img = (b.img || 0) + 1; refreshStory(); },
     'blk-audio'(d, S) { const b = S.chapters[+d.ci].blocks[+d.bi]; b.playing = !b.playing; refreshStory(); P.toast(b.playing ? '正在预听' : '已暂停'); },
     read(d) { EDIT.read = +d.ci; P.openSheet('read'); },
@@ -1025,7 +1139,7 @@
     'role-save'(d, S) { const e = EDIT.role; if (!e.data.name.trim()) { P.toast('请填写名字'); return; } if (e.i < 0) { S.cast.push(e.data); S.flash = e.data.id; } else S.cast[e.i] = e.data; markDirty(S); P.openSheet('cast'); rerender(); },
     'role-del'(d, S) { P.closeOverlays(); S.cast.splice(+d.i, 1); rerender(); P.toast('已删除角色'); setTimeout(() => P.openSheet('cast'), 340); },
     'role-move'(d, S) { const i = +d.i; const j = i + +d.d; if (j < 0 || j >= S.cast.length) return; const r = S.cast.splice(i, 1)[0]; S.cast.splice(j, 0, r); S.flash = r.id; resheet('cast'); rerender(); },
-    'role-more'(d, S) { const i = +d.i; const r = S.cast[i]; P.openActionSheet({ title: r.name, items: [{ t: '编辑', ttact: 'role-edit', i }, { t: '下移', ttact: 'role-move', i, d: 1 }, { t: '删除角色', destructive: true, dialog: { title: '删除这个角色？', msg: '故事流里这个角色的对白会改为旁白。', ok: '删除角色', danger: true, then: { ttact: 'role-del', i } } }] }); },
+    'role-more'(d, S) { const i = +d.i; const r = S.cast[i]; P.openActionSheet({ title: r.name, items: [{ t: '编辑', ttact: 'role-edit', i }, { t: '下移', ttact: 'role-move', i, d: 1 }, { t: '删除角色', destructive: true, dialog: { title: '删除「' + (r.name || '未命名角色') + '」？', msg: '说过的 2 句对白会变成段落。删除后 5 秒内可以撤销。', ok: '删除', danger: true, then: { ttact: 'role-del', i } } }] }); },
 
     /* look */
     'look-preset'(d, S) { const p = PRESETS.find((x) => x[0] === d.k); S.look = { preset: p[0], style: p[2], palette: p[3] }; resheet('look'); rerender(); P.toast('已套用「' + p[1] + '」'); },
@@ -1192,6 +1306,9 @@
           P.toast(mode === 'edit' ? '修改已提交审核' : '已提交审核');
         }, 1600);
       }
+      const pop = PUB_POPS[ctx.state];
+      if (pop) setTimeout(() => { if (root.isConnected && CUR.root === root) P.openDialog(pop); }, 400);
+      if (ctx.state === 'staging') setTimeout(() => { if (root.isConnected && CUR.root === root) P.openDialog({ title: '删除这个素材？', msg: '素材尚未进入正式章节，删除后无法恢复。', ok: '删除', danger: true, then: { ttact: 'mat-del-do', id: 'm1' } }); }, 400);
     };
   }
 
@@ -1214,7 +1331,7 @@
         { t: '预览', sheet: 'preview', full: '' },
         { t: '保存草稿', ttact: 'save-draft' },
         { t: '从模板开始', push: 'template' },
-        { t: '清空本地草稿', destructive: true, dialog: { title: '清空本地草稿？', msg: '本机保存的内容会被清空，云端草稿不受影响。', ok: '清空', danger: true, then: { ttact: 'clear-draft' } } },
+        { t: '清空本地草稿', destructive: true, dialog: { title: '清空本地草稿？', msg: '当前未发布的章节和待编排素材都会从本机删除。', ok: '清空', danger: true, then: { ttact: 'clear-draft' } } },
       ] } } });
     }
     return { title: ctx.state === 'step3' ? '' : '', right };
@@ -1222,7 +1339,7 @@
 
   P.page({
     id: 'publish-topic', title: '发布主题', area: '发布', route: '/pages/publish/fabu/index',
-    states: ['normal', 'step2', 'step3', 'loading', 'draft', 'submitting', 'review', 'rejected', 'failed', 'signed-out'],
+    states: ['normal', 'step2', 'step3', 'loading', 'draft', 'submitting', 'review', 'rejected', 'failed', 'signed-out', 'published-ok', 'published-fe', 'merchant-ok', 'publish-unknown', 'save-unknown', 'save-kept', 'draft-recheck', 'draft-fail', 'rejected-unsaved', 'saved-cloud', 'draft-conflict', 'resume-unknown', 'exit-blocked', 'resave', 'remap', 'onsale', 'publish-warn', 'copy-notice', 'staging'],
     refs: { normal: 'B48-fabu-step1', draft: 'B48-fabu-step1', step2: 'B49-fabu-step2', step3: 'B50-fabu-step3', failed: 'B50-fabu-step3' },
     nav: nav('pub'),
     sheets: makeSheets('pub'),
@@ -1232,7 +1349,7 @@
 
   P.page({
     id: 'project-edit', title: '编辑主题', area: '发布', route: '/pages/publish/fabu/index?id=<projectId>',
-    states: ['normal', 'step3', 'loading', 'error', 'no-permission', 'submitting', 'review', 'rejected', 'published', 'off-shelf', 'draft'],
+    states: ['normal', 'step3', 'loading', 'error', 'no-permission', 'submitting', 'review', 'rejected', 'published', 'off-shelf', 'draft', 'edit-published', 'edit-local', 'merchant-ok', 'publish-unknown', 'save-unknown', 'save-kept', 'rejected-unsaved', 'draft-conflict', 'resume-unknown', 'exit-blocked', 'resave', 'remap', 'copy-notice', 'staging'],
     refs: { normal: 'B48-fabu-step1', step3: 'B50-fabu-step3', published: 'B48-fabu-step1' },
     nav: nav('edit'),
     sheets: makeSheets('edit'),
