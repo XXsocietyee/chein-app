@@ -291,10 +291,15 @@ struct L13LiveQR: View {
 struct L13TicketDetailLoading: View {
     @EnvironmentObject private var session: L13Session
     @State private var failed = false
+    @State private var signedOut = false
 
     var body: some View {
         Group {
-            if failed {
+            if signedOut {
+                L13StatusBlock(title: L13Copy.ticketSignedOutTitle, detail: L13Copy.ticketSignedOutDetail, symbol: "person", actionTitle: L13Copy.logIn) {
+                    session.go(CheinLink.to("login"))
+                }
+            } else if failed {
                 L13StatusBlock(title: L13Copy.walletError, detail: L13Copy.walletErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
                     failed = false
                     Task { await load() }
@@ -311,6 +316,6 @@ struct L13TicketDetailLoading: View {
         guard let data = session.data else { return }
         let next = await session.l13LoadTickets(data)
         if next == "error" { failed = true }
-        if next == "signed-out" { session.liveTickets = [] }
+        if next == "signed-out" { signedOut = true }
     }
 }

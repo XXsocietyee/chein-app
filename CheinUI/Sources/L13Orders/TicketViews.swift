@@ -1916,8 +1916,9 @@ struct L13TicketDetailView: View {
             live = "error"
             session.toast(L13LiveCopy.chooseSeat, haptic: .warning)
         case .needsSignIn:
-            live = "error"
-            session.toast(L13LiveCopy.codeSignIn, haptic: .warning)
+            // The prototype's signed-out block (入场码暂不可出示 · 登录购票的账号后出示入场码).
+            live = "signed-out"
+            session.pulse(.warning)
         case .failed(let message):
             live = "error"
             session.toast(CheinCopy(zh: message, en: message), haptic: .error)
