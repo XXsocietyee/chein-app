@@ -221,6 +221,214 @@ public struct L08EnrollRoster: Sendable, Equatable {
     }
 }
 
+// MARK: wave 2 — club pages (club-mine, club-detail, club-members)
+
+/// Failure messages the live provider returns inside `CheinLoad.failed` so pages can pick their state.
+public enum L08LiveFail {
+    public static let signedOut = "l08.signedOut"
+    public static let forbidden = "l08.forbidden"
+    public static let gone = "l08.gone"
+    public static let offline = "l08.offline"
+}
+
+/// One club as `api/club/detail` / `api/club/home` return it, viewer facts included.
+public struct L08LiveClub: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let type: String
+    public let city: String
+    public let leader: String
+    public let intro: String
+    public let welcome: String
+    /// Remote URLs, empty when none.
+    public let logoURL: String
+    public let coverURL: String
+    public let members: Int
+    /// 0 open, 1 needs approval.
+    public let joinPolicy: Int
+    public let owner: Bool
+    /// The viewer can govern without owning it (admin / delegated governance).
+    public let admin: Bool
+    public let joined: Bool
+    /// Server `myJoinStatus`: 0 pending, 2 rejected, nil unknown / none.
+    public let joinStatus: Int?
+    /// Nil when the server did not say.
+    public let pendingRequests: Int?
+
+    public init(id: String, name: String, type: String, city: String, leader: String, intro: String, welcome: String,
+                logoURL: String, coverURL: String, members: Int, joinPolicy: Int, owner: Bool, admin: Bool, joined: Bool,
+                joinStatus: Int?, pendingRequests: Int?) {
+        self.id = id
+        self.name = name
+        self.type = type
+        self.city = city
+        self.leader = leader
+        self.intro = intro
+        self.welcome = welcome
+        self.logoURL = logoURL
+        self.coverURL = coverURL
+        self.members = members
+        self.joinPolicy = joinPolicy
+        self.owner = owner
+        self.admin = admin
+        self.joined = joined
+        self.joinStatus = joinStatus
+        self.pendingRequests = pendingRequests
+    }
+}
+
+/// `api/club/home`: the viewer's own and joined clubs, and clubs nearby.
+public struct L08LiveClubHome: Sendable, Equatable {
+    public let owned: [L08LiveClub]
+    public let joined: [L08LiveClub]
+    public let nearby: [L08LiveClub]
+
+    public init(owned: [L08LiveClub], joined: [L08LiveClub], nearby: [L08LiveClub]) {
+        self.owned = owned
+        self.joined = joined
+        self.nearby = nearby
+    }
+}
+
+public struct L08LiveMember: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let avatarURL: String
+    /// "owner", "admin" or "member".
+    public let role: String
+    /// 0 when the server did not say.
+    public let level: Int
+    /// Server wall-clock text, nil for the creator row or when absent.
+    public let joinTime: String?
+
+    public init(id: String, name: String, avatarURL: String, role: String, level: Int, joinTime: String?) {
+        self.id = id
+        self.name = name
+        self.avatarURL = avatarURL
+        self.role = role
+        self.level = level
+        self.joinTime = joinTime
+    }
+}
+
+public struct L08LiveMembers: Sendable, Equatable {
+    public let club: L08LiveClub
+    public let members: [L08LiveMember]
+    /// The club reports members but the list came back empty (not proof of "no members").
+    public let listUnavailable: Bool
+
+    public init(club: L08LiveClub, members: [L08LiveMember], listUnavailable: Bool) {
+        self.club = club
+        self.members = members
+        self.listUnavailable = listUnavailable
+    }
+}
+
+public struct L08LivePost: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let author: String
+    public let when: String
+    public let text: String
+    /// First image URL, empty when none.
+    public let imageURL: String
+    public let likes: Int
+    public let liked: Bool
+    public let pinned: Bool
+    public let edited: Bool
+    /// Club notice (公告) rather than an ordinary post.
+    public let notice: Bool
+
+    public init(id: String, author: String, when: String, text: String, imageURL: String, likes: Int, liked: Bool,
+                pinned: Bool, edited: Bool, notice: Bool) {
+        self.id = id
+        self.author = author
+        self.when = when
+        self.text = text
+        self.imageURL = imageURL
+        self.likes = likes
+        self.liked = liked
+        self.pinned = pinned
+        self.edited = edited
+        self.notice = notice
+    }
+}
+
+public struct L08LiveEvent: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let address: String
+    public let coverURL: String
+    /// Server start text, empty when none.
+    public let start: String
+    /// "recruiting", "live" or "ended".
+    public let status: String
+    /// City orienteering (true) or free exploration (false).
+    public let orienteering: Bool
+    public let signups: Int?
+    public let stations: Int?
+    public let kilometres: Double?
+
+    public init(id: String, name: String, address: String, coverURL: String, start: String, status: String,
+                orienteering: Bool, signups: Int?, stations: Int?, kilometres: Double?) {
+        self.id = id
+        self.name = name
+        self.address = address
+        self.coverURL = coverURL
+        self.start = start
+        self.status = status
+        self.orienteering = orienteering
+        self.signups = signups
+        self.stations = stations
+        self.kilometres = kilometres
+    }
+}
+
+public struct L08LiveJoinRequest: Sendable, Equatable, Identifiable {
+    /// The applicant's member id.
+    public let id: String
+    public let name: String
+    public let avatarURL: String
+    /// "yyyy-MM-dd HH:mm", empty when unknown.
+    public let when: String
+    public let note: String
+
+    public init(id: String, name: String, avatarURL: String, when: String, note: String) {
+        self.id = id
+        self.name = name
+        self.avatarURL = avatarURL
+        self.when = when
+        self.note = note
+    }
+}
+
+public struct L08LiveJoinBoard: Sendable, Equatable {
+    public let clubID: String
+    /// The viewer governs this club (owner / admin); false → no-permission state.
+    public let canReview: Bool
+    public let requests: [L08LiveJoinRequest]
+
+    public init(clubID: String, canReview: Bool, requests: [L08LiveJoinRequest]) {
+        self.clubID = clubID
+        self.canReview = canReview
+        self.requests = requests
+    }
+}
+
+public enum L08ClubActionKind: String, Sendable, Equatable {
+    case join, apply, leave
+}
+
+/// Outcome of a club write sent through an existing Core coordinator.
+public enum L08WriteResult: Sendable, Equatable {
+    case done
+    case signedOut
+    case rejected(message: String?)
+    /// Nothing was sent (validation, stale state, offline before dispatch).
+    case notSent(message: String?)
+    /// It may or may not have reached the server; never offer a blind resend.
+    case unknown(message: String?)
+}
+
 /// Live data for the clubs lane. Resolve with `CheinData.resolve(L08ClubsData.self)`.
 @MainActor
 public protocol L08ClubsData: AnyObject {
@@ -240,11 +448,41 @@ public protocol L08ClubsData: AnyObject {
     /// `clubID` nil → the viewer's first owned club. `.empty` = the viewer owns no club.
     func enrollBoard(clubID: String?) async -> CheinLoad<L08EnrollBoard>
     func enrollRoster(clubID: String, teamID: String) async -> CheinLoad<L08EnrollRoster>
+
+    // club-mine
+    /// `.empty` = no own, joined or nearby clubs.
+    func clubHome() async -> CheinLoad<L08LiveClubHome>
+
+    // club-detail
+    func clubDetail(clubID: String) async -> CheinLoad<L08LiveClub>
+    func clubPosts(clubID: String) async -> CheinLoad<[L08LivePost]>
+    func clubEvents(clubID: String) async -> CheinLoad<[L08LiveEvent]>
+    /// Join / apply / leave through the app's club action coordinator (fresh detail check, then the write).
+    func clubAction(clubID: String, kind: L08ClubActionKind, message: String) async -> L08WriteResult
+
+    // club-members
+    /// `.failed(L08LiveFail.forbidden)` when the viewer may not see the list.
+    func clubMembers(clubID: String) async -> CheinLoad<L08LiveMembers>
+    /// Temporary ban (`api/club/governance/ban`) through the governance coordinator.
+    func banMember(clubID: String, memberID: String, days: Int) async -> L08WriteResult
+    /// Report a member (`api/club/governance/cases/report`, target MEMBER).
+    func reportMember(clubID: String, memberID: String) async -> L08WriteResult
+    /// Remove a member (`api/club/remove-member`, owner only) through the club management coordinator.
+    func removeMember(clubID: String, memberID: String) async -> L08WriteResult
+
+    // club-join-requests
+    /// `clubID` nil → the viewer's first owned club. `.empty` = the viewer owns no club.
+    func joinRequests(clubID: String?) async -> CheinLoad<L08LiveJoinBoard>
+    /// Approve or decline one request (`api/club/join-request/approve|reject`); `reason` only for a decline.
+    func reviewJoin(clubID: String, memberID: String, approve: Bool, reason: String?) async -> L08WriteResult
 }
 
 extension L08Clubs {
     /// Pages of this lane that render natively with live data once the app registers `L08ClubsData`.
-    static let livePages: Set<String> = ["club-apply", "club-create", "club-enroll"]
+    static let livePages: Set<String> = [
+        "club-apply", "club-create", "club-enroll", "club-mine", "club-detail", "club-members",
+        "club-join-requests"
+    ]
 
     static func ownsPage(_ pageID: String) -> Bool {
         pages.contains { $0.id == pageID }

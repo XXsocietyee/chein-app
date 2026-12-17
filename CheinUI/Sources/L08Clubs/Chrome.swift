@@ -557,15 +557,20 @@ struct L08PageBody: View {
 
     @ViewBuilder private var page: some View {
         switch pageID {
-        case "club-detail": ClubDetailPage(state: state, clubID: clubID).id(clubID)
-        case "club-members": ClubMembersPage(state: state)
+        case "club-detail":
+            if let live = CheinData.resolve(L08ClubsData.self) {
+                L08LiveClubDetail(clubID: clubID, data: live).id(clubID)
+            } else {
+                ClubDetailPage(state: state, clubID: clubID).id(clubID)
+            }
+        case "club-members": ClubMembersPage(state: state, clubID: clubID)
         case "club-mine": ClubMinePage(state: state)
         case "club-badges": ClubBadgesPage(state: state)
         case "club-apply": ClubApplyPage(state: state)
         case "club-create": ClubCreatePage(state: state)
         case "club-edit": ClubEditPage(state: state)
         case "club-enroll": ClubEnrollPage(state: state, clubID: clubID)
-        case "club-join-requests": ClubJoinRequestsPage(state: state)
+        case "club-join-requests": ClubJoinRequestsPage(state: state, clubID: clubID)
         case "club-roles": ClubRolesPage(state: state)
         case "club-group-code": ClubGroupCodePage(state: state)
         case "club-notify": ClubNotifyPage(state: state)
