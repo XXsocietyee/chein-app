@@ -7,7 +7,7 @@ class Contracts(unittest.TestCase):
  def test_existing_approval_only(self):self.assertIn('session.walletHistoryReader',V);self.assertNotIn('WalletHistoryReadApproval(',V);self.assertNotIn('makeWalletHistoryReader',V);self.assertNotIn('OperationEndpointApproval(',V)
  def test_existing_screen(self):self.assertIn('WalletIncomeView(reader: restricted',V);self.assertIn('Text("wallet.unavailable")',V)
  def test_cancel_and_late_callback(self):self.assertIn('generation == ticket',V);self.assertIn('selected.id == captured',V);self.assertIn('if captured == nil { captured = current.id }',V);self.assertIn('return current.id == captured ? current : nil',V);self.assertIn('phase != .active, let source { close(source) }',V)
- def test_hosts(self):self.assertIn('row.kind == .redemption, !compact',H);self.assertIn('MerchantPersonalIncomeEntry(row: row',H);self.assertIn('SessionMerchantPersonalIncomeView(session: session, source: $0)',A)
+ def test_hosts(self):self.assertIn('row.kind == .redemption, !compact',H);self.assertIn('MerchantPersonalIncomeEntry(row: row',H)
  def test_no_writers(self):
   for text in ['transfer(', 'withdraw(', 'checkout(', 'requestPermission(', 'URLRequest']:self.assertNotIn(text,V)
 if __name__=='__main__':unittest.main()

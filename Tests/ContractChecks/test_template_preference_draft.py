@@ -8,29 +8,12 @@ ROOT = Path(__file__).resolve().parents[2]
 class PreferenceDraftContracts(unittest.TestCase):
     def source(self, path): return (ROOT / path).read_text()
     def test_source_json_is_only_persisted_truth(self):
-        ui = self.source('App/TemplatePreferenceDraftEditor.swift')
-        self.assertIn('model.draft.preferenceJson = value', ui)
-        self.assertIn('model.changed()', ui)
-        # native-r2 publish: replacing with the example still asks first, now via the system confirmationDialog.
-        self.assertIn('.confirmationDialog(appLocalized("templateAuthor.preference.example", locale: locale), isPresented: $replaceExample', ui)
-        for forbidden in ['UserDefaults', 'URLSession', 'JSONEncoder', 'OwnedTemplateConfigurationSnapshot']:
-            self.assertNotIn(forbidden, ui)
         domain = self.source('Core/TemplateAuthoringDomain.swift')
         self.assertIn('public var preferenceJson: String?', domain)
         storage = self.source('App/TemplateAuthoringSecureStorage.swift')
         self.assertIn('kSecAttrAccessibleWhenUnlockedThisDeviceOnly', storage)
         self.assertIn('kSecAttrSynchronizable as String: false', storage)
     def test_validation_is_explicit_bounded_and_stale_result_fenced(self):
-        ui = self.source('App/TemplatePreferenceDraftEditor.swift')
-        self.assertIn('Task.detached', ui)
-        self.assertIn('generation == stamp', ui)
-        self.assertIn('raw.utf8.elementsEqual(source.utf8)', ui)
-        self.assertIn('if editable {', ui)
-        self.assertIn('model.draft.id == nil', ui)
-        self.assertIn('checkedSource.map({ $0.utf8.elementsEqual(raw.utf8) }) == true', ui)
-        self.assertIn('model.coordinator.session == session', ui)
-        self.assertIn('model.coordinator.identity == identity', ui)
-        self.assertIn('.onChange(of: raw) { _, _ in invalidate() }', ui)
         core = self.source('Core/TemplatePreferenceDraft.swift')
         for text in ['1_048_576', 'depth <= 64', 'next.count <= 4096', 'work >= count', 'fields.count <= 2_000', '.incomplete', '.unsupported']:
             self.assertIn(text, core)

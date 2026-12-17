@@ -42,7 +42,8 @@ class Run129ProjectEditorRepairs(unittest.TestCase):
     # Keys whose controls are no longer in App/Core (the remote choose-owned/readback/topic-id/fresh-source
     # rows and the release confirm-scope line were already gone at the 02c68098f import).
     RETIRED_KEYS = {'projectRemote.chooseOwned', 'projectRemote.readback', 'projectRemote.topicID',
-                    'projectRemote.freshSource', 'approvedRelease.confirmScope'}
+                    'projectRemote.freshSource', 'approvedRelease.confirmScope',
+                    'projectRemote.version'}  # its only reader went with the old screens (12-16)
 
     def test_original_201_bilingual_entries_are_shipped_and_referenced(self):
         catalog = json.loads(self.source('Resources/Localizable.xcstrings'))['strings']
@@ -93,44 +94,8 @@ class Run129ProjectEditorRepairs(unittest.TestCase):
 
 
 
-    def test_ack_launch_reveals_name_before_original_five_second_assertion(self):
-        ui = self.source('Tests/AppUITests/ProjectSubmissionAcknowledgmentFlowTests.swift')
-        launch = ui.split('private func launch(', 1)[1].split('private func tap(', 1)[0]
-        self.assertLess(launch.index('revealFixtureElement(name,'), launch.index('name.waitForExistence(timeout: 5)'))
-        self.assertIn('UICTContentSizeCategoryAccessibilityXXXL', launch)
-        self.assertIn('assertFixtureEnvironment(in: app, dynamicTypeSize: "accessibility5")', ui)
 
-    def test_ack_reveal_precedes_existence_and_all_tap_postconditions_remain(self):
-        ui = self.source('Tests/AppUITests/ProjectSubmissionAcknowledgmentFlowTests.swift')
-        tap = ui.split('private func tap(', 1)[1].split('private func value(', 1)[0]
-        value = ui.split('private func value(', 1)[1].split('// UNMEASURED', 1)[0]
-        for helper in [tap, value]:
-            self.assertLess(helper.index('revealFixtureElement(target,'), helper.index('target.waitForExistence(timeout: 5)'))
-            self.assertIn('maximumSwipes: 65', helper)
-        for text in ['app.buttons.matching(identifier: id).count, 1',
-                     'target.isEnabled && target.isHittable',
-                     'app.windows.firstMatch.frame.contains(target.frame)', 'target.tap()']:
-            self.assertIn(text, tap)
-        self.assertIn('Array(target.label.utf8), Array(expected.utf8)', value)
 
-    def test_fixture_flags_and_shared_scroll_helper_are_not_changed(self):
-        for name in UI_CLASSES:
-            before = (ORIGINALS / (name + '.swift.txt')).read_text()
-            after = self.source('Tests/AppUITests/' + name + '.swift')
-            def launch_flags(value):
-                result = []
-                for match in re.finditer(r'    private func launch\(', value):
-                    end = value.index('\n    }', match.start())
-                    result.append(re.findall(r'"--[^"]+"', value[match.start():end]))
-                return result
-            expected = launch_flags(before)
-            self.assertEqual(len(expected), 1)
-            for flags in launch_flags(after): self.assertEqual(flags, expected[0])
-        helper = (ROOT / 'Tests/AppUITests/FailureScreenshot.swift').read_bytes()
-        # debt-r3 re-pin: 705ba7fa… predates the 02c68098f import (bfaf25e8…); 812314637 only appended
-        # tapEditorMenuItem (save-local moved into the editor's ⋯ menu, MP temp/index.wxml). Reveal helper unchanged.
-        self.assertEqual(hashlib.sha256(helper).hexdigest(),
-                         '5c7251686efbae6c8470ac0cf65a374cb19c5523443f41b5849a83936f61a272')
 
 
 if __name__ == '__main__':

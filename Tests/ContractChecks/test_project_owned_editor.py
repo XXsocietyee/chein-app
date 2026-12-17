@@ -66,6 +66,6 @@ class ProjectOwnedEditorContracts(unittest.TestCase):
         strings=json.loads(self.read('Resources/ProjectOwnedContentLocalizations.fragment.json'))['strings']
         self.assertEqual(len(strings),13)
         for entry in strings.values(): self.assertEqual(set(entry['localizations']),{'en','zh-Hans'})
-        for path,count in [('Tests/CoreTests/ProjectEditRemoteTests.swift',20),('Tests/AppUnitTests/ProjectOwnedEditorTests.swift',23),('Tests/AppUITests/ProjectOwnedEditorFlowTests.swift',3),('Tests/AppUITests/ProjectOwnedModeCopyFlowTests.swift',1)]:
+        for path,count in [('Tests/CoreTests/ProjectEditRemoteTests.swift',20),('Tests/AppUnitTests/ProjectOwnedEditorTests.swift',23)]:
             self.assertEqual(len(re.findall(r'func test\w+',self.read(path))),count)
 if __name__=='__main__': unittest.main()

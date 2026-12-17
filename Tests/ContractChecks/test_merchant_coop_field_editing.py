@@ -47,12 +47,8 @@ class Contract(unittest.TestCase):
  def test_bilingual_new_keys(self):
   v=json.loads((R/'Resources/MerchantCoopFieldLocalizations.fragment.json').read_text());self.assertEqual(len(v),9)
   for item in v.values():self.assertEqual(set(item['localizations']),{'en','zh-Hans'})
- def test_existing_fixture_used_without_new_route(self):
-  v=(R/'Tests/AppUITests/MerchantCoopFieldFlowTests.swift').read_text()
-  self.assertIn('--uitesting-merchant-operations-fixture',v);self.assertIn('merchant.operations.entry.merchant.operations.cooperation',v)
-  self.assertNotIn('merchant.operations.confirm',v)
  def test_native_test_inventory_and_stale_sequences(self):
-  for p,n in [('CoreTests/MerchantCoopFieldDraftTests.swift',12),('AppUnitTests/MerchantCoopFieldSessionTests.swift',22),('AppUITests/MerchantCoopFieldFlowTests.swift',5)]:self.assertEqual((R/'Tests'/p).read_text().count('func test'),n)
+  for p,n in [('CoreTests/MerchantCoopFieldDraftTests.swift',12),('AppUnitTests/MerchantCoopFieldSessionTests.swift',22)]:self.assertEqual((R/'Tests'/p).read_text().count('func test'),n)
   t=(R/'Tests/AppUnitTests/MerchantCoopFieldSessionTests.swift').read_text()
   for s in ['testDirtyCancelThenKeepEditing','testCanceledOldSession','testExistingReadOnlyComposition','testExistingPendingWriteLock','testReviewInProgress','testCanonicalSiblingChange']:self.assertIn(s,t)
 if __name__=='__main__':unittest.main()

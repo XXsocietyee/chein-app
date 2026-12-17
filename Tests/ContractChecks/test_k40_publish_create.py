@@ -14,12 +14,6 @@ def text(path):
 
 
 class K40PublishCreateTests(unittest.TestCase):
-    def test_session_root_opens_the_fabu_editor(self):
-        root = text("App/QuestifyApp.swift")
-        self.assertIn(
-            ".environment(\\.topicEditorDestination, PublishTabRootView.topicEditorDestination(session: session))",
-            root,
-        )
 
     def test_session_shelf_and_search_inject_the_same_editor(self):
         shelf = text("App/DiscoveryTemplateBrowserView.swift")

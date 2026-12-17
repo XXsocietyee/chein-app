@@ -46,28 +46,7 @@ class ProjectEditorReadinessContracts(unittest.TestCase):
 
 
 
-    def test_root_name_reveal_uses_form_bounds_and_actual_fixed_actions(self):
-        source = (ROOT / 'Tests/AppUITests/ProjectEditFlowTests.swift').read_text()
-        helper = source.split('func revealProjectEditorNameInForm(', 1)[1].split('/// Authored for Xcode', 1)[0]
-        for token in ['forms.count == 1', 'app.navigationBars.count == 1',
-                      'formFrame.intersection(app.frame)', 'navigation.frame.maxY + 8',
-                      'min(save.frame.minY, review.frame.minY) - 24',
-                      'keyboard.frame.minY - 4', 'bottom - top > 80',
-                      'viewport.contains(frame), name.isHittable', 'for attempt in 0...10',
-                      'guard attempt < 10', 'viewport.width * 0.06',
-                      'towardTop ? 0.3 : 0.75', 'towardTop ? 0.75 : 0.3']:
-            self.assertIn(token, helper)
-        for forbidden in ['waitForExistence', 'sleep(', 'while ', 'app.swipeUp()',
-                          'revealFixtureElement(', '.tap()', 'label.contains']:
-            self.assertNotIn(forbidden, helper)
-        self.assertEqual(source.count('XCTAssertTrue(revealProjectEditorNameInForm(in: app)'), 1)
-        review = (ROOT / 'Tests/AppUITests/ProjectEditReviewReadinessFlowTests.swift').read_text()
-        self.assertIn('XCTAssertTrue(revealFixtureElement(app.staticTexts["Reviewed fixture name"], in: app, requiresHittable: false), app.debugDescription)\n        XCTAssertTrue(app.staticTexts["Reviewed fixture name"].waitForExistence(timeout: 3))', review)
-
     def test_chinese_launch_and_fixture_chrome_leave_production_maximum_type(self):
-        source = (ROOT / 'Tests/AppUITests/ApprovedTopicSelectedCoverChineseFlowTests.swift').read_text()
-        self.assertIn('"--uitesting-max-text", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"', source)
-        self.assertIn('app.launch()\n        XCTAssertTrue(revealProjectEditorNameInForm(in: app), app.debugDescription)\n        XCTAssertTrue(app.textFields["projectEdit.name"].waitForExistence(timeout: 5))\n        if chinese { assertFixtureEnvironment(in: app, dynamicTypeSize: "accessibility5") }', source)
         fixture = (ROOT / 'App/ProjectEditFixtureSupport.swift').read_text()
         self.assertTrue(fixture.startswith('#if DEBUG\n'))
         controls = fixture.split('            HStack {', 1)[1].split('            if ProcessInfo', 1)[0]

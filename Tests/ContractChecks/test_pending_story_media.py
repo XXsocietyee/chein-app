@@ -56,14 +56,6 @@ class PendingStoryMediaContract(unittest.TestCase):
                       'testPendingImageLocalSaveFailureRetainsMaterialAndRetriesWithoutUpload',
                       'testExplicitRestoreAndAccountChangeRetireScopeWithoutChangingSavedMaterial']:
             self.assertIn(token, source)
-        for kind in ['Image', 'Audio']:
-            ui = self.source('Tests/AppUITests/ProjectPendingStory' + kind + 'FlowTests.swift')
-            self.assertIn('assertFixtureEnvironment', ui)
-            self.assertIn('900 seconds', ui)
-            self.assertIn('projectEdit.fixture.reopen', ui)
-            self.assertIn('projectPending.close', ui)
-            self.assertIn('storyImageUploadCount', ui)
-            self.assertIn('storyAudioUploadCount', ui)
 
 
 if __name__ == '__main__':

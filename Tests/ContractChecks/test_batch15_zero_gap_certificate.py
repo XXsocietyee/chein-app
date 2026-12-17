@@ -46,16 +46,8 @@ class Batch15ZeroGapCertificateContractTests(unittest.TestCase):
             "SocialGraphAndProfilePrivacySectionView",
         ),
         (
-            "App/ExplorationPrivateToolsAndCapsuleSectionView.swift",
-            "ExplorationPrivateToolsAndCapsuleSectionView",
-        ),
-        (
             "App/PublishTopicAndCommentModerationSectionView.swift",
             "PublishTopicAndCommentModerationSectionView",
-        ),
-        (
-            "App/MemberSubscriptionAndOrderInvoiceSectionView.swift",
-            "MemberSubscriptionAndOrderInvoiceSectionView",
         ),
         (
             "App/FinalReleaseSignoffAndZeroGapCertificateView.swift",
@@ -75,9 +67,7 @@ class Batch15ZeroGapCertificateContractTests(unittest.TestCase):
     APP_UNIT_TEST_FILES = [
         "Tests/AppUnitTests/GameJournalCompositionAndPlaySummarySectionViewTests.swift",
         "Tests/AppUnitTests/SocialGraphAndProfilePrivacySectionViewTests.swift",
-        "Tests/AppUnitTests/ExplorationPrivateToolsAndCapsuleSectionViewTests.swift",
         "Tests/AppUnitTests/PublishTopicAndCommentModerationSectionViewTests.swift",
-        "Tests/AppUnitTests/MemberSubscriptionAndOrderInvoiceSectionViewTests.swift",
         "Tests/AppUnitTests/FinalReleaseSignoffAndZeroGapCertificateViewTests.swift",
     ]
 

@@ -7,7 +7,6 @@ class Contract(unittest.TestCase):
  def test_03_gap_not_hidden(self):self.assertNotIn('recruitmentBlocked',CORE)
  def test_04_order(self):self.assertIn('events.filter(includes)',CORE)
  def test_05_normal_entry(self):self.assertIn('operationScope == "MERCHANT", let officialRecruitmentDestination',HOST)
- def test_06_root_factory(self):self.assertIn('SessionMerchantOfficialRecruitmentView(session: session, source: $0)',ROOT)
  def test_07_read_screen_reused(self):self.assertIn('OfficialReadScreen(reader: reader, isPrivate: true',VIEW)
  def test_08_card_detail_reused(self):self.assertIn('OfficialEventCard(event: event)',VIEW);self.assertIn('OfficialEventDetailView(id: event.id, reader: reader, actions: actions)',VIEW)
  def test_09_fresh_gate(self):self.assertIn('let access = try await merchant.merchantAccess()',VIEW);self.assertIn('guard access.active, let merchantID = access.merchantID, merchantID > 0',VIEW)

@@ -56,23 +56,6 @@ class StoryMediaGapContracts(unittest.TestCase):
         self.assertIn('testLegacyVersionOneAppendAndReplaceJournalsDecodeUnchanged', s)
         self.assertIn('testNewInsertJournalRoundTripKeepsExactAnchorAndReceipt', s)
         self.assertNotIn('#if DEBUG', s)
-    def test_six_complete_ui_methods_have_full_budgets_and_real_save_restore_probes(self):
-        for media in ['Image', 'Audio']:
-            for gap in ['First', 'Middle', 'End']:
-                s = self.read('Tests/AppUITests/ProjectStory'+media+gap+'GapFlowTests.swift')
-                self.assertEqual(len(re.findall(r'func test\w+\(',s)), 1)
-                self.assertIn('UNMEASURED complete-method estimate: 900 seconds',s)
-                self.assertIn(media.lower()+'Journey(.'+gap.lower()+')',s)
-        helper = self.read('Tests/AppUITests/ProjectStoryMediaGapFlowSupport.swift')
-        back = helper.split('private func back(', 1)[1].split('private func insert(', 1)[0]
-        self.assertIn('app.navigationBars["Chapter"].buttons["BackButton"]', back)
-        self.assertIn('exists == true AND enabled == true AND hittable == true', back)
-        self.assertIn('timeout: 5', back)
-        self.assertIn('XCTAssertTrue(button.isEnabled && button.isHittable', back)
-        self.assertLess(back.index('XCTWaiter.wait('), back.index('button.tap()'))
-        self.assertEqual(back.count('button.tap()'), 1)
-        for token in ['projectEdit.fixture.reopen','projectEdit.restore','submissionCount, 0','projectStoryImage.prepared.0.','projectStoryAudio.prepared.0.','projectStoryMedia.gap.']:
-            self.assertIn(token,helper)
     def test_bilingual_gap_control_and_no_new_transport_or_permission(self):
         key = json.loads(self.read('Resources/Localizable.xcstrings'))['strings']['projectStoryMedia.insertBefore']['localizations']
         self.assertEqual(key['en']['stringUnit']['value'], 'Insert before this block')

@@ -16,10 +16,6 @@ BATCH20_CORE_TYPES = {
 
 BATCH20_APP_VIEWS = {
     "App/StoreKit2SubscriptionAndRefundSectionView.swift": "StoreKit2SubscriptionAndRefundSectionView",
-    "App/LBSGeofenceAndBatteryThermalSectionView.swift": "LBSGeofenceAndBatteryThermalSectionView",
-    "App/ColdStartLaunchLatencyAndPrewarmSectionView.swift": "ColdStartLaunchLatencyAndPrewarmSectionView",
-    "App/AppStoreConnectMetadataAndScreenshotSectionView.swift": "AppStoreConnectMetadataAndScreenshotSectionView",
-    "App/MiniProgramVsNativeSupersetClassifierSectionView.swift": "MiniProgramVsNativeSupersetClassifierSectionView",
 }
 
 BATCH20_CORE_TESTS = {
@@ -31,10 +27,6 @@ BATCH20_CORE_TESTS = {
 
 BATCH20_APP_UNIT_TESTS = {
     "Tests/AppUnitTests/StoreKit2SubscriptionAndRefundSectionViewTests.swift": "StoreKit2SubscriptionAndRefundSectionViewTests",
-    "Tests/AppUnitTests/LBSGeofenceAndBatteryThermalSectionViewTests.swift": "LBSGeofenceAndBatteryThermalSectionViewTests",
-    "Tests/AppUnitTests/ColdStartLaunchLatencyAndPrewarmSectionViewTests.swift": "ColdStartLaunchLatencyAndPrewarmSectionViewTests",
-    "Tests/AppUnitTests/AppStoreConnectMetadataAndScreenshotSectionViewTests.swift": "AppStoreConnectMetadataAndScreenshotSectionViewTests",
-    "Tests/AppUnitTests/MiniProgramVsNativeSupersetClassifierSectionViewTests.swift": "MiniProgramVsNativeSupersetClassifierSectionViewTests",
 }
 
 

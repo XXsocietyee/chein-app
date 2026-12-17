@@ -71,13 +71,8 @@ class PrivateHomeMapPickerContracts(unittest.TestCase):
 
     def test_apple_tests_are_in_project_and_not_claimed_executed(self):
         project = self.read('Questify.xcodeproj/project.pbxproj')
-        for name in ['App/PrivateHomeMapPicker.swift', 'App/PrivateHomeFixtureMapAdapter.swift', 'Core/PrivateHomeMapSelection.swift', 'Tests/AppUnitTests/PrivateHomeMapPickerTests.swift', 'Tests/AppUITests/PrivateHomeMapPickerFlowTests.swift']:
+        for name in ['App/PrivateHomeMapPicker.swift', 'App/PrivateHomeFixtureMapAdapter.swift', 'Core/PrivateHomeMapSelection.swift', 'Tests/AppUnitTests/PrivateHomeMapPickerTests.swift']:
             self.assertIn(name, project)
-        ui = self.read('Tests/AppUITests/PrivateHomeMapPickerFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 10)
-        self.assertIn('accessibility5', ui); self.assertIn('"en", "zh-Hans"', ui)
-        self.assertIn('record("requests", "0", app)', ui)
-        self.assertIn('XCTAssertEqual(app.maps.count, 0)', ui)
 
 if __name__ == '__main__':
     unittest.main()

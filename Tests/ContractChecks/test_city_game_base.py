@@ -132,10 +132,6 @@ class CityGameBaseContracts(unittest.TestCase):
             self.assertFalse(any(re.search(r'\d', v) for v in values), key)
 
     def test_ui_flags_exist_in_the_fixture_host(self):
-        host = text(FIXTURE)
-        for name in ['Tests/AppUITests/CityGameFlowTests.swift', 'Tests/AppUITests/HomeReturnFlowTests.swift']:
-            for flag in set(re.findall(r'"(--(?:city-game|home-return)-[a-z-]+)"', text(name))):
-                self.assertIn('"' + flag + '"', host, (name, flag))
         modules = text('App/ModuleFixtureSupport.swift')
         self.assertIn('case .cityGame: CityGameFixtureHost()', modules)
         self.assertIn('case .homeReturn: HomeReturnFixtureHost()', modules)

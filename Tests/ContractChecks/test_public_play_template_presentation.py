@@ -87,8 +87,6 @@ class PublicPlayTemplatePresentationContracts(unittest.TestCase):
                      'UnsafeImagesAreOmittedWithoutOriginOrNetworkAuthority', 'ReadOnlyProjectionNeverImportsSecretsOwnerOrPurchaseAuthority',
                      'PublicReadRejectsMismatchedAndMalformedIdentityWithoutOwnerNamespace']:
             self.assertIn('func test' + name, tests)
-        ui = self.read('Tests/AppUITests/PublicPlayTemplatePresentationFlowTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', ui)), 6)
         fixture = self.read('App/PublicPlayTemplateFixtureHost.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
         self.assertIn('DiscoveryTemplateBrowserView(reader: reader, imageReader: imageReader)', fixture)

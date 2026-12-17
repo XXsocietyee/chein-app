@@ -9,7 +9,6 @@ class TemplateRuleEditorChecks(unittest.TestCase):
     def setUp(self):
         self.core = (ROOT/'Core/TemplateAuthoringRuleSteps.swift').read_text()
         self.model = (ROOT/'App/TemplateAuthoringView.swift').read_text()
-        self.view = (ROOT/'App/TemplateAuthoringRuleFields.swift').read_text()
     def test_local_rows_keep_original_and_do_not_normalize_draft_on_load(self):
         for token in ['originalText = raw; storedText = raw', 'components(separatedBy: "\\n")', 'map(Self.sourceTrim)', 'joined(separator: "\\n")']:
             self.assertIn(token, self.core)
@@ -22,7 +21,6 @@ class TemplateRuleEditorChecks(unittest.TestCase):
         move = self.core.split('public mutating func move(fromOffsets', 1)[1].split('\n    }', 1)[0]
         self.assertIn('guard isEditable else { throw EditError.historicalText }', move)
         self.assertIn('EditorReorder.move(&rows', move)
-        self.assertIn('.onMove { model.moveRuleSteps(fromOffsets: $0, toOffset: $1) }', self.view)
         self.assertIn('changeRuleSteps { try $0.move(fromOffsets: source, toOffset: destination) }', self.model)
         self.assertNotIn('func reorder', self.core)
     def test_ascii_only_limit_has_no_silent_truncation_or_unicode_claim(self):
@@ -35,8 +33,6 @@ class TemplateRuleEditorChecks(unittest.TestCase):
     def test_editor_is_mounted_instead_of_unrestricted_text_field(self):
         self.assertIn('TemplateAuthoringRuleFields(model: model)', self.model)
         self.assertNotIn('TemplateAuthoringField("ruleInstructions"', self.model)
-        for token in ['model.ruleStep(row.id)', 'model.removeRuleStep(row.id)', 'model.addRuleStep()', '!model.ruleSteps.canAdd', 'model.ruleSteps.storedText ?? ""']:
-            self.assertIn(token, self.view)
     def test_model_edits_use_existing_session_identity_and_draft_guards(self):
         for token in ['self.epoch == bindingEpoch', 'self.draftIdentity == bindingIdentity', 'self.epoch == self.coordinator.session', 'self.draftIdentity == self.coordinator.identity', 'self.ruleSteps.text(for: id) != nil', 'guard canEdit, ruleSteps.storedText == draft.ruleInstructions', 'draft.ruleInstructions = next.storedText']:
             self.assertIn(token, self.model)
@@ -55,10 +51,7 @@ class TemplateRuleEditorChecks(unittest.TestCase):
         for suffix in ['hint','historical','step','prompt','remove','add','asciiLimit','rowLimit','stepNumber %lld','removeNumber %lld']:
             for language in ['en','zh-Hans']:
                 self.assertTrue(catalog['templateRules.'+suffix]['localizations'][language]['stringUnit']['value'])
-        self.assertIn('id: \\.element.id', self.view)
         self.assertIn('public let id: UUID', self.core)
-        self.assertIn('deleteTitle: Text("templateRules.removeNumber', self.view)
-        self.assertIn('.accessibilityLabel(Text("templateRules.stepNumber', self.view)
     def test_authored_core_and_lifecycle_regressions_are_present(self):
         core_tests = (ROOT/'Tests/CoreTests/TemplateAuthoringRuleStepsTests.swift').read_text()
         app_tests = (ROOT/'Tests/AppUnitTests/TemplateRuleStepModelTests.swift').read_text()

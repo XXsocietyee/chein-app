@@ -42,13 +42,5 @@ class Run129FixtureCounterSchema(unittest.TestCase):
             self.assertIn(token, tests)
         self.assertNotIn('URLSession', tests)
 
-    def test_existing_ui_decode_and_cross_media_zero_assertions_stay_strict(self):
-        ui = (ROOT / 'Tests/AppUITests/ProjectStoryMediaGapFlowSupport.swift').read_text()
-        self.assertIn('storyImageUploadCount: Int, storyAudioUploadCount: Int', ui)
-        self.assertNotIn('storyImageUploadCount: Int?', ui)
-        self.assertNotIn('storyAudioUploadCount: Int?', ui)
-        self.assertIn('XCTAssertEqual(saved.storyImageUploadCount, 0)', ui)
-        self.assertIn('XCTAssertEqual(saved.storyAudioUploadCount, number + 1)', ui)
-
 
 if __name__ == '__main__': unittest.main()

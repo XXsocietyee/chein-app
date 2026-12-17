@@ -83,11 +83,6 @@ class SocialArticleContentChecks(unittest.TestCase):
                      'testBlockBudgetIsEnforcedWithoutFabricatedEllipsis', 'testRunBudgetBoundsAlternatingFormatting',
                      'testDeepFormattingListsAndSuppressedSubtreesStopSafely', 'testTokenAndTagBudgetsAreEnforced']:
             self.assertIn('func ' + name, core)
-        ui = self.read('Tests/AppUITests/SocialAccountFlowTests.swift')
-        for name in ['testHTMLArticleIsReadableInertAndReopensAfterBack',
-                     'testChineseLargeTextArticleReplacesOldContentAfterAccountSwitch',
-                     'testArticleRemovedEmptyAndReadFailureKeepExistingRecovery']:
-            self.assertIn('func ' + name, ui)
         fixture = self.read('App/SocialAccountFixtureSupport.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
         self.assertNotIn('URLSession', fixture)

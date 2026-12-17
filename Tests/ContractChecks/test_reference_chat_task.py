@@ -78,9 +78,6 @@ class ReferenceChatTaskContracts(unittest.TestCase):
             for lang in ['en', 'zh-Hans']:
                 self.assertTrue(value['localizations'][lang]['stringUnit']['value'])
     def test_runtime_regressions_authored_without_claiming_execution(self):
-        ui = read('Tests/AppUITests/ReferenceChatTaskFlowTests.swift')
-        for token in ['testNPCCancelReviewRetainsDraftAndCanReopen', 'testNPCPendingDisablesDuplicateTransmissionAndScopeClearsPrivateText', 'testNPCChineseMaximumTextKeyboardAndReduceMotion', 'testMessageEarlierPageAndDetailReturnRetainHistory', 'testUnknownTotalShowsPhaseWithoutPercentage']:
-            self.assertIn(token, ui)
         self.assertEqual(read('Tests/CoreTests/PlayTaskSummaryPresentationTests.swift').count('func test'), 10)
         self.assertEqual(read('Tests/AppUnitTests/ReferenceChatTaskAppTests.swift').count('func test'), 3)
 
@@ -89,9 +86,6 @@ class ReferenceChatTaskContracts(unittest.TestCase):
         self.assertNotIn('.environment(\\.accessibilityReduceMotion,', test)
         self.assertIn('$0.animation = nil; $0.disablesAnimations = true', test)
         self.assertIn('testSummaryCanRenderBothLanguagesAtMaximumTextWithAnimationsDisabled', test)
-        ui = (ROOT / 'Tests/AppUITests/ReferenceChatTaskFlowTests.swift').read_text()
-        self.assertIn('"--uitesting-reduce-motion"', ui)
-        self.assertIn('referenceComplete', ui)
         self.assertIn('XCTAssertEqual(snapshot.displayedDoneCount, 0', test)
 
     def test_known_read_only_environment_write_matcher_has_positive_and_negative_controls(self):

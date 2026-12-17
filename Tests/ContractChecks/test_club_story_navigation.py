@@ -114,15 +114,9 @@ class ClubStoryNavigationContractTests(unittest.TestCase):
             self.assertNotIn(text, fixture)
     def test_authored_unit_and_ui_edges_are_present(self):
         unit = self.text('Tests/AppUnitTests/ClubStoryNavigationTests.swift')
-        ui = (self.text('Tests/AppUITests/ClubStoryFlowTests.swift') +
-              self.text('Tests/AppUITests/ClubStoryNavigationFlowTests.swift'))
         self.assertEqual(len(re.findall(r'func test\w+', unit)), 6)
-        self.assertEqual(len(re.findall(r'func test\w+', ui)), 9)
         for text in ['SessionABAReaderReplacement', 'MissingDestinationSignedOutAndDefaultOff',
                      'DefaultServiceGrantStillPreventsDispatch', 'ExactMyInfoAndRejectsWrongReturnedID']:
             self.assertIn(text, unit)
-        for text in ['DelayedDetailCannotReappear', 'BackSupportsRepeatedSelection',
-                     'ChineseRoutePlayAndEmptyChapter', 'AccountAndReaderReplacementDismissOldDestination']:
-            self.assertIn(text, ui)
 
 if __name__ == '__main__': unittest.main()

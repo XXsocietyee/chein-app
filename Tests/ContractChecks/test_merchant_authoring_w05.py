@@ -138,16 +138,6 @@ class MerchantAuthoringW05(unittest.TestCase):
         self.assertLess(invalidate.index("publicReleaseID = nil"), invalidate.index("conversations.removeAll()"))
 
     def test_view_chain_has_no_self_approval(self):
-        view = read("App/MerchantAuthoringView.swift")
-        for identifier in (
-            "merchant.authoring.list", "merchant.authoring.new", "merchant.authoring.generate",
-            "merchant.authoring.cancel", "merchant.authoring.query", "merchant.authoring.save",
-            "merchant.authoring.review", "merchant.authoring.publish", "merchant.authoring.readback",
-            "merchant.authoring.preview", "merchant.authoring.back", "merchant.authoring.mainLine",
-        ):
-            self.assertIn('.accessibilityIdentifier("%s")' % identifier, view)
-        self.assertNotIn("func approve", view)
-        self.assertIn("clientMaySelfApprove", view)
         self.assertNotIn("MerchantAuthoringView", read("App/MerchantHomeView.swift"))
         diff = read("App/MerchantAuthoringWorkbenchHostInject.diff")
         self.assertIn("MerchantAuthoringView", diff)

@@ -42,10 +42,9 @@ class Contract(unittest.TestCase):
   rows=json.loads((R/'Resources/MerchantStoreFieldLocalizations.fragment.json').read_text());self.assertEqual(len(rows),16)
   for v in rows.values():self.assertEqual(set(v['localizations']),{'en','zh-Hans'})
  def test_native_test_modules_and_inventory(self):
-  for p,n,module in [('CoreTests/MerchantStoreFieldDraftTests.swift',17,'QuestifyCore'),('AppUnitTests/MerchantStoreFieldSessionTests.swift',39,'Questify'),('AppUITests/MerchantStoreFieldFlowTests.swift',5,None)]:
+  for p,n,module in [('CoreTests/MerchantStoreFieldDraftTests.swift',17,'QuestifyCore'),('AppUnitTests/MerchantStoreFieldSessionTests.swift',39,'Questify')]:
    s=(R/'Tests'/p).read_text();self.assertEqual(s.count('func test'),n)
    if module:self.assertIn('@testable import '+module+'\n',s)
  def test_existing_fixture_only_no_new_runtime_injection(self):
-  ui=(R/'Tests/AppUITests/MerchantStoreFieldFlowTests.swift').read_text();self.assertIn('--uitesting-merchant-operations-fixture',ui)
-  self.assertNotIn('"merchant.operations.confirm"',ui);self.assertNotIn('Fixture',self.session+self.view)
+  self.assertNotIn('Fixture',self.session+self.view)
 if __name__=='__main__':unittest.main()

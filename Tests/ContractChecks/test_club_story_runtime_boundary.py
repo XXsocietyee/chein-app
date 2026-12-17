@@ -39,15 +39,8 @@ class ClubStoryRuntimeBoundaryChecks(unittest.TestCase):
         self.assertIn('context.readerIdentity == templates.readerIdentity', selection)
         self.assertIn('snapshotGeneration: snapshotGeneration', selection)
 
-    def test_existing_ui_journeys_still_require_exact_tabs_and_replacement_boundaries(self):
-        for file in ['ClubStoryFlowTests.swift', 'ClubStoryNavigationFlowTests.swift']:
-            source = self.text('Tests/AppUITests/' + file)
-            self.assertIn('app.segmentedControls["club.story.tabs"].waitForExistence(timeout: 5)', source)
-            self.assertIn('revealFixtureElement(button, in: app)', source)
-        nav = self.text('Tests/AppUITests/ClubStoryNavigationFlowTests.swift')
-        for target in ['club.story.fixture.account', 'club.story.fixture.reader', 'club.story.fixture.refresh',
-                       'club.story.fixture.finish', 'Synthetic personal template 142']:
-            self.assertIn(target, nav)
+    def test_story_fixture_host_stays_transport_and_session_free(self):
+        # The ClubStory XCUITest journeys were retired with the legacy App screens (b5040145e).
         fixture = self.text('App/ClubStoryFixtureHost.swift')
         for forbidden in ['AppSession(', 'URLSession', 'ReadApproval(', 'APIConfiguration(']:
             self.assertNotIn(forbidden, fixture)

@@ -39,49 +39,8 @@ class IntegratedNativeAcceptanceContracts(unittest.TestCase):
                           'UserDefaults.standard', 'ProcessInfo.processInfo.environment']:
             self.assertNotIn(forbidden, source)
 
-    def test_bounded_ui_cases_use_phone_inputs_and_normal_destinations(self):
-        source = (self.read('Tests/AppUITests/IntegratedNativeAcceptanceFlowTests.swift') + '\n' +
-                  self.read('Tests/AppUITests/IntegratedActivityPlayJourneyFlowTests.swift') + '\n' +
-                  self.read('Tests/AppUITests/IntegratedDeniedAcceptanceFlowTests.swift'))
-        self.assertEqual(len(re.findall(r'func\s+test\w+\(', source)), 10)
-        for required in ['auth.channels.sendCode', 'auth.channels.phoneSignIn', 'homeFeed.nearby.activity.21', 'roam.area.select',
-                         'activity.openPlay', 'profile.open.orders', 'profile.order.41',
-                         'final.ledger.dropFirst(3)', 'assertIdentity(', 'try closeFrontSheet(app)',
-                         'app.terminate(); app.launch()', 'profile.orders.unavailable',
-                         'settings.signOut.confirm', 'Sign out of this account?']:
-            self.assertIn(required, source)
-        self.assertNotIn('--uitesting-module', source)
-        self.assertNotIn('loginWithPhone(', source)
-        self.assertNotIn('.lastMatch', source)
-        self.assertIn('XCTAssertEqual(confirm.label, "Sign out")', source)
-        self.assertIn('self.availableEvidence(app).map(condition)', source)
-        self.assertIn('XCTAssertTrue(value.manualArea)', source)
 
-    def test_shelf_next_page_uses_bounded_native_container_progress(self):
-        source = (self.read('Tests/AppUITests/IntegratedNativeAcceptanceFlowTests.swift') + '\n' + self.read('Tests/AppUITests/IntegratedActivityPlayJourneyFlowTests.swift'))
-        block = source.split('private func tapOwnedShelfNextPage', 1)[1].split('private func closeFrontSheet', 1)[0]
-        for required in ['app.collectionViews', 'app.tables', 'app.scrollViews', 'memberTemplate.mine.',
-                         '0..<30', 'bounds.contains(target.frame)', 'target.isEnabled', 'target.isHittable',
-                         'before == visibleRows(viewport())', 'XCTFail(']:
-            self.assertIn(required, block)
-        self.assertNotIn('sleep', block)
-        self.assertNotIn('maximumSwipes:', block)
 
-    def test_map_overflow_requires_unique_visible_native_leaf_then_exact_action(self):
-        source = (self.read('Tests/AppUITests/IntegratedNativeAcceptanceFlowTests.swift') + '\n' + self.read('Tests/AppUITests/IntegratedActivityPlayJourneyFlowTests.swift'))
-        block = source.split('private func openRoamOverflow', 1)[1].split('private func tapOwnedShelfNextPage', 1)[0]
-        for required in ['app.buttons["roam.more"]', 'menu.isEnabled, menu.isHittable',
-                         'app.frame.contains(menu.frame)', 'menu.tap()',
-                         'NSPredicate(format: "label == %@", "Show list only")', 'exact.count == 1',
-                         'toggle.isEnabled, toggle.isHittable', '!toggle.frame.isEmpty', 'app.frame.contains(toggle.frame)',
-                         'toggle.tap()']:
-            self.assertIn(required, block)
-        self.assertEqual(block.count('toggle.tap()'), 1)
-        self.assertNotIn('sleep', block)
-        self.assertNotIn('"More"', block)
-        self.assertIn('"-AppleLanguages", "(en)", "-AppleLocale", "en_US"', source)
-        self.assertNotIn('label CONTAINS', block)
-        self.assertNotIn('firstMatch.tap()', block)
 
     def test_phone_fixture_matches_real_provisional_and_authoritative_parser_shapes(self):
         source = self.read('App/IntegratedNativeAcceptanceFixture.swift')
@@ -107,8 +66,6 @@ class IntegratedNativeAcceptanceContracts(unittest.TestCase):
     def test_generated_project_contains_all_new_swift_sources(self):
         project = self.read('Questify.xcodeproj/project.pbxproj')
         for path in ['App/IntegratedNativeAcceptanceFixture.swift',
-                     'Tests/AppUITests/IntegratedNativeAcceptanceFlowTests.swift',
-                     'Tests/AppUITests/IntegratedActivityPlayJourneyFlowTests.swift',
                      'Tests/AppUnitTests/IntegratedNativeAcceptanceFactoryTests.swift']:
             self.assertIn(path, project)
         proof = self.read('Tests/AppUnitTests/IntegratedNativeAcceptanceFactoryTests.swift')
@@ -120,16 +77,7 @@ class IntegratedNativeAcceptanceContracts(unittest.TestCase):
             self.assertIn(required, proof)
 
     def test_play_tap_excludes_actual_registration_inset_and_fixture_supplies_mode(self):
-        source = (self.read('Tests/AppUITests/IntegratedNativeAcceptanceFlowTests.swift') + '\n' + self.read('Tests/AppUITests/IntegratedActivityPlayJourneyFlowTests.swift'))
-        block = source.split('private func tapActivityPlay(', 1)[1].split('private func tapRoamOverflowToggle', 1)[0]
-        for required in ['activity.openRegistration', 'app.tabBars.firstMatch',
-                         'registration.frame.minY - 12', 'tabs.frame.minY - 4',
-                         'activityPlayRowFits(row.frame, viewport: viewport)', 'row.isEnabled', 'row.isHittable',
-                         '0...10', 'row.tap(); return', 'XCTFail(']:
-            self.assertIn(required, block)
-        self.assertNotIn('sleep', block)
-        self.assertIn('tapActivityPlay(app)', source)
-        self.assertIn('XCTAssertFalse(app.navigationBars["Activity registration"].exists)', source)
+        # The UI flow half (IntegratedNativeAcceptanceFlowTests) was retired 12-16; the fixture half stays.
         fixture = self.read('App/IntegratedNativeAcceptanceFixture.swift')
         play = fixture.split('json = route == "play-nodes" ? ', 1)[1].split(' : ', 1)[0]
         play = play.replace(r'\(graph)', '{}')

@@ -149,10 +149,6 @@ class ProfileTextFieldEditContracts(unittest.TestCase):
                       'testSnapshotDriftIncludingCanonicalUnicodeDifferenceRejectsScratch',
                       'testStagedAvatarAndPreferencesSurviveFieldCancelAndApply', 'testConfirmedFieldStillRequiresWholePageReviewAndSave']:
             self.assertIn(token, tests)
-        ui = read('Tests/AppUITests/ProfileEditFlowTests.swift')
-        for token in ['testNicknameCancelReopenAndApply', 'testIntroductionCancelDoesNotRevertPreviouslyStagedNickname',
-                      'testSwipeDismissDiscardsOnlyLocalFieldScratch', 'testBackgroundKeepsFieldScratchUntilExplicitCancel']:
-            self.assertIn(token, ui)
 
     def test_registration_is_fragment_only_and_limits_are_explicit(self):
         fragment = json.loads(read('docs/profile-text-field-edit-registration.fragment.json'))

@@ -86,10 +86,8 @@ class ProjectEditContracts(unittest.TestCase):
         for key in ['name','description','cover','categories','dates','dateOrder','deadline','chapters','story','nodes','blocks','references','media','coordinates','nodeName','number','merchant','ticketName','price','meeting']:
             self.assertIn('projectEdit.validation.'+key,catalog)
     def test_authoring_inventory_keeps_runtime_distinction(self):
-        core=(ROOT/'Tests/CoreTests/ProjectEditTests.swift').read_text(); ui=(ROOT/'Tests/AppUITests/ProjectEditFlowTests.swift').read_text()
+        core=(ROOT/'Tests/CoreTests/ProjectEditTests.swift').read_text()
         self.assertGreaterEqual(len(re.findall(r'func test\w+',core)),26)
-        self.assertEqual(len(re.findall(r'func test\w+',ui)),9)  # 9 since the 02c68098f import; 10 was the frozen run138 projection
-        self.assertIn('No UI test was run',ui)
     def test_full_edit_locks_and_source_normalizations(self):
         self.assertIn('whitelistLockedFieldsEqual',self.coordinator)
         self.assertIn('"openClubPool"] = try ProjectClubLead.wireValue(draft)',self.contract)

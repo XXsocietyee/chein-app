@@ -86,13 +86,10 @@ class ProjectEditStarterChecks(unittest.TestCase):
         entries = json.loads(read('Resources/ProjectEditStarterLocalizations.fragment.json'))['strings']
         self.assertEqual(len(entries), 8)
         for entry in entries.values(): self.assertEqual(set(entry['localizations']), {'en','zh-Hans'})
-        for path, count in [('Tests/CoreTests/ProjectEditStarterPolicyTests.swift',5), ('Tests/AppUnitTests/ProjectEditStarterControllerTests.swift',8), ('Tests/AppUITests/ProjectEditStarterFlowTests.swift',2)]:
+        for path, count in [('Tests/CoreTests/ProjectEditStarterPolicyTests.swift',5), ('Tests/AppUnitTests/ProjectEditStarterControllerTests.swift',8)]:
             self.assertEqual(read(path).count('func test'), count)
         tests = read('Tests/AppUnitTests/ProjectEditStarterControllerTests.swift')
         for token in ['"modeABA"', '"deleteABA"', '"reorder"', 'XCTAssertTrue(service.submissions.isEmpty)', 'store.load(session:', 'binding.wrappedValue = chapter']:
             self.assertIn(token, tests)
-        ui = read('Tests/AppUITests/ProjectEditFlowTests.swift')
-        self.assertIn('XCTAssertFalse(addNode.isEnabled)', ui); self.assertIn('XCTAssertTrue(addNode.isEnabled)', ui)
-        self.assertIn('let expectedStory = "A real opening story"', ui)
 
 if __name__ == '__main__': unittest.main()

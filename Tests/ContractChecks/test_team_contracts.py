@@ -115,6 +115,3 @@ class TeamSourceChecks(unittest.TestCase):
         tests = self.text('Tests/CoreTests/TeamCoordinatorTests.swift')
         for name in ['testDoubleConfirm', 'testUnknownOutcomeSurvivesNewCoordinator', 'testWrongTeamReceipt', 'testRoleChangeDuringPreflight', 'testDismissalDuringSubmission']:
             self.assertIn(name, tests)
-        ui = self.text('Tests/AppUITests/TeamFlowTests.swift')
-        for name in ['testOwnedListDetailBackAndReopen', 'testChineseLargeTextDarkMode', 'testUnknownOutcomeCannotReplayAfterSameAccountReauthentication']:
-            self.assertIn(name, ui)

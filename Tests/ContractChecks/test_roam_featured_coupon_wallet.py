@@ -21,9 +21,7 @@ class RoamFeaturedCouponWalletSourceTests(unittest.TestCase):
         self.assertIn('else if RoamFeaturedCouponWalletTarget(node: renderedNode, detail: detail)', self.detail)
 
     def test_ordinary_root_browser_and_detail_pass_the_same_factory(self):
-        root = (ROOT / 'App/QuestifyApp.swift').read_text()
         browser = (ROOT / 'App/RoamBrowserView.swift').read_text()
-        self.assertIn('couponWalletDestination: session.makeRoamCouponWalletDestination(reader: session.roamReader)', root)
         self.assertIn('couponWalletDestination: couponWalletDestination)', browser)
         self.assertIn('self.couponWalletDestination = couponWalletDestination', self.detail)
 

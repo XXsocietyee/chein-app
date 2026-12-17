@@ -11,7 +11,7 @@ class ClubHomeTopicNavigationChecks(unittest.TestCase):
         self.assertNotIn('NavigationLink { topicDestination(event.id) } label: { eventRow(event, page: page) }',s)
         self.assertNotIn('Text("club.events")',s)
     def test_both_normal_hosts_inject_existing_guarded_destination(self):
-        for file in ['QuestifyApp.swift','AccountView.swift']:
+        for file in ['AccountView.swift']:  # QuestifyApp.swift: old root retired 12-16
             s=self.read(file)
             self.assertIn('topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) }',s)
             self.assertIn('.id(session.sessionRevision)',s)
@@ -27,9 +27,3 @@ class ClubHomeTopicNavigationChecks(unittest.TestCase):
         self.assertIn('topicDestination: { id in',s)
         self.assertIn('.id(reader.clubIdentity)',s)
         self.assertNotIn('AppSession(',s)
-    def test_authored_ui_tests_cover_back_reopen_signout_account_change(self):
-        # r11 A8-03: the home-topic flows went with the 俱乐部活动 section (MP talent/list/index.wxml:57-95).
-        s=(ROOT/'Tests/AppUITests/ClubCommunityUITests.swift').read_text()
-        self.assertIn('r11 A8-03',s)
-        self.assertNotIn('app.buttons["club.event.91"]',s)
-        self.assertNotIn('XCTSkip',s)

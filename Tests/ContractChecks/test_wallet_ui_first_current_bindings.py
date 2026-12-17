@@ -49,15 +49,6 @@ class WalletUIFirstCurrentBindingTests(unittest.TestCase):
                       '.onChange(of: scenePhase)', '.onDisappear { model.retire() }']:
             self.assertIn(guard, source)
 
-    def test_exact_template_input_and_original_fresh_list_assertion_remain(self):
-        source = (ROOT / 'Tests/AppUITests/MerchantTemplateBrowserFlowTests.swift').read_text()
-        for text in ['CGVector(dx: 0.98, dy: 0.9)',
-                     'XCTAssertEqual(title.value as? String, "Synthetic template 1")',
-                     'XCTAssertEqual(title.value as? String, "Synthetic template 1 refreshed")',
-                     'let refreshed = app.staticTexts["Synthetic template 1 refreshed"]',
-                     'XCTAssertTrue(revealFixtureElement(refreshed, in: app, requiresHittable: false))']:
-            self.assertIn(text, source)
-
     def test_historical_workspace_loader_keeps_all_original_method_declarations(self):
         source = (ROOT / 'Tests/ContractChecks/test_merchant_project_workspace_entry.py').read_text()
         tree = ast.parse(source)

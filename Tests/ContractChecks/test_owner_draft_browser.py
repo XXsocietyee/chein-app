@@ -25,9 +25,6 @@ class OwnerDraftBrowserContracts(unittest.TestCase):
                            'XCTAssertTrue(session.authChannels.state.signedIn', 'recorder.requests.dropFirst(before)',
                            '/api/login/phone', '/api/userInfo']:
                 self.assertIn(marker, helper, name)
-        ui = self.source('Tests/AppUITests/OwnerDraftBrowserFlowTests.swift')
-        self.assertIn('record("session", mode == "guest" ? "guest" : "signed-in", app)', ui)
-        self.assertIn('record("authPaths", "phone,userInfo", app)', ui)
     def test_actual_account_and_guest_entry(self):
         self.assertIn('OwnerDraftAccountLink(browser: session.ownerDraftBrowser)', self.source('App/AccountView.swift'))
         self.assertIn('NavigationLink { OwnerDraftGuestView() }', self.source('App/WelcomeView.swift'))
@@ -101,6 +98,6 @@ class OwnerDraftBrowserContracts(unittest.TestCase):
         self.assertTrue(fixture.startswith('#if DEBUG'))
         self.assertNotIn('URLSession', fixture.split('final class OwnerDraftFixtureTransport')[1])
         self.assertIn('AccountView(account: account)', fixture)
-        for path, minimum in [('Tests/CoreTests/OwnerDraftBrowserTests.swift', 12), ('Tests/AppUnitTests/OwnerDraftCompositionTests.swift', 10), ('Tests/AppUITests/OwnerDraftBrowserFlowTests.swift', 9)]:
+        for path, minimum in [('Tests/CoreTests/OwnerDraftBrowserTests.swift', 12), ('Tests/AppUnitTests/OwnerDraftCompositionTests.swift', 10)]:
             self.assertGreaterEqual(len(re.findall(r'func test', self.source(path))), minimum)
 if __name__ == '__main__': unittest.main()

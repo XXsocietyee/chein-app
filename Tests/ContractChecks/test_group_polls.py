@@ -77,8 +77,5 @@ class GroupPollContracts(unittest.TestCase):
     def test_authored_behavior_coverage_remains_discoverable(self):
         core = read('Tests/CoreTests/GroupPollTests.swift')
         self.assertGreaterEqual(len(re.findall(r'func test', core)), 24)
-        ui = read('Tests/AppUITests/GroupPollUITests.swift')
-        for case in ['testNormalGroupMessageRendersAndVoteRequiresConfirmation', 'testUnknownVoteHasReadbackButNoRetryVoteOrNewChoice', 'testCreatorCloseReviewCanBeCancelledAndOtherMemberCannotClose', 'testDormantChineseGroupPollShowsExplanationWithoutSend', 'testCreateEntryDraftCancellationAndOptionLimits']:
-            self.assertIn(case, ui)
 
 if __name__ == '__main__': unittest.main()

@@ -8,16 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / 'docs/branch-history-handshake'
-UI = ROOT / 'Tests/AppUITests/PlayBranchHistoryLifetimeFlowTests.swift'
 HOST = ROOT / 'App/PlayBranchHistoryFixtureSupport.swift'
 VIEW = ROOT / 'App/PlayBranchHistoryView.swift'
 APP_UNIT = ROOT / 'Tests/AppUnitTests/PlayBranchHistoryFixtureHandshakeTests.swift'
-ADDED = '''            let oldRow = element("branchHistory.row.0", in: app)
-            XCTAssertTrue(oldRow.waitForExistence(timeout: 5)); XCTAssertTrue(revealFixtureElement(oldRow, in: app))
-            XCTAssertTrue(oldRow.isHittable); XCTAssertTrue(oldRow.label.contains("Synthetic courtyard"))
-            let apply = app.buttons["branchHistory.fixture.applyPresented"]
-            XCTAssertTrue(apply.waitForExistence(timeout: 5)); XCTAssertTrue(apply.isHittable); apply.tap()
-'''
 
 
 def digest(data):
@@ -149,24 +142,6 @@ class BranchHistoryFixtureHandshakeTests(unittest.TestCase):
             with self.subTest(source=changed), self.assertRaises(AssertionError):
                 branch_history_release_source(changed)
 
-    def test_original_ui_file_reconstructs_by_removing_only_added_handshake(self):
-        source = UI.read_text(); self.assertEqual(source.count(ADDED), 1)
-        original = source.replace(ADDED, '', 1)
-        expected = json.loads((DOCS / 'protected-baseline.json').read_text())['oldLifetimeSHA256']
-        self.assertEqual(digest(original.encode()), expected)
-
-    def test_ui_observes_old_rows_before_explicit_action_and_keeps_withdrawal(self):
-        source = UI.read_text()
-        positions = [source.index(token) for token in [
-            'app.buttons[action].tap(); open(app)', 'oldRow.waitForExistence(timeout: 5)',
-            'revealFixtureElement(oldRow, in: app)', 'oldRow.isHittable',
-            'oldRow.label.contains("Synthetic courtyard")', 'apply.waitForExistence(timeout: 5)',
-            'apply.tap()', 'waitForExpectations(timeout: 8)',
-            'XCTAssertFalse(element("branchHistory.row.0", in: app).exists)',
-            'open(app); XCTAssertTrue(element("branchHistory.empty", in: app).waitForExistence(timeout: 5))']]
-        self.assertEqual(positions, sorted(positions))
-        self.assertIn('for action in ["branchHistory.fixture.delayedRefresh", "branchHistory.fixture.delayedSwitch"]', source)
-
     def test_budget_includes_both_complete_loops_and_preserves_floor(self):
         budget = json.loads((DOCS / 'ui-budget-assumptions.json').read_text())
         verify_budget(budget)
@@ -180,7 +155,6 @@ class BranchHistoryFixtureHandshakeTests(unittest.TestCase):
         self.assertEqual(budget['classSeconds'] + budget['startupSeconds'] + budget['headroomSeconds'], 980)
         self.assertLessEqual(budget['plannedShardSeconds'], 1800)
         self.assertFalse(budget['centralProfilesModified'])
-        self.assertEqual(digest(UI.read_bytes()), budget['newFileSHA256'])
 
     def test_reduced_floor_missing_loop_or_extra_action_cost_is_rejected(self):
         budget = json.loads((DOCS / 'ui-budget-assumptions.json').read_text())
@@ -189,19 +163,6 @@ class BranchHistoryFixtureHandshakeTests(unittest.TestCase):
                     'unchangedLinearMethodSeconds', 'startupSeconds', 'headroomSeconds']:
             changed = dict(budget); changed[key] -= 1
             with self.subTest(key=key), self.assertRaises(AssertionError): verify_budget(changed)
-
-    def test_method_hash_uses_the_central_declaration_convention(self):
-        budget = json.loads((DOCS / 'ui-budget-assumptions.json').read_text())
-        pattern = r'(?m)^    (func (test\w+)\b[\s\S]*?^    })'
-        current = dict((name, body) for body, name in re.findall(pattern, UI.read_text()))
-        old = dict((name, body) for body, name in re.findall(pattern, UI.read_text().replace(ADDED, '', 1)))
-        self.assertEqual(len(current), 2); self.assertEqual(set(current), set(old))
-        target = budget['changedMethod']
-        self.assertEqual(digest(current[target].encode()), budget['newMethodSHA256'])
-        self.assertEqual(digest(old[target].encode()), budget['oldMethodSHA256'])
-        self.assertEqual(digest(('    ' + current[target]).encode()), budget['newIndentedMethodSHA256'])
-        linear = 'testLinearSummaryHasNoHistoryEntryBeforeOrAfterRefresh'
-        self.assertEqual(current[linear], old[linear])
 
     def test_app_unit_scenarios_are_authored_and_not_advertised_as_executed(self):
         source = (ROOT / 'Tests/AppUnitTests/PlayBranchHistoryFixtureHandshakeTests.swift').read_text()

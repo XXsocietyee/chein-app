@@ -24,8 +24,6 @@ class PlacePickerContracts(unittest.TestCase):
   s=self.read('App/ProjectNodePlacePicker.swift');self.assertIn('rows = result',s);self.assertIn('!ProjectNodePlaceSelection.permits(row)',s);self.assertIn('Set(result.map(\\.id)).count == result.count',s)
  def test_10_current_saved_node_mount(self):
   s=self.read('App/ProjectEditDetailForms.swift');mount='ProjectNodePlacePickerEntry(model: model, chapterID: chapterID, nodeID: nodeID)';self.assertEqual(s.count(mount),1);self.assertIn('if allowsGameplayRemoval ?? (chapterOverride == nil && starterLease == nil) {\n                '+mount,s)
- def test_11_reader_injection_does_not_create_authority(self):
-  s=self.read('App/QuestifyApp.swift');self.assertIn('.environment(\\.projectNodePlaceReader, session.searchMapReader)',s);self.assertNotIn('ManualMapReadApproval(',s)
  def test_12_named_bilingual_catalog(self):
   rows=json.loads(self.read('Resources/ProjectNodePlacePicker.xcstrings'))['strings'];self.assertEqual(len(rows),14)
   for key,value in rows.items():self.assertEqual(set(value['localizations']),{'en','zh-Hans'});self.assertIn('"'+key+'"',self.read('App/ProjectNodePlacePicker.swift'))

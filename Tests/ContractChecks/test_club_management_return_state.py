@@ -67,11 +67,5 @@ class ClubManagementReturnStateChecks(unittest.TestCase):
         self.assertIn('guard screenContext != readContext || snapshot == nil && state == .idle else { return }', source)
         self.assertIn('club.management.readbackUnavailable', source)
 
-    def test_authored_runtime_cases_cover_server_outcomes(self):
-        source = (ROOT / 'Tests/AppUITests/ClubManagementFlowTests.swift').read_text()
-        for name in ['testAcknowledgedApplicationReturnsToFreshList', 'testAcknowledgedRemovalReturnsToFreshList',
-                     'testUnknownOutcomeStaysVisibleAndRefreshNeverReplays', 'testAcknowledgementWithUnavailableReadbackIsExplicit']:
-            self.assertIn('func ' + name, source)
-
 if __name__ == '__main__':
     unittest.main()

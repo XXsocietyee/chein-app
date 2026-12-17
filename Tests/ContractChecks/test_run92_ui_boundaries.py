@@ -29,22 +29,4 @@ class Run92UIBoundaryChecks(unittest.TestCase):
         self.assertNotIn(".onReceive", host)
         self.assertNotIn("@StateObject private var grants", host)
         self.assertNotIn("objectWillChange", host)
-        test = (ROOT / "Tests/AppUITests/OwnedOrderFlowTests.swift").read_text()
-        self.assertIn('actions=0;retained=true;revoked=false;bound=true', test)
-        self.assertIn('actions=1;retained=true;revoked=true;bound=true', test)
-        self.assertIn('cleared(privateTitle)', test)
 
-    def test_counter_does_not_poll_covered_first_match(self):
-        source = (ROOT / "Tests/AppUITests/ClubOperationsFlowTests.swift").read_text()
-        count = source.split("private func count(_ value: Int)", 1)[1].split("private func reviewSetting", 1)[0]
-        self.assertIn("self.visibleWriteCounters", count)
-        self.assertIn("counters.count == 1", count)
-        self.assertIn("counters[0].label == String(value)", count)
-        self.assertIn("timeout: 5", count)
-        self.assertNotIn("object: writeCounter", source)
-    def test_order_path_checks_native_geometry_and_hittability(self):
-        source = (ROOT / "Tests/AppUITests/IntegratedNativeAcceptanceFlowTests.swift").read_text()
-        row = source.split('if id == "profile.order.41"', 1)[1].split('XCTAssertTrue(revealFixtureElement', 1)[0]
-        for assertion in ["navigation.frame.maxY", "tabs.frame.minY", "element.isEnabled", "element.isHittable", "orderRowFits(element.frame", "element.tap()"]:
-            self.assertIn(assertion, row)
-        self.assertNotIn("coordinate(", row)

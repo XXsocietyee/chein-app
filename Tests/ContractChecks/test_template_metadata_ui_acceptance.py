@@ -99,10 +99,6 @@ class TemplateMetadataUIAcceptanceChecks(unittest.TestCase):
         host = read('App/TemplateAuthoringFixtureSupport.swift')
         switch = host.split('func switchAccount()')[1].split('func reopen()')[0]
         self.assertLess(switch.index('coordinator.synchronizeSession()'), switch.index('metadataReader.releaseHeldMetadataRead()'))
-        ui = read('Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift')
-        self.assertIn('reads(held, beforeHold + [playersRead], pending: 1)', ui)
-        self.assertIn('XCTAssertEqual(switched.accountID, 902)', ui)
-        self.assertIn('reads(switched, beforeHold + [playersRead])', ui)
         selector = read('App/TemplateAuthoringMetadataSelectors.swift')
         self.assertIn('stamp == generation && canEdit && !Task.isCancelled', selector)
         self.assertIn('active && model.canReadMetadataDraft', selector)
@@ -126,66 +122,6 @@ class TemplateMetadataUIAcceptanceChecks(unittest.TestCase):
             self.assertIn(text, probe)
         for forbidden in ['seed.', 'coordinator.change(', 'saveLocal()', 'metadataPlayersJSON']:
             self.assertNotIn(forbidden, probe)
-
-    def test_three_single_launch_journeys_have_only_unmeasured_estimates(self):
-        ui = read('Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift')
-        methods = re.findall(r'func (test\w+)\(', ui)
-        self.assertEqual(methods, ['testExactDictionaryValuesCancelRestoreAndSyntheticRequest',
-            'testCategorySaveCancelNoopCSVAndOrderedSixteenSelections',
-            'testUnavailableRetryEmptyCanceledReadOwnerSwitchAndLockedValues'])
-        self.assertEqual(len(re.findall(r'let app = launch\(', ui)), 3)
-        self.assertIn('240 + 360 + 420 = 1,020 seconds', ui)
-        self.assertEqual(ui.count('UNMEASURED estimate:'), 3)
-
-    def test_lazy_rows_are_revealed_before_existence_checks(self):
-        ui = read('Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift')
-        option = ui.split('private func option(')[1].split('private func choose(')[0]
-        self.assertIn('reveal(row, in: app', option)
-        self.assertNotIn('waitForExistence', option)
-        category = ui.split('private func category(')[1].split('private func toggle(')[0]
-        self.assertIn('reveal(row, in: app', category)
-        self.assertNotIn('waitForExistence', category)
-        reveal = ui.split('private func reveal(')[1].split('private func tap(')[0]
-        self.assertLess(reveal.index('revealFixtureElement('), reveal.index('XCTAssertTrue(element.exists'))
-
-    def test_csv_assertions_cover_cancel_noop_order_restore_and_primary_independence(self):
-        ui = read('Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift')
-        final_csv = re.search(r'private let selectedCSV = "([^"]+)"', ui).group(1)
-        self.assertEqual(final_csv, '999,11,12,103,101,102,104,105,106,107,108,109,110,111,112,113')
-        self.assertEqual(len(set(final_csv.split(','))), 16)
-        journey = ui.split('func testCategorySaveCancelNoopCSVAndOrderedSixteenSelections')[1].split('// UNMEASURED estimate: 420')[0]
-        self.assertIn('toggle(101, in: app); close(app)', journey)
-        self.assertIn('toggle(101, in: app); toggle(101, in: app, from: true)', journey)
-        self.assertIn('Array(repeating: categoriesRead, count: 5)', journey)
-        self.assertIn('try saveAndRestore(app)', journey)
-        self.assertIn('XCTAssertEqual(final.draft.categoryId, 777)', journey)
-        self.assertIn('Array($0.utf8)', ui)
-
-    def test_confirmation_is_the_normal_flow_with_zero_write_cancel_and_actual_request(self):
-        ui = read('Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift')
-        for text in ['tap("templateAuthor.reviewDraft", in: app)',
-                     'tap("templateAuthor.cancelReview", in: app)',
-                     'tap("templateAuthor.confirmSimulation", in: app)',
-                     'inspect(app, requests: 1, locked: true)',
-                     'let request = try XCTUnwrap(locked.lastRequestFields)',
-                     'bytes(request.players, exactPlayers)', 'XCTAssertEqual(request.duration, 45)']:
-            self.assertIn(text, ui)
-        for forbidden in ['TemplateAuthoringDraft(', 'coordinator.', 'savePending(', 'launchEnvironment["locked']:
-            self.assertNotIn(forbidden, ui)
-
-    def test_locked_readback_and_signout_cover_all_metadata_fields(self):
-        ui = read('Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift')
-        self.assertIn('lockedValue("players", exactPlayers', ui)
-        self.assertIn('lockedValue("duration", "45"', ui)
-        self.assertIn('lockedValue("categories", "Stories"', ui)  # row shows the category name once the sheet has read it (MP temp/index.wxml:1292)
-        helper = ui.split('private func lockedValue(')[1].split('// UNMEASURED estimate: 240')[0]
-        self.assertIn('reveal(row, in: app', helper)
-        self.assertIn('XCTAssertFalse(row.isEnabled)', helper)
-        self.assertIn('row.label.contains(expected)', helper)
-        self.assertIn('tap("templateAuthor.fixture.signOut", in: app)', ui)
-        self.assertIn('XCTAssertNil(signedOut.draft.players)', ui)
-        self.assertIn('XCTAssertNil(signedOut.draft.duration)', ui)
-        self.assertIn('XCTAssertNil(signedOut.draft.activityCategoryids)', ui)
 
 
 if __name__ == '__main__':

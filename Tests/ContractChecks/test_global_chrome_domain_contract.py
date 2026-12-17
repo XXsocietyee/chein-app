@@ -134,8 +134,7 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
         self.assertNotIn("func cyFloatingTabBarClearance", night_bar)
 
         app_root = read_swift("App/QuestifyApp.swift")
-        self.assertIn("CYTabBarHiddenPreferenceKey.self", app_root)
-        self.assertIn("isTabBarHidden", app_root)
+        # The old root TabView (hidden-tab preference) was retired 12-16; the native root still never tints with the old accent.
         self.assertNotIn(".tint(QuestifyPalette.accent)", app_root)
 
         home_search = read_swift("App/HomeSearchTabParityViews.swift")
@@ -257,7 +256,6 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
             )
 
         for rel in (
-            "App/QuestifyApp.swift",
             "App/TopicDetailView.swift",
             "App/CatalogShareCardView.swift",
             # ContextualReviewComposer dropped: mp-home r3 continue 89 removed its nested preview sheet (MP posts from the form).

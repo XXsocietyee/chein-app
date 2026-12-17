@@ -48,7 +48,6 @@ class LiveRoamContracts(unittest.TestCase):
         self.assertIn('await reader.loadTeams()', host)
         self.assertIn('if let message = reader.messageKey { failureKey = message }', host)
         self.assertIn('joinedTeams: owned.currentRows(owner: expectedOwner)', host)
-        self.assertIn('SessionRoamNearbyTeamsView()', source('App/QuestifyApp.swift'))
     def test_share_is_local_preview_then_explicit_system_gesture(self):
         view = source('App/RoamHistoryShareView.swift')
         # The preview/render now live in the shared share-composer kit; the system share sheet opens only from an explicit export

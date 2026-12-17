@@ -22,7 +22,7 @@ source = read('App/QuestifyDensityMap.swift')
 map_view, alternative = source.split('struct QuestifyMapAlternativeList: View {', 1)
 core = read('Core/MapMarkerDensity.swift')
 fixture = read('App/ReferenceMapCardFixtureView.swift').split('struct MapAlternativeListFixtureView: View {', 1)[1]
-ui = read('Tests/AppUITests/SearchMapAlternativeListFlowTests.swift')
+# Tests/AppUITests/SearchMapAlternativeListFlowTests.swift was retired 12-16 with the legacy UI tests.
 keys = json.loads(read('Resources/Localizable.xcstrings'))['strings']
 check('Online map exposes list before map accessibility subtree', map_view.index('QuestifyMapAlternativeList(pins: pins, selectedID: selectedID') < map_view.index('GeometryReader'))
 check('List has no viewport, projection or group dependency', not any(x in alternative for x in ['MapProxy', 'cameraRevision', 'expandedSnapshot', 'groups(', 'applyCameraFit']))
@@ -37,7 +37,7 @@ check('Toggle consumes a captured current-lifetime request', 'let toggleRequest 
 check('Presentation gate starts hidden and cannot issue offscreen requests', 'private var isVisible = false' in core and 'guard isVisible else { return nil }' in core)
 check('Presentation gate rejects stale and foreign lifecycle requests', 'guard isVisible, request.revision == revision else { return false }' in core)
 check('Appearance enables a fresh toggle and disappearance retires it', '.onAppear {' in alternative and 'toggleGate.appear()' in alternative and 'toggleGate.disappear()' in alternative and '.disabled(toggleRequest == nil)' in alternative)
-check('Authored lifecycle negative controls and return journey exist', all(x in read('Tests/CoreTests/MapMarkerDensityTests.swift') for x in ['testPresentationToggleRequiresAppearanceAndCannotIssueOffscreenRequests', 'testPresentationToggleRejectsOldLifetimeAfterReturnButFreshToggleWorks', 'XCTAssertFalse(gate.consume(departed))', 'XCTAssertTrue(gate.consume(returned))']) and 'mapList.fixture.depart' in ui and 'mapList.fixture.away' in ui and 'XCTAssertTrue(returnedToggle.isEnabled)' in ui)
+check('Authored lifecycle negative controls and return journey exist', all(x in read('Tests/CoreTests/MapMarkerDensityTests.swift') for x in ['testPresentationToggleRequiresAppearanceAndCannotIssueOffscreenRequests', 'testPresentationToggleRejectsOldLifetimeAfterReturnButFreshToggleWorks', 'XCTAssertFalse(gate.consume(departed))', 'XCTAssertTrue(gate.consume(returned))']))
 check('Read-only preview has no pretend selection action', '.disabled(onSelect == nil)' in alternative and '.accessibilityHint(onSelect == nil ? Text("mapList.readOnly")' in alternative and 'onSelect: onSelect.map' in map_view)
 check('Map singleton uses fresh one-shot action instead of an unguarded callback', 'let id = selectionGate.consume(request)' in map_view and 'guard renderedInput == currentFocusInput, let request' in map_view)
 check('Existing explicit focus and cluster choice remain', all(x in map_view for x in ['focusGate.consume(request)', 'mapDensity.member.', 'mapCamera.focusSelected', 'renderedExpansionID == expansionID']))
@@ -54,8 +54,6 @@ for key in ['show', 'hide', 'expanded', 'collapsed', 'title', 'scope', 'empty', 
     check('Bilingual localization mapList.' + key, set(value) == {'en', 'zh-Hans'} and all(value[k]['stringUnit']['value'] for k in value))
 check('Search and Roam retain their shared renderer', 'QuestifyDensityMap(area: area, pins: pins, selectedID: selectedID' in read('App/SearchMapCanvas.swift') and 'QuestifyDensityMap(area: area, pins: pins, selectedID: selectedID' in read('App/RoamMapView.swift'))
 check('New synthetic host mounts actual list without a map/provider', 'QuestifyMapAlternativeList(pins: pins' in fixture and not any(x in fixture for x in ['QuestifyDensityMap(', 'Map(', 'SearchMapCanvas(', 'https://', 'URLSession']))
-check('Authored UI uses maximum bilingual text and honest point witness', '--uitesting-max-text' in ui and 'for chinese in [false, true]' in ui and 'mapList.fixture.pointSecond' in ui)
-check('Authored UI covers removal, duplicates, refresh, close/reopen, empty and readonly', all('mapList.fixture.'+x in ui for x in ['removed', 'duplicates', 'refreshed', 'empty', 'readOnly']) and 'testAlternativeListCloseReopenAndEmptySnapshotNeverRetainOldRows' in ui)
 print('PASS: ' + str(len(checks)) + ' map alternative-list source contracts')
 for name in checks:
     print(' - ' + name)

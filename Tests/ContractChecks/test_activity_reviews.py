@@ -86,11 +86,6 @@ class ActivityReviewChecks(unittest.TestCase):
                       'testBlankDisplayFieldsStayUnavailableAndRealTextIsPreserved',
                       'testClubGateNeverDecodesHiddenReviews']:
             self.assertIn(token, tests)
-        ui = self.read('Tests/AppUITests/ActivityFlowTests.swift')
-        for token in ['testReviewPreviewKeepsServerTotalAndSurvivesBackAndReopen',
-                      'testKnownEmptyReviewsDoNotShowAZeroStarRating',
-                      'testMissingReviewsRemainUnknownRatherThanEmptyOrFiveStars']:
-            self.assertIn(token, ui)
         fixture = self.read('App/ActivityFixtureSupport.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
         for token in ['case reviews', 'case reviewsEmpty', 'case reviewsUnknown']:

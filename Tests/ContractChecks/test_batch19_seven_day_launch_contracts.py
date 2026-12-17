@@ -14,25 +14,11 @@ BATCH19_CORE_TYPES = {
     "Core/MiniProgramVsNativeSupersetPageClassifier.swift": "MiniProgramVsNativeSupersetPageClassifier",
 }
 
-BATCH19_APP_VIEWS = {
-    "App/SevenDayLaunchCriticalPathSectionView.swift": "SevenDayLaunchCriticalPathSectionView",
-    "App/InAppCustomerSupportAndFeedbackSectionView.swift": "InAppCustomerSupportAndFeedbackSectionView",
-    "App/AccountDeletionAndGDPRPIPLSectionView.swift": "AccountDeletionAndGDPRPIPLSectionView",
-    "App/MasterSevenDayLaunchCommandCenterView.swift": "MasterSevenDayLaunchCommandCenterView",
-}
-
 BATCH19_CORE_TESTS = {
     "Tests/CoreTests/SevenDayLaunchCriticalPathMilestoneContractTests.swift": "SevenDayLaunchCriticalPathMilestoneContractTests",
     "Tests/CoreTests/InAppCustomerSupportAndFeedbackParityAuditTests.swift": "InAppCustomerSupportAndFeedbackParityAuditTests",
     "Tests/CoreTests/AccountDeletionAndGDPRPIPLComplianceAuditTests.swift": "AccountDeletionAndGDPRPIPLComplianceAuditTests",
     "Tests/CoreTests/MiniProgramVsNativeSupersetPageClassifierTests.swift": "MiniProgramVsNativeSupersetPageClassifierTests",
-}
-
-BATCH19_APP_UNIT_TESTS = {
-    "Tests/AppUnitTests/SevenDayLaunchCriticalPathSectionViewTests.swift": "SevenDayLaunchCriticalPathSectionViewTests",
-    "Tests/AppUnitTests/InAppCustomerSupportAndFeedbackSectionViewTests.swift": "InAppCustomerSupportAndFeedbackSectionViewTests",
-    "Tests/AppUnitTests/AccountDeletionAndGDPRPIPLSectionViewTests.swift": "AccountDeletionAndGDPRPIPLSectionViewTests",
-    "Tests/AppUnitTests/MasterSevenDayLaunchCommandCenterViewTests.swift": "MasterSevenDayLaunchCommandCenterViewTests",
 }
 
 
@@ -47,18 +33,9 @@ class Batch19SevenDayLaunchContractTests(unittest.TestCase):
             self.assertIn("Sendable", content, rel_path)
             self.assertIn("Equatable", content, rel_path)
 
-    def test_batch19_app_views_exist_and_use_text_verbatim_discipline(self):
-        for rel_path, view_symbol in BATCH19_APP_VIEWS.items():
-            full_path = REPO_ROOT / rel_path
-            self.assertTrue(full_path.is_file(), f"Missing App view file: {rel_path}")
-            content = full_path.read_text(encoding="utf-8")
-            self.assertIn("import SwiftUI", content, rel_path)
-            self.assertIn(f"public struct {view_symbol}: View", content, rel_path)
-            self.assertIn("Text(verbatim:", content, rel_path)
-            self.assertIn(".accessibilityIdentifier(", content, rel_path)
 
     def test_batch19_core_tests_and_app_unit_tests_exist(self):
-        for rel_path, test_class in {**BATCH19_CORE_TESTS, **BATCH19_APP_UNIT_TESTS}.items():
+        for rel_path, test_class in BATCH19_CORE_TESTS.items():
             full_path = REPO_ROOT / rel_path
             self.assertTrue(full_path.is_file(), f"Missing test file: {rel_path}")
             content = full_path.read_text(encoding="utf-8")

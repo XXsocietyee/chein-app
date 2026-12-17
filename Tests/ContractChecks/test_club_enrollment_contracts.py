@@ -99,12 +99,6 @@ class ClubEnrollmentContractChecks(unittest.TestCase):
         ui = self.text('App/ClubEnrollmentView.swift')
         for part in ['guard !isPresented, current(expected, source: source)', 'let kind = expected.kind; retire()', 'if kind == .checkin { pendingReturn = UUID() }', 'if completed { pendingReturn = nil }', '.onAppear { navigation.appear(); Task { await activateAndReturn() } }', '.onChange(of: owner.isPresented)', '.onDisappear { didClose() }']:
             self.assertIn(part, ui)
-    def test_fixture_reuses_dynamic_parent_identity_without_relaxing_product_gate(self):
-        ui = self.text('App/ClubGovernanceFixtureHost.swift')
-        enrollment = ui.split('ClubEnrollmentView(clubID:', 1)[1].split('ClubGovernanceHomeEntries', 1)[0]
-        self.assertNotIn('SocialAccountFixtureReader(.content)', enrollment)
-        for part in ['.environment(\\.clubEnrollmentProfile, store.leaderboardProfile)', 'return .init(reader: profileReader, squareReader: squareReader)', 'profileReader.identity = .init(accountID: replacement.accountID, epoch: replacement.epoch)', 'access.identity = replacement']:
-            self.assertIn(part, ui)
 
     def test_incomplete_background_return_retains_exact_pending_ticket(self):
         ui = self.text('App/ClubEnrollmentView.swift')

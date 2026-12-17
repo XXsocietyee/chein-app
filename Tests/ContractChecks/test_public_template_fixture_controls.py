@@ -17,20 +17,6 @@ class PublicTemplateFixtureControlChecks(unittest.TestCase):
                       'images.onRead = { reader.revision += 1 }']:
             self.assertIn(token, before)
 
-    def test_fixed_controls_require_one_visible_enabled_native_action(self):
-        source = (ROOT / 'Tests/AppUITests/PublicPlayTemplatePresentationFlowTests.swift').read_text()
-        fixed = source.split('private func tap(_ id: String) {')[1].split('let element = app.buttons.matching')[0]
-        self.assertIn('id == "media.gallery.close" || id == "publicPlay.fixture.replaceOnImage"', fixed)
-        for token in ['waitForExistence(timeout: 5)', 'leaves.count, 1',
-                      'button.isEnabled && button.isHittable', 'app.frame.contains(button.frame)', 'button.tap()']:
-            self.assertIn(token, fixed)
-        self.assertNotIn('revealFixtureElement', fixed)
-        self.assertIn('revealFixtureElement(element, in: app)', source)
-        self.assertIn('assertFixtureEnvironment(in: app, colorScheme: "dark", dynamicTypeSize: "accessibility5")', source)
-        for token in ['publisherValue', 'useCount', 'discovery.template.storyText',
-                      "label == '2 / 2'", 'XCTAssertFalse(app.alerts.firstMatch.exists)',
-                      'XCTAssertFalse(app.buttons["templateAuthor.adopt"].exists)']:
-            self.assertIn(token, source)
 
 
 if __name__ == '__main__': unittest.main()

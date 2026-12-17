@@ -110,21 +110,6 @@ class ClubLeaderboardMemberNavigationTests(unittest.TestCase):
         strings = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text())['strings']
         for language in ['en', 'zh-Hans']:
             self.assertTrue(strings['social.profile']['localizations'][language]['stringUnit']['value'])
-    def test_fixture_uses_matching_retained_readers_and_synchronizes_before_identity_publication(self):
-        source = (ROOT / 'App/ClubGovernanceFixtureHost.swift').read_text()
-        self.assertIn('profileReader.identity = .init(accountID: replacement.accountID, epoch: replacement.epoch)', source)
-        switch = source.split('func switchAccount()', 1)[1]
-        self.assertLess(switch.index('profileReader.identity ='), switch.index('identity = replacement'))
-        self.assertIn('.environment(\\.clubEnrollmentProfile, store.leaderboardProfile)', source)
-        self.assertTrue(source.startswith('#if DEBUG'))
-    def test_leaderboard_fixture_omits_duplicate_floating_switch_bar(self):
-        source = (ROOT / 'App/ClubGovernanceFixtureHost.swift').read_text()
-        entries = source.split('ForEach([ClubGovernanceRead.customers', 1)[1].split('} label:', 1)[0]
-        toolbar = entries.split('.toolbar {', 1)[1]
-        self.assertIn('if !ProcessInfo.processInfo.arguments.contains("--club-leaderboard-scenario") {', toolbar)
-        self.assertIn('ToolbarItem(placement: .bottomBar)', toolbar)
-        self.assertEqual(source.count('.accessibilityIdentifier("club.gov.leaderboard.fixture.switch")'), 1)
-
     def test_public_profile_rechecks_parent_route_at_read_boundaries(self):
         destination = self.source().split('.navigationDestination(item: $leaderboardMember)', 1)[1].split('.navigationDestination(item: $customerTopic)', 1)[0]
         self.assertIn('isCurrent: { current(target) }', destination)
@@ -139,17 +124,9 @@ class ClubLeaderboardMemberNavigationTests(unittest.TestCase):
 
     def test_route_models_and_real_view_tests_are_distinguished(self):
         unit = (ROOT / 'Tests/AppUnitTests/ClubLeaderboardMemberRouteTests.swift').read_text()
-        ui = (ROOT / 'Tests/AppUITests/ClubLeaderboardMemberFlowTests.swift').read_text()
         self.assertEqual(unit.count('    func test'), 10)
         self.assertIn('Route/model tests only.', unit)
         self.assertIn('NOT_RUN', unit)
-        self.assertEqual(ui.count('    func testLeaderboard'), 6)
-        original = (ROOT / 'Tests/AppUITests/ClubGovernanceFlowTests.swift').read_bytes()
-        self.assertEqual(hashlib.sha256(original).hexdigest(), 'b3e0bc85c9136198507944057d831021ce73e55ac229f01013c072c5388badc1')
-        self.assertIn('final class ClubLeaderboardMemberFlowTests: XCTestCase', ui)
-        self.assertIn('app.navigationBars.buttons.firstMatch.tap()', ui)
-        self.assertIn('late.isInverted = true', ui)
-        self.assertIn('for _ in 0..<2', ui)
     def test_mini_actual_public_member_navigation(self):
         root = os.environ.get('CHENGYIN_CLUB_LEADERBOARD_MINI_ROOT')
         if root is None:

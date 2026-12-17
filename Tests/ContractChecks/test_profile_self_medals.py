@@ -74,5 +74,4 @@ class ProfileSelfMedalsSourceChecks(unittest.TestCase):
  def test_native_inventory_is_authored_not_executed(self):
   self.assertEqual(read('Tests/CoreTests/ProfileSelfMedalsTests.swift').count('func test'),20)
   self.assertEqual(read('Tests/AppUnitTests/ProfileSelfMedalsAppTests.swift').count('func test'),7)
-  self.assertEqual(read('Tests/AppUITests/ProfileSelfMedalsFlowTests.swift').count('func test'),6)
 if __name__=='__main__':unittest.main()

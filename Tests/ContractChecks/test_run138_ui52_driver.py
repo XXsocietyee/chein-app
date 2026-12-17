@@ -45,25 +45,6 @@ class UI52DriverCandidateTests(unittest.TestCase):
             self.assertIn(required, text)
         self.assertLess(text.index("selectionSettled"), text.index('app.staticTexts["merchantMarketing.error"]'))
         self.assertEqual(text.count(".tap()"), hunk["before"].count(".tap()"))
-        current = self.current(driver.MARKETING).decode()
-        self.assertIn('for language in ["en", "zh-Hans"]', current)
-        self.assertIn('["Shop insights", "Entitlements", "Prediction inbox"]', current)
-        self.assertIn('["店铺参谋", "付费权益", "竞猜待答"]', current)
-
-    def test_story_barrier_only_second_apply_on_current_source(self):
-        # debt-r3: rewritten on the live file; the old/new comparison went through the byte inverse,
-        # which rejects every current ProjectStoryImageFlowTests.swift.
-        text = self.current(driver.STORY).decode()
-        first = 'tap("projectStoryImage.apply", app); XCTAssertFalse(app.buttons["projectStoryImage.close"].exists); back(app)'
-        self.assertEqual(text.count(first), 1)
-        self.assertEqual(text.count("    private func back("), 1)
-        for required in ('!app.buttons["projectStoryImage.close"].exists',
-                         'app.navigationBars["Chapter"].buttons["BackButton"]',
-                         "chapterBack.exists && chapterBack.isEnabled && chapterBack.isHittable",
-                         "back(app); saved = try inspect(app)"):
-            self.assertIn(required, text)
-        self.assertEqual(text.count("let replacementDismissed ="), 1)
-
 
     def test_exact_full_method_costs_and_explicit_current_only_905_exception(self):
         costs = driver.validate_costs(ROOT)

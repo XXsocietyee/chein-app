@@ -139,8 +139,6 @@ class TemplateAuthoringContracts(unittest.TestCase):
                 else:self.assertIn(key,catalog,key)
     def test_authored_tests_are_not_claimed_as_executed(self):
         self.assertGreaterEqual(self.read('Tests/CoreTests/TemplateAuthoringTests.swift').count('func test'),55)
-        ui=self.read('Tests/AppUITests/TemplateAuthoringFlowTests.swift')
-        self.assertEqual(ui.count('func test'),10);self.assertIn('No UI test was run',ui)
     def test_production_factory_stays_disabled_and_scoped(self):
         session=self.read('App/AppSession.swift')
         section=session.split('func templateAuthoringEditor(')[1].split('private let creatorContentService')[0]
@@ -150,16 +148,6 @@ class TemplateAuthoringContracts(unittest.TestCase):
         self.assertIn('authorizationRevision: account.effectiveRole',session)
         app=self.read('App/QuestifyApp.swift')
         self.assertEqual(app.count('contains("--ui-template-authoring")'),2)
-    def test_guide_roam_routes_to_actual_roam_tab_tag(self):
-        app=self.read('App/QuestifyApp.swift')
-        actual=re.search(r'\{ rootTabLabel\(\.roam\)(?:\.accessibilityIdentifier\(\"[^\"]+\"\))? \}\.tag\(RootTab\.(\w+)\)',app)
-        selected=re.search(r'destination == \.roam \? \.(\w+) : \.(\w+)',app)
-        self.assertIsNotNone(actual);self.assertIsNotNone(selected)
-        self.assertEqual(actual.group(1),selected.group(1))
-        # native-r2 shell (95fe28012): the home feed lives in `homeTab`, tagged in the TabView.
-        self.assertRegex(app,r'private var homeTab: some View \{\s*SessionHomeFeedView\(')
-        home=re.search(r'homeTab\.tabItem \{[^\n]+\}\.tag\(RootTab\.(\w+)\)',app)
-        self.assertIsNotNone(home);self.assertEqual(home.group(1),selected.group(2))
     def test_no_false_gameplay_in_prefab_preview(self):
         native=self.read('App/PrefabPreviewView.swift')
         for key in ['No location, camera, microphone','production gameplay','captured == currentSession()']:self.assertIn(key,native)

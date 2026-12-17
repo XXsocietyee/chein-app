@@ -58,13 +58,6 @@ class ApprovedTopicReviewRequestContracts(unittest.TestCase):
         self.assertTrue(source.startswith('#if DEBUG'))
         self.assertIn('ApprovedTopicReviewClient', source)
         self.assertIn('func send(_ request: URLRequest)', source)
-        for name, seconds in [('Request',720),('Unknown',900),('Persistence',720)]:
-            ui = self.read('Tests/AppUITests/ApprovedTopicReview'+name+'FlowTests.swift')
-            self.assertEqual(ui.count('func test'),1)
-            self.assertIn('UNMEASURED complete method estimate: '+str(seconds)+' seconds.',ui)
-            self.assertIn('tap("topicReview.confirm.submit"',ui)
-            self.assertIn('projectSubmission.auditTaskID',ui)
-            self.assertIn('Array(target.label.utf8)',ui)
         for path, count in [('Tests/CoreTests/ApprovedTopicReviewRequestTests.swift',12),('Tests/CoreTests/ApprovedTopicReviewClientTests.swift',7),('Tests/AppUnitTests/ApprovedTopicReviewPresentationTests.swift',7),('Tests/AppUnitTests/ApprovedTopicReviewCompositionTests.swift',16)]:
             self.assertEqual(self.read(path).count('func test'),count,path)
     def test_catalog_additive_bilingual_and_source_keys_registered(self):

@@ -80,10 +80,6 @@ class TemplateOwnShelfHostFlow(unittest.TestCase):
                      'testLeaveNewKeywordAndAuthClearCardFactsWithStates',
                      'testPersonalPublishStatusDoesNotDispatchTheMarketplacePlan']:
             self.assertIn('func ' + name + '(', core)
-        ui = read('Tests/AppUITests/TemplateOwnShelfFlowTests.swift')
-        self.assertIn('func testDeleteReviewShowsSourceDangerCopyAndCancelDoesNotSubmit(', ui)
-        self.assertIn('func testOwnedCardShowsZeroDurationAndNoMarketplacePublishButton(', ui)
-        self.assertIn('templateOwnShelf.delete.title', ui)
 
 
 if __name__ == '__main__':

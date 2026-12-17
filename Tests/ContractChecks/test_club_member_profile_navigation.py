@@ -25,11 +25,5 @@ class ClubMemberProfileNavigationTests(unittest.TestCase):
         session = (ROOT / "App/AppSession.swift").read_text()
         self.assertIn("enrollmentProfile: .init(reader: socialAccountReader, squareReader: squareReader", session)
 
-    def test_fixture_covers_back_and_identity_reset(self):
-        source = (ROOT / "Tests/AppUITests/ModuleFlowTests.swift").read_text()
-        self.assertIn("testClubMemberPublicProfileReturnsAndReopens", source)
-        self.assertIn("for memberID in [703, 704]", source)
-        self.assertIn("testClubMemberProfileClearsOnSignOut", source)
-
 if __name__ == "__main__":
     unittest.main()

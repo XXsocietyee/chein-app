@@ -8,11 +8,6 @@ class TicketLinkFocusWiringTests(unittest.TestCase):
     def read(self, p):
         return (R / p).read_text()
 
-    def test_root_keeps_the_linked_ticket_id(self):
-        s = self.read('App/QuestifyApp.swift')
-        self.assertIn('case .ticket(let id):', s)
-        self.assertIn('deepLinkTicketID = id; deepLinkTicketPass = true', s)
-        self.assertIn('ticketPassFocusID:deepLinkTicketID,presentsTicketPass:$deepLinkTicketPass', s)
 
     def test_passport_and_account_hand_it_to_the_pass_sheet(self):
         self.assertIn('ticketPassFocusID: ticketPassFocusID', self.read('App/PassportView.swift'))

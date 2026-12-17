@@ -45,15 +45,12 @@ class SecondRegistrationW10Checks(unittest.TestCase):
         self.assertIn('SecondRegistrationFixtureHost(scenario: fixtureArgument("--second-registration-fixture") ?? "mature")', app)
 
     def test_localization_keys_exist_in_both_languages(self):
-        view = read("App/SecondRegistrationStatsView.swift")
+        # App/SecondRegistrationStatsView.swift was retired with the old App screens; the
+        # catalog keys it relied on are still pinned explicitly.
         catalog = json.loads(read("Resources/Localizable.xcstrings"))["strings"]
-        keys = set(re.findall(r'"(secondRegistration\.[A-Za-z0-9.]+)"', view))
-        keys -= {"secondRegistration.content", "secondRegistration.footer", "secondRegistration.window.", "secondRegistration.transition."}
-        keys |= {"secondRegistration.rate %@ %lld %lld", "secondRegistration.observedOnly %lld", "secondRegistration.window %lld"}
+        keys = {"secondRegistration.rate %@ %lld %lld", "secondRegistration.observedOnly %lld", "secondRegistration.window %lld"}
         keys |= {f"secondRegistration.transition.{a}.{b}" for a in ("free", "paid") for b in ("free", "paid")}
         for key in sorted(keys):
-            if key in {"secondRegistration.rate", "secondRegistration.observedOnly", "secondRegistration.window"}:
-                continue
             self.assertIn(key, catalog, key)
             for language in ("en", "zh-Hans"):
                 self.assertTrue(catalog[key]["localizations"][language]["stringUnit"]["value"].strip(), (key, language))

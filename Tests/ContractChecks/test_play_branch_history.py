@@ -104,15 +104,8 @@ class PlayBranchHistoryContracts(unittest.TestCase):
         self.assertNotIn('URLSession',text)
     def test_generated_project_contains_every_new_apple_source(self):
         project=read('Questify.xcodeproj/project.pbxproj')
-        paths=[*ROOT.glob('App/PlayBranchHistory*.swift'),*ROOT.glob('Core/PlayBranchHistory*.swift'),ROOT/'Resources/PlayBranchHistory.xcstrings',ROOT/'Tests/AppUnitTests/PlayBranchHistoryAppTests.swift',ROOT/'Tests/AppUITests/PlayBranchHistoryFlowTests.swift']
+        paths=[*ROOT.glob('App/PlayBranchHistory*.swift'),*ROOT.glob('Core/PlayBranchHistory*.swift'),ROOT/'Resources/PlayBranchHistory.xcstrings',ROOT/'Tests/AppUnitTests/PlayBranchHistoryAppTests.swift']
         for path in paths: self.assertIn(str(path.relative_to(ROOT)),project)
-    def test_full_journey_methods_and_unmeasured_budget_are_declared(self):
-        test='\n'.join(read('Tests/AppUITests/'+name+'.swift') for name in ['PlayBranchHistoryFlowTests','PlayBranchHistoryLifetimeFlowTests'])
-        methods=re.findall(r'func (test\w+)\(',test)
-        self.assertEqual(len(methods),5)
-        budget=json.loads(read('docs/branch-history/ui-budget-assumptions.json'))
-        self.assertEqual(set(budget['estimated_method_seconds']),{'PlayBranchHistoryFlowTests.'+method for method in methods})
-        self.assertEqual(budget['apple_execution'],'NOT_RUN')
     def test_history_adds_no_service_or_mutation_capability(self):
         text=read('Core/PlayBranchHistoryLog.swift')+read('Core/PlayBranchHistoryPresentation.swift')+read('App/PlayBranchHistoryView.swift')
         for forbidden in ['PlayExperienceService', 'PlayExperienceCapability', 'PlayRouteAdvance', 'PlayCompletionEvidence', 'PlayPreparedDispatch', 'URLRequest', 'import MapKit']:

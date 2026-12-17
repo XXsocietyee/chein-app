@@ -125,9 +125,5 @@ class ProfileComplaintPreparationChecks(unittest.TestCase):
         s = read('Tests/CoreTests/ProfileComplaintPreparationTests.swift')
         for t in ['testLateSuccessCannotRestoreClosedDraft', 'testLateErrorAfterSwitchDoesNotOverwriteNewContext', 'testInputLimitsRejectInsteadOfTruncate', 'testLocalReviewReturnAndCloseClear', 'testRefreshFailureKeepsDraftButBlocksReviewUntilRecovery']:
             self.assertIn(t, s)
-    def test_ui_tests_cover_review_retry_and_account_change(self):
-        s = read('Tests/AppUITests/ProfileComplaintPreparationFlowTests.swift')
-        for t in ['testPrepareReviewReturnAndNoSubmitControl', 'testInitialFailureRetry', 'testAccountChangeClearsPreparedReview']:
-            self.assertIn(t, s)
 
 if __name__ == '__main__': unittest.main()

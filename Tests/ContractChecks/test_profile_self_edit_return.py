@@ -70,5 +70,4 @@ class ProfileSelfEditSourceChecks(unittest.TestCase):
  def test_native_case_inventory(self):
   self.assertEqual(read('Tests/CoreTests/ProfileSelfEditNavigationTests.swift').count('func test'),17)
   self.assertEqual(read('Tests/AppUnitTests/ProfileSelfEditReturnTests.swift').count('func test'),8)
-  self.assertEqual(read('Tests/AppUITests/ProfileSelfEditReturnFlowTests.swift').count('func test'),11)
 if __name__=='__main__':unittest.main()

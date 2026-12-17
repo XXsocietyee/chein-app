@@ -88,6 +88,5 @@ class MerchantBrandImagesChecks(unittest.TestCase):
                      'testViewingReadsSavedSourceWithoutChangingDirtyProfile', 'testEitherMissingExistingGrantStopsBeforePrivateRead']:
             self.assertIn(name, core)
         self.assertEqual(len(re.findall(r'func test\w+', core)), 18)
-        self.assertEqual(len(re.findall(r'func test\w+', read('Tests/AppUITests/MerchantBrandImagesFlowTests.swift'))), 3)
 
 if __name__ == '__main__': unittest.main()

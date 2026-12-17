@@ -16,7 +16,6 @@ class MerchantProjectBrowserSourceTests(unittest.TestCase):
         self.controls = read('App/MerchantProjectBrowserControls.swift')
         self.fixtures = read('App/MerchantFixtureSupport.swift')
         self.tests = read('Tests/CoreTests/MerchantProjectBrowserTests.swift')
-        self.ui = read('Tests/AppUITests/MerchantProjectBrowserFlowTests.swift')
     def test_exact_two_source_kinds_and_unknown_fallback(self):
         self.assertIn('case topic, activity, other', self.core)
         self.assertIn('project.bizType == "topic"', self.core)
@@ -125,12 +124,6 @@ class MerchantProjectBrowserSourceTests(unittest.TestCase):
         self.assertIn('XCTAssertEqual(transport.requests.count, 1)', self.tests)
         self.assertIn('testMissingProjectGrantStopsBeforeRead', self.tests)
         self.assertNotIn('URLSession', self.tests)
-    def test_authored_ui_covers_local_tabs_summary_and_empty_recovery(self):
-        self.assertEqual(len(re.findall(r'func test', self.ui)), 3)
-        for text in ['--uitesting-merchant-fixture', 'projectBrowser', 'tab("Activities", app)', 'tab("Other", app)',
-                     'tab("Themes", app)', 'merchant.projectBrowser.fixture.readCount', 'merchant.projectBrowser.switch.activity',
-                     'Pending verification: 2', 'XCTAssertFalse(app.buttons["merchant.projectWorkspace.open"].exists)']:
-            self.assertIn(text, self.ui)
     def test_documentation_does_not_claim_native_execution(self):
         docs = read('docs/merchant-project-browser.md')
         for text in ['49c68c6420270b0a0cc7ec8d18bc8561f329d796', 'f1fe895f34c3664783aafd6145cf93e0de15878d',

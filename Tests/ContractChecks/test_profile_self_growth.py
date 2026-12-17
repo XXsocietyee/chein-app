@@ -64,5 +64,5 @@ class ProfileSelfGrowthSourceChecks(unittest.TestCase):
  def test_fixture_is_synthetic_existing_reader(self):
   fixture=read('App/ProfileSelfGrowthFixture.swift');self.assertTrue(fixture.startswith('#if DEBUG'));self.assertIn('GrowthCenterFixtureReader',fixture);self.assertNotIn('URLSession',fixture)
  def test_native_test_inventory(self):
-  for path,count in [('Tests/CoreTests/ProfileSelfGrowthTests.swift',18),('Tests/AppUnitTests/ProfileSelfGrowthAppTests.swift',7),('Tests/AppUITests/ProfileSelfGrowthFlowTests.swift',6)]:self.assertEqual(read(path).count('func test'),count)
+  for path,count in [('Tests/CoreTests/ProfileSelfGrowthTests.swift',18),('Tests/AppUnitTests/ProfileSelfGrowthAppTests.swift',7)]:self.assertEqual(read(path).count('func test'),count)
 if __name__=='__main__':unittest.main()

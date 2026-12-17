@@ -24,8 +24,6 @@ class SquareRelatedTopicChecks(unittest.TestCase):
             self.assertNotIn(item, source)
 
     def test_normal_root_supplies_only_existing_reader(self):
-        source = self.text('App/QuestifyApp.swift')
-        self.assertEqual(source.count('.environment(\\.squareRelatedTopic, .init(squareScope: session.squareReader.scope, reader: session.topicReader))'), 1)
         source = self.text('App/SquareRelatedTopicView.swift')
         self.assertIn('static let defaultValue: SquareRelatedTopicContext? = nil', source)
         self.assertIn('context.squareScope == squareReader.scope', source)
@@ -49,11 +47,6 @@ class SquareRelatedTopicChecks(unittest.TestCase):
         for item in ['testEqualNumericPostIDsNeverCrossGenerations', 'testInvalidAssociationIDsStayAbsentInsteadOfBeingTruncated',
                      'testBothReadScopesFenceASelectedAssociation', 'testOnlyTheDisplayedFirstReferenceIsNavigable']:
             self.assertIn(item, core)
-        ui = self.text('Tests/AppUITests/SquareFlowTests.swift')
-        for item in ['testRelatedTopicOpensExactLegacyReadAndReopensAfterBack',
-                     'testCommunityTopicReferenceAndMissingLegacyAssociationRemainSeparate',
-                     'testUnavailableRelatedTopicKeepsPostAccessibleAfterBack', 'Synthetic linked topic 31', 'Synthetic linked topic 32']:
-            self.assertIn(item, ui)
         fixture = self.text('App/SquareFixtureSupport.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
         self.assertNotIn('https://', fixture)

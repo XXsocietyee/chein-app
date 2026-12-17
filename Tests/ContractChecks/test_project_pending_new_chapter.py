@@ -30,7 +30,7 @@ class ProjectPendingNewChapterChecks(unittest.TestCase):
         fixture=self.text('App/ProjectEditFixtureSupport.swift').strip()
         self.assertTrue(fixture.startswith('#if DEBUG'));self.assertTrue(fixture.endswith('#endif'))
     def test_complete_regressions_and_two_bilingual_keys(self):
-        for path,count in [('Tests/CoreTests/ProjectEditPendingChapterTests.swift',5),('Tests/AppUnitTests/ProjectEditPendingChapterControllerTests.swift',6),('Tests/AppUITests/ProjectPendingNewChapterFlowTests.swift',2)]:
+        for path,count in [('Tests/CoreTests/ProjectEditPendingChapterTests.swift',5),('Tests/AppUnitTests/ProjectEditPendingChapterControllerTests.swift',6)]:
             self.assertEqual(len(re.findall(r'func test\w+',self.text(path))),count)
         strings=json.loads(self.text('Resources/ProjectPendingChapterLocalizations.fragment.json'))['strings']
         self.assertEqual(set(strings),{'projectPending.newStoryChapter','projectPending.newFreeChapter'})

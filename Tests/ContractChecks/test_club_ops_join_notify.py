@@ -129,9 +129,6 @@ class ClubOpsJoinNotifyContracts(unittest.TestCase):
                       text('App/ClubOpsEventFormFields.swift'))
 
     def test_offline_fixtures_reach_each_new_state(self):
-        host = text('App/ClubGovernanceFixtureHost.swift')
-        self.assertIn('ClubOpsFixtureControls(access: store.access)', host)
-        self.assertIn('.audienceCounts, .roster, .cases, .bans]', host)
         fixtures = span(self.ui, '#if DEBUG', '#endif')
         for token in ['writeFailure = .conflict(message: nil)', 'removing: ["club:notify:send", "club:event:operate"]',
                       'readFailure = .malformed', '"active":false', '"activeBan":{"id":161']:

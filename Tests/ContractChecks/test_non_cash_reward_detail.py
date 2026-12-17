@@ -78,10 +78,6 @@ class NonCashRewardDetailChecks(unittest.TestCase):
         project=self.read('Questify.xcodeproj/project.pbxproj')
         for file in ['Core/NonCashRewardDetailModel.swift','Core/NonCashRewardDetailProjection.swift','App/NonCashRewardDetailReadSupport.swift','Tests/AppUnitTests/NonCashRewardDetailCompositionTests.swift']:
             self.assertIn(file,project)
-        ui=self.read('Tests/AppUITests/NonCashRewardFlowTests.swift')
-        self.assertEqual(ui.count('func testDetailDisclosesFrozenTermsExactMapOriginAndUnavailableClaimFacts'),1)
-        self.assertIn('480 seconds, unmeasured',ui)
-        self.assertIn('XCTAssertFalse(app.buttons["Claim reward"].exists)',ui)
 
     def test_detail_owns_queued_task_and_offer_lifetime_before_dispatch(self):
         source=self.read('App/NonCashRewardViews.swift')
@@ -132,14 +128,6 @@ class NonCashRewardDetailChecks(unittest.TestCase):
         self.assertIn('shown.fixedSize(horizontal: false, vertical: true)',facts)
         self.assertIn('.accessibilityIdentifier(id)',facts)
         self.assertIn('.accessibilityElement(children: .contain)',facts)
-        ui=self.read('Tests/AppUITests/NonCashRewardFlowTests.swift')
-        self.assertIn('("rewards.read.contextId.value", "Context identifier, example-map")',ui)
-        self.assertIn('("rewards.read.instanceId.value", "Season identifier, example-season")',ui)
-        for kind in ['eligibility','claimProgress','allocation']:
-            self.assertIn('rewards.read.'+kind+'.value',ui)
-        self.assertIn('XCTAssertEqual(query.count, 1)',ui)
-        self.assertNotIn('app.staticTexts["example-map"]',ui)
-        self.assertNotIn('app.staticTexts["example-season"]',ui)
 
     def test_close_identity_is_checked_before_cancel_and_view_captures_first_frame_owner(self):
         support=self.read('App/NonCashRewardDetailReadSupport.swift')

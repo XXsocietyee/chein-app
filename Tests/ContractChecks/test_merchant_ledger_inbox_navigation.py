@@ -16,7 +16,6 @@ class LedgerInboxContracts(unittest.TestCase):
         h=(ROOT/'App/MerchantBusinessViews.swift').read_text();a=(ROOT/'App/QuestifyApp.swift').read_text()
         self.assertIn('MerchantLedgerInboxEntry(reader: reader, snapshot: snapshot)',h)
         self.assertIn('!state.isBusy, state.failureKey == nil, snapshot.document.query == query',h)
-        self.assertIn('SessionMerchantLedgerInboxView(session: session, source: $0)',a)
     def test_background_retry_and_bilingual(self):
         self.assertIn('.onDisappear { isVisible = false; gate.deactivate() }',self.s)
         self.assertIn('Button("action.retry")',self.s)

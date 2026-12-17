@@ -19,7 +19,6 @@ class ReviewPresentationTests(unittest.TestCase):
         self.assertIn('if blocked { blockedTaps += 1; return }', view)
         self.assertIn('.disabled(blocked)', view)
         self.assertIn('.accessibilityHint(blockReason(copy) ?? "")', view)
-        self.assertIn('testUnreviewedOfferGuidanceExpiresWhileFormRemainsOpen', self.read('Tests/AppUITests/RegistrationWaitlistUITests.swift'))
     def test_expiry_fixture_is_armed_only_after_the_offered_ui_is_observed(self):
         fixture = self.read('App/RegistrationFixtureSupport.swift')
         self.assertTrue(fixture.startswith('#if DEBUG'))
@@ -32,10 +31,6 @@ class ReviewPresentationTests(unittest.TestCase):
         view = self.read('App/RegistrationSheetView.swift')
         injected = view.split('init(fixtureFlow: RegistrationUIFlow)')[0].rsplit('#if DEBUG', 1)[1]
         self.assertIn('fixture-only injection', injected)
-        tests = self.read('Tests/AppUITests/RegistrationWaitlistUITests.swift').split('func testUnreviewedOfferGuidanceExpiresWhileFormRemainsOpen()')[1]
-        self.assertLess(tests.index('wait(for: [offeredExpectation]'), tests.index('arm.tap()'))
-        self.assertLess(tests.index('arm.tap()'), tests.index('wait(for: [expiredExpectation]'))
-        self.assertIn('timeout: 25', tests)
     def test_review_snapshot_keeps_every_source_binding_and_stays_local(self):
         source = self.read('Core/CooperationFlowContracts.swift')
         review = source.split('public struct CoopFlowRequestReviewContext:')[1].split('public struct CoopFlowPerkTemplate:')[0]
@@ -59,7 +54,6 @@ class ReviewPresentationTests(unittest.TestCase):
                       'RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode)', 'if currencyCode == nil']:
             self.assertIn(token, row)
         self.assertNotIn('Color(red:', row)
-        self.assertIn('testEssentialQuoteAmountCaptureInLightAndDarkBothLanguages', self.read('Tests/AppUITests/RegistrationWaitlistUITests.swift'))
     def test_review_and_waitlist_copy_is_bilingual(self):
         catalog = json.loads(self.read('Resources/Localizable.xcstrings'))['strings']
         keys = ['registration.form.soldOutHint', 'registration.form.soldOutAvailable',

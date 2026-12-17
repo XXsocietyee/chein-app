@@ -40,12 +40,6 @@ class ReviewObservationContracts(unittest.TestCase):
   self.assertIn('testNormalCurrentObservationLate401AfterGrantABACannotExpireSession',tests)
   self.assertEqual(self.read('Tests/CoreTests/ApprovedTopicReviewObservationTests.swift').count('func test'),8)
   self.assertEqual(self.read('Tests/AppUnitTests/ApprovedTopicReviewObservationPresentationTests.swift').count('func test'),3)
- def test_two_complete_real_button_journeys_have_separate_bounded_estimates(self):
-  for name in ['ApprovedTopicReviewCurrentFlowTests','ApprovedTopicReviewCurrentChineseFlowTests']:
-   ui=self.read('Tests/AppUITests/'+name+'.swift');self.assertEqual(ui.count('func test'),1)
-   for token in ['UNMEASURED complete method estimate: 900 seconds.','tap("topicReview.current.read"','projectSubmission.submittedState','reviewObservationCount','Array(target.label.utf8)']:
-    self.assertIn(token,ui)
-  self.assertIn('dynamicTypeSize:"accessibility5"',self.read('Tests/AppUITests/ApprovedTopicReviewCurrentChineseFlowTests.swift'))
  def test_additive_localization_is_bilingual(self):
   v=json.loads(self.read('Resources/ApprovedTopicReviewObservationLocalizations.fragment.json'))
   self.assertEqual(len(v['strings']),14)

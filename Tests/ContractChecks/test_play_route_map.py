@@ -13,7 +13,6 @@ class PlayRouteMapContracts(unittest.TestCase):
         cls.app = (ROOT / 'App/PlayRouteMapView.swift').read_text()
         cls.host = (ROOT / 'App/PlayExperienceView.swift').read_text()
         cls.fixture = (ROOT / 'App/PlayRouteMapFixture.swift').read_text()
-        cls.ui = '\n'.join((ROOT / ('Tests/AppUITests/' + name + '.swift')).read_text() for name in ['PlayRouteMapFlowTests', 'PlayRouteMapContinuationFlowTests'])
         cls.strings = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text())['strings']
 
     def test_projection_has_only_safe_visible_rows(self):
@@ -69,10 +68,6 @@ class PlayRouteMapContracts(unittest.TestCase):
         self.assertIn('if model.phase == .reviewing || model.phase == .submitting { return openedNodeID }', resolution)
         self.assertIn('guard !model.unresolved else { return nil }', resolution)
         self.assertIn('return choice.resolve(snapshot: model.snapshot, context: model.interactionContext)', resolution)
-        # The original UI regression remains the Apple acceptance oracle.
-        self.assertIn('func testSameNodeIDReadRefreshClearsPushedSelectionAndReopensCurrentRead()', self.ui)
-        self.assertIn('XCTAssertTrue(app.navigationBars["Route map"].waitForExistence(timeout: 5), app.debugDescription)', self.ui)
-        self.assertIn('XCTAssertFalse(app.navigationBars["Journey task"].exists)', self.ui)
 
     def test_accessibility_and_bilingual_disclaimer(self):
         self.assertIn('.fixedSize(horizontal: false, vertical: true)', self.app)
@@ -98,9 +93,6 @@ class PlayRouteMapContracts(unittest.TestCase):
         self.assertIn('scenario == "routeMapReview" ? [.reads, .classicCompletion] : [.reads]', self.fixture)
         self.assertIn('PlayExperienceView(model: model)', self.fixture)
         self.assertIn('PlayRecoveryRecordingTransport()', self.fixture)
-        self.assertEqual(len(re.findall(r'    func test\w+\(', self.ui)), 8)
-        for value in ['routeMapMissing', 'playRoute.fixture.read', 'playRoute.fixture.account', '--uitesting-max-text', 'assertFixtureEnvironment', 'playx.node.701', 'playRoute.back', 'mode2']:
-            self.assertIn(value, self.ui)
 
 if __name__ == '__main__':
     unittest.main()

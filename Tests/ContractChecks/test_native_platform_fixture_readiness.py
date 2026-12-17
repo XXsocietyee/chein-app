@@ -34,33 +34,4 @@ class NativePlatformFixtureReadinessChecks(unittest.TestCase):
             self.assertIn(f'PlayKitScreen(model: advanced, kind: .{kind})', links)
         self.assertIn('.task { await advanced.start() }', source)
 
-    def test_single_navigation_tap_has_strict_screen_and_native_host_boundaries(self):
-        source = (ROOT / 'Tests/AppUITests/NativePlatformFlowTests.swift').read_text()
-        helper = source.split('private func openFixture(', 1)[1].split('\n    func test', 1)[0]
-        self.assertIn('enabled == true AND value == %@', helper)
-        self.assertEqual(helper.count('tap(id, app: app)'), 1)
-        self.assertLess(helper.index('XCTWaiter.wait'), helper.index('tap(id, app: app)'))
-        self.assertIn('app.scrollViews["playkit.screen." + kind].waitForExistence', helper)
-        self.assertIn('"nativePlatform." + destination + ".host"', helper)
-        self.assertNotIn('for ', helper)
-        self.assertNotIn('while ', helper)
-        action = source.split('private func tap(', 1)[1].split('private func openFixture(', 1)[0]
-        self.assertEqual(action.count('button.tap()'), 1)
-        self.assertNotIn('for ', action)
-        self.assertNotIn('while ', action)
-        self.assertEqual(source.count('openFixture("steps", app: app)'), 3)
-        self.assertEqual(source.count('openFixture("reminder", app: app)'), 3)
 
-    def test_denial_and_write_consent_assertions_remain_strict(self):
-        source = (ROOT / 'Tests/AppUITests/NativePlatformFlowTests.swift').read_text()
-        denied = source.split('func testDeniedNotificationDoesNotShowScheduled()', 1)[1].split('\n    func test', 1)[0]
-        for token in ['launch("denied")', 'openFixture("reminder", app: app)',
-                      'XCTAssertTrue(app.staticTexts["nativePlatform.reminder.issue"].waitForExistence(timeout: 5)',
-                      'Permission is off. You can change it in iPhone Settings.',
-                      'XCTAssertFalse(app.staticTexts["nativePlatform.reminder.scheduled"].exists)',
-                      'XCTAssertEqual(app.alerts.count, 0)']:
-            self.assertIn(token, denied)
-        self.assertEqual(source.count('tap("nativePlatform.steps.consent", app: app)'), 1)
-        self.assertEqual(source.count('tap("nativePlatform.reminder.consent", app: app)'), 1)
-        self.assertEqual(source.count('tap("nativePlatform.steps.send", app: app)'), 1)
-        self.assertEqual(source.count('tap("nativePlatform.reminder.cancel", app: app)'), 1)

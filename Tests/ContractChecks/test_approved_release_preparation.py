@@ -5,10 +5,7 @@ import unittest
 ROOT=Path(__file__).resolve().parents[2]
 class ApprovedReleasePreparationContracts(unittest.TestCase):
     def read(self,path):
-        result = (ROOT/path).read_text()
-        if path == 'Tests/AppUITests/ApprovedReleasePreparationFlowTests.swift':
-            result += (ROOT/'Tests/AppUITests/ApprovedReleasePreparationChineseFlowTests.swift').read_text()
-        return result
+        return (ROOT/path).read_text()
     def test_ordinary_host_and_exact_default_empty_capability(self):
         session=self.read('App/AppSession.swift')
         self.assertIn('makeApprovedReleasePreparationSource(owner:',session)
@@ -43,10 +40,6 @@ class ApprovedReleasePreparationContracts(unittest.TestCase):
     def test_synthetic_wire_is_debug_only_and_tests_use_real_buttons(self):
         s=self.read('Core/ApprovedTopicReleaseSyntheticFixtures.swift');self.assertTrue(s.startswith('#if DEBUG'))
         self.assertIn('ApprovedTopicReleasePreparationClient',s);self.assertIn('func send(_ request: URLRequest)',s)
-        ui=self.read('Tests/AppUITests/ApprovedReleasePreparationFlowTests.swift')
-        for token in ['tap("approvedRelease.read"','tap("approvedRelease.retry"','"73"','"41"','Array(target.label.utf8)','assertFixtureEnvironment','projectEdit.fixture.signOut']:
-            self.assertIn(token,ui)
-        self.assertEqual(ui.count('func test'),2);self.assertEqual(ui.count('UNMEASURED complete method estimate: 750 seconds.'),2)
         self.assertEqual(self.read('Tests/CoreTests/ApprovedTopicReleasePreparationTests.swift').count('func test'),15)
         self.assertEqual(self.read('Tests/AppUnitTests/ApprovedReleaseAuthorPresentationTests.swift').count('func test'),4)
     def test_additive_catalog_is_bilingual(self):
@@ -68,7 +61,6 @@ class ApprovedReleasePreparationContracts(unittest.TestCase):
         fields = storage.split('public var fields:')[1].split('static func decode')[0]
         self.assertNotIn('templateCategoryId', fields)
         self.assertIn('testMissingLegacyCategoryAndExplicitNullStayAbsentWhileMistypedValuesReject', self.read('Tests/CoreTests/ApprovedTopicReleasePreparationTests.swift'))
-        self.assertIn('approvedRelease.confirm.chapter.0.block.1.templateCategory', self.read('Tests/AppUITests/ApprovedReleasePublicationFlowTests.swift'))
 
     def test_current_empty_401_precedes_body_parse_but_never_identity_validation(self):
         source=self.read('Core/ApprovedTopicReleasePreparationClient.swift')
