@@ -1407,6 +1407,8 @@ struct PostComposeView: View {
     @State private var customTopic = ""
     @State private var missingNote = false
     @State private var picSerial = 0
+    /// Publishing goes through the app's live data (L06MessagesData) instead of the local prototype session.
+    @State private var live: Bool
     @FocusState private var typing: Bool
     private let vis: [CheinCopy] = [
         CheinCopy(zh: "公开", en: "Public"),
@@ -1420,6 +1422,8 @@ struct PostComposeView: View {
         state = route.state
         _phase = State(initialValue: route.state)
         _failOnce = State(initialValue: route.state == "failed")
+        let liveEdit: Bool = Int(route.params["edit"] ?? "").map { $0 > 0 } ?? false
+        _live = State(initialValue: L06Live.data != nil && (route.state == "normal" || liveEdit))
     }
 
     private var canPublish: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (!editing && !pics.isEmpty) }
@@ -1886,6 +1890,17 @@ struct PostComposeView: View {
     // MARK: - Actions (post.js CH.acts.cmp*)
 
     private func seed() {
+        if live, let data = L06Live.data {
+            guard data.isSignedIn else {
+                phase = "signed-out"
+                return
+            }
+            if let raw = route.params["edit"], let id = Int(raw), id > 0 {
+                editing = true
+                seedLiveEdit(id, data: data)
+                return
+            }
+        }
         if let clubID = route.params["clubId"], club.isEmpty, let named = L06Lists.club(clubID) {
             club = named.title.text(lang)
         }
@@ -2033,6 +2048,10 @@ struct PostComposeView: View {
 
     private func publish() {
         guard !busy else { return }
+        if live {
+            livePublish()
+            return
+        }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canPublish else {
             missingNote = true
@@ -2047,6 +2066,126 @@ struct PostComposeView: View {
         session.bump(.medium)
         phase = "submitting"
         finishAfterWait(edit: editing)
+    }
+
+    // MARK: - Live publishing (L06MessagesData → the session's Square workspace)
+
+    private func seedLiveEdit(_ id: Int, data: any L06MessagesData) {
+        Task { @MainActor in
+            let result: CheinLoad<String> = await data.editablePost(id: id)
+            switch result {
+            case .loaded(let body):
+                if text.isEmpty { text = body }
+            case .loading:
+                break
+            case .empty, .failed:
+                session.toast("没能读取这条帖文", "Couldn't load this post", haptic: .warning)
+                session.back()
+            }
+        }
+    }
+
+    private var liveVisibility: L06PostComposeVisibility {
+        switch visibility {
+        case 1: return .followers
+        case 2: return .clubMembers
+        case 3: return .onlyMe
+        default: return .everyone
+        }
+    }
+
+    private func livePublish() {
+        guard let data = L06Live.data else { return }
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else {
+            missingNote = true
+            session.toast("写点什么再发布", "Write something before posting", haptic: .warning)
+            return
+        }
+        if !pics.isEmpty {
+            session.toast("图片暂时不能随帖发布，请先移除图片", "Photos can't be posted yet. Remove them first.", haptic: .warning)
+            return
+        }
+        if body.count > 5000 {
+            session.toast("正文最多 5000 字", "Body up to 5,000 characters", haptic: .warning)
+            return
+        }
+        let audience = liveVisibility
+        if audience == .clubMembers {
+            session.toast("暂不支持仅俱乐部成员可见，请换一个可见范围", "Club-members-only isn't available yet. Pick another audience.", haptic: .warning)
+            return
+        }
+        let editID: Int? = editing ? route.params["edit"].flatMap { Int($0) } : nil
+        typing = false
+        session.bump(.medium)
+        phase = "submitting"
+        submission?.cancel()
+        submission = Task { @MainActor in
+            let prepared: L06PostComposePrepared = await data.preparePost(body: body, visibility: audience, editingPostID: editID)
+            guard !Task.isCancelled, phase == "submitting" else { return }
+            submission = nil
+            switch prepared {
+            case .ready(let guideline):
+                if let guideline {
+                    // The community guideline must be accepted explicitly before the post goes out.
+                    phase = "normal"
+                    let notice: CheinCopy = guideline.text.isEmpty ? CheinCopy(zh: "发布前请阅读并同意社区公约（第 \(guideline.id) 版）。", en: "Read and agree to the community guidelines (version \(guideline.id)) before posting.") : CheinCopy(zh: guideline.text, en: guideline.text)
+                    motionDialog = L06Dialog(title: CheinCopy(zh: "社区公约", en: "Community guidelines"), message: notice,
+                                             confirm: CheinCopy(zh: "同意并发布", en: "Agree and post")) {
+                        liveConfirm(accept: true, data: data)
+                    }
+                    session.bump(.warning)
+                } else {
+                    liveConfirm(accept: false, data: data)
+                }
+            case .signedOut:
+                phase = "signed-out"
+            case .unavailable:
+                phase = "normal"
+                session.toast("暂时无法发帖", "Posting isn't available right now", haptic: .warning)
+            case .invalid:
+                phase = "normal"
+                session.toast("帖文内容不符合发布要求", "This post doesn't meet the posting requirements", haptic: .warning)
+            case .failed:
+                phase = "failed"
+                session.toast("发布失败，请重试", "Couldn't publish. Please try again.", haptic: .error)
+            }
+        }
+    }
+
+    private func liveConfirm(accept: Bool, data: any L06MessagesData) {
+        phase = "submitting"
+        submission?.cancel()
+        let wasEditing = editing
+        submission = Task { @MainActor in
+            let result: L06PostComposeResult = await data.confirmPost(acceptGuideline: accept)
+            guard !Task.isCancelled else { return }
+            submission = nil
+            switch result {
+            case .published, .underReview:
+                let review: Bool
+                if case .underReview = result { review = true } else { review = false }
+                if wasEditing {
+                    session.toast("已保存修改", "Changes saved")
+                    session.back()
+                    return
+                }
+                sealOn = false
+                autoFeed = !review
+                phase = review ? "review" : "success"
+            case .signedOut:
+                phase = "signed-out"
+            case .unavailable:
+                phase = "normal"
+                session.toast("暂时无法发帖", "Posting isn't available right now", haptic: .warning)
+            case .stale:
+                phase = "normal"
+                session.toast("内容有更新，请重新发布", "Something changed. Please post again.", haptic: .warning)
+            case .failed:
+                phase = "failed"
+                session.toast("发布失败，请重试", "Couldn't publish. Please try again.", haptic: .error)
+            }
+        }
     }
 
     private func cancelSubmission() {
