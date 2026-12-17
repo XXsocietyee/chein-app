@@ -16,14 +16,70 @@ struct ClubMembersPage: View {
     @State private var leaving: Set<String> = []
     @State private var pushed: L08DtPush?
     @State private var pushes = 0
+    /// Live mode only (`L08ClubsData`): the club the list belongs to.
+    let clubID: String?
+    @State private var liveClub: L08LiveClub?
+    @State private var liveStarted = false
 
-    init(state: String) {
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+
+    init(state: String, clubID: String? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
-        _people = State(initialValue: L08Data.people)
+        self.clubID = clubID
+        let live = CheinData.resolve(L08ClubsData.self) != nil
+        _phase = State(initialValue: live ? "loading" : state)
+        _people = State(initialValue: live ? [] : L08Data.people)
     }
 
-    private var manage: Bool { state == "manage" }
+    /// Live: 成员管理 only when the server says the viewer governs this club.
+    private var manage: Bool {
+        guard state == "manage" else { return false }
+        guard data != nil else { return true }
+        return liveClub.map { (club: L08LiveClub) -> Bool in club.owner || club.admin } ?? false
+    }
+
+    private var memberCount: Int { data == nil ? L08Data.bund.members : (liveClub?.members ?? people.count) }
+    private var joinPolicy: Int { data == nil ? L08Data.bund.joinPolicy : (liveClub?.joinPolicy ?? 0) }
+
+    /// "yyyy-MM" of this month for 本月新加入 (live rows carry the server's join date).
+    private static var monthPrefix: String {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
+        return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
+    }
+
+    private func loadLive() async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            phase = "no-permission"
+            return
+        }
+        guard let clubID, !clubID.isEmpty else {
+            phase = "error"
+            return
+        }
+        phase = "loading"
+        switch await data.clubMembers(clubID: clubID) {
+        case .loaded(let value):
+            liveClub = value.club
+            people = value.members.map { (member: L08LiveMember) -> L08Person in L08LiveMap.person(member) }
+            if value.listUnavailable {
+                phase = "error"
+            } else {
+                phase = people.isEmpty ? "empty" : "normal"
+            }
+        case .empty:
+            people = []
+            phase = "empty"
+        case .failed(let message):
+            switch message {
+            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.offline: phase = "offline-error"
+            default: phase = "error"
+            }
+        case .loading:
+            phase = "loading"
+        }
+    }
 
     private var visible: [L08Person] {
         let needle = query.trimmingCharacters(in: .whitespaces)
@@ -32,7 +88,10 @@ struct ClubMembersPage: View {
             let matchesChip: Bool
             switch chip {
             case 1: matchesChip = person.role == "admin" || person.role == "owner"
-            case 2: matchesChip = person.joined.zh.contains("2026-11") || person.joined.zh.contains("2026-12")
+            case 2:
+                matchesChip = data == nil
+                    ? person.joined.zh.contains("2026-11") || person.joined.zh.contains("2026-12")
+                    : person.joined.zh.contains(Self.monthPrefix)
             default: matchesChip = true
             }
             return matchesQuery && matchesChip
@@ -57,6 +116,11 @@ struct ClubMembersPage: View {
         .background(CheinColor.ground)
         .toolbar(.hidden, for: .navigationBar)
         .l08RsPushes($pushed)
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
     }
 
     /// `data-push="friend-profile" data-params={name}`.
@@ -68,10 +132,19 @@ struct ClubMembersPage: View {
     @ViewBuilder private var content: some View {
         if phase == "loading" {
             boxed { L08RsSkeleton() }
-        } else if phase == "error" {
+        } else if phase == "error" || phase == "offline-error" {
             boxed {
-                L08RsRetryBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "成员列表加载失败", en: "Couldn't load member list")) {
-                    phase = "normal"
+                L08RsRetryBox(
+                    symbol: phase == "offline-error" ? "wifi.slash" : "exclamationmark.triangle",
+                    title: phase == "offline-error"
+                        ? CheinCopy(zh: "网络连接失败", en: "Network connection failed")
+                        : CheinCopy(zh: "成员列表加载失败", en: "Couldn't load member list")
+                ) {
+                    if data != nil {
+                        Task { @MainActor in await loadLive() }
+                    } else {
+                        phase = "normal"
+                    }
                 }
             }
         } else if phase == "no-permission" {
@@ -79,7 +152,7 @@ struct ClubMembersPage: View {
                 L08RsBox(
                     symbol: "lock",
                     title: CheinCopy(zh: "加入俱乐部后可查看成员", en: "Join the club to view members"),
-                    detail: L08Data.bund.joinPolicy == 1
+                    detail: joinPolicy == 1
                         ? CheinCopy(zh: "通过审核后可看成员名单", en: "The member list is visible after approval")
                         : CheinCopy(zh: "加入后可看成员名单", en: "Member list visible after joining"),
                     actions: [L08RsBoxAction(title: CheinCopy(zh: "去加入", en: "Join"), run: { session.back() })]
@@ -147,7 +220,7 @@ struct ClubMembersPage: View {
                         .listRowSeparatorTint(CheinColor.secondaryFill)
                         .listRowInsets(EdgeInsets(top: 0, leading: CheinSpace.side, bottom: 0, trailing: CheinSpace.side))
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            if manage && person.role != "owner" {
+                            if manage && person.role != "owner" && data == nil {
                                 Button(role: .destructive) {
                                     remove(person, undo: true)
                                 } label: {
@@ -185,7 +258,7 @@ struct ClubMembersPage: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: CheinRadius.xs + CheinRadius.xs / 4) {
-                CheinChip(CheinCopy(zh: "全部 \(L08Data.bund.members)", en: "All \(L08Data.bund.members)").text(lang), isOn: chip == 0) { pick(0) }
+                CheinChip(CheinCopy(zh: "全部 \(memberCount)", en: "All \(memberCount)").text(lang), isOn: chip == 0) { pick(0) }
                 CheinChip(CheinCopy(zh: "管理员", en: "Admin").text(lang), isOn: chip == 1) { pick(1) }
                 CheinChip(CheinCopy(zh: "本月新加入", en: "New this month").text(lang), isOn: chip == 2) { pick(2) }
             }
@@ -258,6 +331,8 @@ struct ClubMembersPage: View {
                     haptic: .selection,
                     label: CheinCopy(zh: "临时封禁 \(person.name.zh)", en: "Temporarily ban \(person.name.en)")
                 ) { ban(person) }
+                // Live: no Core service removes a member yet (see PR), so the remove action stays prototype-only.
+                if data == nil {
                 L08RsMini(title: CheinCopy(zh: "移除", en: "Remove"), tone: .red, haptic: .selection, label: CheinCopy(zh: "移除 \(person.name.zh)", en: "Remove \(person.name.en)")) {
                     session.ask(L08Dialog(
                         title: CheinCopy(zh: "移除 \(person.name.zh)？", en: "Remove \(person.name.en)?"),
@@ -267,6 +342,7 @@ struct ClubMembersPage: View {
                         destructive: true,
                         onConfirm: { remove(person, undo: false) }
                     ))
+                }
                 }
             }
         }
@@ -286,7 +362,16 @@ struct ClubMembersPage: View {
             confirmTitle: CheinCopy(zh: "举报", en: "Report"),
             cancelTitle: L08Strings.cancel,
             destructive: false,
-            onConfirm: { session.say(L08Strings.reported) }
+            onConfirm: {
+                guard let data, let clubID else {
+                    session.say(L08Strings.reported)
+                    return
+                }
+                Task { @MainActor in
+                    let result: L08WriteResult = await data.reportMember(clubID: clubID, memberID: person.id)
+                    session.say(result == .done ? L08Strings.reported : L08MembersCopy.writeFailed(result))
+                }
+            }
         ))
     }
 
@@ -299,8 +384,20 @@ struct ClubMembersPage: View {
             cancelTitle: L08Strings.cancel,
             destructive: true,
             onConfirm: {
-                withAnimation(CheinMotion.push) { _ = banned.insert(person.id) }
-                session.say(CheinCopy(zh: "已封禁 7 天", en: "Banned for 7 days"))
+                guard let data, let clubID else {
+                    withAnimation(CheinMotion.push) { _ = banned.insert(person.id) }
+                    session.say(CheinCopy(zh: "已封禁 7 天", en: "Banned for 7 days"))
+                    return
+                }
+                Task { @MainActor in
+                    let result: L08WriteResult = await data.banMember(clubID: clubID, memberID: person.id, days: 7)
+                    if result == .done {
+                        withAnimation(CheinMotion.push) { _ = banned.insert(person.id) }
+                        session.say(CheinCopy(zh: "已封禁 7 天", en: "Banned for 7 days"))
+                    } else {
+                        session.say(L08MembersCopy.writeFailed(result))
+                    }
+                }
             }
         ))
     }
@@ -329,6 +426,25 @@ struct ClubMembersPage: View {
     }
 }
 
+enum L08MembersCopy {
+    static func writeFailed(_ result: L08WriteResult) -> CheinCopy {
+        switch result {
+        case .done:
+            return CheinCopy(zh: "已完成", en: "Done")
+        case .signedOut:
+            return CheinCopy(zh: "请先登录", en: "Please log in first")
+        case .rejected(let message):
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later.")
+        case .notSent(let message):
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again.")
+        case .unknown:
+            return CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check.")
+        }
+    }
+}
+
 /// 我的 / 附近俱乐部 (`proto/pages/clubs-a/ops.js` › club-mine).
 struct ClubMinePage: View {
     @EnvironmentObject private var session: L08Session
@@ -337,10 +453,52 @@ struct ClubMinePage: View {
     @State private var phase: String
     @State private var pushed: L08DtPush?
     @State private var pushes = 0
+    /// Live mode only (`L08ClubsData`): `api/club/home`.
+    @State private var home: L08LiveClubHome?
+    @State private var liveStarted = false
+
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
     init(state: String) {
         self.state = state
-        _phase = State(initialValue: state)
+        _phase = State(initialValue: CheinData.resolve(L08ClubsData.self) != nil ? "loading" : state)
+    }
+
+    private var mineRows: [L08LiveClub] { (home?.owned ?? []) + (home?.joined ?? []) }
+    private var nearbyRows: [L08LiveClub] { home?.nearby ?? [] }
+
+    /// The city of the nearby list (server text), nil when unknown.
+    private var nearbyCity: CheinCopy? {
+        guard data != nil else { return CheinCopy(zh: "上海", en: "Shanghai") }
+        guard let city = nearbyRows.first(where: { !$0.city.isEmpty })?.city else { return nil }
+        return L08LiveMap.copy(city)
+    }
+
+    private func loadLive() async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            phase = "signed-out"
+            return
+        }
+        phase = "loading"
+        switch await data.clubHome() {
+        case .loaded(let value):
+            home = value
+            if value.owned.isEmpty && value.joined.isEmpty {
+                phase = "mine-empty"
+            } else if value.nearby.isEmpty {
+                phase = "nearby-empty"
+            } else {
+                phase = "normal"
+            }
+        case .empty:
+            home = L08LiveClubHome(owned: [], joined: [], nearby: [])
+            phase = "mine-empty"
+        case .failed(let message):
+            phase = message == L08LiveFail.signedOut ? "signed-out" : "error"
+        case .loading:
+            phase = "loading"
+        }
     }
 
     var body: some View {
@@ -360,6 +518,11 @@ struct ClubMinePage: View {
             content
         }
         .l08RsPushes($pushed)
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -381,7 +544,11 @@ struct ClubMinePage: View {
             )
         } else if phase == "error" {
             L08RsRetryBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "俱乐部列表加载失败", en: "Club list failed to load")) {
-                phase = "normal"
+                if data != nil {
+                    Task { @MainActor in await loadLive() }
+                } else {
+                    phase = "normal"
+                }
             }
         } else {
             list
@@ -393,13 +560,20 @@ struct ClubMinePage: View {
             .padding(.top, -CheinSpace.side)
             .l08RsRise()
         header(CheinCopy(zh: "我的", en: "Mine"), city: nil)
-        if phase == "mine-empty" {
+        if phase == "mine-empty" || (data != nil && mineRows.isEmpty) {
             L08RsBox(
                 symbol: "person.2",
                 title: CheinCopy(zh: "还没有俱乐部", en: "No clubs yet"),
                 detail: CheinCopy(zh: "加入一个附近的俱乐部，或者自己建一个", en: "Join a nearby club, or start your own"),
                 actions: [L08RsBoxAction(title: CheinCopy(zh: "创建俱乐部", en: "Create club"), run: { session.open("club-create") })]
             )
+        } else if data != nil {
+            group {
+                ForEach(Array(mineRows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { divider }
+                    clubRow(L08LiveMap.club(row), state: L08LiveMap.roleState(row), index: index)
+                }
+            }
         } else {
             group {
                 clubRow(L08Data.bund, state: "owner", index: 0)
@@ -407,14 +581,21 @@ struct ClubMinePage: View {
                 clubRow(L08Data.creek, state: "normal", index: 1)
             }
         }
-        header(CheinCopy(zh: "附近", en: "Nearby"), city: CheinCopy(zh: "上海", en: "Shanghai"))
-        if phase == "nearby-empty" {
+        header(CheinCopy(zh: "附近", en: "Nearby"), city: nearbyCity ?? L08LiveMap.copy(""))
+        if phase == "nearby-empty" || (data != nil && nearbyRows.isEmpty) {
             L08RsBox(
                 symbol: "mappin.and.ellipse",
                 title: CheinCopy(zh: "本城还没有俱乐部", en: "No clubs in this city yet"),
                 detail: CheinCopy(zh: "换个城市看看，或者成为本城第一个主理人", en: "Try another city, or be this city's first host"),
                 actions: [L08RsBoxAction(title: CheinCopy(zh: "成为主理人", en: "Become a club host"), run: { session.open("club-apply") })]
             )
+        } else if data != nil {
+            group {
+                ForEach(Array(nearbyRows.enumerated()), id: \.element.id) { index, row in
+                    if index > 0 { divider }
+                    clubRow(L08LiveMap.club(row), state: L08LiveMap.roleState(row), index: mineRows.count + index)
+                }
+            }
         } else {
             group {
                 clubRow(L08Data.taste, state: "guest-review", index: 2)
