@@ -738,6 +738,7 @@ struct ClubBadgesPage: View {
     @State private var phase: String
     @State private var badges: [L08Badge]
     @State private var stale: Bool
+    @State private var createUnknown: Bool
     @State private var name = ""
     @State private var about = ""
     @State private var nameError: CheinCopy?
@@ -754,8 +755,7 @@ struct ClubBadgesPage: View {
     @State private var liveNotice: String?
     @State private var liveMembers: [L08Person] = []
     @State private var membersPhase = "loading"
-    @State private var confirming: L08Person?
-    @State private var confirmBadge: String?
+    @State private var pop: L08Dialog?
     /// Live: readable copy for a failed read (signed out / offline) instead of the provider's fail code.
     @State private var liveFail: CheinCopy?
 
@@ -768,6 +768,7 @@ struct ClubBadgesPage: View {
         _phase = State(initialValue: live ? "loading" : state)
         _badges = State(initialValue: live || state == "empty" ? [] : L08Badge.samples)
         _stale = State(initialValue: !live && state == "stale")
+        _createUnknown = State(initialValue: !live && state == "create-unknown")
     }
 
     /// Live: create / grant only when the flow says the viewer owns the club and writes are open.
@@ -877,7 +878,9 @@ struct ClubBadgesPage: View {
             }
         }
         .animation(CheinMotion.push, value: stale)
+        .animation(CheinMotion.push, value: createUnknown)
         .animation(CheinMotion.push, value: badges.map(\.id))
+        .l08Pop($pop)
         .cheinHaptic(.success, trigger: created)
         .task {
             guard data != nil, !liveStarted else { return }
@@ -911,8 +914,20 @@ struct ClubBadgesPage: View {
             }
             .transition(.opacity)
         }
+        if createUnknown {
+            L08RsErrorNote(
+                title: CheinCopy(zh: "创建结果未确认", en: "The create result isn't confirmed"),
+                detail: CheinCopy(zh: "网络中断，结果未确认，正在刷新列表，确认前不能再次提交", en: "The network dropped and the result isn't confirmed. The list is refreshing. Don't submit again until you've checked."),
+                action: CheinCopy(zh: "我已确认", en: "I've checked"),
+                delay: 0
+            ) {
+                createUnknown = false
+            }
+            .transition(.opacity)
+        }
         if owner {
             L08RsWideButton(symbol: "plus", title: CheinCopy(zh: "创建勋章", en: "Create badge"), haptic: .light) { openCreate() }
+                .opacity(createUnknown ? 0.4 : 1)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinRadius.xs / 2)
                 .l08RsRise()
@@ -988,6 +1003,10 @@ struct ClubBadgesPage: View {
     }
 
     private func openCreate() {
+        if createUnknown {
+            session.say(CheinCopy(zh: "先核对上次的创建结果", en: "Check the last create result first"))
+            return
+        }
         name = ""
         about = ""
         nameError = nil
@@ -1098,18 +1117,6 @@ struct ClubBadgesPage: View {
             }
         }
         .background(CheinColor.ground)
-        .alert(
-            CheinCopy(zh: "颁给 \(confirming?.name.zh ?? "")？", en: "Award to \(confirming?.name.en ?? "")?").text(lang),
-            isPresented: Binding<Bool>(get: { confirming != nil }, set: { (shown: Bool) in if !shown { confirming = nil } })
-        ) {
-            Button(CheinCopy(zh: "颁发", en: "Award").text(lang)) {
-                if let person = confirming, let badgeID = confirmBadge { liveGrant(badgeID, to: person) }
-                confirming = nil
-            }
-            Button(L08Strings.cancel.text(lang), role: .cancel) { confirming = nil }
-        } message: {
-            Text(CheinCopy(zh: "勋章会记在对方名下，不能撤回", en: "The badge is recorded on their profile and can't be withdrawn").text(lang))
-        }
     }
 
     private var grantPeople: [L08Person] { data == nil ? L08Data.people : liveMembers }
@@ -1140,8 +1147,12 @@ struct ClubBadgesPage: View {
             let result: L08BadgeWriteResult = await data.grantBadge(clubID: board.clubID, badgeID: badgeID, memberID: person.id)
             granting = nil
             sheet = nil
-            if case .done = result { created += 1 }
-            session.say(liveWriteNote(result))
+            if case .done = result {
+                created += 1
+                session.say(CheinCopy(zh: "勋章已颁发", en: "Badge awarded"))
+            } else {
+                session.say(liveWriteNote(result))
+            }
             await loadLive()
         }
     }
@@ -1174,24 +1185,40 @@ struct ClubBadgesPage: View {
     }
 
     private func grant(_ id: String, to person: L08Person) {
-        if data != nil {
-            guard granting == nil else { return }
-            confirmBadge = id
-            confirming = person
-            return
-        }
         guard granting == nil, let badge = badges.first(where: { $0.id == id }) else { return }
-        granting = person.id
+        sheet = nil
+        let ticket = id
+        let member = person
+        let badgeName = badge.name
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            pop = L08Dialog(
+                title: CheinCopy(zh: "把「\(badgeName.zh)」颁给 \(member.name.zh)？", en: "Award “\(badgeName.en)” to \(member.name.en)?"),
+                message: CheinCopy(zh: "颁发后对方会拿到这枚俱乐部勋章。", en: "They receive this club badge."),
+                confirmTitle: CheinCopy(zh: "颁发勋章", en: "Award badge"),
+                cancelTitle: L08Strings.cancel,
+                destructive: false,
+                onConfirm: {
+                    if data != nil {
+                        liveGrant(ticket, to: member)
+                    } else {
+                        finishGrant(ticket)
+                    }
+                }
+            )
+        }
+    }
+
+    private func finishGrant(_ id: String) {
+        granting = id
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(600))
             granting = nil
-            sheet = nil
-            try? await Task.sleep(for: .milliseconds(240))
             withAnimation(CheinMotion.push) {
                 if let index = badges.firstIndex(where: { $0.id == id }) { badges[index].count += 1 }
             }
             created += 1
-            session.say(CheinCopy(zh: "已把「\(badge.name.zh)」颁给 \(person.name.zh)", en: "Awarded “\(badge.name.en)” to \(person.name.en)"))
+            session.say(CheinCopy(zh: "勋章已颁发", en: "Badge awarded"))
         }
     }
 
@@ -1749,6 +1776,8 @@ struct ClubJoinRequestsPage: View {
     @State private var phase: String
     @State private var leaving: [String: CGFloat] = [:]
     @State private var rejecting: L08JoinRequest?
+    @State private var rejectNote = ""
+    @State private var pop: L08Dialog?
     /// Live mode only (`L08ClubsData`): the club whose requests are listed.
     let clubID: String?
     @State private var liveClubID: String?
@@ -1861,6 +1890,12 @@ struct ClubJoinRequestsPage: View {
                     detail: CheinCopy(zh: "你的管理员身份可能已被调整，回到俱乐部看看", en: "Your admin role may have changed. Head back to the club to check."),
                     actions: [L08RsBoxAction(title: CheinCopy(zh: "返回俱乐部", en: "Back to the club"), run: { session.back() })]
                 )
+            } else if phase == "missing-param" {
+                L08RsBox(
+                    symbol: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
+                    actions: [L08RsBoxAction(title: L08Strings.back, primary: false, run: { session.back() })]
+                )
             } else if rows.isEmpty {
                 L08RsBox(
                     symbol: "person.2",
@@ -1895,7 +1930,7 @@ struct ClubJoinRequestsPage: View {
                 .padding(.vertical, CheinRadius.xs * 0.75)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
-                L08Text(copy: CheinCopy(zh: "通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以选择理由。", en: "After approval they're notified and join the club channels automatically. When declining, you can choose a reason."), style: .footnote, color: CheinColor.textTertiary)
+                L08Text(copy: CheinCopy(zh: "通过后对方会收到通知，并自动加入俱乐部频道。拒绝时可以填写理由，可不填。", en: "After approval they're notified and join the club channels automatically. You can write a reason when you decline. It's optional."), style: .footnote, color: CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side * 2)
                     .padding(.top, -CheinRadius.xs)
             }
@@ -1906,15 +1941,45 @@ struct ClubJoinRequestsPage: View {
             liveStarted = true
             await loadLive()
         }
+        .l08Pop($pop)
         .overlay {
-            L08RsActionCard(
-                presented: rejecting != nil,
-                title: CheinCopy(zh: "拒绝理由（会告诉对方）", en: "Decline reason (shared with them)"),
-                items: reasons,
-                onPick: { item in decline(item.title) },
-                onCancel: { rejecting = nil }
-            )
+            L08DragSheet(presented: rejecting != nil, onDismiss: {
+                rejecting = nil
+                rejectNote = ""
+            }) {
+                rejectSheet
+            }
         }
+    }
+
+    private var rejectSheet: some View {
+        let name = rejecting?.name ?? CheinCopy(zh: "", en: "")
+        return VStack(alignment: .leading, spacing: CheinSpace.side) {
+            L08Text(
+                copy: CheinCopy(zh: "拒绝「\(name.zh)」的入会申请？", en: "Decline “\(name.en)”’s request to join?"),
+                style: .title3,
+                weight: .bold
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, CheinSpace.side)
+            L08Text(
+                copy: CheinCopy(zh: "会随未通过通知告诉对方，可不填", en: "Sent with the decline. Optional."),
+                style: .footnote,
+                color: CheinColor.textTertiary
+            )
+            .padding(.horizontal, CheinSpace.side)
+            L08Area(
+                title: CheinCopy(zh: "会随未通过通知告诉对方，可不填", en: "Sent with the decline. Optional.").text(lang),
+                text: $rejectNote,
+                limit: 500
+            )
+            .padding(.horizontal, CheinSpace.side)
+            L08ReadyButton(title: CheinCopy(zh: "确认拒绝", en: "Decline")) {
+                confirmDecline()
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .padding(.vertical, CheinSpace.side)
     }
 
     /// `.between`: "N 条待处理" on the left, 全部通过 as a grey pill (no blue text buttons) on the right.
@@ -1954,7 +2019,7 @@ struct ClubJoinRequestsPage: View {
                     rejecting = row
                 }
                 L08RsSmall(title: CheinCopy(zh: "通过", en: "Approve"), primary: true, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
-                    approve(row)
+                    askApprove(row)
                 }
             }
             .fixedSize()
@@ -1965,13 +2030,23 @@ struct ClubJoinRequestsPage: View {
         .accessibilityLabel(Text(CheinCopy(zh: "\(row.name.zh) 的入会申请", en: "\(row.name.en) join request").text(lang)))
     }
 
-    private var reasons: [L08RsActionItem] {
-        [
-            L08RsActionItem(title: CheinCopy(zh: "名额已满", en: "Sold out")),
-            L08RsActionItem(title: CheinCopy(zh: "和俱乐部方向不符", en: "Doesn't match the club's focus")),
-            L08RsActionItem(title: CheinCopy(zh: "信息不完整", en: "Incomplete information")),
-            L08RsActionItem(title: CheinCopy(zh: "不说明理由", en: "No reason given"))
-        ]
+    private func askApprove(_ row: L08JoinRequest) {
+        guard leaving[row.id] == nil else { return }
+        let named = row.name.zh == "城瘾玩家" || row.name.zh == "城瘾用户"
+        let when = row.when.zh.trimmingCharacters(in: .whitespacesAndNewlines)
+        let timeZH = named && !when.isEmpty ? "申请于 \(when)。" : ""
+        let timeEN = named && !when.isEmpty ? "Applied \(row.when.en). " : ""
+        pop = L08Dialog(
+            title: CheinCopy(zh: "通过「\(row.name.zh)」的入会申请", en: "Approve “\(row.name.en)”’s request to join"),
+            message: CheinCopy(
+                zh: timeZH + "通过后，对方将成为正式成员，可查看成员名单并使用成员功能。",
+                en: timeEN + "They become a member and can use member features."
+            ),
+            confirmTitle: CheinCopy(zh: "通过", en: "Approve"),
+            cancelTitle: L08Strings.cancel,
+            destructive: false,
+            onConfirm: { approve(row) }
+        )
     }
 
     private func approve(_ row: L08JoinRequest) {
@@ -1995,13 +2070,13 @@ struct ClubJoinRequestsPage: View {
         session.say(CheinCopy(zh: "已全部通过", en: "All approved"))
     }
 
-    private func decline(_ reason: CheinCopy) {
+    private func confirmDecline() {
         guard let row = rejecting else { return }
+        let text = rejectNote.trimmingCharacters(in: .whitespacesAndNewlines)
         rejecting = nil
+        rejectNote = ""
         if data != nil {
-            // 不说明理由 sends no reason (MP join-requests: the reason is optional).
-            let text: String? = reason.zh == "不说明理由" ? nil : reason.zh
-            liveReview([row.id], approve: false, reason: text)
+            liveReview([row.id], approve: false, reason: text.isEmpty ? nil : text)
             return
         }
         leave([row.id], dx: -(CheinSpace.sectionTop + CheinRadius.s - 2))

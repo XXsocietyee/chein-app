@@ -1018,6 +1018,7 @@ enum L12Sheet: String, Identifiable {
     case scanVenue
     case editSignup
     case support
+    case contactNote
     var id: String { rawValue }
 }
 

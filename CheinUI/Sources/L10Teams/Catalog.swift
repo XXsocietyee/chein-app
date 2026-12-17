@@ -12,12 +12,12 @@ public enum L10Teams {
         CheinPageSpec(
             id: "team-detail",
             title: "队伍详情",
-            states: ["normal", "member", "visitor", "full", "running", "ended", "refreshing", "applicants-error", "board-error", "loading", "error", "no-permission", "missing-param", "removed", "disbanded"]
+            states: ["normal", "member", "visitor", "full", "running", "ended", "refreshing", "applicants-error", "board-error", "loading", "error", "no-permission", "missing-param", "removed", "disbanded", "stale", "board-empty"]
         ),
         CheinPageSpec(
             id: "team-join",
             title: "加入队伍",
-            states: ["normal", "code-entry", "code-error", "joining", "joined", "ticket-required", "join-error", "full", "ended", "loading", "error", "expired", "missing-param"]
+            states: ["normal", "code-entry", "code-error", "joining", "joined", "ticket-required", "join-error", "full", "ended", "loading", "error", "expired", "missing-param", "invite-expired", "legacy-link", "denied", "stale", "under-review", "not-public", "applied"]
         ),
         CheinPageSpec(
             id: "my-teams",

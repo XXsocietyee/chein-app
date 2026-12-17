@@ -68,7 +68,16 @@ struct PrivacyScreen: View {
         _phase = State(initialValue: state)
     }
 
-    private var consent: Bool { phase == "pending" || phase == "submitting" }
+    private var consent: Bool { phase == "pending" || phase == "submitting" || phase == "agree-error" }
+
+    private var showsManage: Bool {
+        switch phase {
+        case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied":
+            return true
+        default:
+            return false
+        }
+    }
 
     var body: some View {
         AccountScreen(ground: .settings) {
@@ -82,6 +91,17 @@ struct PrivacyScreen: View {
                 .padding(.bottom, -AccountMetrics.hair)
                 if consent {
                     consentBody
+                    if phase == "agree-error" {
+                        AccountBanner(
+                            tone: .failure,
+                            text: C("同意记录失败，请检查网络后重试", "Couldn't record your consent, check your network and try again"),
+                            detail: C("保存失败，请重试", "Save failed. Please try again"),
+                            actionTitle: C("重试", "Retry"),
+                            glyph: "wifi.slash"
+                        ) {
+                            withAnimation(CheinMotion.glass) { phase = "submitting" }
+                        }
+                    }
                     consentBar
                 } else if phase == "signed-out" {
                     AccountStatus(
@@ -90,7 +110,7 @@ struct PrivacyScreen: View {
                         detail: C("登录后管理定位与媒体授权", "Sign in to manage location and media permissions"),
                         actionTitle: C("登录", "Sign in")
                     ) { hub.go(CheinLink.to("login")) }
-                } else if phase == "normal" || phase == "error" || phase == "media-empty" {
+                } else if showsManage {
                     manageBody
                 }
             }
@@ -225,7 +245,7 @@ struct PrivacyScreen: View {
             }
             .padding(.bottom, CheinRadius.s + 2)
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin.circle.fill", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"))
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("打开首页时按位置切换城市", "Switch city by location when opening Home"), systemImage: "mappin.circle.fill", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() })
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
@@ -236,6 +256,13 @@ struct PrivacyScreen: View {
                 roamRow
                     .padding(.vertical, AccountMetrics.hair)
             }
+            if let locationError {
+                AccountBanner(tone: .failure, text: locationError, actionTitle: C("重试", "Retry"), busy: busyID == "loc") {
+                    afterSettle("loc") {
+                        withAnimation(CheinMotion.pop) { phase = "normal" }
+                    }
+                }
+            }
             Text(hub.text(C("位置权限仅在你主动使用地图、附近地点、到点打卡或轨迹相关功能时申请", "Location permission is requested only when you actively use the map, nearby places, check-in at spots, or track-related features")))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
@@ -244,7 +271,26 @@ struct PrivacyScreen: View {
                 .padding(.horizontal, CheinSpace.side * 2)
             AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
                 .padding(.vertical, -CheinSpace.cardGap)
-            if phase == "media-empty" {
+            if phase == "media-error" {
+                AccountBanner(
+                    tone: .failure,
+                    text: C("媒体列表加载失败，请重试", "Couldn't load your media, please retry"),
+                    actionTitle: C("刷新", "Refresh"),
+                    busy: busyID == "media"
+                ) {
+                    afterSettle("media") {
+                        withAnimation(CheinMotion.pop) { phase = "normal" }
+                    }
+                }
+            } else if phase == "media-denied" {
+                Text(hub.text(C("当前账号暂不能读取本人媒体，请刷新重试", "This account can't read your media right now, refresh to retry")))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(CheinSpace.side)
+            } else if phase == "media-empty" {
                 AccountGroup {
                     Text(hub.text(C("暂无已上传媒体", "No media uploaded")))
                         .font(.chein(.footnote))
@@ -372,7 +418,8 @@ struct PrivacyScreen: View {
     private var media: [MediaItem] {
         if let liveMedia { return liveMedia.map(MediaItem.init(live:)) }
         var items = [
-            MediaItem(id: "1", line: C("图片 · 12月10日 21:02", "Image · Dec 10 21:02"), status: C("审核中", "Under review"), statusToast: C("当前状态：审核中", "Current status: Under review"), tone: .warning, picture: "fe-night.jpg", reason: nil),
+            MediaItem(id: "1", line: C("图片 · 12月10日 21:02", "Image · Dec 10 21:02"), status: C("待审核", "Pending review"), statusToast: C("当前状态：待审核", "Current status: Pending review"), tone: .warning, picture: "fe-night.jpg", reason: nil),
+            MediaItem(id: "3d", line: C("3D 模型 · 12月8日 16:44", "3D model · Dec 8 16:44"), status: C("审核暂不可用", "Review unavailable"), statusToast: C("当前状态：审核暂不可用", "Current status: Review unavailable"), tone: .muted, picture: nil, reason: nil, symbol: "cube", canResubmit: true),
             MediaItem(id: "2", line: C("图片 · 12月6日 13:40", "Image · Dec 6 13:40"), status: C("未通过", "Didn't pass"), statusToast: C("当前状态：未通过", "Current status: Didn't pass"), tone: .failure, picture: "flavor-tour.jpg", reason: C("图片中含有他人清晰面部，请打码后重新提审", "The image shows someone else's clear face. Blur it and resubmit for review")),
             MediaItem(id: "3", line: C("音频 · 11月30日 19:22", "Audio · Nov 30 19:22"), status: C("已通过", "Approved"), statusToast: C("当前状态：已通过", "Current status: Approved"), tone: .success, picture: nil, reason: nil)
         ]
@@ -383,7 +430,7 @@ struct PrivacyScreen: View {
     }
 
     private func mediaRow(_ item: MediaItem) -> some View {
-        let color = item.tone == .failure ? CheinColor.destructive : (item.tone == .warning ? CheinColor.warning : CheinColor.success)
+        let color = item.statusColor
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.tight))
             : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
@@ -424,7 +471,9 @@ struct PrivacyScreen: View {
                 WrappingRow(spacing: AccountMetrics.stackGap) {
                     if !item.live {
                     small(C("本人预览", "Your preview")) {
-                        if let picture = item.picture {
+                        if item.symbol == "cube" {
+                            hub.say(C("已打开 3D 模型预览，可转动模型", "3D model preview opened — you can rotate it"), haptic: .light)
+                        } else if let picture = item.picture {
                             hub.pulse(.light)
                             deck.sheet { MediaPreviewSheet(picture: picture) }
                         } else {
@@ -441,7 +490,7 @@ struct PrivacyScreen: View {
                             hub.say(item.statusToast)
                         }
                     }
-                    if item.tone == .failure && !item.live {
+                    if (item.tone == .failure || item.canResubmit) && !item.live {
                         small(C("重新提审", "Resubmit for review"), busy: "resubmit-\(item.id)") {
                             afterSettle("resubmit-\(item.id)") {
                                 hub.say(C("已重新提交审核", "Resubmitted for review"))
@@ -527,7 +576,7 @@ struct PrivacyScreen: View {
                         .background(CheinColor.primaryFill.opacity(AccountMetrics.dim), in: Capsule())
                 } else {
                     CheinButton(hub.text(C("同意并继续", "Agree and continue"))) {
-                        guard phase == "pending" else { return }
+                        guard phase == "pending" || phase == "agree-error" else { return }
                         if agreed {
                             consentNote = nil
                             withAnimation(CheinMotion.glass) { phase = "submitting" }
@@ -551,6 +600,32 @@ struct PrivacyScreen: View {
         .padding(.vertical, AccountMetrics.tight)
     }
 
+    private var locationError: CheinCopy? {
+        switch phase {
+        case "home-city-error":
+            return C("首页城市定位设置未保存，请重试", "Home city location setting not saved, please retry")
+        case "presence-error":
+            return C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby, please retry")
+        case "roam-error":
+            return C("系统停止定位及撤回记录尚未确认，请重试", "Stopping location and recording the withdrawal aren't confirmed yet, please retry")
+        default:
+            return nil
+        }
+    }
+
+    /// Turning 首页城市自动定位 on asks first. The switch stays off until 同意定位.
+    private func askHomeCity() {
+        deck.dialog(
+            C("首页城市定位", "Home city location"),
+            message: C("精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。", "Your precise location is sent to Chein to determine your home city, then updates automatically; it isn’t used to sort nearby results."),
+            confirm: C("同意定位", "Allow location"),
+            cancel: C("暂不定位", "Not now (location)")
+        ) {
+            homeCityBinding.wrappedValue = true
+            hub.say(C("已开启首页城市自动定位", "Auto-location for home city turned on"), haptic: .selection)
+        }
+    }
+
     private func openGuide() {
         if L15SettingsSource.data != nil {
             hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
@@ -565,7 +640,7 @@ struct PrivacyScreen: View {
 }
 
 private struct MediaItem: Identifiable {
-    enum Tone { case warning, failure, success }
+    enum Tone { case warning, failure, success, muted }
     let id: String
     let line: CheinCopy
     let status: CheinCopy
@@ -576,6 +651,17 @@ private struct MediaItem: Identifiable {
     /// Live rows only offer 查询状态; preview, resubmit and approved links stay on the prototype rows.
     var live = false
     var symbol = "waveform"
+    /// 审核暂不可用 can be sent again, same as 未通过.
+    var canResubmit = false
+
+    var statusColor: Color {
+        switch tone {
+        case .failure: return CheinColor.destructive
+        case .warning: return CheinColor.warning
+        case .success: return CheinColor.success
+        case .muted: return CheinColor.textSecondary
+        }
+    }
 }
 
 extension MediaItem {

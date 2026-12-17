@@ -117,13 +117,15 @@ struct L08Scaffold<Content: View>: View {
     var showsTitle: Bool = true
     var formLeave: Bool = false
     var forceBack: Bool = false
+    var onBack: (() -> Void)?
     private let content: Content
 
-    init(title: CheinCopy, showsTitle: Bool = true, formLeave: Bool = false, forceBack: Bool = false, @ViewBuilder content: () -> Content) {
+    init(title: CheinCopy, showsTitle: Bool = true, formLeave: Bool = false, forceBack: Bool = false, onBack: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.showsTitle = showsTitle
         self.formLeave = formLeave
         self.forceBack = forceBack
+        self.onBack = onBack
         self.content = content()
     }
 
@@ -134,7 +136,11 @@ struct L08Scaffold<Content: View>: View {
                 if forceBack || !isRoot || CheinRoute.hasExit {
                     HStack(spacing: 0) {
                         CheinBackButton {
-                            session.back(fromForm: formLeave)
+                            if let onBack {
+                                onBack()
+                            } else {
+                                session.back(fromForm: formLeave)
+                            }
                         }
                         Spacer(minLength: CheinSpace.side)
                     }

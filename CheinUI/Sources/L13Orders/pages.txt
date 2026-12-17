@@ -5,3 +5,4 @@ ticket-wallet
 ticket-detail
 coupon-wallet
 coupon-detail
+published-coupons

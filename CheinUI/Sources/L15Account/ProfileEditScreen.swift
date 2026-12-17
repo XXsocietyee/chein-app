@@ -48,14 +48,24 @@ struct ProfileEditScreen: View {
                     } else if phase == "error" {
                         AccountStatus(
                             systemImage: "exclamationmark.triangle",
-                            title: C("个人资料没有加载出来", "Profile didn't load"),
-                            detail: C("网络开小差了，你的资料没有丢失", "Network hiccup; your info isn’t lost"),
+                            title: C("资料暂时不可用", "Profile unavailable right now"),
+                            detail: C("请稍后重新加载", "Please reload later"),
                             actionTitle: C("重新加载", "Reload")
                         ) {
                             if L15ALive.data != nil { reloadTick += 1 } else { phase = "normal" }
                         }
                         .modifier(ProfileStatusFrame())
-                    } else if phase == "normal" || phase == "editing" || phase == "empty" || phase == "submitting" || phase == "success" || phase == "failed" {
+                    } else if phase == "offline" {
+                        AccountStatus(
+                            systemImage: "wifi.slash",
+                            title: C("网络没连上", "Not connected to the network"),
+                            detail: C("检查网络连接后重试", "Check your network connection and retry"),
+                            actionTitle: C("重新加载", "Reload")
+                        ) {
+                            if L15ALive.data != nil { reloadTick += 1 } else { phase = "normal" }
+                        }
+                        .modifier(ProfileStatusFrame())
+                    } else if showsForm {
                         form
                     }
                 }
@@ -115,6 +125,12 @@ struct ProfileEditScreen: View {
         }
         .task(id: reloadTick) { await liveLoad() }
         .task(id: phase) {
+            if phase == "refreshing" {
+                try? await Task.sleep(for: .seconds(1.4))
+                guard phase == "refreshing" else { return }
+                withAnimation(CheinMotion.pop) { phase = "normal" }
+                return
+            }
             guard phase == "submitting" else { return }
             if L15ALive.data != nil {
                 await liveSave()
@@ -137,11 +153,19 @@ struct ProfileEditScreen: View {
         .onAppear {
             guard !prepared else { return }
             prepared = true
-            guard state == "editing" else { return }
-            // proto bind: the 个人介绍 sheet rises 480 ms after the page lands.
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(0.48))
-                if hub.sheet == nil, hub.stack.last?.pageID ?? "profile-edit" == "profile-edit" { intro() }
+            if state == "editing" {
+                // proto bind: the 个人介绍 sheet rises 480 ms after the page lands.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.48))
+                    if hub.sheet == nil, hub.stack.last?.pageID ?? "profile-edit" == "profile-edit" { intro() }
+                }
+            }
+            if state == "nick-checking" || state == "nick-error" {
+                let probe: ProfileNickProbe = state == "nick-checking" ? .checking : .failed
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.48))
+                    if hub.sheet == nil { nameSheet(probe: probe) }
+                }
             }
         }
     }
@@ -218,15 +242,22 @@ struct ProfileEditScreen: View {
         return blank
     }
 
+    private var showsForm: Bool {
+        ["normal", "editing", "empty", "submitting", "success", "failed", "refreshing", "save-taken", "avatar-rejected", "nick-checking", "nick-error"].contains(phase)
+    }
+
     private var showsSave: Bool {
-        !["signed-out", "loading", "error"].contains(phase)
+        showsForm
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            if phase == "refreshing" {
+                AccountBanner(tone: .info, text: C("正在确认个人资料…", "Confirming your profile…"), busy: true)
+            }
             hero
             profileGroup(0) {
-                ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: nameSheet)
+                ProfileLine(title: C("昵称", "Nickname"), trailing: nameValue, trailingEmpty: shown.name.isEmpty, action: { nameSheet() })
                 ProfileLine(
                     title: C("个人介绍", "Bio"),
                     detail: shown.intro.isEmpty ? nil : C(shown.intro, shown.intro),
@@ -249,9 +280,23 @@ struct ProfileEditScreen: View {
             } else if phase == "success" {
                 AccountBanner(tone: .success, text: C("资料已保存", "Info saved"))
             } else if phase == "failed" {
-                AccountBanner(tone: .failure, text: liveFailure.map { C("资料没有保存：" + $0.zh, "Info not saved: " + $0.en) } ?? C("资料没有保存：网络超时", "Info not saved: network timed out"), actionTitle: C("重试保存", "Retry saving")) {
+                AccountBanner(
+                    tone: .failure,
+                    text: C("资料没有保存", "Profile not saved"),
+                    detail: liveFailure ?? C("网络没连上，请检查后重试", "No connection, check your network and retry"),
+                    actionTitle: C("重试保存", "Retry saving")
+                ) {
                     withAnimation(CheinMotion.glass) { phase = "submitting" }
                     hub.pulse(.light)
+                }
+            } else if phase == "save-taken" {
+                AccountBanner(
+                    tone: .failure,
+                    text: C("资料没有保存", "Profile not saved"),
+                    detail: C("昵称已被占用，请换一个", "That nickname is taken, please choose another"),
+                    actionTitle: C("改昵称", "Change nickname")
+                ) {
+                    nameSheet()
                 }
             }
         }
@@ -336,7 +381,19 @@ struct ProfileEditScreen: View {
                     .modifier(AccountHeroTitle(title: displayName))
                     .contentTransition(.opacity)
                     .animation(CheinMotion.glass, value: hub.text(displayName))
-                if hub.profile.avatarReview {
+                if phase == "avatar-rejected" {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(hub.text(C("头像已更新，图片安全复核中；未通过会被撤下", "Avatar updated and under image safety review; it will be removed if it fails")))
+                        Text(hub.text(C("头像未通过图片安全复核，正在撤下，请换一张", "Avatar failed the image safety review and is being removed — please choose another")))
+                    }
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.destructive)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(CheinRadius.s)
+                    .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.s))
+                    .padding(.horizontal, CheinSpace.side)
+                } else if hub.profile.avatarReview {
                     Text(hub.text(C("新头像审核中，通过前他人仍看到旧头像", "New avatar under review. Others still see the old one until it passes")))
                         .transition(.opacity.combined(with: .move(edge: .top)))
                         .font(.chein(.caption))
@@ -491,7 +548,7 @@ struct ProfileEditScreen: View {
     }
 
     private func intro() { hub.present(IntroSheet(), form: true) }
-    private func nameSheet() { hub.present(NameSheet(), form: true) }
+    private func nameSheet(probe: ProfileNickProbe = .idle) { hub.present(NameSheet(probe: probe), form: true) }
     private func picsSheet() {
         if L15ALive.data != nil {
             guard hub.profile.pics.count + hub.profile.stagedWorkCount < 9 else {
@@ -672,13 +729,22 @@ private struct IntroSheet: View {
     }
 }
 
+enum ProfileNickProbe {
+    case idle, checking, failed
+}
+
 private struct NameSheet: View {
     @EnvironmentObject private var hub: AccountHub
+    var probe: ProfileNickProbe = .idle
     @State private var text = ""
     @State private var seeded = false
     @State private var batch = 0
     @State private var saving = false
     @State private var more = false
+    @State private var checking = false
+    @State private var checkFailed = false
+    @State private var checkReady = false
+    @State private var seededText = ""
 
     private var trimmed: String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -692,7 +758,7 @@ private struct NameSheet: View {
     }
 
     private var taken: Bool {
-        issue == C("这个昵称已被使用", "This nickname is already taken")
+        issue == C("这个昵称已被占用，换一个试试", "That nickname is taken, try another")
     }
 
     private var suggestions: [String] {
@@ -704,15 +770,17 @@ private struct NameSheet: View {
     }
 
     private var hint: CheinCopy {
+        if checking { return C("正在检查昵称是否可用…", "Checking the nickname…") }
+        if checkFailed { return C("暂时没查到昵称是否可用，可以重试或直接保存", "Couldn't check the nickname — retry or just save") }
         if let issue { return issue }
-        if !trimmed.isEmpty, trimmed != hub.profile.name, L15ALive.data == nil {
-            return C("昵称可以使用", "Nickname is available")
+        if checkReady || (!trimmed.isEmpty && trimmed != hub.profile.name && L15ALive.data == nil) {
+            return C("这个昵称可以用", "This nickname is available")
         }
         return C("2–24 个字，可用中英文、数字", "2–24 characters. Chinese, English, and numbers are fine.")
     }
 
-    private var hintIsError: Bool { issue != nil }
-    private var hintIsReady: Bool { issue == nil && !trimmed.isEmpty && trimmed != hub.profile.name }
+    private var hintIsError: Bool { !checking && !checkFailed && issue != nil }
+    private var hintIsReady: Bool { !checking && !checkFailed && issue == nil && (checkReady || (!trimmed.isEmpty && trimmed != hub.profile.name)) }
 
     var body: some View {
         ProfileEditor(
@@ -747,6 +815,17 @@ private struct NameSheet: View {
                 .foregroundStyle(hintIsError ? CheinColor.destructive : (hintIsReady ? CheinColor.success : CheinColor.textTertiary))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side)
+            if checkFailed {
+                Button(action: startCheck) {
+                    Text(hub.text(C("重新检查", "Recheck")))
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.accent)
+                        .frame(minHeight: CheinHit.minimum)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(AccountPressStyle())
+                .padding(.horizontal, CheinSpace.side)
+            }
             if !suggestions.isEmpty {
                 HStack {
                     Text(hub.text(C("可以用这些昵称", "You can use these nicknames")))
@@ -776,10 +855,38 @@ private struct NameSheet: View {
         .onAppear {
             guard !seeded else { return }
             seeded = true
-            text = hub.profile.name
+            let initial = probe == .idle ? hub.profile.name : "夜行城瘾玩家"
+            text = initial
+            seededText = initial
+            if probe == .checking {
+                startCheck()
+            } else if probe == .failed {
+                checkFailed = true
+            }
         }
         .onChange(of: text) { _, newValue in
-            if newValue.count > 24 { text = String(newValue.prefix(24)) }
+            if newValue.count > 24 {
+                text = String(newValue.prefix(24))
+                return
+            }
+            guard seeded, newValue != seededText else { return }
+            if checking || checkFailed || checkReady {
+                checking = false
+                checkFailed = false
+                checkReady = false
+            }
+        }
+    }
+
+    private func startCheck() {
+        checking = true
+        checkFailed = false
+        checkReady = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard checking else { return }
+            checking = false
+            checkReady = true
         }
     }
 }

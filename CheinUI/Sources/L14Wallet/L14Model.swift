@@ -766,6 +766,18 @@ final class L14Session: ObservableObject {
         }
     }
 
+    /// Fixture `notfound` returns to the list. A live wallet reloads from `loading` (that state is settleable; `notfound` is not).
+    func recheckMissingInvoice() {
+        if live != nil {
+            setState("loading")
+            Task { await liveLoad() }
+            return
+        }
+        afterBusy("notfound") {
+            self.setState("normal")
+        }
+    }
+
     func confirmApply() {
         guard route.pageID == "invoice-apply", route.state == "unknown" else { return }
         if live != nil { liveRecheck("apply-query"); return }

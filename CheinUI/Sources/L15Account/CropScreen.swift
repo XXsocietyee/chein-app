@@ -44,7 +44,11 @@ struct CropScreen: View {
     private var hero: Bool { params["from"] == "hero" }
     private var round: Bool { params["round"] == "1" }
     private var source: String { hero ? "home-bg.jpg" : "avatar.jpg" }
-    private var title: CheinCopy { hero ? C("裁剪背景", "Crop background") : C("裁剪头像", "Crop avatar") }
+    private var title: CheinCopy {
+        if phase == "queue" { return C("裁剪 2/3", "Crop 2/3") }
+        if hero { return C("裁剪背景", "Crop background") }
+        return C("裁剪头像", "Crop avatar")
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -87,7 +91,7 @@ struct CropScreen: View {
     @ViewBuilder private var stage: some View {
         ZStack {
             switch phase {
-            case "normal", "submitting", "failed":
+            case "normal", "submitting", "failed", "queue":
                 cropper
             case "missing-param":
                 AccountStatus(systemImage: "photo", title: C("没有可裁剪的图片", "No image to crop"))
@@ -95,7 +99,7 @@ struct CropScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("图片没能打开", "Couldn't open image"),
-                    detail: C("图片文件可能已损坏或被删除", "The image file may be damaged or deleted"),
+                    detail: C("这张图片暂时无法读取，请重试或使用原图", "This image can't be read right now — retry or use the original"),
                     actionTitle: C("重试", "Retry")
                 ) {
                     withAnimation(CheinMotion.glass) { phase = "normal" }
@@ -135,6 +139,7 @@ struct CropScreen: View {
                     AccountBanner(
                         tone: .failure,
                         text: liveFailure.map { C("头像没有上传：" + $0.zh, "Avatar not uploaded: " + $0.en) } ?? C("裁剪没有完成", "Cropping wasn’t completed"),
+                        detail: liveFailure == nil ? C("裁剪结果没有生成，请重试或使用原图", "The crop wasn't created — retry or use the original") : nil,
                         actionTitle: livePhoto != nil ? C("重试上传", "Retry upload") : C("使用原图", "Use original")
                     ) {
                         if livePhoto != nil {
@@ -289,7 +294,7 @@ struct CropScreen: View {
             }
             .buttonStyle(AccountPressStyle())
             if !stacked { Spacer(minLength: 0) }
-            if ["normal", "failed", "submitting"].contains(phase) {
+            if ["normal", "failed", "submitting", "queue"].contains(phase) {
                 Button {
                     withAnimation(CheinMotion.push) {
                         offset = .zero

@@ -4,6 +4,7 @@ public enum L13Orders {
     /// Page ids, titles, and states from the prototype registration in
     /// `proto/pages/ticketing-b/orders.js` and `tickets.js`.
     /// `refund` also lists `half`, which `zz-opt.js` appends to that page.
+    /// `published-coupons` is registered in `zz-published-coupons.js`.
     ///
     /// Token notes, where CheinDesign has no nearer value:
     /// - Informational status uses `accent`. Route-mode chips and ticket art use `warning`, `success`, or `secondaryFill`.
@@ -23,7 +24,7 @@ public enum L13Orders {
         CheinPageSpec(
             id: "order-detail",
             title: "订单详情",
-            states: ["normal", "pending", "in-progress", "done", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "signed-out", "missing-param"]
+            states: ["normal", "pending", "in-progress", "done", "expired", "refunding", "refunded", "closed", "non-refundable", "manual", "loading", "error", "signed-out", "missing-param"]
         ),
         CheinPageSpec(
             id: "refund",
@@ -49,6 +50,11 @@ public enum L13Orders {
             id: "coupon-detail",
             title: "出示核销码",
             states: ["normal", "loading", "error", "poll-error", "used", "expired", "unavailable", "not-started", "not-mine", "missing-param", "landscape"]
+        ),
+        CheinPageSpec(
+            id: "published-coupons",
+            title: "我发布的优惠券",
+            states: ["normal", "merchant", "loading", "empty", "error", "bad-response", "signed-out", "denied", "denied-merchant", "stopped", "stop-failed", "stop-unknown", "detail"]
         )
     ]
 }

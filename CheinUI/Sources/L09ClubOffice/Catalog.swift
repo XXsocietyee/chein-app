@@ -14,32 +14,32 @@ public enum L09ClubOffice {
         CheinPageSpec(
             id: "club-checkin",
             title: "核销详情",
-            states: ["normal", "pending", "contacted", "refunded", "reviewed", "refunding", "refund-failed", "refund-unknown", "loading", "no-permission", "expired", "error"]
+            states: ["normal", "pending", "contacted", "refunded", "reviewed", "refunding", "refund-failed", "refund-unknown", "loading", "no-permission", "expired", "error", "signed-out"]
         ),
         CheinPageSpec(
             id: "club-customers",
             title: "客户",
-            states: ["normal", "loading", "empty", "no-match", "error", "offline", "no-permission", "missing-param"]
+            states: ["normal", "loading", "empty", "no-match", "error", "offline", "no-permission", "missing-param", "signed-out"]
         ),
         CheinPageSpec(
             id: "club-customer-detail",
             title: "客户",
-            states: ["normal", "no-amount", "no-records", "editing", "save-failed", "loading", "no-permission", "refused", "error"]
+            states: ["normal", "no-amount", "no-records", "editing", "save-failed", "loading", "no-permission", "refused", "error", "save-unconfirmed", "signed-out"]
         ),
         CheinPageSpec(
             id: "club-settlement",
             title: "俱乐部结算",
-            states: ["normal", "admin", "zero-balance", "empty", "clubs", "loading", "error", "offline", "missing-param"]
+            states: ["normal", "admin", "zero-balance", "empty", "clubs", "loading", "error", "offline", "missing-param", "signed-out", "export-failed"]
         ),
         CheinPageSpec(
             id: "club-payout",
             title: "个人收款",
-            states: ["normal", "bound", "paused", "binding", "loading", "error", "missing-param", "no-club"]
+            states: ["normal", "bound", "paused", "binding", "loading", "error", "missing-param", "no-club", "bind-failed", "unbind-failed"]
         ),
         CheinPageSpec(
             id: "club-event-ops",
             title: "活动运营",
-            states: ["normal", "hub", "editing", "cancelled", "cancel-failed", "roster-error", "series-error", "topics-error", "empty", "loading", "error", "offline", "no-permission", "missing-param"]
+            states: ["normal", "hub", "editing", "cancelled", "cancel-failed", "roster-error", "series-error", "topics-error", "empty", "loading", "error", "offline", "no-permission", "missing-param", "cancel-readback"]
         ),
         CheinPageSpec(
             id: "club-governance",

@@ -207,6 +207,7 @@ enum L13Copy {
     static let untilDec26 = CheinCopy(zh: "12月26日 23:59", en: "Dec 26, 23:59")
     static let untilDec12 = CheinCopy(zh: "12月12日 23:59", en: "Dec 12, 23:59")
     static let walletRecord = CheinCopy(zh: "已通关，仍可查看记录", en: "Cleared; you can still view the record")
+    static let expiredWallet = CheinCopy(zh: "已过期，票夹不再显示", en: "Expired. It no longer appears in Tickets")
     static let benefits = CheinCopy(zh: "权益明细", en: "Benefit details")
     static let redeemed = CheinCopy(zh: "已核销", en: "Redeemed")
     static let notStartedYet = CheinCopy(zh: "未开始", en: "Not started")
@@ -452,6 +453,54 @@ enum L13Copy {
     static let navigateStore = CheinCopy(zh: "导航到门店", en: "Navigate to store")
     static let collectedCount = CheinCopy(zh: "已收集 4/6", en: "Collected 4/6")
     static let qrCode = CheinCopy(zh: "动态二维码", en: "Dynamic QR code")
+
+    static let couponLoadFailed = CheinCopy(zh: "优惠券加载失败", en: "Couldn't load coupons")
+    static let couponNetwork = CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")
+    static let couponBadResponse = CheinCopy(zh: "服务返回异常，请稍后再试", en: "The service returned an error. Try again later")
+    static let logInFirst = CheinCopy(zh: "请先登录", en: "Log in first")
+    static let wechatSignIn = CheinCopy(zh: "微信登录", en: "Sign in with WeChat")
+    static let noPublishedCoupons = CheinCopy(zh: "还没有优惠券", en: "No coupons yet")
+    static let couponRoleBlocked = CheinCopy(zh: "当前身份不能查看优惠券", en: "This account can't view coupons")
+    static let viewMyCoupons = CheinCopy(zh: "查看我的优惠券", en: "View my coupons")
+    static let totalClaimed = CheinCopy(zh: "累计领取", en: "Total claimed")
+    static let totalRedeemed = CheinCopy(zh: "累计核销", en: "Total redeemed")
+    static let couponDetails = CheinCopy(zh: "优惠券详情", en: "Coupon details")
+    static let validBeijing = CheinCopy(zh: "有效期（北京时间）", en: "Valid period (Beijing time)")
+    static let claimedLabel = CheinCopy(zh: "已领取", en: "Claimed")
+    static let remainingLabel = CheinCopy(zh: "剩余", en: "Remaining")
+    static let batchCode = CheinCopy(zh: "发布批次券码", en: "Issued batch code")
+    static let stopIssue = CheinCopy(zh: "停发该券", en: "Stop issuing this coupon")
+    static let stopIssueNote = CheinCopy(zh: "停发后不可领取，已领券仍可用", en: "Stopped coupons can't be claimed. Claimed ones still work")
+    static let stopIssueMessage = CheinCopy(
+        zh: "停发后这张券不能再被领取、发放，已领到的券不受影响。还没领的人再也领不到；已领到的券照常可用、可核销。此操作不可撤销，停发后无法恢复继续发放。",
+        en: "After you stop it, nobody can claim or issue this coupon. Coupons already claimed still work and can still be redeemed. People who haven't claimed it never will. This can't be undone, and issuing can't be resumed."
+    )
+    static let stopFailed = CheinCopy(zh: "停发失败，请稍后重试", en: "Couldn't stop issuing. Try again later")
+    static let stopUnknown = CheinCopy(zh: "停发结果待确认，已刷新列表", en: "Stop result isn't confirmed yet. The list was refreshed")
+    static let issuingStopped = CheinCopy(zh: "已停发", en: "Issuing stopped")
+    static let batchInProgress = CheinCopy(zh: "进行中", en: "In progress")
+    static let batchEnded = CheinCopy(zh: "已结束", en: "Ended")
+    static let batchVoided = CheinCopy(zh: "已失效", en: "Expired")
+    static let spendSave = CheinCopy(zh: "满减券", en: "Spend-and-save coupon")
+    static let exchangeCoupon = CheinCopy(zh: "兑换券", en: "Exchange coupon")
+    static let visitOff = CheinCopy(zh: "到店立减10元", en: "10 off when you visit")
+    static let coffeeCoupon = CheinCopy(zh: "外滩夜行咖啡券", en: "Bund night-walk coffee coupon")
+    static let newCustomerOff = CheinCopy(zh: "新客立减", en: "New-customer discount")
+    static let overFifty = CheinCopy(zh: "满 50 元可用", en: "Usable on orders over ¥50")
+    static let noDescription = CheinCopy(zh: "未填写说明", en: "No description")
+    static let platformVoided = CheinCopy(zh: "平台已手动失效", en: "Manually voided by the platform")
+    static let inStock = CheinCopy(zh: "库存数", en: "In stock")
+    static let visitRange = CheinCopy(zh: "2026.12.01 00:00–2026.12.31 23:59", en: "2026.12.01 00:00–2026.12.31 23:59")
+    static let coffeeRange = CheinCopy(zh: "2026.11.01–2026.11.30", en: "2026.11.01–2026.11.30")
+    static let newCustomerRange = CheinCopy(zh: "2026.10.01–2026.12.01", en: "2026.10.01–2026.12.01")
+
+    static func stopIssueAsk(_ name: CheinCopy) -> CheinCopy {
+        CheinCopy(zh: "停发「\(name.zh)」？", en: "Stop issuing “\(name.en)”?")
+    }
+
+    static func stoppedIssue(_ name: CheinCopy) -> CheinCopy {
+        CheinCopy(zh: "已停发「\(name.zh)」", en: "Stopped issuing “\(name.en)”")
+    }
 
     static func host(_ name: String) -> CheinCopy {
         CheinCopy(zh: "主办方：\(name)", en: "Host: \(name)")

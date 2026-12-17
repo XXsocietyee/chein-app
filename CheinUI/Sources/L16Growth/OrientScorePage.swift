@@ -333,7 +333,23 @@ struct OrientScorePage: View {
         ]
         return L16Card {
             cardTitle(CheinCopy(zh: "本场榜单", en: "This session's leaderboard"))
-            if showBoard {
+            if phase == "board-empty" {
+                Text(CheinCopy(zh: "本场暂无成绩", en: "No scores for this session yet").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if phase == "board-error" {
+                Text(CheinCopy(zh: "榜单没加载出来，再点一次试试", en: "The board didn't load. Tap once more").text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                CheinButton(CheinCopy(zh: "再点一次", en: "Tap again").text(lang), kind: .secondary) {
+                    withAnimation(reduceMotion ? nil : CheinMotion.push) {
+                        showBoard = true
+                        phase = "normal"
+                    }
+                }
+            } else if showBoard {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(rows.indices, id: \.self) { i in
                         L16Arrive(index: i) {

@@ -25,6 +25,7 @@ struct SettlementScreen: View {
     @State private var liveMessage = ""
     @State private var liveRun = 0
     @State private var signingIn = false
+    @State private var askSettle = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -101,6 +102,23 @@ struct SettlementScreen: View {
         .task(id: liveRun) { await loadLive() }
         .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
             signInSheet
+        }
+        .clubPop(isPresented: $askSettle) {
+            OfficeDialog(
+                title: CheinCopy(zh: "标记已线下结清？", en: "Mark settled offline?"),
+                confirm: CheinCopy(zh: "标记已结清", en: "Mark settled"),
+                onConfirm: {
+                    askSettle = false
+                    office.report(CheinCopy(zh: "对账表已生成", en: "Statement ready"), .success)
+                },
+                onCancel: { askSettle = false }
+            )
+        }
+        .task(id: mode) {
+            guard mode == "export-failed", live == nil else { return }
+            try? await Task.sleep(nanoseconds: OfficeWait.search)
+            guard !Task.isCancelled, mode == "export-failed" else { return }
+            office.report(CheinCopy(zh: "导出失败，请重试", en: "Export failed. Try again."), .warning)
         }
         .cheinHaptic(.success, trigger: reloaded)
         .cheinHaptic(.selection, trigger: picks)
@@ -239,8 +257,7 @@ struct SettlementScreen: View {
         case "missing-param":
             OfficeStatus(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "缺少俱乐部信息", en: "Club info is missing"),
-                detail: CheinCopy(zh: "请从俱乐部页面重新进入", en: "Re-enter from the club page"),
+                title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
                 actionTitle: CheinCopy(zh: "返回", en: "Back"),
                 primary: false,
                 hugAction: true,
@@ -248,7 +265,7 @@ struct SettlementScreen: View {
             )
         case "signed-out":
             L09SignedOutStatus(
-                detail: CheinCopy(zh: "登录后查看你的俱乐部结算", en: "Sign in to see your club settlement"),
+                detail: CheinCopy(zh: "请登录后查看", en: "Log in to view"),
                 onSignIn: { signingIn = true }
             )
         case "unavailable":
@@ -352,6 +369,7 @@ struct SettlementScreen: View {
                     }
                 }
                 .padding(.top, CheinRadius.s)
+                freeRoam
             }
 
             if mode == "empty" {
@@ -365,6 +383,26 @@ struct SettlementScreen: View {
                 profit
             }
         }
+    }
+
+    /// Owner-only reference block. Marking settled only confirms; it does not write a ledger.
+    private var freeRoam: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L09SettlementSection(CheinCopy(zh: "自由探索结算（参考）", en: "Free-roam settlement (reference)"))
+            L09SettlementCard {
+                L09SettlementRow(
+                    title: CheinCopy(zh: "外滩夜行 · 老码头", en: "Bund Night Walk · Old Dock"),
+                    subtitle: CheinCopy(zh: "参考金额，平台不代收代付，由主办方与店铺线下结款", en: "Reference only. The platform does not collect or pay this. The host and the shop settle offline."),
+                    value: CheinCopy(zh: "待线下结款", en: "Settle offline")
+                ) { askSettle = true }
+            }
+            CheinButton(CheinCopy(zh: "标记已线下结清？", en: "Mark settled offline?").text(lang)) {
+                askSettle = true
+            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinRadius.s)
+        }
+        .padding(.top, CheinSpace.titleToContent)
     }
 
     /// 俱乐部直接付款 + the 联系客服 note.
@@ -1175,7 +1213,7 @@ extension View {
 }
 
 #Preview("club-settlement") {
-    OfficeStateGallery(states: ["normal", "admin", "zero-balance", "empty", "clubs", "loading", "error", "offline", "missing-param"]) {
+    OfficeStateGallery(states: ["normal", "admin", "zero-balance", "empty", "clubs", "loading", "error", "offline", "missing-param", "signed-out", "export-failed"]) {
         SettlementScreen(state: $0)
     }
 }

@@ -9,7 +9,8 @@ enum L13OrdersContract {
         "ticket-wallet",
         "ticket-detail",
         "coupon-wallet",
-        "coupon-detail"
+        "coupon-detail",
+        "published-coupons"
     ]
 }
 
