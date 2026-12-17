@@ -161,5 +161,7 @@ import QuestifyCore
 @MainActor enum L20PlayLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L20PlayData.self, L20PlayLive(session: session))
+        // Wave 2: the L19 play lane registers with L20 so `CheinDataLiveRegistry` needs no new line.
+        L19GamesLiveRegistration.register(session)
     }
 }

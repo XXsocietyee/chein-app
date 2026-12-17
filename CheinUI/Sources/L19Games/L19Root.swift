@@ -5,8 +5,12 @@ import SwiftUI
 public struct L19GamesRoot: View {
     @StateObject private var model: L19Session
 
-    public init(pageID: String, state: String = "normal", cityID: String? = nil) {
-        _model = StateObject(wrappedValue: L19Session(pageID: pageID, state: state, cityID: cityID))
+    /// `params`: play-session reads a live play only for an explicit `activityId` / `topicId` (wave 2).
+    public init(pageID: String, state: String = "normal", cityID: String? = nil, params: [String: String] = [:]) {
+        _model = StateObject(wrappedValue: L19Session(
+            pageID: pageID, state: state, cityID: cityID,
+            params: params.filter { $0.key == "activityId" || $0.key == "topicId" }
+        ))
     }
 
     public var body: some View {
@@ -40,8 +44,12 @@ struct L19Stage: View {
 
     var body: some View {
         if let sessionPage, let entry = L19Games.entry(for: model.pageID, state: model.state, hosted: true) {
-            if let path = CheinSessionPage.path(for: entry) {
+            if let path = CheinSessionPage.pathUnlessNative(for: entry) {
                 sessionPage(path)
+                    .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
+            } else if let native = L19Games.nativeEntry(entry) {
+                // Signed in with live data: the owning lane's native page (journey-xmas → L05, live), not the old screen.
+                native
                     .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
             } else {
                 L19Empty(title: L19Copy.noCity.text(lang), detail: "", actionTitle: L19Copy.back.text(lang), icon: "tree.fill") {
@@ -295,7 +303,16 @@ struct L19Stage: View {
     @ViewBuilder
     private var page: some View {
         switch model.pageID {
-        case "monopoly", "city-fog", "orienteering", "play-session":
+        case "play-session":
+            Group {
+                if model.livePlayGated {
+                    L19LivePlayGate()
+                } else {
+                    L19GameShell()
+                }
+            }
+            .task(id: model.routeParams) { await model.loadLivePlay() }
+        case "monopoly", "city-fog", "orienteering":
             L19GameShell()
         case "theme-picker":
             L19ThemePicker()

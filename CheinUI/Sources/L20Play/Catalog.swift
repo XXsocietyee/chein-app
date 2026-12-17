@@ -35,6 +35,14 @@ public enum L20Play {
         }
     }
 
+    /// The native page for a borrowed id once it reads live data (`CheinSessionPage.nativeWhenLive`), through the app
+    /// resolver. nil without a resolver (previews, tests) or for an id that still has only an old screen.
+    @MainActor
+    static func nativeEntry(_ entry: String) -> AnyView? {
+        guard CheinSessionPage.nativeWhenLive.contains(entry) else { return nil }
+        return CheinRoute.view(entry)
+    }
+
     static func sensorState(_ state: String, hosted: Bool, completed: Bool) -> String {
         hosted && state == "done" && !completed ? "list" : state
     }
@@ -57,8 +65,13 @@ public struct L20PlayHost: View {
         Group {
             // Gate the entire router: a direct broadcast link also seeds a sheet.
             if let entry = L20Play.entry(for: session.pageID, hosted: sessionPage != nil, live: CheinData.resolve(L20PlayData.self) != nil) {
-                if let sessionPage, let path = CheinSessionPage.path(for: entry) {
+                if let sessionPage, let path = CheinSessionPage.pathUnlessNative(for: entry) {
                     sessionPage(path)
+                        .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
+                } else if let native = L20Play.nativeEntry(entry) {
+                    // Wave 2: signed in with live data, the borrowed list (participation-list, my-teams, roam-history,
+                    // order-list) is a native live page — open it instead of the old screen.
+                    native
                         .environment(\.cheinLocalBack, back.map { action in { @MainActor @Sendable in action() } })
                 } else {
                     StateBox(system: "link", title: "链接已失效", action: "返回") {
