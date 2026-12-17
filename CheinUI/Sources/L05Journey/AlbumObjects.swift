@@ -12,8 +12,12 @@ struct ObjectCardsPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var sheet: ObjectSheet?
     @State private var toast: CheinCopy?
+    /// Live cards for `liveFilter` (nil = prototype samples).
+    @State private var liveObjects: [L05Object]?
+    @State private var liveFilter = "all"
 
     private var filterKey: String {
+        if liveObjects != nil || L05JourneyLive.data != nil { return liveFilter }
         if state == "filtered" { return "food" }
         if state == "filtered-empty" { return "daily" }
         return "all"
@@ -22,6 +26,7 @@ struct ObjectCardsPage: View {
         L05Objects.categories.first { $0.key == filterKey }?.name ?? CheinCopy(zh: "全部", en: "All")
     }
     private var objects: [L05Object] {
+        if let liveObjects { return liveObjects }
         if state == "filtered" { return L05Objects.all.filter { $0.key == "food" } }
         return L05Objects.all
     }
@@ -44,17 +49,60 @@ struct ObjectCardsPage: View {
             if case .categories = sheet {
                 L05SheetHost(full: false, token: "categories", onDismiss: { sheet = nil }) {
                     L05AlbCategorySheet(current: filterKey) { key in
-                        if key == "all" { state = "normal" }
+                        if L05JourneyLive.data != nil {
+                            liveFilter = key
+                            Task { await load() }
+                        } else if key == "all" { state = "normal" }
                         else if key == "food" { state = "filtered" }
                         else { state = "filtered-empty" }
                     }
                 }
             } else if sheet != nil {
-                ObjectSheetStack(sheet: $sheet) { toast = $0 }
+                ObjectSheetStack(sheet: $sheet) { message in
+                    // A live rename updated the cached card; show the saved title on the pile.
+                    if let current = liveObjects {
+                        liveObjects = current.map { L05Objects.find($0.id) ?? $0 }
+                    }
+                    toast = message
+                }
                     .transition(.opacity)
             }
         }
         .l05Toast($toast)
+        .task { await load() }
+    }
+
+    /// Live: the latest cards in `liveFilter`. Signed out → `signed-out`; 403 → `no-permission`;
+    /// nothing → `empty` (all) or `filtered-empty` (one category).
+    private func load() async {
+        guard let data = L05JourneyLive.data else { return }
+        guard data.l05IsSignedIn else {
+            state = "signed-out"
+            return
+        }
+        let filter = liveFilter
+        state = "loading"
+        let result = await data.l05Objects(category: filter)
+        guard filter == liveFilter else { return }
+        switch result {
+        case .loaded(let value):
+            let cards = value.objects.enumerated().map { L05JourneyLive.object($0.element, index: $0.offset) }
+            L05JourneyLiveCache.objects = cards
+            liveObjects = cards
+            if cards.isEmpty {
+                state = filter == "all" ? "empty" : "filtered-empty"
+            } else {
+                state = filter == "all" ? "normal" : "filtered"
+            }
+        case .empty:
+            L05JourneyLiveCache.objects = []
+            liveObjects = []
+            state = filter == "all" ? "empty" : "filtered-empty"
+        case .failed(let message):
+            state = L05JourneyLive.failedState(message)
+        case .loading:
+            state = "loading"
+        }
     }
 
     /// §ahtools: category pill (white once filtered) + the 聚成一团 sparkle pill (white while gathered).
@@ -217,7 +265,7 @@ private struct L05AlbObjectArt: View {
     let object: L05Object
 
     var body: some View {
-        CheinPicture(object.picture, mode: .fit)
+        L05JourneyPicture(path: object.picture, mode: .fit)
             .shadow(color: CheinColor.primaryText.opacity(0.6), radius: CheinRadius.xs * 0.625, y: CheinRadius.xs)
     }
 }
@@ -444,6 +492,27 @@ struct RenameSheet: View {
         note = ""
         saving = true
         saveTask?.cancel()
+        if let data = L05JourneyLive.data {
+            let id = object.id
+            saveTask = Task { @MainActor in
+                let result = await data.l05RenameObject(id: id, title: trimmed)
+                guard !Task.isCancelled else { return }
+                saving = false
+                switch result {
+                case .renamed(let saved):
+                    L05JourneyLiveCache.objects = L05JourneyLiveCache.objects.map { item in
+                        item.id == id ? L05JourneyLive.renamed(item, title: saved) : item
+                    }
+                    onDone(CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”"))
+                case .dropped:
+                    note = CheinCopy(zh: "网络开小差了，没改成", en: "Network hiccup; the name didn't change").text(lang)
+                case .failed(let message):
+                    let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    note = sentence.isEmpty ? CheinCopy(zh: "没改成，请稍后再试", en: "Couldn't rename; try again later").text(lang) : sentence
+                }
+            }
+            return
+        }
         saveTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 700_000_000)
             guard !Task.isCancelled else { return }
@@ -502,7 +571,7 @@ private struct ObjectSheetStack: View {
                 if let id = objectID {
                     L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }, hasLeadingClose: true) {
                         ScrollView {
-                            if let object = L05Objects.all.first(where: { $0.id == id }) {
+                            if let object = L05Objects.find(id) {
                                 ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
                                     .environment(\.l05DismissSheet, { close(travel) })
                             }
@@ -512,7 +581,7 @@ private struct ObjectSheetStack: View {
                 }
                 if let id = renameID {
                     L05SheetPanel(full: true, sunk: false, shift: shift, presented: presented, travel: travel, enabled: true, onDrag: follow, onRelease: { release($0, travel) }, hasLeadingClose: true) {
-                        if let object = L05Objects.all.first(where: { $0.id == id }) {
+                        if let object = L05Objects.find(id) {
                             RenameSheet(object: object) { outcome in
                                 finish(outcome)
                             }
