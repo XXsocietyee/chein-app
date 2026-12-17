@@ -89,6 +89,14 @@
       return STORE.edit[id];
     }
     if (!STORE.pub || (p.fromTemplate && STORE.pub._src !== p.fromTemplate)) STORE.pub = p.fromTemplate ? fromTemplate(p.fromTemplate) : blank();
+    // Club publish locks 归属俱乐部 and the mode chosen on the club's 发布主题 sheet.
+    if (p.clubId && STORE.pub._club !== p.clubId) {
+      const named = (P.clubsA && P.clubsA.club({ id: p.clubId })) || null;
+      const listed = (P.data.clubs || []).find((c) => c.id === p.clubId);
+      STORE.pub.club = (named && named.name) || (listed && listed.name) || STORE.pub.club;
+      STORE.pub._club = p.clubId;
+      if (p.mode === '1' || p.mode === '2' || p.mode === 1 || p.mode === 2) STORE.pub.mode = +p.mode;
+    }
     return STORE.pub;
   }
   const curS = () => getS(CUR.mode, CUR.params);

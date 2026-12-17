@@ -1255,7 +1255,8 @@
   function activityForm(step, state) {
     const e = AC.errors;
     if (step === 0) {
-      return paF('name', '活动标题', `<div class="topic-template-pa-c"><input data-ptf="ac.name" data-errk="name" maxlength="30" value="${esc(AC.name)}" placeholder="活动标题" aria-label="活动标题"></div>`, e.name)
+      const clubLock = AC.clubName ? paF('club', '归属俱乐部', `<div class="topic-template-pa-c"><span class="v">${esc(AC.clubName)}</span></div>`, '', { optional: true }) : '';
+      return clubLock + paF('name', '活动标题', `<div class="topic-template-pa-c"><input data-ptf="ac.name" data-errk="name" maxlength="30" value="${esc(AC.name)}" placeholder="活动标题" aria-label="活动标题"></div>`, e.name)
         + paF('addr', '活动地点', `<div class="topic-template-pa-c" role="button" aria-label="选择活动地点"${act('acaddr')}>${AC.addr ? `<span class="v">${esc(AC.addr)}</span>` : '<span class="ph">选择活动地点</span>'}${I('pin', 16)}</div>`, e.addr)
         + paF('date', '活动日期', `<div class="topic-template-pa-c" role="button" aria-label="设置活动时间"${act('actime')}><div class="topic-template-pa-dates"><span class="${AC.start ? '' : 'ph'}">${AC.start ? fmtT(AC.start) : '开始日期'}</span><span class="ph" style="flex:0">–</span><span class="${AC.end ? '' : 'ph'}">${AC.end ? fmtT(AC.end) : '结束日期'}</span></div>${I('calendar', 16)}</div>`, e.date)
         + paF('cats', '活动类型', `<div class="topic-template-pa-c" role="button" aria-label="选择活动类型"${act('accats')}>${AC.cats.length ? `<span class="v">${esc(AC.cats.join('、'))}</span>` : '<span class="ph">请选择活动类型</span>'}${I('chev', 14)}</div>`, e.cats);
@@ -1424,7 +1425,12 @@
     refs: { normal: 'B53-pubactivity-init', 'no-permission': 'B53-pubactivity-init' },
     nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${['normal', 'step2', 'step3', 'failed'].includes(state) ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
     sheets: { choice: () => SHEETS.choice(), accats: () => SHEETS.accats(), actpl: () => SHEETS.actpl(), collab: () => SHEETS.collab(), time: () => SHEETS.time() },
-    render: ({ state }) => {
+    render: ({ state, params }) => {
+      if (params && params.clubId) {
+        const named = (P.clubsA && P.clubsA.club(params)) || null;
+        AC.clubId = params.clubId;
+        AC.clubName = (named && named.name) || AC.clubName || '';
+      }
       if (state === 'step2') sampleAC();
       if (['step3', 'submitting', 'failed', 'success', 'review'].includes(state)) sampleAC3();
       if (state === 'step3' || state === 'failed') { /* keep real errors only after a submit attempt */ }

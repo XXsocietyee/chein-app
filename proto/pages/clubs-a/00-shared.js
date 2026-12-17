@@ -15,6 +15,14 @@
     'posts-error': '帖文失败', 'events-empty': '活动为空', refreshing: '更新中', stale: '未更新', previewed: '已预览', sending: '投递中',
     delivered: '已送达', 'partial-failed': '部分失败', 'action-failed': '处理失败', 'event-scope': '场次委派', draft: '有草稿',
     'save-failed': '保存失败', dissolve: '解散检查', 'mine-empty': '我的为空', 'nearby-empty': '附近为空',
+    'member-nopost': '成员·不可发帖',
+    'admin-scan': '管理员·扫码', 'admin-code': '管理员·团码', 'admin-checkin': '管理员·核销',
+    'admin-activities': '管理员·活动', 'admin-events': '管理员·场次', 'admin-roles': '管理员·角色',
+    'owner-publish': '主理人·发布主题', 'owner-review': '主理人·审核中', 'owner-sale-review': '主理人·开售审核',
+    'owner-run': '主理人·开一场', 'owner-pending': '主理人·等商家', 'owner-accepted': '主理人·已接受',
+    'owner-recruit': '主理人·招商', 'owner-price': '主理人·终价', 'owner-contract': '主理人·发邀约',
+    'owner-coop': '主理人·合作邀约', 'owner-execution': '主理人·活动运营',
+    'not-started': '未开局', live: '进行中', paused: '已暂停', ended: '已结束',
   });
 
   /* ---------- sample data (mirrors the mini-program's /api/club/* shapes, zh-Hans copy) ---------- */
@@ -38,7 +46,7 @@
   ];
   A.events = [
     { id: 'a1', name: '外滩夜行档案', addr: '老码头', cat: '城市定向', tag: '12月12日 19:30 · 未开始', tone: 'upcoming', signup: '6/20', stations: '5', km: '3.2km', img: 'assets/fe-night.jpg' },
-    { id: 'a3', name: '寻宝猎人 · 豫园篇', addr: '豫园', cat: '解谜路线', tag: '今天 14:00 · 已开始', tone: 'live', signup: '12/16', stations: '7', km: '', img: 'assets/treasure-hunter.jpg' },
+    { id: 'a3', name: '寻宝猎人 · 豫园篇', addr: '豫园', cat: '解谜路线', tag: '今天 14:00 · 已开始', tone: 'live', signup: '12/16', stations: '7', km: '', img: 'assets/treasure-hunter.jpg', game: true },
   ];
   A.posts = [
     { id: 'p1', who: '阿柚', avatar: av('avatar.jpg'), when: '2 小时前', mine: false, text: '昨晚的外滩夜行路线太好玩了，第三个线索在老码头。下周五换北外滩线，想来的在活动里报名。', img: 'assets/fe-night.jpg', likes: 23, comments: [['小满', '第三个线索我找了二十分钟'], ['Kiki', '下周一定来']], notice: false, edited: 1 },

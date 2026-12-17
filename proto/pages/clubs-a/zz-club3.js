@@ -91,8 +91,9 @@
           share.removeAttribute('data-sheet');
           share.addEventListener('click', () => P.poster && P.poster({ kind: 'club', title: name, sub: (root.querySelector('.clubs-a-meta span') || {}).textContent || '', img: (root.querySelector('.clubs-a-cover') || {}).dataset ? root.querySelector('.clubs-a-cover').dataset.img : '', stats: [['26', '成员'], ['4', '近期活动'], ['3', '条路线']] }));
         }
-        const ownerLike = ctx.state === 'owner' || (P.clubsA.manageStates || []).includes(ctx.state);
-        const manageable = ownerLike || ctx.state === 'admin';
+        const st = ctx.state || '';
+        const ownerLike = st === 'owner' || st.indexOf('owner-') === 0 || (P.clubsA.manageStates || []).includes(st);
+        const manageable = ownerLike || st === 'admin' || (st.indexOf('admin-') === 0 && st !== 'admin-removed');
         if (manageable) {
           const feed = root.querySelector('.clubs-a-feed');
           if (feed) feed.insertAdjacentHTML('beforebegin', `<div class="cz-mgr" role="group" aria-label="管理"><button data-push="club-join-requests">${I('person-plus', 18)}<span>入会申请</span>${ctx.state === 'manage-empty' ? '' : '<em>3</em>'}</button><button data-push="channel" data-params='${J({ sel: chanFor(clubId), from: 'club' })}'>${I('hash', 18)}<span>频道管理</span></button>${ownerLike ? `<button data-push="club-transfer">${I('door', 18)}<span>转让</span></button>` : ''}</div>`);
