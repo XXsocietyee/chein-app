@@ -120,7 +120,7 @@
 
   P.page({
     id: 'order-detail', title: '订单详情', area: '订单与退款', route: '/subpackageMember/orderinfo/orderinfo',
-    states: ['normal', 'pending', 'in-progress', 'done', 'refunding', 'refunded', 'closed', 'non-refundable', 'manual', 'loading', 'error', 'signed-out', 'missing-param'],
+    states: ['normal', 'pending', 'in-progress', 'done', 'expired', 'refunding', 'refunded', 'closed', 'non-refundable', 'manual', 'loading', 'error', 'signed-out', 'missing-param'],
     nav: (ctx) => { const o = B.order(ctx.params.id); return { title: '', clear: true, right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '复制订单号', tb: 'copy', text: o.no, label: '订单号已复制' }, { t: '查看票夹', push: 'ticket-wallet' }, { t: '联系客服', sheet: 'cs' }] } } }] }; },
     sheets: {
       cs: B.csSheet,
@@ -135,7 +135,7 @@
       if (state === 'signed-out') return ui.signedOut({ title: '订单暂不可查看', detail: '登录后查看这笔订单' });
       /* State gap (account area): a stale link, a deleted order, or an order that belongs to another account. */
       if (state === 'missing-param') return ui.empty({ icon: 'search', title: '找不到这笔订单', detail: '链接已失效，或这笔订单不属于当前账号', action: { label: '查看我的订单', on: { push: 'order-list' } } });
-      const st = STATE_TO_STATUS[state] || o.status;
+      const st = state === 'expired' ? 'completed' : (STATE_TO_STATUS[state] || o.status);
       const s = S[st];
       const paid = !['pending_payment', 'cancelled'].includes(st);
       const total = B.paid(o); const wechat = total - o.pointYuan;
@@ -173,7 +173,7 @@
       }
       h += sec('报名人信息') + `<div class="ticketing-b-rows">${row('姓名', '探索者', { push: 'address-list' })}${row('手机', '138****0000')}${row('报名日期', '12月10日')}</div>`;
       if (paid || st === 'non_refundable') {
-        h += sec('凭证与有效期') + `<div class="ticketing-b-rows">${o.qty > 1 && /亲子/.test(o.ticket) ? row('亲子票', '1 大 1 小同享') : ''}${st === 'in_progress' || st === 'completed' ? row('核销时间', '12月12日 19:31') : ''}${row(o.mode === '自由探索' ? '可玩至' : '权益到期', o.mode === '自由探索' ? '12月26日 23:59' : '12月12日 23:59')}${st === 'completed' ? row('票夹', '已通关，仍可查看记录') : ''}</div>`;
+        h += sec('凭证与有效期') + `<div class="ticketing-b-rows">${o.qty > 1 && /亲子/.test(o.ticket) ? row('亲子票', '1 大 1 小同享') : ''}${st === 'in_progress' || st === 'completed' ? row('核销时间', '12月12日 19:31') : ''}${row(o.mode === '自由探索' ? '可玩至' : '权益到期', o.mode === '自由探索' ? '12月26日 23:59' : '12月12日 23:59')}${state === 'expired' ? row('票夹', '已过期，票夹不再显示') : st === 'completed' ? row('票夹', '已通关，仍可查看记录') : ''}</div>`;
       }
       if (st === 'completed' || st === 'in_progress') {
         h += sec('权益明细') + `<div class="ticketing-b-rows">${[['第一章 · 老码头', '已核销'], ['第二章 · 外白渡桥', st === 'completed' ? '已核销' : '未开始'], ['第三章 · 和平饭店', st === 'completed' ? '已核销' : '未开始']].map(([a, b]) => row(a, `<span class="${b === '已核销' ? 'ticketing-b-tone-ok' : 'ticketing-b-tone-mute'}">${b}</span>`, { push: 'poi-detail', params: { name: a } })).join('')}</div>`;

@@ -16,7 +16,7 @@
   ];
   P.page({
     id: 'character', title: '我的角色卡', area: '我的', route: '/subpackageMember/character/index',
-    states: ['normal', 'running', 'template', 'loading', 'missing-param', 'signed-out', 'no-permission', 'unavailable', 'error'],
+    states: ['normal', 'running', 'template', 'loading', 'missing-param', 'signed-out', 'session-changed', 'no-permission', 'unavailable', 'upgrade', 'error'],
     refs: { 'missing-param': 'D12a-character-missing' },
     nav: { title: '', right: [{ icon: 'info', label: '说明', on: { sheet: 'charHelp' } }] },
     sheets: {
@@ -25,7 +25,7 @@
     },
     render: ({ state }) => {
       const head = '<div class="lt">我的角色卡</div>';
-      const box = { loading: () => `<div class="state-box"><span class="member-spin"></span><b>正在读取角色卡</b></div>`, 'missing-param': () => ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } }), 'signed-out': () => ui.signedOut({ title: '登录后查看本人角色卡', detail: ' ' }), 'no-permission': () => ui.noPermission({ title: '无权查看角色卡', detail: '只能查看自己参与的主题', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), unavailable: () => ui.empty({ icon: 'lock', title: '暂时无法查看该主题', detail: '主题已下架或暂停' }), error: () => ui.error({ title: '角色卡暂时无法读取', label: '重新加载' }) };
+      const box = { loading: () => `<div class="state-box"><span class="member-spin"></span><b>正在读取角色卡</b></div>`, 'missing-param': () => ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } }), 'signed-out': () => ui.signedOut({ title: '登录后查看本人角色卡', detail: ' ' }).replace('>登录<', '>微信登录<'), 'session-changed': () => ui.noPermission({ title: '登录状态已变更', detail: ' ', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), 'no-permission': () => ui.noPermission({ title: '无权查看角色卡', detail: '只能查看自己参与的主题', action: { label: '重新加载', on: { busy: '', 'busy-then': { state: 'normal' } } } }), unavailable: () => ui.empty({ icon: 'lock', title: '暂时无法查看该主题', detail: '主题已下架或暂停' }), upgrade: () => ui.empty({ icon: 'warn', title: '请更新小程序' }), error: () => ui.error({ title: '角色卡暂时无法读取', label: '重新加载' }) };
       if (box[state]) return head + box[state]();
       const tpl = state === 'template', run = state === 'running';
       const attr = (a) => { const v = tpl ? (a.type === 'stars' ? 1 : a.type === 'bar' ? 100 : 0) : a.v; const pct = Math.round((v - a.min) / (a.max - a.min) * 100);
@@ -44,7 +44,7 @@
   /* ============ orient-score · /subpackageMember/orient-score/index ============ */
   P.page({
     id: 'orient-score', title: '本局计分', area: '我的', route: '/subpackageMember/orient-score/index',
-    states: ['normal', 'settled', 'choosing', 'pending', 'loading', 'empty', 'missing-param', 'no-permission', 'error'],
+    states: ['normal', 'settled', 'choosing', 'pending', 'loading', 'empty', 'missing-param', 'no-permission', 'error', 'board-empty', 'board-error'],
     nav: { title: '' },
     sheets: {
       review: () => { const f = M.osForm || {}; return `<h4>${f.kind === 'DISPUTE' ? '成绩争议' : '计分申诉'}</h4><div class="pad">${f.entry ? '<div class="small muted" style="margin-bottom:10px">申诉这一条计分：' + esc(f.entry) + '</div>' : ''}${f.kind === 'APPEAL' && !f.entry ? '<label class="small muted">漏记任务的节点编号 *</label><input class="member-in" id="m-os-node" inputmode="numeric" maxlength="19" placeholder="例如 3" style="margin:6px 0 12px">' : ''}<label class="small muted">理由 *</label><textarea class="member-ta" id="m-os-r" maxlength="500" placeholder="说明你的理由" data-mcount="m-os-c" style="margin-top:6px"></textarea><div class="member-count" id="m-os-c">0/500</div><div class="member-hint err" id="m-os-h"></div><div style="height:10px"></div><button class="btn primary" data-mact="osSubmit">提交</button></div>`; },
@@ -63,7 +63,7 @@
       return `${head}<div class="member-card"><div class="small muted">本局计分 · ${settled ? '已结束' : '进行中'}</div><div class="member-score">60</div>${[['打卡', 20], ['解谜', 30], ['任务', 15], ['时间', -5]].map(([k, v]) => `<div class="member-kv"><span>${k}</span><span>${v > 0 ? '+' : ''}${v}</span></div>`).join('')}</div>
         ${state === 'pending' ? `<div class="member-card"><p style="color:var(--ink)">上一步还在确认中</p><div class="tiny faint" style="margin-bottom:10px">同步任务</div><div class="row"><button class="btn secondary small" data-busy data-busy-then='{"state":"normal","toast":"已确认：同步完成"}'>查看结果</button><button class="btn secondary small" data-dialog='{"title":"提交历史操作人工核对","msg":"将本局历史待办交给计分审核人员核对。登记不会重放原操作，也不会解除原待办。","ok":"确认提交","then":{"toast":"已登记人工核对"}}'>请人工核对</button><button class="btn secondary small" data-dialog='{"title":"接着同步刚才的任务","msg":"已经算过的分不会重复计。确认结果前，先不能做新的操作。","ok":"继续同步","then":{"state":"normal","toast":"同步完成"}}'>继续同步</button></div></div>` : ''}
         <div class="member-card"><h4>结算结果</h4>${settled ? '<p style="color:var(--ink);margin-bottom:2px">本局已结算 · 60</p><p style="margin-bottom:2px">积分 60 · 探索值 120</p><div class="tiny faint">2026-12-10 21:05</div>' : `<p>本局还没结算</p><div class="gap8"><button class="btn secondary" data-dialog='${esc(JSON.stringify({ title: '同步已通过任务', msg: '将本局已通过任务同步入账，已结算的对局不再入账。', ok: '确认提交', then: { state: 'pending' } }))}'>同步已通过任务</button><div class="tiny faint">还有 1 项任务在审核</div><button class="btn primary" data-dialog='${esc(JSON.stringify({ title: '结算本局成绩', msg: '按本局已记录的成绩结算，积分与探索值以结算结果为准。', ok: '确认提交', then: { mact: 'osSettle' } }))}'>结算本局</button></div>`}</div>
-        <div class="member-card"><h4>本场榜单</h4>${M.osBoard ? [['1', '参赛玩家', 88, '1:12:04'], ['2', '本人', 60, '1:31:40', 1], ['3', '参赛玩家', 52, '1:40:11']].map(([r, n, s, t, me]) => `<div class="member-kv"${me ? ' style="color:var(--green)"' : ''}><span>${r} · ${n}</span><span>${s} · ${t}</span></div>`).join('') + '<div class="small" style="margin-top:8px">本人名次 2 · 60 · 1:31:40</div>' : '<button class="btn secondary" data-mact="osBoard">看本场榜单</button>'}</div>
+        <div class="member-card"><h4>本场榜单</h4>${state === 'board-error' ? '<p class="small" style="margin:0 0 10px">榜单没加载出来，再点一次试试</p><button class="btn secondary" data-mact="osBoard">再点一次</button>' : state === 'board-empty' ? '<p class="small" style="margin:0">本场暂无成绩</p>' : M.osBoard ? [['1', '参赛玩家', 88, '1:12:04'], ['2', '本人', 60, '1:31:40', 1], ['3', '参赛玩家', 52, '1:40:11']].map(([r, n, s, t, me]) => `<div class="member-kv"${me ? ' style="color:var(--green)"' : ''}><span>${r} · ${n}</span><span>${s} · ${t}</span></div>`).join('') + '<div class="small" style="margin-top:8px">本人名次 2 · 60 · 1:31:40</div>' : '<button class="btn secondary" data-mact="osBoard">看本场榜单</button>'}</div>
         <div class="member-card"><h4>计分时间线</h4>${tl.map(([d, delta, run, why, at], i) => `<div style="padding:10px 0;border-top:.5px solid var(--line)"><div class="between"><b>${d}</b><b class="num" style="color:${delta[0] === '-' ? '#FF6961' : 'var(--green)'}">${delta}</b></div><div class="tiny faint">累计 ${run} · ${why} · ${at}</div>${appeals.includes(i) ? '<span class="tiny" style="color:var(--orange)">申诉处理中</span>' : `<button class="link small" data-mact="osAppeal" data-i="${i}" data-entry="${esc(d + ' ' + delta)}">申诉这一条</button>`}</div>`).join('')}<button class="btn secondary" style="margin-top:8px" data-mact="osAppeal">申诉漏记任务</button></div>
         <div class="member-card"><h4>计分申诉</h4>${appeals.length ? appeals.map(() => '<div class="member-kv"><span>处理中</span><span class="small muted" style="font-weight:400">已提交，等待复核</span></div>').join('') : '<p class="small" style="margin:0">暂无计分申诉</p>'}</div>
         <div class="member-card"><h4>成绩争议</h4><div class="tiny faint">争议提交截止时间：2026-12-13 21:05</div>${S.osDispute ? '<div class="member-kv"><span>处理中</span><span class="small muted" style="font-weight:400">' + esc(S.osDispute) + '</span></div>' : '<p class="small" style="margin:6px 0 10px">暂无成绩争议</p><button class="btn secondary" data-mact="osDispute">提出成绩争议</button>'}</div>
@@ -73,7 +73,7 @@
   Object.assign(M.act, {
     osPick: () => P.toast('已切换对局'),
     osSettle: () => { S.osSettled = true; setTimeout(() => { M.confetti(); P.nav.setState('settled'); P.toast('本局已结算 · 积分 +60'); }, 60); },
-    osBoard: (el) => M.busy(el, 900, () => { M.osBoard = true; M.rerender(); }),
+    osBoard: (el) => M.busy(el, 900, () => { M.osBoard = true; if (M.curState() === 'board-error' || M.curState() === 'board-empty') P.nav.setState('normal'); else M.rerender(); }),
     osAppeal: (el) => { M.osForm = { kind: 'APPEAL', entry: el.dataset.entry || '', i: el.dataset.i }; P.openSheet('review'); },
     osDispute: () => { M.osForm = { kind: 'DISPUTE' }; P.openSheet('review'); },
     osSubmit: () => {

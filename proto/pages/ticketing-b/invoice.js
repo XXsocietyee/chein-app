@@ -32,7 +32,7 @@
   }
   P.page({
     id: 'invoice-list', title: '我的发票', area: '发票', route: '/subpackageMember/invoice/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'unavailable', 'unknown'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'unavailable', 'unknown', 'notfound'],
     refs: { 'signed-out': 'D12b-invoice-login' },
     nav: { title: '', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '管理发票抬头', push: 'invoice-titles' }, { t: '联系发票客服', sheet: 'cs' }] } } }] },
     sheets: { cs: B.csSheet },
@@ -44,7 +44,8 @@
       if (state === 'loading') return head + ui.seg(TABS.map((t) => t[0]), 0) + '<div style="height:14px"></div>' + ui.skeleton('list');
       if (state === 'error') return head + ui.error({ title: '发票记录加载失败' });
       if (state === 'empty') return head + ui.empty({ icon: 'tb-doc', title: '还没有发票申请', detail: '已支付的订单可以在这里申请开票', action: { label: '申请开票', on: { push: 'invoice-apply' } } }) + `<div class="pad"><button class="btn secondary" data-push="invoice-titles">管理抬头</button></div>`;
-      const banner = state === 'unknown' ? `<div class="banner" style="margin-top:12px">${I('warn', 16)}<span>上次的开票申请结果未确认<br><small>确认前请勿重复提交</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal","toast":"已确认：申请已提交"}'>查询结果</button></div>` : '';
+      const banner = state === 'unknown' ? `<div class="banner" style="margin-top:12px">${I('warn', 16)}<span>上次的开票申请结果未确认<br><small>确认前请勿重复提交</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal","toast":"已确认：申请已提交"}'>查询结果</button></div>`
+        : state === 'notfound' ? `<div class="banner" style="margin-top:12px">${I('warn', 16)}<span>暂未查到这次申请<br><small>请稍后再查，或联系客服</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal","toast":"已确认：申请已提交"}'>再查一次</button></div>` : '';
       return `${head}${ui.seg(TABS.map((t) => t[0]), IL.tab)}${banner}<div style="height:14px"></div>
         <div data-ivlist>${B.invoices.map(invCard).join('')}</div>
         <div data-ivempty hidden>${ui.empty({ icon: 'tray', title: '当前筛选暂无发票申请', action: { label: '查看全部', primary: false, on: { tb: 'il-all' } } })}</div>${foot}`;
@@ -192,7 +193,7 @@
       if (state === 'loading') return head + ui.skeleton('list');
       if (state === 'error') return head + ui.error({ title: '发票抬头加载失败' });
       if (state === 'empty' || !B.titles.length) return head + pend + ui.empty({ icon: 'tb-doc', title: '还没有发票抬头', detail: '添加后申请开票时可直接选择' }) + foot;
-      return `${head}${pend}<div class="ticketing-b-rows">${B.titles.map((t) => `<div class="ticketing-b-tcell" data-tt="${t.id}"><div class="tx"${A({ push: 'invoice-title-edit', params: { id: t.id }, pstate: 'edit' })}><b>${esc(t.name)}</b><span>${esc(B.titleLine(t))}</span></div><button class="ed"${A({ push: 'invoice-title-edit', params: { id: t.id }, pstate: 'edit' })}>编辑</button><button class="del" aria-label="删除 ${esc(t.name)}"${A({ dialog: { title: '删除这个发票抬头？', msg: esc(t.name), ok: '删除', danger: true, then: { tb: 'tt-del', id: t.id, toast: '已删除' } } })}>${I('xmark', 15)}</button></div>`).join('')}</div>
+      return `${head}${pend}<div class="ticketing-b-rows">${B.titles.map((t) => `<div class="ticketing-b-tcell" data-tt="${t.id}"><div class="tx"${A({ push: 'invoice-title-edit', params: { id: t.id }, pstate: 'edit' })}><b>${esc(t.name)}</b><span>${esc(B.titleLine(t))}</span></div><button class="ed"${A({ push: 'invoice-title-edit', params: { id: t.id }, pstate: 'edit' })}>编辑</button><button class="del" aria-label="删除 ${esc(t.name)}"${A({ dialog: { title: '删除发票抬头', msg: '删除后不影响已提交的申请。', ok: '删除', danger: true, cancel: '取消', then: { tb: 'tt-del', id: t.id, toast: '已删除' } } })}>${I('xmark', 15)}</button></div>`).join('')}</div>
         <div class="group-foot">默认抬头会在申请开票时自动选中</div>${foot}`;
     },
     bind: (root, ctx) => {
@@ -211,7 +212,7 @@
     id: 'invoice-title-edit', title: '发票抬头', area: '发票', route: '/subpackageMember/invoice-title-edit/index',
     states: ['normal', 'edit', 'loading', 'error', 'signed-out', 'unavailable', 'submitting', 'failed', 'unknown'],
     sheets: { cs: B.csSheet },
-    nav: (ctx) => ({ title: '', right: ctx.state === 'edit' ? [{ icon: 'trash', label: '删除抬头', on: { dialog: { title: '删除这个发票抬头？', ok: '删除', danger: true, then: { tb: 'te-del', id: ctx.params.id || 'h1', toast: '已删除' } } } }] : [] }),
+    nav: (ctx) => ({ title: '', right: ctx.state === 'edit' ? [{ icon: 'trash', label: '删除抬头', on: { dialog: { title: '删除发票抬头', msg: '删除后不影响已提交的申请。', ok: '删除', danger: true, cancel: '取消', then: { tb: 'te-del', id: ctx.params.id || 'h1', toast: '已删除' } } } }] : [] }),
     render: ({ state, params }) => {
       const head = `<div class="ticketing-b-lt">${state === 'edit' || params.id ? '编辑发票抬头' : '新增发票抬头'}</div>`;
       if (state === 'signed-out') return head + signed('登录后管理发票抬头');

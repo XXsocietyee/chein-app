@@ -48,7 +48,9 @@
 
   /* ====================== 通行证详情 ====================== */
   function passBar(state, p) {
+    if (state === 'error') return '';
     if (state === 'signed-out') return `<button class="btn primary"${on({ push: 'login' })}>购买</button>`;
+    if (state === 'checkout') return `<button class="btn primary"${on({ push: 'checkout', params: { id: p.id } })}>去报名</button><div class="tiny faint" style="text-align:center">该商品需在活动报名中购买</div>`;
     if (state === 'unavailable') return `<button class="btn primary" disabled>暂不可购买</button><div class="tiny faint" style="text-align:center">当前设备暂不支持开通</div>`;
     if (state === 'requote') return `<div class="tiny" style="text-align:center;color:#FFB340">报价暂不可用</div><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button>`;
     const gift = M.forGift || state === 'gift';
@@ -56,14 +58,15 @@
   }
   P.page({
     id: 'market-pass', title: '通行证详情', area: '票务 · 通行证', route: '/subpackageMember/market/pass/index',
-    states: ['normal', 'gift', 'signed-out', 'unavailable', 'requote', 'loading', 'missing-param'],
+    states: ['normal', 'gift', 'signed-out', 'unavailable', 'requote', 'checkout', 'loading', 'error', 'missing-param'],
     refs: { 'missing-param': 'F305-market-pass-missing-param' },
     nav: { title: '' },
     sheets: {
-      giftDone: () => `<h4>礼品已买好</h4><div class="ticketing-a-sheet"><div class="sub">领取前你和好友都不能游玩</div><div class="ticketing-a-pass" style="animation:none">${'<small>GIFT PASS</small><b>外滩夜行 7 日通票</b><span class="tiny">待好友领取</span>'}</div><button class="btn primary" data-sheet="share">${I('share', 18)}发给好友</button><button class="btn secondary" style="margin-top:10px"${on({ push: 'market', params: {} })}>稍后再发</button></div>`,
+      giftDone: () => `<h4>礼品已买好</h4><div class="ticketing-a-sheet"><div class="sub">领取前你和好友都不能游玩</div><div class="ticketing-a-pass" style="animation:none">${'<small>GIFT PASS</small><b>外滩夜行 7 日通票</b><span class="tiny">待好友领取</span>'}</div><button class="btn primary" data-sheet="share">${I('share', 18)}发给好友</button><button class="btn secondary" style="margin-top:10px" data-dialog='${esc(JSON.stringify({ title: '礼品还没发给好友', msg: '离开后无法再次发送领取链接', ok: '仍要离开', cancel: '去发送', then: { push: 'market' } }))}'>稍后再发</button></div>`,
     },
     render: ({ state, params }) => {
       if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:160px"></div><div class="sk" style="height:180px"></div></div>`;
+      if (state === 'error') return ui.error({ title: '加载失败', label: '重试' });
       if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '商品不存在或已下架', action: { label: '返回', on: { back: '' } } });
       const p = prod(params.id);
       M.forGift = state === 'gift';

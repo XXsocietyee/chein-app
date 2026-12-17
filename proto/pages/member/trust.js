@@ -69,13 +69,15 @@
   /* ============ report-detail · /subpackageMember/report-detail/index ============ */
   P.page({
     id: 'report-detail', title: '举报进度', area: '我的', route: '/subpackageMember/report-detail/index',
-    states: ['normal', 'appealing', 'investigating', 'loading', 'missing-param', 'no-permission', 'error'],
+    states: ['normal', 'appealing', 'investigating', 'loading', 'missing-param', 'no-permission', 'error', 'no-timeline', 'appeal-fail', 'appeal-unknown'],
     nav: { title: '' },
     sheets: {
       appealForm: () => `<h4>提交申诉</h4><div class="pad"><textarea class="member-ta" id="m-ap-t" maxlength="300" placeholder="说明你对处理结论的异议和相关事实" data-mcount="m-ap-c">${esc(M.appealDraft || '')}</textarea><div class="member-count" id="m-ap-c">${(M.appealDraft || '').length}/300</div><div class="member-hint err" id="m-ap-h"></div><div style="height:10px"></div><button class="btn primary" data-mact="apNext">下一步</button></div>`,
       appealConfirm: () => `<h4>确认提交申诉</h4><div class="pad"><p class="muted small" style="margin:0">提交后举报会进入「申诉中」，申诉说明提交后不能修改。</p><div class="member-quote">${esc(M.appealDraft || '')}</div><div class="row"><button class="btn secondary" data-sheet="appealForm">返回修改</button><button class="btn primary" data-mact="apSubmit" data-keep>确认提交</button></div></div>`,
-      appealBusy: () => `<h4>提交申诉</h4>${res('wait', '正在提交申诉…')}<div style="height:20px"></div>`,
+      appealBusy: () => `<h4>提交申诉</h4>${res('wait', '正在提交申诉…')}<div class="pad"><button class="btn primary busy">提交中</button></div>`,
       appealOk: () => `<h4>申诉已受理</h4>${res('ok', '申诉已受理', '受理编号 AP-0931。平台会重新调查，结果会更新在举报进度里。', '<button class="btn primary" data-state="appealing">知道了</button>')}`,
+      appealFail: () => `<h4>申诉没有提交成功</h4><div class="pad"><p style="margin-top:0">申诉没有提交成功，请稍后再试</p><button class="btn primary" data-close>知道了</button></div>`,
+      appealUnknown: () => `<h4>还没确认申诉是否提交</h4><div class="pad"><p style="margin-top:0">网络异常，暂时没读到申诉记录。再试一次不会重复提交。</p><div class="row"><button class="btn secondary" data-close>稍后再看</button><button class="btn primary" data-mact="apRetry">再试一次</button></div></div>`,
     },
     render: ({ state, params }) => {
       const head = '<div class="lt">举报进度</div>';
@@ -87,18 +89,23 @@
       if (state === 'investigating') r = M.reports[1];
       const appealing = state === 'appealing';
       const stage = appealing ? '申诉中' : r.stage, tone = appealing ? 'orange' : r.tone;
-      const nodes = [['举报已提交', r.created]].concat(r.stage === '已受理' || r.stage === '调查中' || r.decided ? [['进入「已受理」', r.created.replace(/\d\d:\d\d$/, '22:30')]] : []).concat(r.stage === '调查中' || r.decided ? [['进入「调查中」', '2026-12-09 10:00']] : []).concat(r.decided ? [['进入「' + r.stage + '」', '2026-12-05 18:20']] : []).concat(appealing ? [['已提交申诉', '刚刚']] : []);
+      const nodes = state === 'no-timeline' ? [] : [['举报已提交', r.created]].concat(r.stage === '已受理' || r.stage === '调查中' || r.decided ? [['进入「已受理」', r.created.replace(/\d\d:\d\d$/, '22:30')]] : []).concat(r.stage === '调查中' || r.decided ? [['进入「调查中」', '2026-12-09 10:00']] : []).concat(r.decided ? [['进入「' + r.stage + '」', '2026-12-05 18:20']] : []).concat(appealing ? [['已提交申诉', '刚刚']] : []);
       return `${head}<div class="member-card"><div class="between" style="margin-bottom:6px"><h4 style="margin:0">${esc(r.target)} · ${esc(r.reason)}</h4>${M.tag(stage, tone)}</div><p>${appealing ? '申诉已受理，平台会重新调查' : esc(r.hint)}</p><div class="tiny faint">提交于 ${esc(r.created)}</div>${r.eta && !appealing ? `<div class="tiny faint">${esc(r.eta)}</div>` : ''}<div class="tiny" style="color:var(--green);margin-top:8px">${I('lock', 12)} 被举报方看不到你的身份和举报内容</div></div>
         ${r.decision ? `<div class="group-title">处理结论</div><div class="member-card"><p style="margin:0;color:var(--ink)">${esc(r.decision)}</p></div>` : ''}
         ${r.desc ? `<div class="group-title">你的举报说明</div><div class="member-card"><p style="margin:0">${esc(r.desc)}</p></div>` : ''}
-        <div class="group-title">处理进度</div><div class="member-card"><div class="member-tl">${nodes.map((n, i) => `<div class="n${i === nodes.length - 1 ? ' cur' : ''}"><b>${esc(n[0])}</b><span>${esc(n[1])}</span></div>`).join('')}</div></div>
+        <div class="group-title">处理进度</div><div class="member-card">${nodes.length ? `<div class="member-tl">${nodes.map((n, i) => `<div class="n${i === nodes.length - 1 ? ' cur' : ''}"><b>${esc(n[0])}</b><span>${esc(n[1])}</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">暂时还没有进度记录</p>'}</div>
         <div class="pad" style="margin-top:6px">${r.appealable && !appealing ? '<button class="btn secondary" data-sheet="appealForm">提交申诉</button>' : appealing ? '<div class="small muted" style="text-align:center">申诉已受理，复核结果会更新在这里</div>' : ''}</div>
         <button class="member-lnk" data-push="report-list">查看我的全部举报</button><div style="height:30px"></div>`;
+    },
+    bind: (root, { state }) => {
+      if (state === 'appeal-fail') setTimeout(() => { if (root.isConnected) P.openSheet('appealFail'); }, 380);
+      if (state === 'appeal-unknown') setTimeout(() => { if (root.isConnected) P.openSheet('appealUnknown'); }, 380);
     },
   });
   Object.assign(M.act, {
     apNext: () => { const t = document.getElementById('m-ap-t'); M.appealDraft = t.value.trim(); if (M.appealDraft.length < 10) { document.getElementById('m-ap-h').textContent = '请至少写 10 个字说明异议'; return; } P.closeOverlays(); setTimeout(() => P.openSheet('appealConfirm'), 320); },
     apSubmit: () => { P.openSheet('appealBusy'); setTimeout(() => P.openSheet('appealOk'), 1100); },
+    apRetry: () => { P.openSheet('appealBusy'); setTimeout(() => P.openSheet('appealOk'), 1100); },
   });
 
   /* ============ complaint · /subpackageMember/complaint/index ============ */
