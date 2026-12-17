@@ -40,6 +40,13 @@ struct ParticipationDetailScreen: View {
                         detail: L12Copy.linkIncomplete.text(lang),
                         action: L12Copy.backToList.text(lang)
                     ) { session.back() }
+                } else if live == "signed-out" {
+                    issue(
+                        title: L12Copy.recordSignedOutTitle.text(lang),
+                        detail: L12Copy.recordSignedOutDetail.text(lang),
+                        symbol: "person",
+                        action: L12Copy.login.text(lang)
+                    ) { session.open(CheinLink.to("login")) }
                 } else if live == "loading" {
                     loading
                 } else if live == "error" {

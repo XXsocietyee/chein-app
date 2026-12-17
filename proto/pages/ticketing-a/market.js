@@ -114,7 +114,7 @@
   /* ====================== 通行证订单 ====================== */
   P.page({
     id: 'market-pass-order', title: '通行证订单', area: '票务 · 通行证', route: '/subpackageMember/market/pass-order/index',
-    states: ['normal', 'pending', 'refund-form', 'refunding', 'refunded', 'refund-rejected', 'loading', 'error', 'missing-param'],
+    states: ['normal', 'pending', 'refund-form', 'refunding', 'refunded', 'refund-rejected', 'loading', 'error', 'missing-param', 'signed-out'],
     refs: { 'missing-param': 'F316-market-pass-order-missing-param' },
     nav: { title: '' },
     render: ({ state }) => {
@@ -122,6 +122,8 @@
       if (state === 'loading') return head + ui.skeleton('list');
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '缺少订单信息', action: { label: '返回', on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '加载失败' });
+      /* State gap (account area): opened from a payment notice or order link after the session expired. */
+      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看订单', detail: '登录购买通行证的账号，查看订单和退款进度' });
       const st = { normal: '已购买 · 首次游玩时开始计算有效期', pending: '待付款', 'refund-form': '已购买', refunding: '已购买', refunded: '已退款', 'refund-rejected': '已购买' }[state];
       const refund = { refunding: '退款审核中', refunded: '已退款', 'refund-rejected': '退款申请未通过' }[state];
       const rows = [`<div class="ticketing-a-row"><span style="color:var(--ink)">城瘾30天通行证<br><span class="tiny faint">月卡 · 30 天</span></span><b>¥19.90</b></div>`, `<div class="ticketing-a-row">订单状态<b>${st}</b></div>`];

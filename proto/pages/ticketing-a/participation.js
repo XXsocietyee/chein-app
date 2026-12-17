@@ -41,13 +41,15 @@
 
   P.page({
     id: 'participation-detail', title: '参与详情', area: '票务 · 参与', route: '/subpackageMember/mycanyuinfo/mycanyuinfo',
-    states: ['normal', 'completed', 'loading', 'error', 'missing-param'],
+    states: ['normal', 'completed', 'loading', 'error', 'missing-param', 'signed-out'],
     refs: { normal: 'D11-mycanyuinfo-content', 'missing-param': 'D12-mycanyuinfo-missing' },
     nav: { title: '' },
     render: ({ state, params }) => {
       const head = '<div class="lt">参与详情</div>';
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '缺少参与记录', detail: '这条链接不完整', action: { label: '返回我的参与', on: { back: '' } } });
       if (state === 'loading') return head + ui.skeleton('detail');
+      /* State gap (account area): a reminder or shared link opened while signed out. */
+      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看参与详情', detail: '登录报名的账号，查看核销码、队伍和成绩' });
       if (state === 'error') return head + ui.error({ title: '参与详情加载失败' });
       const r = records.find((x) => x.id === params.id) || records[0];
       const done = state === 'completed';
