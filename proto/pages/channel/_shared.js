@@ -857,7 +857,7 @@
     const pics = ['fe-night.jpg', 'shanghai-slice.jpg', 'city-camera.jpg', 'flavor-tour.jpg', 'treasure-hunter.jpg'];
     if (k === 'image' || k === 'camera') return CH.later(inOv, () => P.openSheet('chanPhotos'));
     if (k === 'location') return CH.later(inOv, () => P.openSheet('chanLocation'));
-    if (k === 'route') return CH.later(inOv, () => P.openSheet('chanRoutes'));
+    if (k === 'route') return CH.later(inOv, () => { if (CH.curState().indexOf('routes-') !== 0) CH.routeMode = ''; P.openSheet('chanRoutes'); });
     if (k === 'voice') return CH.acts.voiceMode(true);
     if (k === 'pic') CH.send(S, { type: 'image', src: img(pics[el.dataset.i || 0] || pics[0]) });
   };
@@ -899,13 +899,30 @@
   CH.chatSheets = {
     chanPhotos: () => `<h4>选择图片</h4><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 12px">${['fe-night.jpg', 'shanghai-slice.jpg', 'city-camera.jpg', 'flavor-tour.jpg', 'treasure-hunter.jpg', 'heat-escape.jpg'].map((n, i) => `<button style="border:0;padding:0;background:none;cursor:pointer;aspect-ratio:1;border-radius:8px;overflow:hidden" ${CH.act('sendPhoto', i)} aria-label="发送第 ${i + 1} 张"><img src="${img(n)}" alt="" style="width:100%;height:100%;object-fit:cover"></button>`).join('')}</div><div class="pad" style="margin-top:14px"><button class="btn secondary" ${CH.act('cameraShot')}>${I('camera', 18)}拍摄</button></div>`,
     chanLocation: () => `<h4>发送位置</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索地点" aria-label="搜索地点" data-chan-filter=".channel-srow"></div><div class="channel-sheet-list">${[['我的位置', '上海市黄浦区中山东一路 · 精确到 15 米'], ['老码头', '上海市黄浦区中山南路 505 号'], ['四行仓库', '上海市静安区光复路 1 号'], ['豫园', '上海市黄浦区福佑路 168 号'], ['武康大楼', '上海市徐汇区淮海中路 1850 号']].map(([n, a]) => `<div class="channel-srow" ${CH.act('sendLocation', { name: n, addr: a })} role="button"><span class="channel-card" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;background:rgba(10,132,255,.18);color:#64A8FF;border:0">${I('pin', 20)}</span><div class="tx"><b>${n}</b><span>${a}</span></div></div>`).join('')}</div>`,
-    chanRoutes: () => `<h4>选择路线</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索路线" aria-label="搜索路线" data-chan-filter=".channel-srow"></div><div class="channel-sheet-list">${P.data.topics.map((tp) => `<div class="channel-srow" ${CH.act('sendRoute', tp.id)} role="button"><img src="${tp.img}" alt=""><div class="tx"><b>${tp.title}</b><span>${(3 + tp.price / 20).toFixed(1)} km · ${4 + (tp.price % 4)} 个点</span></div></div>`).join('')}<div class="state-box" data-chan-none hidden style="margin:10px 16px;padding:20px"><b style="font-size:15px">没有找到路线</b><p>换个关键词试试</p></div></div>`,
+    chanRoutes: () => {
+      const head = `<h4>选择路线</h4><div class="searchf" style="margin-bottom:10px">${I('search', 16)}<input placeholder="搜索路线" aria-label="搜索路线" data-chan-filter=".channel-srow"></div>`;
+      if (CH.routeMode === 'loading') return head + P.ui.skeleton('list');
+      if (CH.routeMode === 'error') return head + `<div class="banner err" style="margin:8px 16px">路线没有加载 <button class="link" ${CH.act('routeRetry')}>重试</button></div>`;
+      return head + `<div class="channel-sheet-list">${P.data.topics.map((tp) => `<div class="channel-srow" ${CH.act('sendRoute', tp.id)} role="button"><img src="${tp.img}" alt=""><div class="tx"><b>${tp.title}</b><span>${(3 + tp.price / 20).toFixed(1)} km · ${4 + (tp.price % 4)} 个点</span></div></div>`).join('')}<div class="state-box" data-chan-none hidden style="margin:10px 16px;padding:20px"><b style="font-size:15px">没有找到路线</b><p>换个关键词试试</p></div></div>`;
+    },
+    reviewLog: () => {
+      const mode = CH.reviewMode || 'ready';
+      const detail = mode === 'loading'
+        ? '<p role="status">正在读取当前审核记录…</p>'
+        : mode === 'error'
+          ? `<div class="banner err">审核记录没有加载<p class="small" style="margin:6px 0 0">网络异常，审核记录没有加载</p><button class="link" ${CH.act('reviewRetry')}>重试</button></div>`
+          : '<p>当前审核状态：审核未通过</p><p>今天 09:12 提交审核</p><p>今天 09:40 审核未通过：含广告</p>';
+      return `<h4>生成时记录</h4><div class="pad"><p style="margin-top:0">你提交的内容未通过审核</p><p>原因：含广告</p><p>联系客服并提供任务编号</p><div class="group-title" style="margin:12px 0 8px">当前审核记录</div>${detail}</div>`;
+    },
     chanEmoji: () => `<h4>表情</h4><div class="channel-emojis">${CH.emojis.map((e) => `<button data-keep ${CH.act('insertEmoji', e)} aria-label="${e}">${e}</button>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
     chanForward: () => `<h4>转发给</h4><div class="channel-sheet-list">${Object.values(CH.convs).filter((c) => !c.sys && !c.hidden && !c.left && !c.readonly).map((c) => `<div class="channel-pick" ${CH.act('forwardTo', c.id)} role="button"><span class="mav" style="background:${c.color || person(c.peer).color || '#555'}">${c.peer && person(c.peer).avatar ? `<img src="${person(c.peer).avatar}" alt="">` : esc(c.letter || person(c.peer).letter || c.name[0])}</span><div class="tx"><b>${esc(c.name)}</b><span>${c.kind === 'channel' ? '频道 · ' + (c.members || []).length + ' 人' : '私信'}</span></div>${I('chev', 14)}</div>`).join('')}</div>`,
   };
   CH.acts.cameraShot = () => { P.toast('拍摄完成'); setTimeout(() => CH.acts.sendPhoto(2), 400); };
   CH.acts.forwardTo = (id) => { const c = CH.convs[id]; P.toast('已转发给 ' + (c ? c.name : '')); };
   CH.acts.unblock = () => P.openDialog({ title: '解除拉黑？', msg: '解除后可以继续和对方聊天。', ok: '解除拉黑', then: { state: 'normal' } });
+  CH.acts.openReview = () => { CH.reviewMode = CH.reviewMode || 'ready'; P.openSheet('reviewLog'); };
+  CH.acts.reviewRetry = () => { CH.reviewMode = 'ready'; setTimeout(() => P.openSheet('reviewLog'), 340); };
+  CH.acts.routeRetry = () => { CH.routeMode = ''; setTimeout(() => P.openSheet('chanRoutes'), 340); };
 
   // live filtering inside sheets
   document.addEventListener('input', (e) => {

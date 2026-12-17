@@ -446,13 +446,16 @@
   const CP = { q: '', target: 'ed' };
   ROOTS.cp = () => CP;
   function cpList() {
+    if (CP.mode === 'error') return `<div class="state-box" style="margin:20px 16px"><span class="ico">${I('warn', 26)}</span><b>合作者列表加载失败</b><button class="btn secondary" data-close>稍后添加</button></div>`;
+    if (CP.mode === 'empty') return `<div class="state-box" style="margin:20px 16px"><span class="ico">${I('people', 26)}</span><b>暂无可邀请用户</b><button class="btn secondary" data-close>稍后添加</button></div>`;
     const chosen = CP.target === 'ac' ? AC.collabs : ED.collabs;
     const list = PEOPLE.filter((p) => !CP.q || p.name.toLowerCase().includes(CP.q.toLowerCase()));
+    const more = CP.mode === 'more' ? `<div class="banner err" style="margin:8px 16px">更多合作者加载失败 <button class="link" data-close>重试</button></div>` : '';
     if (!list.length) return `<div class="state-box" style="margin:20px 16px"><span class="ico">${I('people', 26)}</span><b>暂无可邀请用户</b><button class="btn secondary" data-close>稍后添加</button></div>`;
     return list.map((p) => {
       const on = chosen.includes(p.id);
       return `<div class="${C}cpli">${avatarEl(p, 'av')}<div class="tx"><b>${esc(p.name)}</b><span>关注：${esc(p.follow)}</span></div>${p.disabled ? '<button class="btn secondary small" disabled data-ttact="pt-noop">无法邀请</button>' : on ? `<button class="btn secondary small"${act('cpinv', { id: p.id })}>已邀请</button>` : `<button class="btn secondary small"${act('cpinv', { id: p.id })}>邀请</button>`}</div>`;
-    }).join('');
+    }).join('') + more;
   }
   SHEETS.collab = () => `<div data-pt-sheet="collab"><h4>选择合作者</h4><p class="${C}cp-note">合作者可编辑内容，不参与结算</p><div class="searchf" style="margin-bottom:8px">${I('search', 16)}<input data-ptf="cp.q" data-live="cp" value="${esc(CP.q)}" placeholder="搜索" aria-label="搜索合作者"></div><div data-pt-cplist>${cpList()}</div></div>`;
   LIVE.cp = () => { const l = document.querySelector('#sheet [data-pt-cplist]'); if (l) l.innerHTML = cpList(); };
@@ -1027,7 +1030,14 @@
   ACTS.toolcfg = (el) => {
     const t = TOOLS.find((x) => x.key === el.dataset.k);
     if (t.key === 'voice') { ED.sheetMod = 'voice'; P.openSheet('mod', true); return; }
-    P.openActionSheet({ title: t.label + ' · ' + t.sub, items: [{ t: '编辑' + t.label, toast: '已打开' + t.label + '设置' }, { t: '移除这个工具', destructive: true, ttact: 'pt-toolrm', k: t.key }] });
+    const selected = ED.tools.includes(t.key);
+    P.openDialog({ title: t.label, msg: t.sub + (selected ? ' 当前配置：已添加' : ''), cancel: false, ok: '确定', then: { ttact: 'pt-toolcfg2', k: t.key } });
+  };
+  ACTS.toolcfg2 = (el) => {
+    const t = TOOLS.find((x) => x.key === el.dataset.k);
+    if (!t) return;
+    P.closeOverlays();
+    setTimeout(() => P.openActionSheet({ title: t.label + ' · ' + t.sub, items: [{ t: '编辑' + t.label, toast: '已打开' + t.label + '设置' }, { t: '移除这个工具', destructive: true, ttact: 'pt-toolrm', k: t.key }] }), 320);
   };
   ACTS.toolrm = (el) => { P.closeOverlays(); ED.tools = ED.tools.filter((x) => x !== el.dataset.k); P.toast('已移除'); rerender(); };
   /* categories */
@@ -1282,20 +1292,24 @@
       ${AC.registered ? `<p class="small muted" style="margin:0 20px 14px">已登记。如需变更实名信息，请联系平台客服。</p>` : paF('realName', '真实姓名', `<div class="topic-template-pa-c"><input data-ptf="ac.realName" data-errk="realName" maxlength="20" value="${esc(AC.realName)}" placeholder="与身份证一致" aria-label="真实姓名，必填"></div>`, e.realName)
         + paF('idCard', '身份证号', `<div class="topic-template-pa-c"><input data-ptf="ac.idCard" data-errk="idCard" maxlength="18" value="${esc(AC.idCard)}" placeholder="18 位" aria-label="身份证号，必填"></div>`, e.idCard)
         + `<button class="topic-template-pa-consent${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${e.consent ? `<div style="margin:-8px 16px 14px">${errMsg(e.consent)}</div>` : ''}`}
-      ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>活动尚未发布</b>发布失败，请重试<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
+      ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>活动尚未发布</b>发布失败，请重试<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}
+      ${state === 'net-fail' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>保存失败，请重试</b>还没确认是否保存成功，再提交一次即可，不会重复保存<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
   }
   function activityBody(state) {
     if (state === 'loading') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.skeleton('cards')}</div>`;
+    if (state === 'load-error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '活动加载失败', detail: '网络异常，请重试' })}</div>`;
     if (state === 'error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '暂时无法确认身份', detail: '身份校验失败，请重试' })}</div>`;
     if (state === 'signed-out') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后发布活动</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
     if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.noPermission({ title: '暂时不能发布活动', detail: '发布单场活动需要俱乐部主理人身份。', action: { label: '返回', on: { back: '' } } })}<div style="display:flex;justify-content:center;margin-top:-20px"><button class="btn secondary small" data-push="club-apply">申请成为俱乐部主理人</button></div></div>`;
-    if (state === 'review' || state === 'success') {
-      const ok = state === 'success';
-      return `<div class="topic-template-pa"><div class="${C}res"><div class="big${ok ? ' ok' : ''}">${I(ok ? 'check' : 'clock', 40)}</div><h2>${ok ? '活动已发布' : '活动已提交审核'}</h2><p>${ok ? '发布成功，活动已进入项目列表。' : '审核通过后在活动列表展示，结果会通过消息通知你。'}</p></div>
+    if (state === 'review' || state === 'success' || state === 'updated') {
+      const ok = state === 'success' || state === 'updated';
+      const title = state === 'updated' ? '活动已更新' : state === 'success' ? '活动已发布' : '活动已提交审核';
+      const sub = state === 'updated' ? '保存成功，活动已进入项目列表。' : state === 'success' ? '发布成功，活动已进入项目列表。' : '审核通过后在活动列表展示，结果会通过消息通知你。';
+      return `<div class="topic-template-pa"><div class="${C}res"><div class="big${ok ? ' ok' : ''}">${I(ok ? 'check' : 'clock', 40)}</div><h2>${title}</h2><p>${sub}</p></div>
         <div class="${C}sum" role="button" data-push="activity-detail" data-params='{"id":"a1"}'><img src="${AC.cover || 'assets/fe-night.jpg'}" alt=""><div style="flex:1;min-width:0"><b>${esc(AC.name || '外滩夜行 · 周五场')}</b><span>${esc((AC.start ? fmtT(AC.start) : '12月18日 19:30') + ' · ' + AC.tickets.length + ' 个票种')}</span></div>${I('chev', 14)}</div>
         <div class="${C}acts"><button class="btn primary" data-push="my-projects" data-params='{"tab":"activity"}'>查看我的项目</button><button class="btn secondary"${act('acnew')}>再发一场</button></div></div>`;
     }
-    const step = state === 'step2' ? 1 : state === 'step3' || state === 'submitting' || state === 'failed' ? 2 : 0;
+    const step = state === 'step2' ? 1 : state === 'step3' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
     const busy = state === 'submitting';
     const canGo = !Object.keys(stepErrors(step)).length;
     return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">发布活动</div>
@@ -1331,8 +1345,12 @@
     P.nav.setState(STEP_STATE[to]);
   };
   ACTS.accancel = () => {
-    if (!AC.dirty) { P.nav.pop(); return; }
-    P.openDialog({ title: '放弃未发布的活动？', msg: '已填写的内容不会保存。', ok: '放弃', cancel: '继续编辑', danger: true, then: { ttact: 'pt-acdiscard' } });
+    if (!AC.dirty && !AC.editing) { P.nav.pop(); return; }
+    if (AC.editing) {
+      P.openDialog({ title: '放弃未保存的修改？', msg: '这次改动不会写回活动。', ok: '放弃', cancel: '继续编辑', danger: true, then: { ttact: 'pt-acdiscard' } });
+      return;
+    }
+    P.openDialog({ title: '放弃未发布的活动？', msg: '已填写的活动内容不会保留。', ok: '放弃', cancel: '继续编辑', danger: true, then: { ttact: 'pt-acdiscard' } });
   };
   ACTS.acdiscard = () => { P.closeOverlays(); AC = freshAC(); P.nav.pop(); };
   ACTS.acnew = () => { AC = freshAC(); P.nav.setState('normal'); };
@@ -1352,7 +1370,12 @@
   const TS = { pick: '', q: '' };
   ROOTS.ts = () => TS;
   ACTS.actpl = () => { TS.pick = AC.tpl; TS.q = ''; P.openSheet('actpl'); };
-  const tplList = () => { const list = D.games.filter((x) => !TS.q || x.title.includes(TS.q)); return list.length ? `<div class="topic-template-pa-tgrid">${list.map((x) => { const rev = x.id === 'g8'; return `<button class="topic-template-pa-tcard${TS.pick === x.id ? ' on' : ''}${rev ? ' rev' : ''}" role="radio" aria-checked="${TS.pick === x.id}"${act('actplpick', { id: x.id })}><img src="${x.cover}" alt="">${rev ? '<span class="rv">审核中</span>' : ''}<div><b>${esc(x.title)}</b><span>${esc(x.people)} · ${x.mins}分钟</span></div></button>`; }).join('')}</div>` : `<div class="state-box" style="margin:10px 16px"><span class="ico">${I('tray', 26)}</span><b>还没有可用模板</b><button class="btn primary" data-push="publish-template">创建节点玩法</button></div>`; };
+  const tplList = () => {
+    if (TS.mode === 'loading') return ui.skeleton('list');
+    if (TS.mode === 'error') return `<div class="state-box" style="margin:10px 16px"><span class="ico">${I('warn', 26)}</span><b>模板加载失败</b><button class="btn secondary"${act('actpl')}>重试</button></div>`;
+    const list = TS.mode === 'empty' ? [] : D.games.filter((x) => !TS.q || x.title.includes(TS.q));
+    return list.length ? `<div class="topic-template-pa-tgrid">${list.map((x) => { const rev = x.id === 'g8'; return `<button class="topic-template-pa-tcard${TS.pick === x.id ? ' on' : ''}${rev ? ' rev' : ''}" role="radio" aria-checked="${TS.pick === x.id}"${act('actplpick', { id: x.id })}><img src="${x.cover}" alt="">${rev ? '<span class="rv">审核中</span>' : ''}<div><b>${esc(x.title)}</b><span>${esc(x.people)} · ${x.mins}分钟</span></div></button>`; }).join('')}</div>` : `<div class="state-box" style="margin:10px 16px"><span class="ico">${I('tray', 26)}</span><b>还没有可用模板</b><button class="btn primary" data-push="publish-template">创建节点玩法</button></div>`;
+  };
   SHEETS.actpl = () => `<div data-pt-sheet="actpl"><h4>我的模板</h4><div class="searchf" style="margin-bottom:12px">${I('search', 16)}<input data-ptf="ts.q" data-live="tpl" value="${esc(TS.q)}" placeholder="搜索关键字" aria-label="搜索模板"></div><div data-pt-tpllist>${tplList()}</div><div style="padding:16px 16px 0"><button class="btn primary"${act('actpldone')}>完成</button></div></div>`;
   LIVE.tpl = () => { const l = document.querySelector('#sheet [data-pt-tpllist]'); if (l) l.innerHTML = tplList(); };
   ACTS.actplpick = (el) => { if (el.dataset.id === 'g8') { P.toast('审核通过后才能选用'); return; } TS.pick = el.dataset.id; LIVE.tpl(); };
@@ -1420,16 +1443,26 @@
 
   P.page({
     id: 'publish-activity', title: '发布活动', area: '发布', route: '/pages/publish/activity/index',
-    states: ['normal', 'step2', 'step3', 'no-permission', 'submitting', 'success', 'review', 'failed', 'loading', 'error', 'signed-out'],
+    states: ['normal', 'step2', 'step3', 'no-permission', 'submitting', 'success', 'updated', 'review', 'failed', 'net-fail', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
     refs: { normal: 'B53-pubactivity-init', 'no-permission': 'B53-pubactivity-init' },
-    nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${['normal', 'step2', 'step3', 'failed'].includes(state) ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
+    nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${['normal', 'step2', 'step3', 'failed', 'editing', 'net-fail'].includes(state) ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
     sheets: { choice: () => SHEETS.choice(), accats: () => SHEETS.accats(), actpl: () => SHEETS.actpl(), collab: () => SHEETS.collab(), time: () => SHEETS.time() },
     render: ({ state }) => {
       if (state === 'step2') sampleAC();
-      if (['step3', 'submitting', 'failed', 'success', 'review'].includes(state)) sampleAC3();
+      if (['step3', 'submitting', 'failed', 'success', 'review', 'editing', 'updated', 'net-fail'].includes(state)) sampleAC3();
+      AC.editing = state === 'editing';
+      if (state === 'editing') AC.dirty = true;
       if (state === 'step3' || state === 'failed') { /* keep real errors only after a submit attempt */ }
       return activityBody(state);
     },
-    bind: (root, { state }) => { root.dataset.ptState = state; },
+    bind: (root, { state }) => {
+      root.dataset.ptState = state;
+      const openTpl = { 'tpl-loading': 'loading', 'tpl-error': 'error', 'tpl-empty': 'empty' }[state];
+      const openCp = { 'collab-error': 'error', 'collab-empty': 'empty', 'collab-more': 'more' }[state];
+      if (openTpl) { TS.mode = openTpl; setTimeout(() => { if (root.isConnected) P.openSheet('actpl'); }, 400); }
+      else TS.mode = '';
+      if (openCp) { CP.mode = openCp; CP.target = 'ac'; setTimeout(() => { if (root.isConnected) P.openSheet('collab'); }, 400); }
+      else if (!openTpl) CP.mode = '';
+    },
   });
 })(window.Proto);

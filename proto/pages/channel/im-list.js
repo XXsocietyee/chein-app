@@ -45,7 +45,7 @@
 
   P.page({
     id: 'im-list', title: '消息', area: '频道与消息', route: '/subpackageB/pages/im/list/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refresh-error', 'offline', 'outbox'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refresh-error', 'offline', 'outbox', 'merchant', 'invite-error', 'alert-on', 'alert-off', 'alert-unsupported'],
     refs: {},
     nav: { title: '消息', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '全部标为已读', chanact: 'readAll' }, { t: '刷新', chanact: 'refreshList' }, { t: '消息通知设置', push: 'settings' }, { t: '我的举报', push: 'report-list' }] } } }] },
     sheets: {
@@ -62,10 +62,16 @@
       const tabs = `<div class="seg" data-seg data-pane="imtab" style="margin-bottom:8px"><span class="thumb"></span><button class="${sel === 0 ? 'sel' : ''}" data-p="0">收件箱<span data-chan-total="im">${CH.totalUnread('im') ? ' ' + CH.totalUnread('im') : ''}</span></button><button class="${sel === 1 ? 'sel' : ''}" data-p="1">发件箱</button></div>`;
       if (state === 'loading') return tabs + ui.skeleton('list').replace(/width:112px;height:70px/g, 'width:60px;height:60px;border-radius:50%');
       if (state === 'error') return tabs + ui.error({ title: '加载失败', detail: '消息加载失败，请重试' });
+      const merchant = ['merchant', 'alert-on', 'alert-off', 'alert-unsupported'].includes(state);
+      const alertOn = state === 'alert-on';
+      const alertNote = { 'alert-on': '已开启邀约提醒', 'alert-off': '未开启邀约提醒', 'alert-unsupported': '当前微信版本不支持邀约提醒' }[state] || '';
+      const strip = merchant ? `<div class="card" style="margin:0 16px 12px"><div class="between"><b>协作邀请</b><span class="small" style="display:flex;align-items:center;gap:8px">邀约提醒 <button class="toggle${alertOn ? ' on' : ''}" ${CH.act('inviteAlert', { on: alertOn ? 0 : 1 })} aria-label="邀约提醒" aria-pressed="${alertOn}"></button></span></div>${alertNote ? `<p class="small muted" style="margin:8px 0 0">${alertNote}</p>` : ''}<button class="btn secondary" style="margin-top:10px" ${CH.act('openInvite', { id: 'iv1', box: 'in' })}>外滩夜行 · 待确认</button></div>` : '';
+      const predict = merchant ? `<div class="group" style="margin-bottom:8px"><div class="cell" data-toast="预测待答在主办工具里" role="button"><div class="tx"><b>预测待答</b><span>待公布答案</span></div>${I('chev', 14)}</div></div>` : '';
+      const inviteErr = state === 'invite-error' ? `<div class="banner err">${I('warn', 16)}邀请暂时没读到 <button class="link" style="margin-left:auto" ${CH.act('retryInvites')}>重试</button></div>` : '';
       const convs = Object.values(CH.convs).filter((c) => c.kind === 'im' && !c.hidden);
       const inbox = state === 'empty'
         ? ui.empty({ icon: 'bubble', title: '还没有消息', action: { label: '去发现找人', on: { tab: 'clubs' } } })
-        : `${state === 'refresh-error' ? `<div class="banner err">${I('wifioff', 16)}没刷新成功，显示的是之前的消息 <button class="link" style="margin-left:auto" ${CH.act('refreshList')}>重试</button></div>` : ''}${state === 'offline' ? ui.offline() : ''}<div data-chan-refresh></div>${CH.invites.in.map((v) => inviteRow(v, 'in')).join('')}${convs.map(convRow).join('')}<div class="tiny faint" style="text-align:center;padding:18px 0">左滑会话可标已读、免打扰或删除</div>`;
+        : `${state === 'refresh-error' ? `<div class="banner err">${I('wifioff', 16)}没刷新成功，显示的是之前的消息 <button class="link" style="margin-left:auto" ${CH.act('refreshList')}>重试</button></div>` : ''}${inviteErr}${state === 'offline' ? ui.offline() : ''}<div data-chan-refresh></div>${strip}${predict}${merchant ? '' : CH.invites.in.map((v) => inviteRow(v, 'in')).join('')}${convs.map(convRow).join('')}<div class="tiny faint" style="text-align:center;padding:18px 0">左滑会话可标已读、免打扰或删除</div>`;
       const outbox = state === 'empty' ? ui.empty({ icon: 'tray', title: '还没有发出的邀请' }) : CH.invites.out.map((v) => inviteRow(v, 'out')).join('');
       return tabs + ui.pane('imtab', 0, inbox, sel) + ui.pane('imtab', 1, outbox, sel);
     },
@@ -102,6 +108,12 @@
     setTimeout(() => { slot.innerHTML = ''; P.toast('已是最新'); }, 900);
   };
   CH.acts.openInvite = (a) => { CH.curInvite = a; P.openSheet('invite'); };
+  CH.acts.inviteAlert = (a) => {
+    const on = String(a.on) !== '0';
+    P.toast(on ? '已开启邀约提醒' : '未开启邀约提醒');
+    P.nav.setState(on ? 'alert-on' : 'alert-off');
+  };
+  CH.acts.retryInvites = () => { P.toast('邀请暂时没读到'); P.nav.setState('normal'); };
   CH.acts.inviteAnswer = (a) => {
     const v = CH.invites.in.find((x) => x.id === a.id); if (!v) return;
     v.status = a.ok ? '已接受' : '已拒绝'; v.tone = a.ok ? 'ok' : 'no';
