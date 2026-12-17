@@ -132,7 +132,7 @@ struct L08OpPill: View {
     var compact: Bool = false
     var ready: Bool = true
     var busy: Bool = false
-    var haptic: CheinHaptic = .medium
+    var haptic: CheinHaptic = .light
     let action: () -> Void
     @State private var taps = 0
     @State private var blocked = 0
@@ -169,7 +169,7 @@ struct L08OpPill: View {
         }
         .buttonStyle(L08OpPressStyle(scale: 0.97))
         .cheinHaptic(haptic, trigger: taps)
-        .cheinHaptic(.warning, trigger: blocked)
+        .cheinHaptic(.light, trigger: blocked)
     }
 }
 
@@ -197,7 +197,7 @@ struct L08OpStateBox: View {
                     .multilineTextAlignment(.center)
             }
             if let primary, let action {
-                L08OpPill(title: primary, kind: secondaryStyle ? .secondary : .primary, compact: true, busy: busy, haptic: secondaryStyle ? .light : .medium, action: action)
+                L08OpPill(title: primary, kind: secondaryStyle ? .secondary : .primary, compact: true, busy: busy, haptic: .light, action: action)
                     .padding(.top, CheinRadius.xs + 2)
             }
         }
@@ -268,7 +268,7 @@ struct L08OpInlineErr: View {
     }
 }
 
-/// `.btn.danger`: a red-tinted full-width pill with red ink (not a solid red slab); warning haptic on tap.
+/// `.btn.danger`: a red-tinted full-width pill with red ink (not a solid red slab). Press is a light impact.
 struct L08OpDangerPill: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
@@ -288,7 +288,7 @@ struct L08OpDangerPill: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(L08OpPressStyle(scale: 0.97))
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -433,7 +433,7 @@ struct L08OpChip: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(L08OpPressStyle())
-        .cheinHaptic(disabled ? .warning : .selection, trigger: taps)
+        .cheinHaptic(disabled ? .light : .selection, trigger: taps)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

@@ -39,6 +39,9 @@ struct L08DtPushedPage: View {
     @State private var width: CGFloat = 1
     @State private var armed = false
     @State private var childHandlesBack = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
+    @State private var popToken = 0
 
     var body: some View {
         CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
@@ -46,7 +49,8 @@ struct L08DtPushedPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground)
-        .offset(x: max(drag, 0))
+        .offset(x: drag)
+        .cheinHaptic(.selection, trigger: snapTick)
         .background {
             GeometryReader { geo in
                 CheinColor.ground.opacity(0)
@@ -88,23 +92,42 @@ struct L08DtPushedPage: View {
                 if !armed {
                     guard fromEdge, horizontal, value.translation.width > 0 else { return }
                     armed = true
+                    popToken += 1
                 }
-                drag = max(0, value.translation.width)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L08Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = value.translation.width > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    snapTick += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 let wasArmed = armed
                 armed = false
                 guard wasArmed else { return }
-                if value.predictedEndTranslation.width > width * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish) {
+                let projected = value.predictedEndTranslation.width
+                if projected > width * 0.5 {
+                    if snapArmed == false { snapTick += 1 }
+                    snapArmed = false
+                    popToken += 1
+                    let token = popToken
+                    withAnimation(L08Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: value.velocity.width)) {
                         drag = width
                     } completion: {
+                        guard token == popToken else { return }
                         drag = 0
                         guard !childHandlesBack else { return }
                         dismiss()
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) {
+                    snapArmed = false
+                    withAnimation(L08Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
                         drag = 0
                     }
                 }
@@ -119,7 +142,7 @@ struct L08DtBusyPill: View {
     var primary: Bool = true
     var destructive: Bool = false
     var busy: Bool = false
-    var haptic: CheinHaptic = .medium
+    var haptic: CheinHaptic = .light
     let action: () -> Void
     @State private var taps = 0
 

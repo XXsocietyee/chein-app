@@ -93,7 +93,7 @@ struct L08ReadyButton: View {
     var body: some View {
         let showTitle = !busy || busyKeepsTitle
         return ZStack {
-            CheinButton(title.text(lang), kind: kind, haptic: ready && !busy ? .medium : .warning, action: action)
+            CheinButton(title.text(lang), kind: kind, haptic: .light, action: action)
                 .opacity(showTitle ? (ready || busyKeepsTitle ? 1 : 0.38) : 0)
             if busy && !busyKeepsTitle {
                 ProgressView()
@@ -340,6 +340,8 @@ struct L08DragSheet<Content: View>: View {
     @State private var sheetHeight: CGFloat = 400
     @State private var dismisses = 0
     @State private var generation = 0
+    @State private var snapArmed = false
+    @State private var closeTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -472,19 +474,37 @@ struct L08DragSheet<Content: View>: View {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
                 guard !buried else { return }
-                let raw = value.translation.height
+                closeTask?.cancel()
+                closing = false
+                visible = true
                 dragging = true
-                offset = raw < 0 ? -pow(-raw, 0.7) : raw
+                let raw = value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    offset = raw < 0 ? -pow(-raw, 0.7) : raw
+                }
+                let travel = max(sheetHeight, 1)
+                let inZone = raw > travel * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    dismisses += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
                 let travel = max(sheetHeight, 1)
-                let projected = value.translation.height + value.velocity.height * 0.2
+                let projected = value.predictedEndTranslation.height
                 if projected > travel * 0.5 {
-                    requestClose(travel)
+                    requestClose(travel, velocity: value.velocity.height, tick: snapArmed == false)
                 } else {
-                    withAnimation(CheinMotion.sheet) { offset = 0 }
+                    snapArmed = false
+                    withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                        offset = 0
+                    }
                 }
             }
     }
@@ -506,18 +526,20 @@ struct L08DragSheet<Content: View>: View {
         }
     }
 
-    private func requestClose(_ travel: CGFloat) {
-        guard visible, !closing, !buried else { return }
+    private func requestClose(_ travel: CGFloat, velocity: CGFloat = 0, tick: Bool = true) {
+        guard visible, !buried else { return }
+        closeTask?.cancel()
         closing = true
-        dismisses += 1
+        if tick { dismisses += 1 }
+        snapArmed = false
         let ticket = generation
-        withAnimation(CheinMotion.sheet) {
+        withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)) {
             visible = false
             offset = travel
         }
-        Task { @MainActor in
+        closeTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
-            guard ticket == generation else { return }
+            guard Task.isCancelled == false, ticket == generation else { return }
             closing = false
             onDismiss()
         }
@@ -556,7 +578,7 @@ struct L08PopCard: View {
                 .opacity(shown ? 1 : 0)
         }
         .animation(CheinMotion.pop, value: shown)
-        .cheinHaptic(dialog.destructive ? .warning : .medium, trigger: confirms)
+        .cheinHaptic(.light, trigger: confirms)
         .cheinHaptic(.light, trigger: cancels)
         .onAppear { withAnimation(CheinMotion.pop) { shown = true } }
         .accessibilityAddTraits(.isModal)
@@ -877,7 +899,7 @@ struct L08FmStateBox: View {
         )
         .padding(.horizontal, CheinSpace.side)
         .padding(.vertical, 28)
-        .cheinHaptic(.medium, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 
     @ViewBuilder private var glyph: some View {

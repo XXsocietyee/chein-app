@@ -1073,7 +1073,7 @@ struct ClubBadgesPage: View {
     /// The sheet's `btn primary` 创建: spins for 900 ms (`A.busy`).
     private var createButton: some View {
         ZStack {
-            CheinButton(CheinCopy(zh: "创建", en: "Create").text(lang), haptic: createReady ? .medium : .warning) { createBadge() }
+            CheinButton(CheinCopy(zh: "创建", en: "Create").text(lang), haptic: .light) { createBadge() }
                 .opacity(creating ? 0 : (createReady ? 1 : 0.38))
             if creating {
                 ProgressView()
@@ -1992,7 +1992,7 @@ struct ClubJoinRequestsPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .animation(CheinMotion.push, value: pending)
             Spacer(minLength: CheinSpace.side)
-            L08RsSmall(title: CheinCopy(zh: "全部通过", en: "Approve all"), enabled: pending > 0 && !offline, haptic: .success) { approveAll() }
+            L08RsSmall(title: CheinCopy(zh: "全部通过", en: "Approve all"), enabled: pending > 0 && !offline, haptic: .light) { approveAll() }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -2018,7 +2018,7 @@ struct ClubJoinRequestsPage: View {
                 L08RsSmall(title: CheinCopy(zh: "拒绝", en: "Decline"), enabled: !busy, haptic: .selection, label: CheinCopy(zh: "拒绝 \(row.name.zh)", en: "Decline \(row.name.en)")) {
                     rejecting = row
                 }
-                L08RsSmall(title: CheinCopy(zh: "通过", en: "Approve"), primary: true, enabled: !busy, haptic: .success, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
+                L08RsSmall(title: CheinCopy(zh: "通过", en: "Approve"), primary: true, enabled: !busy, haptic: .light, label: CheinCopy(zh: "通过 \(row.name.zh)", en: "Approve \(row.name.en)")) {
                     askApprove(row)
                 }
             }
