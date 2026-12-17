@@ -1007,11 +1007,18 @@ struct L17TopicTemplateDetail: View {
     @State private var open = false
     @State private var flip: Int?
     @State private var theme: L17Theme
+    /// Lane id of the theme on screen (a pushed server id `12` reads as `live-12`).
+    @State private var themeKey: String
+    /// Live read (`L17TopicsData.l17Theme`, the public topic template detail the old screen used).
+    @State private var livePhase = "loading"
 
     init(session: Binding<L17Session>) {
         _session = session
         let params = session.wrappedValue.params
-        _theme = State(initialValue: L17TplHandoff.theme(params["id"]))
+        let pushed: String? = params["id"].map { Int($0) != nil ? "live-\($0)" : $0 }
+        let initial = L17TplHandoff.theme(pushed)
+        _theme = State(initialValue: initial)
+        _themeKey = State(initialValue: (pushed.flatMap { L17Live.serverID($0) } != nil ? pushed : nil) ?? initial.id)
         // proto `tt.tabs(['详情', '能力'], params.tab === 'capabilities' ? 1 : 0)`.
         _tab = State(initialValue: params["tab"] == "capabilities" ? 1 : 0)
     }
@@ -1020,9 +1027,27 @@ struct L17TopicTemplateDetail: View {
     private var stops: [L17Node] { chapters.flatMap(\.nodes) }
     private var free: Bool { theme.productType != 1 }
 
+    private var liveMode: Bool {
+        L17Live.isLive && L17Live.themeServerID(themeKey) != nil && session.pageState == "normal"
+    }
+
+    private var phase: String {
+        guard liveMode else { return session.pageState }
+        return livePhase
+    }
+
+    private func loadLive() async {
+        guard liveMode else { return }
+        if L17LiveCache.themeDetails[themeKey] == nil { livePhase = "loading" }
+        let next = await L17Live.loadTheme(themeKey)
+        if let live = L17LiveCache.themeDetails[themeKey] { theme = live }
+        L17LiveCache.chaptersKey = themeKey
+        livePhase = next
+    }
+
     var body: some View {
         Group {
-            switch session.pageState {
+            switch phase {
             case "loading":
                 VStack(spacing: 0) {
                     L17TplBareNav()
@@ -1036,7 +1061,9 @@ struct L17TopicTemplateDetail: View {
                     L17LoadBack(
                         title: L17Copy("主题模板没能打开", "Couldn't open the theme template"),
                         detail: L17Copy("网络异常，主题模板加载失败。", "Network error. The theme template failed to load."),
-                        retry: { session.pageState = "normal" },
+                        retry: {
+                            if liveMode { Task { await loadLive() } } else { session.pageState = "normal" }
+                        },
                         back: { session.back() }
                     )
                     Spacer(minLength: 0)
@@ -1067,6 +1094,8 @@ struct L17TopicTemplateDetail: View {
                 }
             }
         }
+        .onAppear { L17LiveCache.chaptersKey = liveMode ? themeKey : nil }
+        .task { await loadLive() }
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "td-share":

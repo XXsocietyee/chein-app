@@ -21,6 +21,9 @@ enum L17TplHandoff {
     /// proto `findTopicAny(params.id)`: the pushed id first, then the handoff, else the default theme.
     static func theme(_ pushed: String?) -> L17Theme {
         for candidate in [pushed, themeID] {
+            if let id = candidate, let live = L17LiveCache.themeDetails[id] { return live }
+        }
+        for candidate in [pushed, themeID] {
             if let id = candidate, L17Data.themes.contains(where: { $0.id == id }) {
                 return L17Data.theme(id)
             }

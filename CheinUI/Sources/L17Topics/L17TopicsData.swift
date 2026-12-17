@@ -335,6 +335,8 @@ enum L17LiveCache {
     static var chaptersKey: String?
     /// Server ids of shelf / guide games and themes whose lane id is a curated sample id.
     static var gameServerIDs: [String: Int] = [:]
+    /// Themes read from the public topic template detail, by lane id.
+    static var themeDetails: [String: L17Theme] = [:]
     /// Games read from `api/template/info`, by lane id.
     static var games: [String: L17Game] = [:]
     static var themeServerIDs: [String: Int] = [:]
@@ -354,7 +356,7 @@ enum L17LiveCache {
     static var isLive: Bool { provider != nil }
 
     /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
-    static func serverID(_ laneID: String?) -> Int? {
+    nonisolated static func serverID(_ laneID: String?) -> Int? {
         guard let laneID else { return nil }
         if let value = Int(laneID), value > 0 { return value }
         if let last = laneID.split(separator: "-").last, laneID.hasPrefix("live-"), let value = Int(last), value > 0 { return value }
@@ -545,6 +547,52 @@ enum L17LiveCache {
             ))
         }
         return rows
+    }
+
+    /// Server id of a theme lane id (`live-12`, `12`, or a curated theme the server listed).
+    nonisolated static func themeServerID(_ key: String) -> Int? {
+        serverID(key) ?? L17LiveCache.themeServerIDs[key]
+    }
+
+    /// Reads a public topic template (`L17TopicsData.l17Theme`) into the lane cache under `key`
+    /// (theme + chapters). Returns the page phase: normal, missing-param or error.
+    static func loadTheme(_ key: String) async -> String {
+        guard let provider, let id = themeServerID(key) else { return "normal" }
+        switch await provider.l17Theme(id: id) {
+        case .loaded(let value):
+            let live = value.theme
+            let base: L17Theme? = L17LiveCache.themeDetails[key]
+                ?? L17Data.themes.first(where: { $0.id == key })
+                ?? L17Data.sampleThemes.first(where: { $0.key == live.name })
+            let free = live.productType != 1
+            var theme = L17Theme(
+                id: key,
+                key: live.name,
+                title: base?.title ?? copy(live.name),
+                subtitle: base?.subtitle ?? copy(live.subtitle),
+                kind: free ? L17Copy("自由探索", "Free Explore") : L17Copy("城市定向", "City Orienteering"),
+                productType: free ? 2 : 1,
+                minutes: base?.minutes ?? 0,
+                chapters: base?.chapters ?? 0,
+                games: base?.games ?? 0,
+                author: value.author.isEmpty ? (base?.author ?? L17Copy("城瘾", "Chein")) : copy(value.author),
+                official: base?.official ?? value.author.isEmpty,
+                symbol: base?.symbol ?? "map"
+            )
+            if live.minutes > 0 { theme.minutes = live.minutes }
+            if live.chapters > 0 { theme.chapters = live.chapters }
+            if live.games > 0 { theme.games = live.games }
+            L17LiveCache.themeDetails[key] = theme
+            let mapped: [L17Chapter] = chapters(value.chapters, prefix: key)
+            if !mapped.isEmpty { L17LiveCache.chapters[key] = mapped }
+            return "normal"
+        case .empty:
+            return "missing-param"
+        case .failed:
+            return L17LiveCache.themeDetails[key] == nil ? "error" : "normal"
+        case .loading:
+            return "loading"
+        }
     }
 
     /// Short month label for "yyyy-MM".
