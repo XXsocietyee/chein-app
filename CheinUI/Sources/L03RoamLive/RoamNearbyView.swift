@@ -40,7 +40,7 @@ struct RoamNearbyPage: View {
     @State private var liveStarted = false
 
     private var shown: String { mode ?? state }
-    private var isLive: Bool { L03Live.data != nil }
+    private var isLive: Bool { L03Wire.data != nil }
     /// Radius per range option (1 km · 3 km · 5 km · 全城 = the 20 km team read cap).
     private static let radii: [Int] = [1000, 3000, 5000, 20000]
     private var teams: [L03Team] {
@@ -69,7 +69,7 @@ struct RoamNearbyPage: View {
                     if shown == "no-permission" {
                         L03Banner(text: L03Text.needNearby.text(lang), actionTitle: L03Text.turnOn.text(lang)) {
                             confirm = L03Confirm(title: L03Text.allowTitle, message: nil, confirm: L03Text.allow, destructive: false) {
-                                if let data = L03Live.data {
+                                if let data = L03Wire.data {
                                     Task {
                                         if await data.requestLocation() { await loadLive() }
                                     }
@@ -129,7 +129,7 @@ struct RoamNearbyPage: View {
 
     /// Gate (sign-in, location) first, then `GET /api/team/nearby` around the viewer at the picked radius.
     private func loadLive() async {
-        guard let data = L03Live.data else { return }
+        guard let data = L03Wire.data else { return }
         switch data.nearbyGate() {
         case .signedOut:
             mode = "signed-out"
@@ -161,7 +161,7 @@ struct RoamNearbyPage: View {
     }
 
     private func applyLive(_ team: L03Team) {
-        guard let data = L03Live.data else { return }
+        guard let data = L03Wire.data else { return }
         if let status = liveTeam(team.id)?.status, status == .needsTicket {
             chrome.say(L03NearbyLive.needsTicket, lang)
             return

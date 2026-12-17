@@ -21,7 +21,7 @@ struct RoamStartPage: View {
     @State private var liveChoices: [L03StartChoice]?
     @State private var liveStarted = false
 
-    private var isLive: Bool { L03Live.data != nil }
+    private var isLive: Bool { L03Wire.data != nil }
     private var choices: [L03StartChoice] { liveChoices ?? L03Data.choices }
     private var shown: String { mode ?? state }
     private var blocked: Bool { shown == "no-permission" }
@@ -63,7 +63,7 @@ struct RoamStartPage: View {
 
     /// Sign-in, the open local walk, location permission, then the official routes as choices.
     private func loadLive() async {
-        guard let data = L03Live.data else { return }
+        guard let data = L03Wire.data else { return }
         guard data.isSignedIn else {
             mode = "signed-out"
             return
@@ -169,7 +169,7 @@ struct RoamStartPage: View {
                     check(L03Text.permission.text(lang), symbol: "location.fill", sub: nil, value: blocked ? L03Text.off.text(lang) : L03Text.on.text(lang), tint: blocked ? CheinColor.destructive : CheinColor.success) {
                         if blocked {
                             chrome.ask(L03Dialog(title: L03Text.allowTitle, message: L03Text.allowMap, confirm: L03Text.allow, destructive: false) {
-                                if let data = L03Live.data {
+                                if let data = L03Wire.data {
                                     Task {
                                         if await data.requestLocation() { mode = "normal" }
                                     }
@@ -383,9 +383,9 @@ enum L03StartLive {
     )
 
     static func choice(_ route: L03LiveRoute, lang: CheinLang) -> L03StartChoice {
-        let official = L03Live.official(route)
-        let zhLine = L03Live.routeLine(official, lang: .zh)
-        let enLine = L03Live.routeLine(official, lang: .en)
+        let official = L03Wire.official(route)
+        let zhLine = L03Wire.routeLine(official, lang: .zh)
+        let enLine = L03Wire.routeLine(official, lang: .en)
         return L03StartChoice(
             id: route.id,
             name: CheinCopy(zh: route.name, en: route.name),
