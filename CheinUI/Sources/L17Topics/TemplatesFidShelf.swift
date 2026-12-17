@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 private func shelfColor(_ rgb: Int) -> Color {
     Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
@@ -21,7 +22,61 @@ struct L17TemplateShelf: View {
     private enum PublishTarget { case game, theme(String, String) }
     @State private var creatingTheme = false
     @State private var publishTarget: PublishTarget?
+    /// Live reads (`L17TopicsData.l17ShelfThemes` / `l17ShelfGames`); the rows land in `L17LiveCache`.
+    @State private var themesPhase = "loading"
+    @State private var gamesPhase = "loading"
     @Namespace private var tabSpace
+
+    /// The live provider, only for the normal prototype state (other states stay previews).
+    private var provider: L17TopicsData? {
+        session.pageState == "normal" ? L17Live.provider : nil
+    }
+
+    /// Prototype state, or the live phase of the tab on screen.
+    private var shelfState: String {
+        guard provider != nil else { return session.pageState }
+        return session.shelfTab == 0 ? themesPhase : gamesPhase
+    }
+
+    private func loadThemes() async {
+        guard let provider else { return }
+        themesPhase = "loading"
+        let result = await provider.l17ShelfThemes()
+        switch result {
+        case .loaded(let rows):
+            let mapped: [L17Theme] = L17Live.themes(rows, samples: L17Data.sampleThemes)
+            L17LiveCache.themes = mapped
+            themesPhase = mapped.isEmpty ? "empty" : "normal"
+        case .empty:
+            themesPhase = "empty"
+        case .failed:
+            themesPhase = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func loadGames() async {
+        guard let provider else { return }
+        gamesPhase = "loading"
+        let result = await provider.l17ShelfGames()
+        switch result {
+        case .loaded(let rows):
+            let mapped: [L17Game] = L17Live.shelf(rows, samples: L17Data.sampleShelfGames)
+            L17LiveCache.shelfGames = mapped
+            gamesPhase = mapped.isEmpty ? "empty" : "normal"
+        case .empty:
+            gamesPhase = "empty"
+        case .failed:
+            gamesPhase = "error"
+        case .loading:
+            break
+        }
+    }
+
+    private func reloadTab() async {
+        if session.shelfTab == 0 { await loadThemes() } else { await loadGames() }
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -37,7 +92,7 @@ struct L17TemplateShelf: View {
                         top
                             .padding(.horizontal, L17Metric.inset)
                             .padding(.top, L17Metric.tight / 2)
-                        switch session.pageState {
+                        switch shelfState {
                         case "loading":
                             L17Skeleton(rows: 5)
                                 .padding(.top, L17Metric.stack)
@@ -47,7 +102,11 @@ struct L17TemplateShelf: View {
                                 detail: L17Copy("网络开小差了，请稍后重试", "The network blinked. Try again in a moment"),
                                 retry: L17Copy("重新加载", "Try again")
                             ) {
-                                withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" }
+                                if provider != nil {
+                                    Task { await reloadTab() }
+                                } else {
+                                    withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "normal" }
+                                }
                             }
                             .padding(.top, CheinSpace.sectionTop * 2)
                         case "empty":
@@ -86,9 +145,13 @@ struct L17TemplateShelf: View {
                     .padding(.bottom, CheinSpace.sectionTop + L17Metric.stack)
                     .animation(reduceMotion ? nil : CheinMotion.push, value: session.shelfTab)
                 }
-                .padding(.top, session.pageState == "normal" ? -6 : 0)
+                .padding(.top, shelfState == "normal" ? -6 : 0)
                 .refreshable {
-                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    if provider != nil {
+                        await reloadTab()
+                    } else {
+                        try? await Task.sleep(nanoseconds: 700_000_000)
+                    }
                     await MainActor.run {
                         refreshTick += 1
                         session.report(L17Copy("已刷新", "Refreshed"))
@@ -133,6 +196,10 @@ struct L17TemplateShelf: View {
             }
         }
         .onAppear(perform: applyHandoff)
+        .task {
+            await loadThemes()
+            await loadGames()
+        }
         .cheinHaptic(.selection, trigger: tick)
         .cheinHaptic(.success, trigger: refreshTick)
         .l17Chrome($session)
@@ -158,7 +225,7 @@ struct L17TemplateShelf: View {
     private var featIndex: Int { min(max(feat ?? 0, 0), max(featuredTopics.count - 1, 0)) }
 
     private var glow: some View {
-        let showing = session.shelfTab == 0 && session.pageState == "normal" && !featuredTopics.isEmpty
+        let showing = session.shelfTab == 0 && shelfState == "normal" && !featuredTopics.isEmpty
         let tint = showing ? L17TplTint.of(featuredTopics[featIndex]) : Color.clear
         // .topic-template-sh-glow fades at 70% of the 120% × 70% ellipse.
         return GeometryReader { proxy in
