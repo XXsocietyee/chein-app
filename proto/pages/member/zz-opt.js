@@ -126,8 +126,11 @@
   const IMG = ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg', 'assets/heat-escape.jpg', 'assets/midlife-day.jpg', 'assets/treasure-hunter.jpg', 'assets/city-camera.jpg'];
   P.page({
     id: 'collection-book', title: '收集册', area: '我的', route: '/subpackageMember/pages/profile/collection',
-    states: ['normal', 'empty', 'loading'],
+    states: ['normal', 'empty', 'loading', 'error', 'signed-out'],
     render: ({ state, params }) => {
+      // state gap (create area): the book is the player's own collection — needs sign-in, the request can fail
+      if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看你收集的印章和卡片' });
+      if (state === 'error') return ui.error({ detail: '收集册没有加载出来，检查网络后重试' });
       if (state === 'loading') return `<div class="pad gap12">${'<div class="sk" style="height:160px"></div>'.repeat(3)}</div>`;
       if (state === 'empty') return ui.empty({ icon: 'star', title: '收集册还是空的', detail: '完成第一次打卡，就会收到第一枚印章。', action: { label: '开始漫游', on: { push: 'play-hub' } } });
       const order = params.deck ? [params.deck].concat(Object.keys(DECKS).filter((k) => k !== params.deck)) : Object.keys(DECKS);
