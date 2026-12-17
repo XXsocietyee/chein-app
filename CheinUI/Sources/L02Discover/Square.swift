@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // 帖文 (square) — post detail. Prototype: proto/pages/home-search/social.js (square section) and the
 // `.home-search-ph / pb / media / acts / cm / cbar / playcard / viewer` styles in 00-shared.js; sheets follow
@@ -58,6 +59,8 @@ private struct L02SQPic: Identifiable {
     let id: String
     let symbol: String
     let tint: Color
+    /// Live server image (nil for the prototype pictures).
+    var url: String? = nil
 }
 
 private enum L02SQData {
@@ -141,6 +144,8 @@ struct L02Square: View {
     @State private var editBusy = false
     @State private var viewerIndex = 0
     @State private var retryBusy = false
+    /// The live post (nil = prototype sample data).
+    @State private var livePost: L02LiveSquarePost?
 
     @State private var hapLight = 0
     @State private var hapSelect = 0
@@ -172,6 +177,7 @@ struct L02Square: View {
             reset(state)
         }
         .onChange(of: state) { _, next in reset(next) }
+        .task { await loadLive(first: true) }
         .task(id: live) {
             guard live == "submitting" else { return }
             try? await Task.sleep(nanoseconds: L02SQTime.submitting)
@@ -228,13 +234,18 @@ struct L02Square: View {
 
     private var postText: CheinCopy {
         if let edited { return edited }
+        if let livePost { return CheinCopy(zh: livePost.text, en: livePost.text) }
         if live == "long-value" { return L02SquareCopy.long }
         return basePost?.text ?? L02SquareCopy.hub
     }
 
-    private var author: CheinCopy { own ? L02SQData.me : (basePost?.who ?? L02SQData.hubName) }
+    private var author: CheinCopy {
+        if let livePost { return CheinCopy(zh: livePost.author, en: livePost.author) }
+        return own ? L02SQData.me : (basePost?.who ?? L02SQData.hubName)
+    }
 
     private var when: CheinCopy {
+        if let livePost { return CheinCopy(zh: livePost.when, en: livePost.when) }
         // proto.js enDates: "N 小时前" → "Nh ago", "N天前" → "Nd ago".
         if own { return CheinCopy(zh: "2 小时前", en: "2h ago") }
         guard let post = basePost else { return CheinCopy(zh: "405天前", en: "405d ago") }
@@ -246,6 +257,11 @@ struct L02Square: View {
     }
 
     private var pics: [L02SQPic] {
+        if let livePost {
+            return livePost.imageURLs.enumerated().map { index, url in
+                L02SQPic(id: "live-\(index)", symbol: "photo", tint: CheinColor.accent, url: url)
+            }
+        }
         switch live {
         case "no-media": return []
         case "long-value": return L02SQData.longPics
@@ -356,12 +372,81 @@ struct L02Square: View {
     private func retry(_ done: @escaping () -> Void) {
         guard !retryBusy else { return }
         retryBusy = true
+        if L02SocialLive.data != nil {
+            Task { @MainActor in
+                await loadLive(first: false)
+                retryBusy = false
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
             retryBusy = false
             withAnimation(CheinMotion.push) { done() }
             buzz(.success)
         }
+    }
+
+    // MARK: Live data
+
+    /// Reads the post and its comments from the app. Without a live provider the prototype states stay as they are.
+    private func loadLive(first: Bool) async {
+        guard let data = L02SocialLive.data else { return }
+        if first { mode = "loading" }
+        let result: CheinLoad<L02LiveSquarePost> = await data.squarePost(id: params["id"])
+        switch result {
+        case .loaded(let post):
+            livePost = post
+            liked = post.liked
+            likeCount = post.likes
+            commentCount = post.commentTotal
+            commentsFailed = post.commentsFailed
+            comments = post.comments.map { item in
+                L02Comment(id: item.id, who: CheinCopy(zh: item.author, en: item.author), when: CheinCopy(zh: item.when, en: item.when),
+                           text: item.removed ? CheinCopy(zh: "该评论已删除", en: "This comment has been deleted") : CheinCopy(zh: item.text, en: item.text),
+                           likes: item.likes, liked: item.liked, followed: item.mine, mine: item.mine, removed: item.removed)
+            }
+            // Owner edit / delete have no live write here yet, so a live post always opens as a reader.
+            withAnimation(CheinMotion.push) { mode = "normal" }
+            if !first { buzz(.success) }
+        case .empty:
+            withAnimation(CheinMotion.push) { mode = "gone" }
+        case .failed:
+            withAnimation(CheinMotion.push) { mode = livePost == nil ? "error" : "normal" }
+            if !first { buzz(.warning) }
+        case .loading:
+            break
+        }
+    }
+
+    private func undoLike(_ on: Bool, _ result: L02LiveWrite) {
+        if result == .unknown {
+            say(CheinCopy(zh: "点赞结果还不确定，稍后刷新看看", en: "Not sure the like went through. Refresh in a moment."))
+            return
+        }
+        withAnimation(CheinMotion.pop) {
+            liked = !on
+            likeCount += on ? -1 : 1
+        }
+        buzz(.warning)
+        say(writeFailure(result))
+    }
+
+    private func writeFailure(_ result: L02LiveWrite) -> CheinCopy {
+        switch result {
+        case .signInRequired: return CheinCopy(zh: "请先登录", en: "Sign in first")
+        case .failed(let message) where !message.isEmpty: return CheinCopy(zh: message, en: message)
+        case .unknown: return CheinCopy(zh: "结果还不确定，稍后刷新看看", en: "Not sure it went through. Refresh in a moment.")
+        default: return CheinCopy(zh: "没有成功，请稍后再试", en: "That didn't work. Try again later.")
+        }
+    }
+
+    /// Live posts: actions without a live write say so instead of pretending to succeed.
+    private func notLiveYet() -> Bool {
+        guard livePost != nil else { return false }
+        buzz(.warning)
+        say(CheinCopy(zh: "这个操作暂时还不能用", en: "This action isn't available yet"))
+        return true
     }
 
     // MARK: Thread
@@ -419,6 +504,7 @@ struct L02Square: View {
 
     private var followPill: some View {
         Button {
+            if notLiveYet() { return }
             withAnimation(CheinMotion.pop) { followed.toggle() }
             buzz(.selection)
             say(followed ? L02Copy.following : L02Copy.unfollowed)
@@ -548,6 +634,13 @@ struct L02Square: View {
                     liked.toggle()
                     likeCount += liked ? 1 : -1
                 }
+                if let data = L02SocialLive.data, let post = livePost {
+                    let on = liked
+                    Task { @MainActor in
+                        let result: L02LiveWrite = await data.squareLike(postID: post.id, on: on)
+                        if result != .done { undoLike(on, result) }
+                    }
+                }
             }
             L02SQAct(
                 system: "bubble.left",
@@ -565,6 +658,7 @@ struct L02Square: View {
                 bursts: true,
                 haptic: .light
             ) {
+                if notLiveYet() { return }
                 withAnimation(CheinMotion.pop) { saved.toggle() }
                 say(saved ? CheinCopy(zh: "已收藏，可在「我的收藏」查看", en: "Saved; find it in My Saved") : CheinCopy(zh: "已取消收藏", en: "Removed from saved"))
             }
@@ -605,7 +699,7 @@ struct L02Square: View {
             ) {
                 retry {
                     commentsFailed = false
-                    comments = L02SQData.seed + comments
+                    comments = livePost == nil ? L02SQData.seed + comments : comments
                 }
             }
         } else if comments.isEmpty {
@@ -687,6 +781,7 @@ struct L02Square: View {
         let badge = L02SQMetric.badge
         let shift = CheinHit.minimum - badge
         return Button {
+            if notLiveYet() { return }
             if let at = index(of: item.id) {
                 withAnimation(CheinMotion.pop) { comments[at].followed = true }
             }
@@ -725,6 +820,7 @@ struct L02Square: View {
                 isOn: item.liked,
                 haptic: .light
             ) {
+                if notLiveYet() { return }
                 if let at = index(of: item.id) {
                     withAnimation(CheinMotion.pop) { comments[at].liked.toggle() }
                 }
@@ -853,7 +949,18 @@ struct L02Square: View {
         sending = true
         draft = ""
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: L02SQTime.send)
+            if let data = L02SocialLive.data, let post = livePost {
+                let result: L02LiveWrite = await data.squareComment(postID: post.id, text: text)
+                guard result == .done else {
+                    sending = false
+                    if result != .unknown { draft = text }
+                    buzz(.warning)
+                    say(writeFailure(result))
+                    return
+                }
+            } else {
+                try? await Task.sleep(nanoseconds: L02SQTime.send)
+            }
             let fresh = L02Comment(
                 id: UUID().uuidString,
                 who: L02SQData.me,
@@ -1009,6 +1116,7 @@ struct L02Square: View {
             say(CheinCopy(zh: "请选择举报原因", en: "Choose a report reason"))
             return
         }
+        if notLiveYet() { return }
         reportBusy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
@@ -1054,6 +1162,7 @@ struct L02Square: View {
             say(CheinCopy(zh: "先写点什么吧", en: "Write something first"))
             return
         }
+        if notLiveYet() { return }
         replyBusy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
@@ -1163,6 +1272,7 @@ struct L02Square: View {
             say(CheinCopy(zh: "先写点什么吧", en: "Write something first"))
             return
         }
+        if notLiveYet() { return }
         editBusy = true
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02SQTime.busy)
@@ -1205,6 +1315,7 @@ struct L02Square: View {
                 danger: true,
                 onConfirm: {
                     closePop()
+                    if notLiveYet() { return }
                     if let at = index(of: id) {
                         withAnimation(CheinMotion.push) {
                             comments[at].removed = true
@@ -1257,6 +1368,7 @@ struct L02Square: View {
             }),
             (L02Copy.follow.text(lang), false, {
                 closePop()
+                if notLiveYet() { return }
                 withAnimation(CheinMotion.pop) { followed = true }
                 buzz(.selection)
                 say(CheinCopy(zh: "已关注 \(author.zh)", en: "Following \(author.en)"))
@@ -1663,7 +1775,11 @@ private struct L02SQPicView: View {
     var body: some View {
         ZStack {
             CheinColor.surface
-            CheinPicture("\(pic.id).jpg", mode: large ? .fit : .fill)
+            if let url = pic.url {
+                L02LivePicture(url: url, fallback: "fe-night.jpg")
+            } else {
+                CheinPicture("\(pic.id).jpg", mode: large ? .fit : .fill)
+            }
         }
     }
 }
