@@ -11,6 +11,10 @@ struct JourneyXmasPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var offset: CGFloat = 0
     @State private var risen = false
+    /// Live per-city counts (nil = prototype samples).
+    @State private var liveCities: [String: L05JourneyXmasCity]?
+    /// The live routes did not read (暂时无法查看圣诞路线).
+    @State private var unavailable = false
 
     /// Hero block: `position:absolute; height:320px` from the top of the screen.
     private var heroHeight: CGFloat { CheinSpace.rowHeight * 5 + CheinRadius.xs + CheinRadius.xs / 4 }
@@ -30,8 +34,14 @@ struct JourneyXmasPage: View {
                         L05XmsSnow()
                             .frame(height: geo.size.height + top)
                             .frame(maxWidth: .infinity)
-                        content
-                            .padding(.top, top + CheinSpace.hit)
+                        Group {
+                            if unavailable {
+                                unavailableBox
+                            } else {
+                                content
+                            }
+                        }
+                        .padding(.top, top + CheinSpace.hit)
                     }
                     .background(
                         GeometryReader { proxy in
@@ -49,6 +59,36 @@ struct JourneyXmasPage: View {
         .onAppear {
             withAnimation(reduce ? nil : CheinMotion.pop) { risen = true }
         }
+        .task { await load() }
+    }
+
+    /// Live: the routes are published (the first route's topic reads), with per-city counts and cards on this device.
+    private func load() async {
+        guard let data = L05JourneyLive.data else { return }
+        switch await data.l05Xmas() {
+        case .loaded(let value):
+            var byID: [String: L05JourneyXmasCity] = [:]
+            for city in value.cities { byID[city.id] = city }
+            liveCities = byID
+            unavailable = false
+        case .empty, .failed:
+            unavailable = true
+        case .loading:
+            break
+        }
+    }
+
+    private var unavailableBox: some View {
+        L05Status(
+            symbol: "map",
+            title: CheinCopy(zh: "暂时无法查看圣诞路线", en: "Christmas routes unavailable"),
+            actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+            boxed: true,
+            busy: true
+        ) {
+            Task { await load() }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var hero: some View {
@@ -143,8 +183,8 @@ struct JourneyXmasPage: View {
                     .padding(.bottom, CheinRadius.xs)
                 }
                 .overlay(alignment: .topTrailing) {
-                    if index == 0 {
-                        Text(CheinCopy(zh: "已点亮 2", en: "Lit up 2").text(lang))
+                    if litCount(city, index: index) > 0 {
+                        Text(CheinCopy(zh: "已点亮 \(litCount(city, index: index))", en: "Lit up \(litCount(city, index: index))").text(lang))
                             .font(.chein(.caption, weight: .semibold))
                             .foregroundStyle(CheinColor.primaryText)
                             .padding(.horizontal, CheinRadius.xs)
@@ -164,9 +204,15 @@ struct JourneyXmasPage: View {
             : "\(city.name.zh)，\(countCopy(city).zh)"))
     }
 
+    /// Prototype: 2 on the first card; live: cards collected on this device for the city.
+    private func litCount(_ city: L05City, index: Int) -> Int {
+        guard let liveCities else { return index == 0 ? 2 : 0 }
+        return liveCities[city.id]?.lit ?? 0
+    }
+
     private func countCopy(_ city: L05City) -> CheinCopy {
-        let trees = city.trees.count
-        let routes = city.routes.count
+        let trees = liveCities?[city.id]?.trees ?? city.trees.count
+        let routes = liveCities?[city.id]?.routes ?? city.routes.count
         return CheinCopy(
             zh: "\(trees) 棵树 · \(routes) 条路线",
             en: "\(trees) \(trees == 1 ? "tree" : "trees") · \(routes) \(routes == 1 ? "route" : "routes")"
