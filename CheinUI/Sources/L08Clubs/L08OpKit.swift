@@ -326,6 +326,8 @@ enum L08OpLaunch {
     static var activity: Bool = false
     /// club-group-code `params.name` (活动 card › 出示团码): the session the code is for.
     static var codeName: CheinCopy?
+    /// Live mode: a numeric `params.activityId` (session scope) for club-roles / club-notify; nil = club-wide.
+    static var activityID: String?
 }
 
 /// `ui.skeleton('list')`: five rows of a thumbnail block plus two text bars, pulsing.

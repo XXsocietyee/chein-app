@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // club-roles, club-group-code, club-notify, club-transfer (proto ops.js + zz-club3.js) and club-ai-plan (zz-fix.js).
 // Moved out of ClubRest.swift so the owner-tool pages live in one file.
@@ -11,6 +12,8 @@ struct L08OpAssigned: Identifiable, Equatable {
     let id = UUID()
     let name: CheinCopy
     let role: CheinCopy
+    /// Live mode: the server assignment id (revoke target).
+    var liveID: String? = nil
 }
 
 struct ClubRolesPage: View {
@@ -31,15 +34,31 @@ struct ClubRolesPage: View {
     @State private var token = UUID()
     @State private var picks = 0
     @State private var successes = 0
+    /// Live mode only (`L08ClubsData`): the club, the optional session (`params.activityId`) and the server roster.
+    let clubID: String?
+    @State private var liveActivity: String?
+    @State private var liveBoard: L08LiveRoleBoard?
+    @State private var liveRoster: [L08Person] = []
+    @State private var liveStarted = false
+    @State private var preName: String
+    @State private var revoking: String?
 
-    init(state: String) {
+    private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
+
+    init(state: String, clubID: String? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
+        self.clubID = clubID
+        let live = CheinData.resolve(L08ClubsData.self) != nil
+        _phase = State(initialValue: live ? "loading" : state)
+        _liveActivity = State(initialValue: L08OpLaunch.activityID)
         // `params.member` from club-members › 权限 preselects 选择成员.
         let pre = L08OpLaunch.member
-        let preID = L08Data.people.first { $0.name.zh == pre && $0.role != "owner" }?.id ?? ""
+        _preName = State(initialValue: pre)
+        let preID = live ? "" : (L08Data.people.first { $0.name.zh == pre && $0.role != "owner" }?.id ?? "")
         _memberID = State(initialValue: preID)
-        if state == "event-scope" {
+        if live {
+            _assigned = State(initialValue: [])
+        } else if state == "event-scope" {
             _assigned = State(initialValue: [
                 L08OpAssigned(name: CheinCopy(zh: "Kiki", en: "Kiki"), role: CheinCopy(zh: "活动领队", en: "Event leader"))
             ])
@@ -51,8 +70,67 @@ struct ClubRolesPage: View {
         }
     }
 
-    private var eventScope: Bool { state == "event-scope" }
-    private var roster: [L08Person] { L08Data.people.filter { $0.role != "owner" } }
+    private var eventScope: Bool { data == nil ? state == "event-scope" : liveActivity != nil }
+    private var roster: [L08Person] { data == nil ? L08Data.people.filter { $0.role != "owner" } : liveRoster }
+
+    /// Live roles: `api/club/roles/list` + member names, mapped onto the prototype's states.
+    private func loadLive() async {
+        guard let data else { return }
+        guard data.isSignedIn else {
+            phase = "no-permission"
+            return
+        }
+        reloading = true
+        let result: CheinLoad<L08LiveRoleBoard> = await data.clubRoles(clubID: clubID, activityID: liveActivity)
+        reloading = false
+        switch result {
+        case .loaded(let board):
+            liveBoard = board
+            liveRoster = board.members.map { (member: L08LiveRoleMember) -> L08Person in
+                L08Person(id: member.id, name: L08LiveMap.copy(member.name), role: "member", level: 0,
+                          joined: CheinCopy(zh: "成员", en: "Member"), avatar: "")
+            }
+            assigned = board.assignments.map { (row: L08LiveRoleAssignment) -> L08OpAssigned in
+                L08OpAssigned(name: L08LiveMap.copy(row.memberName ?? "—"), role: liveRoleTitle(row), liveID: row.id)
+            }
+            if !preName.isEmpty, let match = liveRoster.first(where: { (person: L08Person) -> Bool in person.name.zh == preName }) {
+                memberID = match.id
+            }
+            preName = ""
+            if board.membersKnown && board.members.isEmpty {
+                phase = "empty"
+            } else {
+                phase = eventScope ? "event-scope" : "normal"
+            }
+        case .empty:
+            phase = "no-permission"
+        case .failed(let message):
+            switch message {
+            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.offline: phase = "offline"
+            case L08LiveFail.gone: phase = "expired"
+            default: phase = "error"
+            }
+        case .loading:
+            phase = "loading"
+        }
+    }
+
+    /// Server role name (or the prototype's), plus 可见客户手机号 / 至 MM-DD as the old roles page showed them.
+    private func liveRoleTitle(_ row: L08LiveRoleAssignment) -> CheinCopy {
+        let base: CheinCopy = row.roleName.map { (name: String) -> CheinCopy in L08LiveMap.copy(name) } ?? roleTitle(row.roleCode)
+        var zh = base.zh
+        var en = base.en
+        if row.phoneVisible {
+            zh += " · 可见客户手机号"
+            en += " · Customer phones visible"
+        }
+        if let until = row.until {
+            zh += " · 至 \(until)"
+            en += " · until \(until)"
+        }
+        return CheinCopy(zh: zh, en: en)
+    }
     private var member: L08Person? { roster.first { $0.id == memberID } }
     private var complete: Bool { member != nil && !role.isEmpty }
 
@@ -64,7 +142,7 @@ struct ClubRolesPage: View {
                 .padding(.leading, CheinSpace.side)
                 .padding(.trailing, lang == .en ? CheinSpace.side + CheinSpace.titleToContent : CheinSpace.side)
                 .padding(.top, -CheinSpace.side)
-            if eventScope {
+            if eventScope && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinRadius.xs / 2)
@@ -72,7 +150,15 @@ struct ClubRolesPage: View {
             content
         }
         .animation(CheinMotion.push, value: phase)
-        .onAppear { L08OpLaunch.member = "" }
+        .onAppear {
+            L08OpLaunch.member = ""
+            L08OpLaunch.activityID = nil
+        }
+        .task {
+            guard data != nil, !liveStarted else { return }
+            liveStarted = true
+            await loadLive()
+        }
         .onDisappear { token = UUID() }
         .l08EdgeBack()
         .l08Pop($pop)
@@ -132,9 +218,9 @@ struct ClubRolesPage: View {
             .padding(.top, CheinSpace.side + 2)
         L08Group {
             HStack(spacing: CheinRadius.s) {
-                L08OpAvatar(name: CheinCopy(zh: "阿柚", en: "Ayou"))
+                L08OpAvatar(name: ownerName)
                 VStack(alignment: .leading, spacing: 0) {
-                    L08Text(copy: CheinCopy(zh: "阿柚", en: "Ayou"), style: .body, weight: .medium)
+                    L08Text(copy: ownerName, style: .body, weight: .medium)
                     L08Text(copy: L08Strings.host, style: .subhead, color: CheinColor.textSecondary)
                 }
                 Spacer(minLength: CheinSpace.side)
@@ -185,6 +271,11 @@ struct ClubRolesPage: View {
             .padding(.top, CheinRadius.xs)
     }
 
+    private var ownerName: CheinCopy {
+        guard data != nil else { return CheinCopy(zh: "阿柚", en: "Ayou") }
+        return liveBoard?.ownerName.map { (name: String) -> CheinCopy in L08LiveMap.copy(name) } ?? L08Strings.host
+    }
+
     private func assignedRow(_ item: L08OpAssigned) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             L08OpAvatar(name: item.name)
@@ -208,6 +299,10 @@ struct ClubRolesPage: View {
             cancelTitle: L08Strings.cancel,
             destructive: true,
             onConfirm: {
+                if let liveID = item.liveID {
+                    liveRevoke(item, assignmentID: liveID)
+                    return
+                }
                 withAnimation(CheinMotion.push) {
                     assigned.removeAll { $0.id == item.id }
                 }
@@ -216,8 +311,32 @@ struct ClubRolesPage: View {
         )
     }
 
+    /// Live revoke through the governance coordinator; the row leaves only once the server accepted it.
+    private func liveRevoke(_ item: L08OpAssigned, assignmentID: String) {
+        guard let data, let board = liveBoard, revoking == nil else { return }
+        revoking = assignmentID
+        Task { @MainActor in
+            let result: L08WriteResult = await data.revokeRole(clubID: board.clubID, activityID: board.activityID, assignmentID: assignmentID)
+            revoking = nil
+            if result == .done {
+                withAnimation(CheinMotion.push) {
+                    assigned.removeAll { $0.id == item.id }
+                }
+                successes += 1
+                session.say(CheinCopy(zh: "已撤销", en: "Revoked"))
+            } else {
+                session.say(L08MembersCopy.writeFailed(result))
+                if case .unknown = result { await loadLive() }
+            }
+        }
+    }
+
     private func reload() {
         guard !reloading else { return }
+        if data != nil {
+            Task { @MainActor in await loadLive() }
+            return
+        }
         reloading = true
         let ticket = token
         Task { @MainActor in
@@ -229,6 +348,33 @@ struct ClubRolesPage: View {
         }
     }
 
+    /// Live assign (`api/club/roles/assign` after a fresh roles + member review), then a fresh read of the list.
+    private func liveAssign(_ person: L08Person) {
+        guard let data, let board = liveBoard else { return }
+        assigning = true
+        let code = role
+        let title = roleTitle(code)
+        let phone = phoneVisible
+        Task { @MainActor in
+            let result: L08WriteResult = await data.assignRole(clubID: board.clubID, activityID: board.activityID,
+                                                               memberID: person.id, roleCode: code, phoneVisible: phone)
+            assigning = false
+            if result == .done {
+                successes += 1
+                withAnimation(CheinMotion.push) {
+                    memberID = ""
+                    role = ""
+                    phoneVisible = false
+                }
+                session.say(CheinCopy(zh: "已分配：\(person.name.zh) · \(title.zh)", en: "Assigned: \(person.name.en) · \(title.en)"))
+                await loadLive()
+            } else {
+                session.say(L08MembersCopy.writeFailed(result))
+                if case .unknown = result { await loadLive() }
+            }
+        }
+    }
+
     private func assign() {
         if assigning { return }
         guard let person = member else {
@@ -237,6 +383,10 @@ struct ClubRolesPage: View {
         }
         if role.isEmpty {
             session.say(CheinCopy(zh: "先选择角色", en: "Select a role first"))
+            return
+        }
+        if data != nil {
+            liveAssign(person)
             return
         }
         assigning = true

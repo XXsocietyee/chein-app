@@ -323,7 +323,8 @@ struct ClubMembersPage: View {
         L08RsWrap(spacing: CheinRadius.xs * 0.75) {
             L08RsMini(title: CheinCopy(zh: "权限", en: "Permissions"), haptic: .selection, label: CheinCopy(zh: "\(person.name.zh) 的权限", en: "Permissions for \(person.name.en)")) {
                 L08OpLaunch.member = person.name.zh
-                session.open("club-roles")
+                L08OpLaunch.activityID = nil
+                session.open("club-roles", clubID: liveClub?.id ?? clubID)
             }
             if person.role != "owner" {
                 L08RsMini(
