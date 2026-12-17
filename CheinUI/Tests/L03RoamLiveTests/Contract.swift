@@ -41,4 +41,26 @@ enum L03RoamLiveContract {
     }
     #expect(L03Entry.resolve("roam-session", hosted: true, live: true) == .session("roam-start"))
     #expect(L03Entry.resolve("poi-detail", hosted: true, live: true) == .missingPOI)
+    // Live walk registered (and the rollback switch off): the walk is native too.
+    #expect(L03Entry.resolve("roam-session", hosted: true, live: true, walk: true) == .local)
+    #expect(L03Entry.resolve("roam-session", hosted: false, live: true, walk: true) == .local)
+}
+
+@Test func walkProjectionStaysOnTheMap() {
+    let points: [L03WalkPoint] = [
+        L03WalkPoint(latitude: 31.2304, longitude: 121.4737),
+        L03WalkPoint(latitude: 31.2350, longitude: 121.4800)
+    ]
+    let projection = L03WalkProjection(points: points)
+    for point in points {
+        let unit = projection.unit(point)
+        #expect(unit.0 >= 0.15 && unit.0 <= 0.85)
+        #expect(unit.1 >= 0.3 && unit.1 <= 0.7)
+    }
+    // North is up: the northern point sits higher (smaller y).
+    #expect(projection.unit(points[1]).1 < projection.unit(points[0]).1)
+}
+
+@Test func walkSwitchDefaultsToNative() {
+    #expect(L03WalkSwitch.useAppRecorder == false)
 }
