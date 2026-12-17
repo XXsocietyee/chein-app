@@ -182,19 +182,22 @@ public struct CheinSnapDrag: ViewModifier {
                 state = true
             }
             .onChanged { value in
+                var base: CGFloat = dragBase
+                var previousZone: Int? = zoneIndex
                 if dragStart != value.startLocation {
                     // A new touch: take over from wherever the view is on screen right now (mid-settle too).
+                    base = position(at: Date())
+                    previousZone = zoneHit(base)
                     dragStart = value.startLocation
-                    dragBase = position(at: Date())
+                    dragBase = base
                     settle = nil
                     held = nil
                     settleID += 1
-                    zoneIndex = zoneHit(dragBase)
                 }
-                let next: CGFloat = banded(dragBase + component(value.translation))
+                let next: CGFloat = banded(base + component(value.translation))
                 dragPosition = next
                 let hit: Int? = zoneHit(next)
-                if hit != zoneIndex {
+                if hit != previousZone {
                     if hit != nil {
                         ticks += 1
                     }
