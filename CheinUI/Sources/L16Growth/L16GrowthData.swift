@@ -215,6 +215,26 @@ public struct L16LiveBounty: Sendable, Equatable {
 
 /// Reads return `CheinLoad`; `.failed(message:)` uses the sentinel messages "signed-out" and "no-permission" for
 /// those page states, anything else is the error state (message is player-facing or empty).
+public struct L16LiveAccrual: Sendable, Equatable {
+    public let id: String
+    /// Formatted payable amount ("¥12.30"); nil renders an em dash, never 0. Record only, never withdrawable.
+    public let amount: String?
+    public let views: Int?
+    public let groupViews: Int?
+    public init(id: String, amount: String?, views: Int?, groupViews: Int?) {
+        self.id = id; self.amount = amount; self.views = views; self.groupViews = groupViews
+    }
+}
+
+public struct L16LiveBounties: Sendable, Equatable {
+    /// nil when that half failed to read.
+    public let submissions: [L16LiveBounty]?
+    public let accruals: [L16LiveAccrual]?
+    public init(submissions: [L16LiveBounty]?, accruals: [L16LiveAccrual]?) {
+        self.submissions = submissions; self.accruals = accruals
+    }
+}
+
 @MainActor public protocol L16GrowthData: AnyObject {
     /// False → pages show their prototype `signed-out` state and the deferred sign-in.
     var isSignedIn: Bool { get }
@@ -231,11 +251,8 @@ public struct L16LiveBounty: Sendable, Equatable {
     func complaintHistory() async -> CheinLoad<[L16LiveComplaint]>
     /// `kind`: "service" / "fees" / "safety" / "advertising" / "other" or nil (optional complaint type).
     func submitComplaint(topicID: String, kind: String?, reason: String, contact: String) async -> L16LiveWrite
-    func bounties() async -> CheinLoad<[L16LiveBounty]>
-    /// `platform`: "tiktok" / "reels" / "youtube".
-    func submitBounty(campaignKey: String, topicID: String, platform: String, url: String, group: String) async -> L16LiveWrite
+    func bounties() async -> CheinLoad<L16LiveBounties>
     func cancelBounty(id: String) async -> L16LiveWrite
-    func appealBounty(id: String, note: String) async -> L16LiveWrite
 }
 
 @MainActor enum L16Live {
