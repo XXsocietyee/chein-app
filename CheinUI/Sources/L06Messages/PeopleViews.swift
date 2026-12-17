@@ -69,7 +69,7 @@ struct FriendProfileView: View {
     var body: some View {
         ZStack(alignment: .top) {
             CheinColor.ground.ignoresSafeArea()
-            if phase == "missing" {
+            if phase == "missing" || phase == "error" {
                 missingView
             } else if phase == "loading" {
                 loadingView
@@ -128,7 +128,7 @@ struct FriendProfileView: View {
     // MARK: chrome
 
     private var topBar: some View {
-        let title = heroPast && phase != "missing" && phase != "loading"
+        let title = heroPast && phase != "missing" && phase != "error" && phase != "loading"
         return ZStack {
             L06Label(CheinCopy(zh: "主页", en: "Profile"), weight: .semibold, alignment: .center)
                 .opacity(title ? 1 : 0)
@@ -558,6 +558,17 @@ struct FriendProfileView: View {
             L06Label(CheinCopy(zh: "个人主页", en: "Profile"), style: .largeTitle, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
                 .accessibilityAddTraits(.isHeader)
+            if phase == "error" {
+                // State gap (account area): the profile request failed; retry reloads the profile.
+                L06PeopleEmpty(
+                    icon: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "主页加载失败", en: "Couldn't load this profile"),
+                    detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                    actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                ) {
+                    withAnimation(CheinMotion.push) { phase = "normal" }
+                }
+            } else {
             L06PeopleEmpty(
                 icon: "exclamationmark.triangle",
                 title: CheinCopy(zh: "链接参数不完整", en: "Link parameters are incomplete"),
@@ -569,6 +580,7 @@ struct FriendProfileView: View {
                 } else {
                     session.toast("已经是第一页", "You're already on the first page", haptic: .selection)
                 }
+            }
             }
             Spacer(minLength: 0)
         }

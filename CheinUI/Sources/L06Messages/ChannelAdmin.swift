@@ -1285,6 +1285,17 @@ struct ChannelInfoView: View {
                     retry()
                 }
             }
+        case "signed-out":
+            ScrollView {
+                L06ChannelStateBox(
+                    icon: "person",
+                    title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                    detail: CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages"),
+                    actionTitle: CheinCopy(zh: "登录", en: "Log in")
+                ) {
+                    session.go("login")
+                }
+            }
         case "no-permission":
             ScrollView {
                 L06ChannelStateBox(
