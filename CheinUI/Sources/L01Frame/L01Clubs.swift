@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import Combine
 import SwiftUI
 
@@ -17,10 +18,46 @@ struct ClubsPage: View {
     let state: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
+    /// Live clubs (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
+    @State private var live: CheinLoad<L01LiveClubs>? = nil
+    @State private var liveSignedIn = true
+    @State private var reloads = 0
 
     private var tab: Int { min(max(session.clubsTab, 0), 2) }
 
+    /// The prototype state, or the one the live read answers.
+    private var shown: String {
+        guard let live else { return state }
+        if !liveSignedIn { return "signed-out" }
+        switch live {
+        case .loading: return "loading"
+        case .empty: return "empty"
+        case .failed: return "error"
+        case .loaded(let value): return value.isEmpty ? "empty" : "normal"
+        }
+    }
+
+    private static func card(_ club: L01LiveClub) -> L01Fixtures.Club {
+        var card = L01Fixtures.Club(
+            id: club.id,
+            name: CheinCopy(zh: club.name, en: club.name),
+            city: club.city.isEmpty ? L01Fixtures.city : CheinCopy(zh: club.city, en: club.city),
+            members: club.members,
+            groups: club.groups,
+            free: club.free
+        )
+        card.coverURL = club.coverURL
+        return card
+    }
+
     private func clubs(for tab: Int) -> [L01Fixtures.Club] {
+        if case .loaded(let value)? = live {
+            switch tab {
+            case 1: return value.joined.map(ClubsPage.card)
+            case 2: return value.nearby.map(ClubsPage.card)
+            default: return value.recommended.map(ClubsPage.card)
+            }
+        }
         switch tab {
         case 1: return Array(L01Fixtures.clubs.prefix(1))
         case 2: return Array(L01Fixtures.clubs.reversed())
@@ -31,12 +68,28 @@ struct ClubsPage: View {
     /// zz-bg.js: the background is the visible tab's top club picture; loading/empty/signed-out keep the page
     /// default (`bg: data.clubs[0].img`).
     private var ambientPicture: String {
-        if state == "normal", let top = clubs(for: tab).first { return top.picture }
+        if shown == "normal", let top = clubs(for: tab).first { return top.picture }
         return L01Fixtures.clubs[0].picture
     }
 
+    private func load() async {
+        guard let provider = L01Live.provider else {
+            live = nil
+            return
+        }
+        liveSignedIn = provider.l01IsSignedIn
+        guard liveSignedIn else {
+            live = .empty
+            return
+        }
+        if live == nil { live = .loading }
+        let result = await provider.l01Clubs()
+        guard !Task.isCancelled else { return }
+        live = result
+    }
+
     var body: some View {
-        L01ClubsPullScroll {
+        L01ClubsPullScroll(onRefresh: { reloads += 1 }) {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "俱乐部", en: "Clubs")) {
                     L01IconButton(system: "bell", label: CheinCopy(zh: "通知", en: "Notifications")) { session.open("notifications") }
@@ -44,7 +97,7 @@ struct ClubsPage: View {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
                         .background(.ultraThinMaterial, in: Circle())
                 }
-                if state == "signed-out" {
+                if shown == "signed-out" {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后加入俱乐部、参加近期团", en: "Sign in to join clubs and upcoming groups"))
                 } else {
                     L01ClubsTabs(
@@ -65,6 +118,7 @@ struct ClubsPage: View {
         }
         .padding(.top, -15)
         .background(alignment: .top) { ambient }
+        .task(id: reloads) { await load() }
     }
 
     // MARK: sections
@@ -89,9 +143,9 @@ struct ClubsPage: View {
     @ViewBuilder
     private var pane: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if tab == 1 && state != "empty" && state != "loading" {
+            if tab == 1 && shown == "normal" && !clubs(for: 1).isEmpty {
                 HStack(alignment: .center, spacing: CheinSpace.side) {
-                    L01Text(CheinCopy(zh: "已加入 1 个俱乐部", en: "In 1 club"))
+                    L01Text(joinedLine(clubs(for: 1).count))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
                     Spacer(minLength: CheinSpace.side)
@@ -100,9 +154,11 @@ struct ClubsPage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinRadius.s)
             }
-            if state == "loading" {
+            if shown == "loading" {
                 L01ClubsSkeleton(kind: .cards)
-            } else if state == "empty" {
+            } else if shown == "error" {
+                failed
+            } else if shown == "empty" || clubs(for: tab).isEmpty {
                 empty
             } else {
                 VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
@@ -113,6 +169,23 @@ struct ClubsPage: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func joinedLine(_ count: Int) -> CheinCopy {
+        CheinCopy(zh: "已加入 \(count) 个俱乐部", en: count == 1 ? "In 1 club" : "In \(count) clubs")
+    }
+
+    /// A failed live read: one forward action, retry.
+    private var failed: some View {
+        let message: String
+        if case .failed(let text)? = live { message = text } else { message = "" }
+        let copy = L01Live.failedCopy(message)
+        return L01ClubsStateBox(
+            symbol: "wifi.exclamationmark",
+            title: CheinCopy(zh: "俱乐部加载失败", en: "Couldn't load clubs"),
+            detail: CheinCopy(zh: copy.zh, en: copy.en),
+            actionTitle: CheinCopy(zh: "重试", en: "Retry")
+        ) { reloads += 1 }
     }
 
     private var empty: some View {
@@ -255,7 +328,7 @@ private struct L01ClubsCard: View {
     /// `.pcard` background-image (the club's own cover, aspect-fill) under `::after` 0 → 45% clear → 42% black.
     private var cover: some View {
         ZStack {
-            CheinPicture(club.picture)
+            L01LivePicture(local: club.picture, url: club.coverURL)
             L01APictureBlur(picture: club.picture)
             LinearGradient(
                 stops: [
