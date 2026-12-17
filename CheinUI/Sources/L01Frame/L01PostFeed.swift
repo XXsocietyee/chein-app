@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import Combine
 import SwiftUI
 #if canImport(UIKit)
@@ -114,9 +115,70 @@ struct PostFeedPage: View {
     @Environment(\.cheinLang) private var lang
     /// zz-bg.js: 帖文 shares the player's 主页 background (`own() || profile-hero.jpg`).
     @AppStorage(L01Pictures.bUserBgKey) private var ownBackdrop: String = ""
+    /// Live feed (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
+    @State private var live: CheinLoad<[L01LivePost]>? = nil
+    @State private var liveSignedIn = true
+    @State private var reloads = 0
+    @State private var reloading = false
+
+    /// The prototype state, or the one the live read answers.
+    private var shown: String {
+        guard let live else { return state }
+        if reloading { return "refreshing" }
+        switch live {
+        case .loading: return "loading"
+        case .empty: return "empty"
+        case .failed: return "error"
+        case .loaded(let posts): return posts.isEmpty ? "empty" : "normal"
+        }
+    }
+
+    private var signedOut: Bool {
+        if live != nil && !liveSignedIn { return true }
+        return source.profileState(state) == "signed-out"
+    }
+
+    private static func card(_ post: L01LivePost) -> L01Fixtures.FeedCard {
+        var card = L01Fixtures.FeedCard(
+            id: "live-" + post.id,
+            name: post.author.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: post.author, en: post.author),
+            follow: nil,
+            topic: post.topic.map { CheinCopy(zh: $0, en: $0) },
+            when: CheinCopy(zh: L01Live.shortTime(post.createTime), en: L01Live.shortTime(post.createTime)),
+            body: CheinCopy(zh: post.body, en: post.body),
+            likes: post.likes ?? -1,
+            comments: post.comments ?? -1,
+            reposts: post.reposts ?? -1,
+            shares: -1,
+            verified: post.verified,
+            photos: post.photoURLs.count,
+            play: nil,
+            mine: false
+        )
+        card.photoURLs = post.photoURLs
+        card.avatarURL = post.avatarURL
+        return card
+    }
+
+    private func load() async {
+        guard let provider = L01Live.provider else {
+            live = nil
+            return
+        }
+        liveSignedIn = provider.l01IsSignedIn
+        guard liveSignedIn else {
+            live = .empty
+            return
+        }
+        if live == nil { live = .loading } else { reloading = true }
+        let result = await provider.l01Posts()
+        guard !Task.isCancelled else { return }
+        reloading = false
+        live = result
+    }
 
     var body: some View {
-        L01ClubsPullScroll {
+        L01ClubsPullScroll(onRefresh: { if live != nil { reloads += 1 } }) {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }
@@ -124,15 +186,17 @@ struct PostFeedPage: View {
                         .overlay { Circle().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 1).allowsHitTesting(false) }
                 }
                 .padding(.top, -CheinRadius.xs)
-                if source.profileState(state) == "signed-out" {
+                if signedOut {
                     L01ClubsSignedOut(detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"))
                 } else {
-                    if state == "refreshing" { refreshDot }
+                    if shown == "refreshing" { refreshDot }
                     L01FeedComposeRow()
                         .padding(.top, CheinRadius.xs)
-                    if state == "loading" {
+                    if shown == "loading" {
                         L01ClubsSkeleton(kind: .list)
-                    } else if state == "empty" && session.publishedCards.isEmpty {
+                    } else if shown == "error" {
+                        failed
+                    } else if shown == "empty" && session.publishedCards.isEmpty {
                         L01ClubsStateBox(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
@@ -147,24 +211,45 @@ struct PostFeedPage: View {
             }
         }
         .background(alignment: .top) { L01BAmbient(picture: L01Pictures.bBackdrop(source == .preview ? ownBackdrop : ""), postFeed: true) }
+        .task(id: reloads) { await load() }
         .task(id: state) {
-            guard state == "refreshing" else { return }
+            guard live == nil, state == "refreshing" else { return }
             try? await Task.sleep(nanoseconds: UInt64(L01ClubsTime.refreshSettle * 1_000_000_000))
             guard !Task.isCancelled else { return }
             session.setState("post-feed", "normal")
         }
     }
 
+    /// A failed live read: one forward action, retry.
+    private var failed: some View {
+        let message: String
+        if case .failed(let text)? = live { message = text } else { message = "" }
+        let copy = L01Live.failedCopy(message)
+        return L01ClubsStateBox(
+            symbol: "wifi.exclamationmark",
+            title: CheinCopy(zh: "帖文加载失败", en: "Couldn't load posts"),
+            detail: CheinCopy(zh: copy.zh, en: copy.en),
+            actionTitle: CheinCopy(zh: "重试", en: "Retry")
+        ) { reloads += 1 }
+    }
+
     private var feed: some View {
         // Local drafts and sample posts have no verified account ownership.
-        let cards = source == .preview
-            ? session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
-            : L01Fixtures.feed.filter { !$0.mine && !session.posts.removed.contains($0.id) }
+        let cards: [L01Fixtures.FeedCard]
+        if case .loaded(let posts)? = live {
+            cards = posts.map(PostFeedPage.card).filter { !session.posts.removed.contains($0.id) }
+        } else if source == .preview {
+            cards = session.publishedCards + L01Fixtures.feed.filter { !session.posts.removed.contains($0.id) }
+        } else {
+            cards = L01Fixtures.feed.filter { !$0.mine && !session.posts.removed.contains($0.id) }
+        }
+        // 为你推荐 are sample people: live feeds leave them out.
+        let showsRecs = live == nil
         return LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                 L01ThreadCard(card: card)
                 if index < cards.count - 1 { L01ClubsHairline() }
-                if index == 1 { L01FeedRecs() }
+                if index == 1 && showsRecs { L01FeedRecs() }
             }
             Color.clear.frame(height: CheinSpace.titleToContent)
         }
@@ -240,10 +325,11 @@ private struct L01FeedActPress: ButtonStyle {
 /// `.th2-av img` / `.th2-card img`: the account's own round photo (memoji, logo or your avatar).
 private struct L01FeedAvatar: View {
     let picture: String
+    var url: String? = nil
     var size: CGFloat = L01FeedSize.avatar
 
     var body: some View {
-        CheinPicture(picture)
+        L01LivePicture(local: picture, url: url)
             .frame(width: size, height: size)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.08), lineWidth: 0.5))
@@ -280,7 +366,10 @@ struct L01ThreadCard: View {
 
     private var liked: Bool { session.liked.contains(card.id) }
     private var reposted: Bool { session.reposted.contains(card.id) }
-    private var pictures: [String] { session.posts.post(id: card.bBaseID)?.photos ?? card.bPictures }
+    private var pictures: [String] {
+        if !card.photoURLs.isEmpty { return card.photoURLs }
+        return session.posts.post(id: card.bBaseID)?.photos ?? card.bPictures
+    }
 
     var body: some View {
         L01Hold(make: { session.postHoldMenu() }) {
@@ -330,7 +419,7 @@ struct L01ThreadCard: View {
         let on = session.followed.contains(card.id)
         return ZStack(alignment: .topLeading) {
             Button(action: openProfile) {
-                L01FeedAvatar(picture: card.bFace)
+                L01FeedAvatar(picture: card.bFace, url: card.avatarURL)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topLeading)
                     .contentShape(Rectangle())
             }
@@ -470,7 +559,7 @@ struct L01ThreadCard: View {
     /// One photo: tap opens the viewer, double-tap bursts a heart where you tapped and likes the post.
     private func tile(_ i: Int) -> some View {
         return ZStack(alignment: .topLeading) {
-            CheinPicture(pictures[i])
+            L01LivePicture(path: pictures[i])
                 .clipShape(CheinRadius.continuous(CheinRadius.xs))
             CheinRadius.continuous(CheinRadius.xs)
                 .strokeBorder(CheinColor.secondaryFill.opacity(0.5), lineWidth: 1)
@@ -629,7 +718,7 @@ struct L01ThreadCard: View {
         HStack(spacing: CheinRadius.xs / 4) {
             actButton(
                 symbol: liked ? "heart.fill" : "heart",
-                count: l01FeedCount(card.likes + (liked ? 1 : 0), lang),
+                count: card.likes < 0 ? "" : l01FeedCount(card.likes + (liked ? 1 : 0), lang),
                 label: CheinCopy(zh: "赞", en: "Like"),
                 tint: liked ? CheinColor.sealInk : CheinColor.textSecondary,
                 pop: likeTicks,
@@ -652,7 +741,7 @@ struct L01ThreadCard: View {
             }
             actButton(
                 symbol: "arrow.2.squarepath",
-                count: l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
+                count: card.reposts < 0 ? "" : l01FeedCount(card.reposts + (reposted ? 1 : 0), lang),
                 label: CheinCopy(zh: "转发", en: "Repost"),
                 tint: reposted ? CheinColor.success : CheinColor.textSecondary,
                 pop: repostTicks,
@@ -992,7 +1081,7 @@ private struct L01FeedViewer: View {
             .opacity(fade)
             TabView(selection: $page) {
                 ForEach(pictures.indices, id: \.self) { i in
-                    CheinPicture(pictures[i], mode: .fit)
+                    L01LivePicture(path: pictures[i], mode: .fit)
                         .padding(.horizontal, CheinSpace.side)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
