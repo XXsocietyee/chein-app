@@ -147,7 +147,8 @@ struct RoamMapPage: View {
     /// Official routes (推荐) and the local finished-roam history (最近), plus the real location permission.
     private func loadLive() async {
         guard let data = L03Wire.data else { return }
-        if !data.locationAllowed { mode = "no-permission" }
+        // Prototype `loading`: skeleton dock while the routes and the history are read.
+        mode = "loading"
         liveArea = data.areaLabel
         let routeResult: CheinLoad<[L03LiveRoute]> = await data.officialRoutes()
         let pastResult: CheinLoad<[L03LivePast]> = await data.recentRoams()
@@ -164,10 +165,12 @@ struct RoamMapPage: View {
         case .empty, .failed, .loading:
             livePast = []
         }
-        if case .failed = routeResult, !data.locationAllowed {
+        if !data.locationAllowed {
             mode = "no-permission"
         } else if case .failed = routeResult {
             mode = "offline"
+        } else {
+            mode = "normal"
         }
     }
 
