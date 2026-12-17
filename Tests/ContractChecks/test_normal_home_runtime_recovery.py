@@ -56,7 +56,7 @@ class NormalHomeRuntimeRecoveryContracts(unittest.TestCase):
             self.assertEqual(set(entries['readConfiguration.'+key]['localizations']), {'en','zh-Hans'})
     def test_authored_normal_root_tests_cover_identity_lifecycle_and_honest_empty_failure(self):
         tests = self.read('Tests/AppUnitTests/NormalHomeRuntimeRecoveryTests.swift')
-        for marker in ['AppSessionContainer(composition:', 'SessionRootView(session: session)', 'HomeFeedModel()',
+        for marker in ['AppSessionContainer(composition:', 'NativeSessionRoot(session: session, language: "zh-Hans")', 'HomeFeedModel()',
                        'testReviewedBuildRejectsWrongMarketEndpointBundleAndRealmBeforeVaultUse',
                        'testHomeAndDetailReadGrantsStayIndependentOfLoginAndMountedService',
                        'testOfflineAndValidEmptyHomeRemainDifferentStates',

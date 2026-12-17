@@ -73,7 +73,7 @@ import UIKit
         XCTAssertNil(wire.requests.last?.value(forHTTPHeaderField: "Authorization"))
         await signIn(session, wire: wire)
         XCTAssertEqual(vault.scope, deployment.storageScope); XCTAssertEqual(session.operationalMarket, .china)
-        let host = UIHostingController(rootView: SessionRootView(session: session)); host.loadViewIfNeeded()
+        let host = UIHostingController(rootView: NativeSessionRoot(session: session, language: "zh-Hans")); host.loadViewIfNeeded()
         let model = HomeFeedModel(); await model.resume(reader: session.homeFeedReader, query: HomeFeedQuery())
         XCTAssertEqual(model.pagination.items.map(\.id), [.topic(31)])
         let detail = try await session.topicReader.topicDetail(id: 31); XCTAssertEqual(detail.id, 31)

@@ -40,7 +40,7 @@ import UIKit
         let container = AppSessionContainer(composition: root)
         let session = try XCTUnwrap(container.session)
         // Mount the same root type used by QuestifyApp; no feature fixture or alternate root.
-        let host = UIHostingController(rootView: SessionRootView(session: session))
+        let host = UIHostingController(rootView: NativeSessionRoot(session: session, language: "zh-Hans"))
         host.loadViewIfNeeded()
         await session.bootstrap()
         await signIn(session, recorder: recorder)

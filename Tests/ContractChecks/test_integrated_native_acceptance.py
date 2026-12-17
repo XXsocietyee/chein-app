@@ -18,7 +18,7 @@ class IntegratedNativeAcceptanceContracts(unittest.TestCase):
         self.assertIn('IntegratedNativeAcceptanceFixture.selected(arguments: arguments)', app)
         self.assertIn('fixture.makeComposition().makeSession()', app)
         self.assertIn('fixture.session = acceptedSession', app)
-        self.assertIn('SessionRootView(session:session)', app)
+        self.assertIn('NativeSessionRoot(session: session, language: storedLanguage)', app)
         for forbidden in ['session.login(', 'loginWithPhone(', 'WelcomeView(', 'TabView', 'NavigationStack', 'URLSession', 'CLLocationManager']:
             self.assertNotIn(forbidden, fixture)
         production = self.read('App/RegionalLaunchConfiguration.swift')

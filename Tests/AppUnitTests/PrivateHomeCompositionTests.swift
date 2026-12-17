@@ -50,7 +50,7 @@ import UIKit
         let container = AppSessionContainer(composition: try root(recorder, vault))
         let session = try XCTUnwrap(container.session)
         await login(session, recorder: recorder)
-        let host = UIHostingController(rootView: SessionRootView(session: session))
+        let host = UIHostingController(rootView: NativeSessionRoot(session: session, language: "zh-Hans"))
         host.loadViewIfNeeded()
         let model = try XCTUnwrap(session.privateHomeCoordinator)
         XCTAssertTrue(session.privateHomeCoordinator === model)
