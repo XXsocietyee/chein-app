@@ -456,7 +456,7 @@
   const PD_STATUS = { normal: null, review: '审核中', rejected: '未通过', draft: '草稿', empty: '进行中' };
   P.page({
     id: 'project-detail', title: '项目主页', area: '我的项目', route: '/pages/topic/index/index',
-    states: ['normal', 'review', 'rejected', 'draft', 'loading', 'error', 'empty'],
+    states: ['normal', 'review', 'rejected', 'draft', 'loading', 'error', 'empty', 'no-permission'],
     nav: ({ params }) => ({ clear: true, title: '', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '编辑', push: 'project-edit', params: { id: params.id || 'pj1' } }, { t: '查看玩家视角', push: 'topic-detail', params: { id: 't1' } }, { t: '定价', push: 'topic-pricing', params: { id: params.id || 'pj1' } }, { t: '分享', sheet: 'share' }, { t: '审核记录', sheet: 'audit' }, { t: '下架', destructive: true, dialog: { title: '下架这条主题？', msg: '下架后玩家看不到它，已售出的票不受影响，随时可以重新上架。', ok: '下架', danger: true, then: { toast: '已下架，可随时重新上架' } } }] } } }] }),
     sheets: {
       audit: auditSheet, appeal: appealSheet,
@@ -473,6 +473,8 @@
     render: ({ state, params }) => {
       if (state === 'loading') return ui.skeleton('detail');
       if (state === 'error') return `<div style="height:20px"></div>${ui.error({ title: '项目加载失败' })}`;
+      // state gap (create area): a shared link or a removed co-host opens a project that is not theirs to manage
+      if (state === 'no-permission') return `<div style="height:20px"></div>${ui.noPermission({ title: '无法管理这个项目', detail: '这个项目不属于你，或者你已不再是协作者', action: { label: '回到我的项目', on: { back: '' } } })}`;
       const base = proj(params.id || 'pj1');
       const status = PD_STATUS[state] || (['进行中', '报名中', '已上架', '已下架'].includes(base.status) ? base.status : '进行中');
       const regs = state === 'empty' || status !== '进行中' ? [] : D.regs;
@@ -653,7 +655,7 @@
     <div class="sec"><h3>各主题结算</h3></div>${ui.group([{ title: '城市线索路线', sub: '已入账 · 已打款', value: '¥117.00', on: { push: 'club-settlement', params: { topic: 'pj1' } } }, { title: '外滩夜行 · 周五场', sub: '待结算 · 待打款', value: '—', on: { push: 'club-settlement', params: { topic: 'pj5' } } }])}`;
   P.page({
     id: 'income-detail', title: '收益明细', area: '我的项目', route: '/subpackageA/pages/assetcenter/income-detail/income-detail',
-    states: ['normal', 'brand', 'empty', 'error', 'capsule-empty'],
+    states: ['normal', 'brand', 'empty', 'error', 'capsule-empty', 'loading', 'signed-out'],
     nav: { title: '' },
     render: ({ state }) => {
       const head = '<div class="lt">收益明细</div>';
@@ -662,6 +664,9 @@
       const rev = `<div class="topic-template-rv"${ui.attrs({ push: 'club-settlement', params: { rev: 1 } })}><div class="topic-template-rv-h"><b>外滩夜行 · 周五场</b><span>已分配</span></div><div class="topic-template-rv-when">12月8日</div><div class="topic-template-rv-line"><span>推广分佣</span><em>+12.00</em></div><div class="topic-template-rv-line"><span>退款冲回</span><em class="rev">−3.40</em></div></div>
         <div class="topic-template-rv"${ui.attrs({ push: 'club-settlement', params: { rev: 2 } })}><div class="topic-template-rv-h"><b>城市线索路线</b><span class="wait">待分配</span></div><div class="topic-template-rv-when">12月10日</div><div class="topic-template-rv-line"><span>推广分佣</span><em>+5.85</em></div></div>`;
       if (state === 'error') return head + ui.seg(['收益', '分佣'], 0, 'idr') + filter + ui.error({ title: '收益明细加载失败' });
+      // state gap (create area): income is the creator's own ledger — it loads, and needs sign-in
+      if (state === 'loading') return head + ui.seg(['收益', '分佣'], 0, 'idr') + filter + ui.skeleton('list');
+      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后查看你的收益和分佣明细' });
       const all = state === 'empty' || state === 'capsule-empty' ? [] : INCOME.concat(extra.loaded ? MORE_INCOME : []);
       const lists = [all, all.filter((r) => r.ev === 1), all.filter((r) => r.ev === 2)];
       const pane = (i) => {

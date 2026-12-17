@@ -232,11 +232,15 @@
 
   P.page({
     id: 'impact-month', title: '本月足迹', area: '漫游工具', route: null,
-    states: ['normal', 'first-month', 'empty'],
+    states: ['normal', 'first-month', 'empty', 'loading', 'error', 'signed-out'],
     bg: 'assets/fe-night.jpg',
     nav: { right: [{ icon: 'share', label: '分享本月足迹卡', on: { sheet: 'impact-card' } }] },
     render: ({ state }) => {
       const eyebrow = `<div class="imp-eyebrow">${en() ? 'December 2026 · Shanghai' : '2026 年 12 月 · 上海'}</div>`;
+      // state gap (create area): the month is the player's own data — it loads, can fail, and needs sign-in
+      if (state === 'loading') return `<div class="imp">${eyebrow}${ui.skeleton('cards')}</div>`;
+      if (state === 'error') return `<div class="imp">${eyebrow}${ui.error({ detail: '本月足迹没有加载出来，检查网络后重试' })}</div>`;
+      if (state === 'signed-out') return `<div class="imp">${eyebrow}${ui.signedOut({ detail: '登录后查看你这个月走过的路、光顾的小店' })}</div>`;
       if (state === 'empty') {
         return `<div class="imp">${eyebrow}<div style="height:40px"></div>${ui.empty({ icon: 'route', title: '这个月还没有出门', detail: '走一段路，这里会记下你光顾的小店、发现的老建筑和一起走过的人。', action: { label: '开始漫游', on: { tab: 'roam' } } })}
           <div class="imp-link"${A({ push: 'impact-memory' })}>看看大家的老城记忆地图 ${I('chev', 12)}</div></div>`;
@@ -275,10 +279,13 @@
   const DECADES = [1860, 1870, 1880, 1890, 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970];
   P.page({
     id: 'impact-memory', title: '老城记忆', area: '漫游工具', route: null,
-    states: ['normal', 'mine-empty'],
+    states: ['normal', 'mine-empty', 'loading', 'error'],
     bg: 'assets/gameplay/map-9914601-dark.jpg',
     nav: { right: [{ icon: 'info', label: '贡献怎么被使用', on: { toast: '向下滑动查看说明' } }] },
     render: ({ state }) => {
+      // state gap (create area): the community map is fetched — a first open waits, a dropped network fails
+      if (state === 'loading') return `<div class="imp">${ui.skeleton('detail')}</div>`;
+      if (state === 'error') return `<div class="imp">${ui.error({ detail: '老城记忆地图没有加载出来，检查网络后重试' })}</div>`;
       const mine = state === 'mine-empty' ? [] : MINE;
       const dots = COMMUNITY.map((c, i) => `<button class="imp-dot" style="left:${c.x}%;top:${c.yy}%" data-imp-dot="c${i}" data-y="${c.y}" aria-label="${esc(en() ? `Community find: ${c.y}` : `社区贡献：${c.y} 年`)}"><i></i></button>`).join('')
         + mine.map((m, i) => `<button class="imp-dot me${m.ok ? '' : ' p'}" style="left:${m.x}%;top:${m.yy}%" data-imp-dot="m${i}" data-y="${m.y}" aria-label="${esc(en() ? `Your find: ${m.y}` : `你的发现：${m.b} ${m.y} 年`)}"><i></i></button>`).join('');

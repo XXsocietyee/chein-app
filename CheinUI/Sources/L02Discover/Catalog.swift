@@ -64,7 +64,7 @@ public enum L02Discover {
         CheinPageSpec(
             id: "notify-settings",
             title: "通知设置",
-            states: ["normal", "denied", "quiet"]
+            states: ["normal", "denied", "quiet", "loading", "error", "signed-out"]
         ),
         CheinPageSpec(
             id: "scan-entry",

@@ -299,12 +299,14 @@
   if (feed) {
     Object.assign(feed, {
       large: false,
-      states: ['normal', 'loading', 'empty', 'signed-out', 'refreshing'],
+      states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing'],
       nav: { title: '帖文', right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
       render: ({ state }) => {
         if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看和发布帖文' });
         const fab = `<div class="th2-fabwrap"><button class="th2-fab" ${at({ push: 'post-compose' })} aria-label="发帖">${sv('plus', 24)}</button></div>`;
         if (state === 'loading') return fab + T.composeRow() + ui.skeleton('list');
+        // state gap (create area): the feed request can fail — keep compose reachable, one retry
+        if (state === 'error') return fab + T.composeRow() + ui.error({ detail: '帖文没有加载出来，检查网络后重试' });
         if (state === 'empty') return fab + T.composeRow() + ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '关注一些玩家，或者发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } });
         const list = T.all();
         const fresh = list.filter((p) => p.fresh);

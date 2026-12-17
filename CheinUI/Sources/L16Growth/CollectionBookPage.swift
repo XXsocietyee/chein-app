@@ -22,6 +22,7 @@ struct CollectionBookPage: View {
     let state: String
     let deck: String?
     @State private var phase: String
+    @State private var retrying = false
 
     private let decks: [L16CollDeck] = [
         L16CollDeck(id: "seal", title: CheinCopy(zh: "印章", en: "Stamps"), one: CheinCopy(zh: "印章", en: "Stamp"), symbol: "seal", names: [
@@ -73,6 +74,23 @@ struct CollectionBookPage: View {
                     detail: CheinCopy(zh: "完成第一次打卡，就会收到第一枚印章。", en: "Complete your first check-in to get your first stamp."),
                     actionTitle: CheinCopy(zh: "开始漫游", en: "Start roaming")
                 ) { bus.push(CheinLink.to("play-hub"), lang: lang) }
+            case "error":
+                // State gap (create area): the book is the player's own collection; the request can fail.
+                L16BadgeWallStateBox(
+                    symbol: "exclamationmark.triangle",
+                    title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                    detail: CheinCopy(zh: "收集册没有加载出来，检查网络后重试", en: "Your Collection didn't load. Check your connection and try again."),
+                    actionTitle: CheinCopy(zh: "重试", en: "Retry"),
+                    busy: retrying
+                ) { reload() }
+            case "signed-out":
+                // State gap (create area): guests have no collection; sign in first.
+                L16BadgeWallStateBox(
+                    symbol: "person",
+                    title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                    detail: CheinCopy(zh: "登录后查看你收集的印章和卡片", en: "Sign in to see the stamps and cards you've collected"),
+                    actionTitle: CheinCopy(zh: "登录", en: "Sign in")
+                ) { bus.push(CheinLink.to("login"), lang: lang) }
             case "normal":
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, item in
                     L16Arrive(index: index) {
@@ -86,6 +104,16 @@ struct CollectionBookPage: View {
             }
         }
         .l16EdgeBack()
+    }
+
+    private func reload() {
+        guard !retrying else { return }
+        retrying = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            retrying = false
+            phase = "normal"
+        }
     }
 
     private var columnCount: Int {

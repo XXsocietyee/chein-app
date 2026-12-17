@@ -17,8 +17,12 @@
   ];
   P.page({
     id: 'notify-settings', title: '通知设置', area: '我的', route: null,
-    states: ['normal', 'denied', 'quiet'],
+    states: ['normal', 'denied', 'quiet', 'loading', 'error', 'signed-out'],
     render: ({ state }) => {
+      // state gap (create area): the toggles are saved to the account — guests sign in first, the read can wait or fail
+      if (state === 'signed-out') return ui.signedOut({ detail: '登录后设置要接收哪些提醒' });
+      if (state === 'loading') return ui.skeleton('list');
+      if (state === 'error') return ui.error({ detail: '通知设置没有加载出来，检查网络后重试' });
       const denied = state === 'denied';
       return `${denied ? `<div class="banner err" role="alert">${I('bell-slash', 16)}<span>系统通知已关闭，下面的提醒都收不到</span><button class="link" style="margin-left:auto" data-dialog='${J({ title: '在“设置”中打开通知', msg: '设置 › 城瘾 › 通知 › 允许通知', ok: '去设置', then: { state: 'normal' } })}'>去打开</button></div>` : ''}
         <div class="group">${ui.cell({ icon: 'bell', title: '允许推送通知', sub: denied ? '已在系统设置中关闭' : '锁屏、横幅和灵动岛', toggle: !denied })}${ui.cell({ icon: 'clock', title: '勿扰时段', value: state === 'quiet' ? '22:00–08:00' : '关闭', on: { asheet: { title: '勿扰时段', items: [{ t: '关闭', state: 'normal' }, { t: '22:00–08:00', state: 'quiet' }, { t: '23:00–09:00', toast: '已设为 23:00–09:00' }] } } })}</div>

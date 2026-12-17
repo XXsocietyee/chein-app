@@ -42,7 +42,22 @@ struct PublishTemplateScreen: View {
                         .animation(reduceMotion ? nil : CheinMotion.push, value: shown)
                     rim
                 }
-                if typeSize.isAccessibilitySize {
+                if live == "signed-out" {
+                    // State gap (create area): creating a play needs an account; guests see sign-in, not a form they cannot save.
+                    VStack(spacing: 0) {
+                        nav
+                        L18TopicEdStateBox(
+                            icon: "person",
+                            title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
+                            detail: CheinCopy(zh: "登录后创建节点玩法，草稿会保存在你的账号里", en: "Log in to create a node play. Drafts are saved to your account."),
+                            button: L18Copy.login
+                        ) {
+                            opened = CheinLink.to("login")
+                            pushed = L18Route("login")
+                        }
+                        Spacer(minLength: 0)
+                    }
+                } else if typeSize.isAccessibilitySize {
                     VStack(spacing: 0) {
                         nav
                         ScrollView {

@@ -99,7 +99,7 @@ struct RoamPage: View {
 
     private var signedOut: Bool { shown == "signed-out" }
     private var passportOn: Bool { !signedOut && session.roamTab == 1 }
-    private var showsPins: Bool { shown != "signed-out" && shown != "no-permission" }
+    private var showsPins: Bool { shown != "signed-out" && shown != "no-permission" && shown != "loading" && shown != "error" }
 
     var body: some View {
         L01Scroll {
@@ -114,6 +114,20 @@ struct RoamPage: View {
                     ) {
                         taps += 1
                         session.open("login")
+                    }
+                } else if state == "loading" {
+                    // State gap (create area): the first open waits for nearby routes and the passport.
+                    L01ClubsSkeleton(kind: .cards)
+                        .padding(.top, CheinSpace.side)
+                } else if state == "error" {
+                    L01RoamStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        detail: CheinCopy(zh: "附近路线没有加载出来，检查网络后重试", en: "Nearby routes didn't load. Check your connection and try again."),
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) {
+                        taps += 1
+                        session.setState("roam", "normal")
                     }
                 } else {
                     if shown == "no-permission" {

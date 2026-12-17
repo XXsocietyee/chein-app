@@ -42,7 +42,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "collection-book",
             title: "收集册",
-            states: ["normal", "empty", "loading"]
+            states: ["normal", "empty", "loading", "error", "signed-out"]
         ),
         CheinPageSpec(
             id: "report",

@@ -49,6 +49,14 @@ struct MeRoot: View {
                         detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                     ) { session.open("login") }
+                } else if state == "error" {
+                    // State gap (create area): the profile request can fail; one forward action.
+                    L01TplStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        detail: CheinCopy(zh: "主页没有加载出来，检查网络后重试", en: "Your profile didn't load. Check your connection and try again."),
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
+                    ) { session.setState("me", "normal") }
                 } else if let account = source.account {
                     Button { session.open("user-profile-self") } label: {
                         HStack(spacing: CheinRadius.s + 2) {
