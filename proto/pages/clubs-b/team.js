@@ -72,7 +72,7 @@
   P.page({
     id: 'team-detail', title: '队伍详情', area: '队伍', route: '/pages/team/detail/index',
     // removed / disbanded: state gap (owner review pending) — a member opens a team they no longer belong to.
-    states: ['normal', 'member', 'visitor', 'full', 'running', 'ended', 'refreshing', 'applicants-error', 'board-error', 'loading', 'error', 'no-permission', 'missing-param', 'removed', 'disbanded'],
+    states: ['normal', 'member', 'visitor', 'full', 'running', 'ended', 'refreshing', 'applicants-error', 'board-error', 'loading', 'error', 'no-permission', 'missing-param', 'removed', 'disbanded', 'stale', 'board-empty'],
     nav: ({ state }) => ({ title: '', right: ['loading', 'error', 'missing-param', 'no-permission', 'removed', 'disbanded'].includes(state) ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'teamInvite' } }] }),
     sheets: {
       qr: () => `<h4>队伍二维码</h4><div class="pad gap12" style="align-items:center;text-align:center"><div style="width:200px;height:200px;border-radius:22px;background:#fff;display:grid;place-items:center;color:#000" aria-label="队伍小程序码">${I('qr', 150)}</div><span class="tiny faint">长按保存，或让队友直接扫码</span><button class="clubs-b-card raised" style="margin:0;width:100%;border:0;color:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:14px 16px;cursor:pointer"${B.cb('teamCopy')} aria-label="复制加入码 ${TM.code}"><span class="small faint">加入码</span><b class="num" style="font-family:var(--mono)">${TM.code}</b><span class="small" style="color:var(--link)">复制</span></button></div>`,
@@ -92,13 +92,15 @@
       if (state === 'error') return head + ui.error({ title: '网络没连上', detail: '检查网络连接后重试', label: '重新加载' });
       if (state === 'removed') return head + `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>你已被移出这支队伍</b><p>队长把你移出了队伍。你的票仍然有效，可以加入别的队伍或自己发起组队。</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
       if (state === 'disbanded') return head + `<div class="state-box"><span class="ico">${I('people', 26)}</span><b>队伍已解散</b><p>队长解散了这支队伍，队伍群聊已关闭。你的票仍然有效，需要自己去核销。</p><button class="btn primary" data-push="my-teams">回到我的队伍</button></div>`;
-      const leader = ['normal', 'full', 'running', 'refreshing', 'applicants-error', 'board-error', 'ended'].includes(state);
+      const leader = ['normal', 'full', 'running', 'refreshing', 'applicants-error', 'board-error', 'ended', 'stale', 'board-empty'].includes(state);
       const joined = state !== 'visitor';
-      const status = state === 'full' ? 1 : state === 'running' || state === 'board-error' ? 2 : state === 'ended' ? 3 : 0;
+      const status = state === 'full' ? 1 : state === 'running' || state === 'board-error' || state === 'board-empty' ? 2 : state === 'ended' ? 3 : 0;
       const members = state === 'full' ? TM.members.concat([{ id: 3, name: '阿柚', avatar: AV[1], role: 0 }, { id: 4, name: '周一一', avatar: AV[2], role: 0 }]).slice(0, TM.max) : TM.members;
       const open = Math.max(0, TM.max - members.length);
       let html = head;
       if (state === 'refreshing') html += '<div class="clubs-b-hint" style="margin:0 16px 8px;text-align:left" role="status">正在确认队伍状态…</div>';
+      // G5 audit: detail/index.js keeps the last confirmed snapshot when a refresh fails
+      if (state === 'stale') html += `<div style="margin:0 0 8px">${B.inlineErr({ title: '队伍状态暂未更新', sub: '已保留上次确认的队伍信息', action: '重试', on: { busy: '', 'busy-then': { state: 'normal' } }, net: true })}</div>`;
       html += `<div class="pad"><span class="clubs-b-badge ${status < 2 ? 'ok' : ''}">${TEAM_STATUS[status]}</span><div style="font:700 20px var(--sysd);margin-top:8px">${esc(TM.title)}</div>${leader && status === 0 ? '' : `<div class="small faint">${TM.publicJoin ? '公开招募' : '仅邀请'}</div>`}
         <div class="row" style="gap:28px;margin-top:12px"><div><b style="font:700 17px var(--sysd)">${members.length}/${TM.max}</b><div class="tiny faint">当前成员</div></div><div><b style="font:700 17px var(--sysd)">12月13日 19:30</b><div class="tiny faint">场次开始</div></div></div></div>`;
       // seats
@@ -124,6 +126,7 @@
       if (status >= 2) {
         html += '<div class="group-title">队伍进度</div>';
         if (state === 'board-error') html += B.inlineErr({ title: '队伍进度加载失败', action: '重试', on: { state: 'running' } });
+        else if (state === 'board-empty') html += '<div class="clubs-b-card" style="padding:14px 16px"><span class="small faint">暂无节点</span></div><div class="group-title">本场队伍排名</div><div class="clubs-b-card" style="padding:14px 16px"><span class="small faint">暂无队伍排名</span></div>';
         else {
           const tasks = ['门廊', '观景台', '外白渡桥', '大厦', '江边'];
           const done = [[1, 1, 1, 0, 0], [1, 1, 0, 0, 0]];
@@ -161,7 +164,7 @@
   /* ======================= team-join ======================= */
   P.page({
     id: 'team-join', title: '加入队伍', area: '队伍', route: '/pages/team/join/index',
-    states: ['normal', 'code-entry', 'code-error', 'joining', 'joined', 'ticket-required', 'join-error', 'full', 'ended', 'loading', 'error', 'expired', 'missing-param'],
+    states: ['normal', 'code-entry', 'code-error', 'joining', 'joined', 'ticket-required', 'join-error', 'full', 'ended', 'loading', 'error', 'expired', 'missing-param', 'invite-expired', 'legacy-link', 'denied', 'stale', 'under-review', 'not-public', 'applied'],
     nav: { title: '' },
     render: ({ state }) => {
       const head = `<div class="clubs-b-pt" style="margin-bottom:6px">加入队伍</div>`;
@@ -169,6 +172,10 @@
       if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '邀请链接不完整', detail: '请从队长分享的邀请重新进入', action: { label: '返回上一页', primary: false, on: { back: '' } } });
       if (state === 'expired') return head + ui.empty({ icon: 'clock', title: '邀请已失效', detail: '请让队长重新分享', action: { label: '返回上一页', primary: false, on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '网络没连上', detail: '检查网络连接后重试', label: '重新加载' });
+      /* G5 audit: join/index.js — legacy ?teamId links, auth-denied invite, invite-expired blocker. */
+      if (state === 'legacy-link') return head + ui.empty({ icon: 'warn', title: '邀请链接已升级', detail: '请从队长分享的邀请重新进入', action: { label: '返回上一页', primary: false, on: { back: '' } } });
+      if (state === 'denied') return head + ui.noPermission({ title: '当前邀请无法查看', detail: ' ', action: { label: '返回上一页', on: { back: '' } } });
+      if (state === 'invite-expired') return head + ui.empty({ icon: 'clock', title: '邀请已过期', detail: '请让队长重新分享', action: { label: '返回上一页', primary: false, on: { back: '' } } });
       if (state === 'code-entry' || state === 'code-error') {
         const err = state === 'code-error';
         return `${head}<div class="field${err ? ' err' : ''}" style="margin-top:12px"><label>加入码</label><input id="clubs-b-join-code" maxlength="40" placeholder="粘贴队长给的加入码" value="${err ? 'TEAM-0000' : ''}" aria-label="加入码" autocomplete="off"><div class="hint">${err ? '加入码不对，检查一下再输' : '加入码在队长分享的邀请卡片上'}</div></div>
@@ -176,14 +183,17 @@
           <div class="clubs-b-cta"><button class="btn primary" id="clubs-b-join-next"${err ? '' : ' disabled'}${B.cb('tjNext')} aria-label="用加入码查找队伍">下一步</button></div>`;
       }
       const joined = state === 'joined';
+      // G5 audit: utils/team-seats.js BLOCKER_TEXT — 队伍审核中 / 队伍不公开招募 / 申请审核中 disable the join pill.
+      const blocker = { 'under-review': '队伍审核中', 'not-public': '队伍不公开招募', applied: '申请审核中' }[state];
       const status = state === 'full' ? 1 : state === 'ended' ? 3 : 0;
       const seats = state === 'full' ? 4 : joined ? 3 : 2;
       let cta;
       if (joined) cta = `<button class="btn primary" data-push="team-detail" data-pstate="member" aria-label="查看已加入的队伍">查看队伍</button>`;
+      else if (blocker) cta = `<button class="btn secondary" disabled aria-disabled="true">${blocker}</button>`;
       else if (state === 'ticket-required') cta = `<button class="btn primary" data-push="activity-detail" data-params='{"id":"a1"}'>去买这一场的票</button>`;
       else if (status === 0) cta = `<button class="btn primary${state === 'joining' ? ' busy' : ''}"${state === 'joining' || state === 'join-error' ? ' disabled' : ' data-state="joining"'} aria-label="接受邀请并加入">${state === 'joining' ? '加入中…' : '接受邀请并加入'}</button>`;
       else cta = `<button class="btn secondary" disabled aria-disabled="true">${status === 1 ? '队伍已满' : '队伍已结束'}</button>`;
-      const hint = state === 'join-error' ? B.inlineErr({ title: '暂时不能加入这支队伍', sub: '你的申请已被拒绝', action: '返回', on: { back: '' } }) : state === 'ticket-required' ? '<div class="clubs-b-note warn" style="text-align:center">需要先买这一场的票</div>' : '';
+      const hint = state === 'stale' ? B.inlineErr({ title: '邀请状态暂未更新', sub: '已保留上次确认的邀请信息', action: '重试', on: { busy: '', 'busy-then': { state: 'normal' } }, net: true }) : blocker ? `<div class="clubs-b-note warn" style="text-align:center">${blocker}</div>` : state === 'join-error' ? B.inlineErr({ title: '暂时不能加入这支队伍', sub: '你的申请已被拒绝', action: '返回', on: { back: '' } }) : state === 'ticket-required' ? '<div class="clubs-b-note warn" style="text-align:center">需要先买这一场的票</div>' : '';
       return `${head}<div class="pad" style="margin-top:4px"><b style="font:700 20px var(--sysd)">${esc(TM.title)}</b></div>
         <div class="clubs-b-card" style="margin-top:14px;padding:18px 16px"><div class="row" style="gap:10px;justify-content:center">${Array.from({ length: 4 }, (_, i) => `<span class="clubs-b-ins" style="width:52px;height:52px;border-radius:50%;display:grid;place-items:center;animation-delay:${i * 70}ms;${i < seats ? 'background:rgba(255,255,255,.14);color:var(--ink)' : 'border:1.5px dashed rgba(255,255,255,.3);color:var(--ink3)'}">${I(i < seats ? 'person' : 'plus', 20)}</span>`).join('')}</div>
           <div class="row" style="justify-content:space-around;margin-top:16px;text-align:center"><div><b style="font:700 17px var(--sysd)">${seats}/4</b><div class="tiny faint">当前成员</div></div><div><b style="font:700 17px var(--sysd)">${TM.publicJoin ? '公开招募' : '仅邀请'}</b><div class="tiny faint">加入方式</div></div></div>
