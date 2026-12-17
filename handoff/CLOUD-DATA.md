@@ -123,3 +123,8 @@ compile until green — but don't wait more than 20 minutes on the macOS queue, 
 | L20Play | `play-session` and anything still bridged |
 
 Branch `cloud/data2-<Lane>` from `origin/swift/cheinui-only`, draft PR into `swift/cheinui-only`.
+
+**Wave 2 note (07:50Z):** when a call site bridges a page **as itself** (the id is the page's own id), use
+`CheinSessionPage.pathUnlessNative(for:)` — it returns nil for ids in `nativeWhenLive` while live data is
+registered, so the native page renders. Keep `path(for:)` only for borrowed ids. Found on the simulator: the
+Posts/Clubs/Roam root tabs still showed the old Square screen because L01 used `path(for:)` (fixed in L01 Catalog).
