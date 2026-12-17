@@ -168,6 +168,10 @@ struct ProfileEditScreen: View {
             profile.avatar = value.avatarURL ?? AccountProfile.empty.avatar
             profile.avatarReview = false
             profile.uploading = false
+            let staged: L15AStagedPhotos = data.stagedPhotos()
+            profile.stagedAvatar = staged.avatar
+            profile.stagedWorkCount = staged.workPictures.count
+            profile.stagedQR = staged.contactQR != nil
             hub.profile = profile
             L15AProfileCache.remember(value.preferences)
             L15AProfileCache.savedPrefs = profile.prefs
@@ -186,10 +190,17 @@ struct ProfileEditScreen: View {
         guard let data = L15ALive.data else { return }
         liveFailure = nil
         let ids: [Int]? = L15AProfileCache.ids(for: hub.profile.prefs)
+        let hadAvatar: Bool = hub.profile.stagedAvatar != nil
+        let hadQR: Bool = hub.profile.stagedQR
         let result: L15AWriteResult = await data.saveProfile(name: hub.profile.name, intro: hub.profile.intro, preferenceIDs: ids)
         guard phase == "submitting" else { return }
         if result == .done {
             if ids != nil { L15AProfileCache.savedPrefs = hub.profile.prefs }
+            // Saved uploads: the new avatar goes to review (others keep seeing the old one), the staged counts clear.
+            if hadAvatar { hub.profile.avatarReview = true }
+            if hadQR { hub.profile.wechat = true }
+            hub.profile.stagedWorkCount = 0
+            hub.profile.stagedQR = false
             withAnimation(CheinMotion.pop) { phase = "success" }
             hub.pulse(.success)
         } else {
@@ -228,8 +239,8 @@ struct ProfileEditScreen: View {
                 ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, action: phoneSheet)
             }
             profileGroup(2) {
-                ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: shown.pics.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.pics.isEmpty, action: picsSheet)
-                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat ? [AccountSample.wechatPicture] : [], trailing: shown.wechat ? nil : C("未填写", "Not set"), trailingEmpty: !shown.wechat, action: wechatSheet)
+                ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
+                ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat ? [AccountSample.wechatPicture] : [], trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
             // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
@@ -292,10 +303,10 @@ struct ProfileEditScreen: View {
             VStack(spacing: AccountMetrics.hair) {
                 Button(action: avatarSheet) {
                     ZStack(alignment: .bottom) {
-                        AccountAvatar(path: shown.avatar, size: avatarSize)
+                        avatarPicture
                             .background(AccountTint.photoGround, in: Circle())
                             .overlay(Circle().stroke(CheinColor.textPrimary.opacity(AccountMetrics.ruleAlpha * 1.5), lineWidth: AccountMetrics.thumb))
-                            .id(shown.avatar)
+                            .id(shown.stagedAvatar == nil ? shown.avatar : "staged-\(shown.stagedAvatar?.count ?? 0)")
                             .transition(.opacity)
                             .overlay {
                                 if hub.profile.uploading {
@@ -354,6 +365,29 @@ struct ProfileEditScreen: View {
         }
     }
 
+    /// Live: a staged (uploaded, not yet saved) avatar shows from its own bytes until the next read.
+    @ViewBuilder private var avatarPicture: some View {
+        if let staged = shown.stagedAvatar, !staged.isEmpty {
+            L15APhotoView(jpeg: staged)
+                .frame(width: avatarSize, height: avatarSize)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            AccountAvatar(path: shown.avatar, size: avatarSize)
+        }
+    }
+
+    private var picsTrailing: CheinCopy? {
+        let count: Int = shown.stagedWorkCount
+        if count > 0 { return C("新增 \(count) 张，保存后生效", "\(count) new · applies on Save") }
+        return shown.pics.isEmpty ? C("未填写", "Not set") : nil
+    }
+
+    private var wechatTrailing: CheinCopy? {
+        if shown.stagedQR { return C("新二维码，保存后生效", "New QR · applies on Save") }
+        return shown.wechat ? nil : C("未填写", "Not set")
+    }
+
     private var displayName: CheinCopy {
         let name = shown.name
         if name.isEmpty || name == "城瘾玩家" { return C("城瘾玩家", "Chein player") }
@@ -391,7 +425,14 @@ struct ProfileEditScreen: View {
 
     private func avatarSheet() {
         if L15ALive.data != nil {
-            hub.say(L15AProfileCache.notHere, haptic: .warning)
+            // Live: the system photo library → 裁剪 → upload, saved with 保存 (old editor: ProfileAvatarDraftSection).
+            var items: [AccountAction] = [
+                AccountAction(title: C("从相册选择", "Choose from Photos")) { livePick(.avatar) }
+            ]
+            if hub.profile.stagedAvatar != nil || hub.profile.stagedWorkCount > 0 || hub.profile.stagedQR {
+                items.append(AccountAction(title: C("放弃未保存的图片", "Discard unsaved photos"), destructive: true) { liveDiscard() })
+            }
+            hub.choose(C("修改头像", "Change avatar"), items)
             return
         }
         hub.choose(C("修改头像", "Change avatar"), [
@@ -404,6 +445,11 @@ struct ProfileEditScreen: View {
     }
 
     private func backgroundSheet() {
+        if L15ALive.data != nil {
+            // The cover is a device-local choice in the app (ProfileLocalCoverSection), not part of the profile save.
+            hub.say(L15AProfileCache.notHere, haptic: .warning)
+            return
+        }
         hub.choose(C("更换背景", "Change background"), [
             AccountAction(title: C("从相册选择", "Choose from Photos")) { hub.go("crop", params: ["from": "hero"]) },
             AccountAction(title: C("恢复默认背景", "Restore default background")) {
@@ -447,14 +493,79 @@ struct ProfileEditScreen: View {
     private func intro() { hub.present(IntroSheet(), form: true) }
     private func nameSheet() { hub.present(NameSheet(), form: true) }
     private func picsSheet() {
-        if L15ALive.data != nil { hub.say(L15AProfileCache.notHere, haptic: .warning); return }
+        if L15ALive.data != nil {
+            guard hub.profile.pics.count + hub.profile.stagedWorkCount < 9 else {
+                hub.say(C("最多 9 张", "Up to 9"), haptic: .warning)
+                return
+            }
+            hub.choose(C("探索作品", "Showcase"), [
+                AccountAction(title: C("上传路线照片", "Upload route photos")) { livePick(.workPicture) }
+            ])
+            return
+        }
         hub.present(PicsSheet(), full: false)
     }
     private func wechatSheet() {
-        if L15ALive.data != nil { hub.say(L15AProfileCache.notHere, haptic: .warning); return }
+        if L15ALive.data != nil {
+            guard !hub.profile.stagedQR else {
+                hub.say(L15APhotoCache.staged, haptic: .light)
+                return
+            }
+            hub.choose(C("联系二维码", "Contact QR code"), [
+                AccountAction(title: hub.profile.wechat ? C("更换联系二维码", "Replace contact QR code") : C("上传联系二维码", "Upload contact QR code")) {
+                    livePick(.contactQR)
+                }
+            ])
+            return
+        }
         hub.present(WeChatSheet(), full: false)
     }
     private func prefsSheet() { hub.present(PrefsSheet(), full: false) }
+
+    /// Live: pick from the photo library. The avatar goes on to 裁剪; 探索作品 and 联系二维码 upload as picked.
+    private func livePick(_ kind: L15AMediaKind) {
+        guard let data = L15ALive.data else { return }
+        Task { @MainActor in
+            let result: L15APickResult = await data.pickPhoto(kind: kind)
+            switch result {
+            case .picked(let photo):
+                if kind == .avatar {
+                    L15APhotoCache.picked[photo.id] = photo
+                    hub.go("crop", params: ["round": "1", "from": "avatar", "photo": photo.id])
+                    return
+                }
+                hub.say(C("正在上传", "Uploading"), haptic: .light)
+                let sent: L15AWriteResult = await data.uploadPhoto(id: photo.id, crop: nil)
+                if sent == .done {
+                    let staged: L15AStagedPhotos = data.stagedPhotos()
+                    withAnimation(CheinMotion.pop) {
+                        hub.profile.stagedWorkCount = staged.workPictures.count
+                        hub.profile.stagedQR = staged.contactQR != nil
+                    }
+                    hub.say(L15APhotoCache.staged)
+                } else {
+                    hub.say(L15ALive.copy(sent), haptic: .warning)
+                }
+            case .cancelled:
+                break
+            case .signedOut:
+                hub.say(L15ALive.copy(.signedOut), haptic: .warning)
+            case .unavailable:
+                hub.say(L15APhotoCache.unavailable, haptic: .warning)
+            }
+        }
+    }
+
+    private func liveDiscard() {
+        guard let data = L15ALive.data else { return }
+        data.discardStagedPhotos()
+        withAnimation(CheinMotion.pop) {
+            hub.profile.stagedAvatar = nil
+            hub.profile.stagedWorkCount = 0
+            hub.profile.stagedQR = false
+        }
+        hub.say(C("已放弃未保存的图片", "Unsaved photos discarded"), haptic: .light)
+    }
 }
 
 enum ProfilePrefs {
