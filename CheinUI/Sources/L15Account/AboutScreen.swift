@@ -151,7 +151,7 @@ struct AboutScreen: View {
             }
         }
         .task {
-            if let data = L15SettingsLive.data { live = await data.settingsAbout() }
+            if let data = L15SettingsSource.data { live = await data.settingsAbout() }
         }
         .task(id: updating) {
             guard updating else { return }
@@ -219,7 +219,7 @@ struct AboutScreen: View {
     private var filingLine: CheinCopy? {
         guard let live else {
             // Live data registered but not read yet: no sample filing number.
-            if L15SettingsLive.data != nil { return nil }
+            if L15SettingsSource.data != nil { return nil }
             return C("网信算备 610113000000000000001 号", "Cyberspace Admin. Algorithm Filing No. 610113000000000000001")
         }
         guard let number = live.filingNumber else { return nil }

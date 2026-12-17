@@ -90,7 +90,7 @@ struct LegalScreen: View {
     }
 
     private func loadLive() async {
-        guard let data = L15SettingsLive.data else { return }
+        guard let data = L15SettingsSource.data else { return }
         live = .loading
         let result: CheinLoad<L15SettingsLegalDocument> = await data.settingsLegal(kind)
         switch result {

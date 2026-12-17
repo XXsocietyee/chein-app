@@ -116,7 +116,7 @@ struct SettingsScreen: View {
         }
         .task(id: refreshingPermission) {
             guard refreshingPermission else { return }
-            if let live = L15SettingsLive.data {
+            if let live = L15SettingsSource.data {
                 await readAccess(live)
                 refreshingPermission = false
                 if phase != "no-permission" { hub.say(C("已刷新", "Refreshed")) }
@@ -196,7 +196,7 @@ struct SettingsScreen: View {
             message: C("会清除已下载的图片和地图，不影响账号数据", "Downloaded images and maps will be removed"),
             confirm: C("清除", "Clear")
         ) {
-            if let live = L15SettingsLive.data {
+            if let live = L15SettingsSource.data {
                 let before = liveCacheBytes ?? 0
                 Task { @MainActor in
                     await live.settingsClearCache()
@@ -215,7 +215,7 @@ struct SettingsScreen: View {
     // MARK: Live data
 
     private func loadLive() async {
-        guard let live = L15SettingsLive.data else { return }
+        guard let live = L15SettingsSource.data else { return }
         liveCacheBytes = await live.settingsCacheBytes()
         await readAccess(live)
     }
@@ -237,7 +237,7 @@ struct SettingsScreen: View {
     }
 
     private func openClub() {
-        guard let live = L15SettingsLive.data else {
+        guard let live = L15SettingsSource.data else {
             hub.go(CheinLink.to("club-detail"), params: ["id": "c1"])
             return
         }
@@ -254,7 +254,7 @@ struct SettingsScreen: View {
     }
 
     private func signOut() {
-        guard let live = L15SettingsLive.data else {
+        guard let live = L15SettingsSource.data else {
             leaveSignedOut()
             return
         }

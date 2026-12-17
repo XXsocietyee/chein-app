@@ -1,0 +1,480 @@
+import AuthenticationServices
+import CheinRoute
+import Foundation
+import L15Account
+import UIKit
+
+/// L15Account part b: 设置 · 关于 · 营销消息与优惠券 · 隐私保护 · 用户服务协议 · 账号注销 on live data.
+/// Built from the same `AppSession` readers and Core coordinators the old screens used
+/// (SettingsView, SettingsAboutView, SettingsLegalDocumentView, AccountComplianceSheet .marketing / .cancellation,
+/// PrivacyProtectionView + SettingsPrivacyLocationView). No new endpoints; writes go through the existing services.
+@MainActor final class L15SettingsLive: L15SettingsData {
+    private let session: AppSession
+    /// One presentation lease per page visit, as the old sheets held one per appearance.
+    private var marketingModel: ComplianceViewModel?
+    private var deregisterModel: ComplianceViewModel?
+    private var cancellationNotice: SettingsLegalDocument?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool { session.isSignedIn }
+
+    private func text(_ key: String) -> String {
+        appLocalized(String.LocalizationValue(key), locale: .current)
+    }
+
+    // MARK: 设置
+
+    /// SettingsView.refreshAccountProfile: fresh `POST /api/user/info`, 403 = denied.
+    func settingsAccess() async -> L15SettingsAccess {
+        guard let memberID = session.account?.id, memberID > 0,
+              let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let api = session.regionalConfiguration?.apiConfiguration else {
+            return session.account == nil ? .signedOut : .failed
+        }
+        do {
+            let request = try AccountPublishMPContract.userInfoRequest(baseURL: api.baseURL, memberID: String(memberID), token: token)
+            let (data, status) = try await session.runtimeHTTPTransport.send(request)
+            switch AccountPublishMPContract.settingsAccess(status: status, body: data) {
+            case .signedOut:
+                return .signedOut
+            case .denied:
+                return .denied
+            case .failed:
+                return .failed
+            case .ready(let read):
+                let home = AccountPublishMPContract.homeAccount(from: data)
+                let leader: Bool = home?.isClubLeader == true || read.role == "club"
+                return .ready(isClubLeader: leader)
+            }
+        } catch {
+            return .failed
+        }
+    }
+
+    /// shezhi `pickClub` (B-SZ-05): an owned club opens it, a leader without one creates, others apply.
+    func settingsClubRoute(isClubLeader: Bool) async -> L15SettingsClubRoute {
+        let route: SettingsClubHostRoute = await session.resolveSettingsClubHostRoute(isClubLeader: isClubLeader)
+        switch route {
+        case .applyForHost:
+            return .apply
+        case .createClub:
+            return .create
+        case .openManage(let club):
+            return .manage(clubID: String(club.id))
+        case .failed(let message):
+            return .failed(message: message)
+        }
+    }
+
+    func settingsCacheBytes() async -> Int64 {
+        Int64(URLCache.shared.currentDiskUsage + URLCache.shared.currentMemoryUsage)
+    }
+
+    func settingsClearCache() async {
+        URLCache.shared.removeAllCachedResponses()
+    }
+
+    /// SettingsView 退出账号: the confirmed snapshot, then `logout(matching:)` (server first).
+    func settingsSignOut() async -> Bool {
+        guard let accountID = session.account?.id,
+              let snapshot = session.signOutConfirmation(accountID: accountID) else {
+            return session.account == nil
+        }
+        return await session.logout(matching: snapshot)
+    }
+
+    // MARK: 关于
+
+    func settingsAbout() async -> L15SettingsAbout {
+        let info = SettingsAppInformation.current()
+        let owner = session.account?.id
+        var filing: String?
+        if let raw = try? await session.squareReader.aigcFilingNumber(), session.account?.id == owner {
+            filing = AIGCDisclosure.filingNumber(raw)
+        }
+        return L15SettingsAbout(
+            version: info.version,
+            build: info.build,
+            filingNumber: filing,
+            contactPhone: SettingsSourceContact.phone(market: session.operationalMarket)
+        )
+    }
+
+    // MARK: 协议
+
+    private var legalMarket: RegionalMarket? {
+        UserMarketMemory.legalDocumentMarket(deployment: session.operationalMarket)
+    }
+
+    func settingsLegal(_ kind: L15SettingsLegalKind) async -> CheinLoad<L15SettingsLegalDocument> {
+        let type: SettingsLegalType
+        switch kind {
+        case .service: type = .userAgreement
+        case .privacy: type = .privacyPolicy
+        case .deregister: type = .cancellationNotice
+        }
+        do {
+            let availability: SettingsLegalAvailability = try await session.legalReader.document(type: type, market: legalMarket)
+            switch availability {
+            case .sourceDocument(let document):
+                return .loaded(Self.lane(document))
+            case .missing:
+                return .empty
+            }
+        } catch {
+            return .failed(message: text("fixr3.common.retry"))
+        }
+    }
+
+    private static func lane(_ document: SettingsLegalDocument) -> L15SettingsLegalDocument {
+        L15SettingsLegalDocument(
+            title: document.title,
+            intro: document.intro,
+            version: document.version,
+            effectiveDate: document.effectiveDate,
+            sections: document.sections.map { L15SettingsLegalSection(heading: $0.heading, body: $0.body) }
+        )
+    }
+
+    // MARK: 营销消息与优惠券
+
+    func settingsMarketing() async -> CheinLoad<[L15SettingsMerchant]> {
+        guard let coordinator = session.accountComplianceCoordinator else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        marketingModel?.endPresentation()
+        let model = ComplianceViewModel(coordinator, isMarketing: true)
+        marketingModel = model
+        guard let intent = model.marketingRead() else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        await coordinator.loadMarketing(intent: intent)
+        let state = coordinator.state
+        if state.marketingLoaded {
+            let rows = Self.merchants(state)
+            return rows.isEmpty ? .empty : .loaded(rows)
+        }
+        return .failed(message: state.error.map { text($0) } ?? text("compliance.unavailable"))
+    }
+
+    func settingsSetMarketing(merchantID: String, coupon: Bool, on: Bool) async -> L15SettingsMarketingWrite {
+        guard let coordinator = session.accountComplianceCoordinator,
+              let row = coordinator.state.marketing.first(where: { $0.id == merchantID }) else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        let channel: ComplianceMarketingChannel = coupon ? .coupon : .inApp
+        guard let review = coordinator.reviewMarketing(row, channel: channel, optedIn: on) else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        await coordinator.setMarketing(review, explicitlyConfirmed: true)
+        let state = coordinator.state
+        if let error = state.error {
+            return .failed(message: text(error))
+        }
+        guard state.marketingLoaded else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        return .saved(Self.merchants(state))
+    }
+
+    private static func merchants(_ state: ComplianceState) -> [L15SettingsMerchant] {
+        state.marketing.filter(\.valid).map { row in
+            let name = row.merchantName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let editable = !state.marketingUnresolved.contains(row.operation(.inApp))
+                && !state.marketingUnresolved.contains(row.operation(.coupon))
+            return L15SettingsMerchant(
+                id: row.id,
+                name: name.isEmpty ? "—" : name,
+                eventOn: row.inAppOptedIn,
+                couponOn: row.couponOptedIn,
+                editable: editable
+            )
+        }
+    }
+
+    // MARK: 隐私保护
+
+    var privacyConsentGranted: Bool { UsageConsentEnvironment.policy.granted }
+
+    /// MP agreePrivacy: kept on this device (recorded once signed in and online).
+    func privacyAgree() -> Bool {
+        let policy = UsageConsentEnvironment.policy
+        try? policy.agree(agreementChecked: true)
+        return policy.granted
+    }
+
+    /// MP disagreePrivacy: clears the stored choice; browsing stays available.
+    func privacyDecline() {
+        UsageConsentEnvironment.policy.decline()
+    }
+
+    func privacySettings() async -> L15SettingsPrivacy {
+        var homeCity: Bool?
+        var roam: L15SettingsRoamConsent = .unknown
+        if let coordinator = session.accountComplianceCoordinator {
+            if let baseline = try? await coordinator.latestHomeCityLocationConsent() {
+                homeCity = baseline.consent?.matches(.homeCityLocation, event: .agree) ?? false
+            }
+            await coordinator.loadRoamConsent()
+            switch coordinator.state.roamConsent {
+            case .agreed: roam = .agreed
+            case .notAgreed: roam = .withdrawn
+            case .unknown: roam = .unknown
+            }
+        }
+        let nearby: Bool? = await session.readRoamPresenceVisibility()
+        return L15SettingsPrivacy(homeCity: homeCity, nearby: nearby, roam: roam)
+    }
+
+    func privacySetHomeCity(_ on: Bool) async -> Bool? {
+        guard let coordinator = session.accountComplianceCoordinator else { return nil }
+        do {
+            if on {
+                _ = try await coordinator.recordHomeCityLocationAgree()
+            } else {
+                _ = try await coordinator.recordHomeCityLocationRevoke()
+            }
+            return on
+        } catch {
+            return nil
+        }
+    }
+
+    func privacyDisableNearby() async -> Bool {
+        let outcome: RoamPresenceDisableOutcome = await session.disableRoamPresenceVisibility()
+        return outcome == .disabled
+    }
+
+    func privacyWithdrawRoam() async -> Bool {
+        guard let coordinator = session.accountComplianceCoordinator else { return false }
+        await coordinator.revokeRoam(explicitlyConfirmed: true)
+        return coordinator.state.roamCleanup == .complete
+    }
+
+    func privacyMedia(before cursor: String?) async -> CheinLoad<L15SettingsMediaPage> {
+        let reader = session.ownMediaReader
+        guard reader.isSignedIn, reader.isAvailable else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        let before: Int64? = cursor.flatMap { Int64($0) }
+        do {
+            let page: OwnMediaPage = try await reader.page(before: before)
+            let items: [L15SettingsMedia] = page.rows.map { row in
+                let status: L15SettingsMediaStatus
+                switch row.reviewState {
+                case .hold: status = .reviewing
+                case .approved: status = .approved
+                case .rejected: status = .rejected
+                case .unavailable: status = .unavailable
+                }
+                let kind: L15SettingsMediaKind
+                switch row.mediaType {
+                case .image: kind = .image
+                case .audio: kind = .audio
+                case .model3D: kind = .model
+                case .other: kind = .other
+                }
+                let reason = row.reviewReason.trimmingCharacters(in: .whitespacesAndNewlines)
+                return L15SettingsMedia(id: String(row.id), kind: kind, date: row.uploadDate, status: status,
+                                        reason: reason.isEmpty ? nil : reason)
+            }
+            if items.isEmpty && before == nil { return .empty }
+            return .loaded(L15SettingsMediaPage(items: items, nextCursor: page.nextCursor.map { String($0) }))
+        } catch {
+            return .failed(message: text("fixr3.common.retry"))
+        }
+    }
+
+    // MARK: 账号注销
+
+    /// AccountComplianceSheet .cancellation: read the 账号注销须知, then the coordinator's status,
+    /// then (eligible) the read-only entry precheck so blockers show before the form.
+    func deregisterStatus() async -> L15SettingsDeregisterStage {
+        guard session.isSignedIn else { return .signedOut }
+        guard let coordinator = session.accountComplianceCoordinator else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        deregisterModel?.endPresentation()
+        let model = ComplianceViewModel(coordinator, isDeregistration: true)
+        deregisterModel = model
+        guard let intent = model.cancellationIntent() else {
+            coordinator.noteSignedOut()
+            return .signedOut
+        }
+        if case .sourceDocument(let document)? = try? await session.legalReader.document(type: .cancellationNotice, market: legalMarket) {
+            cancellationNotice = document
+        } else {
+            cancellationNotice = nil
+        }
+        await coordinator.load(intent: intent)
+        if coordinator.state.step == .notice {
+            await model.entryPrecheckOnContract()
+            if !model.entryBlockers.isEmpty { return .blocked(reasons: model.entryBlockers) }
+        }
+        return stage(coordinator)
+    }
+
+    /// 获取验证码 after 我已阅读并理解注销后果: precheck (nothing recorded), then the bound-phone SMS.
+    func deregisterSendCode() async -> L15SettingsCodeResult {
+        guard let coordinator = session.accountComplianceCoordinator, let model = deregisterModel,
+              let intent = model.cancellationIntent() else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        if coordinator.state.step == .notice {
+            guard let document = cancellationNotice else { return .failed(message: text("compliance.legalMissing")) }
+            await model.precheckOnContract(documentRead: true, explicitAgreement: true,
+                                           expectedConsentVersion: document.version, intent: intent)
+        }
+        guard coordinator.state.step == .verify else {
+            if let error = coordinator.state.error, coordinator.state.step == .notice { return .failed(message: text(error)) }
+            return .moved(stage(coordinator))
+        }
+        if coordinator.state.status?.verifiesWithApple == true { return .moved(.form(viaApple: true)) }
+        await model.sendBoundSMSOnContract(intent: intent)
+        if coordinator.state.error == DeregistrationBoundPhone.missingMessage { return .noPhone }
+        if coordinator.state.smsSent { return .sent(hint: coordinator.state.smsNotice) }
+        return .failed(message: coordinator.state.error.map { text($0) } ?? text("fixr3.deregister.smsFailed"))
+    }
+
+    /// 确认申请注销 (after the page's confirm dialog): the code (or Apple reauth) moves to review, then apply
+    /// records AGREE and submits, as the old review step did.
+    func deregisterSubmit(code: String) async -> L15SettingsDeregisterStage {
+        guard let coordinator = session.accountComplianceCoordinator, let model = deregisterModel,
+              let intent = model.cancellationIntent() else {
+            return .failed(message: text("compliance.unavailable"))
+        }
+        if coordinator.state.step == .notice {
+            guard let document = cancellationNotice else { return .failed(message: text("compliance.legalMissing")) }
+            await model.precheckOnContract(documentRead: true, explicitAgreement: true,
+                                           expectedConsentVersion: document.version, intent: intent)
+        }
+        guard coordinator.state.step == .verify else {
+            if let error = coordinator.state.error, coordinator.state.step == .notice { return .failed(message: text(error)) }
+            return stage(coordinator)
+        }
+        if coordinator.state.status?.verifiesWithApple == true {
+            let credential: L15SettingsAppleCredential? = await L15SettingsAppleReauth().run()
+            guard let credential else {
+                coordinator.noteAppleReauthFailed(cancelled: true)
+                return .failed(message: text("compliance.apple.failedTitle"))
+            }
+            coordinator.prepareAppleReview(identityToken: credential.token, authorizationCode: credential.code, intent: intent)
+        } else {
+            guard coordinator.state.smsSent else { return .failed(message: text("compliance.codeRequired")) }
+            model.rememberContractCode(code)
+            coordinator.prepareReview(code: code)
+        }
+        guard coordinator.state.step == .review else {
+            return .failed(message: coordinator.state.error.map { text($0) } ?? text("fixr3.deregister.applyFailed"))
+        }
+        await model.applyOnContract(recordNoticeConsent: true, expectedConsentVersion: cancellationNotice?.version, intent: intent)
+        let step = coordinator.state.step
+        if let error = coordinator.state.error, step != .pending, step != .freshLogin, step != .completed {
+            return .failed(message: text(error))
+        }
+        return stage(coordinator)
+    }
+
+    func deregisterCancel() async -> L15SettingsDeregisterStage {
+        guard let coordinator = session.accountComplianceCoordinator, let model = deregisterModel,
+              let intent = model.cancellationIntent(), coordinator.state.step == .pending else {
+            return .failed(message: text("fixr3.deregister.cancelFailed"))
+        }
+        await model.cancelOnContract(intent: intent)
+        if let error = coordinator.state.error, coordinator.state.step == .pending {
+            return .failed(message: text(error))
+        }
+        return stage(coordinator)
+    }
+
+    private func stage(_ coordinator: AccountComplianceCoordinator) -> L15SettingsDeregisterStage {
+        let state = coordinator.state
+        if let error = state.error, state.status == nil, error != DeregistrationBoundPhone.missingMessage {
+            return .failed(message: text(error))
+        }
+        let apple: Bool = state.status?.verifiesWithApple == true
+        switch state.step {
+        case .notice, .verify, .review:
+            return .form(viaApple: apple)
+        case .blocked:
+            return .blocked(reasons: state.status?.blockers ?? [])
+        case .pending:
+            let raw = state.status?.executeAfter?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return .pending(executeAfter: raw.isEmpty ? "—" : raw, ended: coordinator.coolingOffHasPassed(now: Date()))
+        case .completed:
+            return .completed
+        case .freshLogin:
+            return .signInAgain
+        case .denied:
+            return .noPermission
+        case .verificationUnavailable:
+            return .verificationUnavailable
+        case .idle, .unknown:
+            return .failed(message: state.error.map { text($0) } ?? text("compliance.status.unconfirmed"))
+        }
+    }
+}
+
+@MainActor enum L15SettingsLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L15SettingsData.self, L15SettingsLive(session: session))
+    }
+}
+
+struct L15SettingsAppleCredential {
+    let token: String
+    let code: String?
+}
+
+/// Sign in with Apple re-authentication for 账号注销 (DeregistrationAppleReauthSection without its button):
+/// no scopes, only proof of the same Apple ID. Nil when cancelled or failed.
+@MainActor final class L15SettingsAppleReauth: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private var continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>?
+    private var retained: L15SettingsAppleReauth?
+
+    func run() async -> L15SettingsAppleCredential? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<L15SettingsAppleCredential?, Never>) in
+            self.continuation = continuation
+            self.retained = self
+            let request = ASAuthorizationAppleIDProvider().createRequest()
+            request.requestedScopes = []
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            controller.performRequests()
+        }
+    }
+
+    private func finish(_ value: L15SettingsAppleCredential?) {
+        continuation?.resume(returning: value)
+        continuation = nil
+        retained = nil
+    }
+
+    nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        var value: L15SettingsAppleCredential?
+        if let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+           let data = credential.identityToken,
+           let token = String(data: data, encoding: .utf8), !token.isEmpty {
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+            value = L15SettingsAppleCredential(token: token, code: code)
+        }
+        let result = value
+        Task { @MainActor in self.finish(result) }
+    }
+
+    nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        Task { @MainActor in self.finish(nil) }
+    }
+
+    nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        MainActor.assumeIsolated {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let windows = scenes.flatMap { $0.windows }
+            return windows.first(where: { $0.isKeyWindow }) ?? windows.first ?? ASPresentationAnchor()
+        }
+    }
+}

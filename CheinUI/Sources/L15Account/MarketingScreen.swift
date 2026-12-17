@@ -50,7 +50,7 @@ struct MarketingScreen: View {
         }
         .task(id: retrying) {
             guard retrying else { return }
-            if L15SettingsLive.data != nil {
+            if L15SettingsSource.data != nil {
                 await loadLive()
                 retrying = false
                 return
@@ -174,7 +174,7 @@ private func merchantReceipt(_ name: CheinCopy, coupon: Bool, on: Bool) -> Chein
 
 extension MarketingScreen {
     fileprivate func loadLive() async {
-        guard let data = L15SettingsLive.data else { return }
+        guard let data = L15SettingsSource.data else { return }
         guard data.isSignedIn else {
             withAnimation(CheinMotion.pop) { phase = "signed-out" }
             return
@@ -204,7 +204,7 @@ extension MarketingScreen {
 
     /// The switch moves only once the server confirms; a failure restores it and shows the 未更新 banner.
     fileprivate func write(_ merchantID: String, coupon: Bool, on: Bool, name: CheinCopy) {
-        guard let data = L15SettingsLive.data, writing == nil else { return }
+        guard let data = L15SettingsSource.data, writing == nil else { return }
         guard let row = liveRows?.first(where: { $0.id == merchantID }), row.editable else {
             hub.say(C("上一次修改还在确认中，请稍后再试", "Your last change is still being confirmed. Try again shortly"), haptic: .warning)
             return

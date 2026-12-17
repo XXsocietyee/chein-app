@@ -122,7 +122,7 @@ struct DeregisterScreen: View {
         }
         .task(id: sending) {
             guard sending else { return }
-            if let data = L15SettingsLive.data {
+            if let data = L15SettingsSource.data {
                 let result: L15SettingsCodeResult = await data.deregisterSendCode()
                 sending = false
                 switch result {
@@ -152,7 +152,7 @@ struct DeregisterScreen: View {
         }
         .task(id: cancelling) {
             guard cancelling else { return }
-            if let data = L15SettingsLive.data {
+            if let data = L15SettingsSource.data {
                 let stage: L15SettingsDeregisterStage = await data.deregisterCancel()
                 cancelling = false
                 if case .form = stage {
@@ -182,7 +182,7 @@ struct DeregisterScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            if let data = L15SettingsLive.data {
+            if let data = L15SettingsSource.data {
                 let stage: L15SettingsDeregisterStage = await data.deregisterSubmit(code: code)
                 guard phase == "submitting" else { return }
                 switch stage {
@@ -207,7 +207,7 @@ struct DeregisterScreen: View {
         }
         .task(id: retrying) {
             guard retrying else { return }
-            if L15SettingsLive.data != nil {
+            if L15SettingsSource.data != nil {
                 await loadLive()
                 retrying = false
                 return
@@ -220,7 +220,7 @@ struct DeregisterScreen: View {
         }
         .task(id: refreshing) {
             guard refreshing else { return }
-            if L15SettingsLive.data != nil {
+            if L15SettingsSource.data != nil {
                 await loadLive()
                 refreshing = false
                 return
@@ -233,7 +233,7 @@ struct DeregisterScreen: View {
         }
         .task(id: rechecking) {
             guard rechecking else { return }
-            if L15SettingsLive.data != nil {
+            if L15SettingsSource.data != nil {
                 await loadLive()
                 rechecking = false
                 return
@@ -661,7 +661,7 @@ struct DeregisterScreen: View {
 
     private func sendCode() {
         guard cooldown == 0, !sending else { return }
-        if L15SettingsLive.data != nil && !agreed {
+        if L15SettingsSource.data != nil && !agreed {
             // The live precheck runs only after 我已阅读并理解注销后果.
             formNote = hub.text(missing)
             hub.pulse(.warning)
@@ -674,7 +674,7 @@ struct DeregisterScreen: View {
 
 extension DeregisterScreen {
     fileprivate func loadLive() async {
-        guard let data = L15SettingsLive.data else { return }
+        guard let data = L15SettingsSource.data else { return }
         guard data.isSignedIn else {
             withAnimation(CheinMotion.pop) { phase = "signed-out" }
             return

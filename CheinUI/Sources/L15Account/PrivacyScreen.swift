@@ -100,7 +100,7 @@ struct PrivacyScreen: View {
         }
         .task(id: phase) {
             guard phase == "submitting" else { return }
-            if let data = L15SettingsLive.data {
+            if let data = L15SettingsSource.data {
                 guard data.privacyAgree() else {
                     withAnimation(CheinMotion.pop) { phase = "pending" }
                     hub.say(C("暂时无法记录同意，请稍后重试", "Couldn’t record your agreement. Try again later"), haptic: .warning)
@@ -207,7 +207,7 @@ struct PrivacyScreen: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             if phase == "error" {
                 AccountBanner(tone: .failure, text: C("保存失败，请重试", "Save failed. Please try again"), actionTitle: C("重试", "Retry"), glyph: "wifi.slash") {
-                    if L15SettingsLive.data != nil {
+                    if L15SettingsSource.data != nil {
                         Task { @MainActor in await loadLive() }
                     } else {
                         withAnimation(CheinMotion.pop) { phase = "normal" }
@@ -262,7 +262,7 @@ struct PrivacyScreen: View {
                 }
                 if liveMedia == nil ? !hub.mediaMore : liveCursor != nil {
                     Button {
-                        if L15SettingsLive.data != nil {
+                        if L15SettingsSource.data != nil {
                             loadMoreLive()
                             return
                         }
@@ -308,7 +308,7 @@ struct PrivacyScreen: View {
                     confirm: C("撤回", "Withdraw"),
                     destructive: true
                 ) {
-                    if let data = L15SettingsLive.data {
+                    if let data = L15SettingsSource.data {
                         busyID = "roam"
                         Task { @MainActor in
                             let done: Bool = await data.privacyWithdrawRoam()
@@ -507,7 +507,7 @@ struct PrivacyScreen: View {
                         message: C("不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权", "If you decline, location, upload and similar features won't work. You can re-authorize later in Settings"),
                         confirm: C("暂不同意", "Don't agree yet")
                     ) {
-                        L15SettingsLive.data?.privacyDecline()
+                        L15SettingsSource.data?.privacyDecline()
                         hub.back()
                     }
                 } label: {
@@ -552,7 +552,7 @@ struct PrivacyScreen: View {
     }
 
     private func openGuide() {
-        if L15SettingsLive.data != nil {
+        if L15SettingsSource.data != nil {
             hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
             return
         }
@@ -614,7 +614,7 @@ extension MediaItem {
 
 extension PrivacyScreen {
     fileprivate var homeCityBinding: Binding<Bool> {
-        guard L15SettingsLive.data != nil, livePrivacy != nil else { return $hub.homeCity }
+        guard L15SettingsSource.data != nil, livePrivacy != nil else { return $hub.homeCity }
         return Binding(
             get: { hub.homeCity },
             set: { next in
@@ -625,7 +625,7 @@ extension PrivacyScreen {
     }
 
     fileprivate var nearbyBinding: Binding<Bool> {
-        guard L15SettingsLive.data != nil, livePrivacy != nil else { return $hub.nearby }
+        guard L15SettingsSource.data != nil, livePrivacy != nil else { return $hub.nearby }
         return Binding(
             get: { hub.nearby },
             set: { next in
@@ -646,7 +646,7 @@ extension PrivacyScreen {
     }
 
     fileprivate func loadLive() async {
-        guard let data = L15SettingsLive.data else { return }
+        guard let data = L15SettingsSource.data else { return }
         guard data.privacyConsentGranted else {
             withAnimation(CheinMotion.pop) { phase = "pending" }
             return
@@ -687,7 +687,7 @@ extension PrivacyScreen {
     }
 
     fileprivate func loadMoreLive() {
-        guard let data = L15SettingsLive.data, let cursor = liveCursor, busyID == nil else { return }
+        guard let data = L15SettingsSource.data, let cursor = liveCursor, busyID == nil else { return }
         busyID = "more"
         hub.pulse(.light)
         Task { @MainActor in
@@ -710,7 +710,7 @@ extension PrivacyScreen {
     }
 
     fileprivate func checkLiveStatus(_ id: String) {
-        guard let data = L15SettingsLive.data, busyID == nil else { return }
+        guard let data = L15SettingsSource.data, busyID == nil else { return }
         busyID = "status-\(id)"
         hub.pulse(.light)
         Task { @MainActor in
@@ -732,7 +732,7 @@ extension PrivacyScreen {
     }
 
     fileprivate func writeHomeCity(_ on: Bool) {
-        guard let data = L15SettingsLive.data else { return }
+        guard let data = L15SettingsSource.data else { return }
         Task { @MainActor in
             let confirmed: Bool? = await data.privacySetHomeCity(on)
             if let confirmed {
@@ -747,7 +747,7 @@ extension PrivacyScreen {
     }
 
     fileprivate func disableNearby() {
-        guard let data = L15SettingsLive.data else { return }
+        guard let data = L15SettingsSource.data else { return }
         Task { @MainActor in
             let done: Bool = await data.privacyDisableNearby()
             if !done {

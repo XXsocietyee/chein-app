@@ -2,7 +2,7 @@ import CheinRoute
 import Foundation
 
 // L15Account part b — live data for 设置 · 关于 · 营销消息与优惠券 · 隐私保护 · 用户服务协议 · 账号注销.
-// The app registers `L15SettingsData` (App/CheinDataL15SettingsLive.swift). When nothing is registered
+// The app registers `L15SettingsData` (App/CheinDataL15SettingsSource.swift). When nothing is registered
 // (previews, CheinHost, tests) every page keeps its prototype sample data and states.
 // Strings coming from the server are shown as they are in both languages.
 
@@ -240,6 +240,6 @@ public enum L15SettingsCodeResult: Sendable, Equatable {
     func deregisterCancel() async -> L15SettingsDeregisterStage
 }
 
-@MainActor enum L15SettingsLive {
+@MainActor enum L15SettingsSource {
     static var data: L15SettingsData? { CheinData.resolve(L15SettingsData.self) }
 }
