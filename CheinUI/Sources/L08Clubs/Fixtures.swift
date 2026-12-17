@@ -3,14 +3,19 @@ import CheinDesign
 struct L08Role {
     let state: String
 
+    /// `detail.js` `ctxOf`: manage-* and owner-* are the owner; admin-* are scoped admins; admin-removed is a
+    /// former admin who is now a member; member-nopost is a member with 允许成员发帖 off.
     var kind: String {
         switch state {
         case "owner", "manage-loading", "manage-empty", "manage-error", "manage-offline": return "owner"
         case "admin": return "admin"
         case "guest", "guest-review", "rejected": return "guest"
         case "pending": return "pending"
-        case "normal", "posts-empty", "posts-error", "events-empty", "offline", "admin-removed": return "member"
-        default: return "member"
+        case "normal", "posts-empty", "posts-error", "events-empty", "offline", "admin-removed", "member-nopost": return "member"
+        default:
+            if state.hasPrefix("owner-") { return "owner" }
+            if state.hasPrefix("admin-") { return "admin" }
+            return "member"
         }
     }
 
@@ -18,10 +23,134 @@ struct L08Role {
     var manage: Bool { kind == "owner" || kind == "admin" }
     var owner: Bool { kind == "owner" }
     var reviewClub: Bool { ["guest-review", "pending", "rejected"].contains(state) }
+    /// `memberPostAllowed` off hides the composer for ordinary members; owner and admins still post.
+    var postAllowed: Bool { state != "member-nopost" }
+    var canPost: Bool { joined && (postAllowed || manage) }
+
+    /// Owner stage machine (`OWNER_STAGE`); admins always get the `admin` card. Nil for non-managers.
+    var stage: L08OwnerStage? {
+        if kind == "admin" { return .admin }
+        guard kind == "owner" else { return nil }
+        switch state {
+        case "owner", "manage-offline": return .invite
+        case "manage-loading": return .loading
+        case "manage-error": return .error
+        case "manage-empty", "owner-publish": return .publish
+        default: return L08OwnerStage(rawValue: String(state.dropFirst("owner-".count))) ?? .invite
+        }
+    }
+
+    /// Mini-program permission gates: the owner holds all; scoped admins hold their preset.
+    var perms: L08Perms {
+        switch kind {
+        case "owner": return .owner
+        case "admin": return L08Perms.admin(state)
+        default: return .empty
+        }
+    }
 
     var defaultTab: Int {
         if joined || kind == "pending" { return manage ? 3 : 0 }
         return 2
+    }
+
+    /// Role states added by the club-roles HTML (N2), for the catalogue and previews.
+    static let adminStates: [String] = ["admin-scan", "admin-code", "admin-checkin", "admin-activities", "admin-events", "admin-roles"]
+    static let ownerStates: [String] = [
+        "owner-publish", "owner-review", "owner-sale-review", "owner-run", "owner-pending", "owner-accepted",
+        "owner-recruit", "owner-price", "owner-contract", "owner-coop", "owner-execution", "owner-loading", "owner-error"
+    ]
+}
+
+/// `ADMIN_PRESETS` / `OWNER_PERMS` in `detail.js` (scan / 团码 / 核销 / 活动 / 场次 / 角色 …).
+struct L08Perms: Equatable {
+    var scan = false
+    var code = false
+    var checkin = false
+    var activities = false
+    var events = false
+    var roles = false
+    var director = false
+    var publish = false
+    var finance = false
+    var customers = false
+    var govern = false
+    var merchants = false
+    var members = false
+
+    static let empty = L08Perms()
+    static let owner = L08Perms(
+        scan: true, code: true, checkin: true, activities: true, events: true, roles: true, director: true,
+        publish: true, finance: true, customers: true, govern: true, merchants: true, members: true
+    )
+
+    static func admin(_ state: String) -> L08Perms {
+        switch state {
+        case "admin-scan": return L08Perms(scan: true)
+        case "admin-code", "admin-checkin": return L08Perms(code: true, checkin: true)
+        case "admin-activities": return L08Perms(scan: true, activities: true, events: true, publish: true)
+        case "admin-events": return L08Perms(events: true)
+        case "admin-roles": return L08Perms(roles: true, members: true)
+        default:
+            return L08Perms(scan: true, code: true, checkin: true, events: true, director: true, customers: true, govern: true)
+        }
+    }
+}
+
+/// `OWNER_STAGE` in `detail.js` (copy verbatim from the mini-program's OWNER_STAGE_COPY). `review` and
+/// `sale-review` have no button; `run`'s primary is already 开一场, so it has no second one.
+enum L08OwnerStage: String {
+    case publish, invite, pending, accepted, execution, coop, review, run, recruit, price, contract, loading, error, admin
+    case saleReview = "sale-review"
+
+    var label: CheinCopy {
+        switch self {
+        case .publish: CheinCopy(zh: "发布主题", en: "Publish theme")
+        case .invite: CheinCopy(zh: "邀请商家", en: "Invite merchants")
+        case .pending: CheinCopy(zh: "查看邀请进度", en: "See invite progress")
+        case .accepted: CheinCopy(zh: "管理项目", en: "Manage project")
+        case .execution: CheinCopy(zh: "活动运营", en: "Event operations")
+        case .coop: CheinCopy(zh: "查看合作邀约", en: "See partnership invites")
+        case .review: CheinCopy(zh: "主题审核中", en: "Topic in review")
+        case .run: CheinCopy(zh: "开一场", en: "Host one")
+        case .recruit: CheinCopy(zh: "去招商", en: "Recruit merchants")
+        case .price: CheinCopy(zh: "确认终价", en: "Confirm final price")
+        case .saleReview: CheinCopy(zh: "开售审核中", en: "Sale in review")
+        case .contract: CheinCopy(zh: "发邀约", en: "Send invite")
+        case .loading: CheinCopy(zh: "读取管理进度…", en: "Reading progress…")
+        case .error: CheinCopy(zh: "重试管理进度", en: "Retry progress")
+        case .admin: CheinCopy(zh: "带好眼下这一场", en: "Get ready for this round")
+        }
+    }
+
+    var hint: CheinCopy? {
+        switch self {
+        case .publish: return CheinCopy(zh: "先发布一个俱乐部项目", en: "Publish a club project first")
+        case .invite: return CheinCopy(zh: "选择一个项目，开始对接商家", en: "Pick a project to start connecting with merchants")
+        case .pending: return CheinCopy(zh: "邀请已发出，等待商家回应", en: "Invite sent, waiting for the merchant")
+        case .accepted: return CheinCopy(zh: "商家已接受，进入项目主办视图", en: "The merchant accepted. Open the host view.")
+        case .execution: return CheinCopy(zh: "已承接项目，可查看全部项目的场次运营", en: "A project is booked. You can run sessions for every project.")
+        case .coop: return CheinCopy(zh: "有 1 条合作邀约待确认", en: "1 partnership invite waiting")
+        case .recruit, .price: return CheinCopy(zh: "外滩夜行档案", en: "Bund Night Walk archive")
+        case .contract: return CheinCopy(zh: "外白渡桥 还没有合作单，不能开售", en: "Waibaidu Bridge has no partnership order yet, so it cannot go on sale")
+        case .loading: return CheinCopy(zh: "正在确认项目与邀请状态", en: "Checking projects and invites")
+        case .error: return CheinCopy(zh: "暂时无法确认当前阶段", en: "Can't tell the current stage right now")
+        case .admin: return CheinCopy(zh: "管理员：成员与现场执行", en: "Admin: members and on-site operations")
+        case .review, .run, .saleReview: return nil
+        }
+    }
+
+    var primary: Bool { !(self == .review || self == .saleReview || self == .loading || self == .admin) }
+    /// The side 开一场 (`ownerCanOpenSession`).
+    var session: Bool { [.invite, .pending, .accepted, .execution, .coop, .recruit, .price, .contract].contains(self) }
+    /// The one-line `cy-timeline` summary: index of the reached step, nil when the stage has none.
+    var lead: Int? {
+        switch self {
+        case .invite: return 1
+        case .pending: return 2
+        case .accepted: return 3
+        default: return nil
+        }
     }
 }
 
@@ -103,6 +232,8 @@ struct L08Event: Identifiable {
     let live: Bool
     let completion: String
     var picture: String = ""
+    /// A game topic (`e.game`): the 管理 tab shows 活动导演台 on it for managers holding `director`.
+    var game: Bool = false
 
     var signupCount: String { signup.split(separator: "/").first.map(String.init) ?? signup }
     var whenLabel: CheinCopy {
@@ -317,7 +448,8 @@ enum L08Data {
             km: "",
             live: true,
             completion: "12 / 16 · 75%",
-            picture: "treasure-hunter.jpg"
+            picture: "treasure-hunter.jpg",
+            game: true
         )
     ]
 
