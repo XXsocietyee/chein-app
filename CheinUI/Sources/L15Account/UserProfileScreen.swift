@@ -12,6 +12,11 @@ struct UserProfileScreen: View {
     @State private var phase: String
     @State private var tab = 0
     @State private var following = false
+    /// Live own profile and posts (nil = sample data: previews, CheinHost, tests).
+    @State private var liveSelf: L15ASelfProfile?
+    @State private var livePosts: [L15APost]?
+    @State private var livePostsFailed = false
+    @State private var reloadTick = 0
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -48,6 +53,14 @@ struct UserProfileScreen: View {
                             if canSelectMember { hub.go("follow-list") }
                             else { hub.back() }
                         }
+                    } else if phase == "signed-out" {
+                        AccountLargeTitle(title: C("个人主页", "Profile"))
+                        AccountStatus(
+                            systemImage: "person",
+                            title: C("登录后查看", "Sign in to view"),
+                            detail: C("登录后查看你的个人主页", "Sign in to view your profile"),
+                            actionTitle: C("登录", "Sign in")
+                        ) { hub.go("login") }
                     } else if phase == "loading" {
                         profileSkeleton
                     } else if phase == "error" {
@@ -56,7 +69,9 @@ struct UserProfileScreen: View {
                             title: C("资料加载失败", "Couldn't load info"),
                             detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                             actionTitle: C("重试", "Retry")
-                        ) { phase = "normal" }
+                        ) {
+                            if isLive { reloadTick += 1 } else { phase = "normal" }
+                        }
                     } else if phase == "blocked" {
                         header(dimmed: true)
                         AccountStatus(
@@ -77,9 +92,49 @@ struct UserProfileScreen: View {
                 }
                 .padding(.top, CheinHit.minimum - AccountMetrics.hair)
                 // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
-                AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" ? nil : AnyView(navButtons))
+                AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" || phase == "signed-out" ? nil : AnyView(navButtons))
                     .padding(.top, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
             }
+        }
+        .task(id: reloadTick) { await liveLoad() }
+    }
+
+    /// Live data applies only to the viewer's own profile; another member's page keeps the sample.
+    private var isLive: Bool { isSelf && L15ALive.data != nil }
+
+    @MainActor private func liveLoad() async {
+        guard isSelf, let data = L15ALive.data else { return }
+        guard data.isSignedIn else {
+            phase = "signed-out"
+            return
+        }
+        if liveSelf == nil { phase = "loading" }
+        let result: CheinLoad<L15ASelfProfile> = await data.selfProfile()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let me):
+            liveSelf = me
+            phase = "self"
+        case .loading:
+            phase = "loading"
+        case .empty, .failed:
+            phase = "error"
+            return
+        }
+        let posts: CheinLoad<[L15APost]> = await data.selfPosts()
+        guard !Task.isCancelled else { return }
+        switch posts {
+        case .loaded(let rows):
+            livePosts = rows
+            livePostsFailed = false
+        case .empty:
+            livePosts = []
+            livePostsFailed = false
+        case .failed:
+            livePosts = nil
+            livePostsFailed = true
+        case .loading:
+            break
         }
     }
 
@@ -93,7 +148,7 @@ struct UserProfileScreen: View {
     private func header(dimmed: Bool) -> some View {
         VStack(spacing: AccountMetrics.stackGap) {
             // proto .member-ptop img: 96 pt round photo on #F5D9A8 with a 2 pt --purple ring; grayscale when blocked.
-            AccountAvatar(path: isSelf ? hub.profile.avatar : person.avatar, size: CheinProfile.avatarSize, gray: dimmed)
+            AccountAvatar(path: isSelf ? (liveSelf?.avatarURL ?? hub.profile.avatar) : person.avatar, size: CheinProfile.avatarSize, gray: dimmed)
                 .background(AccountTint.photoGround, in: Circle())
                 .overlay(Circle().stroke(AccountTint.ring, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
             Text(hub.text(isSelf ? selfName : person.name))
@@ -102,13 +157,15 @@ struct UserProfileScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(AccountHeroTitle(title: isSelf ? selfName : person.name))
             if !dimmed {
-                Text(hub.text(isSelf ? C("Lv.1 城市探索者", "Lv.1 City Explorer") : person.sub))
+                Text(hub.text(isSelf ? selfLevel : person.sub))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
-                Label(hub.text(C("上海", "Shanghai")), systemImage: "mappin.circle.fill")
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
+                if let city = cityCopy {
+                    Label(hub.text(city), systemImage: "mappin.circle.fill")
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -116,8 +173,25 @@ struct UserProfileScreen: View {
         .padding(.bottom, CheinSpace.side)
     }
 
+    private var selfLevel: CheinCopy {
+        guard let liveSelf else { return C("Lv.1 城市探索者", "Lv.1 City Explorer") }
+        guard let level = liveSelf.level else { return C("城市探索者", "City Explorer") }
+        return C("Lv.\(level) 城市探索者", "Lv.\(level) City Explorer")
+    }
+
+    private var cityCopy: CheinCopy? {
+        guard isSelf, let liveSelf else { return C("上海", "Shanghai") }
+        guard let city = liveSelf.city, !city.isEmpty else { return nil }
+        return C(city, city)
+    }
+
+    private func count(_ value: Int?) -> String {
+        guard let value else { return "—" }
+        return value.formatted()
+    }
+
     private var selfName: CheinCopy {
-        let name = hub.profile.name
+        let name = liveSelf?.name ?? hub.profile.name
         if name.isEmpty || name == "城瘾玩家" { return C("城瘾玩家", "Chein player") }
         return C(name, name)
     }
@@ -137,12 +211,12 @@ struct UserProfileScreen: View {
             ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
             : AnyLayout(HStackLayout(spacing: 0))
         return layout {
-            stat(isSelf ? "12" : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
+            stat(isSelf ? (liveSelf != nil ? count(liveSelf?.following) : "12") : "86", C("关注", "Following")) { hub.go("follow-list", params: ["who": whoName]) }
             if !typeSize.isAccessibilitySize { hairline }
             stat(fans, C("粉丝", "Followers")) { hub.go("follow-list", params: ["who": whoName, "tab": "1"]) }
             if !typeSize.isAccessibilitySize { hairline }
             statLayout {
-                Text("1,024")
+                Text(isSelf && liveSelf != nil ? count(liveSelf?.likes) : "1,024")
                     .font(CheinProfile.statFont(size: statSize))
                     .monospacedDigit()
                     .fixedSize(horizontal: true, vertical: false)
@@ -159,7 +233,7 @@ struct UserProfileScreen: View {
     }
 
     private var whoName: String {
-        let name = isSelf ? hub.profile.name : person.name.zh
+        let name = isSelf ? (liveSelf?.name ?? hub.profile.name) : person.name.zh
         return name.isEmpty ? "城瘾玩家" : name
     }
 
@@ -170,7 +244,7 @@ struct UserProfileScreen: View {
     }
 
     private var fans: String {
-        if isSelf { return "34" }
+        if isSelf { return liveSelf != nil ? count(liveSelf?.followers) : "34" }
         return followed ? "213" : "212"
     }
 
@@ -238,7 +312,29 @@ struct UserProfileScreen: View {
 
     @ViewBuilder private var paneBody: some View {
         if tab == 0 {
-            if phase == "empty" {
+            if isLive, livePostsFailed {
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("帖文加载失败", "Couldn't load posts"),
+                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    actionTitle: C("重试", "Retry")
+                ) { reloadTick += 1 }
+            } else if isLive, let livePosts {
+                if livePosts.isEmpty {
+                    AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
+                } else {
+                    VStack(spacing: AccountMetrics.tight) {
+                        ForEach(Array(livePosts.enumerated()), id: \.element.id) { index, post in
+                            PostCard(post: (id: post.id, whereWhen: C(post.whereWhen, post.whereWhen), text: C(post.text, post.text), picture: post.pictureURL ?? ""))
+                                .accountRise(index)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.side)
+                }
+            } else if isLive {
+                AccountSkeleton()
+            } else if phase == "empty" {
                 AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
             } else {
                 VStack(spacing: AccountMetrics.tight) {
@@ -250,6 +346,12 @@ struct UserProfileScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             }
+        } else if tab == 1, isLive {
+            AccountGroup(rise: 0) {
+                AccountRow(title: C("徽章", "Badges"), systemImage: "medal", action: { hub.go("badges") })
+                AccountRow(title: C("排行榜", "Leaderboard"), systemImage: "trophy", action: { hub.go("leaderboard") })
+            }
+            .padding(.top, CheinSpace.side)
         } else if tab == 1 {
             AccountGroup(rise: 0) {
                 AccountRow(title: C("徽章 6 枚", "6 badges"), subtitle: C("夜行者 · 初探 · 开始在场", "Night walker · First look · Start on site"), systemImage: "medal", action: { hub.go("badges") })
@@ -260,18 +362,26 @@ struct UserProfileScreen: View {
             AccountGroup {
                 AccountRow(
                     title: C("个人介绍", "Bio"),
-                    subtitle: isSelf ? (hub.profile.intro.isEmpty ? C("未填写", "Not set") : C(hub.profile.intro, hub.profile.intro)) : C("喜欢胶片和老街的人。", "For people who love film and old streets."),
+                    subtitle: isSelf ? (selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)) : C("喜欢胶片和老街的人。", "For people who love film and old streets."),
                     action: aboutBio
                 )
                 AccountRow(title: C("路线偏好", "Route preferences"), value: prefValue, action: { hub.go("topic-list") })
-                AccountRow(title: C("加入俱乐部", "Join club"), value: C("苏州河摄影社", "Suzhou Creek Photo Club"), action: { hub.go("club-detail", params: ["id": "c2"]) })
+                if !isLive {
+                    AccountRow(title: C("加入俱乐部", "Join club"), value: C("苏州河摄影社", "Suzhou Creek Photo Club"), action: { hub.go("club-detail", params: ["id": "c2"]) })
+                }
             }
             .padding(.top, CheinSpace.side)
         }
     }
 
+    private var selfIntro: String { liveSelf?.intro ?? hub.profile.intro }
+
     private var prefValue: CheinCopy {
         if !isSelf { return C("摄影 · 夜游", "Photography · Night tours") }
+        if let liveSelf {
+            let joined = liveSelf.interests.joined(separator: " · ")
+            return joined.isEmpty ? C("未填写", "Not set") : C(joined, joined)
+        }
         let zh = hub.profile.prefs.joined(separator: " · ")
         let en = hub.profile.prefs.map { ProfilePrefs.english[$0] ?? $0 }.joined(separator: " · ")
         return C(zh.isEmpty ? "未填写" : zh, en.isEmpty ? "Not set" : en)
@@ -417,11 +527,11 @@ private struct PostCard: View {
                 .multilineTextAlignment(.leading)
                 .padding(.bottom, AccountMetrics.thumbGap)
             // shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.
-            CheinPicture(post.picture)
+            L15ARemotePicture(path: post.picture)
                 .frame(maxWidth: .infinity)
                 .frame(height: CheinProfile.mediaHeight)
                 .overlay {
-                    CheinPicture(post.picture)
+                    L15ARemotePicture(path: post.picture)
                         .blur(radius: CheinRadius.s, opaque: true)
                         .mask(LinearGradient(stops: [
                             .init(color: .clear, location: 0.42),

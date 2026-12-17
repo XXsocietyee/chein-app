@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct AddressListScreen: View {
@@ -8,6 +9,8 @@ struct AddressListScreen: View {
     @State private var phase: String
     @State private var picked: String?
     @StateObject private var deck = LaneDeck()
+    @State private var reloadTick = 0
+    @State private var liveLoaded = false
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -42,9 +45,40 @@ struct AddressListScreen: View {
             try? await Task.sleep(for: .seconds(1.2))
             if phase == "refreshing" || phase == "retrying" { phase = "normal" }
         }
+        .task(id: reloadTick) { await liveLoad() }
+        .onAppear {
+            // Coming back from 新增 / 编辑: read the list again without the skeleton.
+            if liveLoaded { reloadTick += 1 }
+        }
         .modifier(LaneChrome())
         .environmentObject(deck)
         .animation(CheinMotion.push, value: phase)
+    }
+
+    /// Live participants into the page's store; does nothing without a registered provider.
+    @MainActor private func liveLoad() async {
+        guard let data = L15ALive.data else { return }
+        guard data.isSignedIn else {
+            phase = "signed-out"
+            return
+        }
+        if !liveLoaded { phase = "loading" }
+        let result: CheinLoad<[L15AParticipant]> = await data.participants()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let rows):
+            hub.addresses = rows.map { AccountAddress(id: $0.id, name: $0.name, phone: $0.phone) }
+            liveLoaded = true
+            phase = "normal"
+        case .empty:
+            hub.addresses = []
+            liveLoaded = true
+            phase = "empty"
+        case .loading:
+            phase = "loading"
+        case .failed:
+            if !liveLoaded { phase = "error" }
+        }
     }
 
     @ViewBuilder private var bodyContent: some View {
@@ -71,7 +105,9 @@ struct AddressListScreen: View {
                 title: C("参与人信息加载失败", "Couldn't load attendee info"),
                 detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                 actionTitle: C("重试", "Retry")
-            ) { phase = "retrying" }
+            ) {
+                if L15ALive.data != nil { reloadTick += 1 } else { phase = "retrying" }
+            }
         } else if phase == "empty" || hub.addresses.isEmpty {
             AccountStatus(
                 systemImage: "person",
@@ -149,6 +185,21 @@ struct AddressListScreen: View {
                     confirm: C("删除", "Delete"),
                     destructive: true
                 ) {
+                    if let data = L15ALive.data {
+                        Task { @MainActor in
+                            let result: L15AWriteResult = await data.deleteParticipant(id: person.id)
+                            if result == .done {
+                                withAnimation(CheinMotion.push) {
+                                    hub.addresses.removeAll { $0.id == person.id }
+                                }
+                                hub.say(C("已删除", "Deleted"))
+                                if hub.addresses.isEmpty { phase = "empty" }
+                            } else {
+                                hub.say(L15ALive.copy(result), haptic: .warning)
+                            }
+                        }
+                        return
+                    }
                     withAnimation(CheinMotion.push) {
                         hub.addresses.removeAll { $0.id == person.id }
                     }
@@ -185,6 +236,8 @@ struct AddressEditScreen: View {
     @State private var seeded = false
     @State private var saving = false
     @State private var formNote: String?
+    @State private var reloadTick = 0
+    @State private var liveFailure: CheinCopy?
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -232,7 +285,9 @@ struct AddressEditScreen: View {
                     title: C("参与人信息读取失败", "Couldn't read attendee info"),
                     detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: C("重新加载", "Reload")
-                ) { phase = "reloading" }
+                ) {
+                    if L15ALive.data != nil { reloadTick += 1 } else { phase = "reloading" }
+                }
             } else if phase == "normal" || phase == "edit" || phase == "invalid" || phase == "submitting" || phase == "success" || phase == "failed" {
                 ScrollView {
                     AccountLargeTitle(title: heading)
@@ -255,6 +310,7 @@ struct AddressEditScreen: View {
                         limit: 11,
                         phone: true
                     )
+                    if L15ALive.data == nil {
                     AccountGroup(rise: 1) {
                         AccountDetailCell(
                             title: C("使用本机号码", "Use this device's number"),
@@ -265,13 +321,14 @@ struct AddressEditScreen: View {
                         .padding(.vertical, AccountMetrics.stackGap)
                     }
                     .padding(.bottom, CheinSpace.side)
+                    }
                     Group {
                         if phase == "submitting" {
                             AccountBanner(tone: .info, text: C("正在保存参与人信息 · 请勿离开本页", "Saving participant info · Don't leave this page"), busy: true)
                         } else if phase == "success" {
                             AccountBanner(tone: .success, text: C("参与人信息已保存", "Attendee info saved"))
                         } else if phase == "failed" {
-                            AccountBanner(tone: .failure, text: C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
+                            AccountBanner(tone: .failure, text: liveFailure.map { C("参与人信息没有保存：" + $0.zh, "Attendee info wasn't saved: " + $0.en) } ?? C("参与人信息没有保存", "Attendee info wasn't saved"), actionTitle: C("重试保存", "Retry saving")) {
                                 save()
                             }
                         }
@@ -284,6 +341,7 @@ struct AddressEditScreen: View {
             }
         }
         .onAppear(perform: seed)
+        .task(id: reloadTick) { await liveLoad() }
         .task(id: phase) {
             if phase == "submitting", state == "submitting" {
                 try? await Task.sleep(for: .seconds(1.2))
@@ -298,7 +356,11 @@ struct AddressEditScreen: View {
             // proto saveAddr: M.busy(900) on the save pill, then the page pops.
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             guard saving else { return }
-            commitSave()
+            if L15ALive.data != nil {
+                await liveSave()
+            } else {
+                commitSave()
+            }
         }
         .modifier(LaneChrome())
         .environmentObject(deck)
@@ -371,6 +433,48 @@ struct AddressEditScreen: View {
         }
     }
 
+    /// Live: an edit reads the participant fresh (as the old form did); a new one needs no read.
+    @MainActor private func liveLoad() async {
+        guard let data = L15ALive.data else { return }
+        guard data.isSignedIn else {
+            hub.go(CheinLink.to("login"))
+            return
+        }
+        guard let id = params["id"], !id.isEmpty else { return }
+        phase = "loading"
+        let result: CheinLoad<L15AParticipant> = await data.participant(id: id)
+        guard !Task.isCancelled else { return }
+        if case .loaded(let row) = result {
+            name = row.name
+            phone = row.phone
+            phase = "edit"
+        } else {
+            phase = "error"
+        }
+    }
+
+    @MainActor private func liveSave() async {
+        guard let data = L15ALive.data else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let digits = phone.filter(\.isNumber)
+        let id: String? = params["id"].flatMap { $0.isEmpty ? nil : $0 }
+        liveFailure = nil
+        let result: L15AWriteResult = await data.saveParticipant(id: id, name: trimmed, phone: digits)
+        saving = false
+        if result == .done {
+            if let id, let index = hub.addresses.firstIndex(where: { $0.id == id }) {
+                hub.addresses[index].name = trimmed
+                hub.addresses[index].phone = digits
+            }
+            hub.say(C("参与人信息已保存", "Attendee info saved"))
+            hub.back()
+        } else {
+            liveFailure = L15ALive.copy(result)
+            phase = "failed"
+            hub.pulse(.warning)
+        }
+    }
+
     private func useDevice() {
         phone = AccountSample.devicePhone
         hub.say(C("已填入本机号码", "Filled in this device's number"), haptic: .selection)
@@ -401,6 +505,26 @@ struct AddressEditScreen: View {
     }
 
     private func remove() {
+        if let data = L15ALive.data {
+            guard let id = params["id"], !id.isEmpty else { return }
+            deck.dialog(
+                C("删除参与人信息？", "Delete attendee info?"),
+                confirm: C("删除", "Delete"),
+                destructive: true
+            ) {
+                Task { @MainActor in
+                    let result: L15AWriteResult = await data.deleteParticipant(id: id)
+                    if result == .done {
+                        hub.addresses.removeAll { $0.id == id }
+                        hub.say(C("已删除", "Deleted"))
+                        hub.back()
+                    } else {
+                        hub.say(L15ALive.copy(result), haptic: .warning)
+                    }
+                }
+            }
+            return
+        }
         let id = existing?.id ?? "a1"
         deck.dialog(
             C("删除参与人信息？", "Delete attendee info?"),

@@ -1540,7 +1540,7 @@ struct AccountAvatar: View {
     var gray: Bool = false
 
     var body: some View {
-        CheinPicture(path)
+        L15ARemotePicture(path: path)
             .frame(width: size, height: size)
             .grayscale(gray ? 1 : 0)
             .clipShape(Circle())

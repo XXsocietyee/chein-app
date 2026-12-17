@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 struct FollowListScreen: View {
@@ -11,6 +12,12 @@ struct FollowListScreen: View {
     @State private var tab = 0
     @State private var query = ""
     @State private var busyID: String?
+    /// Live rows for the current tab (nil = sample data: previews, CheinHost, tests).
+    @State private var liveRows: [L15APerson]?
+    @State private var liveHasMore = false
+    @State private var liveLoadingMore = false
+    @State private var liveSelf: L15ASelfProfile?
+    @State private var reloadTick = 0
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -20,6 +27,10 @@ struct FollowListScreen: View {
     }
 
     private var who: CheinCopy {
+        if let liveSelf, params["who"] == nil || params["who"]?.isEmpty == true {
+            if liveSelf.name.isEmpty { return C("城瘾玩家", "Chein player") }
+            return C(liveSelf.name, liveSelf.name)
+        }
         let raw = params["who"].flatMap { $0.isEmpty ? nil : $0 } ?? hub.profile.name
         if let person = AccountSample.people.first(where: { $0.name.zh == raw || $0.name.en == raw }) {
             return person.name
@@ -43,21 +54,94 @@ struct FollowListScreen: View {
                 ScrollView {
                     AccountLargeTitle(title: who)
                     AccountTabs(
-                        titles: [
-                            C("关注 12", "Following 12"),
-                            C("粉丝 34", "Followers 34")
-                        ],
+                        titles: tabTitles,
                         selection: $tab
                     )
                     search
                     list(fans: tab == 1)
                         .id(tab)
                         .transition(.opacity)
+                    if liveRows != nil, liveHasMore, phase == "normal", query.isEmpty {
+                        moreButton
+                    }
                 }
                 .scrollDismissesKeyboard(.immediately)
+                .refreshable { await liveLoad(showLoading: false) }
             }
         }
         .accessibilityInputLabels([Text(hub.text(C("关注与粉丝", "Following and followers")))])
+        .task(id: "\(tab)-\(reloadTick)") { await liveLoad(showLoading: true) }
+    }
+
+    private var tabTitles: [CheinCopy] {
+        guard L15ALive.data != nil else {
+            return [C("关注 12", "Following 12"), C("粉丝 34", "Followers 34")]
+        }
+        let following: String = liveSelf?.following.map { " \($0)" } ?? ""
+        let followers: String = liveSelf?.followers.map { " \($0)" } ?? ""
+        return [C("关注" + following, "Following" + following), C("粉丝" + followers, "Followers" + followers)]
+    }
+
+    /// Live read of the selected tab; does nothing without a registered provider (sample data stays).
+    @MainActor private func liveLoad(showLoading: Bool) async {
+        guard let data = L15ALive.data else { return }
+        guard data.isSignedIn else {
+            phase = "signed-out"
+            return
+        }
+        if showLoading || liveRows == nil { phase = "loading" }
+        if liveSelf == nil, case .loaded(let me) = await data.selfProfile() { liveSelf = me }
+        let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: tab == 1, more: false)
+        guard !Task.isCancelled else { return }
+        applyLive(result)
+    }
+
+    @MainActor private func applyLive(_ result: CheinLoad<L15AFollowPage>) {
+        switch result {
+        case .loading:
+            phase = "loading"
+        case .loaded(let page):
+            liveRows = page.rows
+            liveHasMore = page.hasMore
+            phase = page.rows.isEmpty ? "empty" : "normal"
+        case .empty:
+            liveRows = []
+            liveHasMore = false
+            phase = "empty"
+        case .failed:
+            phase = "error"
+        }
+    }
+
+    private var moreButton: some View {
+        Button {
+            guard !liveLoadingMore, let data = L15ALive.data else { return }
+            liveLoadingMore = true
+            hub.pulse(.light)
+            Task { @MainActor in
+                let result: CheinLoad<L15AFollowPage> = await data.followPage(followers: tab == 1, more: true)
+                liveLoadingMore = false
+                if case .loaded(let page) = result {
+                    withAnimation(CheinMotion.glass) {
+                        liveRows = page.rows
+                        liveHasMore = page.hasMore
+                    }
+                } else if case .failed = result {
+                    hub.say(C("加载失败，请稍后重试", "Couldn't load. Try again in a moment"), haptic: .warning)
+                }
+            }
+        } label: {
+            HStack(spacing: AccountMetrics.stackGap) {
+                if liveLoadingMore { AccountSpinner(size: CheinRadius.m) }
+                Text(hub.text(C("加载更多", "Load more")))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(AccountPressStyle())
+        .padding(.vertical, AccountMetrics.tight)
     }
 
     /// proto .searchf (zz override): 48 pt, 22 pt corners, rgba(118,118,128,.24) fill, 16 pt glyph 6 pt from the field.
@@ -103,7 +187,9 @@ struct FollowListScreen: View {
                 title: C("列表加载失败", "Couldn't load list"),
                 detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                 actionTitle: C("重试", "Retry")
-            ) { phase = "normal" }
+            ) {
+                if L15ALive.data != nil { reloadTick += 1 } else { phase = "normal" }
+            }
         } else if phase == "empty" {
             AccountStatus(
                 systemImage: "person.2",
@@ -125,14 +211,27 @@ struct FollowListScreen: View {
         }
     }
 
+    private var people: [AccountPerson] {
+        guard let liveRows else { return AccountSample.people }
+        return liveRows.map { row in
+            AccountPerson(
+                id: row.id,
+                name: row.name.isEmpty ? C("城瘾玩家", "Chein player") : C(row.name, row.name),
+                sub: C("", ""),
+                mutual: row.followed,
+                avatar: row.avatarURL ?? "member/avatar-default.webp"
+            )
+        }
+    }
+
     private var visible: [AccountPerson] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return AccountSample.people }
-        return AccountSample.people.filter { hub.text($0.name).localizedStandardContains(q) || $0.name.zh.contains(q) }
+        guard !q.isEmpty else { return people }
+        return people.filter { hub.text($0.name).localizedStandardContains(q) || $0.name.zh.contains(q) }
     }
 
     private func isOn(_ person: AccountPerson, fans: Bool) -> Bool {
-        if fans {
+        if fans || liveRows != nil {
             return hub.following[person.id] == true || (hub.following[person.id] == nil && person.mutual)
         }
         return hub.following[person.id] != false
@@ -156,10 +255,12 @@ struct FollowListScreen: View {
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(hub.text(person.sub))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if !person.sub.zh.isEmpty {
+                            Text(hub.text(person.sub))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -221,6 +322,19 @@ struct FollowListScreen: View {
     private func flip(_ person: AccountPerson, to next: Bool) {
         busyID = person.id
         hub.pulse(.light)
+        if let data = L15ALive.data {
+            Task { @MainActor in
+                let result: L15AWriteResult = await data.setFollow(memberID: person.id, follow: next)
+                busyID = nil
+                if result == .done {
+                    hub.following[person.id] = next
+                    hub.say(next ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
+                } else {
+                    hub.say(L15ALive.copy(result), haptic: .warning)
+                }
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(0.5))
             busyID = nil

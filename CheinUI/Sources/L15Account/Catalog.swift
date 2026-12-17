@@ -59,7 +59,8 @@ public struct L15AccountScreen: View {
 
     public var body: some View {
         let route = hub.stack.last ?? root
-        if let sessionPage, let id = route.socialSessionID, let path = CheinSessionPage.path(for: id) {
+        // Live data (L15AccountProfileData) renders follow-list and the own profile natively.
+        if L15ALive.data == nil, let sessionPage, let id = route.socialSessionID, let path = CheinSessionPage.path(for: id) {
             sessionPage(path)
                 .environment(\.cheinLocalBack, {
                     if hub.stack.isEmpty, let localBack { localBack() }
@@ -97,13 +98,17 @@ struct AccountPageBody: View {
         case "crop":
             CropScreen(state: route.state, params: route.params)
         case "user-profile":
-            if sessionPage != nil {
+            if L15ALive.data != nil, route.socialSessionID == "user-profile-self" {
+                UserProfileScreen(state: "self", params: ["self": "1"])
+            } else if sessionPage != nil {
                 UserProfileScreen(state: "missing-param", params: [:])
             } else {
                 UserProfileScreen(state: route.state, params: route.params)
             }
         case "follow-list":
-            if sessionPage != nil {
+            if L15ALive.data != nil {
+                FollowListScreen(state: "normal", params: route.params.filter { $0.key == "tab" })
+            } else if sessionPage != nil {
                 AccountScreen {
                     AccountNav(title: C("关注与粉丝", "Following and followers"))
                     AccountStatus(systemImage: "person.2", title: C("关注与粉丝暂不可用", "Following and followers are unavailable"))

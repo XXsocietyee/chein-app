@@ -316,6 +316,9 @@ struct CropScreen: View {
         if hero {
             hub.profile.hero = source
             hub.say(C("背景已更新", "Background updated"))
+        } else if L15ALive.data != nil {
+            // Live: no picked photo reaches this page yet, so nothing is uploaded and nothing is claimed.
+            hub.say(L15AProfileCache.notHere, haptic: .warning)
         } else {
             hub.profile.avatar = source
             hub.profile.avatarReview = true
