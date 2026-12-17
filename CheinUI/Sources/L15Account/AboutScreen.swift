@@ -17,6 +17,8 @@ struct AboutScreen: View {
     @State private var angle = 0.0
     @State private var updating = false
     @State private var checking = false
+    /// Live bundle facts, filing number and contact; nil keeps the prototype lines.
+    @State private var live: L15SettingsAbout?
 
     init(state: String) {
         self.state = state
@@ -45,16 +47,20 @@ struct AboutScreen: View {
                     Text(hub.text(C("城瘾", "Chein")))
                         .font(.chein(.title3, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
-                    Text(hub.text(C("版本 1.0.0 (1209)", "Version 1.0.0 (1209)")))
+                    Text(hub.text(versionLine))
                         .font(.chein(.subhead))
+                        .monospacedDigit()
                         .foregroundStyle(CheinColor.textSecondary)
-                    Text(hub.text(C("网信算备 610113000000000000001 号", "Cyberspace Admin. Algorithm Filing No. 610113000000000000001")))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinColor.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, CheinSpace.side)
+                    if let filingLine {
+                        Text(hub.text(filingLine))
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .padding(.horizontal, CheinSpace.side)
+                            .textSelection(.enabled)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 // The 10 pt top margin collapses into the large title's 24 pt bottom margin in the prototype.
@@ -144,6 +150,9 @@ struct AboutScreen: View {
                 }
             }
         }
+        .task {
+            if let data = L15SettingsLive.data { live = await data.settingsAbout() }
+        }
         .task(id: updating) {
             guard updating else { return }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
@@ -199,7 +208,25 @@ struct AboutScreen: View {
         }
     }
 
+    private var versionLine: CheinCopy {
+        guard let live else { return C("版本 1.0.0 (1209)", "Version 1.0.0 (1209)") }
+        // Missing bundle facts stay an em dash, as on the old About page.
+        let version = live.version ?? "—"
+        let text = live.version == nil ? version : "\(version) (\(live.build ?? "—"))"
+        return C("版本 \(text)", "Version \(text)")
+    }
+
+    private var filingLine: CheinCopy? {
+        guard let live else { return C("网信算备 610113000000000000001 号", "Cyberspace Admin. Algorithm Filing No. 610113000000000000001") }
+        guard let number = live.filingNumber else { return nil }
+        return C(number, number)
+    }
+
     private func privacy() {
+        if live != nil {
+            hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
+            return
+        }
         deck.dialog(
             C("隐私保护指引", "Privacy Protection Guidelines"),
             message: C("将以系统网页打开《城瘾隐私保护指引》", "Will open the “Chein Privacy Guidelines” in the system browser"),
@@ -210,11 +237,43 @@ struct AboutScreen: View {
 
     private func contact() {
         hub.pulse(.light)
+        if let live {
+            var items: [LaneItem] = [
+                LaneItem(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) }
+            ]
+            if let phone = live.contactPhone {
+                items.append(LaneItem(title: C("拨打 \(phone)", "Call \(phone)")) { callPhone(phone) })
+                items.append(LaneItem(title: C("复制客服电话", "Copy support number")) { copyText(phone) })
+            }
+            deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
+            return
+        }
         deck.menu(C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), [
             LaneItem(title: C("在线客服", "Live support")) { hub.go(CheinLink.to("im-chat"), params: ["name": "城瘾客服"]) },
             LaneItem(title: C("拨打 152 2902 0419", "Call 152 2902 0419")) { hub.say(C("正在呼叫…", "Calling…"), haptic: .light) },
             LaneItem(title: C("复制客服邮箱", "Copy support email")) { hub.say(C("已复制", "Copied")) }
         ])
+    }
+}
+
+extension AboutScreen {
+    fileprivate func callPhone(_ phone: String) {
+        guard let url = URL(string: "tel://\(phone)") else { return }
+        #if canImport(UIKit)
+        UIApplication.shared.open(url)
+        #else
+        hub.say(C("正在呼叫…", "Calling…"), haptic: .light)
+        #endif
+    }
+
+    fileprivate func copyText(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
+        hub.say(C("已复制", "Copied"))
     }
 }
 
