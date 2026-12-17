@@ -2686,6 +2686,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-p]")
   if (k === "settle") { ensureWalk(); if (G.track.length < 30) { const f = nearestOpen(); route(G.me, f || { x: G.me.x + 300, y: G.me.y }).forEach(q => moveMe(q.x - G.me.x, q.y - G.me.y)); } return endWalk(); }
   if (k === "atlas") return atlasSheet();
   if (k === "fog") { G.fogOn = !G.fogOn; return; } if (k === "hide") { G.hidden = !G.hidden; return toast(G.hidden ? "已隐身" : "别人能看到你了"); } });
+addEventListener("message", (e) => { const d = e.data; if (!d || d.type !== "chein-fog") return; G.fogOn = !!d.on; });
 
 function scalePhone() { const s = innerWidth <= 460 ? Math.min(1, (innerWidth - 24) / 393) : Math.max(.5, Math.min(1, (innerHeight - 32) / 852, (innerWidth - 32) / 393)); document.documentElement.style.setProperty("--s", s); }
 function init() { $$("#prompt,.mfly,.mtoast,.mcf,.mslam").forEach(n => n.remove()); G = makeWorld(); maskReset(); G.riddles = makeRiddles(); seedHistory(); render.key = ""; render(); }

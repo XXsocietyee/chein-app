@@ -24,7 +24,8 @@
     const slam = state === 'street-done' ? ['路牌', '湖南路 · 走完了', '路牌进了口袋'] : state === 'loop' ? ['门牌', '圈住了一块', '里面有 2 样东西露出来了'] : null;
     const d0 = F.dist.findIndex((v) => v === Math.max(...F.dist));
     return `<div class="gameplay-full" style="background:#0e1218"><div style="position:absolute;inset:0;background:url(assets/gameplay/map-9914601-dark.jpg) center/cover"></div>${FINDS.map((f, i) => `<div style="position:absolute;left:${f[4] * 100}%;top:${f[5] * 100}%;transform:translate(-50%,-50%);z-index:1;opacity:${F.got.includes(i) ? 0 : 1}" data-find="${i}">${sticker(f, 34)}</div>`).join('')}<canvas class="gameplay-fog" aria-label="迷雾地图，在地图上拖动来行走"${state === 'fog-off' || !F.fog ? ' style="display:none"' : ''}></canvas>
-      <div style="position:absolute;left:50%;top:40%;z-index:3;transform:translate(-50%,-50%);pointer-events:none" class="gameplay-fog-me"><svg width="40" height="40" viewBox="-20 -20 40 40"><circle class="gameplay-pulse" r="9" fill="rgba(10,132,255,.35)"/><circle r="8" fill="#0A84FF" stroke="#fff" stroke-width="3"/></svg></div></div>
+      <div style="position:absolute;left:50%;top:40%;z-index:3;transform:translate(-50%,-50%);pointer-events:none" class="gameplay-fog-me"><svg width="40" height="40" viewBox="-20 -20 40 40"><circle class="gameplay-pulse" r="9" fill="rgba(10,132,255,.35)"/><circle r="8" fill="#0A84FF" stroke="#fff" stroke-width="3"/></svg></div>
+      <button type="button" class="glass-btn" data-gp="fog-toggle" aria-pressed="${state === 'fog-off' || !F.fog ? 'false' : 'true'}" aria-label="${state === 'fog-off' || !F.fog ? '打开迷雾' : '关闭迷雾'}" style="position:absolute;top:210px;right:16px;z-index:8;width:52px;height:52px;font:700 15px var(--sys)">雾</button></div>
       <div style="position:absolute;top:${state === 'normal' ? 100 : 108}px;left:12px;right:12px;z-index:4">${state === 'normal' ? normalHud() : state === 'walking' && !F.pts.length ? `<div class="gameplay-card row gameplay-rise" style="background:#fff;color:#111;border-radius:22px;padding:10px 12px">${I('gp-cat', 22)}<div><b style="font-size:13px">信上三个谜，随便先解哪个。</b><div style="font-size:12px;color:#6A7282">雾不会跑。在地图上拖动来走路。</div></div></div>` : `<div class="gameplay-card" style="background:rgba(255,255,255,.92);color:#111;border-radius:22px;padding:10px 14px"><div class="between"><b>${DIST[d0][0]} · ${tierOf(F.dist[d0])}</b><span class="gameplay-sub" style="color:#6A7282">${F.dist[d0]}%</span></div><div class="gameplay-progress" style="background:rgba(0,0,0,.1);margin-top:6px"><i style="background:${F.dist[d0] >= 60 ? '#30D158' : '#111'};width:${Math.min(100, (F.dist[d0] / 60) * 100)}%"></i></div></div>`}${state === 'paused' ? `<div class="banner" style="margin-top:8px">${I('clock', 16)}已暂停 · 雾不会跑</div>` : ''}${state === 'fog-off' ? `<div class="banner" style="margin-top:8px">${I('gp-fog', 16)}迷雾已关闭 · 足迹照常记录</div>` : ''}</div>
       <div style="position:absolute;left:12px;right:12px;bottom:26px;z-index:4">${state === 'normal' ? `<button class="btn primary" style="height:56px;font-size:17px" data-state="walking" aria-label="出发，开始漫游">${I('play', 18)}出发</button>` : stats() + controls(state === 'paused')}</div>
       ${slam ? `<div class="gameplay-slam" style="z-index:30"><div>${sticker(FINDS[1], 130)}<div style="font:800 24px var(--sysd);margin-top:12px;text-shadow:0 2px 12px #000">${slam[1]}</div><div style="opacity:.85;text-shadow:0 2px 12px #000">${slam[2]}</div></div></div>` : ''}`;
@@ -95,7 +96,18 @@
       cv.addEventListener('pointerup', () => { down = false; });
     },
   });
-  GP.on('fog-toggle', () => { F.fog = !F.fog; P.closeOverlays(); P.nav.setState(F.fog ? 'walking' : 'fog-off'); P.toast(F.fog ? '迷雾，已开启' : '迷雾，已关闭'); });
+  GP.on('fog-toggle', (el) => {
+    const frame = el && el.closest && el.closest('.screen') && el.closest('.screen').querySelector('iframe.gm-frame');
+    if (frame && frame.contentWindow) {
+      const on = el.getAttribute('aria-pressed') !== 'true';
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      el.setAttribute('aria-label', on ? '关闭迷雾' : '打开迷雾');
+      frame.contentWindow.postMessage({ type: 'chein-fog', on: on }, '*');
+      P.toast(on ? '迷雾，已开启' : '迷雾，已关闭');
+      return;
+    }
+    F.fog = !F.fog; P.closeOverlays(); P.nav.setState(F.fog ? 'walking' : 'fog-off'); P.toast(F.fog ? '迷雾，已开启' : '迷雾，已关闭');
+  });
   GP.on('fog-hint', (el) => { const i = +el.dataset.i; const box = document.querySelector('.gameplay-fog-h' + i); if (box) box.innerHTML = `<div class="gameplay-hint" style="margin:6px 0 0">${I('gp-bulb', 12)} ${esc(RIDDLES[i][2])}</div>`; });
   GP.on('fog-solve', (el) => { const i = +el.dataset.i; if (!F.solved.includes(i)) F.solved.push(i); GP.haptic(); P.toast('答对了。信上划掉一条。'); P.nav.setState('riddles'); });
   GP.on('fog-flip', (el) => el.classList.toggle('on'));

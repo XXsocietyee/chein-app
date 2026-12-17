@@ -4,7 +4,7 @@
 (function (P) {
   const GAMES = {
     monopoly: { src: 'games/monopoly.html?v=30', title: '城市大富翁', mode: 'monopoly', sub: '徐汇梧桐区' },
-    mist: { src: 'games/mist.html?v=29', title: '城市迷雾', mode: 'roam', sub: '迷雾漫游' },
+    mist: { src: 'games/mist.html?v=31', title: '城市迷雾', mode: 'roam', sub: '迷雾漫游' },
     orient: { src: 'games/world/index.html?v=30', title: '城市定向', mode: 'orient', sub: '主题路线' },
   };
   const frame = (g) => `<div class="gm-wrap"><iframe class="gm-frame" src="${g.src}" title="${g.title}" allow="autoplay; fullscreen; clipboard-write" loading="eager"></iframe>
@@ -77,6 +77,24 @@
     def('monopoly', 'monopoly');
     withMonoNav();
     def('city-fog', 'mist', { title: '城市迷雾' });
+    // one-tap 迷雾 on the embedded mist game (the page #/city-fog actually shows)
+    (function () {
+      const d = P.pages['city-fog']; if (!d) return;
+      const bind0 = d.bind;
+      d.bind = (root) => {
+        if (bind0) bind0(root);
+        if (root.querySelector('[data-gp="fog-toggle"]')) return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'glass-btn';
+        b.dataset.gp = 'fog-toggle';
+        b.setAttribute('aria-pressed', 'true');
+        b.setAttribute('aria-label', '关闭迷雾');
+        b.textContent = '雾';
+        b.style.cssText = 'position:absolute;right:16px;bottom:164px;z-index:80;width:52px;height:52px;font:700 15px var(--sys);background:rgba(20,20,24,.78);color:#fff';
+        (root.querySelector('.gm-wrap') || root).appendChild(b);
+      };
+    })();
     def('orient-world', 'orient');
     withEntry('orient-world', 'story');
     // owner 12-12: the play screen IS the finished theme-world game, except the nav states (2026-12-17)
