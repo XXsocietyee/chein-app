@@ -1,4 +1,6 @@
+import Foundation
 import Testing
+import CheinRoute
 @testable import L05Journey
 
 enum L05JourneyContract {
@@ -30,7 +32,8 @@ enum L05JourneyContract {
     }
 }
 
-@Test func l05Host() {
+@MainActor @Test func l05Host() {
+    CheinData.reset()
     for id in ["journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d"] {
         #expect(L05Entry.resolve(id, hosted: true) == .missing("missing-param"))
     }
@@ -41,4 +44,29 @@ enum L05JourneyContract {
     for id in L05JourneyContract.ids {
         #expect(L05Entry.resolve(id, hosted: false) == .local)
     }
+}
+
+@MainActor private final class L05StubData: L05JourneyData {
+    var l05IsSignedIn: Bool { true }
+    var l05StampCameraEnabled: Bool { false }
+    func l05Promo() async -> CheinLoad<L05JourneyPromoLive> { .empty }
+    func l05Xmas() async -> CheinLoad<L05JourneyXmasLive> { .empty }
+    func l05Badges() async -> CheinLoad<L05JourneyBadgeWallLive> { .empty }
+    func l05Stamps(page: Int, pageSize: Int) async -> CheinLoad<L05JourneyStampPageLive> { .empty }
+    func l05Objects(category: String) async -> CheinLoad<L05JourneyObjectsLive> { .empty }
+    func l05RenameObject(id: String, title: String) async -> L05JourneyRenameResult { .dropped }
+    func l05SaveStamp(jpeg: Data, caption: String) async -> L05JourneyStampSaveResult { .unavailable }
+}
+
+/// With live data the bridged pages stay native; the 3D badge still needs a loaded live wall.
+@MainActor @Test func l05HostLive() {
+    CheinData.reset()
+    L05JourneyLiveCache.badges = []
+    CheinData.register(L05JourneyData.self, L05StubData())
+    for id in ["journey-xmas", "journey-xmas-city", "p3-badge-wall", "journey-promo", "p3-stamp-album", "p3-stamp-camera", "p3-object-cards"] {
+        #expect(L05Entry.resolve(id, hosted: true) == .local)
+    }
+    #expect(L05Entry.resolve("p3-badge-3d", hosted: true) == .missing("missing-param"))
+    #expect(L05Entry.resolve("order-list", hosted: true) == .session("order-list"))
+    CheinData.reset()
 }
