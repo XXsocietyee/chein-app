@@ -2016,6 +2016,8 @@ struct ClubCreatePage: View {
     @State private var live: String?
     @State private var liveStarted = false
     @State private var createdClubID: String?
+    /// Live: the last create is unconfirmed (`.unknown`); the inline error opens 我的俱乐部 instead of 重试.
+    @State private var createUnknown = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
@@ -2206,9 +2208,14 @@ struct ClubCreatePage: View {
                                 L08FmInlineErr(
                                     title: CheinCopy(zh: "创建没有完成", en: "Couldn't finish creating"),
                                     detail: error,
-                                    action: nameTaken ? CheinCopy(zh: "去改名称", en: "Change name") : L08Strings.retry
+                                    action: nameTaken
+                                        ? CheinCopy(zh: "去改名称", en: "Change name")
+                                        : (createUnknown ? CheinCopy(zh: "查看我的俱乐部", en: "View my clubs") : L08Strings.retry)
                                 ) {
-                                    if nameTaken {
+                                    if createUnknown && !nameTaken {
+                                        // Unconfirmed create: never resend blindly; the club list shows whether it exists.
+                                        session.leaveForm(to: CheinLink.to("club-mine"))
+                                    } else if nameTaken {
                                         withAnimation(CheinMotion.push) {
                                             step = 3
                                             submitError = nil
@@ -2693,6 +2700,7 @@ struct ClubCreatePage: View {
 
     private func createResult(_ result: L08CreateResult) {
         let taken = CheinCopy(zh: "俱乐部名称已被使用，请换一个", en: "That club name is taken. Please choose another")
+        createUnknown = false
         switch result {
         case .created(let clubID), .pendingReview(let clubID):
             createdClubID = clubID
@@ -2716,6 +2724,7 @@ struct ClubCreatePage: View {
             }
         case .unknown(let message):
             failTicks += 1
+            createUnknown = true
             withAnimation(CheinMotion.pop) {
                 submitError = message.map { CheinCopy(zh: $0, en: $0) }
                     ?? CheinCopy(zh: "创建结果还没确认，请稍后在我的俱乐部查看", en: "We couldn't confirm the result yet. Check My clubs in a moment")
