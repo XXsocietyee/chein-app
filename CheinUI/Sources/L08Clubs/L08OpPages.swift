@@ -1079,7 +1079,8 @@ struct ClubNotifyPage: View {
             L08Text(copy: title, style: .largeTitle, weight: .bold)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, -CheinSpace.side)
-            if eventMode {
+            // Live: the board names no session, so the sample session line is fixture-only (as on club-roles).
+            if eventMode && data == nil {
                 L08Text(copy: CheinCopy(zh: "外滩夜行档案 · 12月12日 19:30 场", en: "Bund Night Walk archive · Dec 12 19:30 session"), style: .subhead, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, -CheinRadius.s)
