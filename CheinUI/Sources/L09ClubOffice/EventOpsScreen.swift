@@ -1,7 +1,12 @@
 import CheinDesign
+import CheinRoute
 import Foundation
 import SwiftUI
 
+/// `club-event-ops` (活动运营). With a registered `L09EventOpsData` (signed in) the hub reads the club's real topics,
+/// series, and — for the session the link names (`activityId`) — its cancellation and roster, as the old
+/// `ClubOpsEventView` did. Creating / editing series, cancelling a session and marking arrivals are not wired live yet:
+/// they say so instead of pretending to succeed.
 struct EventOpsScreen: View {
     private struct Person: Identifiable {
         let id: Int
@@ -40,6 +45,9 @@ struct EventOpsScreen: View {
         var from: CheinCopy
         var waitlist: Bool
         var occurrences: [Occurrence]
+        /// Live rows: the series' topic and recurrence (the hub list carries no dates; the 日期清单 row is hidden).
+        var topicID: Int? = nil
+        var recurrence: String? = nil
     }
 
     private enum ActiveSheet: String, Identifiable {
@@ -108,8 +116,14 @@ struct EventOpsScreen: View {
     @State private var submitting = false
     @State private var undo: L09EventOpsUndo?
     @State private var removals = 0
+    @State private var liveRun = 0
+    @State private var liveLoaded = false
+    @State private var liveCancelReason: String?
+    @State private var liveCorrection: CheinCopy?
+    @State private var signingIn = false
     @Namespace private var recurThumb
     @Environment(\.office) private var office
+    @Environment(\.officeParams) private var params
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -148,13 +162,31 @@ struct EventOpsScreen: View {
         ])
     }
 
+    @MainActor private var live: L09EventOpsData? { L09EventOpsLive.data }
+    @MainActor private var office09: L09ClubOfficeData? { L09Live.data }
+
+    /// The live editor's topic when the club has none yet (the form stays visible beside its series).
+    private static let noTopic = TopicChoice(
+        id: 0,
+        name: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"),
+        range: CheinCopy(zh: "日期未定", en: "Dates TBD"),
+        source: CheinCopy(zh: "自有", en: "Own"),
+        facts: CheinCopy(zh: "", en: ""),
+        tickets: 1,
+        pay: nil
+    )
+
+    private var currentTopic: TopicChoice {
+        topics.indices.contains(topicIndex) ? topics[topicIndex] : Self.noTopic
+    }
+
     private var withActivity: Bool {
         mode != "hub" && mode != "editing" && mode != "series-error" && mode != "topics-error"
     }
 
     /// Every state that renders the scheduling form (and so the sticky CTA).
     private var showsEditor: Bool {
-        !["loading", "missing-param", "no-permission", "error", "offline", "empty"].contains(mode)
+        !["loading", "missing-param", "no-permission", "error", "offline", "empty", "signed-out"].contains(mode)
     }
 
     private var dates: [String] {
@@ -190,6 +222,11 @@ struct EventOpsScreen: View {
                     OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
                     OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
                 }
+            case "signed-out":
+                L09SignedOutStatus(
+                    detail: CheinCopy(zh: "登录后运营俱乐部活动", en: "Sign in to run your club's events"),
+                    onSignIn: { signingIn = true }
+                )
             case "empty":
                 OfficeStatus(symbol: "calendar", title: CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), detail: CheinCopy(zh: "先发布或承接一个主题，再来排场次", en: "Publish or take on a theme first, then schedule sessions"), actionTitle: CheinCopy(zh: "发布主题", en: "Publish theme"), action: { clubPush(office, page: "publish-topic", leaving: $leaving) })
             default:
@@ -198,6 +235,10 @@ struct EventOpsScreen: View {
             }
         }
         .environment(\.officeEventOps, true)
+        .task(id: liveRun) { await loadLive() }
+        .sheet(isPresented: $signingIn, onDismiss: { liveRun += 1 }) {
+            if let office09 { office09.l09SignInView() }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsEditor {
                 ctaBar
@@ -355,7 +396,7 @@ struct EventOpsScreen: View {
     // MARK: - Editor
 
     private var editor: some View {
-        let topic = topics[topicIndex]
+        let topic = currentTopic
         let editingNow = mode == "editing"
         return VStack(alignment: .leading, spacing: 0) {
             if withActivity {
@@ -441,6 +482,7 @@ struct EventOpsScreen: View {
                 valueColor: current ? CheinColor.success : CheinColor.textSecondary,
                 showsChevron: true
             ) { beginEdit(item) }
+            if item.topicID == nil {
             Divider()
                 .padding(.leading, CheinSpace.side)
             Button {
@@ -476,6 +518,7 @@ struct EventOpsScreen: View {
                 .padding(.trailing, CheinSpace.side)
                 .padding(.bottom, CheinRadius.s)
                 .transition(L09EventOpsMotion.appear)
+            }
             }
         }
         .clipped()
@@ -518,7 +561,7 @@ struct EventOpsScreen: View {
                 if mode == "cancelled" {
                     OfficeLine(
                         title: CheinCopy(zh: "本场已取消", en: "This session canceled").text(lang),
-                        subtitle: CheinCopy(zh: "原因：讲解员临时生病\n退款任务已受理；通知已进入队列", en: "Reason: Guide suddenly ill\nRefunds accepted; notices queued").text(lang),
+                        subtitle: cancelledSubtitle.text(lang),
                         value: CheinCopy(zh: "本场已取消", en: "Canceled").text(lang),
                         valueColor: CheinColor.destructive
                     )
@@ -563,14 +606,16 @@ struct EventOpsScreen: View {
                 .buttonStyle(ClubPressStyle())
                 .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -10)
             }
-            OfficeText(
-                copy: CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: Dec 13, 19:30 – Dec 15, 22:30"),
-                style: .caption,
-                color: CheinColor.warning
-            )
-            .lineSpacing(3)
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
+            if let correction = correctionCaption {
+                OfficeText(
+                    copy: correction,
+                    style: .caption,
+                    color: CheinColor.warning
+                )
+                .lineSpacing(3)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(rosterTabs, id: \.0) { key, label in
@@ -1055,17 +1100,211 @@ struct EventOpsScreen: View {
         return CheinCopy(zh: "\(parts[1])月\(parts[2])日 \(clock)", en: "\(months[month - 1]) \(day) \(clock)")
     }
 
+    // MARK: - Live
+
+    @MainActor private func loadLive() async {
+        guard let live, let office09 else { return }
+        guard office09.l09SignedIn else {
+            mode = "signed-out"
+            return
+        }
+        if !liveLoaded { mode = "loading" }
+        let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: office09)
+        guard !Task.isCancelled else { return }
+        let clubID: Int
+        switch club {
+        case .loading:
+            return
+        case .empty:
+            mode = "missing-param"
+            return
+        case .failed(let message):
+            mode = L09ClubResolve.state(for: message)
+            return
+        case .loaded(let id):
+            clubID = id
+        }
+        let activityID: Int? = L09Params.int(params, "activityId")
+        let result: CheinLoad<L09EventOpsHub> = await live.l09EventOpsHub(clubID: clubID, activityID: activityID)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            mode = "error"
+        case .failed(let message):
+            mode = L09ClubResolve.state(for: message)
+        case .loaded(let hub):
+            applyLive(hub, withSession: activityID != nil)
+        }
+    }
+
+    @MainActor private func applyLive(_ hub: L09EventOpsHub, withSession: Bool) {
+        let liveTopics: [TopicChoice] = (hub.topics ?? []).map { (topic: L09EventTopic) -> TopicChoice in Self.topicChoice(topic) }
+        let liveSeries: [Series] = (hub.series ?? []).map { (row: L09EventSeries) -> Series in
+            let name: CheinCopy = topicName(row.topicName, topicID: row.topicID)
+            let recurrence: CheinCopy = Recur(rawValue: row.recurrence)?.copy ?? CheinCopy(zh: row.recurrence, en: row.recurrence)
+            return Series(
+                id: String(row.id),
+                title: CheinCopy(zh: "\(name.zh) · \(recurrence.zh)", en: "\(name.en) · \(recurrence.en)"),
+                from: CheinCopy(zh: "", en: ""),
+                waitlist: row.waitlistEnabled == true,
+                occurrences: [],
+                topicID: row.topicID,
+                recurrence: row.recurrence
+            )
+        }
+        var liveRoster: [String: [Person]] = ["registered": [], "waitlist": [], "arrived": [], "noShow": []]
+        if let roster = hub.roster {
+            for (key, people) in roster.buckets {
+                liveRoster[key] = people.map { (person: L09RosterPerson) -> Person in
+                    let phone: String = person.phone ?? ""
+                    return Person(
+                        id: person.id,
+                        name: person.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
+                            ?? CheinCopy(zh: "未留姓名", en: "No name left"),
+                        phone: CheinCopy(zh: phone, en: phone),
+                        wait: person.waitState.map { (state: String) -> CheinCopy in Self.waitCopy(state) }
+                    )
+                }
+            }
+            if let start = roster.correctionStart, let end = roster.correctionEnd {
+                liveCorrection = CheinCopy(
+                    zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：\(start) – \(end)",
+                    en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: \(start) – \(end)"
+                )
+            } else {
+                liveCorrection = nil
+            }
+        } else {
+            liveCorrection = nil
+        }
+        liveCancelReason = hub.cancelReason
+        withAnimation(CheinMotion.push) {
+            topics = liveTopics
+            if !topics.indices.contains(topicIndex) { topicIndex = 0 }
+            series = liveSeries
+            roster = liveRoster
+            editingID = nil
+            expanded = nil
+            liveLoaded = true
+            mode = liveMode(hub, withSession: withSession)
+        }
+    }
+
+    /// The page state for a live hub, in the old hub's order: a whole-page empty only when both reads answered empty.
+    private func liveMode(_ hub: L09EventOpsHub, withSession: Bool) -> String {
+        let sessionShown: Bool = withSession && (hub.canCheckin || hub.canManage)
+        if sessionShown {
+            if hub.cancelled { return "cancelled" }
+            if hub.canCheckin && hub.rosterFailed { return "roster-error" }
+            return "normal"
+        }
+        if !hub.canManage { return "no-permission" }
+        if hub.topics == nil { return "topics-error" }
+        if hub.series == nil { return "series-error" }
+        if hub.topics?.isEmpty == true && hub.series?.isEmpty == true { return "empty" }
+        return "hub"
+    }
+
+    /// The old roster's waitlist labels (`ClubRosterWaitlistLabel`); server codes are never shown.
+    private static func waitCopy(_ state: String) -> CheinCopy {
+        switch state {
+        case "WAITING": return CheinCopy(zh: "候补排队中", en: "On the waitlist")
+        case "OFFERED": return CheinCopy(zh: "名额已发放，待支付", en: "Spot offered, awaiting payment")
+        case "CLAIMED": return CheinCopy(zh: "已生成报名订单", en: "Registration order created")
+        default: return CheinCopy(zh: "候补中", en: "Waitlisted")
+        }
+    }
+
+    private func topicName(_ name: String?, topicID: Int) -> CheinCopy {
+        if let name { return CheinCopy(zh: name, en: name) }
+        return CheinCopy(zh: "主题 \(topicID)", en: "Theme \(topicID)")
+    }
+
+    private static func topicChoice(_ topic: L09EventTopic) -> TopicChoice {
+        let name: CheinCopy = topic.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
+            ?? CheinCopy(zh: "未命名主题", en: "Untitled theme")
+        let range: CheinCopy = CheinCopy(zh: topic.rangeZh ?? "日期未定", en: topic.rangeEn ?? "Dates TBD")
+        let source: CheinCopy = topic.ownClub ? CheinCopy(zh: "自有", en: "Own") : CheinCopy(zh: "合作", en: "Collaboration")
+        var zhParts: [String] = []
+        var enParts: [String] = []
+        if let price = topic.priceText {
+            zhParts.append("票价 ¥\(price)")
+            enParts.append("Ticket price ¥\(price)")
+        } else if topic.free {
+            zhParts.append("免费")
+            enParts.append("Free")
+        }
+        if let point = topic.meetingPoint {
+            zhParts.append("集合点 \(point)")
+            enParts.append("Meet-up point \(point)")
+        }
+        let pay: CheinCopy? = topic.paymentNotice.isEmpty
+            ? nil
+            : CheinCopy(zh: topic.paymentNotice, en: "This theme can't take online payments yet, so players can't sign up for paid sessions online")
+        return TopicChoice(
+            id: topic.id,
+            name: name,
+            range: range,
+            source: source,
+            facts: CheinCopy(zh: zhParts.joined(separator: " · "), en: enParts.joined(separator: " · ")),
+            tickets: topic.sessionTicketCount,
+            pay: pay
+        )
+    }
+
     // MARK: - Actions
 
     private func reload() {
+        if live != nil {
+            liveRun += 1
+            return
+        }
         withAnimation(CheinMotion.push) { mode = "normal" }
     }
 
     private func retry(to next: String) {
+        if live != nil {
+            liveRun += 1
+            return
+        }
         withAnimation(CheinMotion.push) { mode = next }
     }
 
+    /// Live: the write flows (series create / edit, cancel, arrival correction) are not wired natively yet.
+    private func reportLiveWriteClosed() {
+        office.report(CheinCopy(zh: "这项操作暂未在此开放", en: "This action isn't available here yet"), .warning)
+    }
+
+    /// The correction-window caption: the roster's own window when live (hidden when the server sent none).
+    private var correctionCaption: CheinCopy? {
+        if liveLoaded { return liveCorrection }
+        return CheinCopy(zh: "签到更正仅限活动开始至结束后 48 小时，本场可更正时段：12月13日 19:30 – 12月15日 22:30", en: "Check-in corrections are only allowed from the event start until 48 hours after it ends; correctable window for this session: Dec 13, 19:30 – Dec 15, 22:30")
+    }
+
+    private var cancelledSubtitle: CheinCopy {
+        if liveLoaded {
+            guard let reason = liveCancelReason else { return CheinCopy(zh: "本场已取消", en: "This session canceled") }
+            return CheinCopy(zh: "原因：\(reason)", en: "Reason: \(reason)")
+        }
+        return CheinCopy(zh: "原因：讲解员临时生病\n退款任务已受理；通知已进入队列", en: "Reason: Guide suddenly ill\nRefunds accepted; notices queued")
+    }
+
     private func beginEdit(_ item: Series) {
+        if let topicID = item.topicID {
+            withAnimation(CheinMotion.push) {
+                editingID = item.id
+                topicIndex = topics.firstIndex(where: { (choice: TopicChoice) -> Bool in choice.id == topicID }) ?? topicIndex
+                switch item.recurrence {
+                case "ONCE": recur = .once
+                case "CUSTOM_DATES": recur = .custom
+                default: recur = .weekly
+                }
+                mode = "editing"
+            }
+            return
+        }
         withAnimation(CheinMotion.push) {
             editingID = item.id
             topicIndex = item.id == "s2" ? 1 : 0
@@ -1102,6 +1341,10 @@ struct EventOpsScreen: View {
             return
         }
         guard markingID == nil else { return }
+        if live != nil {
+            reportLiveWriteClosed()
+            return
+        }
         markingID = person.id
     }
 
@@ -1178,6 +1421,10 @@ struct EventOpsScreen: View {
             office.report(missing, .warning)
             return
         }
+        if live != nil {
+            reportLiveWriteClosed()
+            return
+        }
         withAnimation(CheinMotion.push) { undo = nil }
         submitting = true
     }
@@ -1192,7 +1439,7 @@ struct EventOpsScreen: View {
             office.report(CheinCopy(zh: "未来场次已更新", en: "Upcoming sessions updated"), .success)
             return
         }
-        let topic = topics[topicIndex]
+        let topic = currentTopic
         let created = Series(
             id: "s\(series.count + 1)-\(UUID().uuidString)",
             title: CheinCopy(zh: "\(topic.name.zh) · \(recur.copy.zh)", en: "\(topic.name.en) · \(recur.copy.en)"),
@@ -1302,6 +1549,10 @@ struct EventOpsScreen: View {
     }
 
     private func openCancel() {
+        if live != nil {
+            reportLiveWriteClosed()
+            return
+        }
         cancelReason = ""
         cancelNote = false
         cancelOpen = true
@@ -1314,6 +1565,10 @@ struct EventOpsScreen: View {
             return
         }
         cancelOpen = false
+        if live != nil {
+            reportLiveWriteClosed()
+            return
+        }
         office.report(CheinCopy(zh: "正在提交取消…", en: "Submitting cancellation…"), .success)
         cancelling = true
     }
