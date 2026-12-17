@@ -73,7 +73,10 @@
     const ok = sh && sh.querySelector('.ios-ok, .tt-gc, .tto-ok'); if (!ok) return;
     const primary = [...sh.querySelectorAll('.btn.primary, .rv-btn.pri')].pop();
     const off = !!(primary && (primary.disabled || primary.classList.contains('dim') || primary.getAttribute('aria-disabled') === 'true'));
-    ok.classList.toggle('is-off', off); ok.setAttribute('aria-disabled', String(off));
+    // only write when it changes: setAttribute always queues a mutation record, and this observer watches aria-disabled,
+    // so an unconditional write re-triggered syncOk forever and froze the page whenever a sheet with a header ✓ opened
+    if (ok.classList.contains('is-off') !== off) ok.classList.toggle('is-off', off);
+    if (ok.getAttribute('aria-disabled') !== String(off)) ok.setAttribute('aria-disabled', String(off));
   };
   if (sh) {
     new MutationObserver(syncOk).observe(sh, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'class', 'aria-disabled'] });

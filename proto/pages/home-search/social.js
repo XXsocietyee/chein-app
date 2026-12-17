@@ -133,7 +133,17 @@
     }, 360);
     P.toast('已取消收藏');
   };
-  H.acts.unfav = (el) => removeCard(el.closest('.' + K + 'fav'), el.dataset.kind);
+  // G5 audit: mylike.js asks first — topics 「提示 / 确定要取消点赞吗？」 → 取消点赞成功; places 「确定要取消收藏吗？」 → 已取消收藏
+  let pendingUnfav = null;
+  H.acts.unfav = (el) => {
+    pendingUnfav = { card: el.closest('.' + K + 'fav'), kind: el.dataset.kind };
+    P.openDialog({ title: '提示', msg: el.dataset.kind === 'topic' ? '确定要取消点赞吗？' : '确定要取消收藏吗？', ok: '确定', then: { hs: 'unfavGo' } });
+  };
+  H.acts.unfavGo = () => {
+    P.closeOverlays(); const pu = pendingUnfav; pendingUnfav = null; if (!pu) return;
+    removeCard(pu.card, pu.kind);
+    if (pu.kind === 'topic') setTimeout(() => P.toast('取消点赞成功'), 20);
+  };
   H.acts.unfavPost = (el) => { P.closeOverlays(); removeCard(top().querySelector(`.${K}post[data-fid="${el.dataset.fid}"]`), 'post'); };
 
   /* ======================= notifications (通知中心, app-only) ======================= */
