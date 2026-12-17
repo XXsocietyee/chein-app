@@ -58,7 +58,7 @@ public enum CheinSessionPage {
         "clubs", "post-feed", "template", "impact-month", "roam", "club-apply", "club-create", "club-enroll",
         "my-teams", "team-join", "im-list", "post-compose", "post-detail", "my-likes", "notify-settings",
         "scan-entry", "square", "official-routes", "roam-nearby", "roam-passport", "roam-history",
-        "tools-monthly-recap", "tools-goals", "tools-anniversary", "tools-export"
+        "tools-monthly-recap", "tools-goals", "tools-anniversary", "tools-export", "city-stamp"
     ]
 
     /// The page id's own old screen, or nil when its native page reads live data (only for a page opened as

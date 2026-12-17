@@ -40,6 +40,51 @@ import CheinRoute
     func l04PrepareExport(start: String, endExclusive: String) async -> L04LiveExportStep
     /// Read the next chunk of the prepared snapshot.
     func l04ReadExport() async -> L04LiveExportStep
+
+    /// 今日城市签 / 城市贴纸: the live camera may upload, create and exchange a stamp for this account.
+    var l04CityStampEnabled: Bool { get }
+    /// Upload the captured photo (JPEG) with the line, then create the stamp (`api/roam/stamp/create`).
+    /// The app crops to 4:5 and strips metadata (same pipeline as the stamp camera).
+    func l04CityStampCreate(jpeg: Data, caption: String) async -> L04LiveStampCreate
+    /// 投一张换一张 (`api/roam/stamp/exchange`); idempotent per created stamp, so a retry reuses it.
+    func l04CityStampExchange(stampID: Int) async -> L04LiveStampExchange
+    /// 保存到相册: the received ticket picture, add-only Photos permission, only on an explicit tap.
+    func l04CityStampSavePhoto(picture: String) async -> L04LiveWrite
+}
+
+public enum L04LiveStampCreate: Sendable, Equatable {
+    case created(id: Int)
+    case signedOut
+    /// The camera write is not available for this account or deployment.
+    case unavailable
+    /// Upload or create failed; the photo and the line stay so the player can retry.
+    case failed(message: String)
+}
+
+/// The ticket someone else left at this stop (the exchanged stamp).
+public struct L04LiveTicket: Sendable, Equatable {
+    /// "NO. 0012"
+    public var serial: String
+    /// Approved https picture URL, or "" when the picture can't be shown.
+    public var picture: String
+    public var caption: String?
+    /// "yyyy-MM-dd HH:mm"
+    public var leftAt: String?
+
+    public init(serial: String, picture: String, caption: String?, leftAt: String?) {
+        self.serial = serial
+        self.picture = picture
+        self.caption = caption
+        self.leftAt = leftAt
+    }
+}
+
+public enum L04LiveStampExchange: Sendable, Equatable {
+    case ticket(L04LiveTicket)
+    /// Nothing to swap yet: the line waits for the next person.
+    case noTicket
+    case signedOut
+    case failed(message: String)
 }
 
 public struct L04LiveSummary: Sendable, Equatable {
