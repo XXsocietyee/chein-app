@@ -44,3 +44,20 @@ enum L10TeamsContract {
     #expect(L10Entry.resolve("club-topic-story", hosted: true, registered: { _ in true }) == .missingStory)
     #expect(L10Entry.resolve("team-detail?teamId=31", hosted: true, registered: { _ in true }) == .missingTeam)
 }
+
+@Test func hostedLiveTeamsOpenTheNativePages() {
+    #expect(L10Entry.resolve("my-teams", hosted: true, live: true, registered: { _ in false }) == .live("my-teams"))
+    #expect(L10Entry.resolve("team-detail", hosted: true, live: true, registered: { _ in false }) == .live("my-teams"))
+    #expect(L10Entry.resolve("team-join", hosted: true, live: true, registered: { _ in false }) == .live("team-join"))
+    #expect(L10Entry.resolve("roam-map", hosted: true, live: true, registered: { _ in true }) == .external)
+    #expect(L10Entry.resolve("team-detail?teamId=31", hosted: true, live: true, registered: { _ in true }) == .missingTeam)
+    #expect(L10Entry.resolve("my-teams", hosted: false, live: true, registered: { _ in true }) == .preview)
+}
+
+@Test func liveCopyNeverInventsCounts() {
+    #expect(L10LiveCopy.teamed(joined: 2, max: 4).zh == "已组 2/4")
+    #expect(L10LiveCopy.teamed(joined: nil, max: 4).zh == "人数没读到")
+    #expect(L10LiveCopy.distance(nil) == nil)
+    #expect(L10LiveCopy.distance(1234) == "1.2 km")
+    #expect(L10LiveCopy.distance(80) == "80 m")
+}

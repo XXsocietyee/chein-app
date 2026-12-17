@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 struct MyTeamsView: View {
     @Environment(\.cheinLang) private var lang
@@ -15,11 +16,17 @@ struct MyTeamsView: View {
     @State private var retrying = false
     @State private var tab: Int
     @State private var doneTick = 0
+    /// Live mode: the last nearby read failed for a reason other than location.
+    @State private var nearbyFailed = false
+    @State private var nearbyLoaded = false
+    /// Nil in previews, CheinHost and tests: the prototype sample data stays.
+    private let live: L10TeamsData?
 
-    init(state: String) {
+    init(state: String, live: L10TeamsData? = nil) {
+        self.live = live
         _phase = State(initialValue: state)
-        _groups = State(initialValue: TeamGroup.sample)
-        _nearby = State(initialValue: NearbyTeam.sample)
+        _groups = State(initialValue: live == nil ? TeamGroup.sample : TeamGroup.emptyGroups)
+        _nearby = State(initialValue: live == nil ? NearbyTeam.sample : [])
         _tab = State(initialValue: state.hasPrefix("nearby") ? 1 : 0)
     }
 
@@ -59,6 +66,115 @@ struct MyTeamsView: View {
             }
         }
         .cheinHaptic(.success, trigger: doneTick)
+        .task { await liveStart() }
+    }
+
+    // MARK: Live data
+
+    private func liveStart() async {
+        guard let live else { return }
+        guard live.isSignedIn else {
+            withAnimation(CheinMotion.push) { phase = tab == 1 ? phase : "signed-out" }
+            if tab == 1 { await liveLoadNearby() }
+            return
+        }
+        await liveLoadMine()
+        if tab == 1 { await liveLoadNearby() }
+    }
+
+    private func liveLoadMine() async {
+        guard let live else { return }
+        guard live.isSignedIn else {
+            if tab == 0 { withAnimation(CheinMotion.push) { phase = "signed-out" } }
+            return
+        }
+        if tab == 0 { phase = "loading" }
+        let result: CheinLoad<[L10TeamRowData]> = await live.myTeams()
+        switch result {
+        case .loading:
+            return
+        case .loaded(let rows):
+            withAnimation(CheinMotion.push) {
+                groups = TeamGroup.live(rows)
+                if tab == 0 { phase = "normal" }
+            }
+        case .empty:
+            withAnimation(CheinMotion.push) {
+                groups = TeamGroup.emptyGroups
+                if tab == 0 { phase = "empty" }
+            }
+        case .failed:
+            withAnimation(CheinMotion.push) {
+                if tab == 0 { phase = "error" }
+            }
+        }
+    }
+
+    private func liveLoadNearby() async {
+        guard let live else { return }
+        nearbyFailed = false
+        if tab == 1 { phase = "nearby-loading" }
+        let result: CheinLoad<[L10NearbyTeamData]> = await live.nearbyTeams()
+        guard tab == 1 else { return }
+        switch result {
+        case .loading:
+            return
+        case .loaded(let rows):
+            nearbyLoaded = true
+            withAnimation(CheinMotion.push) {
+                nearby = rows.map(NearbyTeam.init(live:))
+                phase = "nearby"
+            }
+        case .empty:
+            nearbyLoaded = true
+            withAnimation(CheinMotion.push) {
+                nearby = []
+                phase = "nearby-empty"
+            }
+        case .failed(let message):
+            nearbyFailed = message != L10TeamsDataMessage.locationNeeded
+            withAnimation(CheinMotion.push) { phase = "nearby-error" }
+        }
+    }
+
+    private func liveWithdraw(_ id: Int) async {
+        guard let live else { return }
+        let result: L10TeamWriteResult = await live.withdrawApplication(teamID: id)
+        switch result {
+        case .done:
+            session.feel(.success)
+            session.say(CheinCopy(zh: "已撤回申请", en: "Application withdrawn"), lang)
+            withAnimation(CheinMotion.push) {
+                if let index = groups.firstIndex(where: { $0.id == "wait" }) {
+                    groups[index].rows.removeAll { $0.id == id }
+                }
+            }
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        default:
+            session.feel(.error)
+            session.say(L10LiveCopy.writeFailure(result).text(lang))
+        }
+    }
+
+    private func liveApply(_ id: Int) async {
+        guard let live else { return }
+        let result: L10TeamWriteResult = await live.applyToNearbyTeam(id: id)
+        switch result {
+        case .done:
+            withAnimation(CheinMotion.pop) {
+                if let index = nearby.firstIndex(where: { $0.id == id }) {
+                    nearby[index].applied = true
+                }
+            }
+            session.feel(.success)
+            session.say(CheinCopy(zh: "已申请 · 队长同意后会通知你", en: "Requested · We'll notify you once the captain approves"), lang)
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        default:
+            session.feel(.error)
+            session.say(L10LiveCopy.writeFailure(result).text(lang))
+        }
     }
 
     /// Prototype `mtTab`: the thumb slides first, the pane re-renders 260 ms later.
@@ -69,6 +185,18 @@ struct MyTeamsView: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 260_000_000)
             guard tab == index else { return }
+            if live != nil {
+                if index == 1 {
+                    if nearbyLoaded {
+                        withAnimation(CheinMotion.push) { phase = nearby.isEmpty ? "nearby-empty" : "nearby" }
+                    } else {
+                        await liveLoadNearby()
+                    }
+                } else {
+                    await liveLoadMine()
+                }
+                return
+            }
             withAnimation(CheinMotion.push) { phase = next }
         }
     }
@@ -172,6 +300,12 @@ struct MyTeamsView: View {
                 guard !retrying else { return }
                 retrying = true
                 Task { @MainActor in
+                    if live != nil {
+                        await liveLoadMine()
+                        retrying = false
+                        if phase != "error" { doneTick += 1 }
+                        return
+                    }
                     try? await Task.sleep(nanoseconds: 900_000_000)
                     retrying = false
                     doneTick += 1
@@ -264,13 +398,21 @@ struct MyTeamsView: View {
                 .padding(.top, CheinSpace.sectionTop)
             L10Skeleton()
         case "nearby-error":
-            Button { dialog = .location } label: {
+            Button {
+                if nearbyFailed {
+                    Task { @MainActor in await liveLoadNearby() }
+                } else {
+                    dialog = .location
+                }
+            } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
-                    Image(systemName: "mappin")
+                    Image(systemName: nearbyFailed ? "exclamationmark.triangle" : "mappin")
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.destructive)
                     L10Text(
-                        copy: CheinCopy(zh: "需要定位才能看附近的队伍 · 轻点重试", en: "Location needed to see nearby teams · Tap to retry"),
+                        copy: nearbyFailed
+                            ? CheinCopy(zh: "附近队伍获取失败 · 轻点重试", en: "Couldn't get nearby teams · Tap to retry")
+                            : CheinCopy(zh: "需要定位才能看附近的队伍 · 轻点重试", en: "Location needed to see nearby teams · Tap to retry"),
                         style: .footnote,
                         color: CheinColor.destructive
                     )
@@ -345,6 +487,9 @@ struct MyTeamsView: View {
         if team.applied {
             session.feel(.light)
             session.say(CheinCopy(zh: "申请审核中", en: "Application under review"), lang)
+        } else if !team.canApply {
+            session.feel(.warning)
+            session.say(CheinCopy(zh: "需要先买这一场的票", en: "Buy a ticket for this session first"), lang)
         } else {
             session.feel(.light)
             dialog = .apply(team.id)
@@ -357,7 +502,7 @@ struct MyTeamsView: View {
                 applyTapped(team)
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
-                    faceStack(count: 2)
+                    faceStack(count: team.faceCount)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: team.name, style: .subhead, weight: .bold)
                         L10Text(copy: team.subtitle, style: .footnote, color: CheinColor.textSecondary)
@@ -428,10 +573,10 @@ struct MyTeamsView: View {
         }
     }
 
-    private func act(_ row: MyTeam, group _: String) {
+    private func act(_ row: MyTeam, group: String) {
         switch row.kind {
         case .enter:
-            router.to(CheinLink.to("team-detail"), state: row.id == 31 ? "normal" : "member")
+            router.to(CheinLink.to("team-detail"), state: group == "lead" || (live == nil && row.id == 31) ? "normal" : "member")
         case .nearby:
             switchTab(1)
         case .withdraw:
@@ -451,6 +596,10 @@ struct MyTeamsView: View {
                 danger: true,
                 onConfirm: {
                     dialog = nil
+                    if live != nil {
+                        Task { @MainActor in await liveWithdraw(id) }
+                        return
+                    }
                     session.say(CheinCopy(zh: "已撤回申请", en: "Application withdrawn"), lang)
                     Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 350_000_000)
@@ -470,6 +619,10 @@ struct MyTeamsView: View {
                 confirm: CheinCopy(zh: "申请", en: "Apply"),
                 onConfirm: {
                     dialog = nil
+                    if live != nil {
+                        Task { @MainActor in await liveApply(id) }
+                        return
+                    }
                     Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 350_000_000)
                         withAnimation(CheinMotion.pop) {
@@ -490,6 +643,10 @@ struct MyTeamsView: View {
                 confirm: CheinCopy(zh: "允许", en: "Allow"),
                 onConfirm: {
                     dialog = nil
+                    if live != nil {
+                        Task { @MainActor in await liveLoadNearby() }
+                        return
+                    }
                     session.feel(.success)
                     withAnimation(CheinMotion.push) { phase = "nearby" }
                 },
@@ -512,12 +669,65 @@ private struct MyTeam: Identifiable, Equatable {
     var actionPrimary = false
     var kind: Kind
     var faceCount: Int
+
+    static func live(_ row: L10TeamRowData) -> MyTeam {
+        let name = CheinCopy(zh: row.title, en: row.title)
+        let subtitle = CheinCopy(zh: row.subtitle, en: row.subtitle)
+        let members: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
+        let faces: Int = max(1, row.joinedCount ?? 1)
+        switch row.group {
+        case .lead:
+            var pending: CheinCopy? = nil
+            if row.applicantsUnread {
+                pending = CheinCopy(zh: "申请数没读到", en: "Requests not loaded")
+            } else if let count = row.pendingApplicants, count > 0 {
+                pending = CheinCopy(zh: "\(count) 条入队申请", en: "\(count) join requests")
+            }
+            return MyTeam(id: row.id, name: name, subtitle: subtitle, badge: CheinCopy(zh: "队长", en: "Captain"), tone: .lead,
+                          members: members, pending: pending, action: CheinCopy(zh: "进入队伍", en: "Open team"),
+                          actionPrimary: true, kind: .enter, faceCount: faces)
+        case .ok:
+            return MyTeam(id: row.id, name: name, subtitle: subtitle, badge: CheinCopy(zh: "已通过", en: "Approved"), tone: .ok,
+                          members: members, action: CheinCopy(zh: "进入队伍", en: "Open team"),
+                          actionPrimary: true, kind: .enter, faceCount: faces)
+        case .wait:
+            return MyTeam(id: row.id, name: name, subtitle: subtitle, badge: CheinCopy(zh: "审核中", en: "Under review"), tone: .warn,
+                          members: members, action: CheinCopy(zh: "撤回申请", en: "Withdraw request"),
+                          kind: .withdraw, faceCount: faces)
+        case .bad:
+            return MyTeam(id: row.id, name: name,
+                          subtitle: row.subtitle.isEmpty ? CheinCopy(zh: "不能再申请这支队伍", en: "You can't apply to this team again") : subtitle,
+                          badge: CheinCopy(zh: "未通过", en: "Not approved"), tone: .danger,
+                          members: members, action: CheinCopy(zh: "看附近队伍", en: "See nearby teams"),
+                          kind: .nearby, faceCount: faces)
+        }
+    }
 }
 
 private struct TeamGroup: Identifiable {
     let id: String
     let title: CheinCopy
     var rows: [MyTeam]
+
+    static var emptyGroups: [TeamGroup] { live([]) }
+
+    /// Live rows in the mini-program grouping; every group is kept (empty ones draw nothing).
+    static func live(_ rows: [L10TeamRowData]) -> [TeamGroup] {
+        let kinds: [L10TeamGroupKind] = [.lead, .ok, .wait, .bad]
+        return kinds.map { kind in
+            let picked: [L10TeamRowData] = rows.filter { $0.group == kind }
+            return TeamGroup(id: kind.rawValue, title: groupTitle(kind), rows: picked.map { MyTeam.live($0) })
+        }
+    }
+
+    static func groupTitle(_ kind: L10TeamGroupKind) -> CheinCopy {
+        switch kind {
+        case .lead: return CheinCopy(zh: "我带的队", en: "Teams I lead")
+        case .ok: return CheinCopy(zh: "已通过", en: "Approved")
+        case .wait: return CheinCopy(zh: "审核中", en: "Under review")
+        case .bad: return CheinCopy(zh: "未通过", en: "Not approved")
+        }
+    }
 
     static let sample: [TeamGroup] = [
         TeamGroup(id: "lead", title: CheinCopy(zh: "我带的队", en: "Teams I lead"), rows: [
@@ -584,6 +794,33 @@ private struct NearbyTeam: Identifiable {
     let subtitle: CheinCopy
     let members: CheinCopy
     var applied = false
+    var canApply = true
+    var faceCount = 2
+
+    init(id: Int, name: CheinCopy, subtitle: CheinCopy, members: CheinCopy, applied: Bool = false) {
+        self.id = id
+        self.name = name
+        self.subtitle = subtitle
+        self.members = members
+        self.applied = applied
+    }
+
+    init(live row: L10NearbyTeamData) {
+        id = row.id
+        name = CheinCopy(zh: row.title, en: row.title)
+        subtitle = row.leaderName.isEmpty
+            ? CheinCopy(zh: "队长", en: "Captain")
+            : CheinCopy(zh: "队长 \(row.leaderName)", en: "Captain \(row.leaderName)")
+        let count: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
+        if let distance = L10LiveCopy.distance(row.distanceMeters) {
+            members = CheinCopy(zh: "\(count.zh) · \(distance)", en: "\(count.en) · \(distance)")
+        } else {
+            members = count
+        }
+        applied = row.applied
+        canApply = row.canApply
+        faceCount = max(1, row.joinedCount ?? 2)
+    }
 
     static let sample: [NearbyTeam] = [
         NearbyTeam(

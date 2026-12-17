@@ -41,9 +41,22 @@ public enum L10Teams {
 /// A hosted page must select a real record again, even for numeric-looking demo IDs.
 enum L10Entry: Equatable {
     case preview, routed(String), missingTeam, missingTopic, missingStory
+    /// Hosted with a registered `L10TeamsData`: the native page reads the account's own teams.
+    case live(String)
+    /// Hosted live page pushed another lane's page: `CheinRoutedPage` asks the owning lane.
+    case external
 
-    static func resolve(_ id: String, hosted: Bool, registered: (String) -> Bool) -> Self {
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false, registered: (String) -> Bool) -> Self {
         guard hosted else { return .preview }
+        if live {
+            switch id {
+            // A hosted team-detail has no verified team id; like the bridge it lands on the account's own list.
+            case "my-teams", "team-detail": return .live("my-teams")
+            case "team-join": return .live("team-join")
+            default:
+                if !id.contains("?"), !L10Teams.pages.contains(where: { $0.id == id }) { return .external }
+            }
+        }
         let destination: String
         switch id {
         case "team-create": destination = "order-list"
@@ -177,7 +190,17 @@ public struct L10TeamsRoot: View {
 
     @ViewBuilder
     private func page(_ id: String, state: String, params: [String: String]) -> some View {
-        switch L10Entry.resolve(id, hosted: sessionPage != nil, registered: { CheinSessionPage.path(for: $0) != nil }) {
+        let liveData: L10TeamsData? = CheinData.resolve(L10TeamsData.self)
+        switch L10Entry.resolve(id, hosted: sessionPage != nil, live: liveData != nil, registered: { CheinSessionPage.path(for: $0) != nil }) {
+        case .live(let destination):
+            if destination == "team-join" {
+                TeamJoinView(state: "code-entry", live: liveData)
+            } else {
+                MyTeamsView(state: state.hasPrefix("nearby") ? "nearby-loading" : "loading", live: liveData)
+            }
+        case .external:
+            // Prototype params are demo values; a live page never forwards them as record selections.
+            L10ExternalPage(pageID: id, state: state, params: [:])
         case .routed(let destination):
             CheinRoutedPage(id: destination)
         case .missingTeam:
