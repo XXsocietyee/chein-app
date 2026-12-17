@@ -24,169 +24,17 @@ struct QuestifyApp: App {
     }
     var body: some Scene {
         WindowGroup {
-            if CheinNativeUI.enabled {
-                Group {
-                    if let session = sessionContainer.session {
-                        NativeSessionRoot(session: session, language: storedLanguage)
-                    } else {
-                        CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
-                                     destination: { _ in AnyView(NativeLoginHost(session: nil)) },
-                                     login: { AnyView(NativeLoginHost(session: nil)) })
-                    }
-                }
-                .modifier(AppLanguageEnvironment(stored: storedLanguage))
-            } else {
+            // The native player UI (CheinUI) is the app. The old Questify screens were retired 12-16.
             Group {
-                #if DEBUG
-                if let designFixture = AppStoreScreenshotHarness.mountedFixtureID(arguments: ProcessInfo.processInfo.arguments) ?? fixtureArgument("--design-fixture") {
-                    // Shared views inside fixtures (wallet, club me pages) read `@EnvironmentObject AppSession`.
-                    if let session = sessionContainer.session {
-                        DesignFixtureRegistry.make(designFixture).environmentObject(session).cyFixtureAppearance(designFixtureScheme(designFixture))
-                    } else {
-                        DesignFixtureRegistry.make(designFixture).cyFixtureAppearance(designFixtureScheme(designFixture))
-                    }
-                } else if ProcessInfo.processInfo.arguments.contains("--owner-draft-fixture") {
-                    OwnerDraftFixtureHost(mode: fixtureArgument("--owner-draft-fixture") ?? "ready")
-                } else if ProcessInfo.processInfo.arguments.contains("--ops-safety-fixture") {
-                    OpsSafetyFixtureHost(scenario: fixtureArgument("--ops-safety-fixture") ?? "theme")
-                } else if ProcessInfo.processInfo.arguments.contains("--group-poll-fixture") {
-                    GroupPollFixtureRoot(scenario: fixtureArgument("--group-poll-fixture") ?? "success")
-                } else if ProcessInfo.processInfo.arguments.contains("--native-navigation-fixture") {
-                    NativeNavigationFixtureView(mode: fixtureArgument("--native-navigation-fixture") ?? "error")
-                } else if ProcessInfo.processInfo.arguments.contains("--native-verification-fixture") {
-                    NativeVerificationFixtureView(scenario: fixtureArgument("--native-verification-fixture") ?? "success")
-                } else if ProcessInfo.processInfo.arguments.contains("--merchant-npc-fixture") {
-                    NavigationStack { MerchantNPCFixtureView() }
-                } else if ProcessInfo.processInfo.arguments.contains("--merchant-ai-commerce-fixture") {
-                    MerchantAICommerceFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--publisher-lifecycle-fixture") {
-                    PublisherLifecycleFixtureRoot()
-                } else if ProcessInfo.processInfo.arguments.contains("--retained-images-fixture") {
-                    RetainedImageFixtureView(mode: fixtureArgument("--retained-images-fixture") ?? "success")
-                } else if ProcessInfo.processInfo.arguments.contains("--square-governance-fixture") {
-                    SquareGovernanceFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--shop-npc-fixture") {
-                    ShopNPCFixtureView(enabled: fixtureArgument("--shop-npc-fixture") == "enabled")
-                } else if ProcessInfo.processInfo.arguments.contains("--club-community-fixture") {
-                    ClubCommunityFixtureRoot()
-                } else if ProcessInfo.processInfo.arguments.contains("--public-merchant-home-fixture") {
-                    PublicMerchantHomeFixtureView(scenario: fixtureArgument("--public-merchant-home-fixture") ?? "profile")
-                } else if ProcessInfo.processInfo.arguments.contains("--door-referral-fixture") {
-                    DoorReferralFixtureView()
-                } else if ProcessInfo.processInfo.arguments.contains("--merchant-marketing-fixture") {
-                    MerchantMarketingFixtureHost(scenario: fixtureArgument("--merchant-marketing-scenario") ?? "normal", initialSurface: MerchantMarketingCoordinator.Surface(rawValue: fixtureArgument("--merchant-marketing-fixture") ?? "dashboard") ?? .dashboard)
-                } else if ProcessInfo.processInfo.arguments.contains("--im-expanded-fixture") {
-                    IMExpandedFixtureRoot(scenario: ProcessInfo.processInfo.arguments.last ?? "dormant")
-                } else if ProcessInfo.processInfo.arguments.contains("--ui-coupon-management") {
-                    CouponManagementFixtureHost()
-                } else if WalletCommerceFixtureHost.selected {
-                    WalletCommerceFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--ui-publishing-modes") {
-                    PublishingModesFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--nearby-team-fixture") {
-                    NearbyTeamFixtureRoot()
-                } else if ProcessInfo.processInfo.arguments.contains("--official-action-fixture") {
-                    OfficialActionFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--second-registration-fixture") {
-                    SecondRegistrationFixtureHost(scenario: fixtureArgument("--second-registration-fixture") ?? "mature")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-merchant-engagement-fixture") {
-                    MerchantEngagementFixtureHostView()
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-merchant-business-fixture") {
-                    MerchantBusinessFixtureHostView()
-                } else if ProcessInfo.processInfo.arguments.contains("--merchant-city-template-handoff-fixture") {
-                    MerchantCityTemplateHandoffFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-merchant-content-fixture") {
-                    MerchantContentFixtureScenarioView()
-                } else if ProcessInfo.processInfo.arguments.contains("--cooperation-flow-fixture") {
-                    CoopFlowFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-club-governance") {
-                    ClubGovernanceFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--ui-template-authoring") {
-                    TemplateAuthoringFixtureHostView()
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-order-lifecycle-fixture") {
-                    OrderLifecycleFixtureHostView()
-                } else if RoamSubpageFixtureHost.selected {
-                    RoamSubpageFixtureHost()
-                } else if RoamExperienceFixtureHostView.selected {
-                    RoamExperienceFixtureHostView()
-                } else if RoamHomeFixtureHostView.selected {
-                    RoamHomeFixtureHostView()
-                } else if let scenario=ActivityFixtureScenario.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    ActivityFixtureRootView(scenario:scenario)
-                } else if let merchant=MerchantFixtureScenario.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    MerchantFixtureRootView(scenario:merchant)
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-merchant-operations-fixture") {
-                    MerchantOperationsFixtureHostView()
-                } else if let onboarding=MerchantOnboardingFixtureRoot.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    MerchantOnboardingFixtureRoot(name:onboarding)
-                } else if let club=ClubFixtureScenario.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    ClubFixtureRootView(scenario:club)
-                } else if let clubOperations = ClubOperationsFixtureHostView.selected(arguments: ProcessInfo.processInfo.arguments) {
-                    ClubOperationsFixtureHostView(scenario: clubOperations)
-                } else if let clubManagement=ClubManagementFixtureScenario.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    ClubManagementFixtureRootView(scenario:clubManagement)
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-invite-reward-review") {
-                    ProfileInviteRewardReviewFixtureHost(scenario: fixtureArgument("--profile-invite-reward-review-scenario") ?? "complete")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-participation-schedule") {
-                    ProfileParticipationScheduleFixtureHost(scenario: fixtureArgument("--profile-participation-schedule-scenario") ?? "near")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-order-filters") {
-                    ProfileOrderFilterFixtureHost(empty: ProcessInfo.processInfo.arguments.contains("--profile-order-filters-empty"))
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-self-orders") {
-                    ProfileSelfOrdersFixtureHost(scenario: fixtureArgument("--profile-self-orders-scenario") ?? "content")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-complaint") {
-                    ProfileComplaintPreparationFixtureView(scenario: fixtureArgument("--profile-complaint-scenario") ?? "content")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-local-cover") {
-                    ProfileLocalCoverFixtureHost()
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-favorite-removal") {
-                    ProfileFavoriteRemovalFixtureHost(scenario: fixtureArgument("--profile-favorite-removal-scenario") ?? "content")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-self-edit-return") {
-                    ProfileSelfEditFixtureHost(scenario: fixtureArgument("--profile-self-edit-scenario") ?? "own")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-self-medals") {
-                    ProfileSelfMedalsFixtureHost(scenario: fixtureArgument("--profile-self-medals-scenario") ?? "content")
-                } else if MemberParityFixture.isSelected {
-                    MemberParityFixtureRouter()
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-self-growth") {
-                    ProfileSelfGrowthFixtureHost(scenario: fixtureArgument("--profile-self-growth-scenario") ?? "content")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-self-projects") {
-                    ProfileSelfProjectsFixtureHost(scenario: fixtureArgument("--profile-self-projects-scenario") ?? "content")
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-profile-author-posts-refresh") {
-                    ProfileAuthorPostsRefreshFixtureHost(scenario: fixtureArgument("--profile-author-posts-scenario") ?? "content")
-                } else if let profileEdit=ProfileEditFixtureScenario.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    ProfileEditFixtureHost(scenario:profileEdit)
-                } else if let clubAction=ClubActionFixtureScenario.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    ClubActionFixtureRootView(scenario:clubAction)
-                } else if let registration=RegistrationFixtureScenario.selected(arguments:ProcessInfo.processInfo.arguments) {
-                    RegistrationFixtureHostView(scenario:registration)
-                } else if ProcessInfo.processInfo.arguments.contains("--uitesting-map-core-entry") {
-                    MapCoreEntryFixtureHost()
-                } else if let module=ModuleFixture.selected {
-                    ModuleFixtureRootView(module:module)
-                } else if let session=sessionContainer.session {
-                    SessionRootView(session:session).questPlanTokenRegistration(session)
-                        .safeAreaInset(edge: .bottom) {
-                            if let fixture = sessionContainer.couponRuntime {
-                                CouponRuntimeEvidence(fixture: fixture, session: session)
-                            }
-                            if let fixture = sessionContainer.integratedAcceptance {
-                                IntegratedNativeAcceptanceEvidence(fixture: fixture, session: session)
-                            }
-                        }
+                if let session = sessionContainer.session {
+                    NativeSessionRoot(session: session, language: storedLanguage)
+                } else {
+                    CheinAppRoot(lang: CheinNativeUI.lang(storedLanguage), account: nil,
+                                 destination: { _ in AnyView(NativeLoginHost(session: nil)) },
+                                 login: { AnyView(NativeLoginHost(session: nil)) })
                 }
-                #else
-                if let session=sessionContainer.session {
-                    SessionRootView(session:session).questPlanTokenRegistration(session)
-                }
-                #endif
             }
-            .modifier(ColdStartDeferredLaunch())
-            .cyPresentationBackdropHost()
             .modifier(AppLanguageEnvironment(stored: storedLanguage))
-            .tint(CYColor.brand)
-            .islandRoot()
-            #if DEBUG
-            .modifier(FixtureThemeDomainModifier(isFixture: sessionContainer.session == nil && !sessionContainer.isDesignFixture))
-            #endif
-            }
         }
     }
 }
