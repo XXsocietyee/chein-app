@@ -2,7 +2,7 @@ import Foundation
 import CheinRoute
 import L08Clubs
 
-/// Live data for the clubs lane (club-apply, club-create, club-enroll). Built from the same Core services
+/// Live data for the clubs lane (club-apply, club-create, club-enroll; wave 2: club-mine, club-detail, club-members). Built from the same Core services
 /// the retired screens used:
 /// - club-apply: `ClubGovernanceSessionAccess.read(.hostStatus)` (`api/publisher/identity/status`) and the
 ///   `hostApply` command (`api/club/become-leader`) through `ClubGovernanceCoordinator.prepare/confirm`
@@ -266,6 +266,224 @@ final class L08ClubsLive: L08ClubsData {
             return .failed(message: failure.message ?? failure.localizationKey)
         } catch {
             return .failed(message: "club.gov.unknown")
+        }
+    }
+
+    // MARK: wave 2 — club-mine / club-detail / club-members
+    //
+    // Same readers the retired host club screens used (`pages/talent/list/index` → `ClubHomeView`, `ClubDetailView`,
+    // `ClubMembersView`): `AppSession.clubHome()`, `clubDetail(id:)`, `clubMembers(id:)` (`ClubSessionReader`), club posts
+    // through `clubCommunityContext.service.read(.posts)`, public topics through `makeClubPublicTopicsReader(clubID:)`,
+    // join / apply / leave through `clubActionCoordinator.prepare/confirm`, and ban / report through
+    // `clubGovernanceCoordinator.prepare/confirm` (the same `ClubGovernanceFormDraft` commands the old forms sent).
+
+    /// Fixed reasons for the native one-tap ban / report (the native page has no reason field). Same idea as
+    /// `ClubGovernanceFormDraft.revokeRoleReason`.
+    private static let banReason = "主理人在成员页临时封禁"
+    private static let reportReason = "成员页举报"
+
+    static func liveClub(_ record: ClubRecord) -> L08LiveClub {
+        let type: String = (record.clubType ?? record.clubTypes ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let admin: Bool = !record.isOwner && record.canGovern
+        return L08LiveClub(
+            id: String(record.id), name: record.name, type: type, city: record.city ?? "",
+            leader: record.leaderName ?? "", intro: record.description ?? "", welcome: record.welcomeNote ?? "",
+            logoURL: record.logo ?? "", coverURL: record.cover ?? "", members: record.memberCount,
+            joinPolicy: record.joinPolicy, owner: record.isOwner, admin: admin,
+            joined: record.isOwner || record.isJoined, joinStatus: record.myJoinStatus,
+            pendingRequests: record.pendingJoinRequestCount
+        )
+    }
+
+    private static func readFailure(_ error: Error) -> String {
+        if let failure = error as? ClubReadFailure {
+            switch failure {
+            case .unauthorized: return L08LiveFail.signedOut
+            case .forbidden, .membershipRequired: return L08LiveFail.forbidden
+            case .httpStatus(let status, _) where status == 404: return L08LiveFail.gone
+            default: return failure.message ?? "club.read.failed"
+            }
+        }
+        if error is URLError { return L08LiveFail.offline }
+        return "club.read.failed"
+    }
+
+    func clubHome() async -> CheinLoad<L08LiveClubHome> {
+        guard let session else { return .failed(message: "club.read.failed") }
+        guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }
+        do {
+            let home: ClubHome = try await session.clubHome()
+            let owned: [L08LiveClub] = home.owned.map { (row: ClubRecord) -> L08LiveClub in Self.liveClub(row) }
+            let ownedIDs: Set<String> = Set(owned.map { (club: L08LiveClub) -> String in club.id })
+            let joined: [L08LiveClub] = home.joined.map { (row: ClubRecord) -> L08LiveClub in Self.liveClub(row) }
+                .filter { (club: L08LiveClub) -> Bool in !ownedIDs.contains(club.id) }
+            let nearby: [L08LiveClub] = home.nearby.map { (row: ClubRecord) -> L08LiveClub in Self.liveClub(row) }
+            if owned.isEmpty && joined.isEmpty && nearby.isEmpty { return .empty }
+            return .loaded(L08LiveClubHome(owned: owned, joined: joined, nearby: nearby))
+        } catch {
+            return .failed(message: Self.readFailure(error))
+        }
+    }
+
+    func clubDetail(clubID: String) async -> CheinLoad<L08LiveClub> {
+        guard let session else { return .failed(message: "club.read.failed") }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        do {
+            let record: ClubRecord = try await session.clubDetail(id: id)
+            guard record.id == id else { return .failed(message: "club.read.failed") }
+            return .loaded(Self.liveClub(record))
+        } catch {
+            return .failed(message: Self.readFailure(error))
+        }
+    }
+
+    func clubPosts(clubID: String) async -> CheinLoad<[L08LivePost]> {
+        guard let session else { return .failed(message: "club.community.loadError") }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        let context: ClubCommunityContext = session.clubCommunityContext
+        do {
+            let community: ClubCommunitySession = try context.currentSession()
+            let snapshot: ClubCommunitySnapshot = try await context.service.read(.posts(clubID: id, page: 1), session: community) {
+                guard try context.currentSession() == community else { throw ClubCommunityFailure.stale }
+            }
+            let rows: [L08LivePost] = snapshot.posts.filter { (post: ClubCommunityPost) -> Bool in post.hasContent }
+                .map { (post: ClubCommunityPost) -> L08LivePost in
+                    L08LivePost(id: String(post.id), author: post.nickname, when: post.createTime, text: post.content,
+                                imageURL: post.images.first ?? "", likes: post.likeCount, liked: post.liked,
+                                pinned: post.pinned, edited: post.edited, notice: post.type == 2)
+                }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            if error is URLError { return .failed(message: L08LiveFail.offline) }
+            return .failed(message: "club.community.loadError")
+        }
+    }
+
+    func clubEvents(clubID: String) async -> CheinLoad<[L08LiveEvent]> {
+        guard let session else { return .failed(message: "club.topics.failed") }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        guard let reader: ClubPublicTopicsReader = session.makeClubPublicTopicsReader(clubID: id) else { return .empty }
+        do {
+            let snapshot: ClubPublicTopicsSnapshot = try await reader.read(clubID: id, isCurrent: { true })
+            let rows: [L08LiveEvent] = snapshot.rows.map { (row: ClubActivityRow) -> L08LiveEvent in
+                L08LiveEvent(id: String(row.id), name: row.name ?? "—", address: row.address ?? "", coverURL: row.cover ?? "",
+                             start: row.sourceStart ?? "", status: row.status.rawValue,
+                             orienteering: row.category == .orientation,
+                             signups: row.signups.flatMap { (value: Double) -> Int? in value.isFinite ? Int(value) : nil },
+                             stations: row.stations.flatMap { (value: Double) -> Int? in value.isFinite ? Int(value) : nil },
+                             kilometres: row.mileageKM)
+            }
+            return rows.isEmpty ? .empty : .loaded(rows)
+        } catch {
+            if error is URLError { return .failed(message: L08LiveFail.offline) }
+            return .failed(message: "club.topics.failed")
+        }
+    }
+
+    func clubAction(clubID: String, kind: L08ClubActionKind, message: String) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        guard let id = Int(clubID), id > 0 else { return .notSent(message: nil) }
+        let coordinator: ClubActionCoordinator = session.clubActionCoordinator
+        guard coordinator.isConfigured else { return .notSent(message: nil) }
+        guard let identity: ClubReadIdentity = coordinator.identity else { return .signedOut }
+        let action: ClubAction
+        switch kind {
+        case .join: action = .join
+        case .apply: action = .apply
+        case .leave: action = .leave
+        }
+        let confirmation: ClubActionConfirmation
+        do {
+            confirmation = try await coordinator.prepare(clubID: id, action: action, expectedIdentity: identity, ownerID: ownerID,
+                                                         joinMessage: action == .apply ? ClubApplicationMessage.trimmed(message) : "")
+        } catch let block as ClubActionBlock {
+            return block == .signedOut ? .signedOut : .notSent(message: nil)
+        } catch {
+            return .notSent(message: nil)
+        }
+        let result: ClubActionResult = await coordinator.confirm(confirmation)
+        if case .blocked(let block) = result {
+            return block == .signedOut || block == .accountChanged ? .signedOut : .notSent(message: nil)
+        }
+        switch coordinator.state(clubID: id) {
+        case .acknowledged:
+            return .done
+        case .rejected(let failure):
+            return failure.isUnauthorized ? .signedOut : .rejected(message: failure.message)
+        case .notSent:
+            return .notSent(message: nil)
+        default:
+            return .unknown(message: nil)
+        }
+    }
+
+    func clubMembers(clubID: String) async -> CheinLoad<L08LiveMembers> {
+        guard let session else { return .failed(message: "club.read.failed") }
+        guard let id = Int(clubID), id > 0 else { return .failed(message: L08LiveFail.gone) }
+        do {
+            let directory: ClubMemberDirectory = try await session.clubMembers(id: id)
+            let club: L08LiveClub = Self.liveClub(directory.club)
+            let rows: [L08LiveMember] = directory.members.map { (member: ClubMember) -> L08LiveMember in
+                let role: String = member.isOwner ? "owner" : (member.isAdmin ? "admin" : "member")
+                return L08LiveMember(id: String(member.memberId), name: member.trimmedNickname ?? "—",
+                                     avatarURL: member.avatar ?? "", role: role, level: member.displayedLevel ?? 0,
+                                     joinTime: member.displayedJoinTime)
+            }
+            return .loaded(L08LiveMembers(club: club, members: rows, listUnavailable: directory.isReportedListUnavailable))
+        } catch {
+            return .failed(message: Self.readFailure(error))
+        }
+    }
+
+    func banMember(clubID: String, memberID: String, days: Int) async -> L08WriteResult {
+        guard let club = Int(clubID), club > 0, let member = Int(memberID), member > 0 else { return .notSent(message: nil) }
+        let seed: [String: ClubGovernanceValue] = ["targetMemberId": .integer(member), "banDays": .string(String(days))]
+        var draft = ClubGovernanceFormDraft(operation: .ban, scope: ClubGovernanceScope(clubID: club), seed: seed)
+        draft.text["reason"] = Self.banReason
+        return await governanceSend(draft)
+    }
+
+    func reportMember(clubID: String, memberID: String) async -> L08WriteResult {
+        guard let club = Int(clubID), club > 0, let member = Int(memberID), member > 0 else { return .notSent(message: nil) }
+        let seed: [String: ClubGovernanceValue] = ["targetType": .string("MEMBER"), "targetId": .integer(member)]
+        var draft = ClubGovernanceFormDraft(operation: .report, scope: ClubGovernanceScope(clubID: club), seed: seed)
+        draft.text["reason"] = Self.reportReason
+        return await governanceSend(draft)
+    }
+
+    /// One governance write: build the command, review it against a fresh read, then confirm (as the old forms did).
+    func governanceSend(_ draft: ClubGovernanceFormDraft) async -> L08WriteResult {
+        guard let session else { return .notSent(message: nil) }
+        guard session.account != nil else { return .signedOut }
+        let command: ClubGovernanceCommand
+        do {
+            command = try draft.command()
+        } catch {
+            return .notSent(message: nil)
+        }
+        let coordinator = session.clubGovernanceCoordinator
+        guard coordinator.canDispatch(command) else { return .notSent(message: nil) }
+        var dispatched = false
+        do {
+            let review = try await coordinator.prepare(command)
+            dispatched = true
+            _ = try await coordinator.confirm(review)
+            return .done
+        } catch let failure as ClubGovernanceFailure {
+            switch failure {
+            case .signedOut:
+                return .signedOut
+            case .rejected(_, let message), .conflict(let message):
+                return .rejected(message: message)
+            case .unknown(let message):
+                return .unknown(message: message)
+            case .outcomeLocked:
+                return .unknown(message: nil)
+            default:
+                return .notSent(message: failure.message)
+            }
+        } catch {
+            return dispatched ? .unknown(message: nil) : .notSent(message: nil)
         }
     }
 }
