@@ -23,6 +23,19 @@ final class MistEngineTests: XCTestCase {
         ], districts: [.init(name: "湖南路", lat: geo(0, 100).lat, lng: geo(0, 100).lng)],
         landmarks: [.init(name: "上海图书馆", lat: geo(50, 50).lat, lng: geo(50, 50).lng)])
     }
+    /// Objects need a named street of at least nine 12 m samples (`streetMinSamples`, ≈108 m); the 100 m block
+    /// streets above are shorter, so `catalog()` makes no objects. 长乐路 runs 600 m along y = 0 with a vertex every
+    /// 50 m, between two unnamed edge ways, so the data is centred on (0, 0): plane and test metres coincide.
+    private func objectEngine() -> MistEngine {
+        let objectCatalog = MistStreetCatalog(city: "上海", ways: [
+            way("长乐路", stride(from: -300.0, through: 300.0, by: 50.0).map { ($0, 0.0) }),
+            way("", [(-300, -150), (300, -150)]),
+            way("", [(-300, 150), (300, 150)]),
+        ], districts: [])
+        var e = MistEngine(world: MistWorld(catalog: objectCatalog), ledger: MistLedger())
+        e.prepareLetter(day: "2026-12-05", near: geo(0, 0))
+        return e
+    }
     private func engine() -> MistEngine {
         var e = MistEngine(world: MistWorld(catalog: catalog()), ledger: MistLedger())
         e.prepareLetter(day: "2026-12-05", near: geo(0, 0))
@@ -144,7 +157,7 @@ final class MistEngineTests: XCTestCase {
     }
 
     func testPickingUpAnObjectWithin26Metres() throws {
-        var e = engine()
+        var e = objectEngine()
         let object = try XCTUnwrap(e.world?.objects.first)
         _ = e.startWalk(at: 0, coach: false)
         let p = e.plane.point(object.geo)
@@ -261,7 +274,7 @@ final class MistEngineTests: XCTestCase {
     }
 
     func testMovingFastClearsButPicksNothingUp() throws {
-        var e = engine()
+        var e = objectEngine()
         let object = try XCTUnwrap(e.world?.objects.first)
         _ = e.startWalk(at: 0, coach: false)
         let p = e.plane.point(object.geo)
@@ -283,7 +296,7 @@ final class MistEngineTests: XCTestCase {
     }
 
     func testThePocketOpensAfterTwentySecondsStill() throws {
-        var e = engine()
+        var e = objectEngine()
         let object = try XCTUnwrap(e.world?.objects.first)
         _ = e.startWalk(at: 0, coach: false)
         let p = e.plane.point(object.geo)
