@@ -1427,6 +1427,8 @@ struct PostComposeView: View {
     @State private var picSerial = 0
     /// Publishing goes through the app's live data (L06MessagesData) instead of the local prototype session.
     @State private var live: Bool
+    /// A live publish is prepared and waiting on the guideline dialog; backing out drops it (L06MessagesData.cancelPost).
+    @State private var livePrepared = false
     @FocusState private var typing: Bool
     private let vis: [CheinCopy] = [
         CheinCopy(zh: "公开", en: "Public"),
@@ -1467,7 +1469,13 @@ struct PostComposeView: View {
         .cheinGround(.content)
         .animation(CheinMotion.push, value: phase)
         .onAppear(perform: seed)
-        .onDisappear { submission?.cancel() }
+        .onDisappear {
+            submission?.cancel()
+            dropLivePrepared()
+        }
+        .onChange(of: motionDialog?.id) { _, now in
+            if now == nil { dropLivePrepared() }
+        }
         .onChange(of: posts.map { ObjectIdentifier($0) }) { _, _ in
             cancelSubmission()
             autoFeed = false
@@ -2147,6 +2155,7 @@ struct PostComposeView: View {
                 if let guideline {
                     // The community guideline must be accepted explicitly before the post goes out.
                     phase = "normal"
+                    livePrepared = true
                     let notice: CheinCopy = guideline.text.isEmpty ? CheinCopy(zh: "发布前请阅读并同意社区公约（第 \(guideline.id) 版）。", en: "Read and agree to the community guidelines (version \(guideline.id)) before posting.") : CheinCopy(zh: guideline.text, en: guideline.text)
                     motionDialog = L06Dialog(title: CheinCopy(zh: "社区公约", en: "Community guidelines"), message: notice,
                                              confirm: CheinCopy(zh: "同意并发布", en: "Agree and post")) {
@@ -2171,7 +2180,14 @@ struct PostComposeView: View {
         }
     }
 
+    private func dropLivePrepared() {
+        guard livePrepared else { return }
+        livePrepared = false
+        L06Live.data?.cancelPost()
+    }
+
     private func liveConfirm(accept: Bool, data: any L06MessagesData) {
+        livePrepared = false
         phase = "submitting"
         submission?.cancel()
         let wasEditing = editing
