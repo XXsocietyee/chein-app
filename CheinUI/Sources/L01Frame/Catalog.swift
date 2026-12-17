@@ -90,7 +90,10 @@ struct L01Screen: View {
     let state: String
 
     var body: some View {
-        if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.path(for: id) {
+        // Wave 2: pages whose native page reads live data (roam, clubs, post-feed, template, impact-month) skip
+        // the old screen once a provider is registered. `onb-stamp` and `impact-memory` keep their old screens
+        // (owner decision: not built natively yet).
+        if let sessionPage, L01Frame.pages.contains(where: { $0.id == id }), let path = CheinSessionPage.pathUnlessNative(for: id) {
             sessionPage(path).id(path)
         } else {
             localPage
