@@ -258,33 +258,45 @@ public struct L12LiveRecord: Sendable, Hashable {
     public let sourceID: String
     public let isTopic: Bool
     public let name: String
-    public let status: String
-    /// 1 not started, 2 in progress, 3 completed, 0 other (cancelled, refunded, pending payment…).
-    public let tab: Int
+    /// Order state code: notStarted, inProgress, completed, pendingPayment, cancelled, expired, refunding, refunded,
+    /// manualRefund, nonRefundable, unknown. The lane words it in both languages.
+    public let state: String
+    /// "explore" (自由探索), "topic" (主题) or "activity" (活动).
+    public let kind: String
+    /// "MM.dd - MM.dd", or one day; empty when unknown.
     public let date: String
-    public let type: String
     public let address: String
-    public let verify: String?
+    /// true 已核销, false 待核销, nil when there is no ticket to verify.
+    public let verified: Bool?
     public let voucher: Bool
     /// Remote cover URL; empty when the server has none.
     public let cover: String
     public let canCancel: Bool
 
-    public init(id: String, sourceID: String, isTopic: Bool, name: String, status: String, tab: Int, date: String,
-                type: String, address: String, verify: String?, voucher: Bool, cover: String, canCancel: Bool) {
+    public init(id: String, sourceID: String, isTopic: Bool, name: String, state: String, kind: String, date: String,
+                address: String, verified: Bool?, voucher: Bool, cover: String, canCancel: Bool) {
         self.id = id
         self.sourceID = sourceID
         self.isTopic = isTopic
         self.name = name
-        self.status = status
-        self.tab = tab
+        self.state = state
+        self.kind = kind
         self.date = date
-        self.type = type
         self.address = address
-        self.verify = verify
+        self.verified = verified
         self.voucher = voucher
         self.cover = cover
         self.canCancel = canCancel
+    }
+
+    /// The list tab: 1 未开始, 2 进行中, 3 已完成, 0 only under 全部.
+    public var tab: Int {
+        switch state {
+        case "notStarted": return 1
+        case "inProgress": return 2
+        case "completed": return 3
+        default: return 0
+        }
     }
 }
 
@@ -360,6 +372,30 @@ enum L12Live {
         )
     }
 
+    static func recordState(_ code: String) -> CheinCopy {
+        switch code {
+        case "notStarted": return L12Copy.notStarted
+        case "inProgress": return L12Copy.inProgress
+        case "completed": return L12Copy.completed
+        case "pendingPayment": return CheinCopy(zh: "待支付", en: "Awaiting payment")
+        case "cancelled": return CheinCopy(zh: "已取消", en: "Cancelled")
+        case "expired": return CheinCopy(zh: "已过期", en: "Expired")
+        case "refunding": return CheinCopy(zh: "退款中", en: "Refunding")
+        case "refunded": return CheinCopy(zh: "已退款", en: "Refunded")
+        case "manualRefund": return CheinCopy(zh: "退款处理中", en: "Refund in progress")
+        case "nonRefundable": return CheinCopy(zh: "已报名", en: "Signed up")
+        default: return CheinCopy(zh: "状态确认中", en: "Checking status")
+        }
+    }
+
+    static func recordKind(_ code: String) -> CheinCopy {
+        switch code {
+        case "explore": return L12Copy.freeExplore
+        case "topic": return CheinCopy(zh: "主题", en: "Theme")
+        default: return CheinCopy(zh: "活动", en: "Event")
+        }
+    }
+
     static func record(_ value: L12LiveRecord) -> L12Record {
         let tone: L12Tone
         switch value.tab {
@@ -367,18 +403,24 @@ enum L12Live {
         case 1: tone = .accent
         default: tone = .neutral
         }
+        let verify: CheinCopy?
+        if let verified = value.verified {
+            verify = verified ? L12Copy.redeemed : L12Copy.awaitingRedeem
+        } else {
+            verify = nil
+        }
         return L12Record(
             id: value.id,
             activityID: value.sourceID,
             name: copy(value.name),
             shortName: copy(value.name),
-            status: copy(value.status),
+            status: recordState(value.state),
             tone: tone,
             tab: value.tab,
-            date: copy(value.date),
-            type: copy(value.type),
-            address: copy(value.address),
-            verify: value.verify.map(copy),
+            date: copy(value.date.isEmpty ? "—" : value.date),
+            type: recordKind(value.kind),
+            address: copy(value.address.isEmpty ? "—" : value.address),
+            verify: verify,
             voucher: value.voucher,
             img: value.cover
         )
