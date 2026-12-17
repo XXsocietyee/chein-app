@@ -505,7 +505,7 @@ class ExactBaseMigrationReviewControls(unittest.TestCase):
         original=self.manifest();snapshot=copy.deepcopy(original['snapshot'])
         for method in ['QuestifyCoreTests/RegionalConfigurationTests/testFirstLaunchDefaultsAndExistingChoices',
                        'QuestifyAppUnitTests/NormalHomeRuntimeRecoveryTests/testUnconfiguredLaunchNeverReadsVaultOrDispatches',
-                       'QuestifyUITests/EntryFlowTests/testSettingsReopensAfterRepeatedColdLaunch']:
+                       'QuestifyUITests/NativeShellSmokeUITests/testRootTabsRespondAndSwipeBackPops']:
             path='Tests/'+method.split('/')[0]+'/'+method.split('/')[1]+'.swift'
             snapshot['native_methods'][method]=path;snapshot['sources'].append({'path':path,'sha256':'f'*64})
         original['snapshot']=copy.deepcopy(snapshot)

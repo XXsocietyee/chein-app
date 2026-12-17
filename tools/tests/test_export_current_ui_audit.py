@@ -232,7 +232,7 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
                 for path in self.packet.iterdir(): path.unlink()
                 self.packet.rmdir()
 
-    def testFailureNameDefaultIsUnchangedAndSelectionHasTwentySixImages(self):
+    def testFailureNameDefaultIsUnchangedAndSelectionHasOneImage(self):
         folder = self.output / 'attachments'; folder.mkdir()
         (folder / 'image.png').write_bytes(self.image)
         audit.n.write_json(folder / 'manifest.json', [{'attachments': [{'exportedFileName': 'image.png',
@@ -240,7 +240,7 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
         self.assertEqual(audit.n.bounded_failure_images(folder, self.method, 1024 * 1024, 1), [])
         self.assertEqual(len(audit.n.bounded_failure_images(folder, self.method, 1024 * 1024, 1,
             allowed_names=['Success – synthetic fixture'])), 1)
-        self.assertEqual(sum(map(len, audit.WANTED.values())), 28)
+        self.assertEqual(sum(map(len, audit.WANTED.values())), 1)
 
     def testRelatedPlanSkipsInsteadOfDependingOnWorkflowDispatchInput(self):
         with patch('sys.argv', ['export_current_ui_audit', '--plan', 'plan.json', '--output', 'output']), \

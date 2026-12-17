@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "club.read.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load this club. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法加载这个俱乐部，请重试。"
+          }
+        }
+      }
+    },
+    "club.topics.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load this club's topics. Try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法加载俱乐部的主题，请重试。"
+          }
+        }
+      }
+    },
     "coupon.safety.capabilities.fail" : {
       "extractionState" : "manual",
       "localizations" : {
