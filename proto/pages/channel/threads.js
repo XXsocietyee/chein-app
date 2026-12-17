@@ -302,18 +302,20 @@
       states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing'],
       nav: { title: '帖文', right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
       render: ({ state }) => {
-        if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看和发布帖文' });
+        if (state === 'signed-out') return ui.signedOut({ title: '登录后查看帖文', detail: '登录后查看和发布帖文' });
         const fab = `<div class="th2-fabwrap"><button class="th2-fab" ${at({ push: 'post-compose' })} aria-label="发帖">${sv('plus', 24)}</button></div>`;
+        const store = `<div class="card" data-push="market" style="margin:12px 16px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div style="flex:1"><b>上海通票</b><div class="small muted">5 个主题</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">外滩夜行档案</span><span class="chip">城市相机</span><span class="chip">高温末日逃生</span></div></div><div style="text-align:right"><b>¥99.00</b><div class="tiny" style="margin-top:4px">获取通票</div></div></div>`;
         if (state === 'loading') return fab + T.composeRow() + ui.skeleton('list');
         // state gap (create area): the feed request can fail — keep compose reachable, one retry
-        if (state === 'error') return fab + T.composeRow() + ui.error({ detail: '帖文没有加载出来，检查网络后重试' });
-        if (state === 'empty') return fab + T.composeRow() + ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '关注一些玩家，或者发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } });
+        if (state === 'error') return fab + T.composeRow() + ui.error({ title: '动态加载失败', detail: '动态加载失败，请重试' });
+        if (state === 'empty') return fab + T.composeRow() + ui.empty({ icon: 'bubble', title: '还没有帖文', action: { label: '发帖', on: { push: 'post-compose' } } });
         const list = T.all();
         const fresh = list.filter((p) => p.fresh);
         const rest = list.filter((p) => !p.fresh);
         const ordered = fresh.concat([rest.find((p) => p.id === 'th-a')].filter(Boolean), rest.filter((p) => p.id !== 'th-a'));
         const html = ordered.map((p, i) => T.post(p) + (i === 1 ? T.recsHtml() : '')).join('');
-        return `${fab}${state === 'refreshing' ? '<div class="state-box" style="margin:8px auto;padding:10px;border:0"><div class="sk" style="width:26px;height:26px;border-radius:50%"></div></div>' : ''}${T.composeRow()}${html}<div style="height:24px"></div>`;
+        const refreshing = state === 'refreshing' ? '<div class="banner" style="margin:12px 16px">正在更新帖文</div>' : '';
+        return `${fab}${refreshing}${store}${T.composeRow()}${html}<div style="height:24px"></div>`;
       },
       bind: (root, ctx) => {
         T.bind(root);

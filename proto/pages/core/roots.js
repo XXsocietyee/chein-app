@@ -32,7 +32,7 @@
       if (down) down.addEventListener('click', () => { const f = root.querySelector('.home-feedwrap'); if (f) root.scrollTo({ top: f.offsetTop - 8, behavior: 'smooth' }); });
       const hf = P.pages['home-feed']; if (hf && hf.bind) { try { hf.bind(root, Object.assign({}, ctx, { state: 'normal' })); } catch (e) { console.error(e); } }
     },
-    states: ['normal', 'loading', 'error', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'signed-out', 'locate', 'privacy'],
     refs: { normal: 'A04-index-logout', loading: 'A02-index-skeleton', error: 'A03-index-error', 'signed-out': 'A04-index-logout' },
     render: ({ state }) => {
       const menu = [['推荐主题', "EDITOR'S PICKS", { push: 'topic-list' }], ['附近活动', 'NEARBY', { push: 'activity-list' }], ['创建俱乐部', 'CLUBS', { push: 'club-apply' }], ['成为商家', 'MERCHANTS', { push: 'merchant-intro' }], ['圣诞颂歌', 'CHRISTMAS CAROL', { push: 'xmas-intro' }]];
@@ -41,8 +41,9 @@
       if (state === 'loading') body = `<div class="gap12" style="margin-top:20px">${'<div class="sk" style="height:30px;width:60%"></div>'.repeat(5)}</div>`;
       else if (state === 'error') body = `<div class="banner err" style="margin:20px 0">${I('warn', 16)}首页内容加载失败 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>${menu.map((m) => item(m)).join('')}`;
       else body = menu.map((m) => item(m)).join('') + `<div style="height:6px"></div>${item(['开始探索', 'START EXPLORING', { tab: 'roam' }], true)}${state === 'signed-out' ? item(['登录城瘾', 'SIGN IN', { push: 'login' }], true) : item(['我的票夹', 'MY TICKETS', { push: 'ticket-wallet' }], true)}`;
-      const feed = P.pages['home-feed'] && !/loading|error/.test(state) ? P.pages['home-feed'].render({ state: 'normal', params: {}, P, ui, data, icon: I, esc: P.esc }) : '';
-      return `<div class="home-top" aria-hidden="true"></div><section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${body}</div></section><div class="home-feedwrap">${feed}</div>`;
+      const privacy = state === 'privacy' ? `<div class="card" style="margin:16px 0;padding:16px"><b>隐私保护</b><div class="small" style="margin-top:8px">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:6px">位置仅用于确定首页城市与漫游记录，不作他用</div><div class="small" style="margin-top:6px">可随时在「设置 · 隐私与定位」中撤回授权</div><div class="tiny muted" style="margin:10px 0">继续即表示同意《用户服务协议》《隐私保护指引》</div><button class="btn primary" data-state="normal">同意并继续</button><button class="btn secondary" style="margin-top:8px" data-state="normal">暂不同意</button></div>` : '';
+      const feed = P.pages['home-feed'] && !/loading|error/.test(state) ? P.pages['home-feed'].render({ state: state === 'locate' ? 'locate' : 'normal', params: {}, P, ui, data, icon: I, esc: P.esc }) : '';
+      return `<div class="home-top" aria-hidden="true"></div><section class="home-hero"><div class="home-bg"></div><div class="home-c"><div class="between"><span class="row" style="gap:10px">${I('logo', 30)}<button class="home-city" data-push="city-picker" aria-label="切换城市">${I('pin', 14)}${data.me.city || '上海'}${I('down', 14)}</button></span><button class="avatar-btn" ${ui.attrs(state === 'signed-out' ? { push: 'login' } : { tab: 'me' })} aria-label="我的"><img src="${data.me.avatar}" alt="" style="width:40px;height:40px"></button></div><div class="wordmark">CHEIN</div>${privacy}${body}</div></section><div class="home-feedwrap">${feed}</div>`;
     },
   });
 
@@ -58,44 +59,56 @@
       const tb = document.getElementById('tabbar');
       root.querySelectorAll('[data-pane="roamseg"] button').forEach((b, i) => b.addEventListener('click', () => { if (tb) tb.classList.toggle('mp-off', i === 1); root.classList.toggle('pp-on', i === 1); })); // 漫游护照 sits on plain black, like the mini-program
     },
-    states: ['normal', 'loading', 'error', 'no-permission', 'empty', 'signed-out'],
+    states: ['normal', 'loading', 'error', 'no-permission', 'empty', 'signed-out', 'recover', 'denied', 'passport-error'],
     refs: { normal: 'B01-roam-intro', 'no-permission': 'B03-roam-noperm', empty: 'B04-roam-notrack' },
     bg: 'map:assets/gameplay/map-9914601-dark.jpg',
     nav: { title: '', right: [{ icon: 'pin', label: '定位', on: { push: 'city-picker' } }, { icon: 'map', label: '地图', on: { push: 'roam-map' } }] },
     render: ({ state }) => {
       const pins = /signed-out|no-permission|loading|error/.test(state) ? '' : `<div class="roam-pins"><span class="roam-me" style="left:52%;top:50%"></span>${[[22, 30, 'flag', 'activity-detail'], [80, 24, 'camera', 'activity-detail'], [68, 70, 'star', 'activity-detail'], [32, 72, 'route', 'roam-start']].map(([x, y, ic, to]) => `<span class="roam-pin" style="left:${x}%;top:${y}%" data-push="${to}" role="button" aria-label="地图标记">${I(ic, 15)}</span>`).join('')}</div>`;
       if (state === 'signed-out') return `<div class="lt">漫游</div>${ui.signedOut({ detail: '登录后开始漫游，点亮你走过的城市' })}`;
+      if (state === 'denied') return `<div class="lt">漫游</div><div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前内容无法查看</b></div>`;
+      if (state === 'no-permission') return `<div class="lt">漫游</div>${ui.noPermission({ title: '需要定位才能开始漫游', detail: '请开启定位后重试', action: { label: '去设置', on: { dialog: { title: '允许城瘾使用你的位置？', msg: '用于显示附近路线和点亮城市地图', ok: '允许', then: { state: 'normal' } } } } })}`;
       // state gap (create area): the roam root loads nearby routes and the passport — a first open waits, a dropped network fails
       if (state === 'loading') return `<div class="roam-c"><div class="lt">漫游</div>${ui.skeleton('cards')}</div>`;
       if (state === 'error') return `<div class="roam-c"><div class="lt">漫游</div>${ui.error({ detail: '附近路线没有加载出来，检查网络后重试' })}</div>`;
-      const perm = state === 'no-permission' ? `<div class="banner">${I('pin', 16)}开启定位后才能点亮附近的街区 <button class="link" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于显示附近路线和点亮城市地图","ok":"允许","then":{"state":"normal"}}' style="margin-left:auto">开启</button></div>` : '';
+      const perm = state === 'recover' ? `<div class="banner err">${I('warn', 16)}<span style="flex:1"><b>上次漫游需要确认</b><div class="small">本机漫游记录暂时无法读取，请重试确认</div></span><button class="link" data-busy data-busy-then='{"state":"normal"}'>确认漫游记录</button></div>` : '';
       const tickets = state === 'empty'
         ? ui.empty({ icon: 'route', title: '还没有漫游路线', detail: '从附近活动或主题里选一条，开始你的第一次漫游', action: { label: '去看看主题', on: { push: 'topic-list' } } })
         : `<div class="hscroll">${data.topics.slice(0, 3).map((t, i) => `<div class="ticket" style="--tc:${['#62B26F', '#5B8DEF', '#E8A23A'][i]}" data-push="play-hub" data-params='{"id":"${t.id}"}'><div class="stub">${I(['route', 'compass', 'flag'][i], 26)}<small>NO.0${i + 1}</small></div><div class="body"><b>${t.title}</b><span>${t.sub}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>`;
-      return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs" style="display:flex;align-items:center;justify-content:space-between">${ui.seg(['开始漫游', '漫游护照'], 0, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'signed-out' ? 'guest' : 'normal' }) : '')}
+      const passSel = state === 'passport-error' ? 1 : 0;
+      return `${pins}<div class="roam-c"><div class="lt">漫游</div>${perm}<div class="roam-tabs" style="display:flex;align-items:center;justify-content:space-between">${ui.seg(['开始漫游', '漫游护照'], passSel, 'roamseg', 'plain').replace('margin:0 16px', '')}</div>${ui.pane('roamseg', 0, tickets, passSel)}${ui.pane('roamseg', 1, P.roamPassport ? P.roamPassport({ state, P, ui, data }, { state: state === 'passport-error' ? 'error' : 'normal' }) : '', passSel)}
         ${ui.pane('roamseg', 0, `<div class="roam-mapwin" style="height:176px"></div>
         <div class="sec"><h3>附近活动</h3><button class="link" data-push="activity-list">全部 ${I('chev', 14)}</button></div>
-        <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div><div class="roam-endpad" aria-hidden="true"></div>`)}</div>`;
+        <div class="hscroll">${data.activities.map((a) => `<div class="pcard" style="width:250px;height:170px;background-image:url(${a.img})" data-push="activity-detail" data-params='{"id":"${a.id}"}'><div class="cap"><b>${a.title}</b><span>${a.when} · ${a.where}</span></div></div>`).join('')}</div><div class="roam-endpad" aria-hidden="true"></div>`, passSel)}</div>`;
     },
   });
 
   /* 俱乐部 — clubs only. Posts are a separate page (post-feed) per owner review 12-11. */
   P.page({
     id: 'clubs', title: '俱乐部', area: '核心', route: '/pages/talent/list/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'denied', 'refreshing', 'merchant', 'merchant-empty', 'merchant-city'],
     refs: { normal: 'A14-talent-mine-content', empty: 'A16-talent-nearby-empty' },
     bg: () => data.clubs[0] && data.clubs[0].img,
     nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
     render: ({ state }) => {
-      if (state === 'signed-out') return ui.signedOut({ detail: '登录后加入俱乐部、参加近期团' });
-      if (state === 'error') return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}${ui.error({ detail: '俱乐部列表没有加载出来，检查网络后重试' })}`;
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看我的俱乐部', detail: '登录后可查看我的俱乐部' });
+      if (state === 'denied') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前身份不能查看俱乐部</b><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+      if (state === 'error') return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}${ui.error({ title: '俱乐部列表加载失败', detail: '俱乐部列表加载失败，请重试' })}`;
+      const merchant = state === 'merchant' || state === 'merchant-empty' || state === 'merchant-city';
       const card = (c) => `<div class="pcard club-card" style="background-image:url(${c.img})" data-push="club-detail" data-params='{"id":"${c.id}"}'><span class="tl chip">${P.icon('pin', 12)}${c.city}</span><div class="cap"><b>${c.name}</b><span>${P.icon('people', 13)} ${c.members} 位成员 · ${c.groups} 个近期团</span><div style="margin-top:8px"><span class="chip">${c.free ? '免费加入' : '需申请'}</span></div></div></div>`;
       const list = (arr, k) => state === 'loading' ? ui.skeleton('cards') : state === 'empty'
-        ? ui.empty({ icon: 'people', title: ['还没有推荐的俱乐部', '你还没加入俱乐部', '附近还没有俱乐部'][k || 0], detail: ['换个城市看看，或者自己创建一个', '去推荐里找一个感兴趣的加入', '创建一个，邀请朋友一起玩'][k || 0], action: k === 1 ? { label: '去看推荐', on: { toast: '切到推荐' } } : { label: '创建俱乐部', on: { push: 'club-create' } } })
-        : arr.map(card).join('');
-      return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}
-        <div class="between" style="margin:20px 16px 14px"><b style="font:700 17px var(--sysd)">创建你自己的俱乐部</b><button class="btn secondary small" data-push="club-create">创建俱乐部</button></div>
-        ${ui.pane('cl', 0, list(data.clubs, 0))}${ui.pane('cl', 1, (state === 'empty' || state === 'loading' ? '' : `<div class="between" style="margin:0 16px 12px"><span class="small muted">已加入 1 个俱乐部</span><button class="btn small secondary" data-push="club-mine">管理我的俱乐部</button></div>`) + list(data.clubs.slice(0, 1), 1))}${ui.pane('cl', 2, list(data.clubs.slice().reverse(), 2))}`;
+        ? ui.empty({ icon: 'people', title: '还没有俱乐部', action: { label: '创建俱乐部', on: { push: 'club-create' } } })
+        : state === 'merchant-empty'
+          ? ui.empty({ icon: 'people', title: '本城还没有俱乐部' })
+          : arr.map(card).join('');
+      const create = merchant || state === 'empty' || state === 'merchant-empty' ? '' : `<div class="between" style="margin:20px 16px 14px"><b style="font:700 17px var(--sysd)">创建你自己的俱乐部</b><button class="btn secondary small" data-push="club-create">创建俱乐部</button></div>`;
+      const refreshing = state === 'refreshing' ? `<div class="banner" style="margin:12px 16px">正在更新俱乐部</div>` : '';
+      const cityErr = state === 'merchant-city' ? `<div class="banner err" style="margin:12px 16px">${I('warn', 16)}<span style="flex:1"><b>同城范围暂未确认</b><div class="small">网络异常，同城范围暂未确认</div></span><button class="link" data-busy data-busy-then='{"state":"merchant"}'>重试</button></div>` : '';
+      const nearby = list(data.clubs.slice().reverse(), 2);
+      return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}${refreshing}${cityErr}${create}
+        ${ui.pane('cl', 0, merchant ? nearby : list(data.clubs, 0))}
+        ${ui.pane('cl', 1, merchant ? nearby : (state === 'empty' || state === 'loading' ? '' : `<div class="between" style="margin:0 16px 12px"><span class="small muted">已加入 1 个俱乐部</span><button class="btn small secondary" data-push="club-mine">管理我的俱乐部</button></div>`) + list(data.clubs.slice(0, 1), 1))}
+        ${ui.pane('cl', 2, nearby)}`;
     },
   });
 
@@ -115,15 +128,17 @@
   const FACES = ['assets/member/memoji-1.webp', 'assets/member/memoji-2.webp', 'assets/member/memoji-3.webp', 'assets/avatar.jpg'];
   P.page({
     id: 'post-feed', title: '帖文', area: '核心', route: '/pages/talent/list/index?tab=post',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing'],
     refs: { normal: 'A10-square-detail-normal' },
     nav: { right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }, { icon: 'bell', label: '动态', on: { push: 'notifications' } }] },
     render: ({ state }) => {
-      if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看和发布帖文' });
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看帖文', detail: '登录后查看和发布帖文' });
       const compose = `<div class="th-compose" data-push="post-compose"><img class="avatar" src="${data.me.avatar}" width="36" height="36" alt=""><div class="ph"><b>${esc(data.me.name)}</b>有什么新鲜事？</div><button class="btn secondary small" data-push="post-compose">发布</button></div>`;
+      const store = `<div class="card" data-push="market" style="margin:12px 16px;padding:14px 16px;display:flex;gap:12px;align-items:center"><div style="flex:1"><b>上海通票</b><div class="small muted">5 个主题</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">外滩夜行档案</span><span class="chip">城市相机</span><span class="chip">高温末日逃生</span></div></div><div style="text-align:right"><b>¥99.00</b><div class="tiny" style="margin-top:4px">获取通票</div></div></div>`;
       if (state === 'loading') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.skeleton('list')}`;
-      if (state === 'error') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.error({ detail: '帖文没有加载出来，检查网络后重试' })}`;
-      if (state === 'empty') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.empty({ icon: 'bubble', title: '还没有帖文', detail: '发第一条，分享你在城市里的发现', action: { label: '发帖', on: { push: 'post-compose' } } })}`;
+      if (state === 'error') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.error({ title: '动态加载失败', detail: '动态加载失败，请重试' })}`;
+      if (state === 'empty') return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.empty({ icon: 'bubble', title: '还没有帖文' })}`;
+      const refreshing = state === 'refreshing' ? `<div class="banner" style="margin:12px 16px">正在更新帖文</div>` : '';
       const extra = [
         { id: 'p1', who: '城瘾官方', ver: true, where: '城瘾', when: '2 分钟', text: '外滩夜行路线本周更新：第 3 站换成老码头，夜里灯光最好看。今晚 19:30 集合 👇', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg'], likes: 391, comments: 36, face: 'assets/member/memoji-2.webp' },
       ];
@@ -137,7 +152,7 @@
           <div class="th-acts"><button class="lk" data-th="like" data-n="${p.likes}">${sv('heart')}<span>${p.likes}</span></button><button data-th="reply">${sv('reply')}<span>${p.comments}</span></button><button class="rp" data-th="repost">${sv('repost')}<span></span></button><button data-th="share">${sv('send')}</button></div>
           <div class="th-foot">${p.comments} 条回复 · ${p.likes} 次赞</div></div></article>`;
       const list = posts.map(card).join('');
-      return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${compose}${ui.pane('pf', 0, list)}${ui.pane('pf', 1, posts.slice(1, 3).map(card).join(''))}`;
+      return `${ui.seg(['为你推荐', '关注'], 0, 'pf', 'wide')}${refreshing}${store}${compose}${ui.pane('pf', 0, list)}${ui.pane('pf', 1, posts.slice(1, 3).map(card).join(''))}`;
     },
     bind: (root) => {
       const burst = (x, y, host) => { const b = document.createElement('div'); b.className = 'th-burst'; b.innerHTML = sv('heartF', 80); b.style.left = x + 'px'; b.style.top = y + 'px'; host.appendChild(b); setTimeout(() => b.remove(), 750); };
@@ -168,10 +183,10 @@
 
   P.page({
     id: 'template', title: '模板', area: '核心', route: '/pages/template/index',
-    states: ['normal', 'loading', 'empty', 'error'],
+    states: ['normal', 'loading', 'empty', 'error', 'merchant', 'merchant-locked', 'merchant-error', 'publish-error'],
     refs: { normal: 'B59-template-index', empty: 'B45-template-intro' },
     bg: () => data.topics[0] && data.topics[0].img,
-    nav: { right: [{ icon: 'tray', label: '我的模板', on: { push: 'my-templates' } }, { icon: 'search', label: '搜索', on: { push: 'search' } }] },
+    nav: { left: `<button class="glass-btn" data-push="im-list" aria-label="消息">${P.icon('bell', 21)}</button>`, right: [{ icon: 'tray', label: '我的模板', on: { push: 'my-templates' } }, { icon: 'search', label: '搜索', on: { push: 'search' } }] },
     dockHide: true, plus: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }, { t: '导入游戏', push: 'game-import' }] } },
     bind: (root) => {
       const tg = root.querySelector('.tgtabs .seg');
@@ -227,8 +242,23 @@
       if (state === 'loading') return top + ui.skeleton('cards');
       if (state === 'error') return top + ui.error({ detail: '模板没有加载出来，检查网络后重试' });
       if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } } });
+      const quick = (toast) => ({ asheet: { title: '发布', items: toast
+        ? [{ t: '自由探索', toast }, { t: '城市定向', toast }, { t: '互动', toast }]
+        : [{ t: '自由探索', push: 'publish-topic' }, { t: '城市定向', push: 'publish-topic' }, { t: '互动', push: 'publish-template' }] } });
+      const note = state === 'merchant-error'
+        ? `<button class="banner" data-busy data-busy-then='{"state":"merchant"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">岗位权限没加载出来，点此重试</button>`
+        : state === 'publish-error'
+          ? `<button class="banner" data-busy data-busy-then='{"toast":"发布信息加载失败，请重试"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">发布信息没加载出来，点此重试</button>`
+          : state === 'merchant-locked'
+            ? `<div class="banner" style="margin:12px 16px">仅店主、店长可发布和复制</div>`
+            : '';
+      const pub = state === 'merchant' || state === 'publish-error'
+        ? `<div style="margin:8px 16px 0"><button class="btn primary"${ui.attrs(quick(state === 'publish-error' ? '发布信息尚未就绪，请稍后重试' : ''))}>发布</button></div>`
+        : state === 'merchant-locked'
+          ? `<div style="margin:8px 16px 0"><button class="btn primary" data-toast="当前身份不能发布项目">发布</button></div>`
+          : '';
       const list = (arr) => arr.map((t) => `<div class="lrow" data-push="template-detail" data-params='{"id":"${t.id}"}'><img src="${t.img}" alt=""><div class="tx"><b>${t.title}</b><div class="s">${t.sub}</div><div class="m"><span class="chip green">${t.tag}</span>${t.meta}</div></div></div>`).join('');
-      return `${top}<div class="hscroll">${data.topics.slice(0, 3).map((t) => `<div class="pcard" style="width:300px;height:190px;background-image:url(${t.img})" data-push="template-detail" data-params='{"id":"${t.id}"}'><div class="cap"><span class="chip green">${t.tag}</span><b style="margin-top:6px">${t.title}</b><span>${t.meta}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>
+      return `${note}${pub}${top}<div class="hscroll">${data.topics.slice(0, 3).map((t) => `<div class="pcard" style="width:300px;height:190px;background-image:url(${t.img})" data-push="template-detail" data-params='{"id":"${t.id}"}'><div class="cap"><span class="chip green">${t.tag}</span><b style="margin-top:6px">${t.title}</b><span>${t.meta}</span></div></div>`).join('')}</div><div class="dots"><i class="on"></i><i></i><i></i></div>
         ${ui.chips(['全部', '城市探索', '生存逃脱', '怀旧', '约会'])}
         ${ui.pane('tm', 0, `<div class="sec"><h3>全部主题</h3><button class="link" data-push="topic-list">更多 ${P.icon('chev', 14)}</button></div>${list(data.topics.slice(0, 5))}<div class="sec"><h3>两小时内玩完</h3></div>${list(data.topics.slice(3))}`)}
         ${ui.pane('tm', 1, `<div class="sec"><h3>全部玩法</h3></div>${list(data.topics.slice(5).concat(data.topics.slice(0, 2)))}`)}
