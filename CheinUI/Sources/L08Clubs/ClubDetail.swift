@@ -123,6 +123,11 @@ struct ClubDetailPage: View {
         if L08DtLane.pages.contains(id) {
             if id == "club-notify" { L08OpLaunch.activity = params["activityId"] != nil }
             if id == "club-group-code" && params["name"] == nil { L08OpLaunch.codeName = nil }
+            if id == "club-group-code" {
+                // Live: the theme (and session, when the opener has one) the code is for (L08ClubAdminData).
+                L08AdminLaunch.topicID = params["topicId"]
+                L08AdminLaunch.activityID = params["activityId"]
+            }
             // Live pages need the club they belong to; previews ignore it.
             session.open(id, state: state, clubID: live == nil ? nil : (params["id"] ?? params["clubId"] ?? club.id))
         } else {
@@ -1341,7 +1346,8 @@ struct ClubDetailPage: View {
                 if role.manage {
                     miniCapsule(CheinCopy(zh: "出示团码", en: "Show group code")) {
                         L08OpLaunch.codeName = event.name
-                        go("club-group-code", state: "ready", params: ["clubId": club.id, "activityId": event.id, "name": event.name.zh])
+                        // A club event row is a theme (topic); its sessions are picked on the code page.
+                        go("club-group-code", state: "ready", params: ["clubId": club.id, "topicId": event.id, "name": event.name.zh])
                     }
                 }
             }

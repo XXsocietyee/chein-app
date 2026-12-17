@@ -568,14 +568,30 @@ struct L08PageBody: View {
         case "club-badges": ClubBadgesPage(state: state)
         case "club-apply": ClubApplyPage(state: state)
         case "club-create": ClubCreatePage(state: state)
-        case "club-edit": ClubEditPage(state: state)
+        case "club-edit":
+            if let admin = CheinData.resolve(L08ClubAdminData.self) {
+                L08LiveClubEdit(clubID: clubID, data: admin).id(clubID)
+            } else {
+                ClubEditPage(state: state)
+            }
         case "club-enroll": ClubEnrollPage(state: state, clubID: clubID)
         case "club-join-requests": ClubJoinRequestsPage(state: state, clubID: clubID)
         case "club-roles": ClubRolesPage(state: state)
-        case "club-group-code": ClubGroupCodePage(state: state)
+        case "club-group-code":
+            if let admin = CheinData.resolve(L08ClubAdminData.self) {
+                ClubGroupCodePage(state: state, live: L08GroupCodeLive(data: admin, clubID: clubID,
+                                                                         topicID: L08AdminLaunch.topicID, activityID: L08AdminLaunch.activityID))
+            } else {
+                ClubGroupCodePage(state: state)
+            }
         case "club-notify": ClubNotifyPage(state: state)
         case "club-transfer": ClubTransferPage(state: state)
-        case "club-ai-plan": ClubAIPlanPage(state: state)
+        case "club-ai-plan":
+            if let admin = CheinData.resolve(L08ClubAdminData.self) {
+                ClubAIPlanPage(state: state, live: L08AIPlanLive(data: admin, clubID: clubID))
+            } else {
+                ClubAIPlanPage(state: state)
+            }
         default: L08ExternalPage(pageID: pageID)
         }
     }

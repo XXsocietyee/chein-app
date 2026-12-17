@@ -395,12 +395,28 @@ struct ClubGroupCodePage: View {
     @State private var pop: L08Dialog?
     @State private var name: CheinCopy
     @State private var saves = 0
+    /// Live data (L08ClubAdminData): the theme's sessions, the chosen session and the issued code.
+    private let live: L08GroupCodeLive?
+    @State private var liveTopic: String?
+    @State private var liveActivity: String?
+    @State private var liveSessions: [L08CodeSession] = []
+    @State private var liveTicket: L08GroupCodeTicket?
+    @State private var liveStarted = false
+    @State private var issuing = false
 
-    init(state: String) {
+    init(state: String, live: L08GroupCodeLive? = nil) {
         self.state = state
-        _phase = State(initialValue: state)
+        self.live = live
         // `params.name` (活动 card › 出示团码 / 选择场次) names the session; otherwise SESSIONS[0].
         _name = State(initialValue: L08OpLaunch.codeName ?? L08GroupSession.name)
+        if let live {
+            _liveTopic = State(initialValue: live.topicID)
+            _liveActivity = State(initialValue: live.activityID)
+            // No theme → 缺少路线或场次信息 (the old screen's missing-link state); otherwise read first.
+            _phase = State(initialValue: live.topicID == nil ? "invalid" : "loading")
+        } else {
+            _phase = State(initialValue: state)
+        }
     }
 
     private let sessions: [CheinCopy] = [
@@ -416,9 +432,16 @@ struct ClubGroupCodePage: View {
             case "normal":
                 L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true) {
                     L08Group {
-                        ForEach(Array(sessions.enumerated()), id: \.offset) { index, item in
-                            CheinRow(item.text(lang)) { pick(item) }
-                                .l08OpRise(index)
+                        if live != nil {
+                            ForEach(Array(liveSessions.enumerated()), id: \.offset) { index, item in
+                                CheinRow(item.label) { livePick(item) }
+                                    .l08OpRise(index)
+                            }
+                        } else {
+                            ForEach(Array(sessions.enumerated()), id: \.offset) { index, item in
+                                CheinRow(item.text(lang)) { pick(item) }
+                                    .l08OpRise(index)
+                            }
                         }
                     }
                 }
@@ -466,9 +489,72 @@ struct ClubGroupCodePage: View {
                 if left <= 0 { refresh() }
             }
         }
-        .onAppear { L08OpLaunch.codeName = nil }
+        .task { await liveStart() }
+        .onAppear {
+            L08OpLaunch.codeName = nil
+            L08AdminLaunch.topicID = nil
+            L08AdminLaunch.activityID = nil
+        }
         .onDisappear { token = UUID() }
         .cheinHaptic(.success, trigger: saves)
+    }
+
+    // MARK: live (L08ClubAdminData)
+
+    /// First appearance: the opener's session is issued straight away; otherwise the theme's sessions are listed
+    /// (one session is issued directly, like the old screen's single-session link).
+    private func liveStart() async {
+        guard let live, !liveStarted, let topic = liveTopic else { return }
+        liveStarted = true
+        if liveActivity != nil {
+            await liveIssue()
+            return
+        }
+        let load: CheinLoad<[L08CodeSession]> = await live.data.codeSessions(clubID: live.clubID, topicID: topic)
+        switch load {
+        case .loaded(let rows):
+            liveSessions = rows
+            if rows.count == 1, let only = rows.first {
+                livePick(only)
+            } else {
+                withAnimation(CheinMotion.glass) { phase = "normal" }
+            }
+        case .empty, .loading:
+            withAnimation(CheinMotion.glass) { phase = "empty" }
+        case .failed(let message):
+            withAnimation(CheinMotion.glass) {
+                phase = message == L08LiveFail.forbidden ? "no-permission" : "error"
+            }
+        }
+    }
+
+    private func livePick(_ item: L08CodeSession) {
+        liveActivity = item.id
+        name = CheinCopy(zh: item.label, en: item.label)
+        Task { @MainActor in await liveIssue() }
+    }
+
+    /// `api/verify/groupcode/issue`; a refresh or an expired code issues a fresh one (never replays the old receipt).
+    private func liveIssue() async {
+        guard let live, let topic = liveTopic, let activity = liveActivity, !issuing else { return }
+        issuing = true
+        if liveTicket == nil { withAnimation(CheinMotion.glass) { phase = "loading" } } else { fading = true }
+        let result: L08GroupCodeResult = await live.data.issueGroupCode(clubID: live.clubID, topicID: topic, activityID: activity)
+        issuing = false
+        fading = false
+        switch result {
+        case .issued(let ticket):
+            liveTicket = ticket
+            code = ticket.code
+            left = ticket.seconds
+            withAnimation(CheinMotion.glass) { phase = "ready" }
+        case .noPermission:
+            liveTicket = nil
+            withAnimation(CheinMotion.glass) { phase = "no-permission" }
+        case .signedOut, .failed:
+            liveTicket = nil
+            withAnimation(CheinMotion.glass) { phase = "error" }
+        }
     }
 
     /// Picking a session replaces this screen with its code (prototype: pop, then push the ready state).
@@ -499,6 +585,8 @@ struct ClubGroupCodePage: View {
                     .l08OpRise(0)
                 if phase == "ready" {
                     HStack(spacing: CheinRadius.s) {
+                        // Live: no save-to-Photos path yet, so the pill is not offered (it would toast a save that never happened).
+                        if live == nil {
                         L08OpPill(title: CheinCopy(zh: "保存到相册", en: "Save to Photos"), symbol: "arrow.down.to.line", haptic: .light) {
                             pop = L08Dialog(
                                 title: CheinCopy(zh: "保存到相册？", en: "Save to Photos?"),
@@ -511,6 +599,7 @@ struct ClubGroupCodePage: View {
                                     session.say(L08Strings.savedPhotos)
                                 }
                             )
+                        }
                         }
                         L08OpPill(title: CheinCopy(zh: "刷新", en: "Refresh"), haptic: .light) { refresh() }
                     }
@@ -546,6 +635,10 @@ struct ClubGroupCodePage: View {
                         .padding(.bottom, CheinRadius.xs / 2)
                     // `btn secondary small` → data-state="ready": the code comes back with its 30 s countdown.
                     L08OpPill(title: L08Strings.retry, compact: true, haptic: .light) {
+                        if live != nil {
+                            Task { @MainActor in await liveIssue() }
+                            return
+                        }
                         left = 30
                         seed = UUID().uuidString
                         code = String(Int.random(in: 100000...999999))
@@ -554,7 +647,13 @@ struct ClubGroupCodePage: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: qrSide)
             } else {
-                L08OpQR(seed: seed)
+                Group {
+                    if let liveTicket {
+                        L08GroupCodeImage(ticket: liveTicket)
+                    } else {
+                        L08OpQR(seed: seed)
+                    }
+                }
                     .padding(CheinRadius.s - 2)
                     .frame(width: qrSide, height: qrSide)
                     .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.m))
@@ -562,7 +661,8 @@ struct ClubGroupCodePage: View {
                     .animation(CheinMotion.glass, value: fading)
                     .padding(.vertical, CheinRadius.xs - 2)
                     .accessibilityLabel(Text(CheinCopy(zh: "团核销码", en: "Group redemption code").text(lang)))
-                Text(code)
+                // A live code can be a long token; only a short, human-readable one is printed under the picture.
+                Text(code.count <= 12 ? code : "")
                     .font(.chein(.title2, weight: .bold).monospaced())
                     .tracking(4)
                     .foregroundStyle(CheinColor.textPrimary)
@@ -581,6 +681,10 @@ struct ClubGroupCodePage: View {
     }
 
     private func refresh() {
+        if live != nil {
+            Task { @MainActor in await liveIssue() }
+            return
+        }
         left = 30
         fading = true
         let ticket = token
