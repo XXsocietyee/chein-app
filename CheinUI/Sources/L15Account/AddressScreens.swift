@@ -453,20 +453,27 @@ struct AddressEditScreen: View {
     /// Live: an edit reads the participant fresh (as the old form did); a new one needs no read.
     @MainActor private func liveLoad() async {
         guard let data = L15ALive.data else { return }
+        // proto signed-out state (登录后查看) instead of jumping straight to login.
         guard data.isSignedIn else {
-            hub.go(CheinLink.to("login"))
+            phase = "signed-out"
             return
         }
         guard let id = params["id"], !id.isEmpty else { return }
         phase = "loading"
         let result: CheinLoad<L15AParticipant> = await data.participant(id: id)
         guard !Task.isCancelled else { return }
-        if case .loaded(let row) = result {
+        switch result {
+        case .loaded(let row):
             name = row.name
             phone = row.phone
             phase = "edit"
-        } else {
-            phase = "error"
+        case .loading:
+            phase = "loading"
+        case .empty:
+            // proto missing-param: 这位参与人已不存在.
+            phase = "missing-param"
+        case .failed(let message):
+            phase = message == "missing" ? "missing-param" : (message == "signed-out" ? "signed-out" : "error")
         }
     }
 

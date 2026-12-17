@@ -50,7 +50,7 @@ struct LegalScreen: View {
             } else if phase == "error" {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
-                    title: C("协议加载失败", "Couldn’t load this document"),
+                    title: C("协议内容加载失败", "Couldn’t load the agreement text"),
                     detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                     actionTitle: C("重试", "Retry")
                 ) {
