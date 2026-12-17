@@ -45,6 +45,12 @@ public enum L09ClubOffice {
             id: "club-governance",
             title: "成员治理",
             states: ["normal", "admin", "report", "appeal", "appeal-none", "empty", "loading", "error", "offline", "no-permission", "missing-param"]
+        ),
+        // N2 (12-17): the host console from `proto/pages/clubs-b/club-director.js` (owner review pending).
+        CheinPageSpec(
+            id: "club-director",
+            title: "活动导演台",
+            states: DirectorScreen.states
         )
     ]
 
@@ -102,6 +108,8 @@ public enum L09ClubOffice {
             EventOpsScreen(state: state)
         case "club-governance":
             GovernanceScreen(state: state)
+        case "club-director":
+            DirectorScreen(state: state)
         default:
             CheinRoutedPage(id: id, state: state, params: params)
         }

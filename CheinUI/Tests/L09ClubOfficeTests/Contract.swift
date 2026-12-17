@@ -10,7 +10,8 @@ enum L09ClubOfficeContract {
         "club-settlement",
         "club-payout",
         "club-event-ops",
-        "club-governance"
+        "club-governance",
+        "club-director"
     ]
 }
 
@@ -36,4 +37,12 @@ enum L09ClubOfficeContract {
     #expect(L09ClubOffice.hostedDestination(for: "club-settlement") == "club-settlement")
     #expect(L09ClubOffice.hostedDestination(for: "club-payout") == nil)
     #expect(L09ClubOffice.hostedDestination(for: "club-payout?state=bound") == nil)
+}
+
+@Test func directorDeclaresThePrototypeStates() {
+    let spec = L09ClubOffice.pages.first { $0.id == "club-director" }
+    #expect(spec?.states == ["not-started", "live", "paused", "ended", "no-permission", "offline"])
+    // No live provider for the console yet: a signed-in account must not get sample data from the host either.
+    #expect(L09ClubOffice.livePageIDs.contains("club-director") == false)
+    #expect(L09ClubOffice.hostedDestination(for: "club-director") == nil)
 }
