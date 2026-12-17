@@ -33,6 +33,74 @@ public enum L13EntryCode: Sendable {
     case failed(message: String)
 }
 
+/// Where a coupon redeem code stands (`coupon-detail`), mapped from the app's reviewed coupon-code coordinator.
+public enum L13CouponCodePhase: Sendable, Equatable {
+    /// Issuing (or re-issuing after the code lapsed).
+    case loading
+    /// A server-issued code is on screen (`token` or `image`), counting down.
+    case ready
+    /// The coupon is not usable yet (`startsAt`); the session wakes itself at the start time.
+    case waiting
+    case failed
+    /// The server switched code issuance off (source code 503); only an explicit retry asks again.
+    case serviceDisabled
+    /// This build has no approved coupon-code service; no request is sent.
+    case off
+    case used
+    case expired
+    /// Invalidated or no longer available.
+    case void
+    case notMine
+    case needsSignIn
+    /// Background: the code is dropped until the page is active again.
+    case paused
+}
+
+/// One read of the redeem-code session. Codes and images live in memory only.
+public struct L13CouponCodeSnapshot: Sendable, Equatable {
+    public var phase: L13CouponCodePhase
+    /// Server token to encode as a QR, verbatim.
+    public var token: String?
+    /// Server QR image bytes, when the server sent an image instead of a token.
+    public var image: Data?
+    /// Seconds until the code refreshes; nil when no code is shown.
+    public var seconds: Int?
+    /// 核销状态暂未更新: the redemption poll slipped while a code is on screen (polling keeps running).
+    public var pollDelayed: Bool
+    /// Redemption time from the status poll (`used`).
+    public var usedAt: String?
+    /// Calendar day the coupon becomes usable (`waiting`).
+    public var startsAt: String?
+
+    public init(phase: L13CouponCodePhase, token: String? = nil, image: Data? = nil, seconds: Int? = nil,
+                pollDelayed: Bool = false, usedAt: String? = nil, startsAt: String? = nil) {
+        self.phase = phase
+        self.token = token
+        self.image = image
+        self.seconds = seconds
+        self.pollDelayed = pollDelayed
+        self.usedAt = usedAt
+        self.startsAt = startsAt
+    }
+
+    public static let loading = L13CouponCodeSnapshot(phase: .loading)
+    public static let off = L13CouponCodeSnapshot(phase: .off)
+}
+
+/// A live redeem-code presentation for one coupon: issue, 1 s ticks (countdown, re-issue, redemption polling),
+/// retry, background pause / resume, and end when the page goes away. The page calls `snapshot` after each step.
+@MainActor
+public protocol L13CouponCodeSession: AnyObject {
+    var snapshot: L13CouponCodeSnapshot { get }
+    /// Begin the presentation and issue the first code (MP coupon-qr issues on show, no confirm step).
+    func start() async
+    func tick() async
+    func retry() async
+    func pause()
+    func resume() async
+    func end()
+}
+
 /// Live data for the L13 pages (order-list, order-detail, refund, ticket-wallet, ticket-detail,
 /// coupon-wallet, coupon-detail). The app registers `L13OrdersLive`; previews, CheinHost and tests
 /// resolve nil and keep the prototype samples.
@@ -55,6 +123,12 @@ public protocol L13OrdersData: AnyObject {
     func refundOrder(id: String) async -> L13WriteResult
     /// 入场码 for a wallet ticket (`api/verify/dyncode/issue`).
     func entryCode(ticketID: String) async -> L13EntryCode
+    /// 出示核销码 for one owned coupon (`coupon-detail?id=`); nil when the app has no coupon-code session to give.
+    func couponCode(id: String) -> L13CouponCodeSession?
+}
+
+public extension L13OrdersData {
+    func couponCode(id: String) -> L13CouponCodeSession? { nil }
 }
 
 /// Copy the live pages need beyond the prototype's own lines.
@@ -65,6 +139,13 @@ enum L13LiveCopy {
     static let codeSignIn = CheinCopy(zh: "登录后才能出示入场码", en: "Sign in to show the entry code")
     static let chooseSeat = CheinCopy(zh: "多人订单请在订单详情中按席位出示入场码", en: "For a group order, show each seat's code from the order details")
     static let couponCodeLater = CheinCopy(zh: "核销码暂未开放，请到店出示券名核销", en: "The redeem code isn't available yet. Show the coupon name at the shop")
+    static let couponCodeLoading = CheinCopy(zh: "正在生成核销码…", en: "Creating the redeem code…")
+    static let couponCodePaused = CheinCopy(zh: "回到此页后自动刷新核销码", en: "The code refreshes when you come back to this page")
+    static let couponServiceOff = CheinCopy(zh: "优惠券出示码暂不可用，请联系管理员", en: "Coupon codes are unavailable right now. Contact the admin")
+    static let couponLogin = CheinCopy(zh: "登录已过期，请重新进入", en: "Your sign-in expired. Sign in again")
+    static let signIn = CheinCopy(zh: "登录", en: "Sign in")
+    static func couponFrom(_ day: String) -> CheinCopy { CheinCopy(zh: "\(day) 起可用", en: "Available from \(day)") }
+    static func couponUsedAt(_ time: String) -> CheinCopy { CheinCopy(zh: "\(time) 已核销", en: "Redeemed \(time)") }
 }
 
 @MainActor

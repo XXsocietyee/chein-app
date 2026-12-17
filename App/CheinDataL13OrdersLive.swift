@@ -10,7 +10,8 @@ import L13Orders
 ///   reviewed write factory (`OwnedOrdersLifecycleHost`), so every existing gate still applies;
 /// - tickets: `ticketWalletReader` (`SessionTicketWalletHost`), MP 票夹 rule F13 (`isWalletUsable` / `isRefunding`);
 /// - entry codes: `makeVerificationCodeCoordinator` (`api/verify/dyncode/issue`), memory only;
-/// - coupons: `accountCollectionReader` (`AccountCollectionCouponsView`).
+/// - coupons: `accountCollectionReader` (`AccountCollectionCouponsView`);
+/// - coupon redeem code: `makeCouponCodeCoordinator` (`CouponCodeView`), permits / polling / QR, memory only.
 @MainActor
 final class L13OrdersLive: L13OrdersData {
     private weak var session: AppSession?
@@ -168,6 +169,102 @@ final class L13OrdersLive: L13OrdersData {
         } catch {
             return .failed(message: L13LiveText.message(error))
         }
+    }
+
+    /// 出示核销码: the same `makeCouponCodeCoordinator` the old coupon-code screen uses (`OwnedCouponCodeDestination`),
+    /// with the same reader gates; nil when signed out or not configured (the page keeps its no-code line).
+    func couponCode(id: String) -> L13CouponCodeSession? {
+        guard let session, let number = Int(id), number > 0 else { return nil }
+        let reader = session.accountCollectionReader
+        guard reader.isAuthenticated, reader.isConfigured else { return nil }
+        return L13CouponCodeLive(model: session.makeCouponCodeCoordinator(historyID: number))
+    }
+}
+
+/// Drives a `CouponCodeCoordinator` the way `CouponCodeView` does: begin a presentation permit, issue on show,
+/// tick once a second, retry / pause / resume through offered permits, end the presentation when the page leaves.
+@MainActor
+final class L13CouponCodeLive: L13CouponCodeSession {
+    private let model: CouponCodeCoordinator
+    private var permit: CouponCodePresentationPermit?
+    private var ended = false
+
+    init(model: CouponCodeCoordinator) {
+        self.model = model
+    }
+
+    var snapshot: L13CouponCodeSnapshot {
+        let shown = model.canDisplay
+        let phase: L13CouponCodePhase
+        switch model.phase {
+        case .review, .loading: phase = .loading
+        case .ready: phase = shown ? .ready : .loading
+        case .waiting: phase = .waiting
+        case .failed, .stale: phase = .failed
+        case .serviceDisabled: phase = .serviceDisabled
+        case .disabled: phase = .off
+        case .login: phase = .needsSignIn
+        case .used: phase = .used
+        case .expired: phase = .expired
+        case .invalid, .unavailable: phase = .void
+        case .notMine: phase = .notMine
+        case .paused: phase = .paused
+        }
+        let token: String? = model.displayToken
+        let image: Data? = shown && token == nil ? model.imageBytes : nil
+        let seconds: Int? = shown ? model.remainingSeconds : nil
+        let startsAt: String? = AccountCollectionCoupon.calendarDay(model.receipt?.startTime)
+        return L13CouponCodeSnapshot(
+            phase: phase,
+            token: token,
+            image: image,
+            seconds: seconds,
+            pollDelayed: shown && model.pollDelayed,
+            usedAt: model.useTime,
+            startsAt: startsAt)
+    }
+
+    func start() async {
+        guard !ended, permit == nil else { return }
+        guard let made = model.beginPresentation() else { return }
+        permit = made
+        // MKT-9-2: MP coupon-qr issues on show, no confirm step.
+        guard let offer = model.offerConfirmation(presentation: made) else { return }
+        await model.confirmPresentation(permit: offer)
+    }
+
+    func tick() async {
+        guard !ended, let permit else { return }
+        await model.tick(presentation: permit)
+    }
+
+    func retry() async {
+        guard !ended, let permit else { return }
+        if model.phase == .review {
+            guard let offer = model.offerConfirmation(presentation: permit) else { return }
+            await model.confirmPresentation(permit: offer)
+            return
+        }
+        guard let offer = model.offerRetry(presentation: permit) else { return }
+        await model.retry(permit: offer)
+    }
+
+    func pause() {
+        guard !ended, let permit else { return }
+        model.pause(presentation: permit)
+    }
+
+    func resume() async {
+        guard !ended, let permit else { return }
+        guard let offer = model.offerResume(presentation: permit) else { return }
+        await model.resume(permit: offer)
+    }
+
+    func end() {
+        guard !ended else { return }
+        ended = true
+        model.endPresentation(presentation: permit)
+        permit = nil
     }
 }
 
