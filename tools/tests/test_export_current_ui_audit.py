@@ -9,23 +9,11 @@ from unittest.mock import patch
 from tools import export_current_ui_audit as audit
 
 
-# The production selection (one smoke-test capture since the old screens were retired).
-REAL_WANTED = dict(audit.WANTED)
-# Synthetic selection that exercises the exporter: one single-image and one two-image method.
-# These identities are fixture data only; their UI tests were retired in b5040145e.
-FIXTURE_WANTED = {
-    'ModuleFlowTests/testProfileOrderReadbackAndBack': ['Order detail – synthetic data'],
-    'HomeFeedFlowTests/testEmptyStateIsNotAnError': ['Home feed known empty state'],
-    'TicketWalletFlowTests/testWalletDetailEntitlementsBackAndReopenNeverOffersCodeOrPayment': ['Ticket wallet initial content', 'Ticket detail entitlements'],
-}
-
-
 class ExportCurrentUIAuditTests(unittest.TestCase):
     method = 'QuestifyUITests/NativeShellSmokeUITests/testRootTabsRespondAndSwipeBackPops'
     image = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6SAAAAABJRU5ErkJggg==')
 
     def setUp(self):
-        wanted = patch.dict(audit.WANTED, FIXTURE_WANTED, clear=True); wanted.start(); self.addCleanup(wanted.stop)
         temporary = tempfile.TemporaryDirectory(); self.addCleanup(temporary.cleanup)
         self.output = Path(temporary.name).resolve() / 'current-native'; self.output.mkdir()
         self.bundle = self.output / 'ui.xcresult'; self.bundle.mkdir()
@@ -263,7 +251,7 @@ class ExportCurrentUIAuditTests(unittest.TestCase):
         self.assertEqual(audit.n.bounded_failure_images(folder, self.method, 1024 * 1024, 1), [])
         self.assertEqual(len(audit.n.bounded_failure_images(folder, self.method, 1024 * 1024, 1,
             allowed_names=['Success – synthetic fixture'])), 1)
-        self.assertEqual(sum(map(len, REAL_WANTED.values())), 1)
+        self.assertEqual(sum(map(len, audit.WANTED.values())), 1)
 
     def testRelatedPlanSkipsInsteadOfDependingOnWorkflowDispatchInput(self):
         with patch('sys.argv', ['export_current_ui_audit', '--plan', 'plan.json', '--output', 'output']), \
