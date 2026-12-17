@@ -2,6 +2,28 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
+enum L12Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+}
+
 struct L12Nav<Content: View>: View {
     @EnvironmentObject private var session: L12Session
     let title: String
@@ -16,6 +38,8 @@ struct L12Nav<Content: View>: View {
     @State private var backDrag: CGFloat = 0
     @State private var pageWidth: CGFloat = 1
     @State private var trackingBack = false
+    @State private var backOrigin: CGFloat = 0
+    @State private var popToken = 0
 
     var body: some View {
         decorated
@@ -43,8 +67,12 @@ struct L12Nav<Content: View>: View {
         DragGesture(minimumDistance: L12Metric.tight)
             .onChanged { value in
                 guard value.startLocation.x <= CheinSpace.titleToContent else { return }
-                trackingBack = true
-                let next = max(0, value.translation.width)
+                if trackingBack == false {
+                    trackingBack = true
+                    popToken += 1
+                    backOrigin = backDrag
+                }
+                let next = max(0, backOrigin + value.translation.width)
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { backDrag = next }
@@ -52,15 +80,22 @@ struct L12Nav<Content: View>: View {
             .onEnded { value in
                 guard trackingBack else { return }
                 trackingBack = false
-                let projected = value.predictedEndTranslation.width
+                let projected = backOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
                 if projected > pageWidth * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish, completionCriteria: .logicallyComplete) {
+                    popToken += 1
+                    let token = popToken
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L12Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion, completionCriteria: .logicallyComplete) {
                         backDrag = pageWidth
                     } completion: {
+                        guard token == popToken else { return }
                         session.back()
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { backDrag = 0 }
+                    popToken += 1
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L12Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { backDrag = 0 }
                 }
             }
     }
@@ -276,7 +311,7 @@ struct L12Tabs: View {
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(L12TabDimStyle())
                     .accessibilityAddTraits(selection == index ? .isSelected : [])
                 }
             }
@@ -339,7 +374,7 @@ struct L12Segment: View {
                                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(L12TabDimStyle())
                         .accessibilityAddTraits(selection == index ? .isSelected : [])
                     }
                 }
@@ -594,7 +629,7 @@ struct L12GateButton: View {
                     .opacity(Double(isComplete ? CGFloat(1) : L12Metric.dimOpacity))
             }
             .buttonStyle(.plain)
-            .cheinHaptic(isComplete ? .medium : .warning, trigger: taps)
+            .cheinHaptic(isComplete ? .medium : .light, trigger: taps)
             if let note {
                 Text(note)
                     .font(.chein(.footnote))
@@ -754,7 +789,7 @@ struct L12DangerButton: View {
                 .background(CheinColor.primaryFill, in: Capsule())
         }
         .buttonStyle(.plain)
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -885,6 +920,8 @@ struct L12DragSheet<Content: View>: View {
     @State private var drag: CGFloat = 0
     @State private var height: CGFloat = 1
     @State private var dragging = false
+    @State private var dragOrigin: CGFloat = 0
+    @State private var closeToken = 0
 
     private var travel: CGFloat {
         if recessed { return 0 }
@@ -939,8 +976,17 @@ struct L12DragSheet<Content: View>: View {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 guard !recessed else { return }
-                dragging = true
-                let raw = value.translation.height
+                if dragging == false {
+                    dragging = true
+                    closeToken += 1
+                    dragOrigin = drag
+                    if shown == false {
+                        var reveal = Transaction()
+                        reveal.disablesAnimations = true
+                        withTransaction(reveal) { shown = true }
+                    }
+                }
+                let raw = dragOrigin + value.translation.height
                 let next = raw < 0 ? raw / 3 : raw
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
@@ -949,20 +995,26 @@ struct L12DragSheet<Content: View>: View {
             .onEnded { value in
                 guard !recessed else { return }
                 dragging = false
-                let projected = value.predictedEndTranslation.height
+                let projected = dragOrigin + value.predictedEndTranslation.height
+                let velocity = value.velocity.height
                 if projected > height * 0.5 {
-                    close()
+                    close(velocity: velocity)
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    let motion = velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }
 
-    private func close() {
-        withAnimation(CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+    private func close(velocity: CGFloat = 0) {
+        closeToken += 1
+        let token = closeToken
+        let motion = velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+        withAnimation(motion, completionCriteria: .logicallyComplete) {
             shown = false
             drag = height
         } completion: {
+            guard token == closeToken else { return }
             onDismiss()
         }
     }

@@ -471,7 +471,7 @@ struct ParticipationDetailScreen: View {
                     dangerTaps += 1
                     confirmCancel = true
                 }
-                .cheinHaptic(.warning, trigger: dangerTaps)
+                .cheinHaptic(.light, trigger: dangerTaps)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -793,7 +793,7 @@ private struct L12CancelSignupDialog: View {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { dismiss(onCancel) }
-        .cheinHaptic(feedback == true ? .warning : .medium, trigger: feedback)
+        .cheinHaptic(feedback == true ? .light : .medium, trigger: feedback)
         .onAppear { withAnimation(motion) { shown = true } }
     }
 
