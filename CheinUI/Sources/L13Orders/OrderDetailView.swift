@@ -61,11 +61,38 @@ struct L13OrderDetailView: View {
             let next = y < -120
             if next != showTitle { showTitle = next }
         }
+        .task { await reloadLive() }
+    }
+
+    /// Live: the server's text (a dash when missing). Samples: the prototype line.
+    private func fact(_ value: String?, _ sample: CheinCopy) -> String {
+        guard session.data != nil else { return sample.text(lang) }
+        guard let value, !value.isEmpty else { return "—" }
+        return value
+    }
+
+    /// Live: a fresh read of this order (`info`), so deep links and post-write states are the server's.
+    private func reloadLive() async {
+        guard state == "normal", let data = session.data else { return }
+        guard let id = ref ?? (session.orderID.isEmpty ? nil : session.orderID) else {
+            live = "error"
+            return
+        }
+        live = "loading"
+        live = await session.l13LoadOrder(data, id: id)
     }
 
     private func recover() {
         guard retrying == false else { return }
         retrying = true
+        if session.data != nil {
+            Task {
+                await reloadLive()
+                retrying = false
+                if live == "normal" { session.pulse(.success) }
+            }
+            return
+        }
         Task {
             try? await Task.sleep(nanoseconds: 900_000_000)
             retrying = false
@@ -115,11 +142,13 @@ struct L13OrderDetailView: View {
                 consentBlock
                 if paid {
                     section(order.free ? L13Copy.signupInfo : L13Copy.paymentInfo) {
-                        kv(order.free ? L13Copy.signupTime : L13Copy.payTime, L13Copy.payStamp.text(lang))
+                        kv(order.free ? L13Copy.signupTime : L13Copy.payTime, fact(order.facts?.paidAt, L13Copy.payStamp))
                         if !order.free {
                             kv(L13Copy.payMethod, (order.pointYuan > 0 ? L13Copy.wechatPoints : L13Copy.wechat).text(lang))
-                            let txn = L13Fixtures.transaction(for: order.id)
-                            kv(L13Copy.txn, txn) { session.copyOutcome(txn, L13Copy.txnCopied) }
+                            let sampleTxn: String? = L13Fixtures.transaction(for: order.id)
+                            if let txn = session.data == nil ? sampleTxn : order.transactionID {
+                                kv(L13Copy.txn, txn) { session.copyOutcome(txn, L13Copy.txnCopied) }
+                            }
                         }
                     }
                 }
@@ -132,14 +161,17 @@ struct L13OrderDetailView: View {
                 }
                 invoiceBlock
                 section(L13Copy.registrant) {
-                    kv(L13Copy.name, L13Copy.explorer.text(lang)) { session.go("address-list") }
-                    kv(L13Copy.phone, L13Copy.maskedPhone.text(lang))
-                    kv(L13Copy.signupDate, L13Copy.dec10.text(lang))
+                    kv(L13Copy.name, fact(order.facts?.registrant, L13Copy.explorer)) { session.go("address-list") }
+                    kv(L13Copy.phone, fact(order.facts?.phone, L13Copy.maskedPhone))
+                    kv(L13Copy.signupDate, fact(order.facts?.signupDate, L13Copy.dec10))
                 }
                 voucherBlock
-                benefitBlock
-                stampBlock
-                rewardBlock
+                // Chapter benefits, stamps and rewards have no source in the order read: samples only.
+                if session.data == nil {
+                    benefitBlock
+                    stampBlock
+                    rewardBlock
+                }
                 nextBlock
                 policy
                 danger
@@ -358,9 +390,9 @@ struct L13OrderDetailView: View {
                     kv(L13Copy.family, L13Copy.familyShare.text(lang))
                 }
                 if status == .inProgress || status == .completed {
-                    kv(L13Copy.redeemedAt, L13Copy.dec12Evening.text(lang))
+                    kv(L13Copy.redeemedAt, fact(order.facts?.redeemedAt, L13Copy.dec12Evening))
                 }
-                kv(order.explore ? L13Copy.playUntil : L13Copy.benefitUntil, (order.explore ? L13Copy.untilDec26 : L13Copy.untilDec12).text(lang))
+                kv(order.explore ? L13Copy.playUntil : L13Copy.benefitUntil, fact(order.facts?.validUntil, order.explore ? L13Copy.untilDec26 : L13Copy.untilDec12))
                 if status == .completed {
                     kv(L13Copy.tickets, L13Copy.walletRecord.text(lang))
                 }
@@ -632,6 +664,11 @@ struct L13OrderDetailView: View {
             cancel: L13Copy.notNow,
             destructive: true,
             onConfirm: {
+                if let data = session.data {
+                    let id = order.id
+                    Task { _ = await session.l13Finish(await data.cancelOrder(id: id), orderID: id, success: L13Copy.cancelledToast, data: data) }
+                    return
+                }
                 session.updateOrder(order.id) { $0.status = .cancelled }
                 session.toast(L13Copy.cancelledToast, haptic: .success)
             }
@@ -646,6 +683,11 @@ struct L13OrderDetailView: View {
             cancel: L13Copy.notNow,
             destructive: true,
             onConfirm: {
+                if let data = session.data {
+                    let id = order.id
+                    Task { _ = await session.l13Finish(await data.refundOrder(id: id), orderID: id, success: L13Copy.signupCancelled, data: data) }
+                    return
+                }
                 session.updateOrder(order.id) { $0.status = .cancelled }
                 session.toast(L13Copy.signupCancelled, haptic: .success)
             }
@@ -654,6 +696,11 @@ struct L13OrderDetailView: View {
 
     private func pay() {
         guard !paying else { return }
+        if session.data != nil {
+            // Payment stays behind the app's release switch; no simulated success on live orders.
+            session.toast(L13LiveCopy.payUnavailable, haptic: .warning)
+            return
+        }
         paying = true
         session.pulse(.medium)
         Task {

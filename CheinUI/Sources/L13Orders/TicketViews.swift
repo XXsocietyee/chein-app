@@ -2025,7 +2025,7 @@ struct L13CoverHost: View {
         case .ticketMenu(let refundOrderID):
             rows([
                 item(L13Copy.viewOrder) {
-                    let ticket = L13Fixtures.ticket(session.ticketID)
+                    let ticket = session.currentTicket
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("order-detail"))
                 },
@@ -2153,7 +2153,7 @@ struct L13CoverHost: View {
     }
 
     private var info: some View {
-        let coupon = L13Fixtures.coupon(session.couponID)
+        let coupon = session.currentCoupon
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L13KVRow(label: L13Copy.stores.text(lang), value: coupon.merchant.text(lang))
             L13KVRow(label: L13Copy.terms.text(lang), value: coupon.detail.text(lang))
@@ -2174,7 +2174,7 @@ struct L13CoverHost: View {
                 drag = 0
                 stack.removeAll()
                 if refunding {
-                    let ticket = L13Fixtures.ticket(session.ticketID)
+                    let ticket = session.currentTicket
                     session.orderID = ticket.orderID
                     session.go(CheinLink.to("refund"))
                 } else {
@@ -2199,7 +2199,7 @@ struct L13CoverHost: View {
         case .wallet: L13Copy.addWalletTitle
         case .service: L13Copy.contact
         case .couponRules: L13Copy.couponHelp
-        case .couponInfo: L13Fixtures.coupon(session.couponID).name
+        case .couponInfo: session.currentCoupon.name
         case .map(let address): address
         case .call: L13Copy.callTitle
         case .refund: L13Copy.refundAsk
