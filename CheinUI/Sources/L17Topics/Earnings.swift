@@ -1,28 +1,56 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // MARK: - earnings (账户收益)
 
 struct L17Earnings: View {
     @Binding var session: L17Session
     @State private var showContact = false
+    /// Live read (`L17TopicsData.l17Earnings`); nil until the first load or when no provider is registered.
+    @State private var live: CheinLoad<L17LiveEarnings>?
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var empty: Bool { session.pageState == "empty" }
+    /// The live provider, only for the normal prototype state (other states stay previews).
+    private var provider: L17TopicsData? {
+        session.pageState == "normal" ? L17Live.provider : nil
+    }
+
+    /// The page state: the prototype's, or the one the live read reached.
+    private var state: String {
+        guard let provider else { return session.pageState }
+        if !provider.l17SignedIn { return "signed-out" }
+        switch live {
+        case .none, .some(.loading): return "loading"
+        case .some(.failed): return "error"
+        case .some(.empty): return "empty"
+        case .some(.loaded): return "normal"
+        }
+    }
+
+    private var liveValue: L17LiveEarnings? {
+        if case .some(.loaded(let value)) = live { return value }
+        return nil
+    }
+
+    private var empty: Bool { state == "empty" }
 
     /// `BAL` in projects.js. L17Data keeps it as display text.
     private var balance: Double {
-        Double(L17Data.balance.replacingOccurrences(of: ",", with: "")) ?? 0
+        if let liveValue { return liveValue.balance }
+        return Double(L17Data.balance.replacingOccurrences(of: ",", with: "")) ?? 0
     }
 
     var body: some View {
         L17Screen(title: L17Copy("账户收益", "Account earnings")) {
-            switch session.pageState {
+            switch state {
             case "loading":
                 loading
             case "error":
-                L17ErrorState(title: L17Copy("收益加载失败", "Couldn't load earnings")) { session.pageState = "normal" }
+                L17ErrorState(title: L17Copy("收益加载失败", "Couldn't load earnings")) {
+                    if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
+                }
             case "signed-out":
                 L17SignedOut(title: L17Copy("登录后查看账户收益", "Log in to view account earnings")) { session.go("login") }
             default:
@@ -30,6 +58,13 @@ struct L17Earnings: View {
             }
         }
         .cheinWithdrawalContact(isPresented: $showContact)
+        .task { await reload() }
+    }
+
+    private func reload() async {
+        guard let provider, provider.l17SignedIn else { return }
+        live = .loading
+        live = await provider.l17Earnings()
     }
 
     // Hero skeleton (label, amount, four round actions) above the list skeleton, with the `.sk` sweep.
@@ -97,7 +132,7 @@ struct L17Earnings: View {
         VStack(spacing: 0) {
             L17Text(L17Copy("账户收益（元）", "Account earnings (CNY)"), style: .footnote, weight: .medium, color: CheinColor.textTertiary, alignment: .center)
                 .padding(.top, 22)
-            L17EarnCountUp(target: empty ? 0 : balance, animated: session.pageState == "normal")
+            L17EarnCountUp(target: empty ? 0 : balance, animated: state == "normal")
                 .padding(.top, L17Metric.tight)
             HStack(alignment: .top, spacing: CheinSpace.titleToContent) {
                 action("arrow.right", L17Copy("提现", "Withdraw"), primary: true) {
@@ -149,11 +184,32 @@ struct L17Earnings: View {
     }
 
     private var monthRows: [MonthRow] {
+        if let liveValue {
+            return liveValue.month.prefix(5).map { item in
+                let row = L17Live.income(item)
+                return MonthRow(id: row.id, symbol: icon(row.event), title: row.title, tag: tag(row.event), date: row.date, value: "+\(row.amount)", club: false)
+            }
+        }
         var rows = L17Data.income.filter(\.income).prefix(4).map { row in
             MonthRow(id: row.id, symbol: icon(row.event), title: row.title, tag: tag(row.event), date: row.date, value: "+\(row.amount)", club: false)
         }
         rows.append(MonthRow(id: "club-20481", symbol: "person.2", title: L17Copy("核销 #20481", "Redeem #20481"), tag: L17Copy("俱乐部计酬 · 待结清", "Club pay · Pending settlement"), date: L17Copy("12月3日", "Dec 3"), value: "+18.00", club: true))
         return rows
+    }
+
+    private var monthLink: CheinCopy {
+        if let liveValue { return L17Copy("\(liveValue.monthZH) 全部", "\(liveValue.monthEN), all") }
+        return L17Copy("12月 全部", "Dec, all")
+    }
+
+    private var withdrawableText: String {
+        if let liveValue { return liveValue.withdrawable.map { L17Data.money($0) } ?? "—" }
+        return L17Data.money(L17Data.withdrawable)
+    }
+
+    private var pendingText: String {
+        if let liveValue { return liveValue.pending.map { L17Data.money($0) } ?? "—" }
+        return "200.00"
     }
 
     private var month: some View {
@@ -163,7 +219,7 @@ struct L17Earnings: View {
                 Spacer(minLength: L17Metric.tight)
                 Button(action: { session.go("income-detail") }) {
                     HStack(spacing: CheinRadius.xs / 4) {
-                        L17Text(L17Copy("12月 全部", "Dec, all"), style: .footnote, color: CheinColor.textTertiary)
+                        L17Text(monthLink, style: .footnote, color: CheinColor.textTertiary)
                         L17Icon(name: "chevron.right", style: .caption, color: CheinColor.textTertiary)
                     }
                     .frame(minHeight: CheinHit.minimum)
@@ -228,7 +284,7 @@ struct L17Earnings: View {
             L17Text(L17Copy("我的资产", "My assets"), style: .title3, weight: .bold)
             VStack(spacing: 0) {
                 Button(action: { showContact = true }) {
-                    asset(L17Copy("可提现", "Withdrawable"), L17Data.money(L17Data.withdrawable), "dollarsign.circle")
+                    asset(L17Copy("可提现", "Withdrawable"), withdrawableText, "dollarsign.circle")
                 }
                 .buttonStyle(L17EarnRowPress())
                 L17EarnHairline()
@@ -241,7 +297,7 @@ struct L17Earnings: View {
                         confirmID: "pending-ok"
                     ))
                 }) {
-                    asset(L17Copy("待结算", "Awaiting settlement"), "200.00", "clock")
+                    asset(L17Copy("待结算", "Awaiting settlement"), pendingText, "clock")
                 }
                 .buttonStyle(L17EarnRowPress())
             }
@@ -352,8 +408,70 @@ struct L17IncomeDetail: View {
     @State private var segment = 0
     @State private var filter = 0
     @State private var loadingMore = false
+    /// Live ledger (`L17TopicsData.l17Income`): rows of the current filter, the last page read and its phase.
+    @State private var liveRows: [L17Income] = []
+    @State private var livePage = 0
+    @State private var liveHasMore = false
+    @State private var livePhase = "loading"
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The live provider, only for the normal prototype state (other states stay previews).
+    private var provider: L17TopicsData? {
+        // `brand` is the analysis 活动分润 link: the same live ledger, opened on the brand filter.
+        (session.pageState == "normal" || session.pageState == "brand") ? L17Live.provider : nil
+    }
+
+    private var signedOut: Bool {
+        if let provider { return !provider.l17SignedIn }
+        return false
+    }
+
+    /// Prototype state, or the live phase of the ledger read (commission and host share have no live read).
+    private var state: String {
+        guard provider != nil else { return session.pageState }
+        if filter == 3 || segment == 1 { return "empty" }
+        return livePhase
+    }
+
+    private func liveFilter(_ index: Int) -> L17LiveIncomeFilter {
+        switch index {
+        case 1: return .create
+        case 2: return .brand
+        default: return .all
+        }
+    }
+
+    private func reload() async {
+        guard let provider, provider.l17SignedIn, filter != 3 else { return }
+        let requested = filter
+        livePhase = "loading"
+        liveRows = []
+        livePage = 0
+        liveHasMore = false
+        let result = await provider.l17Income(filter: liveFilter(requested), page: 1)
+        guard requested == filter else { return }
+        apply(result, page: 1)
+    }
+
+    private func apply(_ result: CheinLoad<L17LiveIncomePage>, page: Int) {
+        switch result {
+        case .loaded(let value):
+            let rows: [L17Income] = value.rows.map { L17Live.income($0) }
+            if page == 1 { liveRows = rows } else { liveRows += rows }
+            livePage = page
+            liveHasMore = value.hasMore
+            livePhase = liveRows.isEmpty ? "empty" : "normal"
+        case .empty:
+            if page == 1 { liveRows = [] }
+            liveHasMore = false
+            livePhase = liveRows.isEmpty ? "empty" : "normal"
+        case .failed:
+            if page == 1 { livePhase = "error" } else { session.report(L17Copy("加载失败，请重试", "Couldn't load. Try again")) }
+        case .loading:
+            break
+        }
+    }
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -373,9 +491,13 @@ struct L17IncomeDetail: View {
             VStack(alignment: .leading, spacing: 0) {
                 L17EarnSegment(titles: [L17Copy("收益", "Earnings"), L17Copy("分佣", "Commission")], selection: $segment)
                     .padding(.horizontal, L17Metric.inset)
-                if session.pageState == "error" {
+                if signedOut {
+                    L17SignedOut(title: L17Copy("登录后查看收益明细", "Log in to view earnings details")) { session.go("login") }
+                } else if state == "error" {
                     filterBar
-                    L17ErrorState(title: L17Copy("收益明细加载失败", "Couldn't load earnings details")) { session.pageState = "normal" }
+                    L17ErrorState(title: L17Copy("收益明细加载失败", "Couldn't load earnings details")) {
+                        if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
+                    }
                 } else if segment == 1 {
                     commission
                         .padding(.top, L17Metric.stack)
@@ -391,6 +513,7 @@ struct L17IncomeDetail: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .cheinWithdrawalContact(isPresented: $showContact)
+        .task(id: filter) { await reload() }
         .onChange(of: session.dialogTick) { _, _ in
             if session.dialogPick == "income-ok" {
                 session.report(L17Copy("好", "OK"))
@@ -417,13 +540,17 @@ struct L17IncomeDetail: View {
     @ViewBuilder
     private var rows: some View {
         let list = filtered
-        if filter == 3 {
-            if session.pageState == "empty" {
+        if provider != nil && state == "loading" {
+            L17Skeleton()
+                .l17EarnShimmer()
+                .padding(.top, L17Metric.stack)
+        } else if filter == 3 {
+            if state == "empty" {
                 L17EmptyState(symbol: "tray", title: L17Copy("还没有合作结算", "No partner settlements yet"))
             } else {
                 profit
             }
-        } else if list.isEmpty || (session.pageState == "capsule-empty" && filter == 0) {
+        } else if list.isEmpty || (state == "capsule-empty" && filter == 0) {
             L17EmptyState(symbol: "tray", title: emptyTitle)
         } else {
             VStack(spacing: 0) {
@@ -440,7 +567,18 @@ struct L17IncomeDetail: View {
 
     @ViewBuilder
     private var footer: some View {
-        if filter == 0 && !session.incomeLoadedMore && session.pageState != "empty" {
+        if provider != nil {
+            if liveHasMore {
+                L17EarnPill(title: L17Copy("加载更多", "Load more"), kind: .secondary, busy: loadingMore, compact: true) {
+                    loadMoreLive()
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                L17Text(L17Copy("没有更多了", "No more"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .transition(.opacity)
+            }
+        } else if filter == 0 && !session.incomeLoadedMore && session.pageState != "empty" {
             L17EarnPill(title: L17Copy("加载更多", "Load more"), kind: .secondary, busy: loadingMore, compact: true) {
                 loadMore()
             }
@@ -449,6 +587,24 @@ struct L17IncomeDetail: View {
             L17Text(L17Copy("没有更多了", "No more"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                 .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .transition(.opacity)
+        }
+    }
+
+    /// Next ledger page from the live provider; rows slide in like the prototype's second page.
+    private func loadMoreLive() {
+        guard !loadingMore, let provider else { return }
+        let requested = filter
+        let next = livePage + 1
+        loadingMore = true
+        Task { @MainActor in
+            let result = await provider.l17Income(filter: liveFilter(requested), page: next)
+            loadingMore = false
+            guard requested == filter else { return }
+            if reduceMotion {
+                apply(result, page: next)
+            } else {
+                withAnimation(CheinMotion.pop) { apply(result, page: next) }
+            }
         }
     }
 
@@ -505,6 +661,7 @@ struct L17IncomeDetail: View {
     }
 
     private var filtered: [L17Income] {
+        if provider != nil { return filter == 3 ? [] : liveRows }
         if session.pageState == "empty" || session.pageState == "capsule-empty" { return [] }
         var all = L17Data.income
         if session.incomeLoadedMore { all += L17Data.moreIncome }
@@ -524,7 +681,7 @@ struct L17IncomeDetail: View {
 
     @ViewBuilder
     private var commission: some View {
-        if session.pageState == "empty" {
+        if state == "empty" {
             L17EmptyState(symbol: "tray", title: L17Copy("还没有分佣", "No commissions yet"))
         } else {
             VStack(spacing: L17Metric.stack) {
@@ -625,21 +782,69 @@ struct L17Analysis: View {
     /// Each mode keeps its own selected bar, as the prototype renders one card per pane.
     @State private var picks = [5, 5]
     @State private var grown = false
+    /// Live analysis (`L17TopicsData.l17Analysis`); nil until the first load or when no provider is registered.
+    @State private var live: CheinLoad<L17LiveAnalysis>?
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The live provider, only for the normal prototype state (other states stay previews).
+    private var provider: L17TopicsData? {
+        session.pageState == "normal" ? L17Live.provider : nil
+    }
+
+    private var liveValue: L17LiveAnalysis? {
+        if case .some(.loaded(let value)) = live { return value }
+        return nil
+    }
+
+    private var state: String {
+        guard let provider else { return session.pageState }
+        if !provider.l17SignedIn { return "signed-out" }
+        switch live {
+        case .none, .some(.loading): return "loading"
+        case .some(.failed): return "error"
+        case .some(.empty): return "empty"
+        case .some(.loaded(let value)):
+            let total = value.income.reduce(0, +) + value.withdraw.reduce(0, +)
+            return total > 0 ? "normal" : "empty"
+        }
+    }
+
+    private func reload() async {
+        guard let provider, provider.l17SignedIn else { return }
+        live = .loading
+        live = await provider.l17Analysis()
+    }
+
+    private var months: [CheinCopy] {
+        if let liveValue, liveValue.months.count == 6 { return liveValue.months.map { L17Live.month($0) } }
+        return L17Data.months
+    }
+
+    /// (label, amount, income-detail state) — the prototype's SOURCES shape.
+    private var sourceRows: [(CheinCopy, Double, String)] {
+        if let liveValue {
+            return liveValue.sources.filter { $0.amount > 0 }.map { source in
+                (L17Live.source(source.key), source.amount, source.key == "activity" ? "brand" : "normal")
+            }
+        }
+        return L17Data.sources
+    }
 
     var body: some View {
         L17Screen(title: L17Copy("分析", "Analytics")) {
             VStack(alignment: .leading, spacing: 0) {
                 L17EarnSegment(titles: [L17Copy("收入", "Income"), L17Copy("提现", "Withdraw")], selection: $mode)
                     .padding(.horizontal, L17Metric.inset)
-                switch session.pageState {
+                switch state {
                 case "loading":
                     L17Skeleton()
                         .l17EarnShimmer()
                         .padding(.top, L17Metric.inset)
                 case "error":
-                    L17ErrorState(title: L17Copy("分析数据加载失败", "Couldn't load analytics")) { session.pageState = "normal" }
+                    L17ErrorState(title: L17Copy("分析数据加载失败", "Couldn't load analytics")) {
+                        if provider != nil { Task { await reload() } } else { session.pageState = "normal" }
+                    }
                 case "signed-out":
                     L17SignedOut(title: L17Copy("登录后查看", "Log in to view")) { session.go("login") }
                 default:
@@ -659,10 +864,14 @@ struct L17Analysis: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .task { await reload() }
     }
 
     private var series: [Double] {
-        if session.pageState == "empty" { return Array(repeating: 0, count: 6) }
+        if state == "empty" { return Array(repeating: 0, count: 6) }
+        if let liveValue, liveValue.income.count == 6, liveValue.withdraw.count == 6 {
+            return mode == 0 ? liveValue.income : liveValue.withdraw
+        }
         return mode == 0 ? L17Data.incomeSeries : L17Data.withdrawSeries
     }
 
@@ -672,7 +881,7 @@ struct L17Analysis: View {
         let values = series
         let peak = Swift.max(values.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 0) {
-            L17Text(L17Copy("\(L17Data.months[selected].zh)\(mode == 0 ? "收入" : "提现")", "\(L17Data.months[selected].en) \(mode == 0 ? "income" : "withdrawals")"), style: .footnote, color: CheinColor.textTertiary)
+            L17Text(L17Copy("\(months[selected].zh)\(mode == 0 ? "收入" : "提现")", "\(months[selected].en) \(mode == 0 ? "income" : "withdrawals")"), style: .footnote, color: CheinColor.textTertiary)
             Text(verbatim: "¥\(L17Data.money(values[selected]))")
                 // `.topic-template-an-v`: 700 34px → largeTitle.
                 .font(.chein(.largeTitle, weight: .bold))
@@ -709,7 +918,7 @@ struct L17Analysis: View {
                         .animation(reduceMotion ? nil : CheinMotion.push, value: mode)
                         .animation(reduceMotion ? nil : CheinMotion.glass, value: on)
                 }
-                L17Text(L17Data.months[index], style: .caption, weight: on ? .semibold : .regular, color: on ? CheinColor.textPrimary : CheinColor.textTertiary, alignment: .center)
+                L17Text(months[index], style: .caption, weight: on ? .semibold : .regular, color: on ? CheinColor.textPrimary : CheinColor.textTertiary, alignment: .center)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -717,7 +926,7 @@ struct L17Analysis: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L17PressStyle())
-        .accessibilityLabel(Text(L17Copy("\(L17Data.months[index].zh) \(yuan(value)) 元", "\(L17Data.months[index].en) \(yuan(value)) CNY").text(lang)))
+        .accessibilityLabel(Text(L17Copy("\(months[index].zh) \(yuan(value)) 元", "\(months[index].en) \(yuan(value)) CNY").text(lang)))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -747,14 +956,15 @@ struct L17Analysis: View {
             // `.topic-template-an-sec`: 700 17px → body bold.
             L17Text(L17Copy("收入来源", "Income source"), style: .body, weight: .bold)
                 .padding(.bottom, CheinRadius.xs / 2)
-            if session.pageState == "empty" {
+            if state == "empty" || sourceRows.isEmpty {
                 L17Text(L17Copy("这个月还没有收入", "No income this month yet"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, L17Metric.block)
                     .padding(.bottom, L17Metric.tight)
             } else {
-                let total = L17Data.sources.reduce(0) { $0 + $1.1 }
-                ForEach(Array(L17Data.sources.enumerated()), id: \.offset) { _, source in
+                let rows = sourceRows
+                let total = Swift.max(rows.reduce(0) { $0 + $1.1 }, 0.01)
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, source in
                     Button(action: {
                         // projects.js SOURCES: push income-detail with pstate 'brand' for 活动分润.
                         session.go("income-detail", params: [:], state: source.2 == "brand" ? "brand" : "normal")
