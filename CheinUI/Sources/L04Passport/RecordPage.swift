@@ -740,7 +740,7 @@ private struct L04TextBusy: View {
             }
             .frame(minHeight: CheinHit.minimum)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L04Press())
         .disabled(busy)
         .accessibilityLabel(Text(label.text(lang)))
     }
