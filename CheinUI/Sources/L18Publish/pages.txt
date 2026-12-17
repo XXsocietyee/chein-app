@@ -8,3 +8,4 @@ topic-pricing
 topic-pricing-partner
 topic-merchant-info
 topic-merchant-apply
+game-import

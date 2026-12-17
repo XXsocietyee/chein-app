@@ -54,6 +54,11 @@ public enum L18Publish {
             id: "topic-merchant-apply",
             title: "商家报名",
             states: ["normal", "loading", "error", "signed-out", "not-merchant", "missing-param", "submitting", "success", "review"]
+        ),
+        CheinPageSpec(
+            id: "game-import",
+            title: "导入游戏",
+            states: ["normal", "filled", "reading", "checking", "ready", "confirm", "failed", "done", "signed-out"]
         )
     ]
 }
@@ -103,6 +108,8 @@ public struct L18PublishScreen: View {
             TopicMerchantInfoScreen(state: state, params: params)
         case "topic-merchant-apply":
             TopicMerchantApplyScreen(state: state, params: params)
+        case "game-import":
+            GameImportScreen(state: state)
         default:
             CheinRoutedPage(id: pageID, state: state) { Color.clear.cheinGround(.content) }
         }
