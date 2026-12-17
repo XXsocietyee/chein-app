@@ -18,6 +18,10 @@ struct L02ScanEntry: View {
     @State private var okTick = 0
     @State private var badTick = 0
     @State private var toolTick = 0
+    /// Live: the app's camera scanner and the landing for codes that have no native page.
+    @State private var liveScanner = false
+    @State private var liveScanned: String?
+    @State private var liveLanding: L02SCLanding?
 
     init(state: String) {
         self.state = state
@@ -46,6 +50,40 @@ struct L02ScanEntry: View {
         .cheinHaptic(.success, trigger: okTick)
         .cheinHaptic(.error, trigger: badTick)
         .cheinHaptic(.light, trigger: toolTick)
+        .sheet(isPresented: $liveScanner, onDismiss: openLiveScanned) {
+            if let data = L02SocialLive.data {
+                data.scanner { raw in
+                    liveScanned = raw
+                    liveScanner = false
+                }
+            }
+        }
+        .sheet(item: $liveLanding) { landing in
+            landing.view
+        }
+    }
+
+    /// Live: route a scanned or typed code through the app. Supported codes open their page; others say so.
+    private func resolveLive(_ raw: String) {
+        guard let data = L02SocialLive.data else { return }
+        switch data.scan(raw) {
+        case .open(let page, let params):
+            mode = "normal"
+            okTick += 1
+            session.open(CheinLink.to(page), params: params)
+        case .landing(let view):
+            mode = "normal"
+            okTick += 1
+            liveLanding = L02SCLanding(view: view)
+        case .invalid:
+            withAnimation(CheinMotion.glass) { mode = "invalid" }
+        }
+    }
+
+    private func openLiveScanned() {
+        guard let raw = liveScanned else { return }
+        liveScanned = nil
+        resolveLive(raw)
     }
 
     @ViewBuilder
@@ -157,7 +195,14 @@ struct L02ScanEntry: View {
                 title: CheinCopy(zh: "模拟扫码", en: "Simulate scan"),
                 label: CheinCopy(zh: "模拟扫到门店码", en: "Simulate scanning shop code")
             ) {
-                mode = "found"
+                if L02SocialLive.data != nil {
+                    // Live: the real camera scanner instead of the simulated shop code.
+                    toolTick += 1
+                    mode = "normal"
+                    liveScanner = true
+                } else {
+                    mode = "found"
+                }
             }
             tool(
                 system: "photo",
@@ -307,6 +352,11 @@ struct L02ScanEntry: View {
             session.say(CheinCopy(zh: "请输入城瘾码", en: "Enter a Chein code"), lang)
             return
         }
+        if L02SocialLive.data != nil {
+            let typed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+            close { resolveLive(typed) }
+            return
+        }
         close { mode = "found" }
     }
 
@@ -385,6 +435,11 @@ fileprivate extension View {
 }
 
 // MARK: - viewfinder
+
+fileprivate struct L02SCLanding: Identifiable {
+    let id = UUID()
+    let view: AnyView
+}
 
 fileprivate struct L02SCFrame: View {
     let found: Bool
