@@ -177,7 +177,7 @@ struct L16BadgeWallTabs: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L16BadgeWallPress())
                 .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
             }
         }

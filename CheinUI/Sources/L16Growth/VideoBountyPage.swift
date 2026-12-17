@@ -63,7 +63,7 @@ private struct L16BountyTabs: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L16Press())
                 .accessibilityAddTraits(index == i ? AccessibilityTraits.isSelected : AccessibilityTraits())
             }
         }
@@ -816,6 +816,6 @@ private struct L16BountyDangerPill: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(L16Press())
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }

@@ -542,7 +542,7 @@ private struct L16BoardPeriod: View {
                         }
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L16Press())
                 .accessibilityAddTraits(index == i ? .isSelected : AccessibilityTraits())
             }
         }
