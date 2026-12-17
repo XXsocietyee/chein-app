@@ -176,6 +176,10 @@ public struct L09LiveFunds: Sendable, Equatable {
 /// `CheinLoad.failed(message:)` uses this message for a transport failure, so the page shows its offline state.
 public enum L09LoadMessage {
     public static let offline = "l09.offline"
+    /// The server refused the read for this role (or the account manages no club).
+    public static let noPermission = "l09.no-permission"
+    /// The page has no real club / member / registration to read.
+    public static let missingParam = "l09.missing-param"
 }
 
 enum L09Live {

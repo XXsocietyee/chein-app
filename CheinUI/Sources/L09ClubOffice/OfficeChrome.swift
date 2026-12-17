@@ -218,6 +218,8 @@ struct OfficeHost<Content: View>: View {
 struct OfficeLinkedPage: View {
     let pageID: String
     @Environment(\.office) private var office
+    /// The pushing page's params: an in-lane push keeps its `clubId` unless the link names another.
+    @Environment(\.officeParams) private var parentParams
 
     /// Pages this lane owns open in place (inside the current `OfficeHost`, keeping `memberId` / `state`);
     /// every other page id is pushed as the owning lane's real screen through `CheinRoutedPage`, with
@@ -226,10 +228,13 @@ struct OfficeLinkedPage: View {
         let route = OfficeRoutes.parse(pageID)
         let params = OfficeRoutes.params(pageID)
         let linkedState = params["state"] ?? "normal"
+        let merged: [String: String] = parentParams.merging(params) { (_: String, new: String) -> String in new }
         if route.id == "club-customer-detail" {
             CustomerDetailScreen(state: linkedState, memberId: route.memberId ?? 41)
+                .environment(\.officeParams, merged)
         } else if L09ClubOffice.pages.contains(where: { $0.id == route.id }) {
-            L09ClubOffice.page(id: route.id, state: linkedState)
+            L09ClubOffice.page(id: route.id, state: linkedState, params: merged)
+                .environment(\.officeParams, merged)
         } else {
             CheinRoutedPage(id: route.id, state: linkedState, params: params) { laneFallback(route.id) }
         }

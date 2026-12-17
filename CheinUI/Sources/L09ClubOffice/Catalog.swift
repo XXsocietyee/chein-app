@@ -49,8 +49,21 @@ public enum L09ClubOffice {
     ]
 
     public static func screen(id: String, state: String = "normal") -> some View {
-        OfficeEntry(id: id, state: state)
+        OfficeEntry(id: id, state: state, params: [:])
     }
+
+    /// The same entry with the link's query (`clubId`, `memberId`, `registrationId`), so a live page reads the
+    /// record the link names. `CheinAppRoot` can pass its `params` here instead of calling `screen(id:state:)`.
+    public static func screen(id: String, state: String, params: [String: String]) -> some View {
+        OfficeEntry(id: id, state: state, params: params)
+    }
+
+    /// Wave 2: every office page reads live data once the app registered `L09ClubOfficeData`, so a signed-in
+    /// account never sees the old club screens from this lane.
+    static let livePageIDs: Set<String> = [
+        "club-workbench", "club-settlement", "club-checkin", "club-customers", "club-customer-detail",
+        "club-event-ops", "club-governance", "club-payout"
+    ]
 
     /// Re-select real records in the host. Only the host may decide whether settlement is available.
     static func hostedDestination(for id: String) -> String? {
@@ -67,6 +80,11 @@ public enum L09ClubOffice {
 
     @ViewBuilder
     static func page(id: String, state: String) -> some View {
+        page(id: id, state: state, params: [:])
+    }
+
+    @ViewBuilder
+    static func page(id: String, state: String, params: [String: String]) -> some View {
         switch id {
         case "club-workbench":
             WorkbenchScreen(state: state)
@@ -75,7 +93,7 @@ public enum L09ClubOffice {
         case "club-customers":
             CustomersScreen(state: state)
         case "club-customer-detail":
-            CustomerDetailScreen(state: state)
+            CustomerDetailScreen(state: state, memberId: L09Params.int(params, "memberId") ?? 41)
         case "club-settlement":
             SettlementScreen(state: state)
         case "club-payout":
@@ -85,7 +103,7 @@ public enum L09ClubOffice {
         case "club-governance":
             GovernanceScreen(state: state)
         default:
-            CheinRoutedPage(id: id, state: state)
+            CheinRoutedPage(id: id, state: state, params: params)
         }
     }
 }
@@ -93,27 +111,23 @@ public enum L09ClubOffice {
 private struct OfficeEntry: View {
     let id: String
     let state: String
+    let params: [String: String]
     @Environment(\.cheinSessionPage) private var sessionPage
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.dismiss) private var dismiss
 
-    /// `club-workbench` and `club-settlement` read live data natively once the app registered `L09ClubOfficeData`.
-    /// The other office ids that the host re-selects through `club-workbench` (check-in, customers, event ops,
-    /// governance) open the same live workbench, which resolves the owned club and opens its 管理 tab.
-    static let livePages: Set<String> = ["club-workbench", "club-settlement"]
-
-    @MainActor private var liveDestination: String? {
-        guard sessionPage != nil, CheinData.resolve(L09ClubOfficeData.self) != nil,
-              let destination = L09ClubOffice.hostedDestination(for: id),
-              OfficeEntry.livePages.contains(destination) else { return nil }
-        return destination
+    /// Signed in with `L09ClubOfficeData` registered: the page itself, reading live data (wave 2 — no office id
+    /// bridges to an old screen any more). The page's own state follows the live read, so it starts at `normal`.
+    @MainActor private var isLive: Bool {
+        sessionPage != nil && CheinData.resolve(L09ClubOfficeData.self) != nil && L09ClubOffice.livePageIDs.contains(id)
     }
 
     var body: some View {
-        if let destination = liveDestination {
+        if isLive {
             OfficeHost {
-                L09ClubOffice.page(id: destination, state: "normal")
+                L09ClubOffice.page(id: id, state: "normal", params: params)
             }
+            .environment(\.officeParams, params)
         } else if let sessionPage {
             if let destination = L09ClubOffice.hostedDestination(for: id),
                let path = CheinSessionPage.path(for: destination) {
@@ -134,8 +148,9 @@ private struct OfficeEntry: View {
             }
         } else {
             OfficeHost {
-                L09ClubOffice.page(id: id, state: state)
+                L09ClubOffice.page(id: id, state: state, params: params)
             }
+            .environment(\.officeParams, params)
         }
     }
 }
