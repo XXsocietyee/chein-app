@@ -1235,7 +1235,7 @@
   /* ---------------- 地图模式: a separate full-screen page (owner review 5) ---------------- */
   P.page({
     id: 'publish-map', title: '地图模式', area: '发布', route: '/pages/publish/fabu/index?view=map', large: false,
-    states: ['normal', 'empty'],
+    states: ['normal', 'empty', 'no-permission'],
     nav: { clear: true, title: '地图模式', right: [{ icon: 'search', label: '搜索地点', on: { toast: '搜索地点（原型）' } }] },
     render: ({ state }) => {
       const S = curS();
@@ -1246,6 +1246,7 @@
       return `<div class="tt5-map" data-tt5-map>
         <div class="bg" style="background-image:url(assets/gameplay/map-9914601-dark.jpg)"></div><svg class="ln" aria-hidden="true"></svg>
         ${nodes.map((x, i) => `<button class="tt5-pin${i === sel ? ' on' : ''}" data-i="${i}" style="left:${x.n.mx}%;top:${x.n.my}%" aria-label="第 ${i + 1} 个节点 ${esc(x.n.name)}，拖动可移动">${i + 1}</button>`).join('')}
+        ${state === 'no-permission' ? `<div class="banner" style="position:absolute;left:16px;right:16px;top:12px;z-index:3">${I('pin', 16)}<span style="flex:1">定位未开启，地图停在市中心；仍可手动放节点</span><button class="link" data-dialog='{"title":"允许城瘾使用你的位置？","msg":"用于把地图移到你附近，方便放节点","ok":"允许","then":{"state":"normal"}}'>开启</button></div>` : ''}
         <div class="tt5-mbot">${card}</div>
         <button class="tt5-fab" data-tt5-add aria-label="添加节点">${I('plus', 24)}</button>
         <p class="tt5-mhint">拖动编号可移动节点位置</p>

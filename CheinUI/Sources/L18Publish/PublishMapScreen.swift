@@ -105,6 +105,12 @@ struct PublishMapScreen: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, CheinSpace.cta + CheinSpace.titleToContent)
                     .allowsHitTesting(false)
+                if live == "no-permission" {
+                    locationBanner
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinSpace.cta + CheinSpace.titleToContent + CheinSpace.sectionTop)
+                        .transition(.opacity)
+                }
                 VStack(spacing: CheinSpace.cardGap) {
                     Spacer(minLength: 0)
                     HStack {
@@ -344,6 +350,33 @@ struct PublishMapScreen: View {
         }
         .buttonStyle(L18PressStyle(scale: 0.9))
         .accessibilityLabel(CheinCopy(zh: "添加节点", en: "Add stop").text(lang))
+    }
+
+    /// State gap (create area): location is off. The map stays on the city centre and stops can still be placed by hand.
+    private var locationBanner: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            Image(systemName: "location.slash")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.warning)
+                .accessibilityHidden(true)
+            L18Label(
+                copy: CheinCopy(zh: "定位未开启，地图停在市中心；仍可手动放节点", en: "Location is off, so the map stays on the city centre. You can still place stops by hand."),
+                style: .footnote,
+                color: CheinColor.textPrimary
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                pickTick += 1
+                withAnimation(CheinMotion.pop) { live = "normal" }
+                report(CheinCopy(zh: "已允许使用位置", en: "Location allowed"))
+            } label: {
+                L18Label(copy: CheinCopy(zh: "开启", en: "Turn on"), style: .footnote, weight: .semibold, color: CheinColor.textPrimary)
+                    .frame(minHeight: CheinHit.minimum)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.card))
     }
 
     private var hint: some View {

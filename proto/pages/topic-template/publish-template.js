@@ -548,10 +548,12 @@
 
   P.page({
     id: 'publish-template', title: '创建节点玩法', area: '发布', route: '/pages/publish/template-intro/index',
-    states: ['normal', 'loading', 'error', 'empty', 'failed'],
+    states: ['normal', 'loading', 'error', 'empty', 'failed', 'signed-out'],
     refs: { normal: 'B45-template-intro' },
     nav: { title: '', clear: true, right: [{ icon: 'info', label: '说明', on: { dialog: { title: '创建节点玩法', msg: '把你玩过的一段路，做成别人也能走的玩法。开始创建后直接进入编辑器，名字在编辑器顶部填写。', cancel: false, ok: '知道了' } } }] },
     render: ({ state }) => {
+      // state gap (create area): creating a play needs an account — guests see the sign-in box, not a form they cannot save
+      if (state === 'signed-out') return `<div style="height:60px"></div>${ui.signedOut({ detail: '登录后创建节点玩法，草稿会保存在你的账号里' })}`;
       const showField = state === 'normal' || state === 'failed';
       const stage = state === 'loading'
         ? `<div class="topic-template-pi-stage" aria-busy="true">${'<div class="sk" style="height:80px"></div>'.repeat(3)}</div>`

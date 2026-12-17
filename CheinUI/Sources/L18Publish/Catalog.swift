@@ -8,7 +8,7 @@ public enum L18Publish {
         CheinPageSpec(
             id: "publish-template",
             title: "创建节点玩法",
-            states: ["normal", "loading", "error", "empty", "failed"]
+            states: ["normal", "loading", "error", "empty", "failed", "signed-out"]
         ),
         CheinPageSpec(
             id: "template-editor",
@@ -33,7 +33,7 @@ public enum L18Publish {
         CheinPageSpec(
             id: "publish-map",
             title: "地图模式",
-            states: ["normal", "empty"]
+            states: ["normal", "empty", "no-permission"]
         ),
         CheinPageSpec(
             id: "topic-pricing",
