@@ -168,3 +168,27 @@ builds green. Your job (branch `cloud/ci-retire`, draft PR into `swift/cheinui-o
    You can't compile Swift on Linux: grep each deleted type name (from `git show b5040145e --stat` + the
    deleted files' declarations) across `Tests/` and fix references. List anything uncertain in the PR body.
 4. All the python checks above must pass locally before you finish. Don't wait on the macOS queue.
+
+---
+
+# Wave 4 (12-17) — Linux-side checks + state parity audits (no macOS needed)
+
+Branch `cloud/w4-<name>` from `origin/swift/cheinui-only`, draft PR into it. Don't wait for macOS CI.
+
+## contract-triage
+`python3 -m unittest discover -s Tests/ContractChecks -p 'test_*.py'` currently: 331 failures / 413 errors of 6214.
+Baseline: run the same at commit `5a5c0920b` (before the old-screen retirement, `git worktree add` it).
+Fix only **regressions** (fail now, pass at baseline): if the check guarded a deleted old screen/file, delete
+that assertion or test; if it guards Core/auth/privacy/money/production safety, keep it and fix the
+reference. Then `tools/current_ci.py check`, its unit tests and `tools/check_scaffold.py` must pass (the
+ci-retire branch started this; build on whatever is merged). PR body: regression list before/after, and the
+pre-existing failures you left alone (count by file).
+
+## parity-<area> (area = home+discover+messages | roam+play+passport | clubs+teams+office | account+orders+wallet+create)
+For every page id in your area's lanes (`CheinUI/Sources/<Lane>/pages.txt` + `CheinPageSpec` states) compare
+the prototype (`proto/pages/**`, `Proto.page({states, sheets, render, bind})`) with the native page:
+1. every prototype state exists natively and renders the same content blocks (title, sections, buttons, copy zh+en);
+2. every interaction in `bind` (tap targets, sheets, long-press menus, swipe actions, haptic names) exists natively;
+3. live-mode: the page shows loading / empty / error / signed-out where the live provider can return them.
+Fix gaps in CheinUI only (lane files; no CheinDesign/CheinRoute edits). Commit per page. PR body: table
+`page | state/interaction | was | now`. Anything you can't decide → "owner" column.
