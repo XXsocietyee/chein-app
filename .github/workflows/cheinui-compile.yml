@@ -34,7 +34,7 @@ jobs:
       - name: Errors (one per line, for the lane to fix)
         if: failure()
         run: |
-          grep -oE "Sources/[^ ]*: error: .*" cheinui.log | sort -u | head -200
+          grep -oE "Sources/[^ ]*: error: .*" cheinui.log | sort -u | head -200 || true
   app:
     runs-on: macos-26
     timeout-minutes: 90
@@ -59,4 +59,4 @@ jobs:
       - name: Errors (one per line, for the lane to fix)
         if: failure()
         run: |
-          grep -oE "(App|CheinUI|Core)/[^ ]*: error: .*" app.log | sort -u | head -200
+          grep -oE "(App|CheinUI|Core)/[^ ]*: error: .*" app.log | sort -u | head -200 || true

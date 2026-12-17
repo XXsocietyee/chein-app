@@ -71,3 +71,9 @@ permission, expired/removed objects, first use) and compare with the states the 
 Areas: **clubs** (L08 + L09 + L10: club detail incl. 管理 tab, workbench, members, office pages, teams);
 **play** (L03, L05, L19, L20: roam, journey, games, play); **account** (L06, L11–L15: messages, checkout, passes,
 orders, wallet, account); **create** (L16–L18 + L01/L02 roots: growth, topics, publish, home, discover).
+
+## CI note (12-17 06:12Z)
+The first version of `.github/workflows/cheinui-compile.yml` was invalid YAML (every run "failed" in 0 s with
+"workflow file issue"). Fixed on `swift/cheinui-only` at 1bc6ebd7d. Run `git fetch origin swift/cheinui-only &&
+git merge origin/swift/cheinui-only` on your branch and push; ignore any 0-second "push" failures from before that.
+The real result is the `pull_request` run of "CheinUI compile check" (jobs `cheinui` and `app`).
