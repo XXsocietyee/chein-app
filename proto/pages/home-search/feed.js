@@ -131,22 +131,24 @@
     { id: 'a5', title: '城市相机 · 秋日限定', sub: '用一卷胶片记住梧桐区', tab: 2, status: '已结束', v: '', time: '10月1日 - 11月15日', city: '上海', n: 2310, pct: 100, img: 'assets/city-camera.jpg', mine: true },
   ];
   const EMPTY = ['暂无进行中的活动', '暂无即将上线的活动', '暂无已结束的活动', '还没有参与的活动'];
-  const oe = (e, i) => `<div class="${K}oe" style="animation-delay:${i * 50}ms"${a({ push: 'activity-detail', params: { id: e.id } })} aria-label="查看活动 ${esc(e.title)}"><div class="cv"${e.img ? ` style="background-image:url(${e.img})"` : ` role="img" aria-label="${esc(e.title)} 暂无封面"`}>${e.img ? '' : I('route', 40)}</div><div class="bd"><div class="tr"><b>${esc(e.title)}</b><span class="chip ${e.v}">${e.live ? I('play', 10) : ''}${e.status}</span></div><div class="sub">${esc(e.sub)}</div>${e.gap ? `<div class="small" style="margin-top:6px;color:#FFB340">${esc(e.gap)}</div>` : ''}<div class="mt">${esc(e.time)} · ${esc(e.city)} · ${e.n != null ? e.n.toLocaleString() + ' 人' : '—'}参与</div>${e.pct >= 0 ? `<div class="pg"><span class="b"><i style="width:${e.pct}%"></i></span><span>全城已点亮 ${e.pct}%</span></div>` : ''}</div></div>`;
+  const oe = (e, i) => `<div class="${K}oe" style="animation-delay:${i * 50}ms"${a({ push: 'official-detail', params: { id: e.id } })} aria-label="查看活动 ${esc(e.title)}"><div class="cv"${e.img ? ` style="background-image:url(${e.img})"` : ` role="img" aria-label="${esc(e.title)} 暂无封面"`}>${e.img ? '' : I('route', 40)}</div><div class="bd"><div class="tr"><b>${esc(e.title)}</b><span class="chip ${e.v}">${e.live ? I('play', 10) : ''}${e.status}</span></div><div class="sub">${esc(e.sub)}</div>${e.gap ? `<div class="small" style="margin-top:6px;color:#FFB340">${esc(e.gap)}</div>` : ''}<div class="mt">${esc(e.time)} · ${esc(e.city)} · ${e.n != null ? e.n.toLocaleString() + ' 人' : '—'}参与</div>${e.pct >= 0 ? `<div class="pg"><span class="b"><i style="width:${e.pct}%"></i></span><span>全城已点亮 ${e.pct}%</span></div>` : ''}</div></div>`;
   const evList = (tab, kw) => {
     const arr = EV.filter((e) => (tab === 3 ? e.mine : e.tab === tab) && (!kw || (e.title + e.sub + e.city).toLowerCase().includes(kw.toLowerCase())));
     const sum = arr.length ? (P.lang() === 'en' ? `${arr.length} ${['ongoing', 'upcoming', 'ended', 'joined'][tab]} ${arr.length === 1 ? 'event' : 'events'}` : `共 ${arr.length} 场${['进行中', '即将上线', '已结束', '我参与的'][tab]}活动`) : '';
     const body = arr.length ? arr.map(oe).join('') : P.ui.empty({ icon: tab === 1 ? 'clock' : 'calendar', title: kw ? '没有找到相关活动' : EMPTY[tab], detail: kw ? `换个关键词试试，当前：「${kw}」` : '' });
-    return `<div class="${K}sum"><span>${sum}</span></div>${body}`;
+    return `<div class="${K}sum"><span>${sum}</span><span class="row" style="gap:14px"><button class="link small" data-push="official-mine">我发布的</button><button class="link small" data-push="official-inbox">邀约</button></span></div>${body}`;
   };
+  const manageRow = (inbox) => `<div class="between" style="margin:0 16px 8px"><span></span><span class="row" style="gap:14px"><button class="link small" data-push="official-mine">我发布的</button>${inbox ? '<button class="link small" data-push="official-inbox">邀约</button>' : ''}</span></div>`;
   P.page({
     id: 'activity-list', title: '官方活动', area: '首页', route: '/pages/activity/list/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing'],
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'refreshing', 'denied'],
     render: ({ state }) => {
-      const top = `<div class="searchf" style="margin-bottom:10px" data-hsal="sf">${I('search', 16)}<input placeholder="搜索活动名称或城市" aria-label="搜索活动" data-hsal="kw"></div><div class="chips" data-hsal="tabs">${['进行中', '即将上线', '已结束', '我的'].map((t, i) => `<button class="${i ? '' : 'sel'}" data-i="${i}">${t}</button>`).join('')}</div><div style="height:10px"></div>`;
-      if (state === 'loading') return top + `<div class="pad gap12">${'<div class="sk" style="height:250px;border-radius:16px"></div>'.repeat(2)}</div>`;
-      if (state === 'error') return top + P.ui.error({ title: '活动列表没能打开' });
-      if (state === 'signed-out') return top.replace('class="sel" data-i="0"', 'data-i="0"').replace('<button class="" data-i="3">', '<button class="sel" data-i="3">') + `<div data-hsal="out">${P.ui.signedOut({ title: '登录后查看我的活动', detail: '你参与过的官方活动会出现在这里' })}</div>`;
-      if (state === 'empty') return top + `<div data-hsal="out">${P.ui.empty({ icon: 'calendar', title: EMPTY[0] })}</div>`;
+      const top = `<div class="searchf" style="margin-bottom:10px" data-hsal="sf">${I('search', 16)}<input placeholder="搜索活动名称或城市" aria-label="搜索活动" data-hsal="kw"></div><div class="chips" data-hsal="tabs">${['进行中', '即将上线', '已结束', '我的'].map((t, i) => `<button class="${(state === 'signed-out' || state === 'denied' ? i === 3 : i === 0) ? 'sel' : ''}" data-i="${i}">${t}</button>`).join('')}</div>`;
+      if (state === 'loading') return top + manageRow(false) + `<div class="pad gap12">${'<div class="sk" style="height:250px;border-radius:16px"></div>'.repeat(2)}</div>`;
+      if (state === 'error') return top + manageRow(false) + P.ui.error({ title: '活动列表没能打开' });
+      if (state === 'signed-out') return top + manageRow(true) + `<div data-hsal="out">${P.ui.signedOut({ title: '登录后查看我的活动', detail: '你参与过的官方活动会出现在这里' })}</div>`;
+      if (state === 'denied') return top + manageRow(true) + `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前身份不能查看这些活动</b><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+      if (state === 'empty') return top + manageRow(true) + `<div data-hsal="out">${P.ui.empty({ icon: 'calendar', title: EMPTY[0] })}</div>`;
       return top + (state === 'refreshing' ? `<div class="${K}refresh"><span>正在更新活动列表…</span></div>` : '') + `<div data-hsal="out">${evList(0, '')}</div>`;
     },
     bind: (root, ctx) => {

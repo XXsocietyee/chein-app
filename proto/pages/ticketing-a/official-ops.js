@@ -1,0 +1,243 @@
+/* G1 audit: official activity inbox, mine, and organizer console.
+   Copy is verbatim from pages/activity/official-{inbox,mine,organizer}. */
+(function (P) {
+  'use strict';
+  const { ui, esc } = P;
+  const I = P.icon;
+
+  const ROLE_NOTE = {
+    ORGANIZER: '对整场活动负责，发布、暂停和恢复由主办操作。',
+    CO_ORGANIZER: '与主办方共同承办本场活动，按下方职责范围履约。',
+    FULFILLMENT_MERCHANT: '以商家身份在指定范围和时段内提供履约服务。',
+  };
+  const INVITES = [
+    { id: 'p1', title: '外滩夜行档案', city: '上海', role: 'CO_ORGANIZER', roleLabel: '协办方', status: 'INVITED', statusLabel: '待你确认', scope: '本场整体职责', window: '12月1日 09:00 — 12月31日 22:00', capacity: '承接名额 2', summary: '沿外滩负责夜间接待与集合点签到。', paused: '' },
+    { id: 'p2', title: '苏州河胶片计划', city: '全国', role: 'FULFILLMENT_MERCHANT', roleLabel: '商家履约', status: 'ACCEPTED', statusLabel: '已接受', scope: '指定节点职责', window: '未限定服务时段', capacity: '', summary: '在指定节点提供到店履约。', paused: '本场活动已暂停，恢复前以主办通知为准。' },
+    { id: 'p3', title: '城市相机 · 秋日限定', city: '上海', role: 'ORGANIZER', roleLabel: '主办方', status: 'ACTIVE', statusLabel: '履约中', scope: '本场整体职责', window: '10月1日 10:00 — 11月15日 18:00', capacity: '', summary: '', paused: '' },
+  ];
+
+  function inviteCard(it, mode) {
+    const busy = mode === 'submitting' && it.id === 'p1';
+    const err = mode === 'action-error' && it.id === 'p1';
+    const invited = it.status === 'INVITED';
+    const organizer = it.role === 'ORGANIZER' && (it.status === 'ACCEPTED' || it.status === 'ACTIVE');
+    let actions = '';
+    if (invited) {
+      actions = `<div class="row" style="gap:8px;margin-top:12px">
+        <button class="btn secondary${busy ? ' busy' : ''}" data-oi="decline" data-id="${it.id}"${busy ? ' disabled' : ''}>${busy ? '' : '拒绝'}</button>
+        <button class="btn primary${busy ? ' busy' : ''}" data-oi="accept" data-id="${it.id}"${busy ? ' disabled' : ''}>${busy ? '' : '接受职责'}</button>
+      </div>${busy ? '<div class="tiny muted" style="margin-top:8px">正在提交，请稍候</div>' : ''}`;
+    } else if (organizer) {
+      actions = '<div class="tiny muted" style="margin-top:12px">要换主办，先邀请对方接受，再由你转交</div>';
+    } else {
+      actions = `<div style="margin-top:12px"><button class="btn secondary" data-oi="withdraw" data-id="${it.id}">退出本场职责</button></div>`;
+    }
+    return `<div class="card" style="margin:0 16px 12px;padding:14px 16px">
+      <div class="between"><div><b>${esc(it.title)}</b><div class="tiny muted">${esc(it.city)} · ${esc(it.roleLabel)}</div></div><span class="chip">${esc(it.statusLabel)}</span></div>
+      <div class="small" style="margin-top:8px">${esc(it.roleLabel)}：${esc(ROLE_NOTE[it.role] || '')}</div>
+      <div class="tiny muted" style="margin-top:6px">${esc(it.scope)} · ${esc(it.window)}${it.capacity ? ' · ' + esc(it.capacity) : ''}</div>
+      ${it.paused ? `<div class="banner" style="margin-top:8px">${esc(it.paused)}</div>` : ''}
+      ${it.summary ? `<div class="small" style="margin-top:8px">${esc(it.summary)}</div>` : ''}
+      ${err ? `<div class="banner err" style="margin-top:8px">${I('warn', 16)}<span style="flex:1">这次操作没有完成</span><button class="link" data-oi="retry" data-id="${it.id}">重试</button></div><div class="tiny muted">网络异常，请重试</div>` : ''}
+      ${actions}
+    </div>`;
+  }
+
+  P.page({
+    id: 'official-inbox', title: '官方活动邀约', area: '票务 · 活动', route: '/pages/activity/official-inbox/index',
+    states: ['normal', 'loading', 'error', 'empty', 'signed-out', 'refreshing', 'submitting', 'action-error'],
+    render: ({ state }) => {
+      if (state === 'loading') return ui.skeleton('list');
+      if (state === 'error') return ui.error({ title: '邀约加载失败', detail: '网络异常，请重试' });
+      if (state === 'empty') return ui.empty({ icon: 'tray', title: '暂无待处理的活动职责' });
+      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: '登录后查看官方活动邀约' });
+      const list = (state === 'submitting' || state === 'action-error' ? INVITES.slice(0, 1) : INVITES).map((it) => inviteCard(it, state)).join('');
+      return `${state === 'refreshing' ? '<div class="banner" style="margin:8px 16px">正在同步最新邀约…</div>' : ''}${list}<div style="height:12px"></div>`;
+    },
+    bind: (root) => {
+      root.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-oi]'); if (!b) return;
+        const it = INVITES.find((x) => x.id === b.dataset.id) || INVITES[0];
+        const action = b.dataset.oi === 'retry' ? 'accept' : b.dataset.oi;
+        if (it.role === 'ORGANIZER' && action === 'withdraw') { P.toast('主办需先完成转交才能退出'); return; }
+        const isAccept = action === 'accept';
+        const organizerInvite = it.role === 'ORGANIZER';
+        const title = isAccept ? (organizerInvite ? '接受主办邀约' : '接受本场职责') : (action === 'decline' ? '拒绝本场邀约' : '退出本场职责');
+        const msg = organizerInvite
+          ? (isAccept ? '接受后会成为本场唯一主办，或成为已接受的候任主办等待受控转交。' : '拒绝会保留在活动审计中。')
+          : (isAccept ? '接受后会计入活动履约覆盖。' : '该决定会留在活动审计中，并重新计算履约缺口。');
+        P.openDialog({
+          title, msg, ok: isAccept ? '确认接受' : '确认', danger: !isAccept,
+          then: { toast: isAccept ? '已接受' : '已更新', state: 'normal' },
+        });
+      });
+    },
+  });
+
+  const EVENTS = [
+    { id: 'oe1', title: '外滩夜行档案', city: '上海', category: '城市探索', st: '报名中', v2: true },
+    { id: 'oe2', title: '苏州河胶片计划', city: '全国', category: '', st: '草稿', v2: false },
+  ];
+  const CASTS = [
+    { id: 'b1', title: '夜行集合提醒', mode: '立即发送', aud: '已报名玩家', city: '上海', st: '已发送', reach: '站内已入库 128 · 订阅渠道受理 40 · 明确拒绝 3 · 未提交 12 · 可恢复 6 · 结果不明 1 · 历史待核 0 · 频控未发 2；不代表已读', recover: true },
+    { id: 'b2', title: '胶片计划开场', mode: '定时发送', aud: '关注用户', city: '上海', st: '待发送', reach: '站内触达 0 人', recover: false },
+  ];
+
+  P.page({
+    id: 'official-mine', title: '我发布的', area: '票务 · 活动', route: '/pages/activity/official-mine/index',
+    states: ['normal', 'loading', 'error', 'no-permission', 'empty', 'refreshing', 'recover-error', 'stats'],
+    render: ({ state }) => {
+      if (state === 'loading') return ui.skeleton('list');
+      if (state === 'no-permission') return ui.noPermission({ title: '没有官方发布权限', action: { label: '返回', on: { back: '' } } });
+      if (state === 'error') return ui.error({ title: '发布记录加载失败' });
+      const events = state === 'empty' ? [] : EVENTS;
+      const casts = state === 'empty' ? [] : CASTS;
+      const ev = events.length
+        ? events.map((e) => `<div class="cell" data-push="official-detail" data-params='{"id":"${e.id}"}'><div class="tx"><b>${esc(e.title)}</b><span>${esc(e.city)}${e.category ? ' · ' + esc(e.category) : ''}</span></div><span class="val">${esc(e.st)}</span></div>${e.v2 ? `<button class="cell" data-push="official-organizer" data-params='{"id":"${e.id}"}'><div class="tx"><b>主办控制台 · 发布 / 暂停 / 恢复</b><span>${esc(e.title)}</span></div>${I('chev', 14)}</button>` : ''}`).join('')
+        : `<div style="padding:8px 0 16px">${ui.empty({ icon: 'calendar', title: '还没发过活动' })}</div>`;
+      const bc = casts.length
+        ? casts.map((c, i) => `<div class="cell" data-om="stats" data-i="${i}"><div class="tx"><b>${esc(c.title)}</b><span>${esc(c.mode)} · 发给 ${esc(c.aud)} · ${esc(c.city)}</span></div><span class="val">${esc(c.st)}</span></div>
+          <div class="group-foot">${esc(state === 'stats' && i === 0 ? c.reach : c.reach)}</div>
+          ${c.recover ? `<div class="pad" style="padding-top:0"><button class="btn secondary" data-om="recover" data-i="${i}">安全恢复原投递</button>${state === 'recover-error' && i === 0 ? '<div class="banner err" style="margin-top:8px">这次恢复没有完成</div>' : ''}</div>` : ''}`).join('')
+        : `<div style="padding:8px 0 16px">${ui.empty({ icon: 'bell', title: '还没发过通知' })}</div>`;
+      return `${state === 'refreshing' ? '<div class="banner" style="margin:8px 16px">正在更新发布记录…</div>' : ''}
+        <div class="group-title">我发起的活动 · ${events.length}</div><div class="group">${ev}</div>
+        <div class="group-title">我发的通知 · ${casts.length}</div><div class="group">${bc}</div><div style="height:24px"></div>`;
+    },
+    bind: (root) => {
+      root.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-om]'); if (!b) return;
+        e.stopPropagation();
+        if (b.dataset.om === 'recover') {
+          P.openDialog({
+            title: '安全恢复原投递',
+            msg: '只会按原收件人恢复，结果不明或历史待核的不会重发。',
+            ok: '确定',
+            then: { state: 'stats' },
+          });
+          return;
+        }
+        const c = CASTS[+b.dataset.i] || CASTS[0];
+        const foot = b.nextElementSibling;
+        if (foot && foot.classList.contains('group-foot')) {
+          foot.textContent = '正在读取复盘…';
+          const line = c.id === 'b1' ? '站内触达 128 人 · 点击 40 人' : c.reach;
+          setTimeout(() => { if (foot.isConnected) foot.textContent = line; }, 600);
+        }
+      });
+    },
+  });
+
+  const PAUSE = [
+    ['reason', '暂停原因', ['天气或安全原因', '场地或合作商家临时不可用', '活动内容或任务需要修正']],
+    ['impactScope', '影响范围', ['全部已报名玩家', '部分节点或任务', '尚未报名的玩家']],
+    ['alternativePlan', '替代方案', ['恢复后按原计划继续', '改期，时间另行通知', '暂无替代方案，恢复前不开放']],
+    ['notificationPlan', '通知策略', ['站内通知全部已报名玩家', '主办方另行发布公告', '影响较小，暂不单独通知']],
+  ];
+  const CONFIRM = {
+    schedule: {
+      title: '发布「外滩夜行档案」？',
+      msg: '通过发布检查后对报名可见，按设定的报名与开始时间自动推进。任务、绑定点位与履约需求一并生效。排期后活动详情对玩家可见；之后需要停下只能用暂停。此操作不可撤销，发布后无法退回草稿。',
+      ok: '发布活动', danger: true,
+      doneTitle: '活动已发布', doneText: '已按平台最新记录刷新。',
+    },
+    pause: {
+      title: '暂停「外滩夜行档案」？',
+      msg: '暂停后玩家侧显示活动已暂停，通知策略记为待执行。暂停期间不能报名、到达证据不计入、承接方不能变更履约；原定结束时间不变。填写的通知策略不会自动群发，状态记为「待执行」，需要按策略另行通知。',
+      ok: '暂停活动', danger: true,
+      doneTitle: '活动已暂停', doneText: '已按平台最新记录刷新。',
+    },
+    resume: {
+      title: '恢复「外滩夜行档案」？',
+      msg: '平台会先重新做发布检查，不通过会拒绝恢复并给出原因。恢复后活动按当前时间回到对应阶段。如果活动已过结束时间，会转入待结算而不是恢复运行。',
+      ok: '恢复活动', danger: false,
+      doneTitle: '活动已恢复', doneText: '已按平台最新记录刷新。',
+    },
+  };
+
+  function pauseForm(showError) {
+    return PAUSE.map(([key, label, presets]) => `<div style="margin-top:14px"><div class="small muted">${label}</div><div class="chips" style="padding:8px 0">${presets.map((p) => `<button type="button" data-oo-key="${key}" data-oo-preset="${esc(p)}">${esc(p)}</button>`).join('')}</div><textarea data-oo-extra="${key}" maxlength="200" placeholder="补充说明（没有合适选项时必填）" aria-label="${label}补充说明" style="width:100%;min-height:72px;border-radius:12px;border:.5px solid var(--line);background:transparent;color:inherit;padding:10px"></textarea></div>`).join('')
+      + (showError ? '<div class="banner err" style="margin-top:10px"><b>还不能提交</b><div>暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句</div></div>' : '');
+  }
+
+  P.page({
+    id: 'official-organizer', title: '主办控制台', area: '票务 · 活动', route: '/pages/activity/official-organizer/index',
+    states: ['ready', 'loading', 'missing', 'denied', 'error', 'account', 'blocked', 'unknown', 'paused', 'form-error', 'submitting', 'success', 'recovery'],
+    sheets: {
+      privacy: () => `<h4>隐私保护</h4><div class="pad" style="padding-bottom:24px"><div class="small">仅在你使用对应功能时收集必要信息</div><div class="small" style="margin-top:8px">可随时在「设置 · 隐私与定位」中撤回授权</div><div class="tiny muted" style="margin:14px 0">继续即表示同意《用户服务协议》《隐私保护指引》</div><button class="btn primary" data-toast="已同意并继续" data-close>同意并继续</button><button class="btn secondary" style="margin-top:8px" data-close>暂不同意</button></div>`,
+    },
+    render: ({ state }) => {
+      if (state === 'loading') return ui.empty({ icon: 'clock', title: '正在确认主办身份' });
+      if (state === 'missing') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'denied') return ui.noPermission({ title: '只有本场主办方可以使用控制台', detail: '当前身份不能管理这场活动', action: { label: '返回', on: { back: '' } } });
+      if (state === 'error') return ui.error({ title: '控制台加载失败' });
+      if (state === 'account') return ui.error({ title: '控制台加载失败', detail: '账号状态已变化，请重新加载' });
+      const paused = state === 'paused';
+      const published = paused || state === 'success';
+      const head = `<div class="group"><div class="cell" style="cursor:default"><div class="tx"><b>外滩夜行档案</b><span>生命周期：${paused ? '已暂停' : published ? '已排期' : '草稿'}</span></div><span class="chip ${paused ? 'orange' : ''}">${paused ? '已暂停' : '正常运行'}</span></div>${paused ? '<div class="group-foot">暂停原因：天气或安全原因</div>' : ''}</div>`;
+      const recovery = state === 'recovery' ? `<div class="card" style="margin:12px 16px;padding:14px 16px"><b>发布活动</b><div class="small" style="margin:6px 0">原请求结果待确认；输入已保留，请查询或按原请求重试</div><button class="link" data-toast="请求号已复制">复制请求号</button><div class="gap8" style="margin-top:10px"><button class="btn secondary" data-oo="query">查询原请求</button><button class="btn secondary" data-oo="retry-cmd">按原输入重试</button><button class="btn secondary" data-oo="cancel-cmd">终止尚未执行的请求</button></div><div class="tiny muted" style="margin-top:8px">终止只针对未执行的原请求；已经提交的业务不会撤销。</div></div>` : '';
+      const success = state === 'success' ? '<div class="banner" style="margin:12px 16px"><b>活动已发布</b><div>已按平台最新记录刷新。</div></div>' : '';
+      let check = '<div class="small">通过发布检查后对报名可见。</div><div class="small" style="margin-top:6px">发布检查已通过。</div>';
+      let scheduleDisabled = false;
+      let scheduleHint = '';
+      if (state === 'blocked') {
+        check = '<div class="small">通过发布检查后对报名可见。</div><div class="small" style="margin-top:6px">发布检查未通过，需先处理：</div><div class="banner err" style="margin-top:8px">缺少任务</div>';
+        scheduleDisabled = true;
+      } else if (state === 'unknown') {
+        check = '<div class="small">发布检查结果没读到，下拉刷新后再试。</div>';
+        scheduleDisabled = true;
+        scheduleHint = '活动状态没读到，刷新后再操作';
+      } else if (paused || state === 'success') {
+        scheduleHint = '活动已发布，只有草稿需要发布';
+        scheduleDisabled = true;
+      }
+      const scheduleBtn = `<button class="btn primary${state === 'submitting' ? ' busy' : ''}" data-oo="schedule"${scheduleDisabled ? ' disabled aria-disabled="true"' : ''}>${state === 'submitting' ? '' : '发布活动'}</button>${scheduleHint ? `<div class="tiny muted" style="margin-top:8px">${scheduleHint}</div>` : ''}`;
+      const pauseBlock = paused
+        ? `<label class="small">风险处理说明 *</label><textarea id="oo-resume" maxlength="200" placeholder="说明暂停原因已如何处理" aria-label="风险处理说明" style="width:100%;min-height:88px;margin-top:8px;border-radius:12px;border:.5px solid var(--line);background:transparent;color:inherit;padding:10px"></textarea><div style="margin-top:12px"><button class="btn primary" data-oo="resume">恢复活动</button></div>`
+        : `${pauseForm(state === 'form-error')}<div style="margin-top:12px"><button class="btn danger" data-oo="pause">暂停活动</button></div>`;
+      const attend = `<div class="group-title">赛事联络与到场签到</div><div class="group">${ui.cell({ title: '扫描候选码', on: { sheet: 'privacy' } })}${ui.cell({ title: '核验到场签到', sub: '核验到场签到，不核销任何权益。', on: { toast: '请使用完整的本场签到码，不是号码布或核销码' } })}</div>`;
+      return `${recovery}${head}${success}
+        <div class="group-title">发布活动</div><div class="card" style="margin:0 16px;padding:14px 16px">${check}<div style="margin-top:12px">${scheduleBtn}</div></div>
+        <div class="group-title">暂停与恢复</div><div class="card" style="margin:0 16px;padding:14px 16px">${pauseBlock}</div>
+        ${attend}<div style="height:28px"></div>`;
+    },
+    bind: (root, ctx) => {
+      const picked = {};
+      root.addEventListener('click', (e) => {
+        const pre = e.target.closest('[data-oo-preset]');
+        if (pre) {
+          const key = pre.dataset.ooKey;
+          const on = pre.classList.toggle('sel');
+          root.querySelectorAll(`[data-oo-key="${key}"]`).forEach((n) => { if (n !== pre) n.classList.remove('sel'); });
+          picked[key] = on ? pre.dataset.ooPreset : '';
+          return;
+        }
+        const b = e.target.closest('[data-oo]'); if (!b || b.disabled) return;
+        const action = b.dataset.oo;
+        if (action === 'query') { P.toast('已查询原请求'); return; }
+        if (action === 'retry-cmd') { P.toast('已按原输入重试'); return; }
+        if (action === 'cancel-cmd') { P.toast('已终止尚未执行的请求'); return; }
+        if (action === 'schedule' && (ctx.state === 'blocked' || ctx.state === 'unknown')) {
+          P.toast(ctx.state === 'blocked' ? '发布检查未通过，先处理阻塞项' : '发布检查没读到，请先刷新');
+          return;
+        }
+        if (action === 'pause') {
+          const missing = PAUSE.some(([key]) => {
+            const extra = (root.querySelector(`[data-oo-extra="${key}"]`) || {}).value || '';
+            return !(picked[key] || extra.trim());
+          });
+          if (missing) { P.toast('暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句'); return; }
+        }
+        if (action === 'resume') {
+          const reason = ((root.querySelector('#oo-resume') || {}).value || '').trim();
+          if (!reason) { P.toast('恢复必须填写风险处理说明'); return; }
+        }
+        const c = CONFIRM[action]; if (!c) return;
+        P.openDialog({
+          title: c.title, msg: c.msg, ok: c.ok, danger: c.danger, icon: c.danger ? 'warn' : 'ok',
+          then: { state: action === 'pause' ? 'paused' : action === 'resume' ? 'ready' : 'success', toast: c.doneTitle },
+        });
+      });
+    },
+  });
+})(window.Proto);

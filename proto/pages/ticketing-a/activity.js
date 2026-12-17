@@ -38,7 +38,7 @@
 
   P.page({
     id: 'activity-detail', title: '活动详情', area: '票务 · 活动', route: '/pages/activity/detail/index',
-    states: ['normal', 'joined', 'sold-out', 'ended', 'cancelled', 'owner', 'gate', 'loading', 'error', 'empty', 'missing-param'],
+    states: ['normal', 'joined', 'sold-out', 'ended', 'cancelled', 'owner', 'gate', 'loading', 'error', 'empty', 'missing-param', 'no-tickets', 'cancel-blocked', 'review-failed'],
     nav: (ctx) => ({
       title: '活动详情',
       right: ['loading', 'error', 'empty', 'missing-param', 'gate'].includes(ctx.state) ? [] : [
@@ -75,9 +75,11 @@
         <div class="ticketing-a-sec"><h3>${a.shop ? '主办方' : '主理人'}</h3><div class="ticketing-a-host"${on(a.shop ? { push: 'merchant-intro' } : { push: 'friend-profile', params: { id: 'u1' } })}>${A.initial(a.host, 0)}<div><b style="display:block">${esc(a.host)}</b><span class="tiny faint">${a.shop ? '商家' : esc(a.hostRole)}</span></div><span style="margin-left:auto;opacity:.45">${I('chev', 14)}</span></div></div>
         <div class="ticketing-a-sec"><h3>${a.joined} 人已报名</h3><div class="ticketing-a-people">${A.people.map((p, i) => `<span style="animation-delay:${i * 40}ms"${on({ push: 'friend-profile', params: { id: p.id } })} aria-label="查看${esc(p.name)}主页">${A.initial(p.name, i)}</span>`).join('')}<span${on({ toast: `还有 ${a.joined - A.people.length} 位玩家` })} class="ticketing-a-av" style="background:var(--raised)">+${a.joined - A.people.length}</span></div></div>
         <div class="ticketing-a-sec"><h3>关联玩法模板</h3>${a.templates.map((t) => `<div class="ticketing-a-node"${on({ push: 'template-detail', params: { id: t.id } })}><img src="${t.img}" alt=""><div class="tx"><b>${esc(t.name)}</b><span>${esc(t.meta)}</span></div>${I('chev', 14)}</div>`).join('')}</div>
-        <div class="ticketing-a-sec"><h3>票种</h3><div class="ticketing-a-tks" role="radiogroup">${a.tickets.map((t, i) => ticketCard(t, i, state)).join('')}</div></div>
+        <div class="ticketing-a-sec"><h3>票种</h3>${state === 'no-tickets' ? '<div class="ticketing-a-mini">暂无票种</div>' : `<div class="ticketing-a-tks" role="radiogroup">${a.tickets.map((t, i) => ticketCard(t, i, state)).join('')}</div>`}</div>
         <div class="ticketing-a-sec"><div class="between"><div class="ticketing-a-score"><b>${a.rating}</b><span class="tiny faint">${comments.length} 条评价</span></div><button class="btn secondary small" data-ta="review-open">写评价</button></div>
           ${comments.length ? comments.map((c) => `<div class="ticketing-a-cmt"><div class="h">${esc(c.name)}<span>${esc(c.time)}</span></div><div class="ticketing-a-stars">${I('star', 13).repeat(c.rating)}</div><p>${esc(c.text)}</p></div>`).join('') : '<div class="ticketing-a-mini" style="margin-top:10px">还没有评价</div>'}</div>
+        ${state === 'review-failed' ? '<div class="banner err" style="margin:0 16px 12px"><b>评价没有发布</b><div class="small">网络异常，评分和文案已保留，请重试</div><button class="link" data-ta="review">重试</button></div>' : ''}
+        ${state === 'cancel-blocked' ? '<div class="ticketing-a-form danger"><b>取消活动</b><div class="banner err" style="margin-top:8px"><b>暂不能取消这场活动</b><div>当前不能取消这场活动</div><button class="link" data-ta="owner-cancel">重新检查</button></div></div>' : ''}
         <div id="ta-owner-form"></div>
         <div style="height:18px"></div>
         ${cta(state, a)}`;
@@ -196,18 +198,39 @@
   ];
   P.page({
     id: 'official-detail', title: '官方活动', area: '票务 · 活动', route: '/pages/activity/official-detail/index',
-    states: ['normal', 'joined', 'ended', 'loading', 'error'],
+    states: ['normal', 'joined', 'ended', 'loading', 'error', 'refreshing', 'missing', 'unavailable', 'network', 'data', 'paused', 'settling', 'offline', 'invalid', 'soon', 'wait-start', 'unsupported', 'theme', 'explore', 'blocked', 'policy', 'recovery', 'organizer', 'collective', 'collective-plain', 'topic-miss'],
     refs: { ended: 'B30-official-detail-ended', normal: 'B30-official-detail-ended' },
-    nav: (ctx) => ({ title: '', clear: true, right: ctx.state === 'loading' || ctx.state === 'error' ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] }),
+    nav: (ctx) => ({ title: '', clear: true, right: ['loading', 'error', 'missing', 'unavailable', 'network', 'data'].includes(ctx.state) ? [] : [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] }),
     render: ({ state }) => {
       if (state === 'loading') return ui.skeleton('detail');
-      if (state === 'error') return ui.error({ title: '活动详情加载失败' });
-      const joined = state === 'joined';
-      const ended = state === 'ended';
-      const ctaHtml = ended ? '<div class="ta-offcol"><button class="btn primary" disabled>活动已结束</button><div class="ta-offwhy">本期活动已于 12月8日 结束，下一期开放后会通知你</div></div>'
-        : joined ? `<button class="btn primary"${on({ tab: 'roam' })}>去漫游 · 验证到达</button>`
-          : `<button class="btn primary" data-busy data-busy-then='{"state":"joined"}'>立即报名</button>`;
-      return `<div style="margin-top:-106px;height:250px;position:relative;background:url(assets/fe-night.jpg) center/cover">
+      if (state === 'error') return ui.error({ title: '活动详情加载失败', detail: '活动详情加载失败，连接恢复后可以重试。' });
+      if (state === 'missing') return ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
+      if (state === 'unavailable') return ui.empty({ icon: 'tray', title: '活动内容不可用', action: { label: '返回活动列表', on: { back: '' } } });
+      if (state === 'network') return ui.error({ title: '网络没连上', detail: '活动详情加载失败，连接恢复后可以重试。' });
+      if (state === 'data') return ui.error({ title: '活动内容没加载成功', detail: '服务暂时不可用，请稍后重试。' });
+      const joined = ['joined', 'wait-start', 'theme', 'explore', 'unsupported'].includes(state);
+      const ended = state === 'ended' || state === 'offline';
+      const wait = (text, why) => `<div class="ta-offcol"><button class="btn primary" disabled>${text}</button>${why ? `<div class="ta-offwhy">${why}</div>` : ''}</div>`;
+      const signup = state === 'policy'
+        ? '<button class="btn primary" data-od="signup">立即报名</button>'
+        : `<button class="btn primary" data-busy data-busy-then='{"state":"joined","toast":"报名成功"}'>立即报名</button>`;
+      const ctaHtml = state === 'ended' ? wait('活动已结束', '本期活动已于 12月8日 结束，下一期开放后会通知你')
+        : state === 'offline' ? wait('活动已下线')
+          : state === 'settling' ? wait('活动待结算')
+            : state === 'paused' ? wait('活动已暂停')
+              : state === 'invalid' ? wait('参与资格已失效')
+                : state === 'soon' ? wait('报名即将开放')
+                  : state === 'wait-start' ? wait('已报名 · 待开始')
+                    : state === 'unsupported' ? wait('任务暂不支持核验')
+                      : state === 'theme' ? `<button class="btn primary"${on({ push: 'topic-detail', params: { id: 't1' } })}>完成绑定主题后自动同步</button>`
+                        : state === 'explore' ? `<button class="btn primary"${on({ tab: 'roam' })}>去探索 · 完成任务</button>`
+                          : joined ? `<button class="btn primary"${on({ tab: 'roam' })}>去漫游 · 验证到达</button>`
+                            : signup;
+      const recovery = state === 'recovery' ? `<div class="card" style="margin:12px 16px 0;padding:14px 16px"><b>报名活动</b><div class="small" style="margin-top:6px">原请求结果待确认；输入已保留，请查询或按原请求重试</div><button class="link" data-toast="请求号已复制">复制请求号</button><div class="tiny muted" style="margin-top:8px">终止只针对未执行的原请求；已经提交的业务不会撤销。</div><div class="gap8" style="margin-top:10px"><button class="btn secondary" data-toast="已查询原请求">查询原请求</button><button class="btn secondary" data-toast="已按原输入重试">按原输入重试</button><button class="btn secondary" data-toast="已终止尚未执行的请求">终止尚未执行的请求</button></div></div>` : '';
+      const safety = state === 'policy' || state === 'blocked' ? `<div class="ticketing-a-sec"><h3>安全须知</h3>${state === 'policy' ? '<label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" data-od-policy aria-label="我已阅读并同意《外滩夜行安全须知》"><span>我已阅读并同意《外滩夜行安全须知》</span></label>' : ''}${state === 'blocked' ? '<div class="small muted">按平台规则，你暂时不能报名这一场。</div>' : ''}</div>` : '';
+      const collective = state === 'collective' || state === 'collective-plain' ? `<div class="ticketing-a-sec"><div class="between"><div><b style="font:700 28px var(--sysd)">37%</b><div class="tiny muted">全城已点亮</div></div><span class="tiny muted">128 / 400</span></div><div class="pg" style="height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0"><i style="display:block;height:100%;width:37%;background:#fff"></i></div><div class="tiny muted">${state === 'collective' ? '开启且集体达标、本人保持有效报名并完成全部任务后发放集体奖励' : '未配置集体奖励'}</div></div>` : '';
+      const organizer = state === 'organizer' ? `<div class="ticketing-a-sec"><h3>主办控制台</h3><p class="ticketing-a-copy">你参与主办这场活动，可以在控制台里发布、暂停或恢复活动（只有本场有效主办能提交）。</p><button class="btn secondary" data-push="official-organizer" data-params='{"id":"oe1"}'>打开主办控制台</button></div>` : '';
+      return `${state === 'refreshing' ? '<div class="banner" style="margin:8px 16px">正在更新活动详情…</div>' : ''}${recovery}<div style="margin-top:-106px;height:250px;position:relative;background:url(assets/fe-night.jpg) center/cover">
           <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.75))"></div>
           <div style="position:absolute;left:16px;right:16px;bottom:12px;display:flex;justify-content:space-between;align-items:flex-end"><span class="chip">城市探索</span><span class="tiny"${on({ toast: '城瘾官方发起的活动' })} style="cursor:pointer"><b>城瘾官方</b> 发起</span></div></div>
         <div class="ticketing-a-stats" role="list">
@@ -224,11 +247,21 @@
             const st = joined && m.done ? ['已验证', 'ok'] : m.unsupported ? ['暂不支持', 'no'] : m.arrive ? ['去验证', ''] : ['自动同步', 'no'];
             const act = !joined ? { toast: '报名后才能完成任务' } : m.done ? { toast: '已验证' } : m.unsupported ? { toast: '小程序暂不支持该任务' } : m.arrive ? { tab: 'roam' } : { push: 'topic-detail', params: { id: 't1' } };
             return `<div class="ticketing-a-mis"${on(act)}><span class="n${joined && m.done ? ' ok' : ''}">${joined && m.done ? I('check', 14) : i + 1}</span><div class="tx"><b>${m.t}</b>${m.topic ? `<span>绑定主题：${m.topic}</span><br>` : ''}<span>${m.d}</span></div><em class="${st[1]}">${st[0]}</em></div>`;
-          }).join('')}</div></div>
+          }).join('')}</div>${state === 'topic-miss' ? '<div class="tiny muted" style="margin-top:8px">点任务仍可前往绑定主题</div>' : ''}</div>
         <div class="ticketing-a-sec"><h3>赛事榜单</h3><div class="ticketing-a-rows">${[['1', '北岛', '4 项 · 2 天'], ['2', '橘子', '4 项 · 3 天'], ['3', '小满', '3 项']].map(([r, n, v], i) => `<div class="ticketing-a-row"${on({ push: 'friend-profile', params: { id: 'u' + (i + 3) } })}><span style="display:flex;gap:12px;align-items:center"><b style="width:18px;color:${i ? 'var(--ink3)' : '#FFD60A'}">${r}</b>${A.initial(n, i + 3).replace('ticketing-a-av', 'ticketing-a-av sm')}${n}</span><b>${v}</b></div>`).join('')}</div></div>
         <div class="ticketing-a-sec"><h3>活动奖励</h3>${[['🥇 参与纪念徽章', '完成任意 1 项任务'], ['✨ 80 成长值', '完成全部任务']].map(([t, d]) => `<div class="ticketing-a-rw"${on({ dialog: { title: t, msg: d + '后自动发放到你的账户', cancel: false, ok: '知道了' } })}><span>${t}</span>${I('gift', 18)}</div>`).join('')}</div>
+        ${collective}${safety}${organizer}
         <div style="height:18px"></div>
         <div class="ticketing-a-bar"><button class="glass-btn" data-sheet="share" aria-label="分享">${I('share', 20)}</button>${ctaHtml}</div>`;
+    },
+    bind: (root) => {
+      const btn = root.querySelector('[data-od="signup"]'); if (!btn) return;
+      btn.addEventListener('click', () => {
+        const box = root.querySelector('[data-od-policy]');
+        if (box && !box.checked) { P.toast('请先勾选安全须知'); return; }
+        btn.classList.add('busy'); btn.textContent = '';
+        setTimeout(() => { if (root.isConnected) { P.toast('报名成功'); P.nav.setState('joined'); } }, 700);
+      });
     },
   });
 })(window.Proto);
