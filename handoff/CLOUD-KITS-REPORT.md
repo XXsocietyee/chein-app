@@ -87,4 +87,4 @@ Common to all components: Reduce Motion is read and handled; haptics go through 
   (2) move bar buttons into `trailing`; (3) remove the page's own offset-reading / title-fading code.
 
 ## Compile
-See the PR body for the "CheinUI compile check" result (Linux lane: no local Swift toolchain).
+compile: pending — the PR #483 check (run 50129909129) was queued, then cancelled within the 20-minute window; the code has not been compiled yet (no Swift toolchain on Linux).
