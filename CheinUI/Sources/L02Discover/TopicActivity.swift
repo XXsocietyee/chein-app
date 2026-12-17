@@ -13,6 +13,25 @@ struct L02TopicList: View {
     @Environment(\.cheinLang) private var lang
     @State private var chip = 0
     @State private var citySheet = false
+    // Live data (nil: prototype sample data).
+    @State private var liveState: String?
+    @State private var liveTopics: [L02Topic]?
+    @State private var liveNext = 1
+    @State private var liveMore = false
+    @State private var liveBusy = false
+
+    private var current: String { liveState ?? state }
+    private var source: [L02Topic] { liveTopics ?? L02Topics.all }
+
+    /// Live rows carry server categories: the chips are 全部 plus the first categories on screen.
+    private var chipList: [CheinCopy] {
+        guard let liveTopics else { return chips }
+        var seen: [String] = []
+        for topic in liveTopics where !topic.tag.zh.isEmpty && !seen.contains(topic.tag.zh) {
+            seen.append(topic.tag.zh)
+        }
+        return [chips[0]] + seen.prefix(4).map { L02Live.copy($0) }
+    }
 
     private let chips: [CheinCopy] = [
         .init(zh: "全部", en: "All"),
@@ -23,13 +42,47 @@ struct L02TopicList: View {
 
     /// The list is filtered by chip index (labels are translated in English), like the prototype's bind.
     private var shown: [L02Topic] {
-        let tag = chips[chip].zh
-        if tag == "全部" { return L02Topics.all }
-        return L02Topics.all.filter { $0.tag.zh == tag }
+        let list = chipList
+        let tag = list[min(chip, list.count - 1)].zh
+        if chip == 0 || tag == "全部" { return source }
+        return source.filter { $0.tag.zh == tag }
     }
 
     private var showsList: Bool {
-        state == "normal" || state == "refreshing" || state == "offline"
+        current == "normal" || current == "refreshing" || current == "offline"
+    }
+
+    private func loadLive(reset: Bool) async {
+        guard let data = L02Live.data, !liveBusy else { return }
+        liveBusy = true
+        defer { liveBusy = false }
+        if reset && liveTopics == nil { liveState = "loading" }
+        let page = reset ? 1 : liveNext
+        let result = await data.l02FeedPage(kind: .topic, page: page)
+        guard !Task.isCancelled else { return }
+        withAnimation(CheinMotion.push) {
+            switch result {
+            case .loaded(let value):
+                let rows = value.cards.map { L02Live.topic($0) }
+                if reset {
+                    liveTopics = rows
+                } else {
+                    let seen = Set((liveTopics ?? []).map(\.id))
+                    liveTopics = (liveTopics ?? []) + rows.filter { !seen.contains($0.id) }
+                }
+                liveNext = value.page + 1
+                liveMore = value.hasMore
+                liveState = (liveTopics ?? []).isEmpty ? "empty" : "normal"
+            case .empty:
+                if reset { liveTopics = []; liveState = "empty" }
+                liveMore = false
+            case .failed:
+                if reset || liveTopics == nil { liveState = "error" }
+                liveMore = false
+            case .loading:
+                liveState = "loading"
+            }
+        }
     }
 
     var body: some View {
@@ -59,6 +112,7 @@ struct L02TopicList: View {
             }
         }
         .l02Screen()
+        .task { await loadLive(reset: true) }
     }
 
     private var head: some View {
@@ -71,7 +125,7 @@ struct L02TopicList: View {
                 .padding(.horizontal, CheinSpace.side)
                 .frame(minHeight: 22)
                 .padding(.bottom, L02TALayout.subtitleGap)
-            if state == "offline" {
+            if current == "offline" {
                 L02TAOfflineBanner()
                     .padding(.bottom, CheinRadius.s)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -86,7 +140,7 @@ struct L02TopicList: View {
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: L02TALayout.chipGap) {
-                ForEach(Array(chips.enumerated()), id: \.offset) { index, item in
+                ForEach(Array(chipList.enumerated()), id: \.offset) { index, item in
                     L02ChipButton(title: item.text(lang), isOn: chip == index) {
                         guard chip != index else { return }
                         withAnimation(CheinMotion.push) { chip = index }
@@ -101,7 +155,7 @@ struct L02TopicList: View {
 
     @ViewBuilder
     private var content: some View {
-        if state == "loading" {
+        if current == "loading" {
             VStack(spacing: CheinRadius.s) {
                 ForEach(0..<3, id: \.self) { _ in
                     L02TASkeleton(height: L02TALayout.topicSkeleton)
@@ -110,11 +164,15 @@ struct L02TopicList: View {
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载推荐主题", en: "Loading featured themes").text(lang)))
-        } else if state == "error" {
+        } else if current == "error" {
             L02TARetryBox(title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load recommended themes")) {
-                session.replaceState("normal")
+                if L02Live.data != nil {
+                    Task { @MainActor in await loadLive(reset: true) }
+                } else {
+                    session.replaceState("normal")
+                }
             }
-        } else if state == "empty" {
+        } else if current == "empty" {
             L02TAStateBox(
                 symbol: L02TASymbol.route,
                 title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
@@ -129,15 +187,19 @@ struct L02TopicList: View {
 
     private var listBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if state == "refreshing" {
+            if current == "refreshing" {
                 L02TARefreshPill(text: CheinCopy(zh: "正在更新推荐主题…", en: "Updating recommended themes…").text(lang))
             }
             cards
                 // The prototype redraws the list on every chip tap, so the cards fly in again.
                 .id(chip)
-            Text(L02Copy.noMoreDot.text(lang))
+            Text((liveMore ? L02Copy.loadingMore : L02Copy.noMoreDot).text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
+                .onAppear {
+                    guard liveMore else { return }
+                    Task { @MainActor in await loadLive(reset: false) }
+                }
                 .frame(maxWidth: .infinity)
                 .padding(.top, L02TALayout.endTop)
                 .padding(.bottom, L02TALayout.endTop)
@@ -150,7 +212,7 @@ struct L02TopicList: View {
             L02TAStateBox(
                 symbol: L02TASymbol.route,
                 title: CheinCopy(zh: "暂时没有主题", en: "No themes right now").text(lang),
-                detail: lang == .en ? "No themes under “\(chips[chip].en)” yet" : "「\(chips[chip].zh)」下还没有主题"
+                detail: lang == .en ? "No themes under “\(chipList[min(chip, chipList.count - 1)].en)” yet" : "「\(chipList[min(chip, chipList.count - 1)].zh)」下还没有主题"
             )
         } else {
             VStack(spacing: CheinRadius.s) {
@@ -184,7 +246,7 @@ struct L02TopicList: View {
     private func topicMedia(_ topic: L02Topic) -> some View {
         ZStack(alignment: .topLeading) {
             CheinColor.secondaryFill
-            CheinPicture(L02Pic.topic(topic.id))
+            L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
             Text(topic.tag.text(lang))
                 .font(.chein(.caption, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -258,6 +320,40 @@ struct L02ActivityList: View {
     @State private var tab = 0
     @State private var query = ""
     @FocusState private var searching: Bool
+    // Live data (nil: prototype sample data).
+    @State private var liveState: String?
+    @State private var liveEvents: [L02Event]?
+    @State private var liveSignedIn = true
+    @State private var liveMineFailed = false
+
+    private var current: String { liveState ?? state }
+
+    private func loadLive() async {
+        guard let data = L02Live.data else { return }
+        if liveEvents == nil { liveState = "loading" }
+        let result = await data.l02OfficialEvents()
+        guard !Task.isCancelled else { return }
+        withAnimation(CheinMotion.push) {
+            switch result {
+            case .loaded(let value):
+                liveEvents = value.events.map { L02Live.event($0) }
+                liveSignedIn = value.signedIn
+                liveMineFailed = value.mineFailed
+                liveState = "normal"
+            case .empty:
+                liveEvents = []
+                liveSignedIn = data.l02SignedIn
+                liveState = "normal"
+            case .failed:
+                liveState = "error"
+            case .loading:
+                liveState = "loading"
+            }
+        }
+    }
+
+    /// Live: 我的 needs sign-in (P.ui.signedOut), as on the old official list.
+    private var mineSignedOut: Bool { liveEvents != nil && tab == 3 && !liveSignedIn }
 
     private let tabs: [CheinCopy] = [
         .init(zh: "进行中", en: "In progress"),
@@ -276,7 +372,7 @@ struct L02ActivityList: View {
 
     /// The prototype binds the tabs and the search field only on the live list (normal / refreshing).
     /// In the other states the chips still toggle their selection, but the content below stays as rendered.
-    private var bound: Bool { state == "normal" || state == "refreshing" }
+    private var bound: Bool { current == "normal" || current == "refreshing" }
 
     /// `sf.hidden = tab === 3` runs only in the bound states.
     private var showsSearch: Bool { bound ? tab != 3 : true }
@@ -284,7 +380,7 @@ struct L02ActivityList: View {
     private var shown: [L02Event] {
         guard bound else { return [] }
         let kw = keyword
-        return L02Events.all.filter { event in
+        return (liveEvents ?? L02Events.all).filter { event in
             let inTab = tab == 3 ? event.mine : event.tab == tab
             let blob = event.title.zh + event.title.en + event.sub.zh + event.sub.en + event.city.zh + event.city.en
             let hit = kw.isEmpty || blob.localizedCaseInsensitiveContains(kw)
@@ -316,7 +412,9 @@ struct L02ActivityList: View {
         .padding(.top, -CheinRadius.s)
         .background(CheinAmbientGround().ignoresSafeArea())
         .l02Screen()
-        .onAppear { if state == "signed-out" { tab = 3 } }
+        .onAppear { if state == "signed-out" && L02Live.data == nil { tab = 3 } }
+        .task { await loadLive() }
+        .refreshable { await loadLive() }
         .onChange(of: state) { _, next in
             tab = next == "signed-out" ? 3 : 0
             query = ""
@@ -365,7 +463,7 @@ struct L02ActivityList: View {
 
     @ViewBuilder
     private var content: some View {
-        if state == "loading" {
+        if current == "loading" {
             VStack(spacing: CheinRadius.s) {
                 ForEach(0..<2, id: \.self) { _ in
                     L02TASkeleton(height: L02TALayout.eventSkeleton)
@@ -374,13 +472,17 @@ struct L02ActivityList: View {
             .padding(.horizontal, CheinSpace.side)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载活动列表", en: "Loading the event list").text(lang)))
-        } else if state == "error" {
+        } else if current == "error" || (tab == 3 && liveMineFailed && !mineSignedOut) {
             L02TARetryBox(title: CheinCopy(zh: "活动列表没能打开", en: "Couldn't open the event list")) {
-                session.replaceState("normal")
+                if L02Live.data != nil {
+                    Task { @MainActor in await loadLive() }
+                } else {
+                    session.replaceState("normal")
+                }
             }
-        } else if state == "empty" {
+        } else if current == "empty" {
             L02TAStateBox(symbol: "calendar", title: emptyTitles[0].text(lang))
-        } else if state == "signed-out" {
+        } else if current == "signed-out" || mineSignedOut {
             // P.ui.signedOut: person glyph, 登录 pushes login.
             L02TAStateBox(
                 symbol: "person",
@@ -391,7 +493,7 @@ struct L02ActivityList: View {
             )
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                if state == "refreshing" {
+                if current == "refreshing" {
                     L02TARefreshPill(text: CheinCopy(zh: "正在更新活动列表…", en: "Updating event list…").text(lang))
                 }
                 eventList
@@ -455,7 +557,9 @@ struct L02ActivityList: View {
     private func eventCover(_ event: L02Event) -> some View {
         ZStack {
             CheinColor.secondaryFill
-            if event.hasCover, let cover = L02Pic.event(event.id) {
+            if let url = event.cover {
+                L02LivePicture(url: url, fallback: L02Pic.license)
+            } else if event.hasCover, let cover = L02Pic.event(event.id) {
                 CheinPicture(cover)
             } else {
                 Image(systemName: L02TASymbol.route)

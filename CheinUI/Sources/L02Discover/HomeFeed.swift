@@ -33,8 +33,20 @@ struct L02HomeFeed: View {
     @State private var retrying = false
     @State private var pullTicks = 0
     @State private var settleTicks = 0
+    // Live data (nil: prototype sample data).
+    @State private var liveReco: [L02Topic]?
+    @State private var liveNearby: [L02Topic]?
+    @State private var liveUpcoming: [L02Upcoming]?
+    @State private var liveStream: [[L02FeedCard]] = [[], []]
+    @State private var liveNext: [Int] = [1, 1]
+    @State private var liveMore: [Bool] = [false, false]
 
     private var live: String { mode.isEmpty ? state : mode }
+    private var isLive: Bool { L02Live.data != nil }
+
+    private var recoTopics: [L02Topic] { liveReco ?? L02Topics.reco }
+    private var nearbyTopics: [L02Topic] { liveNearby ?? L02Topics.nearby }
+    private var upcomingItems: [L02Upcoming] { liveUpcoming ?? L02UpcomingEvents.all }
 
     private var covered: Bool { live == "promo" || live == "splash" }
 
@@ -79,11 +91,82 @@ struct L02HomeFeed: View {
         .cheinHaptic(.light, trigger: pullTicks)
         .cheinHaptic(.success, trigger: settleTicks)
         .onAppear {
-            if mode.isEmpty { mode = state }
-            moreFailed = state == "load-more-error" ? [0, 1] : []
-            if recoID == nil { recoID = L02Topics.reco.first?.id }
+            if mode.isEmpty { mode = isLive ? "loading" : state }
+            moreFailed = state == "load-more-error" && !isLive ? [0, 1] : []
+            if recoID == nil { recoID = recoTopics.first?.id }
             if xmasID == nil { xmasID = "intro" }
             splashStart = Date()
+        }
+        .task { await loadLive() }
+    }
+
+    // MARK: - live data (首页 rails + 主题 / 活动 stream, the reads the old home made)
+
+    private func loadLive() async {
+        guard let data = L02Live.data else { return }
+        let firstRead = liveReco == nil && liveStream[0].isEmpty && liveStream[1].isEmpty
+        if firstRead { mode = "loading" }
+        async let reco = data.l02HomeSection(.recommended)
+        async let near = data.l02HomeSection(.nearby)
+        async let soon = data.l02HomeSection(.upcoming)
+        async let topics = data.l02FeedPage(kind: .topic, page: 1)
+        async let events = data.l02FeedPage(kind: .activity, page: 1)
+        let loads: [CheinLoad<[L02LiveCard]>] = [await reco, await near, await soon]
+        let pages: [CheinLoad<L02LivePage>] = [await topics, await events]
+        guard !Task.isCancelled else { return }
+        var failures = 0
+        var rows = 0
+        for load in loads {
+            if case .failed = load { failures += 1 }
+            rows += L02Live.value(load)?.count ?? 0
+        }
+        for load in pages {
+            if case .failed = load { failures += 1 }
+            rows += L02Live.value(load)?.cards.count ?? 0
+        }
+        withAnimation(CheinMotion.push) {
+            liveReco = (L02Live.value(loads[0]) ?? []).map { L02Live.topic($0) }
+            liveNearby = (L02Live.value(loads[1]) ?? []).map { L02Live.topic($0) }
+            liveUpcoming = (L02Live.value(loads[2]) ?? []).map { L02Live.upcoming($0) }
+            for kind in 0..<2 {
+                let page = L02Live.value(pages[kind])
+                liveStream[kind] = (page?.cards ?? []).map { L02Live.feedCard($0) }
+                liveNext[kind] = (page?.page ?? 0) + 1
+                liveMore[kind] = page?.hasMore ?? false
+            }
+            moreFailed = []
+            if failures == loads.count + pages.count {
+                mode = "error"
+            } else if rows == 0 {
+                mode = failures > 0 ? "error" : "empty"
+            } else {
+                mode = "normal"
+            }
+            recoID = liveReco?.first?.id
+        }
+    }
+
+    private func loadLiveMore(_ kind: Int) async {
+        guard let data = L02Live.data, liveMore[kind], !loadingMore else { return }
+        loadingMore = true
+        let result = await data.l02FeedPage(kind: kind == 0 ? .topic : .activity, page: liveNext[kind])
+        loadingMore = false
+        retryingMore.remove(kind)
+        switch result {
+        case .loaded(let page):
+            let seen = Set(liveStream[kind].map(\.id))
+            withAnimation(CheinMotion.push) {
+                liveStream[kind] += page.cards.filter { !seen.contains($0.id) }.map { L02Live.feedCard($0) }
+                liveNext[kind] = page.page + 1
+                liveMore[kind] = page.hasMore
+                moreFailed.remove(kind)
+            }
+        case .empty:
+            liveMore[kind] = false
+        case .failed:
+            withAnimation(CheinMotion.push) { _ = moreFailed.insert(kind) }
+        case .loading:
+            break
         }
     }
 
@@ -91,6 +174,13 @@ struct L02HomeFeed: View {
 
     private func pullRefresh() async {
         pullTicks += 1
+        if isLive {
+            if live == "normal" { mode = "refreshing" }
+            await loadLive()
+            session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
+            settleTicks += 1
+            return
+        }
         session.say(CheinCopy(zh: "已刷新", en: "Up to date"), lang)
         try? await Task.sleep(nanoseconds: L02HFTime.ns(1.4))
         settleTicks += 1
@@ -402,6 +492,14 @@ struct L02HomeFeed: View {
     private func retry() {
         guard !retrying else { return }
         retrying = true
+        if isLive {
+            Task { @MainActor in
+                await loadLive()
+                retrying = false
+                settleTicks += 1
+            }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02HFTime.ns(1.8))
             retrying = false
@@ -608,7 +706,7 @@ struct L02HomeFeed: View {
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: L02HFMetric.railGap) {
-                    ForEach(Array(L02Topics.reco.enumerated()), id: \.element.id) { index, topic in
+                    ForEach(Array(recoTopics.enumerated()), id: \.element.id) { index, topic in
                         Button { session.open(CheinLink.to("topic-detail"), item: topic.id) } label: {
                             recoCard(topic)
                         }
@@ -637,7 +735,7 @@ struct L02HomeFeed: View {
             .onPreferenceChange(L02HFRailKey.self) { rail in
                 guard rail.width > 0 else { return }
                 // HTML scroll-snap aligns the first card at x=0 after scrolling past its leading gutter.
-                let last = CGFloat(max(L02Topics.reco.count - 1, 0))
+                let last = CGFloat(max(recoTopics.count - 1, 0))
                 let viewport = rail.width / L02HFMetric.recoShare
                 let travel = rail.width * (last + 1) + last * L02HFMetric.railGap + 2 * L02HFMetric.gutter - viewport
                 recoProgress = min(max((L02HFMetric.gutter - rail.x) / max(travel, 1), 0), 1) * last
@@ -647,7 +745,7 @@ struct L02HomeFeed: View {
 
     private func recoCard(_ topic: L02Topic) -> some View {
         ZStack(alignment: .bottomLeading) {
-            CheinPicture(L02Pic.topic(topic.id))
+            L02LivePicture(url: topic.cover, fallback: L02Pic.topic(topic.id))
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.4),
@@ -687,7 +785,7 @@ struct L02HomeFeed: View {
     /// `.bar`: a 1/n thumb translated by scrollLeft / max × (n − 1) widths — it follows the finger, not the snap.
     private var progress: some View {
         GeometryReader { geo in
-            let count = CGFloat(max(L02Topics.reco.count, 1))
+            let count = CGFloat(max(recoTopics.count, 1))
             let width = geo.size.width / count
             ZStack(alignment: .leading) {
                 Capsule().fill(CheinColor.primaryFill.opacity(0.2))
@@ -765,11 +863,11 @@ struct L02HomeFeed: View {
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: L02HFMetric.railGap) {
-                    ForEach(L02Topics.nearby) { topic in
-                        nearCard(badge: topic.kind.text(lang), dist: topic.dist?.text(lang), title: topic.title.text(lang), page: "topic-detail", item: topic.id, photo: L02Pic.topic(topic.id))
+                    ForEach(nearbyTopics) { topic in
+                        nearCard(badge: topic.kind.text(lang), dist: topic.dist?.text(lang), title: topic.title.text(lang), page: "topic-detail", item: topic.id, photo: L02Pic.topic(topic.id), cover: topic.cover)
                     }
-                    ForEach(L02UpcomingEvents.all) { item in
-                        nearCard(badge: item.remaining.text(lang), dist: nil, title: item.name.text(lang), page: item.page, item: item.id, photo: L02Pic.activity(item.id) ?? L02Pic.license)
+                    ForEach(upcomingItems) { item in
+                        nearCard(badge: item.remaining.text(lang), dist: nil, title: item.name.text(lang), page: item.page, item: item.id, photo: L02Pic.activity(item.id) ?? L02Pic.license, cover: item.cover)
                     }
                 }
                 .scrollTargetLayout()
@@ -779,12 +877,12 @@ struct L02HomeFeed: View {
         }
     }
 
-    private func nearCard(badge: String, dist: String?, title: String, page: String, item: String, photo: String) -> some View {
+    private func nearCard(badge: String, dist: String?, title: String, page: String, item: String, photo: String, cover: String? = nil) -> some View {
         Button { session.open(CheinLink.to(page), item: item) } label: {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap * 0.8) {
                 CheinColor.surface
                     .aspectRatio(L02HFMetric.eventAspect, contentMode: .fit)
-                    .overlay { CheinPicture(photo) }
+                    .overlay { L02LivePicture(url: cover, fallback: photo) }
                     .overlay(alignment: .topLeading) {
                         Text(badge)
                             .font(.chein(.footnote, weight: .bold))
@@ -1150,10 +1248,19 @@ struct L02HomeFeed: View {
             .padding(.horizontal, L02HFMetric.boxMargin)
             .padding(.vertical, L02HFMetric.boxGap)
         } else {
-            let cards = kind == 0 ? L02Feed.topics + extra : L02Feed.activities
+            let cards = isLive ? liveStream[kind] : (kind == 0 ? L02Feed.topics + extra : L02Feed.activities)
             LazyVStack(alignment: .leading, spacing: 0) {
+                if isLive && cards.isEmpty {
+                    L02HFStateCard(
+                        symbol: kind == 0 ? "point.topleft.down.curvedto.point.bottomright.up" : "calendar",
+                        title: CheinCopy(zh: "暂时没有\(noun.zh)", en: kind == 0 ? "No themes right now" : "No events right now").text(lang),
+                        veil: false
+                    )
+                    .padding(.horizontal, L02HFMetric.boxMargin)
+                    .padding(.vertical, L02HFMetric.boxGap)
+                }
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                    feedItem(card, index: index < L02Feed.topics.count || kind == 1 ? index : index - L02Feed.topics.count)
+                    feedItem(card, index: isLive ? index % 20 : (index < L02Feed.topics.count || kind == 1 ? index : index - L02Feed.topics.count))
                 }
                 footer(kind)
             }
@@ -1171,6 +1278,13 @@ struct L02HomeFeed: View {
             ) { retryMore(kind) }
             .padding(.top, CheinRadius.xs / 2)
             .transition(.opacity)
+        } else if isLive {
+            if liveMore[kind] {
+                endText(L02Copy.loadingMore)
+                    .onAppear { Task { @MainActor in await loadLiveMore(kind) } }
+            } else if !liveStream[kind].isEmpty {
+                endText(L02Copy.noMoreDot)
+            }
         } else if kind == 0, extra.isEmpty {
             endText(L02Copy.loadingMore)
                 .onAppear { loadMore() }
@@ -1204,6 +1318,10 @@ struct L02HomeFeed: View {
     private func retryMore(_ kind: Int) {
         guard !retryingMore.contains(kind) else { return }
         retryingMore.insert(kind)
+        if isLive {
+            Task { @MainActor in await loadLiveMore(kind) }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02HFTime.ns(1.6))
             withAnimation(CheinMotion.push) {
@@ -1240,7 +1358,7 @@ struct L02HomeFeed: View {
 
     private func feedCover(_ card: L02FeedCard) -> some View {
         ZStack(alignment: .bottomLeading) {
-            CheinPicture(card.page == "activity-detail" ? (L02Pic.activity(card.id) ?? L02Pic.license) : L02Pic.topic(card.id))
+            L02LivePicture(url: card.cover, fallback: card.page == "activity-detail" ? (L02Pic.activity(card.id) ?? L02Pic.license) : L02Pic.topic(card.id))
             LinearGradient(
                 stops: [
                     .init(color: .clear, location: 0.3),

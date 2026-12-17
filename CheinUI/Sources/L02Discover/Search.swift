@@ -21,6 +21,41 @@ struct L02Search: View {
     @State private var flashed = ""
 
     private var showHistory: Bool { !session.history.isEmpty }
+    // Live data (nil: prototype sample data).
+    @State private var liveEntry: L02LiveSearchEntry?
+    @State private var liveCatState: String?
+
+    private var catState: String { liveCatState ?? state }
+    private var hotWords: [String] { liveEntry?.hot ?? L02SearchData.hot.map(\.zh) }
+    private var categoryTiles: [(CheinCopy, String)] {
+        guard let liveEntry else { return L02SearchData.categories }
+        return liveEntry.categories.map { item in
+            let symbol = L02SearchData.categories.first(where: { item.name.contains($0.0.zh) })?.1 ?? "square.grid.2x2"
+            return (L02Live.copy(item.name), symbol)
+        }
+    }
+
+    private func loadLive() async {
+        guard let data = L02Live.data else { return }
+        if liveEntry == nil { liveCatState = "loading" }
+        let result = await data.l02SearchEntry()
+        guard !Task.isCancelled else { return }
+        withAnimation(CheinMotion.push) {
+            switch result {
+            case .loaded(let value):
+                liveEntry = value
+                liveCatState = value.categoriesFailed ? "error" : (value.categories.isEmpty ? "no-category" : "normal")
+            case .empty:
+                liveEntry = L02LiveSearchEntry(hot: [], categories: [])
+                liveCatState = "no-category"
+            case .failed:
+                liveEntry = L02LiveSearchEntry(hot: [], categories: [], categoriesFailed: true)
+                liveCatState = "error"
+            case .loading:
+                liveCatState = "loading"
+            }
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -30,9 +65,11 @@ struct L02Search: View {
                     searchBar
                         .padding(.top, CheinSpace.cardGap / 2)
                     if showHistory { historyBlock }
-                    section(CheinCopy(zh: "推荐搜索", en: "Suggested searches").l02(lang))
-                    keywordWrap(L02SearchData.hot.map(\.zh), riseFirst: false)
-                    if state != "no-category" {
+                    if !hotWords.isEmpty {
+                        section(CheinCopy(zh: "推荐搜索", en: "Suggested searches").l02(lang))
+                        keywordWrap(hotWords, riseFirst: false)
+                    }
+                    if catState != "no-category" {
                         section(CheinCopy(zh: "类别", en: "Category").l02(lang))
                         categories
                     }
@@ -53,6 +90,7 @@ struct L02Search: View {
         .onDisappear { invalidateSearch() }
         .onAppear { syncHistory() }
         .onChange(of: state) { syncHistory() }
+        .task { await loadLive() }
     }
 
     // MARK: bar
@@ -181,13 +219,13 @@ struct L02Search: View {
 
     @ViewBuilder
     private var categories: some View {
-        if state == "loading" {
+        if catState == "loading" {
             VStack(spacing: CheinRadius.s) {
                 L02SRSkeleton(height: CheinSpace.fieldHeight)
                 L02SRSkeleton(height: CheinSpace.fieldHeight)
             }
             .padding(.horizontal, CheinSpace.side)
-        } else if state == "error" {
+        } else if catState == "error" {
             L02SRBanner(
                 symbol: "exclamationmark.triangle",
                 text: CheinCopy(zh: "类别加载失败", en: "Couldn’t load categories").l02(lang),
@@ -197,7 +235,7 @@ struct L02Search: View {
             ) { retryCategories() }
         } else {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: CheinRadius.s - 2), GridItem(.flexible())], spacing: CheinRadius.s - 2) {
-                ForEach(Array(L02SearchData.categories.enumerated()), id: \.offset) { _, cat in
+                ForEach(Array(categoryTiles.enumerated()), id: \.offset) { _, cat in
                     categoryTile(cat.0, symbol: cat.1)
                 }
             }
@@ -253,6 +291,7 @@ struct L02Search: View {
             cancel: L02Copy.cancel.l02(lang),
             danger: true,
             onConfirm: {
+                L02Live.data?.l02ClearSearchHistory()
                 withAnimation(CheinMotion.push) {
                     session.history = []
                     fresh = ""
@@ -269,6 +308,13 @@ struct L02Search: View {
     private var filterSheet: some View {
         L02FilterSheet(map: false, onClose: { showFilter = false }) {
             let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if L02Live.data != nil, word.isEmpty {
+                // Live: the server needs a keyword or a category (MP 请输入关键词或选择类别).
+                showFilter = false
+                session.say(L02Copy.needKeyword, lang)
+                return
+            }
+            session.liveCategoryID = nil
             session.keyword = word.isEmpty ? "路线" : word
             L02SRMemo.filterApplied = true
             showFilter = false
@@ -301,6 +347,11 @@ struct L02Search: View {
 
     /// Proto render: a normal search page always has history (refilled with 外滩 / 夜行); `no-history` empties it.
     private func syncHistory() {
+        if let data = L02Live.data {
+            // Live: the recent searches kept on this device.
+            session.history = data.l02SearchHistory()
+            return
+        }
         if state == "no-history" {
             if fresh.isEmpty { session.history = [] }
         } else if session.history.isEmpty {
@@ -322,11 +373,16 @@ struct L02Search: View {
         }
         focused = false
         withAnimation(CheinMotion.push) {
-            session.history.removeAll { $0 == trimmed }
-            session.history.insert(trimmed, at: 0)
-            if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
+            if let data = L02Live.data {
+                session.history = data.l02RememberSearch(trimmed)
+            } else {
+                session.history.removeAll { $0 == trimmed }
+                session.history.insert(trimmed, at: 0)
+                if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
+            }
             fresh = trimmed
         }
+        session.liveCategoryID = nil
         session.keyword = trimmed
         session.filter = L02Filter()
         L02SRMemo.filterApplied = false
@@ -352,6 +408,7 @@ struct L02Search: View {
             try? await Task.sleep(nanoseconds: L02SRTime.pick)
             guard token == searchToken, frame == session.stack.last?.token else { return }
             session.keyword = name
+            session.liveCategoryID = liveEntry?.categories.first(where: { $0.name == name })?.id
             session.filter = L02Filter()
             L02SRMemo.filterApplied = false
             session.open(CheinLink.to("search-results"), state: "loading")
@@ -359,6 +416,15 @@ struct L02Search: View {
     }
 
     private func retryCategories() {
+        if L02Live.data != nil {
+            retrying = true
+            Task { @MainActor in
+                await loadLive()
+                retrying = false
+                done += 1
+            }
+            return
+        }
         retrying = true
         let frame = session.stack.last
         Task {
@@ -394,10 +460,18 @@ struct L02SearchResults: View {
     @State private var searchToken = 0
     @State private var menuTaps = 0
 
+    // Live data (nil: prototype sample data).
+    @State private var liveRows: [L02Result]?
+
     private var live: String { phase.isEmpty ? state : phase }
+    private var isLive: Bool { L02Live.data != nil }
     private var listing: Bool { live == "normal" || live == "load-more-error" || live == "club-denied" }
 
     private var base: [L02Result] {
+        if let liveRows {
+            // The server already applied the keyword, category, dates and price.
+            return live == "club-denied" ? liveRows.filter { $0.type != "club" } : liveRows
+        }
         let source = L02Results.all + extra
         let pool = live == "club-denied" ? source.filter { $0.type != "club" } : source
         return pool.filter { L02Results.matches($0, filter: session.filter, keyword: "") }
@@ -709,7 +783,7 @@ struct L02SearchResults: View {
     private func topicCard(_ item: L02Result) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                CheinPicture(L02Pic.result(type: item.type, id: item.id))
+                L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
                 badge(CheinCopy(zh: "主题", en: "Themes").l02(lang))
                     .padding(CheinRadius.s)
             }
@@ -739,7 +813,7 @@ struct L02SearchResults: View {
     /// `.home-search-big`: 190 pt photo card, bottom scrim, tag, title, detail + 查看.
     private func templateCard(_ item: L02Result) -> some View {
         ZStack(alignment: .topLeading) {
-            CheinPicture(L02Pic.result(type: item.type, id: item.id))
+            L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
             LinearGradient(
                 stops: [
                     Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0.3),
@@ -776,7 +850,7 @@ struct L02SearchResults: View {
     /// (`.pcard .tl`), and a caption — name (17 bold), detail (13), then 免费加入 chip · white 查看.
     private func clubCard(_ item: L02Result) -> some View {
         ZStack(alignment: .bottomLeading) {
-            CheinPicture(L02Pic.result(type: item.type, id: item.id))
+            L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
             L02SRCardFade()
             HStack(spacing: CheinSpace.cardGap / 4) {
                 Image(systemName: "person.2.fill")
@@ -830,7 +904,7 @@ struct L02SearchResults: View {
             .buttonStyle(L02PressStyle(scale: 0.97))
             .accessibilityLabel(Text(CheinCopy(zh: "查看商家：\(item.title.zh)", en: "View merchant: \(item.title.en)").l02(lang)))
             L02SRPill(title: CheinCopy(zh: "到店权益", en: "In-store benefits").l02(lang), small: true, haptic: .light) {
-                session.open(CheinLink.to("poi-detail"), item: item.id)
+                session.open(CheinLink.to("poi-detail"), item: item.item ?? item.id)
             }
             .fixedSize()
         }
@@ -841,7 +915,7 @@ struct L02SearchResults: View {
 
     private func rowBody(_ item: L02Result, note: String, chevron: Bool) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
-            CheinPicture(L02Pic.result(type: item.type, id: item.id))
+            L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
                 .frame(width: CheinSpace.rowHeight + CheinRadius.s - 2, height: CheinSpace.rowHeight + CheinRadius.s - 2)
                 .clipShape(CheinRadius.continuous(CheinRadius.s))
             VStack(alignment: .leading, spacing: CheinSpace.cardGap / 8) {
@@ -915,6 +989,16 @@ struct L02SearchResults: View {
         guard !started else { return }
         started = true
         let kw = session.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isLive {
+            query = kw
+            if kw.isEmpty && session.liveCategoryID == nil {
+                phase = "editing"
+                focused = true
+            } else {
+                runSearch()
+            }
+            return
+        }
         query = kw.isEmpty ? (state == "empty" ? "zzz" : "路线") : kw
         moreFailed = state == "load-more-error"
         // Pushed from search (auto) → resolve after 900 ms; the catalog's own `loading` preview stays put.
@@ -937,7 +1021,7 @@ struct L02SearchResults: View {
         loadingMore = false
         moreFailed = next == "load-more-error"
         draw += 1
-        if next == "loading", session.stack.count > 1 { runSearch() }
+        if isLive || (next == "loading" && session.stack.count > 1) { runSearch() }
     }
 
     /// `P.nav.setState('loading')` + 900 ms → `empty` for zzz / xyz / 无…, otherwise `normal`.
@@ -952,6 +1036,33 @@ struct L02SearchResults: View {
             loadedMore = false
             loadingMore = false
             moreFailed = false
+        }
+        if let data = L02Live.data {
+            let request = L02Live.query(keyword: session.liveCategoryID == nil ? query : "", categoryID: session.liveCategoryID, filter: session.filter)
+            Task { @MainActor in
+                let result = await data.l02Search(request)
+                guard token == searchToken else { return }
+                retrying = false
+                withAnimation(CheinMotion.push) {
+                    switch result {
+                    case .loaded(let value):
+                        liveRows = value.results.map { L02Live.result($0) }
+                        phase = value.results.isEmpty ? "empty" : (value.clubDenied ? "club-denied" : "normal")
+                    case .empty:
+                        liveRows = []
+                        phase = "empty"
+                    case .failed:
+                        liveRows = nil
+                        phase = "error"
+                    case .loading:
+                        phase = "loading"
+                    }
+                    // One request returns every lane; there is no next page.
+                    loadedMore = true
+                    draw += 1
+                }
+            }
+            return
         }
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.busy)
@@ -970,9 +1081,14 @@ struct L02SearchResults: View {
             return
         }
         focused = false
-        session.history.removeAll { $0 == trimmed }
-        session.history.insert(trimmed, at: 0)
-        if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
+        if let data = L02Live.data {
+            session.history = data.l02RememberSearch(trimmed)
+        } else {
+            session.history.removeAll { $0 == trimmed }
+            session.history.insert(trimmed, at: 0)
+            if session.history.count > 10 { session.history = Array(session.history.prefix(10)) }
+        }
+        session.liveCategoryID = nil
         session.keyword = trimmed
         runSearch()
     }
@@ -984,6 +1100,10 @@ struct L02SearchResults: View {
 
     private func retrySearch() {
         retrying = true
+        if isLive {
+            runSearch()
+            return
+        }
         let token = searchToken
         Task {
             try? await Task.sleep(nanoseconds: L02SRTime.busy)
@@ -999,6 +1119,13 @@ struct L02SearchResults: View {
 
     private func loadMore() {
         guard !loadingMore else { return }
+        if isLive {
+            withAnimation(CheinMotion.push) {
+                loadedMore = true
+                moreFailed = false
+            }
+            return
+        }
         loadingMore = true
         let token = searchToken
         Task {
@@ -1023,7 +1150,7 @@ struct L02SearchResults: View {
             try? await Task.sleep(nanoseconds: L02SRTime.tap)
             guard token == searchToken, frame == session.stack.last?.token else { return }
             flashed = ""
-            session.open(destination(item), item: item.id)
+            session.open(destination(item), item: item.item ?? item.id)
         }
     }
 

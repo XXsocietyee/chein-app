@@ -1,0 +1,465 @@
+import SwiftUI
+import CheinDesign
+import CheinRoute
+import CheinAssets
+
+// MARK: - Live data for the L02Discover pages (part a: home-feed, topic-list, activity-list, search,
+// search-results, search-map).
+//
+// The app registers `L02DiscoverData` at launch (`App/CheinDataL02DiscoverLive.swift`). Pages resolve it with
+// `CheinData.resolve(L02DiscoverData.self)`; when nothing is registered (previews, CheinHost, tests) they keep the
+// prototype sample data and every prototype state.
+
+/// What a home / topic card is.
+public enum L02LiveKind: String, Sendable, Equatable {
+    case topic
+    case activity
+}
+
+/// The three home rails (首页 推荐主题 / 附近活动 / 即将开始).
+public enum L02LiveSection: String, Sendable, Equatable {
+    case recommended
+    case nearby
+    case upcoming
+}
+
+/// One topic or activity row, already in display text (server text is not translated).
+public struct L02LiveCard: Sendable, Equatable, Identifiable {
+    public var id: String
+    public var kind: L02LiveKind
+    public var title: String
+    public var intro: String
+    /// Category or club label above the title.
+    public var eyebrow: String
+    public var tags: [String]
+    /// Lowest price in yuan. Nil is unknown (shown as —), 0 is free.
+    public var price: Int?
+    /// Start time display text; empty means long-term open.
+    public var time: String
+    public var place: String
+    public var cover: String?
+    public var distance: String?
+    public var beta: Bool
+
+    public init(id: String, kind: L02LiveKind, title: String, intro: String = "", eyebrow: String = "",
+                tags: [String] = [], price: Int? = nil, time: String = "", place: String = "",
+                cover: String? = nil, distance: String? = nil, beta: Bool = false) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.intro = intro
+        self.eyebrow = eyebrow
+        self.tags = tags
+        self.price = price
+        self.time = time
+        self.place = place
+        self.cover = cover
+        self.distance = distance
+        self.beta = beta
+    }
+}
+
+/// One page of the 主题 / 活动 stream.
+public struct L02LivePage: Sendable, Equatable {
+    public var cards: [L02LiveCard]
+    public var page: Int
+    public var hasMore: Bool
+
+    public init(cards: [L02LiveCard], page: Int, hasMore: Bool) {
+        self.cards = cards
+        self.page = page
+        self.hasMore = hasMore
+    }
+}
+
+/// One official event (官方活动). `bucket`: 0 进行中, 1 即将上线, 2 已结束, -1 unknown status.
+public struct L02LiveEvent: Sendable, Equatable, Identifiable {
+    public var id: String
+    public var title: String
+    public var subtitle: String
+    public var bucket: Int
+    public var time: String
+    public var city: String
+    public var people: Int?
+    /// My progress 0…100, or -1 when there is none.
+    public var percent: Int
+    public var mine: Bool
+    public var cover: String?
+
+    public init(id: String, title: String, subtitle: String = "", bucket: Int, time: String = "", city: String = "",
+                people: Int? = nil, percent: Int = -1, mine: Bool = false, cover: String? = nil) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.bucket = bucket
+        self.time = time
+        self.city = city
+        self.people = people
+        self.percent = percent
+        self.mine = mine
+        self.cover = cover
+    }
+}
+
+/// The official event list plus whether the 我的 tab could be read.
+public struct L02LiveEvents: Sendable, Equatable {
+    public var events: [L02LiveEvent]
+    public var signedIn: Bool
+    /// The 我的 read failed (rows on the public tabs still show).
+    public var mineFailed: Bool
+
+    public init(events: [L02LiveEvent], signedIn: Bool, mineFailed: Bool = false) {
+        self.events = events
+        self.signedIn = signedIn
+        self.mineFailed = mineFailed
+    }
+}
+
+/// A search category from the server.
+public struct L02LiveCategory: Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var name: String
+
+    public init(id: Int, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// The search entry page: suggested keywords and categories.
+public struct L02LiveSearchEntry: Sendable, Equatable {
+    public var hot: [String]
+    public var categories: [L02LiveCategory]
+    public var categoriesFailed: Bool
+
+    public init(hot: [String], categories: [L02LiveCategory], categoriesFailed: Bool = false) {
+        self.hot = hot
+        self.categories = categories
+        self.categoriesFailed = categoriesFailed
+    }
+}
+
+/// A search request. Days are `yyyy-MM-dd`; prices are yuan.
+public struct L02LiveSearchQuery: Sendable, Equatable {
+    public var keyword: String
+    public var categoryID: Int?
+    public var startDay: String?
+    public var endDay: String?
+    public var minPrice: Int?
+    public var maxPrice: Int?
+
+    public init(keyword: String, categoryID: Int? = nil, startDay: String? = nil, endDay: String? = nil,
+                minPrice: Int? = nil, maxPrice: Int? = nil) {
+        self.keyword = keyword
+        self.categoryID = categoryID
+        self.startDay = startDay
+        self.endDay = endDay
+        self.minPrice = minPrice
+        self.maxPrice = maxPrice
+    }
+}
+
+/// One search result. `type`: topic, activity, club or merchant.
+public struct L02LiveResult: Sendable, Equatable, Identifiable {
+    public var id: String
+    public var type: String
+    public var title: String
+    public var detail: String
+    public var tags: [String]
+    public var cover: String?
+
+    public init(id: String, type: String, title: String, detail: String = "", tags: [String] = [], cover: String? = nil) {
+        self.id = id
+        self.type = type
+        self.title = title
+        self.detail = detail
+        self.tags = tags
+        self.cover = cover
+    }
+}
+
+public struct L02LiveResults: Sendable, Equatable {
+    public var results: [L02LiveResult]
+    /// 俱乐部 search was refused for this account; the other lanes still show.
+    public var clubDenied: Bool
+
+    public init(results: [L02LiveResult], clubDenied: Bool = false) {
+        self.results = results
+        self.clubDenied = clubDenied
+    }
+}
+
+/// One pin on 地图找活动.
+public struct L02LiveMapPoint: Sendable, Equatable, Identifiable {
+    public var id: String
+    public var merchant: Bool
+    public var name: String
+    public var tags: [String]
+    public var address: String
+    public var start: String
+    public var end: String
+    public var latitude: Double
+    public var longitude: Double
+    public var topicID: String
+
+    public init(id: String, merchant: Bool, name: String, tags: [String] = [], address: String = "", start: String = "",
+                end: String = "", latitude: Double, longitude: Double, topicID: String = "") {
+        self.id = id
+        self.merchant = merchant
+        self.name = name
+        self.tags = tags
+        self.address = address
+        self.start = start
+        self.end = end
+        self.latitude = latitude
+        self.longitude = longitude
+        self.topicID = topicID
+    }
+}
+
+public struct L02LiveMap: Sendable, Equatable {
+    public var points: [L02LiveMapPoint]
+    /// No search area has been chosen yet (the player picks it on the roam map or allows location).
+    public var needsArea: Bool
+    public var areaLabel: String
+
+    public init(points: [L02LiveMapPoint], needsArea: Bool = false, areaLabel: String = "") {
+        self.points = points
+        self.needsArea = needsArea
+        self.areaLabel = areaLabel
+    }
+}
+
+/// Reads for 首页, 推荐主题, 官方活动, 搜索, 搜索结果 and 地图找活动. All reads; no writes.
+@MainActor public protocol L02DiscoverData: AnyObject {
+    var l02SignedIn: Bool { get }
+    func l02HomeSection(_ section: L02LiveSection) async -> CheinLoad<[L02LiveCard]>
+    func l02FeedPage(kind: L02LiveKind, page: Int) async -> CheinLoad<L02LivePage>
+    func l02OfficialEvents() async -> CheinLoad<L02LiveEvents>
+    func l02SearchEntry() async -> CheinLoad<L02LiveSearchEntry>
+    /// Recent searches kept on this device (at most 10).
+    func l02SearchHistory() -> [String]
+    func l02RememberSearch(_ keyword: String) -> [String]
+    func l02ClearSearchHistory()
+    func l02Search(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveResults>
+    func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap>
+}
+
+// MARK: - lane helpers
+
+@MainActor
+enum L02Live {
+    /// The registered provider, or nil in previews / CheinHost / tests.
+    static var data: (any L02DiscoverData)? { CheinData.resolve(L02DiscoverData.self) }
+
+    /// Pages in this part that show their own native page with live data once a provider is registered.
+    static let nativePages: Set<String> = ["home-feed", "topic-list", "activity-list", "search", "search-results", "search-map"]
+
+    static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
+
+    static func state<Value: Sendable>(_ load: CheinLoad<Value>) -> String {
+        switch load {
+        case .loading: return "loading"
+        case .loaded: return "normal"
+        case .empty: return "empty"
+        case .failed: return "error"
+        }
+    }
+
+    static func value<Value: Sendable>(_ load: CheinLoad<Value>) -> Value? {
+        if case .loaded(let value) = load { return value }
+        return nil
+    }
+
+    static func topic(_ card: L02LiveCard) -> L02Topic {
+        let place = copy(card.place.isEmpty ? "—" : card.place)
+        let line = [card.place, card.time].filter { !$0.isEmpty }.joined(separator: " · ")
+        return L02Topic(
+            id: card.id,
+            title: copy(card.title),
+            sub: copy(card.intro),
+            tag: copy(card.eyebrow.isEmpty ? (card.tags.first ?? "") : card.eyebrow),
+            meta: copy(card.tags.joined(separator: " · ")),
+            place: place,
+            price: card.price ?? 0,
+            beta: card.beta,
+            line: copy(line.isEmpty ? card.intro : line),
+            dist: card.distance.map { copy($0) },
+            kind: copy(card.eyebrow.isEmpty ? (card.tags.first ?? "") : card.eyebrow),
+            cover: card.cover,
+            unknownPrice: card.price == nil
+        )
+    }
+
+    static func feedCard(_ card: L02LiveCard) -> L02FeedCard {
+        L02FeedCard(
+            id: card.id,
+            name: copy(card.title),
+            eyebrow: card.eyebrow.isEmpty
+                ? (card.kind == .activity ? CheinCopy(zh: "活动", en: "Event") : CheinCopy(zh: "主题", en: "Theme"))
+                : copy(card.eyebrow),
+            tags: card.tags.prefix(2).map { copy($0) },
+            price: card.price ?? 0,
+            time: card.time.isEmpty ? L02Copy.openLong : copy(card.time),
+            place: copy(card.place.isEmpty ? "—" : card.place),
+            page: card.kind == .activity ? "activity-detail" : "topic-detail",
+            day: "",
+            cover: card.cover,
+            unknownPrice: card.price == nil
+        )
+    }
+
+    static func upcoming(_ card: L02LiveCard) -> L02Upcoming {
+        L02Upcoming(
+            id: card.id,
+            name: copy(card.title),
+            remaining: card.time.isEmpty ? CheinCopy(zh: "即将开始", en: "Starting soon") : copy(card.time),
+            page: card.kind == .activity ? "activity-detail" : "topic-detail",
+            cover: card.cover
+        )
+    }
+
+    static func event(_ item: L02LiveEvent) -> L02Event {
+        let status: CheinCopy
+        let tone: String
+        switch item.bucket {
+        case 0: status = CheinCopy(zh: "进行中", en: "In progress"); tone = "success"
+        case 1: status = CheinCopy(zh: "即将上线", en: "Coming soon"); tone = "warning"
+        case 2: status = CheinCopy(zh: "已结束", en: "Ended"); tone = ""
+        default: status = CheinCopy(zh: "—", en: "—"); tone = ""
+        }
+        return L02Event(
+            id: item.id,
+            title: copy(item.title),
+            sub: copy(item.subtitle),
+            // Unknown statuses show only under 我的 (the old list kept them out of the three status tabs).
+            tab: item.bucket,
+            status: status,
+            live: item.bucket == 0,
+            tone: tone,
+            time: copy(item.time.isEmpty ? "—" : item.time),
+            city: copy(item.city.isEmpty ? "—" : item.city),
+            people: item.people,
+            pct: item.percent,
+            gap: nil,
+            mine: item.mine,
+            hasCover: item.cover != nil,
+            cover: item.cover
+        )
+    }
+
+    static func result(_ item: L02LiveResult) -> L02Result {
+        let label: CheinCopy
+        let page: String
+        switch item.type {
+        case "topic": label = CheinCopy(zh: "主题", en: "Themes"); page = "topic-detail"
+        case "activity": label = CheinCopy(zh: "活动", en: "Events"); page = "activity-detail"
+        case "club": label = CheinCopy(zh: "俱乐部", en: "Club"); page = "club-detail"
+        default: label = CheinCopy(zh: "商家", en: "Merchant"); page = "poi-detail"
+        }
+        return L02Result(
+            id: "\(item.type)-\(item.id)",
+            type: item.type,
+            label: label,
+            title: copy(item.title),
+            detail: copy(item.detail),
+            tags: item.tags.map { copy($0) },
+            page: page,
+            price: nil,
+            day: "",
+            cover: item.cover,
+            item: item.id
+        )
+    }
+
+    /// Projects real coordinates onto the stylised map (10 %…90 % of each axis).
+    static func mapPoints(_ map: L02LiveMap) -> [L02MapPoint] {
+        let points = map.points
+        guard !points.isEmpty else { return [] }
+        let lats = points.map(\.latitude)
+        let lngs = points.map(\.longitude)
+        let minLat = lats.min() ?? 0
+        let maxLat = lats.max() ?? 0
+        let minLng = lngs.min() ?? 0
+        let maxLng = lngs.max() ?? 0
+        let spanLat = max(maxLat - minLat, 0.000_001)
+        let spanLng = max(maxLng - minLng, 0.000_001)
+        return points.map { point in
+            let x: Double = points.count == 1 ? 0.5 : 0.1 + 0.8 * (point.longitude - minLng) / spanLng
+            let y: Double = points.count == 1 ? 0.5 : 0.9 - 0.8 * (point.latitude - minLat) / spanLat
+            return L02MapPoint(
+                id: (point.merchant ? "m-" : "a-") + point.id,
+                name: copy(point.name),
+                label: point.merchant ? CheinCopy(zh: "商家据点", en: "Merchant bases") : CheinCopy(zh: "活动节点", en: "Event stops"),
+                x: x,
+                y: y,
+                tags: point.tags.map { copy($0) },
+                address: copy(point.address.isEmpty ? "—" : point.address),
+                start: point.start,
+                end: point.end,
+                topicID: point.topicID,
+                merchant: point.merchant,
+                page: point.merchant ? "poi-detail" : "activity-detail",
+                item: point.id
+            )
+        }
+    }
+
+    /// The results page's filter, as a live query.
+    static func query(keyword: String, categoryID: Int?, filter: L02Filter) -> L02LiveSearchQuery {
+        var start: String?
+        var end: String?
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let now = Date()
+        switch filter.date {
+        case "1":
+            start = formatter.string(from: now)
+            end = start
+        case "2":
+            let tomorrow = Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: now) ?? now
+            start = formatter.string(from: tomorrow)
+            end = start
+        case "3":
+            start = formatter.date(from: filter.start) == nil ? nil : filter.start
+            end = formatter.date(from: filter.end) == nil ? nil : filter.end
+        default:
+            break
+        }
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        return L02LiveSearchQuery(
+            keyword: trimmed,
+            categoryID: categoryID,
+            startDay: start,
+            endDay: end,
+            minPrice: filter.minPrice > 0 ? filter.minPrice : nil,
+            maxPrice: filter.maxPrice < 500 ? filter.maxPrice : nil
+        )
+    }
+}
+
+/// A live cover when the server sent one, otherwise the prototype picture.
+struct L02LivePicture: View {
+    let url: String?
+    let fallback: String
+
+    var body: some View {
+        if let url, let link = URL(string: url), link.scheme == "https" || link.scheme == "http" {
+            Color.clear.overlay {
+                AsyncImage(url: link) { phase in
+                    if let image = phase.image {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        CheinColor.secondaryFill
+                    }
+                }
+            }
+            .clipped()
+            .accessibilityHidden(true)
+        } else {
+            CheinPicture(fallback)
+        }
+    }
+}

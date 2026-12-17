@@ -169,7 +169,10 @@ public struct L02DiscoverScreen: View {
 
     @ViewBuilder
     private func screen(_ frame: L02Frame) -> some View {
-        if let sessionPage, let path = CheinSessionPage.path(for: frame.id == "merchant-intro" ? "home-feed" : frame.id) {
+        if L02Live.data != nil, L02Live.nativePages.contains(frame.id) {
+            // Live data registered: this page is fully native (no old session screen).
+            localScreen(frame)
+        } else if let sessionPage, let path = CheinSessionPage.path(for: frame.id == "merchant-intro" ? "home-feed" : frame.id) {
             sessionPage(path)
                 .environment(\.cheinLocalBack, { [weak session] in session?.pop() })
         } else {
