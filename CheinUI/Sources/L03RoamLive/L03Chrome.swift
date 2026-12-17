@@ -2,6 +2,28 @@ import CheinRoute
 import SwiftUI
 import CheinDesign
 
+enum L03Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+}
+
 enum L03Measure {
     /// Prototype lengths that have no CheinSpace step. Composed from the nearest tokens.
     /// mapBand ≈ 210 (prototype map card 220). hero ≈ 202 (photo 200).
@@ -228,7 +250,7 @@ struct L03PressStyle: ButtonStyle {
 
 final class L03SheetDrag {
     var onChanged: (CGFloat) -> Void = { _ in }
-    var onEnded: (CGFloat, CGFloat) -> Void = { _, _ in }
+    var onEnded: (CGFloat, CGFloat, CGFloat) -> Void = { _, _, _ in }
 }
 
 private struct L03DragKey: EnvironmentKey {
@@ -254,9 +276,14 @@ struct L03SheetModifier<Item: Identifiable, Sheet: View>: ViewModifier where Ite
     @State private var drag: CGFloat = 0
     @State private var tracking = false
     @State private var dragBus = L03SheetDrag()
+    @State private var clearTask: Task<Void, Never>?
+    @State private var resume = false
+    @State private var snapIn = false
+    @State private var snapTick = 0
 
     func body(content: Content) -> some View {
         content
+            .cheinHaptic(.selection, trigger: snapTick)
             .overlay {
                 GeometryReader { geo in
                     if let held {
@@ -297,48 +324,93 @@ struct L03SheetModifier<Item: Identifiable, Sheet: View>: ViewModifier where Ite
     private var finger: some Gesture {
         DragGesture(minimumDistance: L03Measure.tight, coordinateSpace: .local)
             .onChanged { value in dragBus.onChanged(value.translation.height) }
-            .onEnded { value in dragBus.onEnded(value.translation.height, value.predictedEndTranslation.height) }
+            .onEnded { value in
+                dragBus.onEnded(value.translation.height, value.predictedEndTranslation.height, value.velocity.height)
+            }
     }
 
     private func arm(panel: CGFloat) -> some View {
+        let limit = max(panel, 1)
         dragBus.onChanged = { raw in
-            tracking = true
-            drag = raw < 0 ? -CGFloat(pow(Double(-raw), 0.7)) : raw
+            clearTask?.cancel()
+            let inside = raw > limit * 0.5
+            if inside && !snapIn {
+                snapIn = true
+                snapTick += 1
+            } else if !inside {
+                snapIn = false
+            }
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                tracking = true
+                up = true
+                drag = L03Feel.resist(raw, range: 0...limit)
+            }
         }
-        dragBus.onEnded = { translation, predicted in
+        dragBus.onEnded = { translation, predicted, velocity in
             tracking = false
-            if predicted > panel * 0.5 || translation > panel * 0.5 {
-                dismiss(panel: panel)
+            snapIn = false
+            let curve: Animation? = reduceMotion ? nil : L03Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+            if predicted > limit * 0.5 || translation > limit * 0.5 {
+                if item == nil {
+                    withAnimation(curve) {
+                        drag = limit
+                        up = false
+                    }
+                    scheduleClear()
+                } else {
+                    dismiss(panel: limit, velocity: velocity)
+                }
             } else {
-                withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                if item == nil, let held {
+                    resume = true
+                    item = held
+                }
+                withAnimation(curve) {
+                    drag = 0
+                    up = true
+                }
             }
         }
         return CheinColor.ground.opacity(0).frame(width: 0, height: 0)
     }
 
-    private func dismiss(panel: CGFloat) {
+    private func dismiss(panel: CGFloat, velocity: CGFloat = 0) {
         tracking = false
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+        let curve: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L03Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
+        withAnimation(curve) {
             drag = panel
             up = false
         }
         item = nil
     }
 
+    private func scheduleClear() {
+        clearTask?.cancel()
+        clearTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            if item == nil { held = nil }
+        }
+    }
+
     private func sync() {
+        if resume {
+            resume = false
+            return
+        }
         if let next = item {
             held = next
             drag = 0
             tracking = false
             up = false
+            clearTask?.cancel()
             withAnimation(reduceMotion ? nil : CheinMotion.sheet) { up = true }
         } else if held != nil {
             tracking = false
             withAnimation(reduceMotion ? nil : CheinMotion.sheet) { up = false }
-            Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                if item == nil { held = nil }
-            }
+            scheduleClear()
         }
     }
 }
@@ -423,6 +495,9 @@ struct L03Root: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragX: CGFloat = 0
     @State private var trackingEdge = false
+    @State private var popTask: Task<Void, Never>?
+    @State private var edgeIn = false
+    @State private var edgeTick = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -449,6 +524,7 @@ struct L03Root: View {
             .animation(trackingEdge || reduceMotion ? nil : (chrome.popping ? CheinMotion.swipeBackFinish : CheinMotion.push), value: chrome.path.count)
         }
         .background(CheinColor.ground.ignoresSafeArea())
+        .cheinHaptic(.selection, trigger: edgeTick)
         .overlay(alignment: .bottom) { notice.allowsHitTesting(false) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: chrome.notice)
         .overlay { dialogLayer }
@@ -507,30 +583,49 @@ struct L03Root: View {
     }
 
     private func edgeSwipe(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: L03Measure.tight, coordinateSpace: .local)
+        let limit = max(width, 1)
+        return DragGesture(minimumDistance: L03Measure.tight, coordinateSpace: .local)
             .onChanged { value in
                 guard value.startLocation.x < CheinSpace.titleToContent else { return }
                 guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                trackingEdge = true
-                dragX = max(0, value.translation.width)
+                popTask?.cancel()
+                let inside = value.translation.width > limit * 0.5
+                if inside && !edgeIn {
+                    edgeIn = true
+                    edgeTick += 1
+                } else if !inside {
+                    edgeIn = false
+                }
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    trackingEdge = true
+                    dragX = L03Feel.resist(value.translation.width, range: 0...limit)
+                }
             }
             .onEnded { value in
                 guard value.startLocation.x < CheinSpace.titleToContent else { return }
                 let projected = value.predictedEndTranslation.width
-                if projected > width * 0.5 || value.translation.width > width * 0.5 {
+                let velocity = value.velocity.width
+                edgeIn = false
+                if projected > limit * 0.5 || value.translation.width > limit * 0.5 {
                     trackingEdge = false
-                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { dragX = width }
-                    Task {
+                    let curve: Animation? = reduceMotion ? nil : L03Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(curve) { dragX = limit }
+                    popTask = Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(340))
+                        guard !Task.isCancelled else { return }
                         trackingEdge = true
                         dragX = 0
                         chrome.pop()
                         try? await Task.sleep(for: .milliseconds(32))
+                        guard !Task.isCancelled else { return }
                         trackingEdge = false
                     }
                 } else {
                     trackingEdge = false
-                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { dragX = 0 }
+                    let curve: Animation? = reduceMotion ? nil : L03Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(curve) { dragX = 0 }
                 }
             }
     }
@@ -576,7 +671,7 @@ struct L03Root: View {
                             dialog.action()
                         }
                     } else {
-                        CheinButton(dialog.confirm.text(lang), haptic: .success) {
+                        CheinButton(dialog.confirm.text(lang), haptic: .light) {
                             chrome.dialog = nil
                             dialog.action()
                         }
@@ -703,7 +798,7 @@ struct L03DangerButton: View {
                 .background(CheinColor.destructive, in: Capsule())
         }
         .buttonStyle(L03PressStyle())
-        .cheinHaptic(.warning, trigger: taps)
+        .cheinHaptic(.light, trigger: taps)
     }
 }
 
@@ -766,7 +861,7 @@ struct L03RoundButton: View {
         }
         .buttonStyle(L03PressStyle())
         .accessibilityLabel(label)
-        .cheinHaptic(danger ? .warning : .medium, trigger: taps)
+        .cheinHaptic(danger ? .light : .medium, trigger: taps)
     }
 
     private var side: CGFloat {
@@ -1042,7 +1137,9 @@ struct L03SheetHeader: View {
     private var finger: some Gesture {
         DragGesture(minimumDistance: L03Measure.tight, coordinateSpace: .local)
             .onChanged { value in drag?.onChanged(value.translation.height) }
-            .onEnded { value in drag?.onEnded(value.translation.height, value.predictedEndTranslation.height) }
+            .onEnded { value in
+                drag?.onEnded(value.translation.height, value.predictedEndTranslation.height, value.velocity.height)
+            }
     }
 }
 

@@ -334,7 +334,7 @@ struct L03WalkLivePage: View {
             if snap.presenceAvailable {
                 presenceRow
             }
-            CheinButton((data.purposeAccepted ? L03Text.start : L03WalkText.acceptGo).text(lang), enabled: !snap.busy, haptic: .success) {
+            CheinButton((data.purposeAccepted ? L03Text.start : L03WalkText.acceptGo).text(lang), enabled: !snap.busy, haptic: .light) {
                 Task { await data.start(presence: presenceWanted) }
             }
         }
