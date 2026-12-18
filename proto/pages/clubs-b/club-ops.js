@@ -57,61 +57,121 @@
   });
 
   /* ======================= club-checkin (核销详情) ======================= */
-  const RAIL = [['已报名', 'ok'], ['已接洽', 'warn'], ['已核销', 'ok'], ['已评价', 'ok']];
+  const ckx = (r) => Math.round(r * 402 / 750);
+  const ckCss = document.createElement('style');
+  ckCss.textContent = `
+.screen[data-page="club-checkin"]{background:#F3F4F4;color:#000;padding-bottom:${ckx(64)}px}
+.screen[data-page="club-checkin"]>.amb{display:none}
+.screen[data-page="club-checkin"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-checkin"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-checkin"]>.nav::before,.screen[data-page="club-checkin"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important;bottom:0!important}
+.screen[data-page="club-checkin"].scrolled>.nav::after{display:none!important}
+.phone:has(#stack>.screen:last-child[data-page="club-checkin"]) .status{color:#000}
+.screen[data-page="club-checkin"] .lt{margin:${ckx(48)}px ${ckx(32)}px ${ckx(16)}px;color:#000!important;font:${ckx(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0}
+.screen[data-page="club-checkin"] .ck{padding:0 ${ckx(32)}px}
+.screen[data-page="club-checkin"] .ck-head{display:flex;align-items:flex-start;gap:${ckx(24)}px;padding:${ckx(24)}px 0 ${ckx(32)}px}
+.screen[data-page="club-checkin"] .ck-ava{flex:none;width:${ckx(96)}px;height:${ckx(96)}px;border-radius:999px;object-fit:cover;background:#EAEBEE}
+.screen[data-page="club-checkin"] .ck-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:${ckx(6)}px}
+.screen[data-page="club-checkin"] .ck-name{font-size:${ckx(24)}px;font-weight:700}
+.screen[data-page="club-checkin"] .ck-session{color:#404040;font-size:${ckx(22)}px}
+.screen[data-page="club-checkin"] .ck-phone{display:flex;align-items:center;gap:${ckx(16)}px;color:#000;font-size:${ckx(22)}px}
+.screen[data-page="club-checkin"] .ck-phone.mask{color:#6B6B6B}
+.screen[data-page="club-checkin"] .ck-call{flex:none;width:${ckx(88)}px;height:${ckx(88)}px;border:0;background:transparent;color:#000;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.screen[data-page="club-checkin"] .ck-side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:${ckx(4)}px;text-align:right}
+.screen[data-page="club-checkin"] .ck-state{font-size:${ckx(22)}px;font-weight:700}
+.screen[data-page="club-checkin"] .ck-state.ok{color:#0B7A57}
+.screen[data-page="club-checkin"] .ck-state.warn{color:#96610A}
+.screen[data-page="club-checkin"] .ck-state.mute{color:#6B6B6B}
+.screen[data-page="club-checkin"] .ck-when{color:#6B6B6B;font-size:${ckx(22)}px}
+.screen[data-page="club-checkin"] .ck-card{box-sizing:border-box;padding:${ckx(32)}px;border-radius:${ckx(32)}px;background:#E6E6E6}
+.screen[data-page="club-checkin"] .ck-topic{display:flex;gap:${ckx(24)}px}
+.screen[data-page="club-checkin"] .ck-cover{flex:none;width:${ckx(234)}px;height:${ckx(160)}px;border-radius:${ckx(24)}px;object-fit:cover;background:#fff}
+.screen[data-page="club-checkin"] .ck-topic-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:${ckx(8)}px}
+.screen[data-page="club-checkin"] .ck-topic-time,.screen[data-page="club-checkin"] .ck-order{color:#6B6B6B;font-size:${ckx(22)}px}
+.screen[data-page="club-checkin"] .ck-topic-name{font-size:${ckx(24)}px;font-weight:700}
+.screen[data-page="club-checkin"] .ck-order{word-break:break-all}
+.screen[data-page="club-checkin"] .ck-div{height:1px;margin:${ckx(32)}px 0;background:#E8E8E8}
+.screen[data-page="club-checkin"] .ck-kv{display:flex;align-items:baseline;justify-content:space-between;gap:${ckx(24)}px;padding:${ckx(16)}px 0}
+.screen[data-page="club-checkin"] .ck-k{flex:none;color:#6B6B6B;font-size:${ckx(22)}px}
+.screen[data-page="club-checkin"] .ck-v{flex:1;min-width:0;color:#000;font-size:${ckx(22)}px;text-align:right}
+.screen[data-page="club-checkin"] .ck-v.amt{font-weight:700}
+.screen[data-page="club-checkin"] .ck-v.ok{color:#0B7A57}
+.screen[data-page="club-checkin"] .ck-v.mute{color:#6B6B6B;font-weight:400}
+.screen[data-page="club-checkin"] .ck-rail{position:relative;display:flex;justify-content:space-between;padding:${ckx(16)}px 0 0}
+.screen[data-page="club-checkin"] .ck-line{position:absolute;top:${ckx(18)}px;right:${ckx(40)}px;left:${ckx(40)}px;height:${Math.max(1, ckx(2))}px;background:#E8E8E8}
+.screen[data-page="club-checkin"] .ck-step{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:${ckx(16)}px}
+.screen[data-page="club-checkin"] .ck-dot{width:${ckx(20)}px;height:${ckx(20)}px;border-radius:999px;background:#fff}
+.screen[data-page="club-checkin"] .ck-dot.ok{background:#0B7A57}
+.screen[data-page="club-checkin"] .ck-dot.warn{background:#96610A}
+.screen[data-page="club-checkin"] .ck-lab{font-size:${ckx(22)}px;text-align:center;color:#6B6B6B}
+.screen[data-page="club-checkin"] .ck-lab.ok{color:#0B7A57}
+.screen[data-page="club-checkin"] .ck-lab.warn{color:#96610A}
+.screen[data-page="club-checkin"] .ck-lab.now{font-weight:700}
+.screen[data-page="club-checkin"] .ck-foot{margin-top:${ckx(48)}px}
+.screen[data-page="club-checkin"] .ck-refund{margin-top:${ckx(24)}px;min-height:${ckx(88)}px;width:100%;border:0;border-radius:999px;background:#D0323B;color:#000;font-size:${ckx(28)}px;font-weight:700;cursor:pointer}
+.screen[data-page="club-checkin"] .ck-refund:disabled{opacity:.45}
+.screen[data-page="club-checkin"] .ck-inline{display:flex;flex-wrap:wrap;align-items:center;gap:${ckx(24)}px;min-height:${ckx(88)}px;margin-bottom:${ckx(16)}px;padding:${ckx(16)}px ${ckx(24)}px;box-sizing:border-box;border-radius:${ckx(24)}px;background:rgba(37,99,235,.10);color:#000}
+.screen[data-page="club-checkin"] .ck-inline.net{background:rgba(150,97,10,.12)}
+.screen[data-page="club-checkin"] .ck-inline b{display:block;font-size:${ckx(28)}px;font-weight:600}
+.screen[data-page="club-checkin"] .ck-inline span{display:block;margin-top:${ckx(8)}px;color:#404040;font-size:${ckx(22)}px;font-weight:400}
+.screen[data-page="club-checkin"] .ck-inline button{flex:none;min-width:${ckx(144)}px;height:${ckx(88)}px;border:0;border-radius:999px;background:transparent;color:#000;font-size:${ckx(24)}px;font-weight:600;cursor:pointer}
+.screen[data-page="club-checkin"] .ck-sk{padding:0 ${ckx(32)}px}
+.screen[data-page="club-checkin"] .ck-sk i{display:block;height:${ckx(160)}px;margin-bottom:${ckx(16)}px;border-radius:${ckx(32)}px;background:#ECEFF3}
+.screen[data-page="club-checkin"] .state-box,.screen[data-page="club-checkin"] .state-box b{color:#000}
+.screen[data-page="club-checkin"] .state-box p{color:#404040}
+.screen[data-page="club-checkin"] .btn.primary{background:#000;color:#fff}
+`;
+  document.head.appendChild(ckCss);
+  const CK_RAIL = [['signed', '已报名', 'ok'], ['contacted', '已接洽', 'warn'], ['verified', '已核销', 'ok'], ['reviewed', '已评价', 'ok']];
   const CK = {
-    normal: { code: 'VERIFIED', text: '已核销', time: '14:08', step: 2, verify: '08-31 14:08', refund: false },
-    pending: { code: 'PENDING', text: '待核销', time: '', step: 0, verify: '未核销', refund: true },
-    contacted: { code: 'CONTACTED', text: '已接洽', time: '08-30 18:20', step: 1, verify: '未核销', refund: true },
-    refunded: { code: 'REFUNDED', text: '已退款', time: '08-30 21:02', step: -1, verify: '—', refund: false },
-    reviewed: { code: 'REVIEWED', text: '已评价', time: '09-01 10:12', step: 3, verify: '08-31 14:08', refund: false },
+    normal: { tone: 'ok', text: '已核销', time: '14:08', step: 2, verify: '08-31 14:08', verifyTone: 'ok', refund: false, phone: '13812345621', call: true },
+    pending: { tone: 'warn', text: '待核销', time: '', step: 0, verify: '未核销', verifyTone: '', refund: true, phone: '13812345621', call: true },
+    contacted: { tone: 'warn', text: '已接洽', time: '08-30 18:20', step: 1, verify: '未核销', verifyTone: '', refund: true, phone: '13812345621', call: true },
+    refunded: { tone: 'mute', text: '已退款', time: '08-30 21:02', step: -1, verify: '—', verifyTone: '', refund: false, amountMute: true, phone: '13812345621', call: true },
+    reviewed: { tone: '', text: '已评价', time: '09-01 10:12', step: 3, verify: '08-31 14:08', verifyTone: '', refund: false, phone: '13812345621', call: true },
+    masked: { tone: 'ok', text: '已核销', time: '14:08', step: 2, verify: '08-31 14:08', verifyTone: 'ok', refund: false, phone: '无号码查看权限', call: false },
   };
   P.page({
     id: 'club-checkin', title: '核销详情', area: '俱乐部 · 主理人', route: '/pages/club/checkin-detail/index',
-    states: ['normal', 'pending', 'contacted', 'refunded', 'reviewed', 'refunding', 'refund-failed', 'refund-unknown', 'loading', 'no-permission', 'expired', 'error', 'signed-out'],
-    refs: { normal: 'F60-club-checkin-verified', refunded: 'F61-club-checkin-refunded', 'no-permission': 'F62-club-checkin-denied' },
-    nav: { title: '', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '查看客户', push: 'club-customer-detail', params: { memberId: 41 } }, { t: '复制单号', toast: '单号已复制' }] } } }] },
+    states: ['normal', 'pending', 'contacted', 'refunded', 'reviewed', 'masked', 'refunding', 'refund-failed', 'refund-unknown', 'loading', 'denied', 'missing', 'error'],
+    refs: { normal: 'F60-club-checkin-verified', refunded: 'F61-club-checkin-refunded', denied: 'F62-club-checkin-denied' },
+    nav: { title: '', left: `<button class="glass-btn plain" aria-label="返回" data-back>${I('back', 21)}</button>` },
+    large: false,
     sheets: {
       refund: () => B.dangerSheet({ title: '取消「林夏」的报名？', rows: [['ticket', '原路退还 ¥128.00，对方从本团名册移出。此操作不可撤销。']], confirm: '退款并清退', on: { state: 'refunding' } }),
     },
     render: ({ state }) => {
-      const head = B.pt('核销详情');
-      if (state === 'loading') return head + B.loading('正在加载核销详情', 'cards');
-      if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看', detail: '请登录后查看' });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '核销记录不可见', detail: '当前身份不能查看核销记录' });
-      if (state === 'expired') return head + ui.empty({ icon: 'warn', title: '链接已失效', action: { label: '返回', primary: false, on: { back: '' } } });
+      const head = `<div class="lt">核销详情</div>`;
+      if (state === 'loading') return head + `<div class="ck-sk" role="status" aria-label="正在加载核销详情">${'<i></i>'.repeat(2)}</div>`;
+      if (state === 'denied') return head + `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>核销记录不可见</b><p>当前身份不能查看核销记录</p></div>`;
+      if (state === 'missing') return head + ui.empty({ icon: 'info', title: '链接已失效', action: { label: '返回', on: { back: '' } } });
       if (state === 'error') return head + ui.error({ title: '核销凭证加载失败', detail: '网络不稳定，请检查连接后重试', label: '重新加载' });
-      const base = ['refunding', 'refund-failed', 'refund-unknown'].includes(state) ? 'pending' : state;
-      const d = CK[base];
-      const refunded = d.code === 'REFUNDED';
-      const phoneMasked = refunded;
-      const kv = [['票种', '标准单人票 ×1'], ['下单时间', '08-28 20:16'], ['实付', '¥128.00', refunded ? 'muted' : 'amount'], ['核销时间', d.verify, d.code === 'VERIFIED' || d.code === 'REVIEWED' ? 'ok' : ''], ['核销门店', '巷屿咖啡 · 老城店'], ['操作人', d.step >= 2 ? '阿沐' : '—']];
-      const tone = { VERIFIED: 'var(--green)', REVIEWED: 'var(--green)', PENDING: 'var(--orange)', CONTACTED: 'var(--orange)', REFUNDED: 'var(--red)' }[d.code];
-      const rail = RAIL.map(([l, t], i) => { const lit = d.step >= 0 && i <= d.step; const c = lit ? (t === 'ok' ? 'var(--green)' : 'var(--orange)') : 'rgba(255,255,255,.25)'; return `<div style="flex:1;text-align:center;position:relative;z-index:1"><div style="width:10px;height:10px;border-radius:50%;margin:0 auto 8px;background:${c};box-shadow:0 0 0 4px var(--elev)${lit && i === d.step ? `,0 0 0 7px ${c}33` : ''}"></div><span class="tiny" style="color:${lit ? c : 'var(--ink3)'};${lit && i === d.step ? 'font-weight:600' : ''}">${l}</span></div>`; }).join('');
-      let foot = '';
-      if (d.refund) {
-        const busy = state === 'refunding';
-        const err = state === 'refund-unknown'
-          ? B.inlineErr({ net: true, title: '退款结果待确认', sub: '退款结果仍未确认，请稍后刷新，请勿重复提交', action: '重新查询', on: { busy: '', 'busy-then': { state: 'refunded' } } })
-          : state === 'refund-failed' ? B.inlineErr({ title: '退款没有完成', sub: '退款没有完成，请重试', action: '重试', on: { sheet: 'refund' } }) : '';
-        foot = `<div style="margin-top:26px">${err}<div class="pad" style="margin-top:12px"><button class="btn danger${busy ? ' busy' : ''}"${state === 'refund-unknown' || busy ? ' disabled' : ' data-sheet="refund"'} aria-label="清退并退款给 林夏">${busy ? '正在退款…' : '清退并退款'}</button></div></div>`;
-      }
-      return `${head}
-        <div class="row" style="margin:0 16px 16px;align-items:flex-start;gap:12px">
-          <img class="avatar" src="${B.AV[0]}" width="52" height="52" alt="林夏">
-          <div style="flex:1;min-width:0"><b style="font:600 15px var(--sysd)">林夏</b><div class="small faint">2026-08-31 14:00</div>
-            <div class="row" style="gap:8px;margin-top:2px"><span class="small ${phoneMasked ? 'faint' : 'muted'}">${phoneMasked ? '已退款订单不展示号码' : '138****5621'}</span>${phoneMasked ? '' : `<button class="clubs-b-call"${B.at({ asheet: B.phoneSheet('林夏', '138****5621') })} aria-label="拨打 林夏 的电话">${I('handset', 17)}</button>`}</div></div>
-          <div style="text-align:right"><b class="small" style="color:${tone}">${d.text}</b>${d.time ? `<div class="tiny faint">${d.time}</div>` : ''}</div>
-        </div>
-        <div class="clubs-b-card raised" style="padding:16px">
-          <div class="row" style="gap:14px;align-items:flex-start;cursor:pointer" data-push="club-topic-detail" data-params='{"topicId":"9"}' role="button" aria-label="查看活动">
-            <img src="assets/fe-night.jpg" alt="" style="width:125px;height:86px;border-radius:12px;object-fit:cover">
-            <div class="gap8" style="gap:4px"><span class="tiny faint">2026-08-31 14:00</span><b style="font:600 15px var(--sysd)">外滩夜行 · 霓虹拾光</b><span class="tiny faint">单号 CY083101</span></div>
-          </div>
-          <div style="border-top:.5px solid var(--line);margin:14px 0 6px"></div>
-          ${kv.map(([k, v, c]) => `<div class="clubs-b-kv"><span>${k}</span><span style="${c === 'ok' ? 'color:var(--green)' : c === 'muted' ? 'color:var(--ink3);text-decoration:line-through' : c === 'amount' ? 'font-weight:700' : ''}">${esc(v)}</span></div>`).join('')}
-          <div style="border-top:.5px solid var(--line);margin:8px 0 18px"></div>
-          <div style="display:flex;position:relative" role="list" aria-label="履约轨迹"><div style="position:absolute;left:12%;right:12%;top:4px;border-top:1px dashed rgba(255,255,255,.18)"></div>${rail}</div>
-        </div>${foot}<div class="spacer"></div>`;
+      const key = ['refunding', 'refund-failed', 'refund-unknown'].includes(state) ? 'pending' : state;
+      const d = CK[key];
+      const rail = CK_RAIL.map(([, label, tone], i) => {
+        const on = d.step >= 0 && i <= d.step;
+        const t = on ? tone : '';
+        return `<div class="ck-step"><i class="ck-dot${t ? ' ' + t : ''}"></i><span class="ck-lab${t ? ' ' + t : ''}${on && i === d.step ? ' now' : ''}">${label}</span></div>`;
+      }).join('');
+      const rows = [
+        ['票种', '标准单人票 ×1', ''],
+        ['下单时间', '08-28 20:16', ''],
+        ['实付', '¥128.00', d.amountMute ? 'mute' : 'amt'],
+        ['核销时间', d.verify, d.verifyTone],
+        ['核销门店', '巷屿咖啡 · 老城店', ''],
+        ['操作人', d.step >= 2 ? '阿沐' : '—', ''],
+      ];
+      let err = '';
+      if (state === 'refund-unknown') err = `<div class="ck-inline net" role="alert"><div><b>退款结果待确认</b><span>退款结果未确认，正在刷新这单状态，请勿重复提交</span></div><button type="button" data-state="refunded">重新查询</button></div>`;
+      else if (state === 'refund-failed') err = `<div class="ck-inline" role="alert"><div><b>退款没有完成</b><span>退款没有完成，请重试</span></div><button type="button" data-sheet="refund">重试</button></div>`;
+      const busy = state === 'refunding' || state === 'refund-unknown';
+      const foot = d.refund ? `<div class="ck-foot">${err}<button type="button" class="ck-refund" ${busy ? 'disabled' : 'data-sheet="refund"'} aria-label="清退并退款给 林夏">${state === 'refunding' ? '正在退款…' : '清退并退款'}</button></div>` : '';
+      return `${head}<div class="ck"><div class="ck-head"><img class="ck-ava" src="${B.AV[0]}" alt=""><div class="ck-main"><b class="ck-name">林夏</b><span class="ck-session">2026-08-31 14:00</span><div class="ck-phone${d.call ? '' : ' mask'}">${esc(d.phone)}${d.call ? `<button type="button" class="ck-call" aria-label="拨打 林夏 的电话">${I('handset', ckx(32))}</button>` : ''}</div></div><div class="ck-side"><b class="ck-state ${d.tone}">${esc(d.text)}</b>${d.time ? `<span class="ck-when">${esc(d.time)}</span>` : ''}</div></div>
+        <div class="ck-card"><div class="ck-topic"><img class="ck-cover" src="assets/fe-night.jpg" alt=""><div class="ck-topic-main"><span class="ck-topic-time">2026-08-31 14:00</span><b class="ck-topic-name">外滩夜行 · 霓虹拾光</b><span class="ck-order">单号 CY083101</span></div></div>
+        <div class="ck-div"></div>
+        ${rows.map(([k, v, c]) => `<div class="ck-kv"><span class="ck-k">${k}</span><span class="ck-v${c ? ' ' + c : ''}">${esc(v)}</span></div>`).join('')}
+        <div class="ck-div"></div>
+        <div class="ck-rail" role="list" aria-label="履约轨迹"><div class="ck-line"></div>${rail}</div></div>${foot}</div>`;
     },
     bind: (root, { state }) => {
       if (state === 'refunding') setTimeout(() => { if (root.isConnected) { P.nav.setState('refunded'); P.toast('取消请求已受理，请刷新订单查看结果'); } }, 1300);
