@@ -7,10 +7,9 @@
   const A = ui.attrs;
   const esc = P.esc;
   const title = (id) => B.titles.find((t) => t.id === id) || B.titles[0];
-  const tone = { ing: 'warn', paused: 'warn', issued: 'ok', rejected: 'err', cancelled: '' };
   const signed = (t) => ui.signedOut({ title: t, detail: '登录后同步你的开票记录' }).replace('>登录<', '>微信登录<');
   const unavailable = () => ui.empty({ icon: 'lock', title: '发票功能暂未开放', detail: '当前城市或身份暂不支持线上开票', action: { label: '联系客服', primary: false, on: { sheet: 'cs' } } });
-  const withdrawDialog = (inv) => ({ title: '撤回发票申请', msg: '撤回后，订单可重新申请开票。', ok: '撤回申请', danger: true, cancel: '暂不撤回', then: { tb: 'iv-withdraw', id: inv.id, toast: '已撤回' } });
+  const withdrawDialog = (inv) => ({ title: '撤回发票申请', msg: '撤回后，订单可重新申请开票。', ok: '撤回申请', danger: true, cancel: '取消', then: { tb: 'iv-withdraw', id: inv.id } });
   B.act('iv-withdraw', (el, d) => {
     const inv = B.invoices.find((x) => x.id === d.id); if (!inv) return;
     inv.status = 'CANCELLED'; inv.key = 'cancelled';
@@ -18,49 +17,87 @@
   });
 
   /* ======================= 我的发票 invoice-list ======================= */
-  const IL = { tab: 0 };
+  if (typeof document !== 'undefined' && !document.getElementById('xm-iv')) {
+    const st = document.createElement('style');
+    st.id = 'xm-iv';
+    st.textContent = `
+.xm-iv{padding:0 16px 24px}
+.xm-iv .chips{margin:0 0 12px;padding:4px 0}
+.xm-iv-rec{margin:0 0 12px;padding:12px 14px;border-radius:16px;background:#1C1C1E;display:flex;flex-direction:column;gap:4px}
+.xm-iv-rec b{font:600 14px var(--sys)}
+.xm-iv-rec span{color:#C7C7C7;font-size:12px}
+.xm-iv-rec button{align-self:flex-start;margin-top:6px;padding:0;border:0;background:none;color:#F8F8F8;font:600 14px var(--sys);cursor:pointer}
+.xm-iv-card{margin:0 0 24px;padding:12px;border-radius:16px;background:#1C1C1E;border:1px solid rgba(255,255,255,.08);cursor:pointer}
+.xm-iv-top{display:flex;align-items:center;justify-content:space-between;height:40px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.08);font-size:12px}
+.xm-iv-top .k{color:#C7C7C7;font-weight:500}
+.xm-iv-st{height:24px;line-height:24px;padding:0 8px;border-radius:12px;background:#0A0A0B;font-weight:700}
+.xm-iv-st.ing{color:#4C86FF}.xm-iv-st.paused{color:#F59F00}.xm-iv-st.issued{color:#C7C7C7}.xm-iv-st.rejected{color:#22C55E}.xm-iv-st.cancelled{color:#C7C7C7}
+.xm-iv-mode{display:flex;align-items:center;gap:5px;min-width:0}
+.xm-iv-tag{flex:none;height:17px;line-height:17px;padding:0 6px;border-radius:100px;background:#2A2A2C;color:#4C86FF;font:800 12px var(--sys)}
+.xm-iv-tag.green{color:#22C55E}
+.xm-iv-no{color:#C7C7C7;font-size:12px}
+.xm-iv-name{margin-top:6px;color:#F8F8F8;font:700 18px/1.3 var(--sys)}
+.xm-iv-ln{display:flex;align-items:center;gap:4px;margin-top:6px;color:#C7C7C7;font-size:12px}
+.xm-iv-bot{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.xm-iv-amt{color:#C7C7C7;font-size:12px}.xm-iv-amt b{color:#fff;font:700 20px var(--sys)}
+.xm-iv-acts{display:flex;align-items:center}
+.xm-iv-acts button{height:28px;margin-left:8px;padding:0 12px;border-radius:16px;font:500 12px var(--sys);cursor:pointer}
+.xm-iv-acts .ghost{border:1px solid rgba(255,255,255,.24);background:transparent;color:#C7C7C7}
+.xm-iv-acts .go{border:0;background:#F8F8F8;color:#0A0A0A}
+.xm-iv-sk{display:flex;flex-direction:column;gap:12px;padding:0 16px}`;
+    document.head.appendChild(st);
+  }
   const TABS = [['全部', null], ['处理中', ['ing', 'paused']], ['已开具', ['issued']], ['已驳回', ['rejected']], ['已撤回', ['cancelled']]];
+  const ivChips = (sel) => `<div class="chips" data-iv-tabs>${TABS.map((t, i) => `<button type="button" class="${i === sel ? 'sel' : ''}" data-p="${i}">${esc(t[0])}</button>`).join('')}</div>`;
+  const ivFoot = '<div class="ticketing-b-foot"><button class="btn secondary" data-push="invoice-titles">管理抬头</button><button class="btn primary" data-push="invoice-apply">申请开票</button></div>';
   function invCard(inv) {
     const t = title(inv.title);
-    return `<div class="ticketing-b-iv ticketing-b-ins" data-iv="${inv.id}"${A({ push: 'invoice-detail', params: { id: inv.id } })}>
-      <div class="hd"><b>发票申请</b><span class="ticketing-b-pill ${tone[inv.key]}">${B.invoiceStatus[inv.key]}</span></div>
-      <div class="ty"><span class="chip">${t.type === 'COMPANY' ? '单位' : '个人'}</span>${esc(t.masked || '个人抬头')}</div>
-      <div class="nm">${esc(t.name)}</div>
-      <div class="ln">${I('clock', 12)}申请于 ${esc(inv.created)}</div>
-      <div class="ln">${I('tb-doc', 12)}${esc(inv.issuer)} · ${inv.orders.length} 笔订单</div>
-      <div class="bt"><span class="a">开票金额：<b>${B.money0(inv.total)}</b></span><span class="acts">${inv.status === 'SUBMITTED' ? `<button${A({ dialog: withdrawDialog(inv) })}>撤回申请</button>` : ''}<button${A({ push: 'invoice-detail', params: { id: inv.id } })}>查看详情</button></span></div></div>`;
+    const personal = t.type !== 'COMPANY';
+    return `<div class="xm-iv-card" data-iv="${inv.id}" data-key="${inv.key}"${A({ push: 'invoice-detail', params: { id: inv.id } })}>
+      <div class="xm-iv-top"><span class="k">发票申请</span><span class="xm-iv-st ${inv.key}">${B.invoiceStatus[inv.key]}</span></div>
+      <div class="xm-iv-mode"><span class="xm-iv-tag${personal ? ' green' : ''}">${personal ? '个人' : '单位'}</span><span class="xm-iv-no">${esc(t.masked || '个人抬头')}</span></div>
+      <div class="xm-iv-name">${esc(t.name)}</div>
+      <div class="xm-iv-ln">${I('clock', 12)}申请于 ${esc(inv.created)}</div>
+      <div class="xm-iv-ln">${I('tb-doc', 12)}${esc(inv.issuer)} · ${inv.orders.length} 笔订单</div>
+      <div class="xm-iv-bot"><span class="xm-iv-amt">开票金额：<b>${B.money0(inv.total)}</b></span><span class="xm-iv-acts">${inv.status === 'SUBMITTED' ? `<button type="button" class="ghost"${A({ dialog: withdrawDialog(inv) })}>撤回申请</button>` : ''}<button type="button" class="go"${A({ push: 'invoice-detail', params: { id: inv.id } })}>查看详情</button></span></div></div>`;
   }
+  const ivRecovery = (state) => (state === 'unknown'
+    ? '<div class="xm-iv-rec"><b>上次的开票申请结果未确认</b><span>确认前请勿重复提交</span><button type="button" data-busy data-busy-then=\'{"state":"normal"}\'>查询结果</button></div>'
+    : state === 'notfound'
+      ? '<div class="xm-iv-rec"><b>暂未查到这次申请</b><span>请稍后再查，或联系客服</span><button type="button" data-busy data-busy-then=\'{"state":"normal"}\'>再查一次</button></div>'
+      : '');
   P.page({
     id: 'invoice-list', title: '我的发票', area: '发票', route: '/subpackageMember/invoice/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'unavailable', 'unknown', 'notfound'],
-    refs: { 'signed-out': 'D12b-invoice-login' },
-    nav: { title: '', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '管理发票抬头', push: 'invoice-titles' }, { t: '联系发票客服', sheet: 'cs' }] } } }] },
-    sheets: { cs: B.csSheet },
+    states: ['normal', 'loading', 'empty', 'filter-empty', 'error', 'signed-out', 'unavailable', 'unknown', 'notfound'],
+    nav: { title: '我的发票' },
     render: ({ state }) => {
-      const head = `<div class="ticketing-b-lt">我的发票</div>`;
-      const foot = `<div class="ticketing-b-foot"><button class="btn secondary" data-push="invoice-titles">管理抬头</button><button class="btn primary" data-push="invoice-apply">申请开票</button></div>`;
-      if (state === 'signed-out') return head + signed('登录后查看发票');
-      if (state === 'unavailable') return head + unavailable();
-      if (state === 'loading') return head + ui.seg(TABS.map((t) => t[0]), 0) + '<div style="height:14px"></div>' + ui.skeleton('list');
-      if (state === 'error') return head + ui.error({ title: '发票记录加载失败' });
-      if (state === 'empty') return head + ui.empty({ icon: 'tb-doc', title: '还没有发票申请', detail: '已支付的订单可以在这里申请开票', action: { label: '申请开票', on: { push: 'invoice-apply' } } }) + `<div class="pad"><button class="btn secondary" data-push="invoice-titles">管理抬头</button></div>`;
-      const banner = state === 'unknown' ? `<div class="banner" style="margin-top:12px">${I('warn', 16)}<span>上次的开票申请结果未确认<br><small>确认前请勿重复提交</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal","toast":"已确认：申请已提交"}'>查询结果</button></div>`
-        : state === 'notfound' ? `<div class="banner" style="margin-top:12px">${I('warn', 16)}<span>暂未查到这次申请<br><small>请稍后再查，或联系客服</small></span><button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal","toast":"已确认：申请已提交"}'>再查一次</button></div>` : '';
-      return `${head}${ui.seg(TABS.map((t) => t[0]), IL.tab)}${banner}<div style="height:14px"></div>
-        <div data-ivlist>${B.invoices.map(invCard).join('')}</div>
-        <div data-ivempty hidden>${ui.empty({ icon: 'tray', title: '当前筛选暂无发票申请', action: { label: '查看全部', primary: false, on: { tb: 'il-all' } } })}</div>${foot}`;
+      if (state === 'signed-out') return ui.empty({ icon: 'lock', title: '登录后查看发票', action: { label: '微信登录', on: { push: 'login' } } });
+      if (state === 'unavailable') return ui.empty({ icon: 'lock', title: '发票功能暂未开放' });
+      if (state === 'loading') return `<div class="xm-iv-sk">${'<div class="sk" style="height:148px"></div>'.repeat(3)}</div>`;
+      if (state === 'error') return ui.error({ title: '发票记录加载失败', detail: ' ', label: '重试' });
+      if (state === 'empty') return ui.empty({ title: '还没有发票申请' }) + ivFoot;
+      if (state === 'filter-empty') return `<div class="xm-iv">${ivChips(1)}${ui.empty({ title: '当前筛选暂无发票申请' })}</div>${ivFoot}`;
+      return `<div class="xm-iv">${ivChips(0)}${ivRecovery(state)}<div data-ivlist>${B.invoices.map(invCard).join('')}</div><div data-ivempty hidden></div></div>${ivFoot}`;
     },
-    bind: (root, ctx) => {
-      root.__tbState = ctx.state;
-      const seg = root.querySelector('[data-seg]'); if (!seg || ctx.state === 'loading') return;
+    bind: (root) => {
+      const tabs = root.querySelector('[data-iv-tabs]');
+      const cards = root.querySelectorAll('[data-iv]');
+      if (!tabs || !cards.length) return;
       const apply = (i) => {
-        IL.tab = i; const keys = TABS[i][1]; let n = 0;
-        root.querySelectorAll('[data-iv]').forEach((c) => { const inv = B.invoices.find((x) => x.id === c.dataset.iv); const on = !keys || keys.includes(inv.key); c.hidden = !on; if (on) n++; });
-        root.querySelector('[data-ivempty]').hidden = n > 0;
+        tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', Number(b.dataset.p) === i));
+        const keys = TABS[i][1];
+        let n = 0;
+        cards.forEach((c) => {
+          const on = !keys || keys.includes(c.dataset.key);
+          c.hidden = !on;
+          if (on) n += 1;
+        });
+        const em = root.querySelector('[data-ivempty]');
+        if (!em) return;
+        em.hidden = n > 0;
+        em.innerHTML = n ? '' : ui.empty({ title: '当前筛选暂无发票申请' });
       };
-      seg.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => apply(Number(b.dataset.p))));
-      B.act('il-all', () => seg.querySelector('button').click());
-      apply(IL.tab);
+      tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => apply(Number(b.dataset.p))));
     },
   });
 

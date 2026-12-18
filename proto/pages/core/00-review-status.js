@@ -26,6 +26,7 @@
     'participation-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/mycanyuinfo/mycanyuinfo' },
     'points-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/points-history/index' },
     'withdraw-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/tixianjilu/tixianjilu' },
+    'invoice-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice/index' },
     'my-projects': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageA/pages/myproject/index' },
     'play-session': { kind: 'redesign', status: 'pending', date: '12-17', note: '游戏内导航：在地图弹窗里逐向导航，故事线自动打开' },
     'orienteering': { kind: 'redesign', status: 'pending', date: '12-17', note: '城市定向：地图弹窗内导航' },
