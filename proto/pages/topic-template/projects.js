@@ -35,9 +35,8 @@
   };
   const BASE = D.projects.map((p) => Object.assign({}, p, EXTRA[p.id] || {}));
   BASE.push({ id: 'pj8', kind: 'topic', title: '思南路年份线索 · 第二站', status: '招募中', cover: tt.cover('topic-life-backup'), signups: 0, views: 0, invite: true, when: '12月18日 – 1月3日' });
-  const S = { over: {}, removed: {}, market: {}, appealed: {}, topicTpls: [{ id: 'tt1', title: '城市线索路线', cover: A('route_city_cover.jpg') }], tabFor: null, cur: null };
+  const S = { over: {}, removed: {}, market: {}, appealed: {}, topicTpls: [], tabFor: null, cur: null };
   const proj = (id) => { const p = BASE.find((x) => x.id === id) || BASE[0]; return Object.assign({}, p, S.over[p.id] ? { status: S.over[p.id] } : {}); };
-  const live = (kind) => BASE.filter((p) => p.kind === kind && !S.removed[p.id]).map((p) => proj(p.id));
   const RANK = { 未通过: 0, 草稿: 1, 审核中: 2 };
   const ST_CLS = { 进行中: '', 报名中: 'ok', 已上架: 'ok', 审核中: 'warn', 未通过: 'bad', 草稿: '', 已下架: '', 已取消: '', 招募中: 'info', 通过: 'ok' };
   D.regs = [
@@ -72,34 +71,41 @@
   tt.css('projects', `
     .topic-template-mp-list{padding:4px 16px 24px}
     .topic-template-mp-sync{margin:0 16px 4px;display:inline-flex;align-items:center;min-height:28px;padding:4px 12px;border-radius:999px;background:var(--elev);color:var(--ink2);font-size:11px}
-    .topic-template-mp-card{background:var(--elev);border-radius:20px;padding:16px 16px 0;margin-top:12px;cursor:pointer;transition:transform .18s var(--spring),opacity .22s,max-height .3s var(--ease),margin .3s var(--ease),padding .3s var(--ease);overflow:hidden}
+    .screen[data-page="my-projects"]{background:#000}
+    .screen[data-page="my-projects"]>.lt{margin-top:24px!important;margin-bottom:8px!important;font:800 29px/1.22 var(--sysd)!important}
+    .topic-template-mp-card{background:#0A0A0B;border-radius:20px;padding:16px 16px 0;margin-top:12px;cursor:pointer;transition:transform .18s var(--spring),opacity .22s,max-height .3s var(--ease),margin .3s var(--ease),padding .3s var(--ease);overflow:hidden}
     .topic-template-mp-card:active{transform:scale(.98)}
     .topic-template-mp-main{display:flex;align-items:flex-start;gap:12px;padding-bottom:12px}
     .topic-template-mp-cover{width:88px;height:88px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:var(--raised)}
     .topic-template-mp-body{flex:1;min-width:0}
     .topic-template-mp-head{display:flex;align-items:center;gap:8px;min-height:20px}
-    .topic-template-mp-dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:0 0 auto}
+    .topic-template-mp-dot{width:7px;height:7px;border-radius:50%;background:#E5484D;flex:0 0 auto}
     .topic-template-mp-when{flex:1;min-width:0;font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-mp-st{flex:none;margin-left:auto;font-size:11px;font-weight:600;color:var(--ink2);white-space:nowrap}
-    .topic-template-mp-st.ok{color:var(--green)}.topic-template-mp-st.warn{color:#E3B341}.topic-template-mp-st.bad{color:var(--red)}.topic-template-mp-st.info{color:var(--link)}
+    .topic-template-mp-st{flex:none;margin-left:auto;font-size:11px;font-weight:600;color:#A8A8A8;white-space:nowrap}
+    .topic-template-mp-st.ok{color:#22C55E}.topic-template-mp-st.warn{color:#F59F00}.topic-template-mp-st.bad{color:#E5484D}.topic-template-mp-st.info{color:var(--link)}
     .topic-template-mp-more{flex:none;width:44px;height:44px;margin:-11px -10px -11px 0;border:0;background:none;color:var(--ink2);font:700 15px var(--sys);letter-spacing:1px;cursor:pointer;border-radius:22px}
     .topic-template-mp-more:active{background:rgba(255,255,255,.08)}
-    .topic-template-mp-tit{margin-top:4px;font:600 16px var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-mp-addr{display:block;margin-top:4px;font-size:11px;color:var(--ink2);background:none;border:0;padding:0;cursor:pointer;max-width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-mp-tit{margin-top:8px;font:700 18px/1.25 var(--sys);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-mp-addr{display:block;margin-top:4px;font-size:11px;color:#A8A8A8;background:none;border:0;padding:0;cursor:pointer;max-width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .topic-template-mp-type{display:inline-block;font-size:11px;color:var(--ink2);background:var(--surface2);padding:0 6px;line-height:17px;border-radius:999px;flex:none}
-    .topic-template-mp-meta{margin-top:6px;font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .topic-template-mp-bot{display:flex;align-items:center;min-height:44px;border-top:.5px solid var(--line);font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+    .topic-template-mp-meta{margin-top:6px;font-size:11px;color:#A8A8A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .topic-template-mp-bot{display:flex;align-items:center;min-height:44px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
     .topic-template-mp-ops{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:8px 0;border-top:.5px solid var(--line)}
     .topic-template-mp-op{min-height:44px;padding:0 12px;border-radius:999px;border:.5px solid rgba(255,255,255,.16);background:none;color:var(--ink2);font:500 11px var(--sys);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .18s var(--spring)}
     .topic-template-mp-op:active{transform:scale(.96)}
-    .topic-template-mp-op.del{color:#FF6961;border-color:rgba(255,69,58,.35)}
+    .topic-template-mp-op.del{color:#E5484D;border-color:rgba(229,72,77,.45)}
     .topic-template-mp-op.busy{pointer-events:none;opacity:.6}
     .topic-template-mp-op.busy::after{content:"";width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
     .topic-template-mp-foot{text-align:center;padding:18px;color:var(--ink3);font-size:12px}
     .topic-template-mp-loading{display:flex;flex-direction:column;align-items:center;gap:14px;padding:60px 0 0;color:var(--ink3);font-size:13px}
     .topic-template-mp-spin{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--ink3);border-right-color:transparent;animation:spin .8s linear infinite}
     .topic-template-mp-gone{opacity:0;transform:translateX(-24px);max-height:0!important;margin-top:0;padding-top:0;padding-bottom:0}
-    .topic-template-mp-tabs{margin-bottom:4px}
+    .topic-template-mp-tabs{padding:0 16px;margin-bottom:0}
+    .topic-template-mp-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 16px 32px}
+    .topic-template-mp-art{position:relative;width:260px;height:250px;margin-bottom:12px}
+    .topic-template-mp-art .bg{position:absolute;left:.03%;top:0;width:99.94%;height:99.94%;object-fit:contain}
+    .topic-template-mp-art .fg{position:absolute;left:21.17%;top:14%;width:57.8%;height:72%;object-fit:contain}
+    .topic-template-mp-empty b{font:600 18px var(--sys);color:var(--ink)}
     .topic-template-tl{padding:0 20px 8px}
     .topic-template-tl-row{display:flex;gap:12px;position:relative;padding-bottom:16px}
     .topic-template-tl-row:last-child{padding-bottom:0}
@@ -376,7 +382,7 @@
     switch (p.status) {
       case '进行中': return [p.acceptStatus ? applies : null, off, cancel, save].filter(Boolean);
       case '报名中': return [edit, off, cancel];
-      case '审核中': return [withdraw, audit];
+      case '审核中': return [];
       case '草稿': return [edit, del];
       case '未通过': return [edit, audit, del];
       case '已下架': return [edit, on, p.kind === 'topic' ? save : null, audit, del].filter(Boolean);
@@ -402,7 +408,7 @@
     const mText = { on: '广场已上架', off: '广场已下架', none: '未提交广场', review: '广场审核中' }[m];
     const n = p.title;
     const opsHtml = [];
-    if (m === 'none') opsHtml.push(`<button class="topic-template-mp-op" data-busy${ui.attrs({ 'busy-then': { toast: '已提交广场审核' }, ttmarket: { id: p.id, m: 'review' } })}>提交广场</button>`);
+    if (m === 'none' && p.short === '通过') opsHtml.push(`<button class="topic-template-mp-op" data-busy${ui.attrs({ 'busy-then': { toast: '已提交广场审核' }, ttmarket: { id: p.id, m: 'review' } })}>提交广场</button>`);
     if (m === 'on') opsHtml.push(`<button class="topic-template-mp-op"${ui.attrs({ dialog: { title: '从广场下架', msg: `下架后，其他人不能再从广场选用「${n}」。`, ok: '下架', then: { toast: '已从广场下架，可随时重新上架', ttmarket: { id: p.id, m: 'off' } } } })}>从广场下架</button>`);
     if (m === 'off') opsHtml.push(`<button class="topic-template-mp-op" data-busy${ui.attrs({ 'busy-then': { toast: '已上架广场' }, ttmarket: { id: p.id, m: 'on' } })}>重新上架</button>`);
     if (m === 'review') opsHtml.push(`<button class="topic-template-mp-op" data-busy${ui.attrs({ 'busy-then': { toast: '已撤回广场审核，可重新提交' }, ttmarket: { id: p.id, m: 'none' } })}>撤回审核</button>`);
@@ -414,7 +420,21 @@
         <div class="topic-template-mp-tit">${esc(n)}</div><div class="topic-template-mp-meta">${p.uses} 次引用 · ${p.mins} 分钟</div></div></div>
       <div class="topic-template-mp-ops">${opsHtml.join('')}</div></div>`;
   }
-  const topicTplCard = (t) => `<div class="topic-template-mp-card${t.fresh ? ' topic-template-insert' : ''}" data-pj="${t.id}"${ui.attrs({ push: 'topic-template-detail', params: { id: t.id } })}><div class="topic-template-mp-main"><img class="topic-template-mp-cover" src="${t.cover}" alt="" loading="lazy"><div class="topic-template-mp-body"><div class="topic-template-mp-tit" style="margin-top:4px">${esc(t.title)}</div><div style="margin-top:8px"><span class="topic-template-mp-type">主题模板</span></div></div></div></div>`;
+  const topicTplCard = (t) => `<div class="topic-template-mp-card${t.fresh ? ' topic-template-insert' : ''}" data-pj="${t.id}"${ui.attrs({ push: 'topic-template-detail', params: { id: t.id } })}><div class="topic-template-mp-main"><img class="topic-template-mp-cover" src="${t.cover}" alt="" loading="lazy"><div class="topic-template-mp-body"><div class="topic-template-mp-tit">${esc(t.title)}</div><div style="margin-top:8px"><span class="topic-template-mp-type">主题模板</span></div></div></div></div>`;
+
+  /* 截图账号：三张审核中的主题、四条节点玩法、活动为空。封面裁自 subpackageA-myproject__ready.jpg。 */
+  const SHOT_TOPICS = [
+    { id: 'xm-heat', kind: 'topic', title: '高温末日逃生', status: '审核中', cover: 'assets/topic-template/covers/xm-mp-heat.jpg', signups: 0, views: 0, address: '上海市浦东新区', when: '' },
+    { id: 'xm-prefab', kind: 'topic', title: '预制人生', status: '审核中', cover: 'assets/topic-template/covers/xm-mp-prefab.jpg', signups: 0, views: 0, address: '上海市人民广场片区', when: '' },
+    { id: 'xm-flavor', kind: 'topic', title: '风味巡游', status: '审核中', cover: 'assets/topic-template/covers/xm-mp-flavor.jpg', signups: 0, views: 0, address: '上海市黄浦区', when: '' },
+  ];
+  const SHOT_TPLS = [
+    { id: 'xm-th', title: '上海单人探索·高温末日逃生', short: '通过', market: 'none', uses: 0, mins: 10, cover: A('route_city_cover.jpg') },
+    { id: 'xm-tp', title: '上海单人探索·预制人生', short: '通过', market: 'none', uses: 0, mins: 10, cover: A('route_city_cover.jpg') },
+    { id: 'xm-tf', title: '上海单人探索·风味巡游', short: '通过', market: 'none', uses: 0, mins: 10, cover: A('route_city_cover.jpg') },
+    { id: 'xm-tb', title: '闭眼味觉师', short: '草稿', market: 'none', uses: 0, mins: 5, cover: A('route_city_cover.jpg') },
+  ];
+  const mpEmpty = (title, action) => `<div class="topic-template-mp-empty"><div class="topic-template-mp-art" aria-hidden="true"><img class="bg" src="assets/topic-template/empty_state_bg.svg" alt=""><img class="fg" src="assets/topic-template/empty_state_figure.svg" alt=""></div><b>${esc(title)}</b>${action ? `<button class="btn primary" style="margin-top:12px"${ui.attrs(action.on)}>${esc(action.label)}</button>` : ''}</div>`;
 
   P.page({
     id: 'my-projects', title: '我的项目', area: '我的项目', route: '/subpackageA/pages/myproject/index',
@@ -433,22 +453,22 @@
       if (state === 'loading') return head + tabs + `<div class="topic-template-mp-state">${ui.empty({ icon: 'clock', title: '项目加载中' })}</div>`;
       if (state === 'error') return head + tabs + ui.error({ title: '项目加载失败', detail: '项目加载失败，请重试' });
       const empty = state === 'empty';
-      const sortP = (a, b) => (RANK[a.status] != null ? RANK[a.status] : 9) - (RANK[b.status] != null ? RANK[b.status] : 9);
-      const topics = empty ? [] : live('topic').sort(sortP);
-      const acts = empty || state === 'activities-plain' ? [] : live('activity').sort(sortP);
-      const tpls = empty || state === 'tpl-loading' || state === 'tpl-error' ? [] : live('template');
-      const ttpls = empty || state === 'tpl-loading' || state === 'tpl-error' ? [] : S.topicTpls.filter((t) => !S.removed[t.id]);
+      const gate = empty || state === 'tpl-loading' || state === 'tpl-error' || state === 'tpl-denied';
+      const topics = (empty ? [] : SHOT_TOPICS.filter((p) => !S.removed[p.id]).map((p) => (S.over[p.id] ? Object.assign({}, p, { status: S.over[p.id] }) : p)));
+      const acts = [];
+      const tpls = gate ? [] : SHOT_TPLS.filter((p) => !S.removed[p.id]);
+      const ttpls = gate ? [] : S.topicTpls.filter((t) => !S.removed[t.id]);
       const sync = state === 'refreshing' ? '<div class="topic-template-mp-sync" role="status">正在同步最新项目…</div>' : '';
       const cap = state === 'capped' ? '<div class="topic-template-mp-foot">仅显示最近 200 条</div>' : '';
-      const e1 = ui.empty({ icon: 'flag', title: '还没有主题', action: { label: '去发布', on: { push: 'publish-topic' } } });
-      const e2 = ui.empty({ icon: 'calendar', title: '还没有活动', action: state === 'activities-plain' ? null : { label: '发布单场活动', on: { push: 'publish-activity' } } });
+      const e1 = mpEmpty('还没有主题', { label: '去发布', on: { push: 'publish-topic' } });
+      const e2 = mpEmpty('还没有活动', state === 'activities-plain' ? { label: '发布单场活动', on: { push: 'publish-activity' } } : null);
       const e3 = state === 'tpl-denied'
         ? `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前身份不能查看这些模板</b></div>`
         : state === 'tpl-error'
           ? ui.error({ title: '节点玩法加载失败', detail: ' ', label: '重试' })
           : state === 'tpl-loading'
             ? ui.skeleton('cards')
-            : ui.empty({ icon: 'sparkle', title: '还没有模板', action: { label: '做一个玩法', on: { push: 'publish-template' } } });
+            : mpEmpty('还没有模板', { label: '做一个玩法', on: { push: 'publish-template' } });
       const tplSync = state === 'refreshing' ? '<div class="topic-template-mp-sync" role="status">正在同步最新节点玩法…</div>' : '';
       const tplBody = state === 'tpl-denied' || state === 'tpl-error' || state === 'tpl-loading' ? e3 : (tpls.length || ttpls.length ? `${tplSync}<div class="topic-template-mp-list">${ttpls.map(topicTplCard).join('')}${tpls.map(tplCard).join('')}</div>` : e3);
       const out = head + tabs
