@@ -167,23 +167,33 @@
   });
 
   /* ============ invite · /subpackageMember/myinvite/myinvite ============ */
+  const invStatus = (x, sync) => (x.mute ? (sync ? '已加入 · 奖励发放中' : '已加入 · 首购待完成') : (sync ? '已加入 · 奖励发放中' : '首购奖励已到账'));
+  const invReward = (x, sync) => (x.mute || sync ? (sync ? '发放中' : '待解锁') : `${x.r} 积分`);
+  const invTime = (x) => (x.t === '时间待同步' ? '邀请时间暂未记录' : x.t);
   P.page({
     id: 'invite', title: '邀请记录', area: '我的', route: '/subpackageMember/myinvite/myinvite',
-    states: ['normal', 'loading', 'empty', 'error', 'pending-sync', 'signed-out'],
-    nav: { title: '', right: [{ icon: 'share', label: '邀请好友', on: { sheet: 'inviteShare' } }] },
-    sheets: { inviteShare: () => `<h4>邀请好友</h4><div class="pad gap12" style="text-align:center"><div class="card"><div class="tiny faint">我的邀请码</div><div style="font:800 34px var(--cond);letter-spacing:4px;margin:6px 0">CY8816</div><div class="small muted">好友首次购买后，你获得 120 积分</div></div><div class="row"><button class="btn secondary" data-toast="已复制邀请码 CY8816">复制邀请码</button><button class="btn primary" data-sheet="share">分享给好友</button></div></div>` },
+    states: ['normal', 'loading', 'empty', 'error', 'no-permission', 'pending-sync', 'signed-out'],
+    nav: { title: '邀请记录' },
     render: ({ state }) => {
-      const head = '<div class="lt">邀请记录</div>';
-      if (state === 'signed-out') return head + ui.error({ icon: 'person', title: '登录后查看邀请记录', detail: ' ', label: '登录', on: { push: 'login' } });
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + ui.error({ title: '邀请记录加载失败' });
-      if (state === 'empty') return head + ui.empty({ icon: 'gift', title: '还没有人接受你的邀请', detail: '好友通过你的邀请首次购买后，你会获得积分', action: { label: '邀请好友', on: { sheet: 'inviteShare' } } });
+      if (state === 'signed-out') return ui.error({ icon: 'person', title: '登录后查看邀请记录', detail: ' ', label: '登录', on: { push: 'login' } });
+      if (state === 'no-permission') return ui.error({ title: '当前身份不能查看邀请记录', detail: ' ', label: '重试' });
+      if (state === 'loading') return `<div class="pad gap12">${'<div class="sk" style="height:64px"></div>'.repeat(4)}</div>`;
+      if (state === 'error') return ui.error({ title: '邀请记录加载失败', detail: ' ', label: '重试' });
+      if (state === 'empty') return ui.empty({ title: '还没有人接受你的邀请' });
       const sync = state === 'pending-sync';
       const groups = M.invites.concat(M.inviteMore ? [M.moreInvites] : []);
-      return `${head}<div class="member-inv"><div class="between"><span class="small muted">首购奖励积分</span><span class="chip" data-push="points-history">${I('star', 12)} 余额 1,280</span></div><div class="v">${sync ? '<span style="font-size:28px;color:var(--ink3)">待同步</span>' : '+360'}</div><div class="row"><span class="member-stack">${M.invites[0].items.concat(M.invites[1].items).slice(0, 4).map((x) => `<img src="${x.a}" alt="">`).join('')}</span><span class="small muted">已邀请 4 人${sync ? '' : ' · 已到账 3 人'}</span></div></div>
-        ${sync ? '' : `<div class="member-earn" data-push="user-profile"${A({ params: { id: 'u2' } })}><div class="member-scan"><img src="${M.invites[0].items[0].a}" alt=""><span class="beam"></span><span class="ok">${I('check', 13)}</span></div><div style="flex:1"><b style="font:700 17px var(--sysd)">+120 积分</b><div class="small muted">阿柚 · 首购奖励已到账</div></div><span class="tiny faint">12月9日</span></div>`}
-        ${groups.map((g) => `<div class="member-month"><span>${g.label}</span><span>${sync ? '待同步' : g.reward}</span></div><div class="group">${g.items.map((x) => `<div class="member-row" data-push="user-profile"${A({ params: { id: 'u2' } })}><img src="${x.a}" alt="" style="width:40px;height:40px;border-radius:50%"><div class="main"><b>${esc(x.n)}</b><span>${esc(x.t)} · ${esc(x.s)}</span></div><span class="member-pill${x.mute || sync ? ' mute' : ''}">${sync ? '待同步' : esc(x.r)}</span></div>`).join('')}</div>`).join('')}
-        ${M.inviteMore ? '<div class="member-end">已经到底了</div>' : '<button class="member-lnk" data-mact="invMore">加载更多</button>'}<div style="height:30px"></div>`;
+      const people = groups.reduce((n, g) => n + g.items.length, 0);
+      const earned = sync ? 0 : groups.reduce((n, g) => n + g.items.filter((x) => !x.mute).length, 0);
+      const stack = groups.flatMap((g) => g.items).slice(0, 4);
+      const latest = groups[0] && groups[0].items[0];
+      return `<div class="member-inv"><div class="between"><span class="small muted">首购奖励积分</span>${sync ? '' : '<span class="chip">1280</span>'}</div><div class="v">${sync ? '<span style="font-size:28px;color:var(--ink3)">待同步</span>' : '+360'}</div><div class="row"><span class="member-stack">${stack.map((x) => `<img src="${x.a}" alt="">`).join('')}</span><span class="small muted">已邀请 ${people} 人${sync ? '' : ` · 已到账 ${earned} 人`}</span></div></div>
+        ${sync || !latest ? '' : `<div class="member-earn"><div class="member-scan"><img src="${latest.a}" alt=""><span class="beam"></span><span class="ok">${I('check', 13)}</span></div><div style="flex:1"><b style="font:700 17px var(--sysd)">+120 积分</b><div class="small muted">${esc(latest.n)} · 首购奖励已到账</div></div><span class="tiny faint">12月9日</span></div>`}
+        ${groups.map((g) => {
+          const got = g.items.filter((x) => !x.mute).length;
+          const total = sync || !got ? `${g.items.length} 人` : g.reward;
+          return `<div class="member-month"><span>${g.label}</span><span>${total}</span></div><div class="group">${g.items.map((x) => `<div class="member-row"><img src="${x.a}" alt="" style="width:40px;height:40px;border-radius:50%"><div class="main"><b>${esc(x.n)}</b><span>${esc(invTime(x))}</span><span>${esc(invStatus(x, sync))}</span></div><span class="member-pill${x.mute || sync ? ' mute' : ''}">${esc(invReward(x, sync))}</span></div>`).join('')}</div>`;
+        }).join('')}
+        ${M.inviteMore ? '' : '<button class="member-lnk" data-mact="invMore">加载更多</button>'}<div style="height:30px"></div>`;
     },
   });
   M.act.invMore = (el) => { el.textContent = '正在加载…'; setTimeout(() => { if (Math.random() < 0.35 && !M.invFailedOnce) { M.invFailedOnce = true; el.textContent = '没加载出来 · 重试'; return; } M.inviteMore = true; M.rerender(); }, 800); };
