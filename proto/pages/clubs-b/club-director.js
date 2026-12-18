@@ -32,6 +32,7 @@
     st.id = 'cdirect-style';
     st.textContent = `
 .screen[data-page="club-director"]{background:#0A0A0B;color:#F8F8F8}
+.screen[data-page="club-director"]>.amb{display:none}
 .cdirect{--ink:#F8F8F8;--ink2:#B7B7B7;--ink3:#919191;--ink4:#868686;--card:#1C1C1E;--raised:#2A2A2C;--stat:#3B3B3D;--btn:#4D4D4D;--ok:#12B886;--warn:#D58300;--bad:#E5484D}
 .cdirect-sheet,.dialog.cdirect-t2{--ink:#F8F8F8;--ink2:#B7B7B7;--ink3:#919191;--ink4:#868686;--card:#1C1C1E;--raised:#2A2A2C;--stat:#3B3B3D;--btn:#4D4D4D;--ok:#12B886;--warn:#D58300;--bad:#E5484D}
 /* H3-H6 · hero */
@@ -100,6 +101,8 @@
 .cdirect-sheet .cdirect-card{background:var(--raised)}
 .cdirect-row{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 14px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
 .cdirect-row.two{min-height:61px}
+.cdirect-row.h48{min-height:48px}
+.cdirect-row.h50{min-height:50px}
 div.cdirect-row{cursor:default}
 .cdirect-row.is-on{background:rgba(255,255,255,.05)}
 .cdirect-row+.cdirect-row::before{content:"";position:absolute;left:14px;right:14px;top:0;height:1px;background:#3A3A3C}
@@ -205,7 +208,7 @@ div.cdirect-row{cursor:default}
 .cdirect-sheet.layer .cdirect-chips{margin-top:2px}
 /* J8 rules */
 .cdirect-rule .cdirect-card{margin:0 16px;border-radius:16px}
-.cdirect-rule .cdirect-row{align-items:flex-start;padding:16px 14px 18px}
+.cdirect-rule .cdirect-row{align-items:flex-start;padding:15px 14px 16px}
 .cdirect-rule .cdirect-row .tx b{font:700 15px/22px var(--sys)}
 .cdirect-rule .cdirect-row .tx span{margin-top:4px;font:400 12px/18px var(--sys);color:var(--ink2)}
 .cdirect-rule .cdirect-row.warn .tx b{color:var(--warn)}
@@ -301,7 +304,7 @@ div.cdirect-row{cursor:default}
     const lead = opt.layer
       ? `<div class="lead"><button type="button" class="cdirect-bk" data-close aria-label="返回上一步">${G.back(18)}</button><h4>${esc(title)}</h4></div>`
       : `<h4>${esc(title)}</h4>`;
-    const x = opt.layer
+    const x = opt.noX ? '' : opt.layer
       ? `<button type="button" class="cdirect-x"${B.cb('dirCloseAll')} aria-label="关闭">${G.x(20)}</button>`
       : `<button type="button" class="cdirect-x" data-close aria-label="关闭">${G.x(16)}</button>`;
     return `<div class="cdirect-sheet${kind}" data-close-own><div class="cdirect-sh">${lead}${x}</div>${body}</div>`;
@@ -424,7 +427,7 @@ div.cdirect-row{cursor:default}
     const tail = layer
       ? `<div class="cdirect-spacer"></div><div class="cdirect-pad">${pill('发送', B.cb('dirBcSend'), !ready, true)}</div>`
       : `<div class="cdirect-pad">${pill('确认发送', B.cb('dirBcSend'), !ready, true)}</div><p class="cdirect-foot2">接收范围待确认时不能发送;已送达按站内回执计。</p>`;
-    return `${head}${layer ? '<div style="height:4px"></div>' : ''}${chips(scopes, D.scope, 'dirBcScope')}<div class="cdirect-pad" style="margin-top:12px">${list}</div>${lab('内容')}<input class="cdirect-input" data-cdirect-bc maxlength="80" aria-label="广播内容" value="${esc(D.bc)}"><div class="cdirect-pad" style="margin-top:12px">${card([row({ title: '发送前预览', value: count })], 'min-height:50px')}</div>${tail}`;
+    return `${head}${layer ? '<div style="height:4px"></div>' : ''}${chips(scopes, D.scope, 'dirBcScope')}<div class="cdirect-pad" style="margin-top:12px">${list}</div>${lab('内容')}<input class="cdirect-input" data-cdirect-bc maxlength="80" aria-label="广播内容" value="${esc(D.bc)}"><div class="cdirect-pad" style="margin-top:12px">${card([row({ title: '发送前预览', value: count, cls: 'h50' })])}</div>${tail}`;
   }
   function broadcastSheet() {
     return { html: sheet('定向广播', bcBody(false)), pop: false };
@@ -450,8 +453,8 @@ div.cdirect-row{cursor:default}
       row({ title: '三队 · 苏河', sub: '5 人 · 第 3 站待提交', value: '2 / 3 站', tone: 'warn' }),
       row({ title: '四队 · 夜灯', sub: '4 人 · 兜底完成', value: '3 / 3 站', tone: 'ok' }),
     ])}</div>${lab('队伍协作')}<div class="cdirect-pad">${card([
-      row({ title: '同队待分配成员', value: '0 人', cls: 'tall44' }),
-      row({ title: '回执待同步', value: '1 条', tone: 'warn' }),
+      row({ title: '同队待分配成员', value: '0 人', cls: 'h48' }),
+      row({ title: '回执待同步', value: '1 条', tone: 'warn', cls: 'h48' }),
     ])}</div>`);
   }
 
@@ -510,7 +513,7 @@ div.cdirect-row{cursor:default}
   ];
   function rulesSheet() {
     const body = RULES.map(([h, rows]) => `<div class="cdirect-rule">${lab(h)}<div class="cdirect-card">${rows.map(([t, d, tone]) => row({ title: t, sub: d, cls: tone || '' })).join('')}</div></div>`).join('');
-    return { html: sheet('退出与暂停规则', `<p class="cdirect-intro">这一页写的都是系统真正在执行的判据，不是倡议。括号里是代码里的原话。</p>${body}<p class="cdirect-note" style="margin-top:22px">以上每一条都能在代码里指到具体判据；改文案前先改判据，否则这一页会变成许愿。</p>`, { tall: true }), full: true };
+    return { html: sheet('退出与暂停规则', `<p class="cdirect-intro">这一页写的都是系统真正在执行的判据，不是倡议。括号里是代码里的原话。</p>${body}<p class="cdirect-note" style="margin-top:22px">以上每一条都能在代码里指到具体判据；改文案前先改判据，否则这一页会变成许愿。</p>`, { tall: true, noX: true }), full: true };
   }
 
   /* H3 / H4 / H5 / H6 */
