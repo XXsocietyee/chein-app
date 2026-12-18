@@ -74,8 +74,8 @@
   BP.share = { title: '冬季·老城', sub: '城瘾 · 季节印章', ratio: '34', art: '' };
   BP.openShare = (cfg) => { Object.assign(BP.share, { ratio: '34', art: '' }, cfg || {}); P.openSheet('bp-share'); };
   const APPS = {
-    cn: [['微信', '#07C160', 'bubble'], ['朋友圈', '#07C160', 'sparkle'], ['小红书', '#FF2442', 'star'], ['抖音', '#161823', 'play'], ['信息', '#30D158', 'bubble'], ['更多', '#3A3A3C', 'ellipsis']],
-    us: [['信息', '#30D158', 'bubble'], ['Instagram', '#C13584', 'camera'], ['TikTok', '#161823', 'play'], ['WhatsApp', '#25D366', 'bubble'], ['邮件', '#0A84FF', 'share'], ['更多', '#3A3A3C', 'ellipsis']],
+    cn: [['微信', 'WeChat', '#07C160', 'bubble'], ['朋友圈', 'Moments', '#07C160', 'sparkle'], ['小红书', 'RED', '#FF2442', 'star'], ['抖音', 'Douyin', '#161823', 'play'], ['信息', 'Messages', '#30D158', 'bubble'], ['更多', 'More', '#3A3A3C', 'ellipsis']],
+    us: [['信息', 'Messages', '#30D158', 'bubble'], ['Instagram', 'Instagram', '#C13584', 'camera'], ['TikTok', 'TikTok', '#161823', 'play'], ['WhatsApp', 'WhatsApp', '#25D366', 'bubble'], ['邮件', 'Mail', '#0A84FF', 'share'], ['更多', 'More', '#3A3A3C', 'ellipsis']],
   };
   BP.card = (ratio, title, sub, art) => `<div class="bp-card r${ratio}"><div class="bp-card-art">${art || BP.seal('园', 'base', 76)}</div><div class="bp-card-tx"><small>${esc(sub)}</small><b>${esc(title)}</b></div><div class="bp-card-ft"><span>城瘾 Chein</span>${BP.shenTu()}</div></div>`;
   P.sheets = P.sheets || {};
@@ -84,7 +84,7 @@
     return { medium: true, html: `<h4>分享图片</h4>
       <div class="bp-sh-prev" data-bp-prev>${BP.card(s.ratio, s.title, s.sub, s.art)}</div>
       <div class="bp-sh-seg" role="radiogroup" aria-label="图片比例">${[['916', '9:16 · 快拍'], ['34', '3:4 · 帖子']].map(([k, t]) => `<button role="radio" aria-checked="${s.ratio === k}" class="${s.ratio === k ? 'on' : ''}" data-bp-ratio="${k}">${t}</button>`).join('')}</div>
-      <div class="bp-sh-apps">${apps.map(([n, c, ic]) => `<button${at({ toast: n === '更多' ? '已打开系统分享' : '已打开' + n })}><span style="background:${c}">${P.icon(ic, 22)}</span><small>${esc(n)}</small></button>`).join('')}</div>
+      <div class="bp-sh-apps">${apps.map(([zh, en, c, ic]) => { const n = P.lang() === 'en' ? en : zh; return `<button aria-label="${esc(n)}"${at({ toast: zh === '更多' ? '已打开系统分享' : (P.lang() === 'en' ? 'Opened ' : '已打开') + n })}><span style="background:${c}">${P.icon(ic, 22)}</span><small translate="no">${esc(n)}</small></button>`; }).join('')}</div>
       <div class="group bp-sh-acts"><div role="button" class="cell"${at({ toast: '已保存到相册' })}><div class="tx"><b>存储图像</b></div>${P.icon('down', 18)}</div><div role="button" class="cell"${at({ toast: '已复制链接' })}><div class="tx"><b>拷贝链接</b></div>${P.icon('share', 18)}</div></div>
       <p class="bp-sh-note">图片不显示起点和终点附近 150 米。</p>` };
   };

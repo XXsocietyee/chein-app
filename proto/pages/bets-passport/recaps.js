@@ -216,7 +216,7 @@
 .bpd-week button.on{background:#F8F8F8}.bpd-week button.on b,.bpd-week button.on small{color:#000}
 .bpd-list{margin:0 16px;display:flex;flex-direction:column;gap:8px}
 .bpd-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:#1C1C1E}
-.bpd-row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bpd-row b{font-size:15px}.bpd-row span{font-size:13px;color:var(--ink3)}
+.bpd-row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bpd-row b{font-size:15px}.bpd-row .tx span{font-size:13px;color:var(--ink3)}
 .bpd-row img{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover;cursor:pointer}
 .bpd-none{margin:14px 16px;padding:22px;border-radius:16px;background:#141416;text-align:center;color:var(--ink3);font-size:14px}
 .bpd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:0 16px;border-radius:16px;overflow:hidden}

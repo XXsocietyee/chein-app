@@ -179,13 +179,13 @@
       const stock = `<div class="bp-stock"><div class="bp-prog"><i style="width:${((R.total - R.left) / R.total) * 100}%"></i></div><span>限量 ${R.total} · 已领 ${R.total - R.left} · 还剩 ${R.left}</span></div>`;
       const terms = '<p class="legal-pin">免费领取 · 每人限 1 份 · 不能交易，可转赠好友 · 号码保留 14 天</p>';
       if (state === 'locked') {
-        return `${art}<div class="bp-rw-tx"><b>冬季·老城 限量${item(tier)}</b><span>还差 3 枚就能免费领取</span></div>${seg}<div class="bp-set-bar"><div class="bp-prog"><i style="width:75%"></i></div></div><p class="bp-foot c">9 / 12 · 露香园、乔家路、书隐楼</p>${stock}${fair()}
+        return `${art}<div class="bp-rw-tx"><b>冬季·老城 限量${item(tier)}</b><span>还差 3 枚就能免费领取</span></div>${seg}<div class="bp-set-bar"><div class="bp-prog"><i style="width:75%"></i></div></div><p class="bp-foot c">9 / 12 · 露香园、乔家路、书隐楼</p>${stock}${fair()}<div style="height:170px"></div>
           <div class="dock-legal">${terms}<button class="btn primary"${at({ push: 'stamp-set' })}>去集印章</button></div>`;
       }
       if (state === 'sold-out' || state === 'expired') {
         const so = state === 'sold-out';
         return `${art.replace('bp-rw-art', 'bp-rw-art off')}<div class="bp-rw-tx"><b>${so ? `${R.total} 份已全部领完` : '号码已过期'}</b><span>${so ? '你的 12 枚基础印章仍在册子里，集齐的记录也在' : '#378 保留了 14 天没有领取，已退回给其他人'}</span></div>
-          <div class="group" style="margin-top:18px"><div class="cell"><div class="tx"><b>下一季开始时提醒我</b><span>只提醒一次</span></div><button class="toggle on" data-toggle aria-label="下一季开始时提醒我"></button></div></div>
+          <div class="group" style="margin-top:18px"><div class="cell"><div class="tx"><b>下一季开始时提醒我</b><span>只提醒一次</span></div><button class="toggle on" data-toggle aria-label="下一季开始时提醒我"></button></div></div><div style="height:130px"></div>
           <div class="dock-legal"><button class="btn primary"${at({ push: 'passport-sets' })}>看看其他印章册</button></div>`;
       }
       if (state === 'claimed' || state === 'picked-up') {
@@ -201,7 +201,7 @@
       return `${art}<div class="bp-rw-tx"><b>冬季·老城 限量${item(tier)}</b><span>你已集齐 12 枚${gold ? ' + 隐藏款' : ''}，这一份是你的</span></div>${seg}${tierRow}${stock}
         <div class="bp-sec">选一家店自取<small>到店出示取件码</small></div>
         <div class="group bp-shops">${S.shops.map((x, i) => `<button class="cell" data-bp-shop="${i}" role="radio" aria-checked="${shop === i}"><span class="bp-radio${shop === i ? ' on' : ''}"></span><div class="tx"><b>${esc(x.name)}</b><span>${esc(x.addr)} · ${esc(x.dist)} · 剩 ${x.left} 份</span></div></button>`).join('')}</div>
-        <div style="height:24px"></div>
+        <div style="height:190px"></div>
         <div class="dock-legal">${terms}<button class="btn primary" data-bp-claim>免费领取 #${R.no}</button></div>`;
     },
     bind: (root, ctx) => {
@@ -244,7 +244,7 @@
 .bp-prog{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.bp-prog i{display:block;height:100%;border-radius:4px;background:#C8102E;transform-origin:left;animation:bpFill .9s var(--ease) both}
 @keyframes bpFill{from{transform:scaleX(0)}}
 .bp-reward{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:0 16px 10px;padding:12px 14px;border:0;border-radius:18px;background:#1C1C1E;color:inherit;text-align:left;cursor:pointer}
-.bp-reward div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bp-reward b{font-size:15px}.bp-reward span{font-size:12px;color:var(--ink3)}
+.bp-reward div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bp-reward b{font-size:15px}.bp-reward div span{font-size:12px;color:var(--ink3)}
 .bp-reward em{font-style:normal;font-size:12px;font-weight:700;color:#000;background:#30D158;border-radius:10px;padding:3px 8px}
 .bp-reward.ended{opacity:.7;cursor:default}
 .bp-pin{position:relative;display:grid;place-items:center;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3A3A3C,#141416);box-shadow:inset 0 0 0 6px #B8B8BC,inset 0 0 0 9px #6E6E73,0 18px 40px rgba(0,0,0,.55)}
@@ -257,7 +257,7 @@
 .bp-mdot{position:absolute;top:8px;right:calc(50% - 42px);width:9px;height:9px;border-radius:50%;background:#FF453A;border:2px solid #0A0A0B}
 .bp-hid{display:flex;align-items:center;gap:14px;width:calc(100% - 32px);margin:0 16px;padding:12px 14px;border:0;border-radius:20px;background:#1C1C1E;color:inherit;text-align:left;cursor:pointer}
 .bp-hid>span:not(.bp-seal){flex:1;display:flex;flex-direction:column;gap:3px}.bp-hid b{font:700 16px var(--sysd)}.bp-hid small{font-size:13px;color:var(--ink3);line-height:1.4}
-.bp-rule{display:flex;gap:14px;align-items:flex-start}.bp-rule div{display:flex;flex-direction:column;gap:3px}.bp-rule b{font-size:16px}.bp-rule span{font-size:14px;color:var(--ink3);line-height:1.45}
+.bp-rule{display:flex;gap:14px;align-items:flex-start}.bp-rule div{display:flex;flex-direction:column;gap:3px}.bp-rule b{font-size:16px}.bp-rule div span{font-size:14px;color:var(--ink3);line-height:1.45}
 .bp-rule-ic{flex:none;width:40px;height:40px;border-radius:12px;background:#2C2C2E;display:grid;place-items:center}
 .bp-det{padding:0 16px 16px}
 .bp-det-art{display:flex;justify-content:center;padding:10px 0 18px}
@@ -267,7 +267,7 @@
 .bp-sh{font:600 13px var(--sys);color:var(--ink3);margin:0 4px 8px}
 .bp-det-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#2C2C2E;margin:0 0 8px;color:var(--ink2)}
 .bp-det-row>svg{flex:none;color:var(--ink3)}
-.bp-det-row div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bp-det-row b{font-size:15px;color:var(--ink)}.bp-det-row span{font-size:13px;color:var(--ink3);line-height:1.4}
+.bp-det-row div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.bp-det-row b{font-size:15px;color:var(--ink)}.bp-det-row div span{font-size:13px;color:var(--ink3);line-height:1.4}
 .bp-det-row .btn{flex:none}
 .bp-entry{display:flex;align-items:center;gap:14px;width:calc(100% - 32px);margin:8px 16px 4px;padding:12px 14px;border:0;border-radius:20px;background:#1C1C1E;color:inherit;text-align:left;cursor:pointer}
 .bp-entry>span:not(.bp-ring){flex:1;display:flex;flex-direction:column;gap:2px}.bp-entry small{font-size:12px;color:#FF8A8A;font-weight:600}.bp-entry b{font:700 17px var(--sysd)}.bp-entry>span>span{font-size:12px;color:var(--ink3)}
@@ -311,7 +311,7 @@
 .bp-pc small{position:absolute;right:10px;bottom:12px;width:30%;text-align:center;font:600 10px var(--mono);color:#8A6F4C}
 .bp-rw-tx{text-align:center;padding:0 24px 16px;display:flex;flex-direction:column;gap:6px}.bp-rw-tx b{font:800 22px var(--sysd)}.bp-rw-tx span{font-size:14px;color:var(--ink3)}
 .bp-tier{display:flex;align-items:center;gap:12px;margin:0 16px 12px;padding:12px 14px;border-radius:16px;background:#1C1C1E}
-.bp-tier div{display:flex;flex-direction:column;gap:2px}.bp-tier b{font-size:15px}.bp-tier span{font-size:12px;color:var(--ink3)}
+.bp-tier div{display:flex;flex-direction:column;gap:2px}.bp-tier b{font-size:15px}.bp-tier div span{font-size:12px;color:var(--ink3)}
 .bp-tag{flex:none;font:800 12px var(--sys);padding:4px 10px;border-radius:10px;background:#F4F1EA;color:#1B1712}.bp-tag.gold{background:linear-gradient(140deg,#F4E7C4,#D6B25E);color:#5A3B10}
 .bp-stock{margin:0 20px 14px;display:flex;flex-direction:column;gap:8px}.bp-stock span{font-size:12px;color:var(--ink3)}
 .bp-stock .bp-prog i{background:#F8F8F8}
