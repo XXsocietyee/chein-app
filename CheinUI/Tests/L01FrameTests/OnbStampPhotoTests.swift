@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Testing
+import CheinRoute
 @testable import L01Frame
 
 private struct OnbRGB {
@@ -144,4 +145,11 @@ private func onbFullFrame(width: CGFloat, height: CGFloat) -> OnbStampLayout {
     #expect(throws: (any Error).self) { try store.save(Data()) }
     store.remove()
     #expect(store.load() == nil)
+}
+
+@Test func onbStampIsNativeWhenLive() {
+    // Signed-in / live sessions render the native stamp camera; the old mapping stays for guests and the host.
+    #expect(CheinSessionPage.nativeWhenLive.contains("onb-stamp"))
+    #expect(CheinSessionPage.path(for: "onb-stamp") == "subpackageP3/pages/stamp-camera/index/index")
+    #expect(L01Frame.pages.contains { $0.id == "onb-stamp" })
 }
