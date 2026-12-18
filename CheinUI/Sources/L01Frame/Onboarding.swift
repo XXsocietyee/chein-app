@@ -1,6 +1,10 @@
 import CheinAssets
 import CheinDesign
 import SwiftUI
+#if os(iOS)
+import PhotosUI
+import UIKit
+#endif
 
 // First run (proto/pages/onboarding/onboarding.js): launch → first stamp in ≤ 4 taps.
 // onb-hero · onb-location (priming + mock system alert) · onb-stamp (hold-to-seal → 落印 ceremony → passport) · onb-account.
@@ -1242,8 +1246,16 @@ struct OnbStampPage: View {
     @State private var nudge = 0
     @State private var picks = 0
     @State private var chip = false
+    @Environment(\.cheinLoginHost) private var loginHost
+    /// Live app only: the player chose to stamp without a photo (the prototype hold-to-seal).
+    @State private var skipPhoto = false
 
     private var manual: Bool { state == "stamp-manual" }
+    /// The real app (not previews or the review host) takes the first stamp with the stamp camera.
+    private var photoStep: Bool {
+        guard case .host = loginHost else { return false }
+        return !skipPhoto
+    }
     private var approx: Bool { state == "stamp-approx" }
     private var mistRadius: CGFloat {
         if state == "stamp-done" { return 52 }
@@ -1253,7 +1265,7 @@ struct OnbStampPage: View {
     var body: some View {
         ZStack {
             Group {
-                if state == "stamp-done" { done } else { holdScreen }
+                if state == "stamp-done" { done } else if photoStep { camera } else { holdScreen }
             }
             .keyframeAnimator(initialValue: CGFloat(0), trigger: thump) { content, y in
                 content.offset(y: y)
@@ -1287,6 +1299,18 @@ struct OnbStampPage: View {
         .cheinHaptic(.selection, trigger: picks)
         .onAppear { startFog() }
         .task { await fogRing() }
+    }
+
+    @ViewBuilder
+    private var camera: some View {
+        #if os(iOS)
+        L01OnbStampCamera(
+            onSaved: { ceremony = true },
+            onSkip: { withAnimation(reduce ? nil : CheinMotion.glass) { skipPhoto = true } }
+        )
+        #else
+        holdScreen
+        #endif
     }
 
     private var ceremonySub: CheinCopy {
@@ -1573,6 +1597,346 @@ struct OnbStampPage: View {
         }
     }
 }
+
+// MARK: - 3b · onb-stamp camera (live app)
+
+#if os(iOS)
+/// The first stamp in the real app: the mini-program stamp camera (`subpackageP3/pages/stamp-camera`) laid out by
+/// `OnbStampGeometry` — dimmed ground, black 4:5 viewfinder card, ✕ top-left, 62 pt shutter, crop % while pinching.
+/// The photo is cut to the frame, kept on this phone (and in Photos when the player turns that on), then the
+/// prototype's 落印 ceremony plays and the passport page continues onboarding. No server call.
+fileprivate struct L01OnbStampCamera: View {
+    /// Saved: the page runs the seal ceremony. Skipped: the page falls back to the prototype hold-to-seal.
+    let onSaved: () -> Void
+    let onSkip: () -> Void
+    @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var ratio: CGFloat = OnbStampGeometry.defaultRatio
+    @State private var pinchBase: CGFloat?
+    /// The viewfinder as last laid out: the shutter crops with this frame.
+    @State private var lastCard: OnbStampLayout?
+    @State private var fault: Fault?
+    @State private var camera = false
+    @State private var libraryItem: PhotosPickerItem?
+    @State private var shot: OnbStampShot?
+    @State private var working = false
+    @State private var saving = false
+    @State private var saveFailed = false
+    @State private var alsoPhotos = false
+    @State private var flash = 0.0
+    @State private var shutterTaps = 0
+    @State private var savedTick = 0
+    @State private var failTick = 0
+
+    fileprivate enum Fault: Equatable { case denied, unavailable }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            let width = proxy.size.width + insets.leading + insets.trailing
+            let height = proxy.size.height + insets.top + insets.bottom
+            if let card = OnbStampGeometry.layout(width: width, height: height, statusBarHeight: insets.top, frameRatio: ratio) {
+                content(card)
+                    .frame(width: width, height: height, alignment: .topLeading)
+                    .offset(x: -insets.leading, y: -insets.top)
+                    .onAppear { lastCard = card }
+                    .onChange(of: card) { _, next in lastCard = next }
+            }
+        }
+        .background(Color(red: 8 / 255, green: 9 / 255, blue: 11 / 255).ignoresSafeArea())
+        .fullScreenCover(isPresented: $camera) {
+            OnbStampCameraPicker { image in
+                camera = false
+                if let image { took(image) }
+            }
+            .ignoresSafeArea()
+        }
+        .onChange(of: libraryItem) { _, item in
+            guard let item else { return }
+            Task { @MainActor in
+                let data = try? await item.loadTransferable(type: Data.self)
+                libraryItem = nil
+                if let data, let image = UIImage(data: data) { took(image) }
+                else { session.toast(CheinCopy(zh: "读取照片失败，请重拍", en: "Couldn't read the photo. Try again.")) }
+            }
+        }
+        .cheinHaptic(.medium, trigger: shutterTaps)
+        .cheinHaptic(.success, trigger: savedTick)
+        .cheinHaptic(.error, trigger: failTick)
+    }
+
+    // MARK: layout
+
+    private func content(_ card: OnbStampLayout) -> some View {
+        ZStack(alignment: .topLeading) {
+            // `.sc-dim`: rgba(0,0,0,.62) over the ground
+            Color.black.opacity(0.62)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            viewfinder(card)
+                .frame(width: card.screenW, height: card.screenH)
+                .clipShape(CheinRadius.continuous(CheinRadius.card))
+                .shadow(color: .black.opacity(0.7), radius: OnbStampGeometry.cardShadowBlur / 2, y: OnbStampGeometry.cardShadowY)
+                .offset(x: card.screenL, y: card.screenT)
+            closeButton
+                .offset(x: card.backL, y: card.backT)
+            if shot == nil, fault == nil {
+                shutter(card.shutterS)
+                    .offset(x: card.shutterL, y: card.shutterT)
+            }
+            below
+                .frame(width: card.reviewW)
+                .offset(x: card.reviewL, y: card.reviewT)
+        }
+    }
+
+    @ViewBuilder
+    private func viewfinder(_ card: OnbStampLayout) -> some View {
+        ZStack {
+            Color.black
+            if let shot {
+                Color.clear.overlay {
+                    Image(uiImage: shot.image).resizable().aspectRatio(contentMode: .fill)
+                }
+                .clipped()
+                .accessibilityLabel(Text(CheinCopy(zh: "第一枚印的照片", en: "Your first stamp photo").text(lang)))
+            } else if let fault {
+                faultCard(fault)
+            } else {
+                VStack(spacing: CheinRadius.xs) {
+                    L01Text(CheinCopy(zh: "邮票比例 4 : 5 · 双指缩放", en: "Stamp ratio 4 : 5 · Pinch to zoom"))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
+                        .padding(.top, CheinRadius.s)
+                    Spacer(minLength: 0)
+                }
+                // `cropScaleLabel`: the real crop width while pinching, no frame drawn on the picture
+                Text(verbatim: "\(card.cropPercent)%")
+                    .font(.chein(.title3, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.9))
+                    .accessibilityLabel(Text(CheinCopy(zh: "裁切 \(card.cropPercent)%", en: "Crop \(card.cropPercent)%").text(lang)))
+            }
+            CheinColor.primaryFill
+                .opacity(flash)
+                .allowsHitTesting(false)
+            if saveFailed {
+                saveBanner
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            MagnifyGesture()
+                .onChanged { value in
+                    guard shot == nil, fault == nil else { return }
+                    let base = pinchBase ?? ratio
+                    if pinchBase == nil { pinchBase = base }
+                    ratio = OnbStampGeometry.pinched(base, scale: value.magnification)
+                }
+                .onEnded { _ in pinchBase = nil }
+        )
+    }
+
+    private func faultCard(_ fault: Fault) -> some View {
+        VStack(spacing: CheinRadius.s) {
+            L01Text(fault == .denied
+                ? CheinCopy(zh: "相机没有打开", en: "Camera didn’t open")
+                : CheinCopy(zh: "相机没能启动", en: "The camera didn't start"))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+            if fault == .denied {
+                L01Text(CheinCopy(zh: "需要相机权限才能拍邮票", en: "Camera permission is needed to capture stamps"))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                L01OnbPill(title: CheinCopy(zh: "去设置里开启", en: "Turn on in Settings"), height: CheinSpace.hit, haptic: .light) {
+                    OnbStampCameraAccess.openSettings()
+                    self.fault = nil
+                }
+            }
+            PhotosPicker(selection: $libraryItem, matching: .images) {
+                L01Text(CheinCopy(zh: "从相册选一张", en: "Choose from Photos"))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.hit)
+                    .background(CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                    .overlay(Capsule().strokeBorder(CheinColor.textPrimary.opacity(0.14), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(CheinSpace.titleToContent)
+    }
+
+    private var saveBanner: some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                L01Text(CheinCopy(zh: "没有存进去", en: "Not saved"))
+                    .font(.chein(.footnote, weight: .bold))
+                    .foregroundStyle(CheinColor.destructive)
+                L01Text(CheinCopy(zh: "照片还在，再试一次", en: "Your photo is still here. Try again."))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            L01OnbPill(title: CheinCopy(zh: "重试", en: "Retry"), kind: .secondary, height: CheinSpace.hit, haptic: .light) { save() }
+                .fixedSize()
+        }
+        .padding(CheinRadius.s)
+        .background(Color.black.opacity(0.75), in: CheinRadius.continuous(CheinRadius.s))
+        .padding(CheinRadius.s)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .transition(.opacity)
+    }
+
+    /// `.sc-x`: 32 pt half-black circle, 44 pt hit area.
+    private var closeButton: some View {
+        Button {
+            session.back()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.chein(.footnote, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: 32, height: 32)
+                .background(Color.black.opacity(0.5), in: Circle())
+                .frame(width: CheinSpace.hit, height: CheinSpace.hit)
+                .contentShape(Rectangle())
+                .offset(x: -6, y: -6)
+        }
+        .buttonStyle(.plain)
+        .disabled(saving)
+        .accessibilityLabel(Text(CheinCopy(zh: "关闭取景框", en: "Close viewfinder").text(lang)))
+    }
+
+    /// `.sc-shutter`: white circle with a 4 pt 45 % white rim, shadow 0 6 18 rgba(0,0,0,.5).
+    private func shutter(_ side: CGFloat) -> some View {
+        Button {
+            shoot()
+        } label: {
+            Circle()
+                .fill(CheinColor.primaryFill)
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.45), lineWidth: 4))
+                .frame(width: side, height: side)
+                .shadow(color: .black.opacity(0.5), radius: 9, y: 6)
+        }
+        .buttonStyle(L01OnbPillStyle())
+        .disabled(working)
+        .accessibilityLabel(Text(CheinCopy(zh: "拍照", en: "Take photo").text(lang)))
+    }
+
+    /// Under the card: skip while framing, retake / save and the Photos switch after the shot.
+    @ViewBuilder
+    private var below: some View {
+        if shot != nil {
+            VStack(spacing: CheinRadius.s) {
+                HStack(spacing: CheinRadius.s) {
+                    L01OnbPill(title: CheinCopy(zh: "重拍", en: "Retake"), kind: .secondary, haptic: .selection) {
+                        guard !saving else { return }
+                        withAnimation(reduce ? nil : CheinMotion.glass) {
+                            shot = nil
+                            saveFailed = false
+                        }
+                    }
+                    .disabled(saving)
+                    L01OnbPill(
+                        title: saving ? CheinCopy(zh: "存入中…", en: "Saving…") : CheinCopy(zh: "存到这台手机", en: "Save on this phone"),
+                        busy: saving
+                    ) { save() }
+                }
+                Toggle(isOn: $alsoPhotos) {
+                    L01Text(CheinCopy(zh: "同时存到系统相册", en: "Also save to Photos"))
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.86))
+                }
+                .tint(CheinColor.success)
+                .disabled(saving)
+                .padding(.horizontal, CheinRadius.xs)
+                L01Text(CheinCopy(zh: "照片只存在这台手机上，不会上传。", en: "The photo stays on this phone. Nothing is uploaded."))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textPrimary.opacity(0.72))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+            .transition(.opacity)
+        } else {
+            L01OnbPill(title: CheinCopy(zh: "先不拍，直接盖印", en: "Skip the photo and stamp"), kind: .ghost, haptic: .light) {
+                onSkip()
+            }
+            .transition(.opacity)
+        }
+    }
+
+    // MARK: actions
+
+    private func shoot() {
+        guard !working else { return }
+        shutterTaps += 1
+        switch OnbStampCameraAccess.current {
+        case .allowed: camera = true
+        case .denied: fault = .denied
+        case .unavailable: fault = .unavailable
+        }
+    }
+
+    /// Cut the photo with the frame the player saw when they pressed the shutter.
+    private func took(_ image: UIImage) {
+        guard !working else { return }
+        working = true
+        let frame = lastCard
+        Task { @MainActor in
+            defer { working = false }
+            await Task.yield()
+            guard let card = frame,
+                  let stamp = OnbStampRender.stamp(from: image, layout: card) else {
+                failTick += 1
+                session.toast(CheinCopy(zh: "取景框裁切失败，请重拍", en: "Couldn't crop to the frame. Retake it."))
+                return
+            }
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) { flash = 0.95 }
+            withAnimation(reduce ? nil : CheinMotion.glass.speed(0.55)) { flash = 0 }
+            withAnimation(reduce ? nil : CheinMotion.glass) {
+                fault = nil
+                saveFailed = false
+                shot = stamp
+            }
+        }
+    }
+
+    /// Keep it on the phone first; Photos only when switched on (add-only access, asked here).
+    private func save() {
+        guard let shot, !saving else { return }
+        saving = true
+        withAnimation(reduce ? nil : CheinMotion.glass) { saveFailed = false }
+        let addToPhotos = alsoPhotos
+        Task { @MainActor in
+            do {
+                guard let store = OnbStampStore.standard else { throw CocoaError(.fileNoSuchFile) }
+                try store.save(shot.jpeg)
+            } catch {
+                saving = false
+                failTick += 1
+                withAnimation(reduce ? nil : CheinMotion.glass) { saveFailed = true }
+                return
+            }
+            if addToPhotos {
+                switch await OnbStampPhotos.add(shot.jpeg) {
+                case .saved:
+                    session.toast(CheinCopy(zh: "已存到相册", en: "Saved to Photos"))
+                case .denied:
+                    session.toast(CheinCopy(zh: "没有相册权限，照片仍存在这台手机上", en: "No access to Photos. The photo is still on this phone."))
+                case .failed:
+                    session.toast(CheinCopy(zh: "没能存到相册，照片仍存在这台手机上", en: "Couldn't save to Photos. The photo is still on this phone."))
+                }
+            }
+            saving = false
+            savedTick += 1
+            onSaved()
+        }
+    }
+}
+#endif
 
 fileprivate struct L01OnbChipStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduce
