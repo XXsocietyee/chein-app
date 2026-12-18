@@ -35,7 +35,7 @@
       ${state === 'loading' ? '<div class="pad small muted">正在读取当月记录…</div>' : ''}
       ${dec ? `<div class="§hero">${counts[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${counts[1]}</b><span>首次地点</span></div><div><b>${counts[2]}</b><span>城市签</span></div></div>` : ''}
       <div class="chips" data-pickgroup>${KINDS.map((k, i) => `<button class="${i === MR.kind ? 'sel' : ''}" data-rjact="mrKind" data-i="${i}">${k}</button>`).join('')}</div>
-      ${max > 0 ? `<div style="font:700 20px var(--sysd);margin:22px 16px 8px">每周${KINDS[MR.kind]}</div><div class="mr-chart">${series.map((c, i) => `<div class="§col${c === max ? ' max' : ''}" data-rjact="mrWeek" data-label="第${i + 1}周 · ${c} 次"><b>${c}</b><div class="§bar" style="height:${Math.round((c / max) * 118)}px"></div><span>第${i + 1}周</span></div>`).join('')}</div>` : ''}
+      ${max > 0 ? `<div style="font:700 20px var(--sysd);margin:22px 16px 8px">每周${KINDS[MR.kind]}</div><div class="mr-chart">${series.map((c, i) => `<div class="§col${c === max ? ' max' : ''}" data-rjact="mrWeek" data-label="第${i + 1}周 · ${c} 次">${c === max ? `<b>${c}</b>` : ''}<div class="§bar" style="height:${Math.round((c / max) * 118)}px"></div><span>第${i + 1}周</span></div>`).join('')}</div>` : ''}
       ${items.length ? `<div class="group">${items.map(([t, dt]) => `<div class="cell"><div class="tx"><b>${esc(t)}</b><span>${esc(dt)} · ${KINDS[MR.kind]}</span></div></div>`).join('')}</div>` : showEmpty ? '<div style="text-align:center;font:700 17px var(--sysd);margin:48px 0">这一类本月没有记录</div>' : ''}`;
   };
   RJ.page({
