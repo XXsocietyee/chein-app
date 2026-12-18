@@ -27,27 +27,39 @@ tags:
 - extendedWaitUntil:
     visible: "官方活动"
     timeout: 20000
+# The reviewed composition does not select a public official-event source, so this
+# GET is refused (notConfigured) and the list shows the failure card. That card is
+# a known gap: assert it, and only walk sign-up when the list actually loads.
 - runFlow:
     when:
-      visible:
-        id: "activity.card"
+      visible: "活动列表没能打开"
     commands:
-      - tapOn:
-          id: "activity.card"
-      - extendedWaitUntil:
-          visible:
-            id: "nav.back"
-          timeout: 15000
+      - assertVisible: "重试"
+- runFlow:
+    when:
+      notVisible: "活动列表没能打开"
+    commands:
       - runFlow:
           when:
             visible:
-              id: "activity.signup"
+              id: "activity.card"
           commands:
             - tapOn:
-                id: "activity.signup"
+                id: "activity.card"
             - extendedWaitUntil:
-                visible: "已报名"
-                timeout: 8000
-                optional: true
+                visible:
+                  id: "nav.back"
+                timeout: 15000
+            - runFlow:
+                when:
+                  visible:
+                    id: "activity.signup"
+                commands:
+                  - tapOn:
+                      id: "activity.signup"
+                  - extendedWaitUntil:
+                      visible: "已报名"
+                      timeout: 8000
+                      optional: true
 - assertNotVisible: "Unknown design fixture"
 - takeScreenshot: discover-activity-signup

@@ -27,8 +27,9 @@ tags:
 - assertVisible: "通行证暂未开放"
 - tapOn:
     id: "posts.pass"
+# "通行证" is inside the feed row we just tapped. Wait for the market page.
 - extendedWaitUntil:
-    visible: "通行证"
+    visible: "礼品|登录后查看可购买的通行证和你的订单"
     timeout: 20000
 - runFlow:
     when:

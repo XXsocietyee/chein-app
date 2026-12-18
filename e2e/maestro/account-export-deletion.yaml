@@ -33,17 +33,21 @@ tags:
     visible: "English"
     timeout: 8000
 - tapOn: "English"
-- extendedWaitUntil:
-    visible: "Language"
-    timeout: 8000
+# Switching language rebuilds the list at the top. The row sits in 通用.
+- scrollUntilVisible:
+    element: "Language"
+    direction: DOWN
+    timeout: 12000
+    centerElement: true
 - tapOn: "Language"
 - tapOn: "简体中文"
 - extendedWaitUntil:
     visible: "设置"
     timeout: 8000
+# The language switch rebuilds the list at the top. 隐私与定位 is the next section down.
 - scrollUntilVisible:
     element: "隐私与定位"
-    direction: UP
+    direction: DOWN
     timeout: 15000
     centerElement: true
 - tapOn: "隐私与定位"

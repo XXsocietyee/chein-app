@@ -24,8 +24,9 @@ tags:
     timeout: 20000
     centerElement: true
 - tapOn: "我的项目"
+# "我的项目" is the row we just tapped. Wait for the page's tab or its own state.
 - extendedWaitUntil:
-    visible: "我的项目"
+    visible: "模板|项目加载中|项目加载失败|还没有主题|登录后查看我的项目|当前身份不能查看这些项目"
     timeout: 20000
 - assertNotVisible: "开通通行证"
 - assertNotVisible: "Unknown design fixture"

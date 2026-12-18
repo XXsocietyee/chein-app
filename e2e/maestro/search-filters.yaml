@@ -22,22 +22,20 @@ tags:
       id: "search.query"
     timeout: 15000
 - tapOn:
+    id: "search.query"
+- inputText: "上海"
+- tapOn:
     id: "search.filter"
 - extendedWaitUntil:
     visible: "重置"
     timeout: 8000
 - tapOn: "重置"
+# The sheet's 搜索 sits beside 重置. "below" hits the home search icon under the sheet.
 - tapOn:
     text: "^搜索$"
-    below: "重置"
-- tapOn:
-    id: "search.query"
-- inputText: "上海"
-- pressKey: Enter
+    rightOf: "重置"
 - extendedWaitUntil:
-    notVisible:
-      id: "search.query"
-    timeout: 15000
-    optional: true
+    notVisible: "重置"
+    timeout: 10000
 - assertNotVisible: "Unknown design fixture"
 - takeScreenshot: search-filters

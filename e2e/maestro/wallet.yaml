@@ -23,8 +23,9 @@ tags:
     timeout: 20000
     centerElement: true
 - tapOn: "我的订单"
+# The row title is already on screen. 待支付 is a filter chip on the order list.
 - extendedWaitUntil:
-    visible: "我的订单"
+    visible: "待支付|当前身份不能查看订单"
     timeout: 20000
 - tapOn:
     id: "nav.back"
@@ -34,8 +35,9 @@ tags:
     timeout: 15000
     centerElement: true
 - tapOn: "我的票夹"
+# "票夹" also matches the row label. Wait for the wallet's own loading or empty state.
 - extendedWaitUntil:
-    visible: "票夹"
+    visible: "正在加载我的票|还没有票|票夹没能打开|登录后查看票夹|开始游戏|查看记录"
     timeout: 20000
 - tapOn:
     id: "nav.back"
@@ -45,8 +47,9 @@ tags:
     timeout: 15000
     centerElement: true
 - tapOn: "优惠券"
+# "优惠券" is the row we just tapped. Wait for the wallet's own tab or state.
 - extendedWaitUntil:
-    visible: "优惠券"
+    visible: "待使用|登录后查看我的优惠券|这里还没有优惠券|优惠券暂时没能打开|当前身份不能查看这些优惠券|当前筛选暂无优惠券"
     timeout: 20000
 - assertNotVisible: "Unknown design fixture"
 - takeScreenshot: wallet

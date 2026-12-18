@@ -6,7 +6,6 @@ tags:
 env:
   E2E_PHONE: ${E2E_PHONE:-13900000004}
   E2E_BRIDGE_PORT: ${E2E_SMS_BRIDGE_PORT:-18120}
-  E2E_SMS_CODE: ${E2E_SMS_CODE:-}
 ---
 # Fresh signed-out launch. Later flows keep this keychain session.
 - launchApp:
@@ -36,19 +35,19 @@ env:
 - tapOn:
     id: "auth.phone"
 - inputText: ${E2E_PHONE}
-- hideKeyboard
+# phonePad has no dismiss key; 获取验证码 stays above the keyboard.
 - tapOn:
     id: "auth.sendCode"
+# Do not pass E2E_SMS_CODE. An unset Maestro var becomes the text "undefined",
+# and the script would skip the Redis bridge and type that.
 - runScript:
     file: scripts/get_sms_code.js
     env:
       PHONE: ${E2E_PHONE}
       BRIDGE_PORT: ${E2E_BRIDGE_PORT}
-      E2E_SMS_CODE: ${E2E_SMS_CODE}
 - tapOn:
     id: "auth.code"
 - inputText: ${output.smsCode}
-- hideKeyboard
 - runFlow:
     when:
       visible:

@@ -26,9 +26,9 @@ tags:
     timeout: 20000
     centerElement: true
 - tapOn: "我的申诉"
+# Settings already shows nav.back, so wait for the appeal page itself.
 - extendedWaitUntil:
-    visible:
-      id: "nav.back"
+    visible: "登录后查看申诉|账号信誉|还没有申诉记录|申诉记录加载失败"
     timeout: 15000
 - assertNotVisible: "Unknown design fixture"
 - tapOn:
@@ -39,8 +39,8 @@ tags:
     timeout: 12000
     centerElement: true
 - tapOn: "我的举报"
+# "我的举报" is also the settings row. Wait for copy that exists only on this page.
 - extendedWaitUntil:
-    visible:
-      id: "nav.back"
+    visible: "登录后查看举报进度|还没有举报记录|举报记录加载失败|已有结论|没有处理中的举报|还没有已出结论的举报"
     timeout: 15000
 - takeScreenshot: creator-publish-review-appeal

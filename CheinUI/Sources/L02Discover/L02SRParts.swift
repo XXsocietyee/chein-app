@@ -432,6 +432,7 @@ struct L02SRNavBar: View {
             }
             .buttonStyle(L02PressStyle(scale: 0.9))
             .accessibilityLabel(Text(L02Copy.back.text(lang)))
+            .accessibilityIdentifier("nav.back")
             .cheinHaptic(.selection, trigger: taps)
             Spacer(minLength: CheinSpace.side)
         }
