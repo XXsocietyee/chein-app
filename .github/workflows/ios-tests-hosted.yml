@@ -48,6 +48,14 @@ jobs:
           persist-credentials: false
       - name: Every QuestifyAppUnitTests class is in a shard
         run: python3 tools/check_test_shards.py
+      - name: Provenance (SHA, xcconfig hash, build number)
+        run: |
+          {
+            echo "### Provenance"
+            echo "- ref: \`${GITHUB_REF_NAME}\` sha: \`${GITHUB_SHA}\`"
+            echo "- xcconfig sha256: \`$(cat Config/*.xcconfig | sha256sum | cut -c1-16)\`"
+            echo "- CURRENT_PROJECT_VERSION: \`$(sed -n 's/^CURRENT_PROJECT_VERSION *= *//p' Config/Base.xcconfig)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Suites selected
         id: pick
         env:
