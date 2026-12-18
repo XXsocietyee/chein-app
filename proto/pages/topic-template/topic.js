@@ -94,7 +94,6 @@
     ck: { consent: false, promo: '', promoOk: false, phone: '', name: '探索者' },
     vote: { star: -1, text: '', photos: [] },
     prep: [false, false, false],
-    tk: { open: 0 },
     pr: { mode: 0, leadCost: '200', teamSize: '10', price: 49 },
     ma: { address: '', rule: '', photos: [], start: '', end: '', time: '', limit: '', touched: false, calA: null, calB: null },
     mi: { chapter: 1, tpl: null },
@@ -790,33 +789,13 @@
       <div style="height:12px"></div><button class="btn primary" data-ttact="prep-start"${ready ? '' : ' disabled'}>开始游玩</button></div>`;
   }
 
-  /* ======================================================================
-     topic-tickets · /pages/topic/tickets/index
-     ====================================================================== */
-  const LOOK = ['城市', '纸本', '末世', '星尘', '城市', '纸本'];
-  const tkLayout = (n, open) => { const out = []; let y = 0; for (let i = 0; i < n; i++) { out.push(y); y += (i === open ? 468 : (n > 5 ? 44 : 50)) + 6; } return { ys: out, h: y }; };
-  function tkPlace(root) {
-    const wrap = root.querySelector('.topic-template-tk'); if (!wrap) return;
-    const ts = [...wrap.querySelectorAll('.t')];
-    const lay = tkLayout(ts.length, S.tk.open);
-    ts.forEach((t, i) => { t.style.transform = `translateY(${lay.ys[i]}px)`; t.style.zIndex = String(i + 1); t.classList.toggle('on', i === S.tk.open); const go = t.querySelector('.go'); if (go) go.tabIndex = i === S.tk.open ? 0 : -1; });
-    wrap.style.height = (lay.ys[ts.length - 1] + (S.tk.open === ts.length - 1 ? 468 : 80)) + 'px';
-  }
+  /* 小程序 app.json 没有 /pages/topic/tickets/index。保留 id，避免外链落到不存在的路由。不画自创票叠。 */
   P.page({
     id: 'topic-tickets', title: '主题', area: '主题', route: '/pages/topic/tickets/index',
-    states: ['normal', 'loading', 'error', 'empty'],
-    refs: { normal: 'C64-topic-tickets-stack' },
-    nav: { title: '主题', right: [{ icon: 'search', label: '搜索', on: { push: 'topic-list' } }] },
-    render: ({ state }) => {
-      if (state === 'loading') return `<div class="topic-template-tk-state" aria-live="polite"><div class="sk" style="width:370px;max-width:90%;height:196px;border-radius:22px"></div><span>正在取票</span></div>`;
-      if (state === 'error') return `<div class="topic-template-tk-state"><span>票夹没取到</span><button class="btn secondary small" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
-      if (state === 'empty') return `<div class="topic-template-tk-state">${I('ticket', 30)}<span>这座城市还没有主题</span><button class="btn secondary small" data-push="city-picker">换个城市</button></div>`;
-      const ts = D.topics.map((t, i) => `<div class="t" role="listitem"><div class="hd" role="button" data-ttact="tk-open" data-i="${i}" aria-label="打开主题 ${esc(t.title)}"><div class="im" style="background-image:url(${t.cover})"></div><span class="no">No.${String(i + 1).padStart(3, '0')}</span><span class="n">${esc(t.title)}</span><span class="c">${esc(t.city)} · ${LOOK[i]}</span></div>
-        <div class="bd"><div class="d">${esc(t.sub)}</div><div class="m"><div><b>${t.hours * 60}</b><span>分钟</span></div><div><b>${(2 + i * 0.4).toFixed(1)}</b><span>公里</span></div><div><b>${3 + (i % 3)}</b><span>章</span></div><div><b>${LOOK[i]}</b><span>外观</span></div></div>
-        <div class="perf" aria-hidden="true"></div><div class="stub"><div><span class="live">● ${t.sold} 人已报名</span><span class="route">一条步行路线 · ${esc(t.city)}</span></div><button class="go"${at({ push: 'topic-detail', params: { id: t.id } })} aria-label="选择 ${esc(t.title)}">选择</button></div></div></div>`).join('');
-      return `<div class="topic-template-tk" role="list">${ts}</div>`;
-    },
-    bind: (root) => { S.tk.open = Math.min(S.tk.open, D.topics.length - 1); tkPlace(root); },
+    states: ['normal'],
+    large: false,
+    nav: { title: '' },
+    render: () => '',
   });
 
   /* ======================================================================
@@ -1125,8 +1104,6 @@
       case 'vote-submit': { el.classList.add('busy'); setTimeout(() => { S.vote = { star: -1, text: '', photos: [] }; P.closeOverlays(); P.toast('评价成功'); }, 900); break; }
       case 'prep-tick': { const i = +el.dataset.i; S.prep[i] = !S.prep[i]; el.classList.toggle('on', S.prep[i]); el.setAttribute('aria-checked', String(S.prep[i])); const b = sheet.querySelector('[data-ttact="prep-start"]'); b.toggleAttribute('disabled', !S.prep.every(Boolean)); break; }
       case 'prep-start': { closeThen(() => P.nav.push('play-session', { topic: topicOf(currentParams()).id })); break; }
-      /* tickets */
-      case 'tk-open': { S.tk.open = +el.dataset.i; tkPlace(screen); break; }
       /* pricing */
       case 'pr-mode': break;
       case 'pr-recalc': { prUpdate(screen); P.toast('已按新成本重算最低价'); break; }
