@@ -26,7 +26,9 @@ public struct PlayService {
         self.configuration = configuration; self.transport = transport
     }
     public func nodes(scope: PlaySessionScope, token: String) async throws -> PlayNodesResult {
-        let result: PlayNodesResult = try await execute(readRequest("api/play/nodes", scope: scope, token: token))
+        let result: PlayNodesResult = try await JourneySignposts.measure(.enterPlay) {
+            try await execute(readRequest("api/play/nodes", scope: scope, token: token))
+        }
         if case .topic(let id) = scope, let returnedID = result.topicID, returnedID != id { throw APIError.malformedResponse }
         return result
     }
@@ -38,6 +40,8 @@ public struct PlayService {
     /// receipt must be followed by an authoritative nodes read, never local completion.
     public func answer(snapshot: PlaySnapshot, nodeID: Int, answer: String, token: String) async throws -> PlayAnswerReceipt {
         try snapshot.validateAnswer(nodeID: nodeID, answer: answer)
+        let interval = JourneySignposts.begin(.submitAction)
+        defer { interval.end() }
         // A1 (acceptance-r3): the backend refuses play/answer without routeActionId, expectedRouteVersion
         // and routeSessionId. Read the run identity first; nothing is written if that read fails.
         let context = try await actionContext(scope: snapshot.scope, nodeID: nodeID, token: token)
