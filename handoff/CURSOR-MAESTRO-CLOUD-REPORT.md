@@ -11,8 +11,10 @@ GitHub-hosted `macos-26` runner. TEST host only. No secret was created or guesse
 - The artifact `Questify-sim-app` (`Questify.app.zip`, 377 MB) was downloaded and checked: zip intact,
   `invalid.example.questify.ios` (the flows' `appId`), `iphonesimulator`, arm64, iOS 17.0+, SDK
   iphonesimulator26.5, Live Activity extension embedded, `--e2e-test-host` override compiled in.
-- The cloud job has not run, because `MAESTRO_CLOUD_API_KEY` is not set. The signed-in journeys also need the
-  backend change in "Owner steps" below.
+- Update 12-18: the guest cloud run reached Maestro and stopped at "Your trial has not started yet". The owner
+  needs to start the Maestro trial or plan; details are under "Guest run on Maestro Cloud" below.
+- The signed-in journeys need a TEST-only backend change, because the backend has no fixed-code config; see
+  "Backend: SMS login for the cloud" below.
 - `maestro check-syntax` (Maestro 2.12.0) passes on all 39 flow files: 19 journeys, 18 cloud wrappers and
   2 subflows. actionlint 1.7.12 is clean, and every `run:` script passes `bash -n`.
 - `ci_scripts/ci_post_clone.sh` now generates the project, and `docs/release/XCODE-CLOUD.md` has the owner's
@@ -82,10 +84,8 @@ The QA lane's flow files are untouched. `run_all.sh` runs single files, so it ig
    `gh secret set MAESTRO_CLOUD_API_KEY -R XXsocietyee/chein-app`
    (paste the key when prompted). You can also add it under repo Settings → Secrets and variables → Actions →
    New repository secret.
-2. **Maestro project id.** Maestro 2.x uploads may ask for it. Copy it from the project's settings in
-   app.maestro.dev, then run:
-   `gh variable set MAESTRO_PROJECT_ID -R XXsocietyee/chein-app -b <id>`
-   It is a variable, not a secret.
+2. **Maestro project id.** Not needed: the CLI picked the account's only project automatically. Set the
+   `MAESTRO_PROJECT_ID` variable only if a second project is added.
 3. **Dispatch.** No merge to `main` is needed. The first push run registered the workflow (id `459286789`),
    and dispatching it by id on the lane branch works. The cloud job takes the flows, `config.yaml` and the
    `cloud/` wrappers from the dispatched branch; input `ref` picks the app build.
@@ -100,6 +100,44 @@ The QA lane's flow files are untouched. `run_all.sh` runs single files, so it ig
    plan with enough concurrent devices. That is billing, so it is the owner's choice.
 
 `community-post` publishes one short TEST post on every run, as it already does locally.
+
+## Guest run on Maestro Cloud (12-18)
+
+Run [50336057393](https://github.com/XXsocietyee/chein-app/actions/runs/50336057393) was dispatched by workflow id
+with `journeys=guest` and `ref=qa/player-functional` (it built f07321860).
+
+**Result: failed before any device ran.** The Maestro account has not started its plan. The CLI printed:
+
+```
+Using project: Project 1 (proj_01ma4q8vgtfdkach1ytwaf1s5v)
+Uploading Flow(s)...
+[ERROR] Your trial has not started yet
+[INFO] Start your 7-day free trial with no credit card required!
+[INPUT] Please enter your company name to start the free trial:
+java.util.NoSuchElementException: No line found
+```
+
+It asked for interactive input, and CI has no input, so the step failed. Starting a trial or plan is an account
+and billing decision, so I did not do it.
+
+What the run did prove:
+
+| Stage | Result |
+| --- | --- |
+| Build | Passed in 40 min with the DerivedData cache restored (the cold first run took 51 min) |
+| Secret check | Passed: the API key secret is present |
+| TEST-only guard | Passed |
+| Maestro install | Maestro 2.12.0 installed |
+| API key | Accepted |
+| Project id | Resolved automatically (`Project 1`), so the `MAESTRO_PROJECT_ID` variable is not needed |
+| Flow evaluation | `Evaluating flow(s)...` passed with the cloud wrappers and their `../` references |
+| Upload | Started, then stopped at the trial prompt |
+
+**Owner action:**
+1. Sign in at <https://app.maestro.dev> with the account that owns the API key.
+2. Start the trial or choose a plan. Choose one that allows enough parallel iOS devices; the trial is 7 days.
+3. Re-run with:
+   `gh workflow run 459286789 -R XXsocietyee/chein-app --ref cursor/maestro-cloud -f ref=qa/player-functional -f journeys=guest`
 
 ## Backend: SMS login for the cloud
 
@@ -247,10 +285,9 @@ Two things for the owner:
 
 ## Not verified
 
-- No flow has run on Maestro Cloud, because there is no API key yet.
-- Two behaviours are taken from Maestro's documentation and not yet observed: that the `cloud/*` selection in
-  `config.yaml` uploads the `../` files the wrappers reference, and that `E2E_SMS_CODE` reaches the script in the
-  cloud. The first guest run (step 4) will confirm both.
-- How long a warm-cache build takes. The first build was 51 minutes because GitHub caches are per branch. Later
-  runs on the same branch reuse the cache, and `cheinui-compile` warm runs take about 15–45 minutes.
+- No flow has run on a Maestro Cloud device yet, because the account's trial or plan has not started.
+- The flow upload itself was not observed: the guest run passed flow evaluation, then stopped at the trial prompt.
+- Whether `E2E_SMS_CODE` reaches the login script in the cloud. That needs the backend change and a
+  `journeys=all` run.
+- Warm-cache build time is now known: 40 minutes, against 51 for the cold first build.
 - Xcode Cloud itself. No workflow was created and no build was started.
