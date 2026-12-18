@@ -1017,6 +1017,7 @@
   document.getElementById('pp-lang').addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b && b.dataset.lang !== lang) P.setLang(b.dataset.lang); });
 
   /* ---------------- review panel ---------------- */
+  const REVIEW_MODE = !/[?&]phone\b/.test(location.search) || /[?&]review=1\b/.test(location.search);
   const panelTitle = document.getElementById('pp-title');
   const panelRoute = document.getElementById('pp-route');
   const panelStates = document.getElementById('pp-states');
@@ -1028,24 +1029,44 @@
     const def = P.pages[top.id];
     panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
     { const r = (P.review || {})[def.id]; let b = document.getElementById('pp-review'); if (!b) { b = document.createElement('div'); b.id = 'pp-review'; panelTitle.parentNode.appendChild(b); }
-      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${r.note}` : ''; }
+      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; const bt = r && r.bet && (P.reviewBets || {})[r.bet]; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'}${bt ? ' · ' + bt.zh : ''} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${r.why ? r.why + (r.ext ? '（对应：' + r.ext + '；入口：' + r.entry + '）' : '') + ' ｜ ' : ''}${r.note}` : ''; }
     panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
+    { const r = (P.review || {})[def.id]; const bt = r && (P.reviewBets || {})[r.bet]; let bn = document.getElementById('rv-banner');
+      if (!bn) { bn = document.createElement('div'); bn.id = 'rv-banner'; bn.setAttribute('aria-hidden', 'true'); phone.appendChild(bn); }
+      const on = REVIEW_MODE && r && r.kind === 'new' && r.status === 'pending' && bt;
+      bn.hidden = !on; bn.textContent = on ? (lang === 'en' ? `NEW · ${bt.en} · pending review` : `新 · ${bt.zh} · 待审`) : ''; }
     panelStates.innerHTML = def.states.map((s) => `<button class="${s === top.state ? 'sel' : ''}" data-st="${esc(s)}">${esc((P.stateNames && P.stateNames[s]) || s)}</button>`).join('');
     const ref = def.refs && (def.refs[top.state] || def.refs.normal);
     panelRef.innerHTML = ref ? `<img src="refs/${esc(ref)}.jpg" alt="小程序参考：${esc(def.title || def.id)}" loading="lazy">` : '<div class="none">此状态没有小程序截图</div>';
     renderList();
   }
+  /* 12-18 integration: "新增 · 待审 (N)" filter chip; new pages grouped by feature (P.review[id].bet); the
+     whats-new-1218 index pinned first. Redesigns pending review stay listed under their own head. */
+  let rvFilter = 'all';
+  const rvChips = document.createElement('div'); rvChips.className = 'rv-chips'; panelFilter.parentNode.insertBefore(rvChips, panelList);
+  rvChips.addEventListener('click', (e) => { const b = e.target.closest('[data-rvf]'); if (!b) return; rvFilter = b.dataset.rvf; renderList(); });
   function renderList() {
     const q = (panelFilter.value || '').trim().toLowerCase();
     const top = stack[stack.length - 1];
+    const R = P.review || {}; const B = P.reviewBets || {};
+    const order = [...new Set(P.order)].filter((id) => P.pages[id]);
+    const hit = (d) => !q || (d.id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase().includes(q);
     const groups = {};
-    P.order.forEach((id) => { const d = P.pages[id]; const hay = (id + ' ' + (d.title || '') + ' ' + (d.route || '') + ' ' + (d.area || '')).toLowerCase(); if (q && !hay.includes(q)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
-    const R = P.review || {};
+    order.forEach((id) => { const d = P.pages[id]; if (id === 'whats-new-1218' || !hit(d)) return; (groups[d.area || '其他'] = groups[d.area || '其他'] || []).push(d); });
     const badge = (id) => { const r = R[id]; if (!r) return ''; return `<i class="rv-badge ${r.kind} ${r.status}">${r.kind === 'new' ? '新' : '改'}${r.status === 'pending' ? ' · 待审' : ''}</i>`; };
     const row = (d) => `<button class="${top && top.id === d.id ? 'cur' : ''}${R[d.id] ? ' rv-' + R[d.id].status : ''}" data-open="${d.id}">${esc(d.title || d.id)}${badge(d.id)}<small>${d.states.length} 态</small></button>`;
-    const pend = P.order.filter((id) => R[id] && R[id].status === 'pending' && P.pages[id]).map((id) => P.pages[id]);
-    const head = !q && pend.length ? `<div class="area rv-area">待你审核 · 新设计 ${pend.length}</div>` + pend.map(row).join('') + '<div class="rv-sep"></div>' : '';
-    panelList.innerHTML = head + Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map(row).join('')).join('');
+    const newPend = order.filter((id) => R[id] && R[id].kind === 'new' && R[id].status === 'pending');
+    const rePend = order.filter((id) => R[id] && R[id].kind !== 'new' && R[id].status === 'pending').map((id) => P.pages[id]).filter(hit);
+    rvChips.innerHTML = `<button data-rvf="all" class="${rvFilter === 'all' ? 'sel' : ''}">全部页面</button><button data-rvf="new" class="${rvFilter === 'new' ? 'sel' : ''}">新增 · 待审 (${newPend.length})</button>`;
+    const byBet = {}; newPend.map((id) => P.pages[id]).filter(hit).forEach((d) => { const k = R[d.id].bet || '_'; (byBet[k] = byBet[k] || []).push(d); });
+    const betKeys = (P.reviewBetOrder || []).filter((k) => byBet[k]).concat(Object.keys(byBet).filter((k) => !(P.reviewBetOrder || []).includes(k)));
+    const newHtml = betKeys.map((k) => `<div class="area rv-area rv-feat">${esc(k === '_' ? '其他新页面（更早）' : (B[k] ? B[k].zh : k))} · ${byBet[k].length}</div>` + byBet[k].map(row).join('')).join('');
+    const wn = P.pages['whats-new-1218'];
+    const pin = wn && hit(wn) ? `<button class="rv-pin${top && top.id === wn.id ? ' cur' : ''}" data-open="${wn.id}">${esc(wn.title)}<small>索引</small></button>` : '';
+    if (rvFilter === 'new') { panelList.innerHTML = pin + (newHtml || '<div class="area">没有匹配的新页面</div>'); return; }
+    const head = !q && (newPend.length || rePend.length)
+      ? `<div class="area rv-area">新增 · 待审 ${newPend.length}</div>` + newHtml + (rePend.length ? `<div class="area rv-area">改版 · 待审 ${rePend.length}</div>` + rePend.map(row).join('') : '') + '<div class="rv-sep"></div>' : '';
+    panelList.innerHTML = pin + head + Object.entries(groups).map(([a, ds]) => `<div class="area">${esc(a)} · ${ds.length}</div>` + ds.map(row).join('')).join('');
   }
   panelStates.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) setState(b.dataset.st); });
   panelList.addEventListener('click', (e) => {
@@ -1075,6 +1096,7 @@
     if (P.pages['post-feed']) { P.pages['post-feed'].large = true; P.pages['post-feed'].dockHide = true; }
     ['post-detail', 'post-compose'].forEach((k) => { if (P.pages[k]) P.pages[k].dockHide = true; });
     if (/[?&]phone\b/.test(location.search)) document.body.classList.add('phone-only');
+    document.body.classList.toggle('rv-mode', REVIEW_MODE); // review marks: off in ?phone clean shots unless &review=1
     // QA: ?pop=asheet | dialog | done — show the Revolut-style pop-ups
     const pq = location.search.match(/[?&]pop=(\w+)/);
     if (pq) setTimeout(() => {
@@ -1094,7 +1116,7 @@
         const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === id); if (tab) switchTab(tab, { state: st }); else { switchTab('home'); push(id, prm, st || 'normal'); }
         if (sc2) setTimeout(() => { stack[stack.length - 1].el.scrollTop = +sc2; }, 700); k++; if (k < list.length) setTimeout(step, 4500); };
       setTimeout(step, 800); }
-    window.addEventListener('hashchange', () => { const m2 = location.hash.match(/^#\/([\w-]+)/); if (m2 && P.pages[m2[1]] && (!stack.length || stack[stack.length - 1].id !== m2[1])) { const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === m2[1]); if (tab) switchTab(tab); else push(m2[1]); } });
+    window.addEventListener('hashchange', () => { const m2 = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/); if (!m2 || !P.pages[m2[1]]) return; const t2 = stack[stack.length - 1]; const st2 = m2[2] || 'normal'; if (t2 && t2.id === m2[1]) { if (m2[2] && t2.state !== st2) setState(st2); return; } const tab = Object.keys(ROOTS).find((x) => ROOTS[x] === m2[1]); if (tab) switchTab(tab, { state: m2[2] }); else push(m2[1], {}, st2); });
     const sc = location.search.match(/[?&]scroll=(\d+)/); if (sc) setTimeout(() => { const t = stack[stack.length - 1]; if (t) t.el.scrollTop = +sc[1]; }, 600);
     document.getElementById('pp-count').textContent = `${P.order.length} 个页面 · ${P.order.reduce((n, id) => n + P.pages[id].states.length, 0)} 个状态`;
     const m = location.hash.match(/^#\/([\w-]+)(?:\?state=([\w-]+))?/);
