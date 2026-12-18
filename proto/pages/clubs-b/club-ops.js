@@ -7,35 +7,52 @@
   const esc = P.esc;
   const I = P.icon;
 
-  /* ======================= club-workbench (legacy redirect shell) ======================= */
+  /* ======================= club-workbench (legacy redirect shell) =======================
+     pages/club/workbench: theme-merchant. loading skeleton, or cy-error + 返回俱乐部.
+     wx.redirectTo replaces this page with club detail tab=manage. */
+  const px = (r) => Math.round(r * 402 / 750);
+  const wbCss = document.createElement('style');
+  wbCss.textContent = `
+.screen[data-page="club-workbench"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-workbench"]>.amb{display:none}
+.screen[data-page="club-workbench"]>.nav{color:#000;background:transparent}
+.screen[data-page="club-workbench"]>.nav [data-back]{color:#000;background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.phone:has(#stack>.screen:last-child[data-page="club-workbench"]) .status{color:#000}
+.cw-title{margin:${px(48)}px ${px(32)}px ${px(16)}px;padding:0;font:${px(58)}px/1.22 var(--sysd);font-weight:800;letter-spacing:0;color:#000}
+.cw-sk{display:flex;gap:${px(24)}px;margin:${px(16)}px ${px(32)}px;padding:${px(24)}px;border-radius:${px(24)}px;background:#fff}
+.cw-sk i{display:block;border-radius:${px(12)}px;background:#E4E4E4}
+.cw-sk .th{width:${px(112)}px;height:${px(112)}px;border-radius:${px(16)}px;flex:none}
+.cw-sk .ln{height:${px(28)}px;margin-bottom:${px(16)}px}
+.cw-sk .ln.s{width:55%;height:${px(22)}px;margin:0}
+.cw-err{display:flex;flex-direction:column;align-items:center;text-align:center;padding:${px(48)}px ${px(32)}px}
+.cw-err b{font-size:${px(28)}px;font-weight:600;color:#000}
+.cw-err p{margin:${px(8)}px 0 0;font-size:${px(22)}px;line-height:1.4;color:#404040}
+.cw-retry{margin-top:${px(24)}px;height:${px(88)}px;padding:0 ${px(48)}px;border:0;border-radius:999px;background:#000;color:#fff;font:600 ${px(24)}px/1 var(--sys);cursor:pointer}
+.cw-back{width:fit-content;min-height:${px(88)}px;margin:${px(24)}px auto 0;padding:0 ${px(32)}px;display:flex;align-items:center;justify-content:center;gap:${px(16)}px;border:0;border-radius:999px;background:transparent;color:#404040;font-size:${px(28)}px;cursor:pointer}
+`;
+  document.head.appendChild(wbCss);
   P.page({
-    id: 'club-workbench', title: '俱乐部管理', area: '俱乐部 · 主理人', route: '/pages/club/workbench/index',
-    // signed-out … admin-removed: state gap (owner review pending). Every box has one forward action.
-    states: ['normal', 'error', 'signed-out', 'no-permission', 'pick-club', 'offline', 'gone', 'admin-removed'],
+    id: 'club-workbench', title: '俱乐部管理', area: '俱乐部', route: '/pages/club/workbench/index',
+    states: ['normal', 'loading', 'error'],
     nav: { title: '' },
+    large: false,
     render: ({ state }) => {
-      if (state === 'signed-out') return `${B.pt('俱乐部管理')}${ui.signedOut({ title: '登录后管理俱乐部', detail: '主理人和管理员登录后，从这里进入俱乐部管理' })}`;
-      if (state === 'no-permission') return `${B.pt('俱乐部管理')}${ui.noPermission({ title: '你还没有可管理的俱乐部', detail: '成为主理人，或被主理人任命为管理员后，就能在这里管理俱乐部', action: { label: '成为主理人', on: { push: 'club-apply' } } })}`;
-      if (state === 'admin-removed') return `${B.pt('俱乐部管理')}${ui.noPermission({ title: '你已不是这个俱乐部的管理员', detail: '主理人调整了管理员名单，管理入口已关闭。你仍是俱乐部成员。', action: { label: '回到俱乐部', on: { push: 'club-detail', params: { id: 'c1' }, pstate: 'admin-removed' } } })}`;
-      if (state === 'gone') return `${B.pt('俱乐部管理')}<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>俱乐部已解散</b><p>这个俱乐部已解散或已被下架，不能再进入管理</p><button class="btn primary" data-back>返回</button></div>`;
-      if (state === 'offline') return `${B.pt('俱乐部管理')}<div class="state-box"><span class="ico">${I('wifioff', 26)}</span><b>网络未连接</b><p>进入俱乐部管理需要联网，连上网络后重试</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试进入</button></div>`;
-      if (state === 'pick-club') {
-        const mine = [['c1', '外滩夜行俱乐部', '主理人 · 26 名成员 · 3 条入会申请'], ['c2', '苏州河摄影社', '管理员 · 58 名成员']];
-        return `${B.pt('俱乐部管理')}<div class="group-title" style="margin-top:0">选择要管理的俱乐部</div>
-          <div class="group">${mine.map(([id, n, d]) => ui.cell({ title: n, sub: d, on: { push: 'club-detail', params: { id, tab: 3 }, pstate: id === 'c1' ? 'owner' : 'admin' } })).join('')}</div>
-          <div class="group-foot">你在多个俱乐部担任主理人或管理员。选一个进入它的「管理」。</div>`;
-      }
+      const title = `<h1 class="cw-title">俱乐部管理</h1>`;
       if (state === 'error') {
-        return `${B.pt('俱乐部管理')}${ui.error({ title: '没能进入俱乐部管理', detail: '暂时无法进入俱乐部管理，请重试或返回俱乐部', label: '重试进入', on: { busy: '', 'busy-then': { push: 'club-detail', params: { id: 'c1', tab: 'manage' } } } })}
-          <div style="display:flex;justify-content:center"><button class="btn secondary small" data-back aria-label="返回俱乐部">${I('back', 16)}返回俱乐部</button></div>`;
+        return `${title}<div class="cw-err" role="alert"><b>没能进入俱乐部管理</b><p>暂时无法进入俱乐部管理，请重试或返回俱乐部</p><button class="cw-retry" data-state="loading">重试进入</button></div>
+          <button class="cw-back" data-back aria-label="返回俱乐部">${I('back', 16)}<span>返回俱乐部</span></button>`;
       }
-      return `${B.pt('俱乐部管理')}${ui.skeleton('list')}<div class="clubs-b-hint" role="status">正在进入俱乐部管理…（站内管理已统一进俱乐部详情）</div>
-        <div class="pad" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><button class="btn primary" data-push="club-director" data-params='{"clubId":"c1","topicId":"a3","activityId":"s1"}' data-pstate="live">活动导演台</button><button class="btn secondary" data-push="club-detail" data-params='{"id":"c1","tab":"manage"}'>立即进入俱乐部详情 · 管理</button></div>`;
+      return `${title}<div class="cw-sk" role="status" aria-label="正在加载"><i class="th"></i><div style="flex:1"><i class="ln"></i><i class="ln s"></i></div></div>`;
     },
-    bind: (root, { state }) => {
-      if (state !== 'normal') return;
-      // the mini-program redirects straight to the club detail "manage" tab
-      setTimeout(() => { if (root.isConnected && B.top().id === 'club-workbench' && B.top().state === 'normal' && P.pages['club-detail']) P.nav.push('club-detail', { id: 'c1', tab: 'manage' }); }, 1600);
+    bind: (root, ctx) => {
+      if (ctx.state === 'error' || root.dataset.redirecting) return;
+      root.dataset.redirecting = '1';
+      const clubId = (ctx.params && (ctx.params.id || ctx.params.clubId)) || 'c1';
+      setTimeout(() => {
+        if (!root.isConnected || !P.pages['club-detail']) return;
+        P.nav.pop();
+        setTimeout(() => P.nav.push('club-detail', { id: clubId, tab: 3 }, 'owner'), 80);
+      }, 900);
     },
   });
 
