@@ -519,7 +519,9 @@
     'xcx-arrowr': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6 6 6-6-6-6"/>',
     'xcx-chev': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/>',
   });
-  tt.css('xcx-info', `
+  // own <style> (not tt.css): zz-opt rescales tt.css font sizes to a 12px floor, the mini-program uses 11px captions
+  const xcss = (k, t) => { if (document.getElementById('xcx-css-' + k)) return; const st = document.createElement('style'); st.id = 'xcx-css-' + k; st.textContent = t; document.head.appendChild(st); };
+  xcss('xcx-info', `
     .screen[data-page="info-guide"],.screen[data-page="info-detail"]{background:#000}
     .screen[data-page="info-guide"]>.amb,.screen[data-page="info-detail"]>.amb{display:none}
     .screen[data-page="info-guide"]>.lt,.screen[data-page="info-detail"]>.lt{font-size:29px}

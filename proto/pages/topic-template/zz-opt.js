@@ -203,41 +203,21 @@ body .tto-st{display:inline-flex;align-items:center;gap:4px}
     .observe(document.getElementById('sheet') || document.body, { childList: true, subtree: true });
 
   /* ---------------------------------------------------------------- 4. topic-preview → theme-entry layout */
-  wrapRender('topic-preview', (html, ctx) => {
-    if (ctx.state !== 'normal') return html;
-    const box = document.createElement('div'); box.innerHTML = html;
-    const title = (box.querySelector('.topic-template-tp-title') || {}).textContent || '主题模板';
-    const img = box.querySelector('.topic-template-tp-fc img'); const cover = img ? img.getAttribute('src') : tt.cover('topic-old-movie');
-    const info = box.querySelector('.topic-template-tp-info'); const intro = info ? info.querySelector('.topic-template-tp-intro p') : null;
-    const btns = [...box.querySelectorAll('.topic-template-tp-cta .btn')].map((b) => b.outerHTML).join('');
-    const T = { title, cover, sub: intro ? intro.textContent.split('。')[0] : '', type: '主题模板', city: '上海' };
-    const imgs = (D.topicDetail && D.topicDetail.chapterImgs) || [cover];
-    return `<div class="tto-pv"><section class="topic-template-tpd-cover tt-wel"><div class="kb" style="background-image:url(${cover})"></div>${tt.welcome(T, D.chapters || [], imgs)}
-        <div class="txt tt-wel-txt"><span class="ty">主题模板 · 可直接套用</span><h1>${esc(title)}</h1><p>${esc(T.sub)}</p><div class="tto-pv-acts">${btns}</div></div></section>
-      <div class="tto-pv-info">${info ? info.outerHTML : ''}</div></div>`;
-  });
+  // 12-17 按小程序还原: the theme-entry wrapper is gone — topic-preview renders the mini-program's fan-card layout as-is.
 
   /* ---------------------------------------------------------------- 5. topic-detail additions */
   const RUNS = [
     { when: '12月6日 19:40', mins: 186, stops: '6/6', km: 3.4, result: '通关 · 第 12 名' },
     { when: '11月22日 14:05', mins: 142, stops: '4/6', km: 2.1, result: '中途结束 · 第 2 章' },
   ];
-  wrapRender('topic-detail', (html, ctx) => {
-    if (!['normal', 'route', 'applied'].includes(ctx.state)) return html;
-    const strip = `<div class="tto-mine" role="group" aria-label="我的旅程">
-      <div class="r" role="button" tabindex="0"${at({ push: 'topic-tickets', params: ctx.params || {} })} aria-label="我的门票，${ctx.state === 'applied' ? '1 张可用' : '还没有门票'}"><span class="ic" style="background:rgba(255,159,10,.16);color:#FFB340">${I('ticket', 18)}</span><span class="tx"><b>我的门票</b><span>${ctx.state === 'applied' ? '1 张可用 · 90 天内有效' : '还没有门票 · 看看票种和场次'}</span></span>${I('chev', 14)}</div>
-      <div class="r" role="button" tabindex="0" data-ttopt="history" aria-label="游玩记录，${RUNS.length} 次"><span class="ic" style="background:rgba(10,132,255,.16);color:#64A8FF">${I('route', 18)}</span><span class="tx"><b>游玩记录 · ${RUNS.length} 次</b><span>最近 ${RUNS[0].when} · ${RUNS[0].result}</span></span>${I('chev', 14)}</div>
-      <div class="r" role="button" tabindex="0" data-ttopt="poster" aria-label="生成分享海报"><span class="ic" style="background:rgba(48,209,88,.16);color:#5BE584">${I('share', 18)}</span><span class="tx"><b>分享海报</b><span>带路线缩略图和主题码，好友扫码直达</span></span>${I('chev', 14)}</div></div>`;
-    return html.replace('<div class="topic-template-tpd-tabs"', strip + '<div class="topic-template-tpd-tabs"');
-  });
+  // 12-17 按小程序还原: the invented 我的旅程 strip (门票 / 游玩记录 / 分享海报) was removed — /pages/topic/index/index has no such block.
   const tdDef = P.pages['topic-detail'];
   if (tdDef) {
     tdDef.sheets = Object.assign({}, tdDef.sheets, {
       'tto-history': () => `<div class="tto-sh">${head('游玩记录')}${RUNS.map((r, i) => `<div class="tto-mine" style="margin:0 0 10px"><div class="r" role="button" tabindex="0"${at({ push: 'journey-report', params: { readonly: 1, run: i } })} aria-label="${esc(r.when)}，${esc(r.result)}，查看战报"><span class="ic" style="background:rgba(255,255,255,.08)">${I(i ? 'clock' : 'medal', 18)}</span><span class="tx"><b>${esc(r.when)}</b><span>${esc(r.result)} · ${r.stops} 站 · ${r.km} 公里 · ${r.mins} 分钟</span></span>${I('chev', 14)}</div></div>`).join('')}<p class="tto-note">战报只读，记录不会因为重玩而被覆盖。</p></div>`,
       'tto-textsize': () => `<div class="tto-sh">${head('文字大小')}<div class="tto-src">${[[1, '标准'], [1.15, '大'], [1.3, '特大']].map(([v, t]) => `<button data-tto-dt="${v}" class="${(+getComputedStyle(document.documentElement).getPropertyValue('--dt') || 1) === v ? 'on' : ''}">${t}</button>`).join('')}</div><p class="tto-note">只影响主题和模板页面；系统的「更大字体」会在 App 里自动生效。</p></div>`,
     });
-    const navFn = tdDef.nav;
-    tdDef.nav = (ctx) => { const n = typeof navFn === 'function' ? navFn(ctx) : navFn; if (n && n.right && n.right[0] && n.right[0].on && n.right[0].on.asheet) { const it = n.right[0].on.asheet.items; if (!it.some((x) => x.t === '生成海报')) it.splice(1, 0, { t: '生成海报', ttopt: 'poster' }, { t: '游玩记录', sheet: 'tto-history' }, { t: '文字大小', sheet: 'tto-textsize' }); } return n; };
+    // 12-17: no extra ⋯ menu items — the mini-program page has only the capsule.
   }
   function poster(root) {
     const t = root && root.querySelector('.tt-wel-txt h1'); const title = t ? t.textContent : (root && root.querySelector('h2') || {}).textContent || '城市主题';
