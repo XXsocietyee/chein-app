@@ -586,8 +586,10 @@ private struct ObjectSheetStack: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var presented = false
     @State private var drag: CGFloat = 0
-    @State private var closing = false
     @State private var dismisses = 0
+    @State private var snapIn = false
+    @State private var snapGave = false
+    @State private var dismissTask: Task<Void, Never>?
 
     private var objectID: String? {
         switch sheet {
@@ -604,7 +606,7 @@ private struct ObjectSheetStack: View {
     var body: some View {
         GeometryReader { geo in
             let travel = max(geo.size.height - CheinSpace.cta - 2, 1)
-            let shift = presented ? L05SheetMath.rubber(drag) : travel
+            let shift = presented ? L05SheetMath.rubber(drag, limit: travel) : travel
             let fade = L05SheetMath.fade(shift, travel)
             ZStack(alignment: .bottom) {
                 CheinColor.primaryText.opacity(0.5 * (renameID != nil ? 1 : fade))
@@ -613,7 +615,7 @@ private struct ObjectSheetStack: View {
                     .onTapGesture { close(travel) }
                     .accessibilityHidden(true)
                 if let id = objectID {
-                    L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: follow, onRelease: { release($0, travel) }, hasLeadingClose: true) {
+                    L05SheetPanel(full: true, sunk: renameID != nil, shift: renameID != nil ? 0 : shift, presented: presented || renameID != nil, travel: travel, enabled: renameID == nil, onDrag: { follow($0, travel) }, onRelease: { release($0, $1, travel) }, hasLeadingClose: true) {
                         ScrollView {
                             if let object = L05Objects.find(id) {
                                 ObjectDetailSheet(object: object, rename: { sheet = .rename(id) }, leave: { sheet = nil })
@@ -624,7 +626,7 @@ private struct ObjectSheetStack: View {
                     .zIndex(1)
                 }
                 if let id = renameID {
-                    L05SheetPanel(full: true, sunk: false, shift: shift, presented: presented, travel: travel, enabled: true, onDrag: follow, onRelease: { release($0, travel) }, hasLeadingClose: true) {
+                    L05SheetPanel(full: true, sunk: false, shift: shift, presented: presented, travel: travel, enabled: true, onDrag: { follow($0, travel) }, onRelease: { release($0, $1, travel) }, hasLeadingClose: true) {
                         if let object = L05Objects.find(id) {
                             RenameSheet(object: object, fault: fault) { outcome in
                                 finish(outcome)
@@ -646,22 +648,45 @@ private struct ObjectSheetStack: View {
         }
     }
 
-    private func follow(_ raw: CGFloat) {
+    private func follow(_ raw: CGFloat, _ travel: CGFloat) {
+        dismissTask?.cancel()
+        let cap = max(travel, 1)
+        let inside = raw > cap * 0.45
+        if inside && !snapIn {
+            snapIn = true
+            snapGave = true
+            dismisses += 1
+        } else if !inside {
+            snapIn = false
+        }
         var tx = Transaction()
         tx.disablesAnimations = true
-        withTransaction(tx) { drag = raw }
-    }
-
-    private func release(_ predicted: CGFloat, _ travel: CGFloat) {
-        if predicted > travel * 0.45 {
-            close(travel)
-        } else {
-            withAnimation(reduce ? nil : CheinMotion.pop) { drag = 0 }
+        withTransaction(tx) {
+            presented = true
+            drag = raw
         }
     }
 
+    private func release(_ predicted: CGFloat, _ velocity: CGFloat, _ travel: CGFloat) {
+        snapIn = false
+        if predicted > travel * 0.45 {
+            let tick = !snapGave
+            snapGave = false
+            close(travel, velocity: velocity, tick: tick)
+        } else {
+            snapGave = false
+            withAnimation(curve(CheinMotion.pop, response: 0.36, damping: 0.78, velocity: velocity)) { drag = 0 }
+        }
+    }
+
+    private func curve(_ token: Animation, response: Double, damping: Double, velocity: CGFloat) -> Animation? {
+        if reduce { return nil }
+        if velocity == 0 { return token }
+        return L05Feel.spring(response: response, dampingFraction: damping, velocity: velocity)
+    }
+
     private func play() {
-        closing = false
+        dismissTask?.cancel()
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) {
@@ -671,18 +696,22 @@ private struct ObjectSheetStack: View {
         withAnimation(reduce ? nil : CheinMotion.sheet) { presented = true }
     }
 
-    private func close(_ travel: CGFloat) {
-        guard !closing else { return }
-        closing = true
-        dismisses += 1
+    private func close(_ travel: CGFloat, velocity: CGFloat = 0, tick: Bool = true) {
+        dismissTask?.cancel()
+        if tick { dismisses += 1 }
         let next: ObjectSheet? = {
             if case .rename(let id) = sheet { return .card(id) }
             return nil
         }()
-        withAnimation(reduce ? nil : CheinMotion.sheet, completionCriteria: .logicallyComplete) {
+        withAnimation(curve(CheinMotion.sheet, response: 0.33, damping: 1, velocity: velocity)) {
             drag = travel
             presented = false
-        } completion: {
+        }
+        dismissTask = Task { @MainActor in
+            if !reduce {
+                try? await Task.sleep(for: .milliseconds(360))
+            }
+            guard !Task.isCancelled else { return }
             guard let next else {
                 sheet = nil
                 return
@@ -692,15 +721,13 @@ private struct ObjectSheetStack: View {
             withTransaction(tx) {
                 drag = 0
                 presented = true
-                closing = false
             }
             sheet = next
         }
     }
 
     private func finish(_ outcome: CheinCopy) {
-        guard !closing else { return }
-        closing = true
+        dismissTask?.cancel()
         withAnimation(reduce ? nil : CheinMotion.glass) { sheet = nil }
         onToast(outcome)
     }

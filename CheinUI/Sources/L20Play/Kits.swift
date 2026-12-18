@@ -222,10 +222,10 @@ struct KitVerdict: View {
                 .frame(maxWidth: .infinity)
             }
             if ok {
-                PButton(nextTitle, haptic: .success, action: onContinue)
+                PButton(nextTitle, haptic: .light, action: onContinue)
                     .padding(.top, CheinSpace.cardGap / 2)
             } else if let retry {
-                PButton("重新作答", kind: .secondary, haptic: .warning, action: retry)
+                PButton("重新作答", kind: .secondary, haptic: .light, action: retry)
                     .padding(.top, CheinSpace.cardGap / 4)
             }
         }
@@ -998,7 +998,7 @@ struct NoteKit: View {
                             .padding(.vertical, 6)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PlayPressStyle())
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -1276,7 +1276,7 @@ struct ReactionKit: View {
                     .background(pad, in: CheinRadius.continuous(CheinRadius.l))
                     .contentShape(CheinRadius.continuous(CheinRadius.l))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlayPressStyle())
             .cheinHaptic(phase == "go" ? .rigid : .light, trigger: label)
             .accessibilityLabel(Text(labelEn != nil && lang == .en ? (labelEn ?? label) : L20Copy.s(label).text(lang)))
             Txt("三轮 · \(round) / 3", en: "Three rounds · \(round) / 3", style: .footnote, role: .secondary, align: .center)
@@ -1669,7 +1669,7 @@ struct DiceKit: View {
                 }
                 .padding(.vertical, 10)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlayPressStyle())
             .cheinHaptic(.rigid, trigger: throwID)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CheinSpace.cardGap / 2), count: 3), spacing: CheinSpace.cardGap / 2) {
                 ForEach(table, id: \.self) { item in
@@ -1726,7 +1726,7 @@ struct CoinKit: View {
                     .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlayPressStyle())
             .cheinHaptic(.rigid, trigger: tosses)
             HStack(spacing: CheinSpace.cardGap / 2) {
                 side("正面 · 左转去慎成里")

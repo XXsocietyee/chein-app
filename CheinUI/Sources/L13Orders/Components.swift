@@ -1,6 +1,28 @@
 import SwiftUI
 import CheinDesign
 
+enum L13Feel {
+    static func spring(response: Double, dampingFraction: Double, velocity: CGFloat) -> Animation {
+        let omega = 2 * Double.pi / response
+        let stiffness = omega * omega
+        let damping = dampingFraction * 2 * omega
+        return .interpolatingSpring(mass: 1, stiffness: stiffness, damping: damping, initialVelocity: Double(velocity))
+    }
+
+    /// 1:1 inside range. Past either end, resistance. Live finger only — the settled target stays inside the legal range.
+    static func resist(_ raw: CGFloat, range: ClosedRange<CGFloat>) -> CGFloat {
+        if raw < range.lowerBound {
+            let past = range.lowerBound - raw
+            return range.lowerBound - pow(past, 0.7)
+        }
+        if raw > range.upperBound {
+            let past = raw - range.upperBound
+            return range.upperBound + pow(past, 0.7)
+        }
+        return raw
+    }
+}
+
 enum L13ToneColor {
     static func ink(_ tone: L13Tone) -> Color {
         switch tone {
@@ -535,7 +557,9 @@ struct L13SwipeRow<Content: View>: View {
     @State private var horizontal: Bool?
     @State private var width: CGFloat = 360
     @State private var armed = false
+    @State private var armTick = 0
     @State private var gone = false
+    @State private var settle: Task<Void, Never>?
 
     private var trailingOpen: CGFloat { -(CheinSpace.rowHeight * 3 + CheinRadius.s * 2) }
     private var leadingOpen: CGFloat { CheinSpace.rowHeight + CheinRadius.s * 1.5 }
@@ -581,7 +605,7 @@ struct L13SwipeRow<Content: View>: View {
         .opacity(gone ? 0 : 1)
         .clipped()
         .simultaneousGesture(drag)
-        .cheinHaptic(.rigid, trigger: armed)
+        .cheinHaptic(.rigid, trigger: armTick)
         .accessibilityActions {
             Button(L13Copy.markRead.text(lang)) { onRead() }
             Button(L13Copy.pin.text(lang)) { onPin() }
@@ -616,25 +640,38 @@ struct L13SwipeRow<Content: View>: View {
                     let dy = abs(value.translation.height)
                     guard dx > CheinRadius.xs || dy > CheinRadius.xs else { return }
                     horizontal = dx > dy * 1.4
+                    if horizontal == true {
+                        settle?.cancel()
+                        settle = nil
+                        if offset != resting { resting = offset }
+                    }
                 }
                 guard horizontal == true else { return }
                 var next = resting + value.translation.width
                 let stretch = CheinSpace.rowHeight * 1.45
                 if next > stretch { next = stretch + (next - stretch) * 0.3 }
-                offset = next
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { offset = next }
                 let shouldArm = next < fullTravel
-                if shouldArm != armed { armed = shouldArm }
+                if shouldArm && armed == false {
+                    armed = true
+                    armTick += 1
+                } else if shouldArm == false {
+                    armed = false
+                }
             }
             .onEnded { value in
                 defer { horizontal = nil }
                 guard horizontal == true else { return }
                 let travel = resting + value.translation.width
                 let flick = value.predictedEndTranslation.width - value.translation.width
+                let velocity = value.velocity.width
                 if travel < fullTravel {
-                    remove()
+                    remove(velocity: velocity)
                     return
                 }
-                let motion = reduceMotion ? CheinMotion.glass : CheinMotion.swipeBackFinish
+                let motion: Animation = reduceMotion ? CheinMotion.glass : (velocity == 0 ? CheinMotion.swipeBackFinish : L13Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity))
                 if travel + flick * 0.2 < -60 {
                     withAnimation(motion) { offset = trailingOpen }
                     resting = trailingOpen
@@ -642,27 +679,31 @@ struct L13SwipeRow<Content: View>: View {
                     withAnimation(motion) { offset = leadingOpen }
                     resting = leadingOpen
                 } else {
-                    close()
+                    close(velocity: velocity)
                 }
             }
     }
 
-    private func close() {
-        withAnimation(reduceMotion ? CheinMotion.glass : CheinMotion.swipeBackCancel) {
+    private func close(velocity: CGFloat = 0) {
+        let motion: Animation = reduceMotion ? CheinMotion.glass : (velocity == 0 ? CheinMotion.swipeBackCancel : L13Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity))
+        withAnimation(motion) {
             offset = 0
             armed = false
         }
         resting = 0
     }
 
-    private func remove() {
+    private func remove(velocity: CGFloat = 0) {
         resting = 0
-        withAnimation(CheinMotion.swipeBackFinish) {
+        let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L13Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+        withAnimation(motion) {
             armed = true
             offset = -width
         }
-        Task { @MainActor in
+        settle?.cancel()
+        settle = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 180_000_000)
+            guard !Task.isCancelled else { return }
             withAnimation(CheinMotion.push) { gone = true }
             onDelete()
             offset = 0

@@ -645,7 +645,7 @@ struct ActivityDetailView: View {
                 kind: .destructive,
                 dimmed: empty && store.ownerBusy == false,
                 busy: store.ownerBusy,
-                haptic: .warning
+                haptic: .light
             ) {
                 guard store.ownerBusy == false else { return }
                 store.submitOwnerCancel(lang: lang)
@@ -689,7 +689,7 @@ struct ActivityDetailView: View {
                 reason: pair("主办方已取消本场，已报名的人会自动全额退款", "The host cancelled this session. Everyone signed up gets a full refund automatically.")
             )
         case "owner":
-            L11Pill(title: pair("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .warning) {
+            L11Pill(title: pair("取消活动并退款", "Cancel event and refund"), kind: .destructive, haptic: .light) {
                 store.ownerForm = true
                 store.pulse(.warning)
             }

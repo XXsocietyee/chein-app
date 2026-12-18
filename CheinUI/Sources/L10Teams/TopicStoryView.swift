@@ -820,6 +820,8 @@ private struct StoryActionCard: View {
     @Environment(\.cheinLang) private var lang
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -853,27 +855,46 @@ private struct StoryActionCard: View {
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                 .padding(CheinRadius.s)
-                .offset(y: max(0, drag))
+                .offset(y: drag)
                 .gesture(pull(geo.size.height))
             }
         }
         .animation(dragging ? nil : CheinMotion.sheet, value: drag)
         .animation(CheinMotion.glass, value: dragging)
+        .cheinHaptic(.selection, trigger: snapTick)
         .accessibilityAddTraits(.isModal)
     }
 
     private func pull(_ height: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 1).onChanged { value in
             dragging = true
-            drag = value.translation.height
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                drag = L10Feel.resist(value.translation.height, range: 0...CGFloat.greatestFiniteMagnitude)
+            }
+            let inZone = value.translation.height > height * 0.5
+            if inZone, snapArmed == false {
+                snapArmed = true
+                snapTick += 1
+            } else if inZone == false {
+                snapArmed = false
+            }
         }.onEnded { value in
             dragging = false
-            let travel = max(value.translation.height, value.predictedEndTranslation.height)
-            if travel > height * 0.5 {
-                withAnimation(CheinMotion.sheet) { drag = height }
+            let projected = value.predictedEndTranslation.height
+            if projected > height * 0.5 {
+                if snapArmed == false { snapTick += 1 }
+                snapArmed = false
+                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                    drag = height
+                }
                 onCancel()
             } else {
-                withAnimation(CheinMotion.sheet) { drag = 0 }
+                snapArmed = false
+                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                    drag = 0
+                }
             }
         }
     }

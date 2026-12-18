@@ -200,8 +200,18 @@ struct L04Panel<Content: View>: View {
     @State private var height: CGFloat = 1
     @State private var dragging = false
     @State private var flickTick = 0
+    @State private var flickIn = false
+    @State private var flickGave = false
+    @State private var releaseV: CGFloat = 0
+    @State private var dismissTask: Task<Void, Never>?
+    @State private var holdOpen = false
 
     private var motion: Animation { pop ? CheinMotion.pop : CheinMotion.sheet }
+
+    private func releaseMotion(_ velocity: CGFloat) -> Animation {
+        if velocity == 0 { return motion }
+        return L04Feel.spring(response: pop ? 0.36 : 0.33, dampingFraction: pop ? 0.78 : 1, velocity: velocity)
+    }
 
     private var scrimAmount: CGFloat {
         let travel = max(height, 1)
@@ -244,7 +254,15 @@ struct L04Panel<Content: View>: View {
         .cheinHaptic(.light, trigger: flickTick)
         .onAppear { if isPresented { present() } }
         .onChange(of: isPresented) { _, show in
-            if show { present() } else { dismiss() }
+            if show {
+                if holdOpen {
+                    holdOpen = false
+                    return
+                }
+                present()
+            } else {
+                dismiss()
+            }
         }
     }
 
@@ -259,31 +277,57 @@ struct L04Panel<Content: View>: View {
         DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
                 guard value.startLocation.y < CheinSpace.fieldHeight + CheinHit.minimum else { return }
-                dragging = true
+                dismissTask?.cancel()
                 let raw = value.translation.height
-                let y = raw < 0 ? -pow(-raw, 0.7) : raw
+                let cap = max(height, 1)
+                let inside = raw > cap * 0.45
+                if inside && !flickIn {
+                    flickIn = true
+                    flickGave = true
+                    flickTick += 1
+                } else if !inside {
+                    flickIn = false
+                }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                withTransaction(transaction) { offset = y }
+                withTransaction(transaction) {
+                    dragging = true
+                    offset = L04Feel.resist(raw, range: 0...cap)
+                }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
-                // proto.js sheet drag: a throw projected past 45 % of the sheet closes it with a light tap.
+                flickIn = false
+                // A throw projected past 45 % closes. The light tick lands on entering that zone.
                 let projected = value.predictedEndTranslation.height
+                let velocity = value.velocity.height
                 if projected > height * 0.45 {
-                    flickTick += 1
-                    isPresented = false
+                    releaseV = velocity
+                    if !flickGave { flickTick += 1 }
+                    flickGave = false
+                    if isPresented {
+                        isPresented = false
+                    } else {
+                        dismiss()
+                    }
                 } else {
-                    withAnimation(motion) { offset = 0 }
+                    flickGave = false
+                    if isPresented == false {
+                        holdOpen = true
+                        isPresented = true
+                    }
+                    withAnimation(releaseMotion(velocity)) { offset = 0 }
                 }
             }
     }
 
     private func present() {
+        dismissTask?.cancel()
         offset = CheinSpace.rowHeight * 16
         glass = false
         rendered = true
+        releaseV = 0
         Task { @MainActor in
             withAnimation(motion) { offset = 0 }
             withAnimation(CheinMotion.glass) { glass = true }
@@ -291,10 +335,14 @@ struct L04Panel<Content: View>: View {
     }
 
     private func dismiss() {
-        withAnimation(motion) { offset = height + CheinSpace.rowHeight }
+        let velocity = releaseV
+        releaseV = 0
+        withAnimation(releaseMotion(velocity)) { offset = height + CheinSpace.rowHeight }
         withAnimation(CheinMotion.glass) { glass = false }
-        Task { @MainActor in
+        dismissTask?.cancel()
+        dismissTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(380))
+            guard !Task.isCancelled else { return }
             if isPresented == false { rendered = false }
         }
     }
@@ -321,6 +369,9 @@ struct L04Host: View {
     @State private var edgeLive = false
     @State private var finishTick = 0
     @State private var cancelTick = 0
+    @State private var popTask: Task<Void, Never>?
+    @State private var goIn = false
+    @State private var goGave = false
 
     private var topID: String { session.path.last?.pageID ?? pageID }
     private var pageDrawsScrim: Bool { topID == "roam-passport" || topID == "roam-record" }
@@ -412,27 +463,41 @@ struct L04Host: View {
     }
 
     private func edgeSwipe(_ width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+        let limit = max(width, 1)
+        return DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
                 guard session.path.isEmpty == false else { return }
                 guard value.startLocation.x < CheinSpace.titleToContent + CheinSpace.side else { return }
-                edgeLive = true
-                let raw = value.translation.width
-                let x = raw < 0 ? raw / 3 : raw
+                popTask?.cancel()
+                let inside = value.translation.width > limit * 0.5
+                if inside && !goIn {
+                    goIn = true
+                    goGave = true
+                    finishTick += 1
+                } else if !inside {
+                    goIn = false
+                }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                withTransaction(transaction) { edgeX = max(-CheinSpace.rowHeight, x) }
+                withTransaction(transaction) {
+                    edgeLive = true
+                    edgeX = L04Feel.resist(value.translation.width, range: 0...limit)
+                }
             }
             .onEnded { value in
                 guard session.path.isEmpty == false, edgeLive else { return }
-                let go = value.predictedEndTranslation.width > width * 0.5
+                let go = value.predictedEndTranslation.width > limit * 0.5
+                let velocity = value.velocity.width
                 edgeLive = false
+                goIn = false
                 if go {
-                    finishTick += 1
-                    withAnimation(CheinMotion.swipeBackFinish) { edgeX = width }
+                    if !goGave { finishTick += 1 }
+                    goGave = false
+                    withAnimation(L04Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)) { edgeX = limit }
                     let token = session.path.last?.id
-                    Task { @MainActor in
+                    popTask = Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(360))
+                        guard !Task.isCancelled else { return }
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
@@ -441,8 +506,9 @@ struct L04Host: View {
                         }
                     }
                 } else {
-                    cancelTick += 1
-                    withAnimation(CheinMotion.swipeBackCancel) { edgeX = 0 }
+                    if !goGave { cancelTick += 1 }
+                    goGave = false
+                    withAnimation(L04Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)) { edgeX = 0 }
                 }
             }
     }
@@ -695,7 +761,7 @@ struct L04Banner: View {
                 .l04Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
-                L04Hit(haptic: busy ? .selection : .warning, action: { tap(action) }) {
+                L04Hit(haptic: busy ? .selection : .light, action: { tap(action) }) {
                     Text(actionTitle.text(lang))
                         .font(.chein(.caption, weight: .semibold))
                         .foregroundStyle(CheinColor.destructive)
@@ -761,7 +827,7 @@ struct L04Confirm: View {
                         .l04Wrap()
                 }
                 if destructive {
-                    L04Hit(haptic: .warning) { onConfirm() } label: {
+                    L04Hit(haptic: .light) { onConfirm() } label: {
                         Text(confirm.text(lang))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)

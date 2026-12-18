@@ -81,6 +81,9 @@ public struct L10TeamsRoot: View {
     @State private var pageWidth: CGFloat = 1
     @State private var edgeArmed = false
     @State private var popping = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
+    @State private var popTask: Task<Void, Never>?
     @StateObject private var session = L10Session()
 
     public init(pageID: String, state: String = "normal") {
@@ -119,6 +122,7 @@ public struct L10TeamsRoot: View {
         .environmentObject(session)
         .preference(key: CheinInnerNavigation.self, value: !path.isEmpty || pageID == "club-topic-detail" || pageID == "club-topic-story")
         .cheinHaptic(session.haptic, trigger: session.hapticTick)
+        .cheinHaptic(.selection, trigger: snapTick)
         .overlay(alignment: .bottom) {
             if let toast = session.toast {
                 L10ToastBar(text: toast, undo: session.undoLabel) {
@@ -147,13 +151,16 @@ public struct L10TeamsRoot: View {
         }
     }
 
-    private func pop() {
+    private func pop(velocity: CGFloat = 0) {
         if path.isEmpty { CheinRoute.exitRoute(); return }
-        guard popping == false else { return }
+        popTask?.cancel()
         popping = true
-        withAnimation(CheinMotion.swipeBackFinish) { drag = pageWidth }
-        Task { @MainActor in
+        withAnimation(L10Feel.release(CheinMotion.swipeBackFinish, response: 0.32, dampingFraction: 1, velocity: velocity)) {
+            drag = pageWidth
+        }
+        popTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 360_000_000)
+            guard Task.isCancelled == false else { return }
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
@@ -167,23 +174,42 @@ public struct L10TeamsRoot: View {
     private func edgeSwipe(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .local)
             .onChanged { value in
-                guard path.isEmpty == false, popping == false else { return }
+                guard path.isEmpty == false else { return }
                 let edge = CheinSpace.side + CheinRadius.xs
                 if edgeArmed == false {
                     guard value.startLocation.x < edge else { return }
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     edgeArmed = true
+                    popTask?.cancel()
+                    popping = false
                 }
-                drag = max(0, value.translation.width)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L10Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = value.translation.width > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    snapTick += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 let wasArmed = edgeArmed
                 edgeArmed = false
                 guard wasArmed else { return }
-                if value.translation.width > width * 0.5 {
-                    pop()
+                let projected = value.predictedEndTranslation.width
+                if projected > width * 0.5 {
+                    if snapArmed == false { snapTick += 1 }
+                    snapArmed = false
+                    pop(velocity: value.velocity.width)
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(L10Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.width)) {
+                        drag = 0
+                    }
                 }
             }
     }

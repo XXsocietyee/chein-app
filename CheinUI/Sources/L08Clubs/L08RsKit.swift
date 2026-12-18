@@ -178,7 +178,7 @@ struct L08RsWideButton: View {
     let symbol: String
     let title: CheinCopy
     var primary: Bool = false
-    var haptic: CheinHaptic = .medium
+    var haptic: CheinHaptic = .light
     let action: () -> Void
     @State private var taps = 0
 
@@ -752,6 +752,7 @@ struct L08RsActionCard: View {
     @State private var picks = 0
     @State private var warns = 0
     @State private var closes = 0
+    @State private var snapArmed = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -762,7 +763,7 @@ struct L08RsActionCard: View {
                     .onTapGesture { close() }
                     .transition(.opacity)
                 card
-                    .offset(y: max(drag, 0))
+                    .offset(y: drag)
                     .gesture(pull)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .accessibilityAddTraits(.isModal)
@@ -771,7 +772,7 @@ struct L08RsActionCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .animation(CheinMotion.sheet, value: presented)
         .cheinHaptic(.selection, trigger: picks)
-        .cheinHaptic(.warning, trigger: warns)
+        .cheinHaptic(.light, trigger: warns)
         .cheinHaptic(.light, trigger: closes)
         .onChange(of: presented) { _, _ in drag = 0 }
     }
@@ -832,19 +833,34 @@ struct L08RsActionCard: View {
     private var pull: some Gesture {
         DragGesture(minimumDistance: CheinRadius.xs)
             .onChanged { value in
-                drag = max(0, value.translation.height)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L08Feel.resist(value.translation.height, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let inZone = value.translation.height > CheinSpace.rowHeight * 2
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    closes += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 if value.predictedEndTranslation.height > CheinSpace.rowHeight * 2 {
-                    close()
+                    close(tick: snapArmed == false)
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(L08Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                        drag = 0
+                    }
                 }
             }
     }
 
-    private func close() {
-        closes += 1
+    private func close(tick: Bool = true) {
+        if tick { closes += 1 }
+        snapArmed = false
         onCancel()
     }
 }
@@ -883,7 +899,7 @@ struct L08RsSheetHead: View {
                 }
                 .buttonStyle(L08RsPress(scale: 0.88))
                 .accessibilityLabel(Text(CheinCopy(zh: "完成", en: "Done").text(lang)))
-                .cheinHaptic(ready ? .medium : .warning, trigger: oks)
+                .cheinHaptic(.light, trigger: oks)
             } else {
                 Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }

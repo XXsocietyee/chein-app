@@ -349,6 +349,10 @@ struct L13SheetCard: View {
     @EnvironmentObject private var session: L13Session
     @State private var drag: CGFloat = 0
     @State private var glass = false
+    @State private var dragOrigin: CGFloat?
+    @State private var inZone = false
+    @State private var feltZone = false
+    @State private var settle: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -363,7 +367,7 @@ struct L13SheetCard: View {
         .clipShape(CheinRadius.continuous(CheinRadius.sheet))
         .padding(.horizontal, layer.kind.isMenu ? CheinSpace.side : 0)
         .padding(.bottom, layer.kind.isMenu ? CheinSpace.side : 0)
-        .offset(y: top ? max(0, drag) : 0)
+        .offset(y: top ? drag : 0)
         .onAppear {
             withAnimation(CheinMotion.glass) { glass = true }
         }
@@ -395,22 +399,58 @@ struct L13SheetCard: View {
     private var dragGesture: some Gesture {
         DragGesture()
             .onChanged { value in
-                drag = max(0, value.translation.height)
-                session.sheetDrag = drag
+                settle?.cancel()
+                settle = nil
+                if dragOrigin == nil { dragOrigin = drag }
+                let raw = (dragOrigin ?? 0) + value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = L13Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                    session.sheetDrag = max(0, drag)
+                }
+                let inside = drag > height * 0.45
+                if inside {
+                    if inZone == false {
+                        inZone = true
+                        feltZone = true
+                        session.pulse(.light)
+                    }
+                } else {
+                    inZone = false
+                }
             }
             .onEnded { value in
-                let travel = max(0, value.translation.height)
-                if travel > height * 0.45 {
-                    session.pulse(.light)
-                    drag = height
-                    session.sheetDrag = 0
-                    session.sheet = nil
+                let origin = dragOrigin ?? 0
+                dragOrigin = nil
+                let projected = origin + value.predictedEndTranslation.height
+                let velocity = value.velocity.height
+                let motion = velocity == 0 ? CheinMotion.sheet : L13Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                if projected > height * 0.45 {
+                    if feltZone == false { session.pulse(.light) }
+                    withAnimation(motion) {
+                        drag = height
+                        session.sheetDrag = height
+                    }
+                    settle = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(340))
+                        guard !Task.isCancelled else { return }
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            drag = 0
+                            session.sheetDrag = 0
+                            session.sheet = nil
+                        }
+                    }
                 } else {
-                    withAnimation(CheinMotion.sheet) {
+                    withAnimation(motion) {
                         drag = 0
                         session.sheetDrag = 0
                     }
                 }
+                inZone = false
+                feltZone = false
             }
     }
 }
@@ -642,7 +682,7 @@ struct L13SheetHost: View {
             .padding(.horizontal, CheinSpace.side)
             .frame(minHeight: CheinSpace.rowHeight)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L13RowPressStyle())
     }
 
     private var teamSheet: some View {
@@ -673,7 +713,7 @@ struct L13SheetHost: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressButtonStyle())
             }
         }
     }
@@ -690,11 +730,11 @@ struct L13SheetHost: View {
                 Button { session.toast(L13Copy.mySeat, haptic: .selection) } label: {
                     seatRow(L13Copy.meExplorer, L13Copy.claimedSelf)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13RowPressStyle())
                 Button { session.openShare() } label: {
                     seatRow(L13Copy.seatTwo, L13Copy.seatTwoDetail, chevron: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13RowPressStyle())
             }
             L13Pill(title: L13Copy.sendSeat.text(lang), symbol: "square.and.arrow.up") { session.openShare() }
         }
@@ -786,7 +826,7 @@ struct L13SheetHost: View {
                     .frame(minHeight: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L13PressButtonStyle())
             }
             L13Pill(title: L13Copy.copyInvite.text(lang)) {
                 session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
@@ -888,28 +928,30 @@ struct L13WalletPass: View {
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(L13PressButtonStyle())
         .accessibilityLabel(Text(ticket.title.text(lang)))
     }
 
     private var checkedFace: some View {
-        VStack(spacing: CheinSpace.side) {
-            Image(systemName: "checkmark")
-                .font(.chein(.title1, weight: .bold))
-                .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
-                .background(CheinColor.success, in: Circle())
-            L13Text(copy: L13Copy.checkedIn, style: .title2, weight: .bold)
-            L13Text(copy: L13Copy.checkedDetail, style: .subhead, color: CheinColor.textSecondary)
-            L13Text(copy: L13Copy.haveFun, style: .subhead, color: CheinColor.textSecondary)
-        }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4)
-        .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-        .onTapGesture {
+        Button {
             session.passCheckedIn.toggle()
             session.pulse(.rigid)
+        } label: {
+            VStack(spacing: CheinSpace.side) {
+                Image(systemName: "checkmark")
+                    .font(.chein(.title1, weight: .bold))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
+                    .background(CheinColor.success, in: Circle())
+                L13Text(copy: L13Copy.checkedIn, style: .title2, weight: .bold)
+                L13Text(copy: L13Copy.checkedDetail, style: .subhead, color: CheinColor.textSecondary)
+                L13Text(copy: L13Copy.haveFun, style: .subhead, color: CheinColor.textSecondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 4)
+            .padding(CheinSpace.side)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
         }
+        .buttonStyle(L13PressButtonStyle())
     }
 
     private func passField(_ label: CheinCopy, _ value: CheinCopy) -> some View {

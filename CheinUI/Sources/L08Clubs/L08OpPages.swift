@@ -284,7 +284,7 @@ struct ClubRolesPage: View {
                 L08Text(copy: item.role, style: .subhead, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            L08OpMini(title: CheinCopy(zh: "撤销", en: "Revoke"), tone: .red, haptic: .warning) { askRevoke(item) }
+            L08OpMini(title: CheinCopy(zh: "撤销", en: "Revoke"), tone: .red, haptic: .light) { askRevoke(item) }
                 .accessibilityLabel(Text(CheinCopy(zh: "撤销 \(item.name.zh) 的 \(item.role.zh)", en: "Revoke \(item.name.en)'s \(item.role.en) role").text(lang)))
         }
         .padding(.horizontal, CheinSpace.side)

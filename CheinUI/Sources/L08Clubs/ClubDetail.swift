@@ -2358,7 +2358,7 @@ struct ClubDetailPage: View {
     private func postHoldItems(_ id: String) -> [L08DtMenuItem] {
         [
             L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare() },
-            L08DtMenuItem(title: CheinCopy(zh: "收藏", en: "Save"), symbol: "star", haptic: .success) {
+            L08DtMenuItem(title: CheinCopy(zh: "收藏", en: "Save"), symbol: "star", haptic: .light) {
                 session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"))
             },
             L08DtMenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link"), symbol: "link") { session.say(L08Strings.copied) },
@@ -2375,7 +2375,7 @@ struct ClubDetailPage: View {
     private func eventHoldItems(_ id: String) -> [L08DtMenuItem] {
         [
             L08DtMenuItem(title: CheinCopy(zh: "分享", en: "Share"), symbol: "square.and.arrow.up") { session.showShare() },
-            L08DtMenuItem(title: CheinCopy(zh: "收藏", en: "Save"), symbol: "star", haptic: .success) {
+            L08DtMenuItem(title: CheinCopy(zh: "收藏", en: "Save"), symbol: "star", haptic: .light) {
                 session.say(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Me → Saved"))
             },
             L08DtMenuItem(title: CheinCopy(zh: "复制链接", en: "Copy link"), symbol: "link") { session.say(L08Strings.copied) },
@@ -2630,7 +2630,7 @@ struct ClubDetailPage: View {
             }
             .padding(CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
-            L08DtBusyPill(title: CheinCopy(zh: "退出俱乐部", en: "Leave club").text(lang), destructive: true, busy: busyKey == "quit", haptic: .warning) {
+            L08DtBusyPill(title: CheinCopy(zh: "退出俱乐部", en: "Leave club").text(lang), destructive: true, busy: busyKey == "quit", haptic: .light) {
                 if let liveData, let live {
                     guard busyKey == nil else { return }
                     busyKey = "quit"
@@ -2820,7 +2820,7 @@ struct ClubDetailPage: View {
             L08DtScanWindow()
                 .frame(maxWidth: .infinity)
             L08Text(copy: CheinCopy(zh: "对准玩家出示的核销码", en: "Scan the redemption code the player shows"), style: .footnote, color: CheinColor.textSecondary)
-            L08DtBusyPill(title: CheinCopy(zh: "模拟识别成功", en: "Simulated recognition succeeded").text(lang), busy: busyKey == "scan", haptic: .success) {
+            L08DtBusyPill(title: CheinCopy(zh: "模拟识别成功", en: "Simulated recognition succeeded").text(lang), busy: busyKey == "scan", haptic: .light) {
                 busy("scan", ms: 800) {
                     sheet = nil
                     go("club-checkin", params: ["registrationId": "1"])
@@ -3634,7 +3634,7 @@ fileprivate struct L08DtJoinPill: View {
             }
             .buttonStyle(L08DtJoinPress())
             .disabled(pending || busy || done)
-            .cheinHaptic(.medium, trigger: taps)
+            .cheinHaptic(.light, trigger: taps)
             .accessibilityLabel(Text(pending || done ? title : access))
             if pending, let reason {
                 Text(reason)

@@ -1752,7 +1752,7 @@ private struct TopicDanger: View {
                         confirms += 1
                         onConfirm()
                     }
-                    .cheinHaptic(.warning, trigger: confirms)
+                    .cheinHaptic(.light, trigger: confirms)
                     Button {
                         topicClose()
                     } label: {
@@ -1777,6 +1777,8 @@ private struct TopicActionCard: View {
     @Environment(\.cheinLang) private var lang
     @State private var drag: CGFloat = 0
     @State private var dragging = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -1810,27 +1812,46 @@ private struct TopicActionCard: View {
                 .padding(CheinSpace.side)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.sheet))
                 .padding(CheinRadius.s)
-                .offset(y: max(0, drag))
+                .offset(y: drag)
                 .gesture(pull(geo.size.height))
             }
         }
         .animation(dragging ? nil : CheinMotion.sheet, value: drag)
         .animation(CheinMotion.glass, value: dragging)
+        .cheinHaptic(.selection, trigger: snapTick)
         .accessibilityAddTraits(.isModal)
     }
 
     private func pull(_ height: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 1).onChanged { value in
             dragging = true
-            drag = value.translation.height
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                drag = L10Feel.resist(value.translation.height, range: 0...CGFloat.greatestFiniteMagnitude)
+            }
+            let inZone = value.translation.height > height * 0.5
+            if inZone, snapArmed == false {
+                snapArmed = true
+                snapTick += 1
+            } else if inZone == false {
+                snapArmed = false
+            }
         }.onEnded { value in
             dragging = false
-            let travel = max(value.translation.height, value.predictedEndTranslation.height)
-            if travel > height * 0.5 {
-                withAnimation(CheinMotion.sheet) { drag = height }
+            let projected = value.predictedEndTranslation.height
+            if projected > height * 0.5 {
+                if snapArmed == false { snapTick += 1 }
+                snapArmed = false
+                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                    drag = height
+                }
                 onCancel()
             } else {
-                withAnimation(CheinMotion.sheet) { drag = 0 }
+                snapArmed = false
+                withAnimation(L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: value.velocity.height)) {
+                    drag = 0
+                }
             }
         }
     }
@@ -1893,11 +1914,12 @@ struct TopicCloseKey: EnvironmentKey {
 
 struct TopicDragHandlers {
     var changed: (CGFloat) -> Void
-    var ended: (CGFloat, CGFloat) -> Void
+    /// Translation, predicted end, and velocity of the vertical drag.
+    var ended: (CGFloat, CGFloat, CGFloat) -> Void
 }
 
 struct TopicDragKey: EnvironmentKey {
-    static let defaultValue = TopicDragHandlers(changed: { _ in }, ended: { _, _ in })
+    static let defaultValue = TopicDragHandlers(changed: { _ in }, ended: { _, _, _ in })
 }
 
 extension EnvironmentValues {
@@ -1953,7 +1975,7 @@ struct TopicSheetTitle: View {
         DragGesture(minimumDistance: 1).onChanged { value in
             topicDrag.changed(value.translation.height)
         }.onEnded { value in
-            topicDrag.ended(value.translation.height, value.predictedEndTranslation.height)
+            topicDrag.ended(value.translation.height, value.predictedEndTranslation.height, value.velocity.height)
         }
     }
 }
@@ -2037,6 +2059,9 @@ struct TopicDeck<Item: Identifiable, Content: View>: View {
     @State private var dragging = false
     /// Prototype sheet drag: flicking a half sheet up past 40 pt raises it to the large detent.
     @State private var raised = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
+    @State private var settleTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -2053,7 +2078,7 @@ struct TopicDeck<Item: Identifiable, Content: View>: View {
                         let behind = !top || sunk
                         panel(item, height: height, top: top)
                             .scaleEffect(behind ? 0.92 : 1)
-                            .offset(y: top ? max(-40, drag) : CGFloat(items.count - 1 - index) * 8)
+                            .offset(y: top ? drag : CGFloat(items.count - 1 - index) * 8)
                             .allowsHitTesting(top && !sunk)
                     }
                 }
@@ -2061,32 +2086,49 @@ struct TopicDeck<Item: Identifiable, Content: View>: View {
             .environment(\.topicClose, { dismissTop(height) })
             .environment(\.topicDrag, TopicDragHandlers(
                 changed: { value in
+                    settleTask?.cancel()
                     dragging = true
-                    drag = value
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        drag = L10Feel.resist(value, range: -40...CGFloat.greatestFiniteMagnitude)
+                    }
+                    let inZone = value > height * 0.5
+                    if inZone, snapArmed == false {
+                        snapArmed = true
+                        snapTick += 1
+                    } else if inZone == false {
+                        snapArmed = false
+                    }
                 },
-                ended: { translation, predicted in
+                ended: { _, predicted, velocity in
                     dragging = false
-                    let travel = max(translation, predicted)
-                    if travel > height * 0.5 {
-                        withAnimation(CheinMotion.sheet) { drag = height }
+                    let spring = L10Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)
+                    if predicted > height * 0.5 {
+                        if snapArmed == false { snapTick += 1 }
+                        snapArmed = false
+                        withAnimation(spring) { drag = height }
                         onRelease(true)
                         let snapshot = items.count
-                        Task { @MainActor in
+                        settleTask?.cancel()
+                        settleTask = Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 280_000_000)
+                            guard Task.isCancelled == false else { return }
                             drag = 0
                             if items.count == snapshot, !items.isEmpty { items.removeLast() }
                         }
                     } else {
-                        let up = min(translation, predicted)
-                        withAnimation(CheinMotion.sheet) {
+                        snapArmed = false
+                        withAnimation(spring) {
                             drag = 0
-                            if up < -(CheinSpace.titleToContent + CheinRadius.m), let last = items.last, !full(last) { raised = true }
+                            if predicted < -(CheinSpace.titleToContent + CheinRadius.m), let last = items.last, !full(last) { raised = true }
                         }
                         onRelease(false)
                     }
                 }
             ))
         }
+        .cheinHaptic(.selection, trigger: snapTick)
         .animation(dragging ? nil : CheinMotion.sheet, value: drag)
         .animation(CheinMotion.sheet, value: items.count)
         .animation(CheinMotion.sheet, value: sunk)
@@ -2111,11 +2153,13 @@ struct TopicDeck<Item: Identifiable, Content: View>: View {
     }
 
     private func dismissTop(_ height: CGFloat) {
+        settleTask?.cancel()
         withAnimation(CheinMotion.sheet) { drag = height }
         onRelease(true)
         let snapshot = items.count
-        Task { @MainActor in
+        settleTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 280_000_000)
+            guard Task.isCancelled == false else { return }
             drag = 0
             if items.count == snapshot, !items.isEmpty { items.removeLast() }
         }
@@ -2128,6 +2172,9 @@ struct TopicSwipeBack: ViewModifier {
 
     @State private var offset: CGFloat = 0
     @State private var dragging = false
+    @State private var snapArmed = false
+    @State private var snapTick = 0
+    @State private var popTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
@@ -2136,29 +2183,51 @@ struct TopicSwipeBack: ViewModifier {
                 .gesture(
                     DragGesture(minimumDistance: 8).onChanged { value in
                         guard enabled, value.startLocation.x < 24 else { return }
-                        if !dragging, abs(value.translation.width) < 12 || abs(value.translation.width) < abs(value.translation.height) * 1.4 {
+                        if dragging == false, abs(value.translation.width) < 12 || abs(value.translation.width) < abs(value.translation.height) * 1.4 {
                             return
                         }
+                        if dragging == false {
+                            popTask?.cancel()
+                        }
                         dragging = true
-                        offset = max(0, value.translation.width)
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            offset = L10Feel.resist(value.translation.width, range: 0...CGFloat.greatestFiniteMagnitude)
+                        }
+                        let inZone = value.translation.width > geo.size.width * 0.5
+                        if inZone, snapArmed == false {
+                            snapArmed = true
+                            snapTick += 1
+                        } else if inZone == false {
+                            snapArmed = false
+                        }
                     }.onEnded { value in
                         let was = dragging
                         dragging = false
                         guard enabled, was else { return }
-                        let go = max(value.translation.width, value.predictedEndTranslation.width) > geo.size.width * 0.5
-                        dragging = false
-                        withAnimation(go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel) {
+                        let projected = value.predictedEndTranslation.width
+                        let go = projected > geo.size.width * 0.5
+                        if go, snapArmed == false { snapTick += 1 }
+                        snapArmed = false
+                        let fallback = go ? CheinMotion.swipeBackFinish : CheinMotion.swipeBackCancel
+                        let response = go ? 0.32 : 0.36
+                        let damping = go ? 1.0 : 0.84
+                        withAnimation(L10Feel.release(fallback, response: response, dampingFraction: damping, velocity: value.velocity.width)) {
                             offset = go ? geo.size.width : 0
                         }
                         if go {
-                            Task { @MainActor in
+                            popTask?.cancel()
+                            popTask = Task { @MainActor in
                                 try? await Task.sleep(nanoseconds: 280_000_000)
+                                guard Task.isCancelled == false else { return }
                                 back()
                                 offset = 0
                             }
                         }
                     }
                 )
+                .cheinHaptic(.selection, trigger: snapTick)
         }
     }
 }

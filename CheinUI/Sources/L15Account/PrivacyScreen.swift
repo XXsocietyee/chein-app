@@ -182,16 +182,15 @@ struct PrivacyScreen: View {
                 .accessibilityLabel(Text(hub.text(C("我已阅读并同意", "I have read and agree"))))
                 .accessibilityAddTraits(agreed ? .isSelected : [])
                 WrappingRow(spacing: 4, rowSpacing: 0) {
-                    Text(hub.text(C("我已阅读并同意", "I have read and agree")))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: CheinHit.minimum)
-                        .contentShape(Rectangle())
-                        // proto: the whole .member-cbox row is the checkbox.
-                        .onTapGesture {
-                            toggleAgreement()
-                        }
+                    Button(action: toggleAgreement) {
+                        Text(hub.text(C("我已阅读并同意", "I have read and agree")))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(LanePressStyle())
                     Button { hub.go(CheinLink.to("legal"), params: ["type": "service"]) } label: {
                         Text(hub.text(C("《用户服务协议》", "“Terms of Service”")))
                             .font(.chein(.footnote, weight: .medium))

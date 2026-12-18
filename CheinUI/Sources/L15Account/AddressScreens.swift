@@ -880,7 +880,9 @@ struct LaneChrome: ViewModifier {
     @EnvironmentObject private var deck: LaneDeck
     @EnvironmentObject private var hub: AccountHub
     @State private var swipe: CGFloat = 0
+    @State private var swipeOrigin: CGFloat = 0
     @State private var edge = false
+    @State private var snapArmed = false
 
     func body(content: Content) -> some View {
         let base = content
@@ -937,22 +939,43 @@ struct LaneChrome: ViewModifier {
                 if !edge {
                     guard value.startLocation.x < 24, abs(value.translation.width) > abs(value.translation.height) else { return }
                     edge = true
+                    swipeOrigin = swipe
                 }
-                swipe = max(0, value.translation.width)
+                let raw = swipeOrigin + value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    swipe = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+                }
+                let width = max(value.startLocation.x + abs(value.translation.width), 1)
+                let inZone = raw > width * 0.5
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    hub.pulse(.selection)
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 defer { edge = false }
                 guard edge else { return }
                 let width = max(value.startLocation.x + abs(value.translation.width), 1)
-                if value.predictedEndTranslation.width > width * 0.5 {
-                    withAnimation(CheinMotion.swipeBackFinish) {
+                let projected = swipeOrigin + value.predictedEndTranslation.width
+                let velocity = value.velocity.width
+                if projected > width * 0.5 {
+                    let armed = snapArmed
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L15Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) {
                         swipe = width
                     } completion: {
                         swipe = 0
-                        hub.back()
+                        hub.back(haptic: !armed)
                     }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { swipe = 0 }
+                    snapArmed = false
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L15Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { swipe = 0 }
                 }
             }
     }
@@ -967,6 +990,10 @@ private struct LaneSheetPanel<Content: View>: View {
     @State private var material = false
     @State private var closing = false
     @State private var height: CGFloat = 1
+    @State private var tracking = false
+    @State private var dragOrigin: CGFloat = 0
+    @State private var snapArmed = false
+    @State private var closeToken = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -987,25 +1014,13 @@ private struct LaneSheetPanel<Content: View>: View {
             .opacity(material ? 1 : 0)
             .environment(\.laneDrag, LaneDragHooks(
                 changed: { value in
-                    guard !behind else { return }
-                    deck.drag = value
-                    deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
+                    track(value)
                 },
-                ended: { translation, predicted in
-                    guard !behind else { return }
-                    let limit = height * 0.5
-                    if predicted > limit || translation > limit {
-                        hub.pulse(.light)
-                        close()
-                    } else {
-                        withAnimation(CheinMotion.sheet) {
-                            deck.drag = 0
-                            deck.cover = 1
-                        }
-                    }
+                ended: { predicted, velocity in
+                    settle(predicted: predicted, velocity: velocity)
                 }
             ))
-            .environment(\.laneDismiss, close)
+            .environment(\.laneDismiss, { close() })
             .onChange(of: deck.closeToken) { _, _ in
                 if !behind { close() }
             }
@@ -1045,36 +1060,70 @@ private struct LaneSheetPanel<Content: View>: View {
                 guard !behind else { return }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    deck.drag = value.translation.height
-                    deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
-                }
+                withTransaction(transaction) { track(value.translation.height) }
             }
             .onEnded { value in
-                guard !behind else { return }
-                let limit = height * 0.5
-                if value.predictedEndTranslation.height > limit || value.translation.height > limit {
-                    hub.pulse(.light)
-                    close()
-                } else {
-                    withAnimation(CheinMotion.sheet) {
-                        deck.drag = 0
-                        deck.cover = 1
-                    }
-                }
+                settle(predicted: value.predictedEndTranslation.height, velocity: value.velocity.height)
             }
     }
 
-    private func close() {
-        guard !closing else { return }
+    private func track(_ translation: CGFloat) {
+        guard !behind else { return }
+        if tracking == false {
+            tracking = true
+            dragOrigin = deck.drag
+            if closing {
+                closeToken += 1
+                closing = false
+                shown = true
+                material = true
+            }
+        }
+        let raw = dragOrigin + translation
+        deck.drag = L15Feel.resist(raw, range: 0...CGFloat.greatestFiniteMagnitude)
+        deck.cover = max(0, 1 - max(0, deck.drag) / max(height, 1))
+        let inZone = raw > height * 0.5
+        if inZone, snapArmed == false {
+            snapArmed = true
+            hub.pulse(.light)
+        } else if inZone == false {
+            snapArmed = false
+        }
+    }
+
+    private func settle(predicted: CGFloat, velocity: CGFloat) {
+        guard !behind else { return }
+        let origin = tracking ? dragOrigin : deck.drag
+        tracking = false
+        let limit = height * 0.5
+        if origin + predicted > limit {
+            let armed = snapArmed
+            snapArmed = false
+            if armed == false { hub.pulse(.light) }
+            close(velocity: velocity)
+        } else {
+            snapArmed = false
+            let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+            withAnimation(motion) {
+                deck.drag = 0
+                deck.cover = 1
+            }
+        }
+    }
+
+    private func close(velocity: CGFloat = 0) {
+        closeToken += 1
+        let token = closeToken
         closing = true
         let uncovered = deck.layers.count <= 1
+        let motion = velocity == 0 ? CheinMotion.sheet : L15Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
         withAnimation(CheinMotion.glass) { material = false }
-        withAnimation(CheinMotion.sheet) {
+        withAnimation(motion) {
             shown = false
             deck.drag = 0
             if uncovered { deck.cover = 0 }
         } completion: {
+            guard token == closeToken else { return }
             deck.pop()
         }
     }
@@ -1114,7 +1163,7 @@ struct LaneSheetTitle: View {
                     withTransaction(transaction) { drag.changed(value.translation.height) }
                 }
                 .onEnded { value in
-                    drag.ended(value.translation.height, value.predictedEndTranslation.height)
+                    drag.ended(value.predictedEndTranslation.height, value.velocity.height)
                 }
         )
     }

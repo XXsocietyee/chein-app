@@ -386,7 +386,7 @@ struct RoamSessionPage: View {
             progressBar(Double(900 - live.challengeLeft) / 900)
             cardActions {
                 CheinButton(live.challengeAccepted ? L03Text.collapse.text(lang) : L03Text.notNow.text(lang), kind: .secondary) { mode = "normal" }
-                CheinButton(live.challengeAccepted ? L03Text.getDirections.text(lang) : L03Text.acceptChallenge.text(lang), haptic: .success) {
+                CheinButton(live.challengeAccepted ? L03Text.getDirections.text(lang) : L03Text.acceptChallenge.text(lang), haptic: .light) {
                     if live.challengeAccepted {
                         chrome.say(L03Text.walkingOpened, lang)
                     } else {
@@ -471,7 +471,7 @@ struct RoamSessionPage: View {
                     .accessibilityLabel(reward.title.text(lang))
                 }
             }
-            CheinButton(L03Text.acceptReward.text(lang), haptic: .success) {
+            CheinButton(L03Text.acceptReward.text(lang), haptic: .light) {
                 let picked = L03Data.rewards.first { $0.id == live.rewardID }
                 // Prototype toasts the chosen tile's whole text: mark + title ("已收下 · ✦城币 +20").
                 let title = picked.map { $0.mark + $0.title.text(lang) } ?? ""
@@ -1369,7 +1369,7 @@ struct RoamSessionPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             }
-            L03IconButton(title: L03Text.startShare.text(lang), symbol: "arrow.up.right", enabled: !sharingBusy && !nightContacts.isEmpty, disabledReason: nightContacts.isEmpty ? L03Text.noFriends.text(lang) : nil, haptic: .success) {
+            L03IconButton(title: L03Text.startShare.text(lang), symbol: "arrow.up.right", enabled: !sharingBusy && !nightContacts.isEmpty, disabledReason: nightContacts.isEmpty ? L03Text.noFriends.text(lang) : nil, haptic: .light) {
                 sharingBusy = true
                 let name = who
                 Task {
@@ -1436,7 +1436,7 @@ struct RoamSessionPage: View {
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(CheinColor.success.opacity(0.16), in: CheinRadius.continuous(CheinRadius.card))
-            L03IconButton(title: L03Text.gotThere.text(lang), symbol: "checkmark", haptic: .success) {
+            L03IconButton(title: L03Text.gotThere.text(lang), symbol: "checkmark", haptic: .light) {
                 previewSharing = false
                 closeAllSheets()
                 chrome.say(lang == .en ? "Told \(who) you got there safely" : "已告诉\(who)：你安全到达了")

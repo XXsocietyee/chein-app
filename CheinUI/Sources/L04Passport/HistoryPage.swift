@@ -53,7 +53,7 @@ struct HistoryPage: View {
                     skeleton
                 } else {
                     if mode == "partial" {
-                        L04Hit(haptic: .warning) {
+                        L04Hit(haptic: .light) {
                             mode = "normal"
                             runs = L04Data.runs
                             canLoadMore = true

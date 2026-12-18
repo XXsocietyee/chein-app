@@ -27,6 +27,8 @@ struct L09GovernanceFormSheet<Item: Identifiable, Sheet: View>: ViewModifier whe
     @State private var dragging = false
     @State private var pulls = 0
     @State private var generation = 0
+    @State private var snapArmed = false
+    @State private var releaseVelocity: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
@@ -79,8 +81,14 @@ struct L09GovernanceFormSheet<Item: Identifiable, Sheet: View>: ViewModifier whe
         DragGesture(minimumDistance: CheinRadius.xs, coordinateSpace: .local)
             .onChanged { value in
                 if !dragging {
-                    guard shown, value.startLocation.y < CheinRadius.l + CheinSpace.rowHeight + CheinRadius.xs else { return }
+                    let grabbing = shown && value.startLocation.y < CheinRadius.l + CheinSpace.rowHeight + CheinRadius.xs
+                    let interrupting = shown == false && held != nil
+                    guard grabbing || interrupting else { return }
                     dragging = true
+                    if interrupting {
+                        generation += 1
+                        shown = true
+                    }
                 }
                 let raw = value.translation.height
                 var transaction = Transaction()
@@ -88,22 +96,57 @@ struct L09GovernanceFormSheet<Item: Identifiable, Sheet: View>: ViewModifier whe
                 withTransaction(transaction) {
                     drag = raw < 0 ? -pow(-raw, 0.7) : raw
                 }
+                let inZone = raw > height * 0.45
+                if inZone, snapArmed == false {
+                    snapArmed = true
+                    pulls += 1
+                } else if inZone == false {
+                    snapArmed = false
+                }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
-                if value.predictedEndTranslation.height > height * 0.45 {
-                    requestDismiss()
+                let projected = value.predictedEndTranslation.height
+                if projected > height * 0.45 {
+                    releaseVelocity = value.velocity.height
+                    if item == nil {
+                        finishHide(tick: snapArmed == false)
+                    } else {
+                        requestDismiss(tick: snapArmed == false)
+                    }
                 } else {
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    snapArmed = false
+                    withAnimation(L09Feel.release(CheinMotion.swipeBackCancel, response: 0.36, dampingFraction: 0.84, velocity: value.velocity.height)) {
+                        drag = 0
+                    }
                 }
             }
     }
 
-    private func requestDismiss() {
+    private func requestDismiss(tick: Bool = true) {
         guard item != nil else { return }
-        pulls += 1
+        if tick { pulls += 1 }
+        snapArmed = false
         item = nil
+    }
+
+    private func finishHide(tick: Bool) {
+        if tick { pulls += 1 }
+        snapArmed = false
+        generation += 1
+        let token = generation
+        let velocity = releaseVelocity
+        releaseVelocity = 0
+        withAnimation(L09Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)) {
+            shown = false
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            guard Task.isCancelled == false, token == generation, item == nil else { return }
+            held = nil
+            drag = 0
+        }
     }
 
     private func sync() {
@@ -120,13 +163,16 @@ struct L09GovernanceFormSheet<Item: Identifiable, Sheet: View>: ViewModifier whe
             }
         } else if held != nil {
             dragging = false
-            withAnimation(CheinMotion.sheet) { shown = false }
+            let velocity = releaseVelocity
+            releaseVelocity = 0
+            withAnimation(L09Feel.release(CheinMotion.sheet, response: 0.33, dampingFraction: 1, velocity: velocity)) {
+                shown = false
+            }
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 360_000_000)
-                if token == generation, self.item == nil {
-                    held = nil
-                    drag = 0
-                }
+                guard Task.isCancelled == false, token == generation, self.item == nil else { return }
+                held = nil
+                drag = 0
             }
         }
     }

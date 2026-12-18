@@ -387,7 +387,9 @@ struct L13TicketWalletView: View {
     @State private var qr = "idle"
     @State private var seed = 1
     @State private var bumpSeed = false
-    @GestureState(resetTransaction: Transaction(animation: CheinMotion.swipeBackCancel)) private var drag: CGFloat = 0
+    @State private var drag: CGFloat = 0
+    @State private var deckZone = false
+    @State private var deckFelt = false
     @State private var accessibleDrag: CGFloat = 0
     @State private var launching = false
     @State private var lit = false
@@ -853,18 +855,68 @@ struct L13TicketWalletView: View {
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: typeSize.isAccessibilitySize ? 20 : 6, coordinateSpace: .global)
-            .updating($drag) { value, translation, _ in
+            .onChanged { value in
                 guard !flipped, !launching else { return }
                 let dx = value.translation.width
-                translation = abs(dx) > abs(value.translation.height) ? dx : 0
+                let dy = value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = abs(dx) > abs(dy) ? deckDrag(dx) : 0
+                }
+                let inside = abs(dx) > abs(dy) && abs(dx) > L13PresentMetrics.swipe && canAdvance(dx)
+                if inside {
+                    if deckZone == false {
+                        deckZone = true
+                        deckFelt = true
+                        session.pulse(.selection)
+                    }
+                } else {
+                    deckZone = false
+                }
             }
-            .onEnded { switchTicket($0.translation) }
+            .onEnded { value in
+                let projected = value.predictedEndTranslation
+                let commit = !flipped && !launching && abs(projected.width) > abs(projected.height) && abs(projected.width) > L13PresentMetrics.swipe && canAdvance(projected.width)
+                if commit && deckFelt == false { session.pulse(.selection) }
+                if commit { go(to: index + (projected.width < 0 ? 1 : -1), haptic: false) }
+                releaseDeck(velocity: value.velocity.width)
+                deckZone = false
+                deckFelt = false
+            }
     }
 
-    private func switchTicket(_ translation: CGSize) {
+    private func deckDrag(_ dx: CGFloat) -> CGFloat {
+        if reduceMotion {
+            return min(max(dx, -L13PresentMetrics.swipe), L13PresentMetrics.swipe)
+        }
+        if index <= 0 && dx > 0 {
+            return L13Feel.resist(dx, range: -CGFloat.greatestFiniteMagnitude...0)
+        }
+        if index >= tickets.count - 1 && dx < 0 {
+            return L13Feel.resist(dx, range: 0...CGFloat.greatestFiniteMagnitude)
+        }
+        return dx
+    }
+
+    private func canAdvance(_ dx: CGFloat) -> Bool {
+        let next = index + (dx < 0 ? 1 : -1)
+        return next >= 0 && next < tickets.count
+    }
+
+    private func releaseDeck(velocity: CGFloat) {
+        let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackCancel : L13Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity))
+        withAnimation(motion) { drag = 0 }
+    }
+
+    private func switchTicket(_ translation: CGSize, velocity: CGFloat = 0) {
         let dx = translation.width
-        guard !flipped, abs(dx) > abs(translation.height), abs(dx) > L13PresentMetrics.swipe else { return }
-        go(to: index + (dx < 0 ? 1 : -1))
+        let commit = !flipped && abs(dx) > abs(translation.height) && abs(dx) > L13PresentMetrics.swipe && canAdvance(dx)
+        if commit && deckFelt == false { session.pulse(.selection) }
+        if commit { go(to: index + (dx < 0 ? 1 : -1), haptic: false) }
+        releaseDeck(velocity: velocity)
+        deckZone = false
+        deckFelt = false
     }
 
     private var pills: some View {
@@ -1011,7 +1063,7 @@ struct L13TicketWalletView: View {
         return CheinCopy(zh: "出示入场码，\(ticket.title.zh)", en: "Show the entry code, \(ticket.title.en)").text(lang)
     }
 
-    private func go(to next: Int) {
+    private func go(to next: Int, haptic: Bool = true) {
         guard next >= 0, next < tickets.count, next != index, !launching else { return }
         withAnimation(CheinMotion.push) {
             index = next
@@ -1019,7 +1071,7 @@ struct L13TicketWalletView: View {
             qr = "idle"
             bumpSeed = false
         }
-        session.pulse(.selection)
+        if haptic { session.pulse(.selection) }
     }
 
     private func flip() {
@@ -2040,10 +2092,12 @@ struct L13EdgeBack: ViewModifier {
     @State private var drag: CGFloat = 0
     @State private var armed = false
     @State private var width: CGFloat = 1
+    @State private var edgeZone = false
+    @State private var edgeFelt = false
 
     func body(content: Content) -> some View {
         content
-            .offset(x: max(0, drag))
+            .offset(x: drag)
             .background {
                 GeometryReader { proxy in
                     Color.clear.preference(key: L13PanelKey.self, value: proxy.size.width)
@@ -2065,23 +2119,47 @@ struct L13EdgeBack: ViewModifier {
                 }
                 guard armed else { return }
                 let raw = value.translation.width
-                drag = raw < 0 ? raw / 3 : raw
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? raw / 3 : raw
+                }
+                let inside = raw > width * 0.5
+                if inside {
+                    if edgeZone == false {
+                        edgeZone = true
+                        edgeFelt = true
+                        session.pulse(.light)
+                    }
+                } else {
+                    edgeZone = false
+                }
             }
             .onEnded { value in
                 let wasArmed = armed
                 armed = false
+                let velocity = value.velocity.width
                 guard !blocked, wasArmed else {
-                    if drag != 0 { withAnimation(CheinMotion.swipeBackCancel) { drag = 0 } }
+                    if drag != 0 {
+                        let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L13Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                        withAnimation(motion) { drag = 0 }
+                    }
+                    edgeZone = false
+                    edgeFelt = false
                     return
                 }
                 if value.predictedEndTranslation.width > width * 0.5 {
-                    session.pulse(.light)
-                    withAnimation(CheinMotion.swipeBackFinish) { drag = width }
+                    if edgeFelt == false { session.pulse(.light) }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackFinish : L13Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { drag = width }
                     session.back()
                 } else {
-                    session.pulse(.selection)
-                    withAnimation(CheinMotion.swipeBackCancel) { drag = 0 }
+                    if edgeFelt == false { session.pulse(.selection) }
+                    let motion = velocity == 0 ? CheinMotion.swipeBackCancel : L13Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity)
+                    withAnimation(motion) { drag = 0 }
                 }
+                edgeZone = false
+                edgeFelt = false
             }
     }
 }
@@ -2092,6 +2170,11 @@ struct L13CoverHost: View {
     @Environment(\.cheinLang) private var lang
     @State private var drag: CGFloat = 0
     @State private var panel: CGFloat = 1
+    @State private var pulling = false
+    @State private var dragOrigin: CGFloat = 0
+    @State private var coverZone = false
+    @State private var coverFelt = false
+    @State private var settle: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -2272,7 +2355,7 @@ struct L13CoverHost: View {
             L13Avatar(path: L13Pictures.linAvatar, size: 64)
             L13Text(copy: L13Copy.linGift, style: .title3, weight: .bold, alignment: .center)
             L13Text(copy: L13Copy.linEvent, style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-            CheinButton(L13Copy.claimSeatButton.text(lang), haptic: .success) {
+            CheinButton(L13Copy.claimSeatButton.text(lang), haptic: .light) {
                 session.toast(L13Copy.claimedTicket, haptic: .success)
             }
             CheinButton(L13Copy.decline.text(lang), kind: .secondary, haptic: .selection) {
@@ -2324,7 +2407,7 @@ struct L13CoverHost: View {
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             L13Text(copy: refunding ? L13Copy.refundAsk : L13Copy.callTitle, style: .title3, weight: .bold)
             L13Text(copy: refunding ? L13Copy.refundAskDetail : L13Copy.callDetail, style: .subhead, color: CheinColor.textSecondary)
-            CheinButton(refunding ? L13Copy.requestTicketRefund.text(lang) : L13Copy.call.text(lang), haptic: refunding ? .warning : .light) {
+            CheinButton(refunding ? L13Copy.requestTicketRefund.text(lang) : L13Copy.call.text(lang), haptic: .light) {
                 drag = 0
                 stack.removeAll()
                 if refunding {
@@ -2416,17 +2499,41 @@ struct L13CoverHost: View {
     private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
-                let raw = value.translation.height
-                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                if pulling == false {
+                    pulling = true
+                    settle?.cancel()
+                    settle = nil
+                    dragOrigin = drag
+                }
+                let raw = dragOrigin + value.translation.height
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                }
+                let inside = raw > max(panel, 1) * 0.5
+                if inside {
+                    if coverZone == false {
+                        coverZone = true
+                        coverFelt = true
+                        session.pulse(.light)
+                    }
+                } else {
+                    coverZone = false
+                }
             }
             .onEnded { value in
+                pulling = false
                 let height = max(panel, 1)
-                let projected = value.predictedEndTranslation.height
+                let projected = dragOrigin + value.predictedEndTranslation.height
+                let velocity = value.velocity.height
+                let motion = velocity == 0 ? CheinMotion.sheet : L13Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
                 if projected > height * 0.5 {
-                    session.pulse(.light)
-                    withAnimation(CheinMotion.sheet) { drag = height + CheinSpace.side }
-                    Task { @MainActor in
+                    if coverFelt == false { session.pulse(.light) }
+                    withAnimation(motion) { drag = height + CheinSpace.side }
+                    settle = Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 340_000_000)
+                        guard !Task.isCancelled else { return }
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) {
@@ -2435,9 +2542,11 @@ struct L13CoverHost: View {
                         }
                     }
                 } else {
-                    session.pulse(.selection)
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    if coverFelt == false { session.pulse(.selection) }
+                    withAnimation(motion) { drag = 0 }
                 }
+                coverZone = false
+                coverFelt = false
             }
     }
 

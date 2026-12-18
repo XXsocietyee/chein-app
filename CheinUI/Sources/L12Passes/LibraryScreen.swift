@@ -561,6 +561,8 @@ struct L12EdgeBack: ViewModifier {
     @State private var drag: CGFloat = 0
     @State private var armed = false
     @State private var width: CGFloat = 1
+    @State private var origin: CGFloat = 0
+    @State private var settle: Task<Void, Never>?
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -586,22 +588,31 @@ struct L12EdgeBack: ViewModifier {
                     guard value.startLocation.x < CheinSpace.titleToContent else { return }
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     armed = true
+                    settle?.cancel()
+                    origin = drag
                 }
-                drag = max(0, value.translation.width)
+                let next = max(0, origin + value.translation.width)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { drag = next }
             }
             .onEnded { value in
                 let wasArmed = armed
                 armed = false
                 guard wasArmed else { return }
-                let projected = max(value.translation.width, value.predictedEndTranslation.width)
+                let projected = max(origin + value.translation.width, origin + value.predictedEndTranslation.width)
+                let velocity = value.velocity.width
                 if projected > width * 0.5 {
-                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackFinish) { drag = width }
-                    Task { @MainActor in
+                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackFinish : L12Feel.spring(response: 0.32, dampingFraction: 1, velocity: velocity))
+                    withAnimation(motion) { drag = width }
+                    settle = Task { @MainActor in
                         if !reduceMotion { try? await Task.sleep(nanoseconds: 320_000_000) }
+                        guard !Task.isCancelled else { return }
                         perform()
                     }
                 } else {
-                    withAnimation(reduceMotion ? nil : CheinMotion.swipeBackCancel) { drag = 0 }
+                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.swipeBackCancel : L12Feel.spring(response: 0.36, dampingFraction: 0.84, velocity: velocity))
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }
@@ -619,6 +630,8 @@ struct L12LibraryDragSheet<Content: View>: View {
     @State private var dragging = false
     @State private var contentHeight: CGFloat = 0
     @State private var dismissed = false
+    @State private var dragOrigin: CGFloat = 0
+    @State private var settle: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -671,7 +684,7 @@ struct L12LibraryDragSheet<Content: View>: View {
                 .offset(y: covered ? L12Metric.tight : 0)
                 .coordinateSpace(name: "l12sheet")
                 .simultaneousGesture(pullGesture(travel: travel, panelHeight: limit))
-                .allowsHitTesting(!covered && !dismissed)
+                .allowsHitTesting(!covered)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { dismiss(travel: travel) }
@@ -692,29 +705,48 @@ struct L12LibraryDragSheet<Content: View>: View {
         DragGesture(minimumDistance: L12Metric.tight, coordinateSpace: .named("l12sheet"))
             .onChanged { value in
                 guard value.startLocation.y < CheinHit.minimum * 2 else { return }
-                dragging = true
-                let raw = value.translation.height
-                drag = raw < 0 ? raw / 3 : raw
+                if dragging == false {
+                    dragging = true
+                    settle?.cancel()
+                    settle = nil
+                    dismissed = false
+                    dragOrigin = drag
+                    var reveal = Transaction()
+                    reveal.disablesAnimations = true
+                    withTransaction(reveal) {
+                        shown = true
+                        glassOn = true
+                    }
+                }
+                let raw = dragOrigin + value.translation.height
+                let next = raw < 0 ? raw / 3 : raw
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { drag = next }
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
-                let projected = max(value.translation.height, value.predictedEndTranslation.height)
+                let projected = max(dragOrigin + value.translation.height, dragOrigin + value.predictedEndTranslation.height)
+                let velocity = value.velocity.height
                 if projected > max(panelHeight, 1) * 0.5 {
-                    dismiss(travel: travel)
+                    dismiss(travel: travel, velocity: velocity)
                 } else {
-                    withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = 0 }
+                    let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
+                    withAnimation(motion) { drag = 0 }
                 }
             }
     }
 
-    private func dismiss(travel: CGFloat) {
+    private func dismiss(travel: CGFloat, velocity: CGFloat = 0) {
         guard !dismissed else { return }
         dismissed = true
-        withAnimation(reduceMotion ? nil : CheinMotion.sheet) { drag = travel }
+        let motion: Animation? = reduceMotion ? nil : (velocity == 0 ? CheinMotion.sheet : L12Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity))
+        withAnimation(motion) { drag = travel }
         withAnimation(reduceMotion ? nil : CheinMotion.glass) { glassOn = false }
-        Task { @MainActor in
+        settle = Task { @MainActor in
             if !reduceMotion { try? await Task.sleep(nanoseconds: 340_000_000) }
+            guard !Task.isCancelled else { return }
             onDismiss()
         }
     }

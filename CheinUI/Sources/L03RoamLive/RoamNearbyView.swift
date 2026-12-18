@@ -37,6 +37,9 @@ struct RoamNearbyPage: View {
     @State private var panelDrag: CGFloat = 0
     @State private var dragging = false
     @State private var snapTaps = 0
+    @State private var releaseV: CGFloat = 0
+    @State private var dockIn = false
+    @State private var dockGave = false
     /// Live teams around the search point (nil = sample data: previews, CheinHost, tests).
     @State private var live: L03LiveNearby?
     @State private var liveSeq = 0
@@ -87,8 +90,8 @@ struct RoamNearbyPage: View {
                     Spacer(minLength: 0)
                     panel
                         .frame(maxHeight: panelHeight(geo.size.height), alignment: .top)
-                        .animation(dragging ? nil : CheinMotion.sheet, value: tallDock)
-                        .animation(dragging ? nil : CheinMotion.sheet, value: panelDrag)
+                        .animation(dragging ? nil : dockMotion, value: tallDock)
+                        .animation(dragging ? nil : dockMotion, value: panelDrag)
                 }
                 navBar
                 sideButtons
@@ -249,6 +252,7 @@ struct RoamNearbyPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             Button {
                 snapTaps += 1
+                releaseV = 0
                 mode = expanded ? "normal" : "list"
             } label: {
                 VStack(spacing: L03Measure.tight) {
@@ -288,16 +292,37 @@ struct RoamNearbyPage: View {
         return raw
     }
 
+    private var dockMotion: Animation {
+        releaseV == 0 ? CheinMotion.sheet : L03Feel.spring(response: 0.33, dampingFraction: 1, velocity: releaseV)
+    }
+
     private var panelGesture: some Gesture {
         DragGesture(minimumDistance: L03Measure.tight)
             .onChanged { value in
-                dragging = true
-                panelDrag = value.translation.height
+                let raw = value.translation.height
+                let towardOther = expanded ? raw > CheinSpace.rowHeight : raw < -CheinSpace.rowHeight
+                let live = shown != "leader" && shown != "leader-empty"
+                if live && towardOther && !dockIn {
+                    dockIn = true
+                    dockGave = true
+                    snapTaps += 1
+                } else if !towardOther {
+                    dockIn = false
+                }
+                var tx = Transaction()
+                tx.disablesAnimations = true
+                withTransaction(tx) {
+                    dragging = true
+                    panelDrag = raw
+                }
             }
             .onEnded { value in
                 dragging = false
+                dockIn = false
+                releaseV = value.velocity.height
                 if shown == "leader" || shown == "leader-empty" {
                     panelDrag = 0
+                    dockGave = false
                     return
                 }
                 let predicted = value.predictedEndTranslation.height
@@ -305,7 +330,8 @@ struct RoamNearbyPage: View {
                 if predicted < -CheinSpace.rowHeight { next = "list" }
                 else if predicted > CheinSpace.rowHeight { next = "normal" }
                 else { next = expanded ? "list" : "normal" }
-                if (next == "list") != expanded { snapTaps += 1 }
+                if (next == "list") != expanded, !dockGave { snapTaps += 1 }
+                dockGave = false
                 mode = next
                 panelDrag = 0
             }

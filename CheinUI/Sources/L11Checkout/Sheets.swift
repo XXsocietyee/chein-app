@@ -720,6 +720,10 @@ struct L11DialogOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
     @State private var drag: CGFloat = 0
+    @State private var menuZone = false
+    @State private var menuFelt = false
+    @State private var menuDragging = false
+    @State private var dismissToken = 0
 
     private var menu: Bool {
         switch dialog {
@@ -780,21 +784,48 @@ struct L11DialogOverlay: View {
         DragGesture(minimumDistance: 6)
             .onChanged { value in
                 guard menu else { return }
+                if menuDragging == false {
+                    menuDragging = true
+                    if dismissToken > 0 { dismissToken += 1 }
+                    var snap = Transaction()
+                    snap.disablesAnimations = true
+                    withTransaction(snap) { shown = true }
+                }
                 let raw = value.translation.height
-                drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    drag = raw < 0 ? -pow(-raw, 0.7) : raw
+                }
+                let inside = raw > CheinSpace.rowHeight * 2
+                if inside {
+                    if menuZone == false {
+                        menuZone = true
+                        menuFelt = true
+                        store.pulse(.light)
+                    }
+                } else {
+                    menuZone = false
+                }
             }
             .onEnded { value in
+                menuDragging = false
                 guard menu else { return }
-                if value.translation.height > CheinSpace.rowHeight * 2 {
-                    store.pulse(.light)
-                    dismissDialog()
+                let projected = value.predictedEndTranslation.height
+                let velocity = value.velocity.height
+                if projected > CheinSpace.rowHeight * 2 {
+                    if menuFelt == false { store.pulse(.light) }
+                    dismissDialog(velocity: velocity)
                 } else {
-                    withAnimation(CheinMotion.sheet) { drag = 0 }
+                    let motion = velocity == 0 ? CheinMotion.sheet : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+                    withAnimation(motion) { drag = 0 }
                 }
+                menuZone = false
+                menuFelt = false
             }
     }
 
-    private func dismissDialog() {
+    private func dismissDialog(velocity: CGFloat = 0) {
         let finish = {
             store.dialog = nil
         }
@@ -802,10 +833,15 @@ struct L11DialogOverlay: View {
             finish()
             return
         }
-        withAnimation(menu ? CheinMotion.sheet : CheinMotion.pop, completionCriteria: .logicallyComplete) {
+        dismissToken += 1
+        let token = dismissToken
+        let base: Animation = menu ? CheinMotion.sheet : CheinMotion.pop
+        let motion = velocity == 0 ? base : L11Feel.spring(response: 0.33, dampingFraction: 1, velocity: velocity)
+        withAnimation(motion, completionCriteria: .logicallyComplete) {
             shown = false
             if menu { drag = CheinSpace.rowHeight * 8 }
         } completion: {
+            guard token == dismissToken else { return }
             finish()
         }
     }
@@ -820,7 +856,7 @@ struct L11DialogOverlay: View {
         default:
             if copy.confirm.isEmpty == false {
                 if copy.danger {
-                    L11Pill(title: copy.confirm, kind: .destructive, haptic: .warning) {
+                    L11Pill(title: copy.confirm, kind: .destructive, haptic: .light) {
                         confirm()
                     }
                 } else {
@@ -876,7 +912,7 @@ struct L11DialogOverlay: View {
                 store.go(CheinLink.to("topic-detail"), params: ["id": store.activity.topic])
                 dismissDialog()
             }
-            L11Pill(title: t("举报活动", "Report event"), kind: .destructive, haptic: .warning) {
+            L11Pill(title: t("举报活动", "Report event"), kind: .destructive, haptic: .light) {
                 store.go(CheinLink.to("report"), params: ["type": "activity"])
                 dismissDialog()
             }

@@ -824,7 +824,7 @@ struct TeamDetailView: View {
                         .clipShape(CheinRadius.continuous(CheinRadius.card))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(L10Press())
                 .accessibilityLabel(Text(title))
                 .contextMenu {
                     ShareLink(item: code, preview: preview) {

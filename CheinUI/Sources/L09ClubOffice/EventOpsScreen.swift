@@ -660,7 +660,7 @@ struct EventOpsScreen: View {
                                 .frame(minHeight: CheinHit.minimum)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ClubPressStyle())
                         .accessibilityAddTraits(tab == key ? .isSelected : [])
                     }
                 }

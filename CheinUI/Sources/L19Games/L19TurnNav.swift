@@ -349,7 +349,7 @@ struct L19TurnSheet: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.bottom, 4)
-            CheinButton(CheinCopy(zh: "开始这一关", en: "Start this stop").text(lang), haptic: .success, action: onBegin)
+            CheinButton(CheinCopy(zh: "开始这一关", en: "Start this stop").text(lang), haptic: .light, action: onBegin)
             pill(CheinCopy(zh: "结束导航", en: "End navigation"), fill: CheinColor.destructive.opacity(0.2), ink: CheinColor.destructive, action: onEnd)
         }
         .padding(14)
