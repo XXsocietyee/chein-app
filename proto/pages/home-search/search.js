@@ -33,7 +33,7 @@
 .${X}empty b{font:600 14px var(--sys);color:#F8F8F8}
 .${X}empty.lg b{font-size:18px}
 .${X}empty p{margin:8px 0 0;font-size:14px;color:#C7C7C7}
-.${X}empty .cta{margin-top:16px;min-height:44px;padding:0 20px;border-radius:12px;background:#F8F8F8;color:#000;font:700 14px var(--sys);border:0;cursor:pointer}
+.${X}empty .xcta{margin-top:16px;min-height:44px;padding:0 20px;border-radius:12px;background:#F8F8F8;color:#000;font:700 14px var(--sys);border:0;cursor:pointer}
 .${X}empty .rt{margin-top:16px;min-height:44px;padding:0 24px;border-radius:999px;border:0;background:#F8F8F8;color:#000;font:700 14px var(--sys);cursor:pointer}
 .${X}sk .bar{background:linear-gradient(90deg,#191919 25%,#242424 37%,#191919 63%);background-size:400% 100%;animation:${X}sk 1.4s ease infinite;border-radius:8px}
 @keyframes ${X}sk{0%{background-position:100% 0}100%{background-position:-100% 0}}
@@ -153,7 +153,7 @@
   // cy-search
   H.xSearch = (o) => `<div class="${X}search${o.value ? ' filled' : ''}"${o.cls ? '' : ''}>${I('search', 16)}<input ${o.attr || ''} type="text" enterkeyhint="search" value="${esc(o.value || '')}" placeholder="${esc(o.ph)}" aria-label="${esc(o.ph)}">${o.loading ? `<span class="st" role="status" aria-label="搜索中">搜索中<span class="${X}spin"></span></span>` : ''}<button class="clr" data-xclr aria-label="清除搜索内容"${o.value ? '' : ' hidden'}><i>${I('xmark', 9)}</i></button></div>`;
   // cy-empty (kind="empty" → two-layer art; other kinds → glyph)
-  H.xEmpty = (o) => `<div class="${X}empty${o.lg === false ? '' : ' lg'}${o.fill ? ' fill' : ''}" role="status">${o.glyph ? `<div class="gl">${I(o.glyph, 32)}</div>` : o.art === false ? '' : `<div class="art" aria-hidden="true"><img class="bg" src="assets/xcx/empty_state_bg.svg" alt=""><img class="fg" src="assets/xcx/empty_state_figure.svg" alt=""></div>`}<b>${esc(o.title)}</b>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}${o.cta ? `<button class="cta"${a(o.on || { back: '' })}>${esc(o.cta)}</button>` : ''}</div>`;
+  H.xEmpty = (o) => `<div class="${X}empty${o.lg === false ? '' : ' lg'}${o.fill ? ' fill' : ''}" role="status">${o.glyph ? `<div class="gl">${I(o.glyph, 32)}</div>` : o.art === false ? '' : `<div class="art" aria-hidden="true"><img class="bg" src="assets/xcx/empty_state_bg.svg" alt=""><img class="fg" src="assets/xcx/empty_state_figure.svg" alt=""></div>`}<b>${esc(o.title)}</b>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}${o.cta ? `<button class="xcta"${a(o.on || { back: '' })}>${esc(o.cta)}</button>` : ''}</div>`;
   // cy-error load-failure
   H.xError = (o) => `<div class="${X}empty${o.lg === false ? '' : ' lg'}${o.fill ? ' fill' : ''}" role="alert">${o.art ? `<div class="art" aria-hidden="true"><img class="bg" src="assets/xcx/empty_state_bg.svg" alt=""><img class="fg" src="assets/xcx/empty_state_figure.svg" alt=""></div>` : ''}<b>${esc(o.title)}</b>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}<button class="rt"${a(o.on || { busy: '', 'busy-then': { state: 'normal' } })}>重试</button></div>`;
   // cy-inline-error
