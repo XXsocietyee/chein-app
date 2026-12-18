@@ -12,8 +12,6 @@
 
   const css = document.createElement('style');
   css.textContent = `
-/* MP sells one ticket per order: hide the stepper row and the coupon row */
-.ticketing-a-co .ticketing-a-row:has(.ticketing-a-stepper),.ticketing-a-co [data-ta="cpn-sheet"]{display:none!important}
 .opt-note{margin:0 16px 12px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.06);display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--ink2)}
 .opt-note svg{flex:0 0 auto;margin-top:1px;color:var(--ink)}
 .opt-note b{color:var(--ink)}
@@ -44,7 +42,9 @@
   document.head.appendChild(css);
 
   /* ---------------- checkout ---------------- */
-  const co = P.pages.checkout;
+  // 12-17 xcx parity: checkout.js is now rebuilt 1:1 from baoming.wxml with every real wx:if state built in,
+  // so this patch (invented notes, quote/price-changed overlays) no longer applies to the checkout page.
+  const co = null;
   if (co) {
     const r0 = co.render; const b0 = co.bind;
     const NEW = ['quote', 'quote-refused', 'price-changed', 'pending-order', 'pay-unavailable', 'family', 'member-discount'];
