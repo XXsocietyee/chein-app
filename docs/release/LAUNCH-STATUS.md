@@ -162,16 +162,17 @@ Signed-out gates are the guest rules. The network errors and the disabled sign-i
 
 ## Build 24
 
-`origin/qa/player-functional` (`f07321860`, report `handoff/QA-PLAYER-REPORT.md`) is merged as `41328279a`. `CURRENT_PROJECT_VERSION` is 24 (`627e69b4e`). Preflight on that tree passed (`PASS: all release preflight gates succeeded.`) before each archive attempt below.
+`origin/qa/player-functional` (`f07321860`, report `handoff/QA-PLAYER-REPORT.md`) is merged as `41328279a`. `origin/cursor/launch-polish` is merged as `9f459fd4a` (ICP row hidden while `QUESTIFY_ICP_FILING` is empty; the Photos purpose string names the first-stamp photo; the passport shows that photo). Share-link copy stays on `https://chein.app` until build 25. `CURRENT_PROJECT_VERSION` is 24 (`627e69b4e`). Preflight passed (`PASS: all release preflight gates succeeded.`) before each archive attempt below.
 
 No build 24 IPA exists. Nothing was uploaded. Build 23 remains the TestFlight binary. Signing stayed enabled. `CODE_SIGNING_ALLOWED=NO` was not passed.
 
-Both attempts used `scripts/release/archive.sh` with `-allowProvisioningUpdates` and the API key, `generic/platform=iOS`, team `9VHY8N755R`, DerivedData `~/Library/Caches/chein-build/dd-launch`. Both stopped before compile with `ARCHIVE_EXIT:65`.
+Each attempt used `scripts/release/archive.sh` with `-allowProvisioningUpdates` and the API key, `-jobs 6`, `generic/platform=iOS`, team `9VHY8N755R`, DerivedData `~/Library/Caches/chein-build/dd-launch`. Each stopped before compile with `ARCHIVE_EXIT:65`.
 
 | Attempt | What Xcode did |
 | --- | --- |
 | No `CODE_SIGN_IDENTITY` | The expired Xcode Apple ID session was used. Xcode looked for an iOS App Development profile for `com.chengyinhub.chengyinApp` and `com.chengyinhub.chengyinApp.LiveActivity`, then reported that the bearer token is expired. |
 | `CODE_SIGN_IDENTITY=Apple Distribution` (`864be787e`) | Xcode resolved the override as Apple Distribution, then rejected it. Questify and QuestifyLiveActivity are automatically signed for development, so a manual distribution identity conflicts. With that override present, `CheinUI_CheinAssets` also reported that it has no development team. |
+| After the polish merge (`9f459fd4a`), no identity again | Same result as the first row. The expired Apple ID session was used. Xcode looked for an iOS App Development profile for both bundle ids and reported that the bearer token is expired. |
 
 A bracket form, `CODE_SIGN_IDENTITY[sdk=iphoneos*]`, was tried once and removed. xcodebuild folded the brackets into the identity value (`iphoneos*]=Apple Distribution`). `864be787e` dropped that form. The table row above is the clean identity.
 
@@ -190,7 +191,7 @@ The capability settings for `APP_GROUPS` came back null. The App Store Connect s
 
 ## Still open in this tree
 
-1. **Signature gap above.** Build 23 is the uploaded binary. Its sealed signature has no Sign in with Apple, no push, and no Live Activity app group. Build 24 is the source version and has no IPA. The two archive attempts above did not produce one.
+1. **Signature gap above.** Build 23 is the uploaded binary. Its sealed signature has no Sign in with Apple, no push, and no Live Activity app group. Build 24 is the source version and has no IPA. The three archive attempts above did not produce one.
 2. **WeChat.** `QUESTIFY_WECHAT_SDK_APPROVED = 0`, payment SDK approved = 0, AppID empty, Pay merchant id empty. WeChat sign-in stays out, which matches the current review notes.
 3. **onb-stamp follow-ups.** `NSPhotoLibraryAddUsageDescription` lists walk card, medal card, city stamp slip, and club game code. It does not mention the first-stamp photo. The local JPEG is not read by the passport or the album yet; `OnbStampStore.standard.load()` is the hook. The purpose string was left unchanged because the contract checks cover it.
 4. **Contract ratchet** stays at the 311 baseline. Nothing new failed preflight.
@@ -221,7 +222,7 @@ Do these in order. Step 1 is done. Build 23 is the binary on TestFlight. Build 2
 
 The API key stays in `~/.appstoreconnect/env.sh` (mode private). `scripts/release/archive.sh` reads `APP_STORE_CONNECT_KEY_*` or the `ASC_*` names. Keep the `.p8` outside the repo.
 
-The QA merge and the bump to 24 are done. Two API-key archives failed before compile. See "Build 24" above. There is no IPA, so there was no `codesign` check and no upload.
+The QA merge, the polish merge, and the bump to 24 are done. Three API-key archives failed before compile. See "Build 24" above. There is no IPA, so there was no `codesign` check and no upload. Share-link changes wait for build 25.
 
 1. Automatic signing during `archive` asks for an iOS App Development profile and uses the expired Xcode Apple ID session. Passing `CODE_SIGN_IDENTITY=Apple Distribution` makes Xcode reject the targets as automatically signed for development. Leave that setting off the command.
 2. When an export exists, `codesign -d --entitlements :-` on the app must show `com.apple.developer.applesignin` = `Default`, `aps-environment` = `production`, and `com.apple.security.application-groups` = `group.com.chengyinhub.chengyinApp`. The Live Activity extension must show that same app group. Neither slice may show `com.apple.developer.in-app-payments`. Upload only after that check passes.
@@ -232,7 +233,7 @@ The QA merge and the bump to 24 are done. Two API-key archives failed before com
 
 Build 23 is the binary on TestFlight. Phone sign-in and guest browse can be checked on it. Sign in with Apple, push, and Live Activity sharing will not work on that signature.
 
-Build 24 is merged and version-bumped. It is not on TestFlight. The player-flow report was accepted before the archive attempts. The archive did not produce an IPA.
+Build 24 includes the QA merge and the launch-polish merge. It is not on TestFlight. The player-flow report was accepted before the latest archive. That archive did not produce an IPA.
 
 ### 4. WeChat AppID, Pay merchant, OpenSDK
 
