@@ -148,3 +148,26 @@ One row per file. `__sim` was rendered with `setData` and did not call the write
 | `club-topic-detail__missing.jpg` | `pages/club/topic-detail/index` | missing | navigateTo with no topic id. Member club had no topic. activityId not passed, so the director did not start. 链接已失效 | club-topic-detail |
 | `club-topic-story__missing.jpg` | `pages/club/topic-story/index` | missing | navigateTo with no topic id. 链接已失效 | club-topic-story |
 | `club-workbench__redirect.jpg` | `pages/club/detail/index` | redirect | workbench?id=990005 redirectTo detail overview. A member cannot stay on the manage tab. | club-workbench |
+| `activity-official-inbox__empty.jpg` | `pages/activity/official-inbox/index` | empty | GET /api/official/v2/party-inbox. 暂无待处理的活动职责. Accept / decline / withdraw not tapped. | official-inbox |
+| `activity-official-mine__denied.jpg` | `pages/activity/official-mine/index` | denied | GET /api/official/my-published returned 无官方发布权限. 主办控制台 and 安全恢复原投递 not tapped. | official-mine |
+| `activity-official-organizer__denied__sim.jpg` | `pages/activity/official-organizer/index` | denied | setData phase denied. Opened with no id, so recovery and load() did not run. | official-organizer |
+| `activity-official-organizer__error__sim.jpg` | `pages/activity/official-organizer/index` | error | setData phase error. 重试 not tapped. | official-organizer |
+| `activity-official-organizer__loading__sim.jpg` | `pages/activity/official-organizer/index` | loading | setData phase loading. load() not called. | official-organizer |
+| `activity-official-organizer__missing.jpg` | `pages/activity/official-organizer/index` | missing | navigateTo with no id. 链接已失效. | official-organizer |
+| `playkit__index.jpg` | `pages/playkit/index/index` | index | navigateTo the package placeholder. It draws 页面不存在 and does not reLaunch. 返回 not tapped. | playkit-holder |
+| `publish-activity__denied.jpg` | `pages/publish/activity/index` | denied | navigateTo with no id and no merchant scope. Role read said 发布单场活动需要俱乐部主理人身份. Submit not tapped. | publish-activity |
+| `publish-activity__checking__sim.jpg` | `pages/publish/activity/index` | checking | setData accessState checking. retryAccessCheck not called. | publish-activity |
+| `publish-activity__content__sim.jpg` | `pages/publish/activity/index` | content | goStep 1 on the empty form. Nothing typed. submitForm not called. | publish-activity |
+| `publish-activity__form__sim.jpg` | `pages/publish/activity/index` | form | setData accessState ready, step 0. Nothing typed. submitForm not called. | publish-activity |
+| `publish-activity__login__sim.jpg` | `pages/publish/activity/index` | login | setData accessState login. 去登录 not tapped. | publish-activity |
+| `publish-activity__tickets__sim.jpg` | `pages/publish/activity/index` | tickets | goStep 2 on the empty form. 发布 not tapped. | publish-activity |
+| `publish-fabu__map.jpg` | `pages/publish/fabu/index` | map | switchViewMode map on the blank new draft, after autosave was paused and the title was still empty. No place added. | publish-map |
+| `publish-fabu__new.jpg` | `pages/publish/fabu/index` | new draft | navigateTo fabu?newDraft=1. Cloud autosave paused and disabled before the 2s timer. Title left empty. 发布 / 保存草稿 not tapped. | publish-topic |
+| `publish-temp__new.jpg` | `pages/publish/temp/index` | new | navigateTo temp with no id. The 选择玩法 sheet opened on its own. Publish and draft save not tapped. | template-editor |
+| `publish-template-intro__intro.jpg` | `pages/publish/template-intro/index` | intro | navigateTo template-intro. 开始创建 not tapped. | publish-template |
+| `publish-template-intro__scroll1.jpg` | `pages/publish/template-intro/index` | scroll | pageScrollTo 700. 开始创建 not tapped. | publish-template |
+| `subpackageA-myproject__activity.jpg` | `subpackageA/pages/myproject/index` | activity | switchTypeTab activity. 还没有活动. Create / cancel / delete not tapped. | my-projects |
+| `subpackageA-myproject__ready.jpg` | `subpackageA/pages/myproject/index` | topic ready | navigateTo myproject, 主题 tab, three topics in review. Cards not opened. | my-projects |
+| `subpackageA-myproject__template.jpg` | `subpackageA/pages/myproject/index` | template | switchTypeTab template. Four templates. 提交广场 / 删除 / 另存为模板 not tapped. | my-projects |
+| `subpackageA-myproject__topic__scroll1.jpg` | `subpackageA/pages/myproject/index` | topic scroll | pageScrollTo 700 on the topic list. Cards not opened. | my-projects |
+| `subpackageMember-coupon__denied.jpg` | `subpackageMember/coupon/coupon` | denied | POST /api/coupon/mypublishlist (list read) returned 当前身份不能查看优惠券. Stop / create / 查看我的优惠券 not tapped. | published-coupons |
