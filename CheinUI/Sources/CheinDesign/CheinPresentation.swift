@@ -27,6 +27,10 @@ public enum CheinPresentationStyle {
     public static let buttonFill = Color(red: 44 / 255, green: 44 / 255, blue: 46 / 255)
     /// `.legal-pin` terms and `.tall-sub` subtitle.
     public static let grey = Color(red: 142 / 255, green: 142 / 255, blue: 147 / 255)
+    /// `.sheet` glass of the medium sheet (C).
+    public static let glass = Color(red: 30 / 255, green: 30 / 255, blue: 34 / 255)
+    public static let glassOpacity = 0.66
+    /// `.sheet.tall` surface (D) over the same blur.
     public static let surfaceOpacity = 0.94
     public static let headerOpacity = 0.9
     public static let hairline = Color.white.opacity(0.1)
@@ -57,19 +61,27 @@ extension View {
             presentationDetents(kind == .tall ? [.large] : [.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(CheinRadius.sheet)
-                .presentationBackground { CheinPresentationSurface() }
+                .presentationBackground {
+                    if kind == .tall {
+                        CheinPresentationSurface()
+                    } else {
+                        CheinPresentationSurface(fill: CheinPresentationStyle.glass, opacity: CheinPresentationStyle.glassOpacity)
+                    }
+                }
         case .alert, .actionSheet, .cover:
             self
         }
     }
 }
 
-/// Sheet surface: #1C1C1E over glass, solid under Reduce Transparency.
+/// Sheet surface: a tint over blur, solid #1C1C1E under Reduce Transparency.
 public struct CheinPresentationSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    private let fill: Color
     private let opacity: Double
 
-    public init(opacity: Double = CheinPresentationStyle.surfaceOpacity) {
+    public init(fill: Color = CheinColor.surface, opacity: Double = CheinPresentationStyle.surfaceOpacity) {
+        self.fill = fill
         self.opacity = opacity
     }
 
@@ -79,7 +91,7 @@ public struct CheinPresentationSurface: View {
         } else {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)
-                CheinColor.surface.opacity(opacity)
+                fill.opacity(opacity)
             }
         }
     }
