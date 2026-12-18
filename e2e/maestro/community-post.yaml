@@ -29,7 +29,7 @@ tags:
     timeout: 15000
 - tapOn: "有什么新鲜事？"
 - inputText: "QA player post 1217"
-- hideKeyboard
+# The vertical field has no keyboard dismiss key. 发布 stays above the keyboard.
 - tapOn: "发布"
 - runFlow:
     when:
