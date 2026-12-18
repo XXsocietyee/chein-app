@@ -926,7 +926,8 @@ struct L08RsField: View {
             L08Text(copy: label, style: .footnote, weight: .medium, color: CheinColor.textTertiary)
                 .padding(.horizontal, CheinRadius.xs / 2)
             input
-                .background(error == nil ? CheinColor.surface : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+                .background(error == nil ? Color.clear : CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.card))
+                .cheinFieldBackground(CheinRadius.continuous(CheinRadius.card))
                 .animation(CheinMotion.press, value: error == nil)
                 .onChange(of: text) { _, value in
                     if value.count > limit { text = String(value.prefix(limit)) }
