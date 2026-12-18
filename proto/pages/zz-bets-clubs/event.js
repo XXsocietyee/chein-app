@@ -62,7 +62,7 @@
           ${X.note('lock', '照片墙只对来过的人和俱乐部成员可见。')}
           <div class="bc-pad" style="margin-top:14px"><button class="btn primary"${at({ push: 'club-calendar' })}>看俱乐部下一场</button></div>`);
       } else if (state === 'host') {
-        parts.push(`<div class="bc-host"><div class="row3"><div><b>${going}</b><span>去</span></div><div><b>${EV.interested}</b><span>感兴趣</span></div><div><b>2</b><span>待批准</span></div></div>
+        parts.push(`<div class="bc-host"><div class="row3"><div><b>${going}</b><span>我去</span></div><div><b>${EV.interested}</b><span>感兴趣</span></div><div><b>2</b><span>待批准</span></div></div>
           <button class="btn secondary" data-sheet="ev-guests">管理来宾</button><button class="btn secondary"${at({ push: 'meetup-checkin', pstate: 'leader' })}>现场签到 · 领队</button></div>`);
       } else {
         parts.push(rsvpPills(mine, link));
@@ -151,8 +151,8 @@
   });
 
   /* ======================= meetup-checkin ======================= */
-  const MEDAL = [['铜', 1], ['银', 10], ['金', 25], ['铂金', 50]];
-  const LEAD = [['铜', 3], ['银', 10], ['金', 30]];
+  const MEDAL = [['铜章', 1], ['银章', 10], ['金章', 25], ['铂金章', 50]];
+  const LEAD = [['铜章', 3], ['银章', 10], ['金章', 30]];
   const medalRow = (levels, n, unit) => `<div class="bc-medals">${levels.map(([t, need]) => `<div class="${n >= need ? 'on' : ''}"><span class="md ${['bronze', 'silver', 'gold', 'plat'][levels.findIndex((l) => l[0] === t)]}">${I('medal', 22)}</span><b>${t}</b><small>${need} ${unit}</small></div>`).join('')}</div>`;
   P.page({
     id: 'meetup-checkin', title: '到场签到', area: '俱乐部 · 聚会（新）', route: null,

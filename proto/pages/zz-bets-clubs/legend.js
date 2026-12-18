@@ -40,10 +40,10 @@
       const card = d.out
         ? `<div class="bc-lg-card"><div class="bc-lg-t"><span class="lau">${I('bc-laurel', 26)}</span><b>常客 · ${d.legend}</b><span class="n">${d.top} 次</span></div><p class="bc-p0">你已退出常客榜，你的到访不计入。</p><button class="btn secondary"${at({ state: 'normal' })}>重新加入</button></div>`
         : `<div class="bc-lg-card${isMe ? ' me' : ''}"><div class="bc-lg-t"><span class="lau">${I('bc-laurel', 26)}</span><b>${isMe ? '你是这里的常客' : `常客 · ${d.legend}`}</b><span class="n">${d.top} 次</span></div>
-          <div class="bc-lg-bars"><div><span>${isMe ? '第二名' : esc(d.legend)}</span><i style="--w:${pct(isMe ? d.second : d.top)}%"></i><b>${isMe ? d.second : d.top}</b></div><div class="me"><span>你</span><i style="--w:${pct(d.me)}%"></i><b>${d.me}</b></div></div>
+          <div class="bc-lg-bars"><div><span>${isMe ? '第二名' : esc(d.legend)}</span><i style="--w:${pct(isMe ? d.second : d.top)}%"></i><b>${isMe ? d.second : d.top}</b></div><div class="me"><span>你自己</span><i style="--w:${pct(d.me)}%"></i><b>${d.me}</b></div></div>
           <p class="bc-p0">${isMe ? '保持领先就一直是常客。90 天前的到访会自动移出。' : `再来 ${d.top - d.me + 1} 次，你就是这里的常客。`}</p>
           <div class="bc-lg-chart" aria-label="近 13 周到访">${wl.map((v, i) => `<div><i class="l" style="--h:${Math.round((v / hmax) * 80)}px"></i><i class="m" style="--h:${Math.round((wm[i] / hmax) * 80)}px"></i></div>`).join('')}</div>
-          <div class="bc-lg-leg"><span><i class="l"></i>${isMe ? '第二名' : '常客'}</span><span><i class="m"></i>你</span><span class="r">近 13 周</span></div></div>`;
+          <div class="bc-lg-leg"><span><i class="l"></i>${isMe ? '第二名' : '常客'}</span><span><i class="m"></i>你自己</span><span class="r">近 13 周</span></div></div>`;
       const perk = place ? '' : `<div class="bc-perk"${at({ sheet: 'lg-card' })} role="button"><span class="ic">${I('gift', 20)}</span><div><b>常客福利 · 每月一杯手冲</b><span>由「${ST.name}」提供 · ${isMe ? '出示常客卡领取' : '成为常客后可领'}</span></div>${I('chev', 14)}</div>`;
       return `${head}${d.days ? `<div class="bc-banner">${I('info', 18)}<div><b>这个据点开放 ${d.days} 天</b><span>数据不足 90 天，只算开放以来的到访。</span></div></div>` : ''}${card}${perk}
         <div class="bc-hd"><b>近 90 天到访</b><button class="link small"${at({ sheet: 'lg-rule' })}>怎么算</button></div>${board(d, !d.out)}
@@ -51,9 +51,9 @@
     },
     sheets: {
       'lg-rule': () => `<h4>常客怎么算</h4><div class="bc-rules">${[['clock', '近 90 天到访次数最多的人是常客，90 天前的到访会自动移出。'], ['check', '每天最多算一次，快慢、停留多久都不影响。'], ['pin', '到访 = 在据点 50 米内签到或完成这里的任务。'], ['lock', '只算公开的签到。退出常客榜后你的到访不计入。'], ['gift', '商家可以给常客一份福利，由商家提供。']].map(([ic, t]) => `<div>${I(ic, 18)}<span>${t}</span></div>`).join('')}</div><div class="pad"><button class="btn primary" data-close>知道了</button></div>`,
-      'lg-card': () => `<h4>常客卡</h4><div class="bc-lgc"><span class="lau">${I('bc-laurel', 34)}</span><b>${ST.name} · 常客</b><span>探索者 · 有效到被超过为止</span><div class="qr">${I('qr', 110)}</div><small>到店出示给店员 · 每月一杯手冲</small></div><div class="pad"><button class="btn primary" data-close>好</button></div>`,
+      'lg-card': () => `<h4>常客卡</h4><div class="bc-lgc"><span class="lau">${I('bc-laurel', 34)}</span><b>${ST.name} · 常客</b><span>探索者 · 有效到被超过为止</span><div class="qr">${I('qr', 110)}</div><small>到店出示给店员 · 每月一杯手冲</small></div><div class="pad"><button class="btn primary" data-close>知道了</button></div>`,
       'lg-perk': () => ({ tall: true, title: '常客福利', sub: ST.name, html: `<div class="bc-pad gap12"><div class="field"><label>福利内容</label><textarea maxlength="40">每月一杯手冲</textarea></div>
-        <div class="field"><label>每月可领</label>${ui.seg(['1 次', '2 次', '不限'], 0)}</div>
+        <div class="bc-f"><label>每月可领</label>${ui.seg(['1 次', '2 次', '不限'], 0)}</div>
         <p class="legal-pin">福利由商家自行提供和兑现，城瘾不参与结算。不能设置成「分享后才能领」。</p><button class="btn primary"${at({ toast: '福利已保存' })}>保存</button></div>` }),
     },
   });
@@ -103,7 +103,7 @@
 .bc-poi-lg{margin:0 16px 22px}
 .bc-rk{width:18px;text-align:center;font:700 15px var(--sysd);color:var(--ink3)}
 .bc-me{background:rgba(255,255,255,.06)}
-.bc-lau-s{color:#FFD60A;vertical-align:-2px}
+.bc-lau-s{color:#FFD60A;vertical-align:-2px;display:inline!important}
 .bc-rules{display:flex;flex-direction:column;gap:12px;padding:0 20px 16px}.bc-rules div{display:flex;gap:10px;font-size:14.5px;line-height:1.45;color:var(--ink2)}.bc-rules svg{flex:0 0 auto;margin-top:2px;color:var(--ink3)}
 .bc-lgc{margin:0 20px 16px;padding:22px 16px;border-radius:24px;background:linear-gradient(160deg,#3A2E10,#1C1C1E);display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .bc-lgc b{font:700 19px var(--sysd)}.bc-lgc>span:not(.lau){color:var(--ink3);font-size:13px}.bc-lgc small{color:#8E8E93;font-size:12px}

@@ -92,6 +92,7 @@
 .bc-pk-t .tags{display:flex;gap:6px;flex-wrap:wrap}.bc-pk-t .tags span{font-size:12px;color:var(--ink2);background:#2C2C2E;border-radius:10px;padding:3px 9px}
 .bc-pk-t .btn{align-self:stretch}
 .bc-vb{display:inline-flex;align-items:center;gap:2px;padding:1px 6px;border-radius:8px;background:rgba(48,209,88,.16);color:#5BE584;font:600 11px var(--sys);vertical-align:1px}
+.tx .bc-vb{display:inline-flex!important;width:auto!important;margin:0 0 0 4px!important;font-size:11px!important;color:#5BE584!important}
 .bc-seats{display:inline-flex;gap:6px}.bc-seats img,.bc-seats i{width:34px;height:34px;border-radius:50%;object-fit:cover}
 .bc-seats i{border:1.5px dashed rgba(255,255,255,.3)}.bc-seats img.me{outline:2px solid #fff;outline-offset:1px}
 .bc-pk-mine{background:linear-gradient(160deg,#16301E,#1C1C1E 70%);margin-top:14px}

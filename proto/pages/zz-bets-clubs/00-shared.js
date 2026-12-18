@@ -104,6 +104,8 @@
   const st = document.createElement('style');
   st.textContent = `
 .bc-pad{padding:0 16px 16px}
+.bc-pad .field{margin:0!important}
+.bc-f{display:flex;flex-direction:column;gap:8px}.bc-f>label{font:500 13px var(--sys);color:var(--ink3);margin:0 4px}
 .bc-hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:22px 20px 10px}
 .bc-hd b{font:700 20px var(--sysd)}.bc-hd span{color:var(--ink3);font-size:14px}
 .bc-note{display:flex;gap:8px;align-items:flex-start;margin:10px 20px 0;color:var(--ink3);font-size:13px;line-height:1.45}
