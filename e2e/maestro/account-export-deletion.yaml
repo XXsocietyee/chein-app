@@ -82,11 +82,11 @@ tags:
 - extendedWaitUntil:
     visible: "确认申请注销|登录后查看账号注销条件|我已阅读并理解注销后果"
     timeout: 15000
+# The button is pinned to the bottom of the page, so it cannot be centered.
 - scrollUntilVisible:
     element: "确认申请注销"
     direction: DOWN
     timeout: 15000
-    centerElement: true
 - runFlow:
     when:
       visible: "确认申请注销"
