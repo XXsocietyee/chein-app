@@ -340,6 +340,10 @@ Follow-up: run [50336160801](https://github.com/XXsocietyee/chein-app/actions/ru
 `tools/archive_unsigned.py`, `tools/check_release_preflight.py` and `tools/check_l2_environment_configs.py` still
 pass. The three failures in `tools/tests/test_swift_source_basenames.py` were already on the base commit.
 
+Platform pass and AIGC: run [50358865363](https://github.com/XXsocietyee/chein-app/actions/runs/50358865363) on
+`27ed927d8` (both follow-ups) is green: `** BUILD SUCCEEDED **`, no compiler `error:` lines. Release preflight and the
+L2 environment check still pass.
+
 ## Not checked
 
 No simulator or device run. The passport photo slot and the ICP row have not been seen on screen.
