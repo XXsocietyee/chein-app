@@ -920,7 +920,7 @@ struct CYBadgeStampModal: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             noteInputBar
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationBackground(CYDS.Tone.card)
         .cyPlainPlayer()
