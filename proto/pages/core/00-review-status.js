@@ -23,5 +23,6 @@
     'official-route': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/official-route/index' },
     'my-teams': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/my-teams/index' },
     'roam-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/history/index' },
+    'roam-nearby': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/nearby/index' },
   };
 })(window.Proto);

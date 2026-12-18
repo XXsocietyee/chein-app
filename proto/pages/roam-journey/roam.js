@@ -481,36 +481,156 @@
   RJ.act('takeIt', () => { P.toast('城市签已收进集邮册'); P.nav.pop(); });
 
   /* ======================= roam-nearby (/subpackageRoam/nearby) ======================= */
-  const TEAMS = [
-    { id: 'tm1', name: '外滩夜行 · 三缺一', sub: '今晚 19:30 · 外滩源出发 · 3/4 人', at: RJ.geo.V[4][3], faces: 3 },
-    { id: 'tm2', name: '苏州河胶片小队', sub: '周六 14:00 · 四行仓库 · 2/5 人', at: RJ.geo.V[2][2], faces: 2 },
+  const NB = [
+    { kind: 'team', id: 'tm1', name: '外滩夜行', sub: '城市定向 · 外滩源集合 · 距你 800 m', badge: '3/4', tone: 'team', img: RJ.covers[0], round: false, members: '队长 玩家 · 已组 3 人 · 还差 1 人满员', faces: 3 },
+    { kind: 'team', id: 'tm2', name: '苏州河胶片小队', sub: '自由探索 · 四行仓库附近 · 距你 1.2 km', badge: '2/5', tone: 'team', img: RJ.covers[1], round: false, members: '队长 玩家 · 已组 2 人 · 还差 3 人满员', faces: 2 },
+    { kind: 'poi', id: 'shanyin', name: '山阴路', sub: '上海市虹口区山阴路', badge: '里弄建筑', tone: 'place', img: RJ.covers[2], round: true, chip: '里弄建筑', letter: '里', color: '#34C759', address: '上海市虹口区山阴路', desc: '看里弄与老公寓的门窗细节，把阅读上海的起点放在居民日常里。', tags: '里弄建筑 · 街巷漫步', sources: ['https://touch.shio.gov.cn/jsp/whjljd_detail.jsp?id=89', 'https://www.shhk.gov.cn/qyfwy/030002/030002002/030002002002/20181206/7cc9807d-1b83-42ec-8803-c81449ed54c5.html'] },
   ];
+  if (!document.getElementById('xcx-nearby-css')) {
+    const st = document.createElement('style');
+    st.id = 'xcx-nearby-css';
+    st.textContent = `
+.xcxn{position:absolute;inset:0;overflow:hidden;color:#fff;background:#0c1014}
+.xcxn-back{position:absolute;z-index:40;left:12px;top:62px;width:32px;height:32px;border:0;border-radius:50%;background:rgba(28,28,30,.88);color:#fff;display:grid;place-items:center}
+.xcxn-top{position:absolute;z-index:20;left:12px;right:12px;top:108px;display:flex;align-items:center;gap:8px}
+.xcxn-top.is-hide{opacity:0;pointer-events:none}
+.xcxn-chips{flex:1;min-width:0;display:flex;gap:6px;overflow:auto;scrollbar-width:none}
+.xcxn-chip{flex:none;height:35px;padding:0 11px;border:0;border-radius:17px;background:rgba(28,28,30,.88);color:#fff;font:400 13px var(--sys);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1);display:inline-flex;align-items:center;gap:4px}
+.xcxn-chip.on{background:#fff;color:#000;font-weight:600}
+.xcxn-caret{width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-1px) rotate(45deg)}
+.xcxn-caret.up{transform:translateY(2px) rotate(225deg)}
+.xcxn-mode{flex:none;height:35px;padding:2px;border-radius:18px;background:rgba(28,28,30,.92);display:flex}
+.xcxn-mode button{width:34px;border:0;border-radius:16px;background:transparent;color:rgba(255,255,255,.6);display:grid;place-items:center}
+.xcxn-mode button.on{background:#fff;color:#000}
+.xcxn-list{position:absolute;z-index:15;left:0;right:0;bottom:0;top:164px;overflow:auto;background:#000;border-radius:22px 22px 0 0;padding:0 16px 40px}
+.xcxn-sec{padding:16px 2px 6px;font-size:13px;color:#8A93A0}
+.xcxn-row{display:flex;align-items:center;gap:12px;margin-top:10px;padding:13px;border-radius:16px;background:#18181A}
+.xcxn-row img{width:51px;height:51px;border-radius:13px;object-fit:cover;flex:none}
+.xcxn-row img.r{border-radius:50%}
+.xcxn-row b{display:block;font:600 16px var(--sysd)}
+.xcxn-row span{display:block;margin-top:4px;font-size:12px;color:#8A93A0}
+.xcxn-badge{flex:none;padding:4px 9px;border-radius:100px;font:600 12px var(--sys)}
+.xcxn-badge.team{background:rgba(10,132,255,.18);color:#5AA9FF}
+.xcxn-badge.place{background:rgba(124,240,160,.16);color:#7CF0A0}
+.xcxn-badge.shop{background:rgba(255,159,10,.16);color:#FFB547}
+.xcxn-strip{position:absolute;z-index:18;left:0;right:0;bottom:0;padding:0 0 28px}
+.xcxn-head{display:inline-flex;align-items:center;height:29px;margin:0 0 8px 16px;padding:0 12px;border-radius:15px;background:rgba(28,28,30,.88);font:600 13px var(--sys)}
+.xcxn-cards{display:flex;gap:12px;overflow:auto;padding:0 16px 8px;scrollbar-width:none}
+.xcxn-card{position:relative;flex:none;width:350px;height:139px;border-radius:14px;overflow:hidden;background:#2C2C2E}
+.xcxn-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xcxn-card .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.8))}
+.xcxn-card .cp{position:absolute;left:14px;right:14px;bottom:12px;display:flex;flex-direction:column}
+.xcxn-card em{font:700 11px var(--sys);font-style:normal}
+.xcxn-card em.team{color:#64D2FF}.xcxn-card em.place{color:#7CF0A6}.xcxn-card em.shop{color:#FFB340}
+.xcxn-card b{font:700 15px var(--sysd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xcxn-card small{margin-top:2px;font-size:11px;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xcxn-empty{margin:0 16px;padding:28px 16px;border-radius:14px;background:#18181A;text-align:center;font:600 15px var(--sysd)}
+.xcxn-corners{position:absolute;z-index:20;left:16px;right:16px;display:flex;justify-content:space-between}
+.xcxn-corner{width:47px;height:47px;border:0;border-radius:24px;background:rgba(28,28,30,.88);color:#fff;display:grid;place-items:center}
+.xcxn-err{position:absolute;z-index:22;left:24px;right:24px;top:180px;padding:22px 16px;border-radius:16px;background:#1C1C1E;text-align:center}
+.xcxn-err b{display:block;margin-bottom:12px}
+.xcxn-dim{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.62)}
+.xcxn-sheet{position:absolute;z-index:70;left:0;right:0;bottom:0;max-height:78%;overflow:auto;padding:8px 20px 28px;border-radius:28px 28px 0 0;background:#1C1C1E;color:#fff}
+.xcxn-grab{width:40px;height:4px;border-radius:2px;margin:6px auto 0;background:rgba(255,255,255,.28)}
+.xcxn-x{position:absolute;right:16px;top:16px;width:32px;height:32px;border:0;background:transparent;color:#C4CBD4}
+.xcxn-h{margin:18px 0 0;font:700 20px var(--sysd)}
+.xcxn-mem{display:flex;align-items:center;gap:8px;margin-top:12px;color:#C4CBD4;font-size:13px}
+.xcxn-mem img{width:28px;height:28px;border-radius:50%;margin-left:-8px;border:2px solid #1C1C1E}
+.xcxn-mem img:first-child{margin-left:0}
+.xcxn-note{margin-top:16px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.4}
+.xcxn-note.plain{background:#1A1A1A;color:#C4CBD4}
+.xcxn-note.ok{background:rgba(74,222,128,.14);color:#4ADE80}
+.xcxn-note.wait{background:rgba(150,97,10,.28);color:#F5B446}
+.xcxn-note.bad{background:rgba(248,113,113,.14);color:#F87171}
+.xcxn-btn{display:flex;align-items:center;justify-content:center;height:48px;margin-top:18px;border:0;border-radius:999px;background:#fff;color:#000;font:600 16px var(--sys);width:100%}
+.xcxn-btn.s{background:#2C2C2E;color:#fff}
+.xcxn-foot{display:block;margin-top:10px;text-align:center;color:#8A93A0;font-size:12px}
+.xcxn-report{display:block;margin:16px auto 0;border:0;background:none;color:#8A93A0;font-size:13px}
+.xcxn-app{display:flex;gap:10px;align-items:flex-start;margin-top:12px}
+.xcxn-app img{width:44px;height:44px;border-radius:50%}
+.xcxn-app b{display:block}.xcxn-app span{display:block;color:#8A93A0;font-size:12px}
+.xcxn-acts{display:flex;gap:8px;margin-left:auto}
+.xcxn-sbtn{height:32px;padding:0 12px;border:0;border-radius:12px;font:600 13px var(--sys)}
+.xcxn-sbtn.w{background:#fff;color:#000}.xcxn-sbtn.s{background:#2C2C2E;color:#fff}
+.xcxn-mdd{position:absolute;z-index:31;top:156px;left:16px;min-width:180px;padding:6px;border-radius:16px;background:rgba(36,36,38,.97)}
+.xcxn-mdd div{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;font-size:14px}
+.xcxn-mdd span{margin-left:auto;font-size:11px;color:#8E8E93}
+.xcxn-pc{position:absolute;z-index:65;left:50%;top:180px;width:280px;margin-left:-140px;border-radius:22px;overflow:visible;background:#1C1C1E;color:#fff}
+.xcxn-pc.x{left:12px;right:12px;top:108px;bottom:24px;width:auto;margin:0;display:flex;flex-direction:column}
+.xcxn-chip2{position:absolute;left:50%;top:-16px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 12px 4px 4px;border-radius:18px;background:#2C2C2E;font:800 15px var(--sysd);white-space:nowrap}
+.xcxn-chip2 i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--sys);font-style:normal;background:#34C759}
+.xcxn-ph{position:relative;height:168px;border-radius:22px 22px 0 0;overflow:hidden}
+.xcxn-ph img{width:100%;height:100%;object-fit:cover}
+.xcxn-ph .nm{position:absolute;left:12px;right:12px;bottom:10px}
+.xcxn-ph b{display:block;font:700 16px var(--sysd)}
+.xcxn-meta{padding:8px 14px 0;font-size:12px;color:#C4CBD4}
+.xcxn-backf{padding:16px 14px 12px}
+.xcxn-backf .ad{color:#8A93A0;font-size:13px}
+.xcxn-ft{display:flex;justify-content:space-between;padding:8px 14px 12px;color:#8A93A0;font-size:12px}
+.xcxn-game{margin-top:12px;padding:12px;border-radius:12px;background:#2C2C2E}
+.xcxn-game b{display:block;margin:4px 0}
+.xcxn-step{display:block;font-size:13px;color:#C4CBD4}
+.xcxn-row2{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:.5px solid rgba(255,255,255,.08);font-size:14px}
+.xcxn-row2 span{color:#8A93A0}
+.xcxn-cam{position:absolute;z-index:26;left:14px;right:14px;top:120px;height:360px;border-radius:22px;overflow:hidden;background:#15181C;box-shadow:0 18px 44px rgba(0,0,0,.7)}
+.xcxn-cam.full{left:0;right:0;top:0;height:100%;border-radius:0}
+.xcxn-cam .off{position:absolute;inset:0;display:grid;place-items:center;color:#8A93A0;font-size:13px}
+.xcxn-cam .x{position:absolute;left:12px;top:12px;width:32px;height:32px;border:0;border-radius:16px;background:rgba(0,0,0,.5);color:#fff}
+.xcxn-cam.full .x{top:62px}
+.xcxn-cam .fs{position:absolute;left:16px;bottom:24px;width:34px;height:34px;border:0;border-radius:17px;background:rgba(0,0,0,.5);color:#fff}
+.xcxn-cam .fl{position:absolute;right:16px;bottom:26px;width:30px;height:30px;border:0;background:transparent;color:#fff}
+.xcxn-cam .shutter{position:absolute;left:50%;bottom:18px;width:62px;height:62px;margin-left:-31px;border-radius:50%;border:4px solid rgba(255,255,255,.45);background:#fff}
+.xcxn-hint{display:block;margin-top:8px;color:#F5B446;font-size:12px}
+`;
+    document.head.appendChild(st);
+  }
+  const nbRows = (state) => (state === 'empty' || state === 'list-empty' || state === 'loading' ? [] : state === 'teams' ? NB.filter((r) => r.kind === 'team') : NB);
+  const nbHeader = (rows, loaded) => (!loaded ? '附近' : !rows.length ? '附近 · 0 个节点' : '附近 · ' + rows.filter((r) => r.kind === 'team').length + ' 支队伍' + (rows.some((r) => r.tone === 'place') ? ' · ' + rows.filter((r) => r.tone === 'place').length + ' 处地点' : '') + (rows.some((r) => r.tone === 'shop') ? ' · ' + rows.filter((r) => r.tone === 'shop').length + ' 家商家' : ''));
+  const TEAM_MODES = {
+    team: { notice: '加入队伍需要先持有这一场的票', tone: 'plain', primary: '去买这场的票', on: 'data-push="activity-detail"' },
+    'team-ticket': { notice: '✓ 你已持有这一场的票', tone: 'ok', primary: '申请加入', on: 'data-sheet="apply"' },
+    'team-joined': { notice: '✓ 你已在这支队伍里', tone: 'ok', primary: '进入队伍', on: 'data-push="team-detail" data-params=\'{"id":"tm1"}\'' },
+    'team-pending': { notice: '◷ 已申请 · 等队长同意', tone: 'wait', secondary: '撤回申请', foot: '开场前未处理会自动失效' },
+    'team-rejected': { notice: '不能再申请这支队伍', tone: 'bad' },
+  };
   RJ.page({
-    id: 'roam-nearby', title: '附近的局', route: '/subpackageRoam/nearby/index',
-    states: ['normal', 'list', 'loading', 'empty', 'error', 'denied', 'no-permission', 'leader', 'leader-empty'],
+    id: 'roam-nearby', title: '附近', route: '/subpackageRoam/nearby/index',
+    states: ['normal', 'list', 'teams', 'wide', 'loading', 'empty', 'list-empty', 'error', 'denied', 'team', 'team-ticket', 'team-joined', 'team-pending', 'team-rejected', 'leader', 'leader-empty', 'filter', 'filter-shop', 'poi', 'poi-back', 'poi-expand', 'poi-game', 'poi-hint', 'poi-src', 'fail', 'cam', 'cam-full'],
     refs: {},
-    nav: { title: '附近的局', clear: true, right: [{ icon: 'plus', label: '发起组队', on: { push: 'team-create' } }] },
+    nav: false,
     render: ({ state }) => {
-      const extra = TEAMS.map((t) => `<g transform="translate(${t.at.join(',')})" data-rjact="sheet" data-name="team" data-arg="${t.id}" style="cursor:pointer"><circle r="22" fill="rgba(10,132,255,.25)"/><circle r="16" fill="#0A84FF" stroke="#fff" stroke-width="3"/><text y="5" text-anchor="middle" style="font:700 13px var(--sysd);fill:#fff">${t.faces}</text></g>`).join('');
-      const bad = { error: ['附近信息获取失败', '重试'], denied: ['当前内容无法查看', ''] }[state];
-      const leaderPanel = state === 'leader' || state === 'leader-empty' ? `<div class="small muted" style="margin-bottom:8px">我的队伍 · 外滩夜行 周五场</div><div class="small muted" style="margin-bottom:10px">申请加入(${state === 'leader-empty' ? 0 : 1})</div>${state === 'leader-empty' ? '<div class="small" style="text-align:center;padding:16px 0">暂无申请</div>' : `<div class="row" style="align-items:flex-start;gap:10px"><img src="${RJ.memoji[1]}" alt="" width="44" height="44" style="border-radius:50%;background:#fff"><div style="flex:1"><b>小北</b><div class="small">同场两个人，十九点半到外滩源</div></div></div><div class="row" style="gap:8px;margin-top:10px"><button class="btn secondary small" data-dialog='{"title":"拒绝这条申请？","msg":"拒绝后对方不能再申请加入这支队伍。此操作不可撤销。","ok":"拒绝申请","danger":true,"then":{"toast":"已拒绝申请"}}'>拒绝</button><button class="btn primary small" data-busy data-busy-then='{"toast":"已同意"}'>同意</button></div>`}` : '';
-      const panel = state === 'loading' ? ui.skeleton('list') : state === 'empty' ? RJ.empty('附近暂无节点', '换个范围试试，或者自己发起一个局', '发起组队', { push: 'team-create' }, 'people') : bad ? (bad[1] ? RJ.err(bad[0], bad[1]) : RJ.empty(bad[0], '', '返回', { back: '' }, 'lock')) : leaderPanel ? leaderPanel :
-        `${TEAMS.map((t) => `<div class="row card" style="margin:0 0 10px;cursor:pointer" data-rjact="sheet" data-name="team" data-arg="${t.id}"><img src="${RJ.covers[t.id === 'tm1' ? 0 : 1]}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover"><div style="flex:1;min-width:0"><b>${esc(t.name)}</b><div class="tiny muted">${esc(t.sub)}</div></div><span class="chip blue">主题队伍</span></div>`).join('')}
-        <div class="row card" style="margin:0 0 10px;cursor:pointer" data-push="poi-detail" data-params='{"id":"p1"}'><span class="§hex">${I('pin', 16)}</span><div style="flex:1"><b>河畔咖啡</b><div class="tiny muted">地点玩法 · 拍下你到达这里的样子</div></div><span class="chip">地点玩法</span></div>
-        <div class="row card" style="margin:0;cursor:pointer" data-push="activity-detail" data-params='{"id":"a1"}'><span class="§hex gold">${I('ticket', 16)}</span><div style="flex:1"><b>外滩夜行</b><div class="tiny muted">只读活动 · 今晚 19:30</div></div>${I('chev', 14)}</div>`;
-      return `<div class="§mapwrap">${RJ.map({ lit: RJ.litBy(['live']), pins: ['p1', 'p2', 'p6'], pinSheet: 'rjpoi', extra: state === 'normal' || state === 'list' ? extra : '', dot: state === 'no-permission' ? null : RJ.geo.V[3][2] })}</div>
-        <div style="position:absolute;top:108px;left:0;right:0;z-index:21">${ui.chips(['全部', '主题队伍', '地点玩法'])}</div>
-        ${state === 'no-permission' ? `<div style="position:absolute;left:0;right:0;top:156px;z-index:21"><div class="banner">${I('pin', 16)}开启定位后才能看到附近的局<button class="link" style="margin-left:auto" data-dialog='{"title":"允许城瘾使用你的位置？","ok":"允许","then":{"state":"normal"}}'>开启</button></div></div>` : ''}
-        <div class="§side" style="top:160px"><button class="glass-btn" data-sheet="range" aria-label="范围">${I('compass', 20)}</button><button class="glass-btn" data-sheet="style" aria-label="地图样式">${I('map', 20)}</button><button class="glass-btn" data-push="my-teams" aria-label="我的队伍" style="position:relative">${I('people', 20)}<span class="badge" style="position:absolute;top:-4px;right:-4px;background:var(--link)">2</span></button></div>
-        <div class="§dock" style="max-height:${state === 'list' || state === 'leader' || state === 'leader-empty' ? 62 : 40}%;overflow-y:auto"><div class="grab" style="margin-bottom:0;cursor:pointer" data-state="${state === 'list' ? 'normal' : 'list'}"></div><div class="tiny faint" style="text-align:center;margin-top:-6px">${state === 'list' ? '下滑收起' : '上滑展开'}</div>${panel}</div>`;
+      const list = state === 'list' || state === 'list-empty';
+      const loaded = state !== 'loading';
+      const rows = nbRows(state);
+      const sheet = TEAM_MODES[state] || state === 'leader' || state === 'leader-empty' || state.indexOf('poi') === 0;
+      const poiOpen = state.indexOf('poi') === 0;
+      const rangeAll = state === 'wide';
+      const rangeText = rangeAll ? '全部距离' : '20 公里';
+      const teamOn = state === 'teams';
+      const place = NB[2];
+      const chips = `<div class="xcxn-chips"><button class="xcxn-chip${teamOn ? '' : ' on'}" data-state="normal">全部</button><button class="xcxn-chip${teamOn ? ' on' : ''}" data-state="teams">主题队伍</button><button class="xcxn-chip" data-state="filter">地点玩法<i class="xcxn-caret${state === 'filter' ? ' up' : ''}"></i></button><button class="xcxn-chip" data-state="filter-shop">商家<i class="xcxn-caret${state === 'filter-shop' ? ' up' : ''}"></i></button></div><div class="xcxn-mode"><button class="${list ? '' : 'on'}" data-state="normal" aria-label="地图">${I('map', 18)}</button><button class="${list ? 'on' : ''}" data-state="list" aria-label="列表"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01"/></svg></button></div>`;
+      const rowHtml = rows.map((r) => `<div class="xcxn-row" data-state="${r.kind === 'team' ? 'team' : 'poi'}" role="button"><img class="${r.round ? 'r' : ''}" src="${r.img}" alt=""><div style="flex:1;min-width:0"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span></div><em class="xcxn-badge ${r.tone}">${esc(r.badge)}</em></div>`).join('');
+      const cards = rows.map((r) => `<div class="xcxn-card" data-state="${r.kind === 'team' ? 'team' : 'poi'}" role="button" aria-label="${esc(r.name)}，${esc(r.badge)}"><img src="${r.img}" alt=""><div class="sh"></div><div class="cp"><em class="${r.tone}">${esc(r.badge)}</em><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></div></div>`).join('');
+      const listPane = list ? `<div class="xcxn-list"><div class="xcxn-sec">${rangeAll ? rangeText : rangeText + '内'} · ${loaded ? rows.length : '—'} 个</div>${rowHtml}${loaded && !rows.length ? '<div class="xcxn-foot">附近暂无节点</div>' : ''}</div>` : '';
+      const mapPane = !list && !sheet ? `<div class="xcxn-strip"><div class="xcxn-head">${esc(nbHeader(rows, loaded))}</div>${loaded && !rows.length && state !== 'error' && state !== 'denied' ? '<div class="xcxn-empty">附近暂无节点</div>' : ''}${rows.length ? `<div class="xcxn-cards">${cards}</div>` : ''}</div><div class="xcxn-corners" style="bottom:${rows.length ? 220 : 150}px"><button class="xcxn-corner" data-sheet="range" aria-label="范围：${rangeText}">${I('compass', 20)}</button><button class="xcxn-corner" data-sheet="style" aria-label="地图样式">${I('map', 20)}</button><button class="xcxn-corner" data-push="my-teams" aria-label="我的队伍">${I('people', 20)}</button></div>` : '';
+      const err = state === 'error' || state === 'denied' ? `<div class="xcxn-err"><b>${state === 'denied' ? '当前内容无法查看' : '附近信息获取失败'}</b><button class="xcxn-btn" data-state="normal">重试</button></div>` : '';
+      const t = NB[0];
+      const mode = TEAM_MODES[state];
+      const teamSheet = mode ? `<div class="xcxn-dim" data-state="normal" aria-label="关闭"></div><div class="xcxn-sheet"><div class="xcxn-grab"></div><button class="xcxn-x" data-state="normal" aria-label="关闭">${I('xmark', 16)}</button><div class="xcxn-h">${esc(t.name)}</div><div class="xcxn-mem">${RJ.memoji.slice(0, t.faces).map((m) => `<img src="${m}" alt="">`).join('')}<span>${esc(t.members)}</span></div><div class="xcxn-note ${mode.tone}">${esc(mode.notice)}</div>${mode.primary ? `<button class="xcxn-btn" ${mode.on}>${esc(mode.primary)}</button>` : ''}${mode.secondary ? `<button class="xcxn-btn s" data-busy data-busy-then='{"state":"normal"}'>${esc(mode.secondary)}</button>` : ''}${mode.foot ? `<span class="xcxn-foot">${esc(mode.foot)}</span>` : ''}<button class="xcxn-report" data-push="report">举报队伍</button></div>` : '';
+      const leadN = state === 'leader-empty' ? 0 : 1;
+      const lead = state === 'leader' || state === 'leader-empty' ? `<div class="xcxn-dim" data-state="normal" aria-label="关闭"></div><div class="xcxn-sheet"><div class="xcxn-grab"></div><button class="xcxn-x" data-state="normal" aria-label="关闭">${I('xmark', 16)}</button><div class="xcxn-h">我的队伍 · 外滩夜行</div><div class="xcxn-sec">申请加入(${leadN})</div>${leadN ? `<div class="xcxn-app"><img src="${RJ.memoji[0]}" alt=""><div style="flex:1"><b>玩家</b><span>持本场票 · 12 分钟前申请</span></div><div class="xcxn-acts"><button class="xcxn-sbtn s" data-dialog='{"title":"拒绝这条申请？","msg":"拒绝后对方不能再申请加入这支队伍。此操作不可撤销。","ok":"拒绝申请","danger":true,"then":{"toast":"已拒绝申请"}}'>拒绝</button><button class="xcxn-sbtn w" data-busy data-busy-then='{"toast":"已同意"}'>同意</button></div></div>` : '<span class="xcxn-foot">暂无申请</span>'}</div>` : '';
+      const drop = state === 'filter' || state === 'filter-shop' ? `<div class="xcxn-dim" style="background:transparent;z-index:25" data-state="normal" aria-label="收起选项"></div><div class="xcxn-mdd" role="listbox">${(state === 'filter' ? [['全部地点', 1], ['里弄建筑', 1], ['街巷漫步', 1]] : [['全部商家', 0]]).map(([l, n]) => `<div role="option" data-state="${state === 'filter' ? 'normal' : 'teams'}"><span>${l}</span><span>${n}</span></div>`).join('')}</div>` : '';
+      const game = state === 'poi-game' || state === 'poi-hint';
+      const expanded = state === 'poi-expand' || state === 'poi-src' || game;
+      const poi = poiOpen ? `<div class="xcxn-dim" style="background:transparent" data-state="normal" aria-label="收起卡片"></div><div class="xcxn-pc${expanded ? ' x' : ''}">${state === 'poi' ? `<div class="xcxn-chip2"><i>${place.letter}</i>${esc(place.chip)}</div><div class="xcxn-ph" data-state="poi-back" role="button" aria-label="翻面看介绍"><img src="${place.img}" alt=""><div class="nm"><b>${esc(place.name)}</b></div></div><div class="xcxn-meta">${esc(place.address)}</div><div class="xcxn-ft"><span data-state="poi-expand" role="button">上滑展开</span><span>${esc(place.chip)}</span></div>` : `<div class="xcxn-backf"><div class="between"><b style="font:700 18px var(--sysd)">${esc(place.name)}</b><button class="xcxn-x" style="position:static" data-state="normal" aria-label="收起">${I('xmark', 16)}</button></div><div class="ad">${esc(place.address)}</div><p>${esc(place.desc)}</p>${game ? `<div class="xcxn-game"><div class="between"><span>地点玩法</span></div><b>地点挑战</b><span class="xcxn-step">1 到场拍照</span><span class="xcxn-step">2 观察答题</span><span class="xcxn-step">3 收藏勋章</span></div><div class="xcxn-row2" data-toast="已复制地点名"><span>小红书</span><span>复制地点名去搜笔记</span></div><div class="xcxn-row2"><span>类型</span><b>${esc(place.tags)}</b></div><div class="xcxn-row2"><span>地址</span><b>${esc(place.address)}</b></div><div class="xcxn-sec">玩家评价</div><div class="xcxn-foot">还没有评价。完成挑战后来写第一条。</div>${state === 'poi-hint' ? '<span class="xcxn-hint">需要定位才能确认你到了这里</span>' : ''}` : `<div class="xcxn-row2"><span>类型</span><b>${esc(place.tags)}</b></div><div class="xcxn-row2"><span>地址</span><b>${esc(place.address)}</b></div><button class="xcxn-report" data-state="${state === 'poi-src' ? 'poi-expand' : 'poi-src'}">资料来源 ${state === 'poi-src' ? '收起' : '展开'}</button>${state === 'poi-src' ? place.sources.map((u) => `<div class="xcxn-foot" data-toast="已复制">${esc(u)}</div>`).join('') : ''}`}${expanded ? `<button class="xcxn-btn" data-state="${game ? 'cam' : 'normal'}">${game ? '开始挑战' : '去这里'}</button>${game ? '<button class="xcxn-btn s">导航</button>' : ''}` : '<div class="xcxn-ft"><span data-state="poi-expand" role="button">上滑展开</span><span>里弄建筑</span></div>'}</div>`}</div>` : '';
+      const cam = state === 'cam' || state === 'cam-full' ? `<div class="xcxn-cam${state === 'cam-full' ? ' full' : ''}"><div class="off">正在打开相机</div><button class="x" data-state="poi-game" aria-label="关闭取景框">${I('xmark', 14)}</button><button class="fs" data-state="${state === 'cam-full' ? 'cam' : 'cam-full'}" aria-label="${state === 'cam-full' ? '退出全屏' : '全屏放大'}">${I(state === 'cam-full' ? 'down' : 'plus', 16)}</button><button class="fl" aria-label="翻转镜头">${I('camera', 16)}</button><button class="shutter" aria-label="拍照"></button></div>` : '';
+      const fail = state === 'fail' ? `<div class="xcxn-dim" data-state="normal"></div><div class="xcxn-sheet"><div class="xcxn-h">要先买这一场的票</div><p class="xcxn-foot">请稍后再试</p><div style="display:flex;gap:10px"><button class="xcxn-btn" data-push="activity-detail">去买票</button><button class="xcxn-btn s" data-state="normal">先不买</button></div></div>` : '';
+      return `<div class="xcxn"><div class="§mapwrap">${RJ.map({ lit: RJ.litBy(['live']), dot: RJ.geo.V[3][2] })}</div><button class="xcxn-back" data-back aria-label="返回">${I('back', 18)}</button><div class="xcxn-top${poiOpen ? ' is-hide' : ''}">${chips}</div>${listPane}${mapPane}${err}${teamSheet}${lead}${drop}${poi}${cam}${fail}</div>`;
     },
     sheets: {
-      team: () => { const t = TEAMS.find((x) => x.id === RJ.arg) || TEAMS[0]; return `<h4>${esc(t.name)}</h4><div class="pad gap12"><div class="row">${RJ.memoji.slice(0, t.faces).map((m, i) => `<img src="${m}" alt="" width="44" height="44" style="border-radius:50%;background:#fff;margin-left:${i ? -12 : 0}px;border:2px solid #000">`).join('')}<span class="small muted" style="margin-left:6px">${esc(t.sub)}</span></div><div class="card small muted">一起走外滩源一小圈，路上解三道谜题。新手友好。</div><div class="row"><button class="btn secondary" data-asheet='{"items":[{"t":"举报队伍","push":"report"},{"t":"复制地点名去搜笔记","toast":"已复制"}]}'>更多</button><button class="btn primary" data-sheet="apply">申请加入</button></div><button class="btn secondary" data-push="team-detail" data-params='{"id":"${t.id}"}'>查看队伍</button><button class="link" data-push="report">举报队伍</button></div>`; },
       apply: () => `<h4>申请加入这支队伍</h4><div class="field"><textarea maxlength="200" placeholder="想跟队长说一句（可选）：同场打算、几个人…" aria-label="想跟队长说一句（可选）：同场打算、几个人…"></textarea></div><div class="pad"><button class="btn primary" data-busy data-busy-then='{"toast":"已申请加入，等队长同意"}'>提交申请</button></div>`,
-      leader: (ctx) => { const empty = ctx.state === 'leader-empty'; const n = empty ? 0 : 1; return `<h4>我的队伍 · 外滩夜行 周五场</h4><div class="pad"><div class="small muted" style="margin-bottom:10px">申请加入(${n})</div>${empty ? '<div class="small" style="text-align:center;padding:24px 0">暂无申请</div>' : `<div class="row" style="align-items:flex-start;gap:10px"><img src="${RJ.memoji[1]}" alt="" width="44" height="44" style="border-radius:50%;background:#fff"><div style="flex:1"><b>小北</b><div class="small">同场两个人，十九点半到外滩源</div></div><div class="row" style="gap:6px"><button class="btn secondary small" data-dialog='{"title":"拒绝这条申请？","msg":"拒绝后对方不能再申请加入这支队伍。此操作不可撤销。","ok":"拒绝申请","danger":true,"then":{"toast":"已拒绝申请"}}'>拒绝</button><button class="btn primary small" data-busy data-busy-then='{"toast":"已同意"}'>同意</button></div></div>`}</div>`; },
-      range: () => `<h4>范围</h4><div class="group" data-pickgroup>${['1 km', '3 km', '5 km', '全城'].map((r, i) => `<div class="cell${i === 1 ? ' on' : ''}" data-rjact="pick" data-toast="范围：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
-      style: () => `<h4>地图样式</h4><div class="group" data-pickgroup>${['夜色', '标准', '卫星'].map((r, i) => `<div class="cell${i === 0 ? ' on' : ''}" data-rjact="pick" data-toast="地图样式：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
+      range: () => `<h4>范围</h4><div class="group" data-pickgroup>${['1 km', '3 km', '5 km', '10 km', '20 km'].map((r, i) => `<div class="cell${i === 4 ? ' on' : ''}" data-rjact="pick" data-toast="范围：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
+      style: () => `<h4>地图样式</h4><div class="group" data-pickgroup>${['白', '黑', '纸本', '2077'].map((r, i) => `<div class="cell${i === 1 ? ' on' : ''}" data-rjact="pick" data-toast="地图样式：${r}"><div class="tx"><b>${r}</b></div><span class="§chk">${I('check', 18)}</span></div>`).join('')}</div><div class="pad" style="margin-top:12px"><button class="btn primary" data-close>完成</button></div>`,
     },
-    bind: (root, ctx) => { if (ctx.state === 'leader' || ctx.state === 'leader-empty') setTimeout(() => { if (RJ.alive(root)) P.openSheet('leader'); }, 400); },
   });
 })(window.Proto);
