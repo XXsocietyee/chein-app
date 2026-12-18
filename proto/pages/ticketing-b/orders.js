@@ -42,13 +42,13 @@
   function orderCard(o) {
     const s = S[o.status];
     let acts = '';
-    if (o.status === 'pending_payment') acts = `<button${A({ dialog: cancelDialog(o) })} aria-label="取消订单">取消</button><button class="pri" data-tb="order-pay" data-id="${o.id}" aria-label="去支付">去支付</button>`;
+    if (o.status === 'pending_payment') acts = `<button${A({ dialog: cancelDialog(o) })} aria-label="取消订单">取消订单</button><button class="pri" data-tb="order-pay" data-id="${o.id}" aria-label="立即支付">立即支付</button>`;
     else if (o.status === 'not_started' || o.status === 'in_progress') {
-      acts = (o.status === 'not_started' ? (o.free ? `<button${A({ dialog: freeDialog(o) })} aria-label="取消报名">取消</button>` : `<button${A({ push: 'refund', params: { id: o.id } })} aria-label="取消并退款">退款</button>`) : '')
-        + `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看详情">详情</button>`;
-    } else if (o.status === 'manual_refund') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看处理进度">进度</button>`;
-    else if (o.status === 'refunding' || o.status === 'refunded') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看退款详情">退款详情</button>`;
-    else acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看详情">详情</button>`;
+      acts = (o.status === 'not_started' ? (o.free ? `<button${A({ dialog: freeDialog(o) })} aria-label="取消报名">取消报名</button>` : `<button${A({ push: 'refund', params: { id: o.id } })} aria-label="取消并退款">取消并退款</button>`) : '')
+        + `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}">${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}</button>`;
+    } else if (o.status === 'manual_refund') acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看处理进度">查看处理进度</button>`;
+    else if (o.status === 'refunding' || o.status === 'refunded') acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看退款详情">查看退款详情</button>`;
+    else acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看详情">查看详情</button>`;
     const amtLabel = o.status === 'pending_payment' ? '待付款' : '实付款';
     return `<div class="ticketing-b-ob ticketing-b-ins" data-ob="${o.id}"${A({ push: 'order-detail', params: { id: o.id } })}>
       <div class="con"><div class="tu" style="background-image:url(${o.img})"></div><div class="inf">
@@ -63,21 +63,20 @@
     id: 'order-list', title: '我的订单', area: '订单与退款', route: '/subpackageMember/order/order',
     states: ['normal', 'loading', 'empty', 'error', 'partial', 'signed-out', 'no-permission'],
     refs: { normal: 'D04-order-card-fix', empty: 'D01-order-empty', loading: 'D05-order-loading' },
-    nav: { title: '', right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '我的发票', push: 'invoice-list' }, { t: '优惠券', push: 'coupon-wallet' }, { t: '票夹', push: 'ticket-wallet' }, { t: '联系客服', sheet: 'cs' }] } } }] },
+    nav: { title: '' },
     sheets: { cs: B.csSheet },
     render: ({ state }) => {
       const head = `<div class="ticketing-b-lt">我的订单</div>`;
       const chips = ui.chips(TABS.map((t) => t[0]), state === 'normal' || state === 'partial' ? OL.tab : 0);
-      if (state === 'signed-out') return head + chips + ui.signedOut({ title: '登录后查看订单', detail: '登录后同步你的报名与购票记录' });
-      if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看订单', detail: '商家身份没有游玩订单，切换到玩家身份后查看', action: { label: '去我的项目', on: { push: 'my-projects' } } });
-      if (state === 'loading') return head + chips + '<div style="height:14px"></div>' + ui.skeleton('list');
-      if (state === 'error') return head + chips + ui.error({ title: '订单加载失败', detail: '网络开小差了，请稍后重试' });
-      if (state === 'empty') return head + chips + ui.empty({ icon: 'ticket', title: '还没有城市路线订单', detail: '报名活动或购买主题后，订单会出现在这里', action: { label: '去发现城市路线', on: { push: 'topic-list' } } });
-      return `${head}${chips}<div style="height:14px"></div>
+      if (state === 'signed-out') return head + ui.error({ icon: 'person', title: '登录后查看订单', detail: ' ', label: '登录', on: { push: 'login' } });
+      if (state === 'no-permission') return head + ui.error({ title: '当前身份不能查看订单', detail: ' ', label: '重试' });
+      if (state === 'loading') return head + ui.skeleton('list');
+      if (state === 'error') return head + ui.error({ title: '订单加载失败', detail: ' ' });
+      if (state === 'empty') return head + ui.empty({ icon: 'ticket', title: '还没有城市路线订单', action: { label: '去发现城市路线', on: { push: 'topic-list' } } });
+      return `${head}${chips}<div style="height:8px"></div>
         ${state === 'partial' ? `<div class="banner err">${I('warn', 16)}订单刷新失败<button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>` : ''}
         <div data-olist>${B.orders.map(orderCard).join('')}</div>
-        <div data-oempty hidden>${ui.empty({ icon: 'tray', title: '当前筛选暂无订单', action: { label: '查看全部订单', primary: false, on: { tb: 'ol-all' } } })}</div>
-        <div class="ticketing-b-endnote" data-oend>没有更多订单了</div>`;
+        <div data-oempty hidden>${ui.empty({ icon: 'tray', title: '当前筛选暂无订单' })}</div>`;
     },
     bind: (root, ctx) => {
       root.__tbState = ctx.state;
@@ -88,7 +87,6 @@
         const key = TABS[i][1]; let n = 0;
         root.querySelectorAll('[data-ob]').forEach((c) => { const on = !key || B.order(c.dataset.ob).status === key; c.hidden = !on; if (on) n++; });
         const em = root.querySelector('[data-oempty]'); if (em) em.hidden = n > 0;
-        const end = root.querySelector('[data-oend]'); if (end) end.hidden = n === 0;
       };
       chips.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => {
         if (ctx.state === 'loading' || ctx.state === 'error') { P.toast('加载完成后可筛选'); return; }
