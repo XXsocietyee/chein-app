@@ -7,20 +7,7 @@
   const lineIc = (body) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" stroke="#F8F8F8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`);
   // owner 12-12: keep the 3D 主题/玩法 icons, shown as square tiles
   P.tplTabIcons = { topic: 'assets/core/tpl-tab-topic.svg', game: 'assets/core/tpl-tab-game.svg' };
-  /* audit-3 P1: the full-width 'wide' tab bar underline hugs the label (never starts at x=0 or spans the whole cell).
-     Overrides the framework's placeThumb for that variant only; every other variant keeps proto.js maths. */
-  const basePlace = ui.placeThumb;
-  ui.placeThumb = (seg, b) => {
-    const thumb = seg.querySelector('.thumb');
-    if (b && thumb && /\bcyt-wide\b/.test(seg.className)) {
-      const lb = b.querySelector('.lb');
-      const w = lb && lb.offsetWidth ? lb.offsetWidth : Math.min(36, b.offsetWidth);
-      const x = lb && lb.offsetWidth ? lb.offsetLeft : (b.offsetWidth - w) / 2;
-      thumb.style.left = (b.offsetLeft + x) + 'px'; thumb.style.width = w + 'px';
-      return;
-    }
-    basePlace(seg, b);
-  };
+  /* owner 12-17 xcx parity: cy-tabs variant=wide keeps the framework's full-cell underline (the audit-3 label-hugging override is gone). */
 
   /* ---------- xcx parity (owner 12-17): small helpers that draw the mini-program's own cy-empty / cy-error / cy-skeleton ---------- */
   const X = (P.xcx = P.xcx || {});
@@ -151,32 +138,149 @@
     },
   });
 
-  /* 俱乐部 — clubs only. Posts are a separate page (post-feed) per owner review 12-11. */
+  /* ---------- mini-program cy-post-card (Figma 297:1827): avatar 36 · nick / club · time · body · one image or strip · 赞 评论 转发 · 分享 ---------- */
+  const PI = {
+    heart: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 19.8s-7.5-4.4-7.5-10.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.6c0 5.8-7.5 10.2-7.5 10.2z"/>',
+    heartF: '<path fill="currentColor" d="M12 19.8s-7.5-4.4-7.5-10.2A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.6c0 5.8-7.5 10.2-7.5 10.2z"/>',
+    comment: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 4.5c4.6 0 8 3 8 6.6s-3.4 6.6-8 6.6c-.8 0-1.6-.1-2.4-.3L5.5 19.5l.9-3.2C5 15 4 13.2 4 11.1c0-3.6 3.4-6.6 8-6.6z"/>',
+    repost: '<path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M17 3.5l3 3-3 3M4 11V9.5a3 3 0 0 1 3-3h13M7 20.5l-3-3 3-3M20 13v1.5a3 3 0 0 1-3 3H4"/>',
+    plus: '<path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 6v12M6 12h12"/>',
+  };
+  const psv = (k, n) => `<svg width="${n || 20}" height="${n || 20}" viewBox="0 0 24 24" aria-hidden="true">${PI[k]}</svg>`;
+  X.post = (p, o) => {
+    const opt = o || {};
+    const imgs = p.imgs || (p.img ? [p.img] : []);
+    const media = imgs.length === 1 ? `<div class="xp-one"><img src="${imgs[0]}" alt="" data-xp="pic"></div>` : imgs.length > 1 ? `<div class="xp-strip">${imgs.map((m) => `<img src="${m}" alt="" data-xp="pic">`).join('')}</div>` : '';
+    return `<article class="xp" data-push="post-detail" data-params='${esc(JSON.stringify({ id: p.id }))}' aria-label="查看${esc(p.who || '城瘾玩家')}的动态">
+      <div class="xp-av"><img src="${p.face || data.me.avatar}" alt="">${opt.follow ? `<button class="xp-fl" data-xp="follow" aria-label="关注 ${esc(p.who)}">${psv('plus', 9)}</button>` : ''}</div>
+      <div class="xp-main"><div class="xp-nick">${esc(p.who || '城瘾玩家')}</div><div class="xp-meta">${p.where ? `<span class="cl"${opt.club ? ' data-xp="club"' : ''}>${esc(p.where)}</span> · ` : ''}${esc(p.when || '')}</div>
+      ${p.text ? `<div class="xp-text">${esc(p.text)}</div>` : ''}${media}
+      <div class="xp-acts"><span class="l"><button class="xp-a" data-xp="like" data-n="${p.likes || 0}" aria-label="点赞，当前 ${p.likes || 0}">${psv('heart')}<span>${p.likes || ''}</span></button><button class="xp-a" data-xp="comment" aria-label="查看评论，当前 ${p.comments || 0}">${psv('comment')}<span>${p.comments || ''}</span></button>${opt.repost ? `<button class="xp-a" data-xp="repost" aria-label="转发">${psv('repost')}<span></span></button>` : ''}</span><button class="xp-a xp-sh" data-xp="share" aria-label="分享到微信"><img src="assets/xcx/icon_share.png" alt=""></button></div></div></article>`;
+  };
+  X.css('xcx-post', `
+.xp{position:relative;display:block;padding:12px 16px 6px;border-bottom:.5px solid rgba(255,255,255,.08);cursor:pointer}
+.xp-av{position:absolute;left:16px;top:12px;width:36px;height:36px}
+.xp-av img{width:100%;height:100%;border-radius:50%;border:1.5px solid rgba(255,255,255,.16);box-sizing:border-box;object-fit:cover;background:#1C1C1E}
+.xp-fl{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;padding:0;border-radius:50%;border:2px solid #000;background:#F8F8F8;color:#0A0A0A;display:grid;place-items:center;cursor:pointer}
+.xp-fl.on{background:#30D158}
+.xp-main{padding-left:48px;min-width:0}
+.xp-nick{min-height:20px;font:600 14px var(--sys);color:#F8F8F8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp-meta{margin-top:1px;font-size:12px;color:#A8A8A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp-text{margin-top:8px;font-size:14px;line-height:1.5;color:#F8F8F8;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.xp-one{margin-top:8px;max-height:420px;overflow:hidden;border-radius:8px}.xp-one img{display:block;width:100%;border-radius:8px;background:#141416}
+.xp-strip{display:flex;gap:6px;overflow-x:auto;margin:8px -16px 0 -64px;padding:0 16px 0 64px;scrollbar-width:none}.xp-strip img{flex:none;height:232px;max-width:280px;border-radius:8px;object-fit:cover}
+.xp-acts{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:2px -9px 0}
+.xp-acts .l{display:flex;align-items:center;gap:2px}
+.xp-a{min-width:44px;min-height:44px;padding:0 9px;display:flex;align-items:center;gap:4px;border:0;background:none;color:#C7C7C7;font:400 12px var(--sys);cursor:pointer}
+.xp-a.on[data-xp="like"]{color:#FF453A}.xp-a.on[data-xp="repost"]{color:#30D158}
+.xp-sh img{width:20px;height:20px;filter:invert(1);opacity:.8}
+`);
+  // delegated: like / repost / follow / share on any X.post card
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('.xp [data-xp]'); if (!t) return;
+    const k = t.dataset.xp; if (k === 'pic') { e.stopPropagation(); return; }
+    e.stopPropagation(); e.preventDefault();
+    if (k === 'like') { const on = !t.classList.contains('on'); t.classList.toggle('on', on); t.querySelector('svg').innerHTML = on ? PI.heartF : PI.heart; t.querySelector('span').textContent = (+t.dataset.n + (on ? 1 : 0)) || ''; }
+    else if (k === 'repost') { t.classList.toggle('on'); P.toast(t.classList.contains('on') ? '已转发' : '已撤销转发'); }
+    else if (k === 'follow') { t.classList.add('on'); t.innerHTML = '<svg width="9" height="9" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m6 12.5 4 4L18 8"/></svg>'; P.toast('已关注'); setTimeout(() => t.remove(), 900); }
+    else if (k === 'comment') { const pr = t.closest('.xp'); P.nav.push('post-detail', JSON.parse(pr.dataset.params || '{}')); }
+    else if (k === 'club') P.nav.push('club-detail', { id: 'c1' });
+    else if (k === 'share') P.openSheet('share');
+  }, true);
+
+  /* 发现 = pages/talent/list/index.wxml: 顶栏(左上铃铛 + 居中「发现」) → cy-tabs fill wide 帖文 / 俱乐部(默认俱乐部).
+     俱乐部: 「创建你自己的俱乐部」行 → 一张完整列表(我创建的 → 我加入的 → 同城其他)cy-club-card;空 = cy-empty 还没有俱乐部 + 创建俱乐部.
+     帖文: r2-store 通票卡 + 全站帖文 cy-post-card. (id stays 'clubs' for the dock; the dock's own 帖文 tab is the owner override.) */
+  X.css('xcx-clubs', `
+.screen[data-page="clubs"]{background:#0A0A0B}
+.screen[data-page="clubs"]>.nav .t{font:700 18px var(--sysd)}
+.xc-bell{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;cursor:pointer;position:relative;padding:0}
+.xc-bell img{width:22px;height:22px;filter:brightness(0) invert(1)}
+.xc-bell i{position:absolute;top:4px;left:4px;min-width:15px;height:15px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:#C7242B;color:#fff;font:700 11px/15px var(--sys);font-style:normal}
+.xc-tabs{margin:0 0 8px}
+.xc-body{padding:0 16px}
+.xc-create{margin-top:16px;padding-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.xc-create b{flex:1;min-width:0;font:700 18px/1.4 var(--sysd);color:#F8F8F8}
+.xc-create button{flex:none;padding:7px 14px;border-radius:16px;border:.5px solid rgba(255,255,255,.16);background:transparent;color:#F8F8F8;font:700 12px var(--sys);cursor:pointer}
+.xc-sec{margin-top:24px;display:flex;flex-direction:column;gap:12px}
+.xc-card{position:relative;display:flex;flex-direction:column;box-sizing:border-box;min-height:214px;padding:14px 12px;gap:6px;overflow:hidden;border-radius:22px;color:#fff;background:#30383d;cursor:pointer;transition:opacity .15s}
+.xc-card:active{opacity:.88}
+.xc-card>img,.xc-card .gr{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;object-fit:cover}
+.xc-card .gr{background:linear-gradient(180deg,rgba(0,0,0,.24) 0%,rgba(0,0,0,.14) 32%,rgba(0,0,0,.7) 60%,rgba(0,0,0,.94) 100%)}
+.xc-top,.xc-bd{position:relative}
+.xc-top{display:flex;align-items:center;gap:8px;min-height:28px}
+.xc-top .f{flex:1}
+.xc-city{display:flex;align-items:center;gap:4px;font-size:12px;line-height:15px;color:rgba(255,255,255,.9)}
+.xc-city img,.xc-data img,.xc-arr{width:12px;height:12px;flex:none}
+.xc-sp{flex:1;min-height:1px}
+.xc-bd{display:flex;flex-direction:column;gap:4px}
+.xc-name{font:700 18px/25px var(--sysd)}
+.xc-data{display:flex;align-items:center;gap:5px;font-size:11px;line-height:15px;color:rgba(255,255,255,.84)}
+.xc-bot{display:flex;align-items:flex-end;gap:8px;min-height:12px}
+.xc-tags{display:flex;flex:1;flex-wrap:wrap;gap:6px;min-width:0}
+.xc-tag{padding:3px 7px;border-radius:12px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.82);font-size:11px;line-height:14px}
+.xc-arr{margin-left:auto}
+.xc-state{margin:12px 0;display:flex;align-items:center;gap:8px;font-size:12px;color:#C7C7C7}
+.xc-state .sp{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+.xc-inl{display:flex;align-items:center;gap:10px;margin:12px 0;padding:12px 14px;border-radius:16px;background:#141416;font-size:13px}
+.xc-inl div{flex:1}.xc-inl b{display:block;font-weight:600}.xc-inl small{display:block;margin-top:2px;color:#A8A8A8;font-size:12px}
+.xc-inl button{border:0;border-radius:999px;background:#F8F8F8;color:#0A0A0A;font:600 12px var(--sys);height:32px;padding:0 14px;cursor:pointer}
+.xc-store{position:relative;display:flex;align-items:center;gap:16px;margin:16px;padding:24px;border-radius:20px;background:#3B3B3D;cursor:pointer}
+.xc-store::before,.xc-store::after{content:"";position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#0A0A0B}
+.xc-store::before{left:-7px}.xc-store::after{right:-7px}
+.xc-store .mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.xc-store .mn b{font:700 16px var(--sysd)}.xc-store .mn small{font-size:11px;color:#C7C7C7}
+.xc-store .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.xc-store .tg span{max-width:110px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.1);font-size:10px;color:#C7C7C7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xc-store .sd{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.xc-store .sd b{font:800 18px var(--sysd)}.xc-store .sd span{min-height:32px;line-height:32px;padding:0 14px;border-radius:999px;background:#F8F8F8;color:#0A0A0A;font:600 11px var(--sys)}
+.screen[data-page="clubs"].mer{background:#F3F4F4;color:#111114}
+`);
+  const COVER = 'assets/xcx/club-default-cover.jpg';
+  const clubCard = (c, i) => `<div class="xc-card" role="button" aria-label="查看俱乐部：${esc(c.name)}" data-push="club-detail" data-params='${esc(JSON.stringify({ id: c.id }))}' style="animation:home-search-rise .45s var(--spring) both;animation-delay:${i * 30}ms"><img src="${c.cover || COVER}" alt=""><span class="gr" aria-hidden="true"></span>
+    <div class="xc-top">${c.joined ? '<span class="xc-tag">已加入</span>' : ''}<span class="f"></span>${c.city ? `<span class="xc-city"><img src="assets/xcx/card-pin.svg" alt="">${esc(c.city)}</span>` : ''}</div><div class="xc-sp"></div>
+    <div class="xc-bd"><span class="xc-name">${esc(c.name)}</span><span class="xc-data"><img src="assets/xcx/card-members.svg" alt="">${c.members} 位成员 · ${c.groups} 个近期团</span><div class="xc-bot"><div class="xc-tags">${(c.tags || ['免费加入']).map((t) => `<span class="xc-tag">${esc(t)}</span>`).join('')}</div><img class="xc-arr" src="assets/xcx/card-chevron.svg" alt="" aria-hidden="true"></div></div></div>`;
+  const MY = [{ id: 'c1', name: '外滩夜行俱乐部', city: '上海', members: 26, groups: 3 }];
+  const NEAR = [{ id: 'c3', name: '苏州河骑行社', city: '上海', members: 12, groups: 2 }];
   P.page({
-    id: 'clubs', title: '俱乐部', area: '核心', route: '/pages/talent/list/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'denied', 'refreshing', 'merchant', 'merchant-empty', 'merchant-city'],
-    refs: { normal: 'A14-talent-mine-content', empty: 'A16-talent-nearby-empty' },
-    bg: () => data.clubs[0] && data.clubs[0].img,
-    nav: { left: `<button class="glass-btn" data-push="notifications" aria-label="通知">${P.icon('bell', 21)}</button>`, right: [{ icon: 'search', label: '搜索', on: { push: 'search' } }] },
+    id: 'clubs', title: '发现', area: '核心', route: '/pages/talent/list/index', large: false,
+    states: ['normal', 'nearby', 'empty', 'loading', 'error', 'signed-out', 'denied', 'refreshing', 'feed', 'feed-loading', 'feed-empty', 'feed-error', 'feed-signed-out', 'merchant', 'merchant-empty', 'merchant-city'],
+    refs: { normal: 'A14-talent-mine-content', nearby: 'A15-talent-nearby-content', empty: 'A16-talent-nearby-empty' },
+    nav: { title: '发现', keepLeft: true, left: `<button class="xc-bell" data-push="im-list" aria-label="站内消息"><img src="assets/xcx/icon_bell.svg" alt=""></button>` },
     render: ({ state }) => {
-      if (state === 'signed-out') return ui.signedOut({ title: '登录后查看我的俱乐部', detail: '登录后可查看我的俱乐部' });
-      if (state === 'denied') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>当前身份不能查看俱乐部</b><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
-      if (state === 'error') return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}${ui.error({ title: '俱乐部列表加载失败', detail: '俱乐部列表加载失败，请重试' })}`;
-      const merchant = state === 'merchant' || state === 'merchant-empty' || state === 'merchant-city';
-      const card = (c) => `<div class="pcard club-card" style="background-image:url(${c.img})" data-push="club-detail" data-params='{"id":"${c.id}"}'><span class="tl chip">${P.icon('pin', 12)}${c.city}</span><div class="cap"><b>${c.name}</b><span>${P.icon('people', 13)} ${c.members} 位成员 · ${c.groups} 个近期团</span><div style="margin-top:8px"><span class="chip">${c.free ? '免费加入' : '需申请'}</span></div></div></div>`;
-      const list = (arr, k) => state === 'loading' ? ui.skeleton('cards') : state === 'empty'
-        ? ui.empty({ icon: 'people', title: '还没有俱乐部', action: { label: '创建俱乐部', on: { push: 'club-create' } } })
-        : state === 'merchant-empty'
-          ? ui.empty({ icon: 'people', title: '本城还没有俱乐部' })
-          : arr.map(card).join('');
-      const create = merchant || state === 'empty' || state === 'merchant-empty' ? '' : `<div class="between" style="margin:20px 16px 14px"><b style="font:700 17px var(--sysd)">创建你自己的俱乐部</b><button class="btn secondary small" data-push="club-create">创建俱乐部</button></div>`;
-      const refreshing = state === 'refreshing' ? `<div class="banner" style="margin:12px 16px">正在更新俱乐部</div>` : '';
-      const cityErr = state === 'merchant-city' ? `<div class="banner err" style="margin:12px 16px">${I('warn', 16)}<span style="flex:1"><b>同城范围暂未确认</b><div class="small">网络异常，同城范围暂未确认</div></span><button class="link" data-busy data-busy-then='{"state":"merchant"}'>重试</button></div>` : '';
-      const nearby = list(data.clubs.slice().reverse(), 2);
-      return `${ui.seg(['推荐', '我加入的', '附近'], 0, 'cl', 'wide')}${refreshing}${cityErr}${create}
-        ${ui.pane('cl', 0, merchant ? nearby : list(data.clubs, 0))}
-        ${ui.pane('cl', 1, merchant ? nearby : (state === 'empty' || state === 'loading' ? '' : `<div class="between" style="margin:0 16px 12px"><span class="small muted">已加入 1 个俱乐部</span><button class="btn small secondary" data-push="club-mine">管理我的俱乐部</button></div>`) + list(data.clubs.slice(0, 1), 1))}
-        ${ui.pane('cl', 2, nearby)}`;
+      const feedTab = /^feed/.test(state);
+      const merchant = /^merchant/.test(state);
+      const tabs = `<div class="xc-tabs">${ui.seg(['帖文', '俱乐部'], feedTab ? 0 : 1, 'disc', 'wide')}</div>`;
+      /* ===== 帖文 ===== */
+      const store = merchant ? '' : `<div class="xc-store" data-push="market" role="button" aria-label="上海通票 ¥99.00"><div class="mn"><b>上海通票</b><small>5 个主题</small><div class="tg"><span>外滩夜行档案</span><span>城市相机</span><span>高温末日逃生</span></div></div><div class="sd"><b>¥99.00</b><span>获取通票</span></div></div>`;
+      let feed;
+      if (state === 'feed-loading') feed = X.skList(3);
+      else if (state === 'feed-error') feed = X.error({ title: '动态加载失败', sub: '网络开小差了，请稍后重试' });
+      else if (state === 'feed-signed-out') feed = X.error({ title: '登录后查看帖文', retry: '登录', on: { push: 'login' } });
+      else if (state === 'feed-empty') feed = X.empty({ title: '还没有帖文' });
+      else {
+        const FACES = ['assets/member/memoji-2.webp', 'assets/member/memoji-1.webp', 'assets/member/memoji-3.webp'];
+        const posts = [{ id: 'p0', who: '城瘾官方', where: '城瘾', when: '2 分钟前', text: '外滩夜行路线本周更新：第 3 站换成老码头，夜里灯光最好看。今晚 19:30 集合。', imgs: ['assets/fe-night.jpg', 'assets/shanghai-slice.jpg', 'assets/flavor-tour.jpg'], likes: 391, comments: 36 }]
+          .concat(data.posts.map((p) => Object.assign({}, p)))
+          .map((p, i) => Object.assign(p, { face: FACES[i % FACES.length] }));
+        feed = posts.map((p) => X.post(p, { follow: true, club: true, repost: true })).join('');
+      }
+      const feedPane = `${state === 'feed-loading' || state === 'feed-error' || state === 'feed-signed-out' ? '' : store}${feed}<div style="height:70px"></div>`;
+      /* ===== 俱乐部 ===== */
+      let club;
+      if (state === 'loading') club = `<div class="xc-create"><b>创建你自己的俱乐部</b><button data-push="club-create">创建俱乐部</button></div><div style="margin:24px -16px 0">${X.skCard(3)}</div>`;
+      else if (state === 'error' || state === 'signed-out' || state === 'denied') {
+        const t = state === 'signed-out' ? '登录后查看我的俱乐部' : state === 'denied' ? '当前身份不能查看俱乐部' : '俱乐部列表加载失败';
+        club = `<div class="xc-create"><b>创建你自己的俱乐部</b><button data-push="club-create">创建俱乐部</button></div><div style="min-height:460px;display:flex;flex-direction:column;justify-content:center">${X.error({ title: t, sub: state === 'error' ? '网络开小差了，请稍后重试' : '', retry: state === 'signed-out' ? '登录' : '重试', on: state === 'signed-out' ? { push: 'login' } : undefined })}</div>`;
+      } else {
+        const list = state === 'empty' || state === 'merchant-empty' ? [] : merchant ? NEAR.concat([{ id: 'c2', name: '苏州河摄影社', city: '上海', members: 58, groups: 1 }]) : state === 'nearby' ? NEAR : MY;
+        const create = merchant || !list.length ? '' : `<div class="xc-create"><b>创建你自己的俱乐部</b><button data-push="club-create" aria-label="创建俱乐部">创建俱乐部</button></div>`;
+        const refresh = state === 'refreshing' ? '<div class="xc-state" role="status"><span class="sp"></span>正在更新俱乐部</div>' : '';
+        const city = state === 'merchant-city' ? '<div class="xc-inl" role="alert"><div><b>同城范围暂未确认</b><small>网络异常，请稍后重试</small></div><button data-busy data-busy-then=\'{"state":"merchant"}\'>重试</button></div>' : '';
+        const body = list.length ? `<div class="xc-sec">${list.map(clubCard).join('')}</div>`
+          : `<div class="xc-sec">${merchant ? X.empty({ title: '本城还没有俱乐部' }) : X.empty({ title: '还没有俱乐部', cta: '创建俱乐部', on: { push: 'club-create' } })}</div>`;
+        club = create + refresh + city + body;
+      }
+      return `${tabs}${ui.pane('disc', 0, feedPane, feedTab ? 0 : 1)}${ui.pane('disc', 1, `<div class="xc-body">${club}</div><div style="height:70px"></div>`, feedTab ? 0 : 1)}`;
     },
   });
 
