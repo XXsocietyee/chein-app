@@ -15,7 +15,7 @@ custom sheet overlay, where it has no effect.
 
 ### CheinUI/Sources — 69 sites (migrated on this branch)
 
-Status: 24 migrated, 34 already correct, 11 left for the owner.
+Status: 25 migrated (the L12 gift menu moved to B in the App pass), 34 already correct, 10 left for the owner.
 
 | Type | Before | After |
 |---|---|---|
@@ -29,13 +29,15 @@ Status: 24 migrated, 34 already correct, 11 left for the owner.
 | platform fallback | 5 | 5 |
 | **Total** | 69 | 69 |
 
-### App/ — 427 sites (inventory only; not migrated)
+### App/ — 427 sites (migrated in the second pass)
 
 The brief scopes migration to the CheinUI feature folders (L01–L20). `App/` is the older UIKit-era app
-(`CY*` design system, 3 files import CheinDesign), so these rows are the to-do list for whoever owns it.
-Status: 141 mismatches, 286 correct.
+(`CY*` design system, 3 files import CheinDesign). The owner's follow-up brief put its wrong-kind rows in scope.
+Status: 141 mismatches → 132 migrated, 6 kept for the owner (KEPT rows), 1 already correct (an inventory error) and
+2 unused components; 286 were already correct. The "Correct per rule" column is now the shipped state apart from
+the KEPT rows. More sites found while migrating are listed at the end.
 
-| Type | Current | Correct per rule |
+| Type | Before | Correct per rule (now shipped) |
 |---|---|---|
 | A | 7 | 25 |
 | B | 39 | 31 |
@@ -135,25 +137,25 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/ActivityAddToCalendar.swift:48` | system EventKit calendar event editor | D | D | OK | system form editor, full height |
 | `App/ActivityAddToCalendar.swift:51` | detents for calendar event editor | D | D | OK | form editor needs large |
 | `App/ActivityDetailView.swift:64` | guest LoginView sign-in | D | D | OK | sign-in form |
-| `App/ActivityHostCancelView.swift:119` | host cancel-activity preview/confirm list | C | D | MISMATCH | list form with refund preview, states; scrolls at medium |
-| `App/AIGuide/AIGuideSheet.swift:85` | AI guide journal + prompt lines list | C | D | MISMATCH | growing list of guide entries scrolls |
-| `App/AISafetyPrecheckGate.swift:157` | AI safety blocking report issue list | C | D | MISMATCH | issue list, variable length; scrolls |
-| `App/AISafetyPrecheckGate.swift:159` | detents for AI safety report | C | D | MISMATCH | issue list, variable length; scrolls |
+| `App/ActivityHostCancelView.swift:119` | host cancel-activity preview/confirm list | C | D | MIGRATED | list form with refund preview, states; scrolls at medium |
+| `App/AIGuide/AIGuideSheet.swift:85` | AI guide journal + prompt lines list | C | D | MIGRATED | growing list of guide entries scrolls |
+| `App/AISafetyPrecheckGate.swift:157` | AI safety blocking report issue list | C | D | MIGRATED | issue list, variable length; scrolls |
+| `App/AISafetyPrecheckGate.swift:159` | detents for AI safety report | C | D | MIGRATED | issue list, variable length; scrolls |
 | `App/ApprovedReleaseOriginalRecovery.swift:175` | release original recovery records | D | D | OK | records list, content heavy |
 | `App/ApprovedReleaseOriginalRecovery.swift:233` | saved release summary result | D | D | OK | detail summary view |
-| `App/ApprovedReleasePreparationView.swift:103` | publish confirmation with release summary form | C | D | MISMATCH | summary section form, multi-row; scrolls at medium |
-| `App/ApprovedTopicReviewRequestView.swift:100` | submit-for-review confirmation with summary | C | D | MISMATCH | summary form plus body text; scrolls at medium |
-| `App/ApprovedTopicSelectedCoverSection.swift:44` | owned topic cover image viewer | D | E | MISMATCH | photo viewer belongs full-screen |
+| `App/ApprovedReleasePreparationView.swift:103` | publish confirmation with release summary form | C | D | MIGRATED | summary section form, multi-row; scrolls at medium |
+| `App/ApprovedTopicReviewRequestView.swift:100` | submit-for-review confirmation with summary | C | D | MIGRATED | summary form plus body text; scrolls at medium |
+| `App/ApprovedTopicSelectedCoverSection.swift:44` | owned topic cover image viewer | D | E | MIGRATED | photo viewer belongs full-screen |
 | `App/BundleAppealView.swift:76` | appeal reason picker (2 options) | C | C | OK | small picker ≤6 options |
 | `App/BundleDetailView.swift:179` | bundle order summary + pay | C | C | OK | compact purchase summary, grows to large |
-| `App/CastViews.swift:264` | cast member card with clues list | C | D | MISMATCH | clue list scrolls; medium-only traps content |
+| `App/CastViews.swift:264` | cast member card with clues list | C | D | MIGRATED | clue list scrolls; medium-only traps content |
 | `App/CatalogShareCardView.swift:320` | system share activity sheet for image | C | C | OK | system share sheet half height |
 | `App/CatalogShareCardView.swift:323` | detents for system share sheet | C | C | OK | system share sheet half height |
 | `App/ChannelRedeemSheet.swift:58` | channel redeem code input | C | C | OK | one-line input |
-| `App/ChapterStoryView.swift:787` | story tasks list with nav links | C | D | MISMATCH | task list >6 rows, pushes details |
-| `App/ChapterStoryView.swift:809` | detents for story tasks list | C | D | MISMATCH | task list >6 rows, pushes details |
+| `App/ChapterStoryView.swift:787` | story tasks list with nav links | C | D | MIGRATED | task list >6 rows, pushes details |
+| `App/ChapterStoryView.swift:809` | detents for story tasks list | C | D | MIGRATED | task list >6 rows, pushes details |
 | `App/CharacterCardReadbackView.swift:84` | LoginView sign-in | sheet (default=large, no detent) | D | OK | sign-in form; default large matches |
-| `App/CityKit/CityMonoScreen.swift:294` | city-mono game sheet router (today/goals/search…) | conditional (per-route) | conditional | MISMATCH | search+list route at medium should be large |
+| `App/CityKit/CityMonoScreen.swift:294` | city-mono game sheet router (today/goals/search…) | conditional (per-route) | conditional | MIGRATED | search+list route at medium should be large |
 | `App/CityKit/CityMonoSheets.swift:148` | city-mono sheet chrome helper (default medium/large) | conditional (caller) | conditional | OK | helper; callers pass detents |
 | `App/CityKit/CityPropertySheet.swift:46` | property card over map, height+large | C | C | OK | map-peek info card, expandable |
 | `App/CityKit/CityPropertySheet.swift:52` | claim place with photo upload | D | D | OK | multistep claim form |
@@ -163,23 +165,23 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/CityKit/CityPropertySheet.swift:68` | place-gone empty line | C | C | OK | one-line info, fitted height |
 | `App/CityKit/CityRoamRootView.swift:138` | CitySheetHost property/claim/challenge router | conditional (per-route) | conditional | OK | detents set per route inside host |
 | `App/CityPlayerValuePanel.swift:72` | confirm bind POI review | B | B | OK | choice about action just started |
-| `App/ClubChannelMessagingView.swift:249` | channel tools: search/pins/progress | conditional (search D, else C) | D | MISMATCH | pins/progress lists scroll; should be large |
-| `App/ClubChannelMessagingView.swift:263` | report community member form | C | D | MISMATCH | report form belongs tall |
-| `App/ClubDirectorTeamSheet.swift:139` | director team progress list | C | D | MISMATCH | member/team list scrolls |
-| `App/ClubGovernanceCommandForm.swift:216` | destructive consequence confirm sheet | C | A | MISMATCH | irreversible destructive confirm |
+| `App/ClubChannelMessagingView.swift:249` | channel tools: search/pins/progress | conditional (search D, else C) | D | MIGRATED | pins/progress lists scroll; should be large |
+| `App/ClubChannelMessagingView.swift:263` | report community member form | C | D | MIGRATED | report form belongs tall |
+| `App/ClubDirectorTeamSheet.swift:139` | director team progress list | C | D | MIGRATED | member/team list scrolls |
+| `App/ClubGovernanceCommandForm.swift:216` | destructive consequence confirm sheet | C | A | MIGRATED | irreversible destructive confirm |
 | `App/ClubGovernanceViews.swift:885` | command form editor; group code medium | conditional (code C, else D) | conditional | OK | form large; group code half |
-| `App/ClubGovernanceViews.swift:2146` | topic quick "more" link cards | C | D | MISMATCH | several link groups, scrolls at medium |
-| `App/ClubGovernanceViews.swift:2586` | club operating rules text | C | D | MISMATCH | rules/terms text belongs tall |
-| `App/ClubGovernanceViews.swift:2635` | topic session picker list | C | D | MISMATCH | session list may exceed 6 rows |
+| `App/ClubGovernanceViews.swift:2146` | topic quick "more" link cards | C | D | MIGRATED | several link groups, scrolls at medium |
+| `App/ClubGovernanceViews.swift:2586` | club operating rules text | C | D | MIGRATED | rules/terms text belongs tall |
+| `App/ClubGovernanceViews.swift:2635` | topic session picker list | C | D | MIGRATED | session list may exceed 6 rows |
 | `App/ClubGovernanceViews.swift:2908` | issue group code form | C | C | OK | group code half sheet can grow |
 | `App/ClubHomeView.swift:297` | AI club design sheet | D | D | OK | content-heavy compose |
-| `App/ClubKit/ClubMemberActionKit.swift:137` | ClubConsequenceSheet destructive confirm | C | A | MISMATCH | irreversible destructive confirm |
+| `App/ClubKit/ClubMemberActionKit.swift:137` | ClubConsequenceSheet destructive confirm | C | A | MIGRATED | irreversible destructive confirm |
 | `App/ClubMerchantDiscoveryView.swift:78` | merchant profile detail | D | D | OK | merchant details |
-| `App/ClubPostImageGallery.swift:76` | club post image preview | D | E | MISMATCH | photo viewer belongs full-screen |
+| `App/ClubPostImageGallery.swift:76` | club post image preview | D | E | MIGRATED | photo viewer belongs full-screen |
 | `App/ClubProfileChoiceEditor.swift:87` | club type/direction choice picker (6) | C | C | OK | small picker ≤6 options |
-| `App/ClubTopicGenericOpsSheet.swift:49` | topic generic ops form | C | D | MISMATCH | multi-field form belongs tall |
+| `App/ClubTopicGenericOpsSheet.swift:49` | topic generic ops form | C | D | MIGRATED | multi-field form belongs tall |
 | `App/CooperationBrowserView.swift:147` | coop flow request preview | D | D | OK | detail preview |
-| `App/CouponManagementView.swift:191` | coupon detail view | C | D | MISMATCH | detail content belongs tall |
+| `App/CouponManagementView.swift:191` | coupon detail view | C | D | MIGRATED | detail content belongs tall |
 | `App/CouponManagementView.swift:197` | coupon create editor | D | D | OK | form editor |
 | `App/CouponManagementView.swift:551` | coupon validity date range editor | C | C | OK | two toggles + date pickers |
 | `App/CreatorMaintenanceViews.swift:149` | compose creator ticket | D | D | OK | compose form |
@@ -188,13 +190,13 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/DesignFixtures/ParityShotsFixtures.swift:332` | fixture orientation punch sheet | C (detents inside view) | C | OK | punch card sets medium/large inside |
 | `App/DesignSystem/CYCelebrationShare.swift:97` | celebration share card preview | D | D | OK | large image card + actions |
 | `App/DesignSystem/CYCelebrationViews.swift:241` | roam summary celebration | D | D | OK | summary content heavy |
-| `App/DesignSystem/CYConfirmSheet.swift:162` | generic confirm sheet with consequences | C | A | MISMATCH | decision confirm belongs centred alert |
-| `App/DesignSystem/CYDSControls.swift:563` | info sheet, one "Got it" button | C | toast | MISMATCH | inform-only, single dismiss button |
-| `App/DesignSystem/CYDSDialogSheet.swift:1104` | full-screen prompt icon/title/2 buttons | E | A | MISMATCH | short decision prompt, not immersive |
-| `App/DesignSystem/CYDSPhotoCard.swift:923` | badge detail with note input | C | D | MISMATCH | scrolling detail plus input bar |
+| `App/DesignSystem/CYConfirmSheet.swift:162` | generic confirm sheet with consequences | C | A | MIGRATED | decision confirm belongs centred alert |
+| `App/DesignSystem/CYDSControls.swift:563` | info sheet, one "Got it" button | C | toast | UNUSED — no callers, no change | inform-only, single dismiss button |
+| `App/DesignSystem/CYDSDialogSheet.swift:1104` | full-screen prompt icon/title/2 buttons | E | A | UNUSED — no callers, no change | short decision prompt, not immersive |
+| `App/DesignSystem/CYDSPhotoCard.swift:923` | badge detail with note input | C | D | MIGRATED | scrolling detail plus input bar |
 | `App/DesignSystem/CYDSPopups.swift:370` | generic popup card, caller detents | conditional (caller) | conditional | OK | infrastructure; callers choose |
 | `App/DesignSystem/CYDSPopups.swift:562` | content-fit sheet detent modifier | C | C | OK | fitted height, capped |
-| `App/DesignSystem/CYDSPopups.swift:1139` | floating card sheet via transparent cover | E | conditional (C/D sheet) | MISMATCH | card sheet faked with fullScreenCover |
+| `App/DesignSystem/CYDSPopups.swift:1139` | floating card sheet via transparent cover | E | conditional (C/D sheet) | MIGRATED | card sheet faked with fullScreenCover |
 | `App/DesignSystem/CYDSPopups.swift:1741` | CYSheetStack nav root (default half/full) | conditional (caller) | conditional | OK | infrastructure; callers choose |
 | `App/DesignSystem/CYDSPopups.swift:1966` | layered sheet modifier | conditional (caller) | conditional | OK | infrastructure; caller detents |
 | `App/DesignSystem/CYDSPopups.swift:1976` | detents for layered sheet | conditional (caller) | conditional | OK | infrastructure; caller detents |
@@ -207,52 +209,52 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/DesignSystem/CYPlayerKit.swift:788` | discard changes confirm | B | B | OK | discard draft choice |
 | `App/DesignSystem/CYSheetModal.swift:116` | cySheet detents helper with selection | conditional (caller) | conditional | OK | infrastructure; default medium/large |
 | `App/DesignSystem/CYSheetModal.swift:118` | cySheet detents helper | conditional (caller) | conditional | OK | infrastructure; default medium/large |
-| `App/DesignSystem/CYSheetModal.swift:227` | legacy action option list in sheet | C | B | MISMATCH | action list should be confirmationDialog |
-| `App/DesignSystem/CYSquareActivityPicker.swift:38` | activity picker list | C | D | MISMATCH | list picker likely >6 rows |
+| `App/DesignSystem/CYSheetModal.swift:227` | legacy action option list in sheet | C | B | MIGRATED | action list should be confirmationDialog |
+| `App/DesignSystem/CYSquareActivityPicker.swift:38` | activity picker list | C | D | MIGRATED | list picker likely >6 rows |
 | `App/DesignSystem/CYSquarePostDraftsSheet.swift:78` | post drafts list | D | D | OK | list >6 rows |
 | `App/DesignSystem/CYSquareShareSheet.swift:85` | square share link/copy sheet | C | C | OK | short share options |
 | `App/EditorKitSheet.swift:139` | discard edits confirm | B | B | OK | discard draft choice |
 | `App/EditorKitSheet.swift:211` | editor kit sheet, family sizes | conditional (caller) | conditional | OK | infrastructure; fit/medium/large |
-| `App/ExternalGameImportView.swift:152` | external game runner | D | E | MISMATCH | in-game runner, immersive |
-| `App/ExternalGameImportView.swift:165` | age rating gate confirm | C | A | MISMATCH | blocking confirm, short body, two buttons |
+| `App/ExternalGameImportView.swift:152` | external game runner | D | E | MIGRATED | in-game runner, immersive |
+| `App/ExternalGameImportView.swift:165` | age rating gate confirm | C | A | MIGRATED | blocking confirm, short body, two buttons |
 | `App/ExternalGameImportView.swift:175` | report game form | D | D | OK | report form |
-| `App/ExternalGameImportView.swift:629` | block game & creator confirm | B | A | MISMATCH | irreversible destructive confirm, long message |
+| `App/ExternalGameImportView.swift:629` | block game & creator confirm | B | A | MIGRATED | irreversible destructive confirm, long message |
 | `App/ExternalGameReviewScreens.swift:18` | creator monetization sheet | D | D | OK | content-heavy settings |
-| `App/FreeExplorationViews.swift:1432` | play tools & lead sections | C (detents inside view) | D | MISMATCH | many sections, lists, toggles; scrolls |
-| `App/FreeExploreBundleLaunchView.swift:202` | bundle cancel/exit-swap/review forms | C | D | MISMATCH | forms and review hub belong tall |
+| `App/FreeExplorationViews.swift:1432` | play tools & lead sections | C (detents inside view) | D | MIGRATED | many sections, lists, toggles; scrolls |
+| `App/FreeExploreBundleLaunchView.swift:202` | bundle cancel/exit-swap/review forms | C | D | MIGRATED | forms and review hub belong tall |
 | `App/G6CapabilityViews.swift:518` | confirm new AI theme draft | B | B | OK | choice about action just started |
 | `App/GlobalSearchView.swift:150` | map explorer search sheet | D | D | OK | search+list with map |
 | `App/GlobalSearchView.swift:521` | detents for map explorer | D | D | OK | search+list with map |
-| `App/IMConversationReadAllView.swift:132` | mark-all-read review with conversation list | C | D | MISMATCH | conversation list scrolls |
+| `App/IMConversationReadAllView.swift:132` | mark-all-read review with conversation list | C | D | MIGRATED | conversation list scrolls |
 | `App/IMExpandedViews.swift:230` | contextual topic picker | D | D | OK | search+list picker |
 | `App/IMExpandedViews.swift:429` | map place picker | D | D | OK | map picker needs height |
 | `App/IMExpandedViews.swift:750` | map place picker for location | D | D | OK | map picker needs height |
 | `App/IMExpandedViews.swift:864` | topic route picker | D | D | OK | search+list picker |
-| `App/InGameChannelEntryViews.swift:97` | in-game channel message history | C | D | MISMATCH | chat history and compose scroll |
-| `App/JourneyFeedbackSheet.swift:86` | feedback node search picker | C | D | MISMATCH | search+list picker of nodes |
+| `App/InGameChannelEntryViews.swift:97` | in-game channel message history | C | D | MIGRATED | chat history and compose scroll |
+| `App/JourneyFeedbackSheet.swift:86` | feedback node search picker | C | D | MIGRATED | search+list picker of nodes |
 | `App/JourneyLandingViews.swift:1034` | system share sheet for invite link | C | C | OK | system share half height |
-| `App/MemberAreaPopupSurfaces.swift:969` | MemberConfirmSheet confirm/cancel | C | A | MISMATCH | decision confirm belongs centred alert |
-| `App/MemberAreaPopupSurfaces.swift:1085` | MemberOptionSheet option list | C | B | MISMATCH | action choice list → confirmationDialog |
-| `App/MemberHomeFixture.swift:82` | fixture alert, OK only | A | toast | MISMATCH | inform-only alert, no decision |
+| `App/MemberAreaPopupSurfaces.swift:969` | MemberConfirmSheet confirm/cancel | C | A | MIGRATED | decision confirm belongs centred alert |
+| `App/MemberAreaPopupSurfaces.swift:1085` | MemberOptionSheet option list | C | B | MIGRATED | action choice list → confirmationDialog |
+| `App/MemberHomeFixture.swift:82` | fixture alert, OK only | A | toast | KEPT — DEBUG fixture | inform-only alert, no decision |
 | `App/MemberReportProgressDetailView.swift:417` | LoginView sign-in | D | D | OK | sign-in form |
 | `App/MemberScoreAppealListView.swift:150` | LoginView sign-in | D | D | OK | sign-in form |
 | `App/MerchantAftercareEvidenceFlow.swift:335` | evidence selection list | D | D | OK | list picker |
 | `App/MerchantBrandImagesView.swift:47` | brand images editor | D | D | OK | media editor content heavy |
-| `App/MerchantBundleReservationsView.swift:25` | mark reservation no-show confirm | B | A | MISMATCH | irreversible destructive confirm, single decision, not action choices |
-| `App/MerchantBusinessViews.swift:1015` | customer filter form: segment, source, date, tag | C (0.62+large) | D | MISMATCH | multi-field filter form scrolls at partial height |
-| `App/MerchantCampaignHistoryView.swift:76` | campaign task detail with metrics | C | D | MISMATCH | campaign details list, scrolls at medium |
+| `App/MerchantBundleReservationsView.swift:25` | mark reservation no-show confirm | B | A | MIGRATED | irreversible destructive confirm, single decision, not action choices |
+| `App/MerchantBusinessViews.swift:1015` | customer filter form: segment, source, date, tag | C (0.62+large) | D | MIGRATED | multi-field filter form scrolls at partial height |
+| `App/MerchantCampaignHistoryView.swift:76` | campaign task detail with metrics | C | D | MIGRATED | campaign details list, scrolls at medium |
 | `App/MerchantChapterInvitationViews.swift:62` | content review confirm for invitation response | D | D | OK | review/confirm form |
-| `App/MerchantCityAddressChoice.swift:77` | place search picker (PublishingPlacePicker) | C | D | MISMATCH | search+list picker |
+| `App/MerchantCityAddressChoice.swift:77` | place search picker (PublishingPlacePicker) | C | D | MIGRATED | search+list picker |
 | `App/MerchantCityTemplateHandoffView.swift:79` | city template handoff host | D | D | OK | content-heavy editing flow |
 | `App/MerchantContentViews.swift:152` | content review confirm sheet | D | D | OK | review form |
-| `App/MerchantContentViews.swift:249` | retry original station warning confirm | B | A | MISMATCH | risky single destructive confirm, not a choice list |
-| `App/MerchantContentViews.swift:848` | MerchantContentReviewView own detents | C | D | MISMATCH | review form; conflicts with callers' .large |
+| `App/MerchantContentViews.swift:249` | retry original station warning confirm | B | A | MIGRATED | risky single destructive confirm, not a choice list |
+| `App/MerchantContentViews.swift:848` | MerchantContentReviewView own detents | C | D | MIGRATED | review form; conflicts with callers' .large |
 | `App/MerchantCRMDateRangePicker.swift:37` | CRM start/end date range picker | C | C | OK | small two-field picker |
 | `App/MerchantCustomerContactEntry.swift:65` | customer contact flow sheet | D | D | OK | multi-step contact form |
 | `App/MerchantCustomerContactFlow.swift:110` | engagement review confirm | D | D | OK | review/confirm form |
 | `App/MerchantCustomerListEngagementTools.swift:174` | save-segment engagement composer | D | D | OK | compose form |
 | `App/MerchantCustomerListEngagementTools.swift:187` | engagement review confirm | D | D | OK | review/confirm form |
-| `App/MerchantDecorR8Parity.swift:216` | preference multi-select, 28 toggles | C | D | MISMATCH | list >6 rows |
+| `App/MerchantDecorR8Parity.swift:216` | preference multi-select, 28 toggles | C | D | MIGRATED | list >6 rows |
 | `App/MerchantDecorTagEditor.swift:51` | decor tag picker | D | D | OK | tag list picker |
 | `App/MerchantEngagementViews.swift:145` | engagement composer | D | D | OK | compose form |
 | `App/MerchantEngagementViews.swift:151` | engagement review confirm | D | D | OK | review/confirm form |
@@ -264,56 +266,56 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/MerchantNPCGreetingPreview.swift:60` | NPC greeting preview | D | D | OK | content-heavy preview |
 | `App/MerchantNPCKnowledgeDraftView.swift:43` | NPC knowledge draft editor | D | D | OK | edit form with list |
 | `App/MerchantNPCMapPointView.swift:220` | manual map point entry form | D | D | OK | edit form |
-| `App/MerchantNPCPresetPicker.swift:146` | preset avatar grid, 12 artworks | C | D | MISMATCH | 12 large tiles scroll at medium |
+| `App/MerchantNPCPresetPicker.swift:146` | preset avatar grid, 12 artworks | C | D | MIGRATED | 12 large tiles scroll at medium |
 | `App/MerchantOfferWithdrawalOriginalComposition.swift:79` | offer withdrawal original flow | D | D | OK | form/review flow |
-| `App/MerchantOnboardingCategoryPicker.swift:17` | industry category multi-select list | C | D | MISMATCH | server list >6 rows |
-| `App/MerchantOnboardingView.swift:458` | address place search picker | C | D | MISMATCH | search+list picker |
-| `App/MerchantOnboardingView.swift:839` | privacy policy legal document | C | D | MISMATCH | terms text scrolls |
+| `App/MerchantOnboardingCategoryPicker.swift:17` | industry category multi-select list | C | D | MIGRATED | server list >6 rows |
+| `App/MerchantOnboardingView.swift:458` | address place search picker | C | D | MIGRATED | search+list picker |
+| `App/MerchantOnboardingView.swift:839` | privacy policy legal document | C | D | MIGRATED | terms text scrolls |
 | `App/MerchantOperationsEditor.swift:71` | template assist sheet | D | D | OK | compose/edit content |
-| `App/MerchantOperationsEditor.swift:180` | store location place picker | C | D | MISMATCH | search+list picker |
+| `App/MerchantOperationsEditor.swift:180` | store location place picker | C | D | MIGRATED | search+list picker |
 | `App/MerchantOperatorInvitationLandingView.swift:58` | accept invitation review confirm | D | D | OK | review/confirm form |
 | `App/MerchantPerkValidityCalendar.swift:94` | perk validity calendar editor | D | D | OK | calendar form, tall |
-| `App/MerchantPersonalIncomeHandoff.swift:109` | personal income nav destination | C | D | MISMATCH | navigable content-heavy income pages |
+| `App/MerchantPersonalIncomeHandoff.swift:109` | personal income nav destination | C | D | MIGRATED | navigable content-heavy income pages |
 | `App/MerchantPersonalIncomeHandoff.swift:266` | ledger personal assets nav | D | D | OK | navigable content-heavy pages |
 | `App/MerchantRegistrationAvailabilityPicker.swift:69` | registration availability editor | D | D | OK | date form |
 | `App/MerchantRegistrationAvailabilityPicker.swift:156` | same sheet's own detents | D | D | OK | date form |
-| `App/MerchantReviewPhotoGallery.swift:186` | review photo gallery viewer | D | E | MISMATCH | photo viewer should be full-screen |
+| `App/MerchantReviewPhotoGallery.swift:186` | review photo gallery viewer | D | E | MIGRATED | photo viewer should be full-screen |
 | `App/MerchantStationServiceTimeFields.swift:43` | station service time editor | D | D | OK | time form |
 | `App/MerchantStationSubmissionImportView.swift:158` | station submission import sheet | D | D | OK | import form |
 | `App/MerchantStoreFieldEntry.swift:44` | store field editor | D | D | OK | edit form |
 | `App/MerchantStoreIndustryPicker.swift:49` | store industry picker | D | D | OK | list picker |
-| `App/MerchantTeamDangerConfirm.swift:54` | remove member / revoke invite confirm | B | A | MISMATCH | irreversible destructive confirm |
+| `App/MerchantTeamDangerConfirm.swift:54` | remove member / revoke invite confirm | B | A | MIGRATED | irreversible destructive confirm |
 | `App/MerchantTemplateAssistSheet.swift:95` | template suggestion edit | D | D | OK | edit form |
-| `App/MerchantTemplateCategoryPicker.swift:65` | template category search+list | C | D | MISMATCH | search+list picker |
-| `App/MessagingComponents.swift:481` | IM route picker, search+paged list | C | D | MISMATCH | search+list picker |
-| `App/MessagingHistoryView.swift:1040` | peer member report form | C | D | MISMATCH | report form with reasons + detail |
+| `App/MerchantTemplateCategoryPicker.swift:65` | template category search+list | C | D | MIGRATED | search+list picker |
+| `App/MessagingComponents.swift:481` | IM route picker, search+paged list | C | D | MIGRATED | search+list picker |
+| `App/MessagingHistoryView.swift:1040` | peer member report form | C | D | MIGRATED | report form with reasons + detail |
 | `App/MessagingHistoryView.swift:1300` | chat safety status + confirm | C | C | OK | short safety actions and confirm |
 | `App/MistViews.swift:676` | mist riddles list | C (content sets medium+large) | C | OK | short in-game riddle list |
-| `App/MistViews.swift:677` | mist atlas stats and finds | C (content sets medium+large) | D | MISMATCH | stats plus find lists scroll |
+| `App/MistViews.swift:677` | mist atlas stats and finds | C (content sets medium+large) | D | OK — content already sets `.large` (MistViews.swift:571) | stats plus find lists scroll |
 | `App/ModInstallationQaEditorView.swift:34` | QA review sheet | D | D | OK | review form |
 | `App/ModInstallationTemplateEditorView.swift:151` | saved rehearsal view | D | D | OK | content-heavy |
-| `App/ModInstallationTemplateEditorView.swift:192` | template edit review: all fields + confirm | C | D | MISMATCH | field list scrolls at medium |
+| `App/ModInstallationTemplateEditorView.swift:192` | template edit review: all fields + confirm | C | D | MIGRATED | field list scrolls at medium |
 | `App/ModInstallationView.swift:119` | template editor | D | D | OK | edit form |
 | `App/ModInstallationView.swift:125` | QA editor | D | D | OK | edit form |
 | `App/ModInstallationView.swift:127` | venue operations | D | D | OK | content-heavy form |
 | `App/ModInstallationView.swift:132` | topic editor | D | D | OK | edit form |
-| `App/ModInstallationView.swift:141` | install confirmation: hash facts + preview | C | D | MISMATCH | many facts and preview card scroll |
-| `App/ModInstallationView.swift:150` | fact review: content, rules, graph | C | D | MISMATCH | long content review scrolls |
+| `App/ModInstallationView.swift:141` | install confirmation: hash facts + preview | C | D | MIGRATED | many facts and preview card scroll |
+| `App/ModInstallationView.swift:150` | fact review: content, rules, graph | C | D | MIGRATED | long content review scrolls |
 | `App/ModInstalledTextReadView.swift:41` | installed text reader | D | D | OK | text-heavy |
-| `App/ModUpgradeView.swift:192` | buyer upgrade purchase confirm | B | A | MISMATCH | purchase confirmation |
-| `App/ModVenueOperationsView.swift:281` | revoke version confirm | B | A | MISMATCH | irreversible destructive confirm |
-| `App/ModVenueOperationsView.swift:331` | venue consent review form | C | D | MISMATCH | per-venue sections + attestation scroll |
-| `App/MPGap/AccountPublish/AccountPublishGapViews.swift:257` | reject team applicant confirm | B | A | MISMATCH | irreversible destructive confirm |
+| `App/ModUpgradeView.swift:192` | buyer upgrade purchase confirm | B | A | MIGRATED | purchase confirmation |
+| `App/ModVenueOperationsView.swift:281` | revoke version confirm | B | A | MIGRATED | irreversible destructive confirm |
+| `App/ModVenueOperationsView.swift:331` | venue consent review form | C | D | MIGRATED | per-venue sections + attestation scroll |
+| `App/MPGap/AccountPublish/AccountPublishGapViews.swift:257` | reject team applicant confirm | B | A | MIGRATED | irreversible destructive confirm |
 | `App/MPGap/AccountPublish/ProjectEditThemeRulesSection.swift:95` | result card rules editor | D | D | OK | edit form |
 | `App/MPGap/AccountPublish/ProjectEditThemeRulesSection.swift:100` | D20 rules editor | D | D | OK | edit form |
-| `App/MPGap/AccountPublish/ProjectEditTopicKeysRow.swift:175` | topic keys list: add/rename/delete | C | D | MISMATCH | editable list scrolls |
-| `App/MPGap/Club/ClubGapRemainingViews.swift:59` | club post reference picker list | C | D | MISMATCH | list picker >6 rows |
-| `App/MPGap/Member/OrientScoreGapViews.swift:30` | orienteering score board rows | C | D | MISMATCH | ranked list >6 rows |
-| `App/MPGap/Member/OrientScoreGapViews.swift:111` | score appeal/dispute form | C | D | MISMATCH | form |
+| `App/MPGap/AccountPublish/ProjectEditTopicKeysRow.swift:175` | topic keys list: add/rename/delete | C | D | MIGRATED | editable list scrolls |
+| `App/MPGap/Club/ClubGapRemainingViews.swift:59` | club post reference picker list | C | D | MIGRATED | list picker >6 rows |
+| `App/MPGap/Member/OrientScoreGapViews.swift:30` | orienteering score board rows | C | D | MIGRATED | ranked list >6 rows |
+| `App/MPGap/Member/OrientScoreGapViews.swift:111` | score appeal/dispute form | C | D | MIGRATED | form |
 | `App/MPGap/PlayerContent/SearchMapExplorerGapView.swift:167` | map place detail card | C | C | OK | one info card over live map |
 | `App/MPGap/PlayerContent/SearchMapExplorerGapView.swift:191` | map place detail detents | C | C | OK | one info card over live map |
-| `App/MPGap/PlayerContent/SearchMapExplorerGapView.swift:196` | all search results list | C | D | MISMATCH | results list >6 rows |
-| `App/MPGap/PlayerContent/SearchMapExplorerGapView.swift:228` | all search results detents | C | D | MISMATCH | results list >6 rows |
+| `App/MPGap/PlayerContent/SearchMapExplorerGapView.swift:196` | all search results list | C | D | MIGRATED | results list >6 rows |
+| `App/MPGap/PlayerContent/SearchMapExplorerGapView.swift:228` | all search results detents | C | D | MIGRATED | results list >6 rows |
 | `App/MPGap/PlayRoam/ObjectCardCategoryAndRenameSheets.swift:72` | object category single-select list | C | C | OK | small picker |
 | `App/MPGap/PlayRoam/ObjectCardCategoryAndRenameSheets.swift:147` | rename object, one text field | C (medium) | C | OK | one-line input |
 | `App/MPGap/PlayRoam/PlayToolsAndLeadSheetView.swift:373` | play tools + preference toggles | C | C | OK | quick tools and toggles |
@@ -329,20 +331,20 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/NativeChannelManagementViews.swift:206` | create channel editor | D | D | OK | form |
 | `App/NativeChannelManagementViews.swift:466` | channel progress view | D | D | OK | content-heavy |
 | `App/NativeChannelManagementViews.swift:473` | channel webhook management | D | D | OK | content-heavy |
-| `App/NativeChannelManagementViews.swift:592` | channel settings review: all fields | C | D | MISMATCH | settings field list scrolls |
-| `App/NativeChannelMessageActionSheet.swift:73` | edit message form | C | D | MISMATCH | compose/edit form |
-| `App/NativeChannelMessageActionSheet.swift:95` | recall message with reason form | C | D | MISMATCH | form with reason and recovery |
-| `App/NativeChannelMessageActionSheet.swift:99` | message revision history list | C | D | MISMATCH | paged list >6 rows |
-| `App/NativeChannelMessageBubbleView.swift:80` | video message playback | D | E | MISMATCH | video viewer should be full-screen |
-| `App/NativeChannelMessageConversationHost.swift:76` | image attachment preview | D | E | MISMATCH | photo viewer should be full-screen |
+| `App/NativeChannelManagementViews.swift:592` | channel settings review: all fields | C | D | MIGRATED | settings field list scrolls |
+| `App/NativeChannelMessageActionSheet.swift:73` | edit message form | C | D | MIGRATED | compose/edit form |
+| `App/NativeChannelMessageActionSheet.swift:95` | recall message with reason form | C | D | MIGRATED | form with reason and recovery |
+| `App/NativeChannelMessageActionSheet.swift:99` | message revision history list | C | D | MIGRATED | paged list >6 rows |
+| `App/NativeChannelMessageBubbleView.swift:80` | video message playback | D | E | MIGRATED | video viewer should be full-screen |
+| `App/NativeChannelMessageConversationHost.swift:76` | image attachment preview | D | E | MIGRATED | photo viewer should be full-screen |
 | `App/NativeChannelMessageConversationHost.swift:100` | voice message compose | D | D | OK | compose |
 | `App/NativeChannelMessageConversationHost.swift:111` | file message compose | D | D | OK | compose |
 | `App/NativeChannelMessageConversationHost.swift:122` | video message compose | D | D | OK | compose |
 | `App/NativeChannelMessageConversationHost.swift:169` | group poll create | D | D | OK | compose form |
-| `App/NativeChannelMessageEntry.swift:60` | pinned messages list | C | D | MISMATCH | list >6 rows |
+| `App/NativeChannelMessageEntry.swift:60` | pinned messages list | C | D | MIGRATED | list >6 rows |
 | `App/NativeChannelMessageEntry.swift:64` | message search | D | D | OK | search+list |
-| `App/NativeChannelReportRecoveryEntry.swift:115` | report recovery ticket detail | C | D | MISMATCH | ticket details |
-| `App/NativeChannelReportSheet.swift:43` | channel report form | C | D | MISMATCH | report form |
+| `App/NativeChannelReportRecoveryEntry.swift:115` | report recovery ticket detail | C | D | MIGRATED | ticket details |
+| `App/NativeChannelReportSheet.swift:43` | channel report form | C | D | MIGRATED | report form |
 | `App/NativeClubNotificationDefaultView.swift:155` | confirm shared default notification level | C | C | OK | one card plus confirm |
 | `App/NativeConditionAuthorEntry.swift:112` | condition author project editor | D | D | OK | content-heavy editor |
 | `App/NativeConditionAuthorView.swift:96` | discard unsaved condition edits on close | B | B | OK | discard/keep after close action |
@@ -356,7 +358,7 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/NativeGallery/NativeGalleryFixture.swift:531` | gallery demo: discard changes confirm | B | B | OK | discard choice, destructive role |
 | `App/NativeNavigationCompletionViews.swift:216` | object badge route preview | D | D | OK | content-heavy preview |
 | `App/NativeR2/CityOrientation/CityOrientationHintSheet.swift:48` | in-play hint ladder | C | C | OK | short contextual hint content |
-| `App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift:87` | station sheet: header, task, arrival, scan | C | D | MISMATCH | station detail in ScrollView, scrolls at medium |
+| `App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift:87` | station sheet: header, task, arrival, scan | C | D | MIGRATED | station detail in ScrollView, scrolls at medium |
 | `App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift:117` | confirm submit answer for review | B | B | OK | confirm/cancel on just-started submit |
 | `App/NativeR2/CityOrientation/CityOrientationPunchSheet.swift:814` | alternate start-mode choices | B | B | OK | few choices about start action |
 | `App/NativeR2/CityOrientation/CityOrientationRunView.swift:104` | persistent run panel over map | C (peek/medium/large) | C | OK | Maps-style non-modal panel, peek detent |
@@ -394,43 +396,43 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/NativeStoryWalkingAuthorView.swift:111` | discard walking-author edits | B | B | OK | discard choice on exit |
 | `App/NativeWebhookManagementEntry.swift:270` | webhook editors / confirmation / credential | conditional C (confirm) / D | C/D | OK | confirm short; editors are forms |
 | `App/NativeZeroHPAuthorView.swift:26` | zero-HP author editor | D | D | OK | editor form |
-| `App/NearbyTeamViews.swift:133` | team application review confirm | D | C | MISMATCH | short confirm; outer .large conflicts inner medium |
+| `App/NearbyTeamViews.swift:133` | team application review confirm | D | C | MIGRATED | short confirm; outer .large conflicts inner medium |
 | `App/NearbyTeamViews.swift:341` | discovery: collapsed footer / place detail | conditional C (128pt) / D | C/D | OK | peek footer vs full place detail |
 | `App/NearbyTeamViews.swift:887` | team review confirm form | C | C | OK | title, applicant, consequences, 2 buttons |
-| `App/NonCashRewardViews.swift:174` | reward presentation hint text | D | C | MISMATCH | three short lines, fits half screen |
+| `App/NonCashRewardViews.swift:174` | reward presentation hint text | D | C | MIGRATED | three short lines, fits half screen |
 | `App/NPCQuickQuestionBar.swift:27` | replace draft with quick question | B | B | OK | replace choice on action just started |
 | `App/OfficialActionViews.swift:318` | official invite accept/decline confirm | C | C | OK | short confirm card |
-| `App/OrientScoreReviewSection.swift:142` | score appeal/dispute form with reason | C | D | MISMATCH | compose form with TextEditor |
+| `App/OrientScoreReviewSection.swift:142` | score appeal/dispute form with reason | C | D | MIGRATED | compose form with TextEditor |
 | `App/OwnedOrderComposition.swift:17` | login sheet | D | D | OK | sign-in form |
 | `App/OwnedOrderComposition.swift:65` | login sheet | D | D | OK | sign-in form |
-| `App/OwnedTopicCoverAuthorView.swift:201` | cover selection confirm, ~9 fact rows | C | D | MISMATCH | long fact list scrolls at medium |
+| `App/OwnedTopicCoverAuthorView.swift:201` | cover selection confirm, ~9 fact rows | C | D | MIGRATED | long fact list scrolls at medium |
 | `App/OwnerDraftBrowserView.swift:41` | login sheet | D | D | OK | sign-in form |
-| `App/OwnMediaAudioPreviewView.swift:206` | private audio preview player | D | C | MISMATCH | play button, slider, two notes |
-| `App/OwnMediaImagePreviewView.swift:153` | private image zoom preview | D | E | MISMATCH | photo viewer should be full-screen |
+| `App/OwnMediaAudioPreviewView.swift:206` | private audio preview player | D | C | MIGRATED | play button, slider, two notes |
+| `App/OwnMediaImagePreviewView.swift:153` | private image zoom preview | D | E | MIGRATED | photo viewer should be full-screen |
 | `App/OwnMediaModelPreviewView.swift:199` | private 3D model preview form | D | D | OK | preview controls plus notes |
 | `App/ParticipantManagementDetailView.swift:77` | participant edit form | D | D | OK | edit form |
 | `App/PassMarketViews.swift:1102` | gift ready share card | C | C | OK | one card, one action |
-| `App/PhoneCountryField.swift:84` | country code search picker | C | D | MISMATCH | search plus long country list |
-| `App/PhoneCountryField.swift:98` | country picker detents medium/large | C | D | MISMATCH | search+list picker belongs tall |
+| `App/PhoneCountryField.swift:84` | country code search picker | C | D | MIGRATED | search plus long country list |
+| `App/PhoneCountryField.swift:98` | country picker detents medium/large | C | D | MIGRATED | search+list picker belongs tall |
 | `App/PlatformConsumerSessionOwner.swift:122` | guest login sheet | D | D | OK | sign-in form |
 | `App/PlatformConsumerViews.swift:65` | navigation app picker | B | B | OK | nav app picker |
 | `App/PlayAdvancedView.swift:282` | photo source camera/library | B | B | OK | source choice for capture action |
 | `App/PlayAreaPopupCloseSurfaces.swift:643` | my check-in code | C | C | OK | single code card |
-| `App/PlayDirectorView.swift:134` | default ending fallback with reason field | C | D | MISMATCH | multi-line reason form, scrolls |
+| `App/PlayDirectorView.swift:134` | default ending fallback with reason field | C | D | MIGRATED | multi-line reason form, scrolls |
 | `App/PlayerGapViews.swift:418` | team trail share consent | C | C | OK | one toggle plus confirm |
 | `App/PlayerGapViews.swift:458` | consent sheet medium detent | C | C | OK | one toggle |
 | `App/PlayerJourneyViews.swift:402` | participation detail | D | D | OK | activity detail |
-| `App/PlayExperienceView.swift:301` | play tools and lead sheet | C | D | MISMATCH | many rows, toggles, evidence cards |
-| `App/PlayExperienceView.swift:313` | AI guide journal and prompts | C (inner medium/large) | D | MISMATCH | growing list >6 rows |
-| `App/PlayExperienceView.swift:359` | stage settlement narrative | C | D | MISMATCH | narrative content scrolls at medium |
+| `App/PlayExperienceView.swift:301` | play tools and lead sheet | C | D | MIGRATED | many rows, toggles, evidence cards |
+| `App/PlayExperienceView.swift:313` | AI guide journal and prompts | C (inner medium/large) | D | MIGRATED | growing list >6 rows |
+| `App/PlayExperienceView.swift:359` | stage settlement narrative | C | D | MIGRATED | narrative content scrolls at medium |
 | `App/PlayHUD.swift:393` | in-play quick actions hub | C | C | OK | stop summary plus quick actions |
 | `App/PlayHUD.swift:405` | hub detents medium/large | C | C | OK | quick actions |
-| `App/PlayInPlayTools.swift:550` | clue drawer list | C | D | MISMATCH | clue and evidence list >6 rows |
-| `App/PlayInPlayTools.swift:746` | clue drawer detents medium/large | C | D | MISMATCH | list content belongs tall |
+| `App/PlayInPlayTools.swift:550` | clue drawer list | C | D | MIGRATED | clue and evidence list >6 rows |
+| `App/PlayInPlayTools.swift:746` | clue drawer detents medium/large | C | D | MIGRATED | list content belongs tall |
 | `App/PlayInPlayTools.swift:928` | role card reveal | C (content-fit height) | C | OK | single card, fitted height |
-| `App/PlayKitCameraPresentation.swift:93` | in-play camera overlay | D | E | MISMATCH | camera is immersive full-screen |
+| `App/PlayKitCameraPresentation.swift:93` | in-play camera overlay | D | E | MIGRATED | camera is immersive full-screen |
 | `App/PlayKitG5KitSupport.swift:96` | destructive kit confirm | A | A | OK | destructive confirm, two buttons |
-| `App/PlayKitSpatialRevealView.swift:58` | spatial/AR reveal surface | D | E | MISMATCH | immersive in-game surface |
+| `App/PlayKitSpatialRevealView.swift:58` | spatial/AR reveal surface | D | E | MIGRATED | immersive in-game surface |
 | `App/PlaySceneWeather.swift:23` | weather events list | C (cySheet default) | C | OK | short events list |
 | `App/PlayStoreDayMerchantView.swift:60` | confirm submit arrival proof | A | A | OK | submit confirm, cancel/confirm |
 | `App/PlayStoreDayMerchantView.swift:85` | store data-sharing consent | A | A | OK | consent decision needed now |
@@ -441,16 +443,16 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/ProfileFavoriteRemovalView.swift:94` | remove favorite confirm | C | C | OK | short preview plus destructive button |
 | `App/ProfileFavoriteRemovalView.swift:190` | remove favorite (recovery) confirm | C | C | OK | short preview plus destructive button |
 | `App/ProjectAlbumImageAuthorField.swift:33` | story image author | D | D | OK | edit/compose form |
-| `App/ProjectAlbumPhotoRemovalButton.swift:69` | remove album photo confirm | D | C | MISMATCH | few rows plus one destructive button |
-| `App/ProjectCategoryPicker.swift:136` | category multi-select list | C | D | MISMATCH | server list may exceed 6 |
+| `App/ProjectAlbumPhotoRemovalButton.swift:69` | remove album photo confirm | D | C | MIGRATED | few rows plus one destructive button |
+| `App/ProjectCategoryPicker.swift:136` | category multi-select list | C | D | MIGRATED | server list may exceed 6 |
 | `App/ProjectChapterAudioField.swift:98` | clear chapter audio | B | B | OK | destructive choice on action |
 | `App/ProjectChapterRemovalPresentation.swift:159` | remove chapters confirm | C | C | OK | warning, chapter list, destructive button |
 | `App/ProjectCityStoryNodeRemovalController.swift:146` | remove city story nodes confirm | C | C | OK | warning, node names, destructive button |
 | `App/ProjectDraftNodeOverview.swift:95` | draft node overview | D | D | OK | content-heavy overview |
 | `App/ProjectDraftStoryPreviewView.swift:73` | draft story preview | D | D | OK | content-heavy preview |
-| `App/ProjectEditDatePicker.swift:108` | graphical date-time picker | C | D | MISMATCH | graphical calendar plus rows scrolls at medium |
+| `App/ProjectEditDatePicker.swift:108` | graphical date-time picker | C | D | MIGRATED | graphical calendar plus rows scrolls at medium |
 | `App/ProjectEditDetailForms.swift:244` | story image author | D | D | OK | edit form |
-| `App/ProjectEditDetailForms.swift:250` | story audio upload author | C | D | MISMATCH | multi-section upload form |
+| `App/ProjectEditDetailForms.swift:250` | story audio upload author | C | D | MIGRATED | multi-section upload form |
 | `App/ProjectEditDetailForms.swift:256` | story template chooser | D | D | OK | template list |
 | `App/ProjectEditDetailForms.swift:464` | chapter video source: camera / library | B | B | OK | two source choices for action just started |
 | `App/ProjectEditDetailForms.swift:737` | play choice: pick template / create new | B | B | OK | two choices for add action just started |
@@ -462,12 +464,12 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/ProjectEditPreparedReview.swift:41` | prepared publish review | D | D | OK | review content list scrolls |
 | `App/ProjectEditStarterPresentation.swift:16` | starter chapter / first-node editor | D | D | OK | chapter editor or node form |
 | `App/ProjectEditView.swift:399` | theme look grid, 4 styles | C | C | OK | small picker of 4 styles |
-| `App/ProjectEditView.swift:417` | cover image crop view | C | E | MISMATCH | image crop is immersive editing, needs full screen |
+| `App/ProjectEditView.swift:417` | cover image crop view | C | E | MIGRATED | image crop is immersive editing, needs full screen |
 | `App/ProjectEditView.swift:622` | mode copy confirm / mode picker | C | C | OK | short confirm text or small picker |
-| `App/ProjectEditView.swift:627` | publish submission result + evidence list | C | D | MISMATCH | result list with status and evidence sections scrolls |
-| `App/ProjectEditView.swift:633` | owned topic cover author form | C | D | MISMATCH | multi-section form with fields and actions |
-| `App/ProjectEditView.swift:639` | approved release preparation form | C | D | MISMATCH | hero header, summary, states, publication; scrolls |
-| `App/ProjectEditView.swift:646` | approved topic review request form | C | D | MISMATCH | hero header form with review content; scrolls |
+| `App/ProjectEditView.swift:627` | publish submission result + evidence list | C | D | MIGRATED | result list with status and evidence sections scrolls |
+| `App/ProjectEditView.swift:633` | owned topic cover author form | C | D | MIGRATED | multi-section form with fields and actions |
+| `App/ProjectEditView.swift:639` | approved release preparation form | C | D | MIGRATED | hero header, summary, states, publication; scrolls |
+| `App/ProjectEditView.swift:646` | approved topic review request form | C | D | MIGRATED | hero header form with review content; scrolls |
 | `App/ProjectEditView.swift:2055` | topic detail page form | D | D | OK | content-heavy topic detail form |
 | `App/ProjectEndingConditionPicker.swift:65` | ending condition editor | D | D | OK | condition form/picker |
 | `App/ProjectEndingConditionPicker.swift:194` | story condition editor | D | D | OK | condition form/picker |
@@ -475,86 +477,98 @@ the L20 drag sheet, `DiscordFingerSheet`, `LaneCard` in L15 — and the `.sheet(
 | `App/ProjectMerchantDraftViews.swift:18` | merchant draft chooser panel | D | D | OK | merchant search/list picker |
 | `App/ProjectNodeBusinessHoursField.swift:102` | business hours edit form | D | D | OK | edit form |
 | `App/ProjectNodeDurationField.swift:73` | node duration edit form | D | D | OK | edit form |
-| `App/ProjectNodeGameplayRemovalField.swift:55` | confirm remove node gameplay | B | A | MISMATCH | single irreversible destructive confirm belongs in alert |
+| `App/ProjectNodeGameplayRemovalField.swift:55` | confirm remove node gameplay | B | A | MIGRATED | single irreversible destructive confirm belongs in alert |
 | `App/ProjectNodeImageAuthorView.swift:116` | node image author/picker | D | D | OK | image authoring form |
 | `App/ProjectNodeNarrativeFields.swift:151` | node narrative edit form | D | D | OK | compose/edit form with save |
-| `App/ProjectNodePhotoRemovalField.swift:95` | confirm remove node photo | B | A | MISMATCH | single irreversible destructive confirm belongs in alert |
-| `App/ProjectNodePlacePicker.swift:161` | node place search + results | C | D | MISMATCH | search+list picker scrolls at medium |
+| `App/ProjectNodePhotoRemovalField.swift:95` | confirm remove node photo | B | A | MIGRATED | single irreversible destructive confirm belongs in alert |
+| `App/ProjectNodePlacePicker.swift:161` | node place search + results | C | D | MIGRATED | search+list picker scrolls at medium |
 | `App/ProjectNodePlacePicker.swift:315` | map-center place picker | D | D | OK | map picker needs full height |
 | `App/ProjectNodeRouteMappingEditor.swift:81` | route mapping stop chooser | D | D | OK | list picker of stops |
 | `App/ProjectNodeTemplateCreationField.swift:119` | template creation host | D | D | OK | multi-field create form |
 | `App/ProjectNodeTemplateCreationField.swift:188` | story-game template creation host | D | D | OK | multi-field create form |
 | `App/ProjectNodeTemplateSelectionField.swift:45` | template selection list | D | D | OK | list picker >6 rows |
-| `App/ProjectPendingNodeRemovalController.swift:178` | confirm remove pending nodes | C | A | MISMATCH | destructive confirm; node names fit alert message |
+| `App/ProjectPendingNodeRemovalController.swift:178` | confirm remove pending nodes | C | A | KEPT (owner) — stateful confirm form (stale check, node list) | destructive confirm; node names fit alert message |
 | `App/ProjectStoryFabuParity.swift:165` | place capture form | D | D | OK | place entry form |
 | `App/ProjectStoryVariablePicker.swift:89` | story variable picker | D | D | OK | variable list picker |
 | `App/ProjectTeamConfigurationEditor.swift:73` | team configuration editor | D | D | OK | edit form |
 | `App/ProjectTicketMeetingPointFields.swift:107` | ticket meeting point editor | D | D | OK | edit form with place |
 | `App/ProjectTopicMediaHost.swift:31` | topic cover/gallery media sheet | D | D | OK | media picking/upload flow |
-| `App/PublishingManagementViews.swift:165` | confirm remove / online / offline | B | A | MISMATCH | one-action confirm incl. irreversible remove |
+| `App/PublishingManagementViews.swift:165` | confirm remove / online / offline | B | A | MIGRATED | one-action confirm incl. irreversible remove |
 | `App/PublishingModesFixtureSupport.swift:21` | DEBUG fixture editor seed list | D | D | OK | debug fixture list |
-| `App/PublishingModesViews.swift:650` | place / category / collaborator picker | C | D | MISMATCH | search+list pickers scroll at medium |
+| `App/PublishingModesViews.swift:650` | place / category / collaborator picker | C | D | MIGRATED | search+list pickers scroll at medium |
 | `App/PublishingModesViews.swift:682` | activity publish local review summary | C | C | OK | short 5-row summary with confirm |
 | `App/PublishingModesViews.swift:1398` | activity time range sheet | D | D | OK | date/time range form |
 | `App/PublishTabRootView.swift:88` | login view | D | D | OK | sign-in form |
 | `App/QuickPublishingJourneyOwner.swift:179` | AI draft or place picker | D | D | OK | compose / search+list picker |
-| `App/RetainedPublicReviewImages.swift:29` | review photo viewer | D | E | MISMATCH | photo viewer should be full-screen cover |
-| `App/RewardPledgeViews.swift:1433` | QR code scanner | D | E | MISMATCH | camera/QR scan is full-screen cover |
+| `App/RetainedPublicReviewImages.swift:29` | review photo viewer | D | E | MIGRATED | photo viewer should be full-screen cover |
+| `App/RewardPledgeViews.swift:1433` | QR code scanner | D | E | MIGRATED | camera/QR scan is full-screen cover |
 | `App/RoamExplorationExportView.swift:266` | system share sheet for export | C | C | OK | system share at medium/large |
-| `App/RoamFinishReportView.swift:176` | stamp postcard printer | C | D | MISMATCH | tall postcard ScrollView scrolls at medium |
+| `App/RoamFinishReportView.swift:176` | stamp postcard printer | C | D | MIGRATED | tall postcard ScrollView scrolls at medium |
 | `App/RoamLiveAddressSearch.swift:169` | nav app picker | B | B | OK | nav app picker for started action |
 | `App/RoamLiveAddressSearch.swift:174` | address search sheet | D | D | OK | search+list picker |
-| `App/RoamLiveSessionView.swift:283` | live session "more" details list | C | D | MISMATCH | multi-section session list scrolls at medium |
+| `App/RoamLiveSessionView.swift:283` | live session "more" details list | C | D | KEPT (owner) — map companion; code drives a medium/large detent selection | multi-section session list scrolls at medium |
 | `App/RoamLiveSessionView.swift:284` | first discovery place card | C | C | OK | one place card + 3 options (half/full) |
-| `App/RoamLiveSessionView.swift:287` | AI guide entries list | C | D | MISMATCH | growing list of guide lines scrolls |
-| `App/RoamLiveSessionView.swift:288` | roam / mist how-to rules | C | D | MISMATCH | rules text belongs in tall sheet |
-| `App/RoamLiveSessionView.swift:290` | roam / mist how-to rules detents | C | D | MISMATCH | rules text belongs in tall sheet |
+| `App/RoamLiveSessionView.swift:287` | AI guide entries list | C | D | MIGRATED | growing list of guide lines scrolls |
+| `App/RoamLiveSessionView.swift:288` | roam / mist how-to rules | C | D | MIGRATED | rules text belongs in tall sheet |
+| `App/RoamLiveSessionView.swift:290` | roam / mist how-to rules detents | C | D | MIGRATED | rules text belongs in tall sheet |
 | `App/RoamLiveSessionView.swift:293` | address search sheet | D | D | OK | search+list picker |
 | `App/RoamLiveSessionView.swift:299` | roam tools menu, 3 rows | C | C | OK | short 3-row menu |
-| `App/RoamLiveSessionView.swift:306` | location permission primer | D | E | MISMATCH | permission onboarding primer, explicit choice to close |
-| `App/RoamLiveSessionView.swift:325` | check-in stamp sheet | D | C | MISMATCH | short stamp rows; outer large overrides inner medium |
+| `App/RoamLiveSessionView.swift:306` | location permission primer | D | E | MIGRATED | permission onboarding primer, explicit choice to close |
+| `App/RoamLiveSessionView.swift:325` | check-in stamp sheet | D | C | MIGRATED | short stamp rows; outer large overrides inner medium |
 | `App/RoamLiveSessionView.swift:326` | topic shop details sheet | D | D | OK | topic details content |
-| `App/RoamLiveSessionView.swift:346` | session sheet detents with selection | C | D | MISMATCH | heavy session list scrolls at medium |
+| `App/RoamLiveSessionView.swift:346` | session sheet detents with selection | C | D | KEPT (owner) — map companion; code drives a medium/large detent selection | heavy session list scrolls at medium |
 | `App/RoamLiveSessionView.swift:2566` | paused history / settings / album | D | D | OK | content-heavy browse views |
 | `App/RoamLiveSessionView.swift:2662` | check-in stamp rows | C | C | OK | short content; conflicts with outer large at :325 |
-| `App/RoamLiveTopicSheet.swift:75` | live topic info details | C | D | MISMATCH | topic details are content-heavy; outer sets large |
+| `App/RoamLiveTopicSheet.swift:75` | live topic info details | C | D | MIGRATED | topic details are content-heavy; outer sets large |
 | `App/RoamMedalShareView.swift:92` | system share sheet for medal | C | C | OK | system share at medium/large |
 | `App/RoamPlayerExtrasViews.swift:62` | confirm revoke share link | A | A | OK | destructive confirm, two buttons |
-| `App/SessionOfflineRetrySupport.swift:539` | flashlight offline recovery screen | D | E | MISMATCH | immersive full-screen offline recovery with gesture beam |
-| `App/SessionOfflineRetrySupport.swift:546` | flashlight offline recovery detents | D | E | MISMATCH | immersive full-screen offline recovery with gesture beam |
+| `App/SessionOfflineRetrySupport.swift:539` | flashlight offline recovery screen | D | E | MIGRATED | immersive full-screen offline recovery with gesture beam |
+| `App/SessionOfflineRetrySupport.swift:546` | flashlight offline recovery detents | D | E | MIGRATED | immersive full-screen offline recovery with gesture beam |
 | `App/ShopNPCQuestionReuseButton.swift:43` | replace current draft question? | B | B | OK | replace-draft choice for action just started |
 | `App/SquareBrowserView.swift:851` | talent creator profile card | C | C | OK | one info card with follow |
-| `App/SquareCloudFeedViews.swift:285` | post actions: favorite/edit/delete/report | C | B | MISMATCH | ≤4 post actions fit action sheet |
-| `App/SquareDeletionViews.swift:88` | confirm delete post/comment | C | A | MISMATCH | irreversible destructive confirm belongs in alert |
+| `App/SquareCloudFeedViews.swift:285` | post actions: favorite/edit/delete/report | C | B | MIGRATED | ≤4 post actions fit action sheet |
+| `App/SquareDeletionViews.swift:88` | confirm delete post/comment | C | A | KEPT (owner) — stateful confirm form (busy progress) | irreversible destructive confirm belongs in alert |
 | `App/TeamHomeView.swift:677` | team invite QR code | C | C | OK | one QR info card |
-| `App/TeamReportReasonSheet.swift:85` | team report reason form | C | D | MISMATCH | report forms go in tall sheet per rule |
+| `App/TeamReportReasonSheet.swift:85` | team report reason form | C | D | MIGRATED | report forms go in tall sheet per rule |
 | `App/TemplateAdditionalSampleBrowserView.swift:143` | sample presentation view | D | D | OK | content-heavy sample preview |
-| `App/TemplateAdoptionViews.swift:135` | choose node to bind place | B | D | MISMATCH | unbounded node list can exceed 6 rows |
+| `App/TemplateAdoptionViews.swift:135` | choose node to bind place | B | D | MIGRATED | unbounded node list can exceed 6 rows |
 | `App/TemplateAdoptionViews.swift:191` | confirm save as template | B | B | OK | single non-destructive choice for started action |
 | `App/TemplateAuthoringMetadataSelectors.swift:157` | metadata field selector | D | D | OK | list picker with loading |
 | `App/TemplateAuthoringMetadataSelectors.swift:331` | venue selector, 7 presets | D | D | OK | 7 options exceeds small picker |
-| `App/TemplateAuthoringMineView.swift:254` | shelf add/remove/delete confirm | C | A | MISMATCH | one-action confirm incl. irreversible delete |
-| `App/TemplateAuthoringPublishFlow.swift:79` | publish success result panel | D | C | MISMATCH | short success card; inner sets medium |
+| `App/TemplateAuthoringMineView.swift:254` | shelf add/remove/delete confirm | C | A | KEPT (owner) — stateful confirm form (async, DEBUG fixture) | one-action confirm incl. irreversible delete |
+| `App/TemplateAuthoringPublishFlow.swift:79` | publish success result panel | D | C | MIGRATED | short success card; inner sets medium |
 | `App/TemplateAuthoringPublishResultPresentation.swift:83` | publish success badge + text | C | C | OK | short result card; outer :79 sets large |
 | `App/TemplateAuthoringSavedResultPresentation.swift:83` | saved success badge + text | C | C | OK | short result card; outer SaveFlow sets large |
-| `App/TemplateAuthoringSaveFlow.swift:96` | saved success result panel | D | C | MISMATCH | short success card; inner sets medium |
+| `App/TemplateAuthoringSaveFlow.swift:96` | saved success result panel | D | C | MIGRATED | short success card; inner sets medium |
 | `App/TemplateAuthoringView.swift:1825` | participation mode picker, 3 options | C | C | OK | small picker ≤6 options |
-| `App/TemplateAuthoringView.swift:1870` | venue preset list, 7 options | C | D | MISMATCH | 7 options exceeds small picker |
-| `App/TemplateAuthoringView.swift:1956` | optional module editor (reward/story/…) | C | D | MISMATCH | module forms in ScrollView, content-heavy |
-| `App/TemplateAuthoringView.swift:2058` | category multi-select list | C | D | MISMATCH | unbounded loaded category list scrolls |
-| `App/TemplateExternalGameImportSheet.swift:96` | QR code scanner | D | E | MISMATCH | camera/QR scan is full-screen cover |
+| `App/TemplateAuthoringView.swift:1870` | venue preset list, 7 options | C | D | MIGRATED | 7 options exceeds small picker |
+| `App/TemplateAuthoringView.swift:1956` | optional module editor (reward/story/…) | C | D | MIGRATED | module forms in ScrollView, content-heavy |
+| `App/TemplateAuthoringView.swift:2058` | category multi-select list | C | D | MIGRATED | unbounded loaded category list scrolls |
+| `App/TemplateExternalGameImportSheet.swift:96` | QR code scanner | D | E | MIGRATED | camera/QR scan is full-screen cover |
 | `App/TemplateMediaReviewPanel.swift:75` | template media review panel | D | D | OK | review list content |
 | `App/TemplateOptionalModuleManager.swift:198` | optional modules review list | D | D | OK | review list |
 | `App/TopicLocationTodosSection.swift:66` | location to-dos sheet | D | D | OK | to-do list with bindings |
 | `App/TopicLocationTodosSection.swift:131` | choose stop list | D | D | OK | list picker of nodes |
 | `App/UsageConsentGateView.swift:81` | legal document viewer | D | D | OK | terms text |
-| `App/UsageConsentGateView.swift:231` | launch usage consent gate | C | D | MISMATCH | terms/consent text with bullets belongs in tall sheet |
-| `App/UsageConsentGateView.swift:265` | sign-in usage consent gate | C | D | MISMATCH | terms/consent text with bullets belongs in tall sheet |
-| `App/WalkingNavigationView.swift:71` | walking route details + steps | conditional: C, D at AX sizes | D | MISMATCH | step list >6 rows scrolls at medium |
-| `App/WelcomeView.swift:73` | "Mine" usage consent gate | C | D | MISMATCH | terms/consent text with bullets belongs in tall sheet |
+| `App/UsageConsentGateView.swift:231` | launch usage consent gate | C | D | MIGRATED | terms/consent text with bullets belongs in tall sheet |
+| `App/UsageConsentGateView.swift:265` | sign-in usage consent gate | C | D | MIGRATED | terms/consent text with bullets belongs in tall sheet |
+| `App/WalkingNavigationView.swift:71` | walking route details + steps | conditional: C, D at AX sizes | D | MIGRATED | step list >6 rows scrolls at medium |
+| `App/WelcomeView.swift:73` | "Mine" usage consent gate | C | D | MIGRATED | terms/consent text with bullets belongs in tall sheet |
 | `App/WithdrawalHistoryView.swift:260` | withdrawal record detail | C | C | OK | one info card |
 | `App/WorkshopCommerceView.swift:228` | purchase confirmation with terms | D | D | OK | terms facts too rich for alert |
 | `App/WorkshopPaidInstallView.swift:42` | paid install flow | D | D | OK | multistep content-heavy sheet |
 | `App/WorkshopPaidProfessionalView.swift:28` | paid professional generation view | D | D | OK | content-heavy form |
 | `App/WorkshopPaidProfessionalView.swift:103` | generated detail sheet | D | D | OK | detail content |
 | `App/WorkshopPurchasedUpgradeEntry.swift:196` | mod upgrade draft sheet | D | D | OK | compare/edit form |
+
+
+## App/ — sites found while migrating (not in the original list)
+
+| Where | What | Current → Target | Status |
+|---|---|---|---|
+| `App/DesignSystem/CYDSDialogSheet.swift` `cyDialogSheet` (79 uses in 54 files) | G11 drew every `.alert` / `.confirmationDialog` as a bottom sheet | C → A / B | MIGRATED — the modifier now presents the system `.alert`; the 12 uses that offer 2+ choices call `.confirmationDialog` directly; 5 info-only uses are `cyToast` |
+| `App/DesignSystem/CYConfirmSheet.swift` (9 callers) | confirm sheets | C → A | MIGRATED via `cyConfirmAlert` (design fixtures still show the sheet) |
+| `App/MemberAreaPopupSurfaces.swift` `MemberConfirmSheet` (6 callers) | confirm sheets | C → A | MIGRATED via `memberConfirmAlert`; `MessagingHistoryView.swift:1327` stays (stateful safety form) |
+| `CYOptionSheet` / `MemberOptionSheet` (3 direct callers) | option lists in sheets | C → B | MIGRATED via `cyOptionSheetDialog`; wrapper views used only by fixtures are unchanged |
+| QR scanners (7: Merchant game node, verification, app root, club quick actions, free explore, player parity, city orientation punch) | camera in a sheet | D → E | MIGRATED to `cyFullScreenCover` |
+| `CheinUI/Sources/L12Passes/MarketScreen.swift` gift menu | custom menu layer | custom → B | MIGRATED to `cheinActions` |

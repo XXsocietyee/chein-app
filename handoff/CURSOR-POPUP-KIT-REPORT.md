@@ -58,7 +58,7 @@ The field fill also changed in the sheets that draw their own fields: L02 (the i
 
 ## 2. Counts before / after
 
-**CheinUI/Sources: 69 native sites.** 24 were migrated, 34 were already correct, and 11 are left for the owner (section 4).
+**CheinUI/Sources: 69 native sites.** 25 were migrated, 34 were already correct, and 10 are left for the owner (section 4). The L12 gift menu moved to B in the App pass.
 
 | Type | Before | After |
 |---|---|---|
@@ -73,7 +73,13 @@ The field fill also changed in the sheets that draw their own fields: L02 (the i
 
 Helper sites that switch on `full` are counted under C.
 
-**App/: 427 sites, inventory only.** 141 are mismatches and 286 are correct. By type: A 7 now → 25 correct, B 39 → 31, C 182 → 92, D 161 → 231, E 5 → 19, toast 0 → 2.
+**App/: 427 listed sites, migrated in the second pass (section 2b).** Of the 141 mismatches:
+- 132 were migrated.
+- 6 are kept for the owner.
+- 1 was already correct (an inventory error).
+- 2 are unused components.
+
+The other 286 were already correct. The target counts by type are now what ships, apart from the kept rows: A 25, B 31, C 92, D 231, E 19, toast 2.
 
 The `App/` rows were classified file by file by four read-only subagents, and I spot-checked them. Treat them as a to-do list; each row still needs a look before it is changed.
 
@@ -95,6 +101,31 @@ Lane helpers that now delegate to the kit also take its surface. Most previously
 
 L04, L05, L10, L11, L12, L13, L14, L15, L16, L19 and L20 have no native mismatch that can be fixed by swapping the container. Section 4 lists what is left there.
 
+## 2b. App/ migration (second pass, owner brief 12-18)
+
+Rule applied: content-heavy → D (large), info-only alerts → toast, destructive / decision confirms → system `.alert`, choice lists → system `.confirmationDialog`, camera / scan / viewers / immersive → E. Only the container changed; copy, actions and identifiers are kept. One commit per feature (file prefix or subfolder), each pushed.
+
+| Change | Sites | How |
+|---|---|---|
+| C → D | ~90 | `.presentationDetents([.large])`, including the shared play-tools, clue-drawer, AI-guide and city-mono search sheets. The template node binding went from a dialog to a D list. |
+| D → C | 7 | `[.medium, .large]`: short confirms, the reward hint, the audio preview, the check-in stamps, and the template success panels. |
+| D / C → E | 15 + 7 scanners | `cyFullScreenCover`. Photo and video viewers, the game runner, the camera, the spatial reveal, the cover crop, the location primer, flashlight recovery, and every QR scanner. Two had no close control, so I added one (the attachment preview's toolbar Close and flashlight recovery's round ×). |
+| B → A | 10 | `.confirmationDialog` → `.alert`, with an explicit Cancel added where the dialog relied on the system one. |
+| C → A (shared confirm sheets) | 1 + 9 / 1 + 6 / 2 | New `cyConfirmAlert` (`CYConfirmSheet`), `memberConfirmAlert` (`MemberConfirmSheet`, hosted in the hierarchy so it keeps the locale) and `clubConsequenceAlert`. They present the same values as system alerts. The external-game age gate is now an alert. |
+| `cyDialogSheet` (79 uses) | 79 | It drew alerts and dialogs as bottom sheets. It now presents the system `.alert`. The 12 uses that offer 2+ choices call `.confirmationDialog` directly, and the 5 info-only uses are `cyToast`. |
+| C → B (option lists) | 4 | New `cyOptionSheetDialog` draws `CYOptionSheet` / `MemberOptionSheet` as `confirmationDialog`. The square post actions are a `confirmationDialog`. |
+| fake card sheet → C | 6 callers | `cyCardSheet` was a transparent full-screen cover. It is now a native medium sheet (`expandable` → `[.medium, .large]`). |
+
+**Kept for the owner** (KEPT rows in the inventory):
+- **Roam live session sheet:** a map companion whose detent the code drives.
+- **Three stateful confirm forms:** pending-node removal (stale check and node list), post/comment delete (busy progress) and the template shelf review (async, DEBUG fixture button).
+- **The `MessagingHistoryView` safety form.**
+- **A DEBUG fixture alert.**
+
+**Not changed:** `CYRevolutInfoSheet` and `CYRevolutFullScreenPrompt` have no callers. The design fixtures still render the old sheet layouts. `CYCardSheetHost` and `L12MenuLayer` are now dead code and can be deleted.
+
+**Contract checks** (`python3 -m unittest discover -s Tests/ContractChecks`; the base `1941667b6` already has 313 failing or erroring checks): after this pass no check fails that passes on the base. Four checks pinned the old presentation as source text (the review photo gallery sheet, the walking steps detents, the club quit-hint alert, and the NPC abandon sheet). I updated them to the new code in the same pass. Note: the macOS CI job compiles but does not run these checks.
+
 ## 3. How to check (owner)
 
 - Open `CheinPresentation.swift` in Xcode and run the "Pop-up kinds A–E" preview. Each button opens one kind. Type into the 申诉 sheet, then swipe it down or tap × to see 放弃修改 / 保存草稿 / 继续编辑. Toggle Reduce Transparency in the simulator's accessibility settings to see the solid `#1C1C1E`.
@@ -108,7 +139,7 @@ L04, L05, L10, L11, L12, L13, L14, L15, L16, L19 and L20 have no native mismatch
 2. **Routed pages shown as covers** (L11 `Catalog.swift:157`, L12 `Catalog.swift:41`, L13 `Screen.swift:29`, L15 `DeregisterScreen.swift:112`). Each presents another lane's whole page, with its own `NavigationStack`, as a full-screen cover. By the rule these are F (push), but pushing them would nest stacks.
    - The options are to keep E, or to change the routed page so it can be pushed.
 3. **L07 invite / setup:** a system `.sheet` hosts Discord's own drag sheet, so it shows two containers. One of the two should go.
-4. **L12 gift menu** (重新发送 / 撤回 in red / 取消) is really B. It is a custom menu layer that copies the HTML, so I kept it.
+4. **L12 gift menu:** resolved in the App pass. It is now `cheinActions` (system `confirmationDialog`).
 5. **`CheinComponents.swift:410`, the support WeChat ID alert** (返回 / 复制). It mostly informs, which would make it a C card. CheinDesign is frozen, so I left it unchanged.
 6. **Unsaved-input guard wiring:** the kit provides the guard, but the existing compose sheets (L08 create badge, L09 director forms, L11 review) don't use it yet.
    - L11's review form is inside its custom stage, where the guard cannot work.
@@ -118,4 +149,4 @@ L04, L05, L10, L11, L12, L13, L14, L15, L16, L19 and L20 have no native mismatch
 8. **English for 放弃修改:** the prototype has no translation, so I used "Discard changes". 保存草稿 = "Save draft" and 继续编辑 = "Continue editing" come from `proto/i18n.js`.
 9. **The D look is built from the CSS and the written §2 only.** The Revolut reference shots were not checked, and neither was the iOS card-stack scale of the page behind (SwiftUI does that for a large sheet on its own).
 10. **Not seen on a device.** CI only compiles. Please check the medium sheet's system glass, the solid stacked sheets and the stacked-sheet peek in the preview or on a simulator.
-11. **The App/ target** uses the system `.alert` / `confirmationDialog` directly, which already matches the 12-18 rule. Only its wrong-kind rows in the inventory need work.
+11. **App/ KEPT rows:** see section 2b. They need an owner call before they become alerts or tall sheets.
