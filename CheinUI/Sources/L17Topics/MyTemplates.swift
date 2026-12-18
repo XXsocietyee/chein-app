@@ -210,24 +210,19 @@ struct L17MyTemplates: View {
         }
         .overlay(alignment: .bottom) { undoLayer }
         .task { await loadMine() }
-        .confirmationDialog(
-            menu?.row.title.text(lang) ?? "",
+        .cheinActions(
+            menu?.row.title.text(lang),
             isPresented: Binding(get: { menu != nil }, set: { if !$0 { menu = nil } }),
-            titleVisibility: .visible,
-            presenting: menu
-        ) { target in
-            menuButtons(target)
-        }
-        .alert(
+            actions: menu.map(menuActions) ?? []
+        )
+        .cheinAlert(
             confirm.map { L17Copy("删除「\($0.row.title.zh)」？", "Delete “\($0.row.title.en)”?").text(lang) } ?? "",
+            message: confirm.map { deleteMessage($0.list).text(lang) },
             isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
-            presenting: confirm
-        ) { target in
-            Button(L17Copy("删除", "Delete").text(lang), role: .destructive) { delete(target) }
-            Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
-        } message: { target in
-            Text(deleteMessage(target.list).text(lang))
-        }
+            actions: confirm.map { target in
+                [CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) { delete(target) }]
+            } ?? []
+        )
         .cheinHaptic(.light, trigger: menuTick)
         .cheinHaptic(.warning, trigger: destructiveTick)
         .cheinHaptic(.light, trigger: undoTick)
@@ -479,36 +474,36 @@ struct L17MyTemplates: View {
     }
 
     /// Proto `menu(kind, i)`.
-    @ViewBuilder
-    private func menuButtons(_ target: L17MyTplTarget) -> some View {
+    private func menuActions(_ target: L17MyTplTarget) -> [CheinPopupAction] {
         let row = target.row
+        var list: [CheinPopupAction] = []
         switch target.list {
         case .mine:
-            Button(L17Copy("编辑", "Edit").text(lang)) {
+            list.append(CheinPopupAction(L17Copy("编辑", "Edit").text(lang)) {
                 session.go("template-editor", params: row.live ? ["id": row.gameID ?? "", "scope": "my"] : ["from": row.gameID ?? ""])
-            }
-            Button(L17Copy("查看", "View").text(lang)) { openDetail(row) }
+            })
+            list.append(CheinPopupAction(L17Copy("查看", "View").text(lang)) { openDetail(row) })
             if row.status == .live, !row.live {
-                Button(L17Copy("下架", "Unpublish").text(lang)) { takeDown(row) }
+                list.append(CheinPopupAction(L17Copy("下架", "Unpublish").text(lang)) { takeDown(row) })
             }
             if !row.live {
-                Button(L17Copy("删除", "Delete").text(lang), role: .destructive) { askDelete(target) }
+                list.append(CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) { askDelete(target) })
             }
         case .fav:
-            Button(L17Copy("查看", "View").text(lang)) { openDetail(row) }
-            Button(L17Copy("用它发布主题", "Publish a topic with it").text(lang)) { session.go("publish-topic") }
-            Button(L17Copy("取消收藏", "Remove from favorites").text(lang), role: .destructive) { unfavourite(row) }
+            list.append(CheinPopupAction(L17Copy("查看", "View").text(lang)) { openDetail(row) })
+            list.append(CheinPopupAction(L17Copy("用它发布主题", "Publish a topic with it").text(lang)) { session.go("publish-topic") })
+            list.append(CheinPopupAction(L17Copy("取消收藏", "Remove from favorites").text(lang), role: .destructive) { unfavourite(row) })
         case .imported:
             if row.status == .live {
-                Button(L17Copy("用它做玩法模板", "Make a gameplay template with it").text(lang)) {
+                list.append(CheinPopupAction(L17Copy("用它做玩法模板", "Make a gameplay template with it").text(lang)) {
                     session.go("template-editor", params: ["game": "import"])
-                }
+                })
             }
-            Button(L17Copy("试玩", "Try it").text(lang)) { session.report(L17Copy("打开试玩", "Opening the trial")) }
-            Button(L17Copy("编辑信息", "Edit details").text(lang)) { session.go("game-import", params: [:], state: "filled") }
-            Button(L17Copy("删除", "Delete").text(lang), role: .destructive) { askDelete(target) }
+            list.append(CheinPopupAction(L17Copy("试玩", "Try it").text(lang)) { session.report(L17Copy("打开试玩", "Opening the trial")) })
+            list.append(CheinPopupAction(L17Copy("编辑信息", "Edit details").text(lang)) { session.go("game-import", params: [:], state: "filled") })
+            list.append(CheinPopupAction(L17Copy("删除", "Delete").text(lang), role: .destructive) { askDelete(target) })
         }
-        Button(L17Copy("取消", "Cancel").text(lang), role: .cancel) {}
+        return list
     }
 
     private func deleteMessage(_ list: L17MyTplList) -> CheinCopy {
