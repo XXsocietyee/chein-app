@@ -69,8 +69,8 @@ CI: see the last section.
 
 ## Commits
 
-`1f04670e2`, `0d0ee9e0e`, `96280ca35`, `bc95fd24f`, `4f6a16cc7`, `cb08d6b6f`, `e5d2ccef4`, `bc27467e1`, plus this report.
+`1f04670e2`, `0d0ee9e0e`, `96280ca35`, `bc95fd24f`, `4f6a16cc7`, `cb08d6b6f`, `e5d2ccef4`, `bc27467e1`, `53f4da18c` (this report), `680ce0753` (main-actor fix).
 
 ## CI
 
-Pending; see the final line.
+`cheinui-compile.yml` at `680ce0753`: **success**, https://github.com/XXsocietyee/chein-app/actions/runs/50403050674. Items 1–14 are COMPILED at that commit. The previous run (50384136978, at `bc27467e1`) failed only on `CheinSafetyLiveRegistration` main-actor isolation, which `680ce0753` fixes.
