@@ -168,57 +168,107 @@
     },
   });
 
-  /* ============ privacy · /pages/privacy/index ============ */
+  /* ============ privacy · /pages/privacy/index ============
+     xcx parity: privacy/index.wxml — the route is a black page with one inset cy-sheet 「隐私保护」 always shown.
+     pendingAuthorization: lead line, 「我已阅读并同意《用户服务协议》《隐私保护指引》」 checkbox, 暂不同意 / 同意并继续
+     (disabled until checked; no close ×). Otherwise (revoked / settings): 查看《隐私保护指引》 link and one grouped list —
+     首页城市自动定位 开启·关闭, 附近的人位置分享 关闭, 漫游定位 (+ collection status) 撤回, 我的待审媒体 查看/收起. */
+  if (!document.getElementById('xp-pv-css')) {
+    const st = document.createElement('style'); st.id = 'xp-pv-css';
+    st.textContent = `
+    .xp-pvpage{position:absolute;inset:0;background:#000}
+    .xp-pvsheet{position:absolute;left:8px;right:8px;bottom:42px;max-height:calc(100% - 110px);overflow-y:auto;border-radius:24px;background:rgba(44,44,46,.98);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 -12px 40px rgba(0,0,0,.55);animation:xp-pv-in .42s var(--spring) both}
+    @keyframes xp-pv-in{from{transform:translateY(40px);opacity:0}}
+    .xp-pvsheet .hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px}
+    .xp-pvsheet .hd b{font:700 18px/1.3 var(--sysd);color:#F8F8F8}
+    .xp-pvsheet .hd button{width:44px;height:44px;margin:-10px -12px -10px 0;border:0;background:none;color:#C7C7C7;font-size:20px;cursor:pointer;display:grid;place-items:center}
+    .xp-pvsheet .bd{padding:4px 16px 20px;color:#F8F8F8}
+    .xp-pvsheet .lead{margin:0;font-size:14px;line-height:1.75;color:#C7C7C7}
+    .xp-pvck{display:flex;align-items:center;white-space:nowrap;margin-top:12px;font-size:11px;color:#C7C7C7;cursor:pointer}
+    .xp-pvck i{width:18px;height:18px;border-radius:3px;background:#F8F8F8;margin-right:8px;flex:none;display:grid;place-items:center;color:#0A0A0A}
+    .xp-pvck.on i::after{content:"✓";font:700 13px var(--sys)}
+    .xp-pvck .doc{border:0;background:none;padding:0;color:#F8F8F8;font:inherit;text-decoration:underline;cursor:pointer}
+    .xp-pvacts{display:flex;align-items:center;gap:10px;margin-top:16px}
+    .xp-pvacts .xp-btn{flex:1;width:auto;min-width:0;border-radius:12px;font-size:16px}
+    .xp-pvacts .agree:disabled{background:#EDEDED;color:#B5B5B5}
+    .xp-pvacts .agree{flex:1.4;border-radius:999px;font-size:14px}
+    .xp-pvacts .xp-btn.alt{background:#1C1C1E}
+    .xp-pvlink{display:inline-block;margin-top:14px;border:0;background:none;padding:0;color:#F8F8F8;font:14px var(--sys);text-decoration:underline;cursor:pointer}
+    .xp-pvlist{margin-top:16px;padding:0 16px;border-radius:16px;background:#3A3A3C}
+    .xp-pvrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+    .xp-pvrow+.xp-pvrow{border-top:.5px solid rgba(255,255,255,.08)}
+    .xp-pvrow .t{flex:1;min-width:0;font-size:14px;color:#F8F8F8}
+    .xp-pvrow .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding:8px 0}
+    .xp-pvrow .s{font-size:12px;color:#C7C7C7}.xp-pvrow .e{font-size:12px;color:#E5484D}
+    .xp-pvrow .pa{display:flex;gap:8px;flex:none}.xp-pvrow .xp-btn{width:auto;flex:none}
+    .xp-pvrow .xp-btn.sm{min-height:44px;background:#1C1C1E}
+    .xp-pvrow .mo{font-size:12px;color:#C7C7C7}
+    .xp-pvrow.tap{cursor:pointer}
+    .xp-pvmedia{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+    .xp-pvmedia .body{font-size:12px;line-height:1.6;color:#C7C7C7}
+    .xp-pvcard{padding:12px 14px;border-radius:16px;background:#1C1C1E;display:flex;flex-direction:column;gap:8px;font-size:14px}
+    .xp-pvcard .row{display:flex;gap:10px}.xp-pvcard .row .xp-btn{flex:1}.xp-pvcard .xp-btn.alt{background:rgba(255,255,255,.06)}
+    .xp-pvmedia>.xp-ierr,.xp-pvsheet .bd>.xp-ierr{margin-top:12px}
+    `;
+    document.head.appendChild(st);
+  }
+  const MEDIA = [
+    { k: 'IMAGE', t: '图片', d: '12-10 21:02', st: 'HOLD' },
+    { k: 'MODEL3D', t: '3D 模型', d: '12-08 16:44', st: 'UNAVAILABLE' },
+    { k: 'IMAGE', t: '图片', d: '12-06 13:40', st: 'REJECTED', why: '图片中含有他人清晰面部，请打码后重新提审' },
+    { k: 'AUDIO', t: '音频', d: '11-30 19:22', st: 'APPROVED' },
+  ];
+  const MLABEL = { HOLD: '待审核', APPROVED: '已通过', REJECTED: '未通过', UNAVAILABLE: '审核暂不可用' };
   P.page({
     id: 'privacy', title: '隐私保护', area: '我的', route: '/pages/privacy/index',
-    // G5 audit adds (privacy/index.js): agree-error, home-city-error, presence-error, roam-error, media-error, media-denied
-    states: ['normal', 'pending', 'submitting', 'agree-error', 'error', 'media-empty', 'home-city-error', 'presence-error', 'roam-error', 'media-error', 'media-denied', 'signed-out'],
+    // privacy/index.js: pendingAuthorization (gate) + submitting + submitError; settings mode: homeCityError,
+    // presenceError, roam submitError; media panel: open / empty / error / access denied / login required
+    states: ['normal', 'pending', 'submitting', 'agree-error', 'home-city-error', 'presence-error', 'roam-error', 'media-open', 'media-empty', 'media-error', 'media-denied', 'media-login'],
     refs: { normal: 'A58-privacy-revoked', pending: 'A58b-privacy-pending' },
-    nav: ({ state }) => { const gate = ['pending', 'submitting', 'agree-error'].includes(state); return { title: '', back: !gate, left: gate ? '<span></span>' : undefined }; },
+    nav: false,
+    sheets: { agreement: () => ({ full: true, html: `<h4>${esc(M.docs.service.title)}</h4>${M.docHtml(M.docs.service)}` }) },
     render: ({ state }) => {
-      const head = '<div class="lt">隐私保护</div>';
-      if (state === 'pending' || state === 'submitting' || state === 'agree-error') {
-        return `${head}<div class="subtitle">我们只在你使用相关功能时处理必要信息。</div>
-          <div class="group">${[['pin', '位置信息', '地图、附近地点、到点打卡和漫游轨迹', '只在你主动使用相关功能时申请，不在后台持续采集'], ['camera', '相机与相册', '上传头像、探索作品和打卡照片', '只读取你选中的照片'], ['phone', '手机号', '账号登录与活动联系', '不会向其他玩家展示']].map(([ic, t, s, m]) => ui.cell({ icon: ic, title: t, sub: s, on: { dialog: { title: t, msg: m, cancel: false, ok: '知道了', then: { toast: '已了解' + t + '用途' } } } })).join('')}</div>
-          <div class="member-cbox" role="checkbox" aria-checked="false" data-mact="cbox" id="m-pv-ck"><i></i><span>我已阅读并同意<button class="link" data-push="legal"${A({ params: { type: 'service' } })}>《用户服务协议》</button><button class="link" data-dialog='{"title":"隐私保护指引","msg":"将以系统网页打开《城瘾隐私保护指引》","ok":"打开","then":{"toast":"已在浏览器中打开"}}'>《隐私保护指引》</button></span></div>
-          ${state === 'agree-error' ? `<div class="pad"><div class="banner err">${I('wifioff', 16)}<span>同意记录失败，请检查网络后重试<br><span class="tiny" style="opacity:.8">保存失败，请重试</span></span><button class="link" data-mact="privacyAgree" style="margin-left:auto">重试</button></div></div>` : ''}
-          <div class="cta"><button class="btn secondary" data-dialog='{"title":"暂不同意？","msg":"不同意将无法使用定位、上传等功能，你可以稍后在设置中重新授权","ok":"暂不同意","then":{"back":""}}'>暂不同意</button><button class="btn primary${state === 'submitting' ? ' busy' : ''}" id="m-pv-ok" disabled data-mact="privacyAgree">${state === 'submitting' ? '' : '同意并继续'}</button></div>`;
+      const gate = ['pending', 'submitting', 'agree-error'].includes(state);
+      const contract = `data-toast="已打开《隐私保护指引》"`;
+      let body;
+      if (gate) {
+        body = `<p class="lead">我们只在你使用相关功能时处理必要信息。</p>
+          <div class="xp-pvck" role="checkbox" aria-checked="false" data-mact="cbox" id="m-pv-ck"><i></i><span>我已阅读并同意</span><button class="doc" data-sheet="agreement" data-full aria-label="阅读用户服务协议">《用户服务协议》</button><button class="doc" ${contract} aria-label="查看用户隐私保护指引">《隐私保护指引》</button></div>
+          ${state === 'agree-error' ? M.xpErr('同意记录失败，请检查网络后重试', '保存失败，请重试', '重试', { mact: 'privacyAgree' }) : ''}
+          <div class="xp-pvacts"><button class="xp-btn alt" data-back${state === 'submitting' ? ' disabled' : ''}>暂不同意</button><button class="xp-btn pri agree${state === 'submitting' ? ' busy' : ''}" id="m-pv-ok" disabled data-mact="privacyAgree">${state === 'submitting' ? '<span class="member-spin" style="width:16px;height:16px;border-width:2px"></span>' : ''}同意并继续</button></div>`;
+      } else {
+        const open = state.indexOf('media-') === 0 || S.pvMediaOpen;
+        const roamText = '本机未在为漫游采集位置';
+        const err = { 'home-city-error': '首页城市定位设置未保存，请重试' }[state];
+        const media = !open ? '' : `<div class="xp-pvmedia">${state === 'media-denied' ? '<span class="body">当前账号暂不能读取本人媒体，请刷新重试</span>' : ''}
+          ${state === 'media-login' ? '<button class="xp-btn alt" data-push="login">登录查看本人媒体</button>' : '<button class="xp-btn alt" data-mact="pvRefresh">刷新媒体状态</button>'}
+          ${state === 'media-error' ? M.xpErr('媒体列表加载失败，请重试', '', '刷新', { state: 'media-open' }) : ''}
+          ${state === 'media-empty' ? '<span class="body">暂无已上传媒体</span>' : ''}
+          ${['media-open', 'normal', 'home-city-error', 'presence-error', 'roam-error'].includes(state) ? MEDIA.map((m) => `<div class="xp-pvcard"><span>${m.t} · ${m.d} · ${MLABEL[m.st]}</span>${m.why ? `<span class="body">${m.why}</span>` : ''}<div class="row"><button class="xp-btn alt sm" data-toast="${m.k === 'IMAGE' ? '已打开本人预览' : m.k === 'AUDIO' ? '正在播放本人预览' : '已打开 3D 模型预览'}">本人预览</button><button class="xp-btn alt sm" data-busy data-busy-then='${esc(JSON.stringify({ toast: MLABEL[m.st] }))}'>查询状态</button></div>${m.st === 'REJECTED' || m.st === 'UNAVAILABLE' ? '<button class="xp-btn alt" data-busy data-busy-then=\'{"toast":"已重新提审"}\'>重新提审</button>' : ''}${m.st === 'APPROVED' ? '<button class="xp-btn alt" data-toast="内容已复制">复制已审链接</button>' : ''}</div>`).join('') + '<button class="xp-btn alt" data-busy data-busy-then=\'{"toast":"没有更早的媒体了"}\'>加载更早媒体</button>' : ''}</div>`;
+        body = `<button class="xp-pvlink" ${contract} aria-label="查看用户隐私保护指引">查看《隐私保护指引》</button>
+          ${state === 'roam-error' ? M.xpErr('系统停止定位尚未确认，请重试停止', '保存失败，请重试', '重试', { busy: '', 'busy-then': { state: 'normal' } }) : ''}
+          <div class="xp-pvlist">
+            <div class="xp-pvrow"><span class="t">首页城市自动定位</span><span class="pa"><button class="xp-btn alt sm" data-mact="hcOn">开启</button><button class="xp-btn alt sm" data-mact="hcOff">关闭</button></span></div>
+            <div class="xp-pvrow"><span class="m"><span class="t">附近的人位置分享</span>${state === 'presence-error' ? '<span class="e">附近的人位置分享未能关闭，请重试</span>' : ''}</span><button class="xp-btn alt sm" data-busy data-busy-then='{"toast":"已关闭附近的人位置分享"}'>关闭</button></div>
+            <div class="xp-pvrow"><span class="m"><span class="t">漫游定位</span><span class="s" role="status">${roamText}</span></span><button class="xp-btn alt sm" data-busy data-busy-then='{"toast":"已撤回漫游定位同意"}'>撤回</button></div>
+            <div class="xp-pvrow tap" role="button" data-mact="pvMedia" aria-label="${open ? '收起我的待审媒体' : '查看我的待审媒体'}"><span class="t">我的待审媒体</span><span class="mo">${open ? '收起' : '查看'}</span></div>
+          </div>${err ? `<div style="margin-top:12px">${M.xpErr(err)}</div>` : ''}${media}`;
       }
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后管理定位与媒体授权' });
-      const T = S.toggles;
-      const mediaNote = state === 'media-denied' ? '<div class="member-end">当前账号暂不能读取本人媒体，请刷新重试</div>' : state === 'media-error' ? `<div class="pad" style="padding-top:12px;padding-bottom:12px"><div class="banner err" style="margin:0">${I('warn', 16)}媒体列表加载失败，请重试<button class="link" data-busy data-busy-then='{"state":"normal"}' style="margin-left:auto">刷新</button></div></div>` : '';
-      const media = mediaNote || (state === 'media-empty' ? '<div class="member-end">暂无已上传媒体</div>' : [['IMAGE', '图片', '12月10日 21:02', '待审核', 'orange', 'assets/fe-night.jpg'], ['MODEL3D', '3D 模型', '12月8日 16:44', '审核暂不可用', ''], ['IMAGE', '图片', '12月6日 13:40', '未通过', 'red', 'assets/flavor-tour.jpg', '图片中含有他人清晰面部，请打码后重新提审'], ['AUDIO', '音频', '11月30日 19:22', '已通过', 'green']].concat(S.mediaMore ? [['IMAGE', '图片', '11月12日 10:05', '已通过', 'green', 'assets/shanghai-slice.jpg']] : []).map(([k, t, d, st, tone, src, why]) => `<div class="member-media">${src ? `<img class="th" src="${src}" alt="">` : `<span class="th">${I('m-video', 22)}</span>`}<div style="flex:1;min-width:0"><div class="between"><b class="small">${t} · ${d}</b>${M.tag(st, tone)}</div>${why ? `<div class="tiny" style="color:#FF6961;margin-top:4px">${why}</div>` : ''}<div class="acts"><button class="btn secondary small" ${src ? `data-sheet="mediaPreview" data-mact="setPreview" data-src="${src}"` : k === 'MODEL3D' ? 'data-toast="已打开 3D 模型预览，可转动模型"' : 'data-toast="正在播放音频预览"'}>本人预览</button><button class="btn secondary small" data-busy data-busy-then='${esc(JSON.stringify({ toast: '当前状态：' + st }))}'>查询状态</button>${st === '未通过' || st === '审核暂不可用' ? '<button class="btn secondary small" data-busy data-busy-then=\'{"toast":"已重新提交审核"}\'>重新提审</button>' : ''}${st === '已通过' ? '<button class="btn secondary small" data-toast="已复制已审链接">复制已审链接</button>' : ''}</div></div></div>`).join(''));
-      return `${head}${state === 'error' ? `<div class="banner err">${I('wifioff', 16)}保存失败，请重试 <button class="link" data-state="normal" style="margin-left:auto">重试</button></div>` : ''}
-        <div class="group">${ui.cell({ icon: 'people', title: '附近的人与位置模糊', sub: '默认关闭；开启后只显示约 200 米范围', on: { push: 'privacy-nearby' } })}</div><div style="height:14px"></div><div class="group">${M.tcell({ icon: 'pin', title: '首页城市自动定位', sub: '打开首页时按位置切换城市', key: 'homeCity', onText: '已开启首页城市自动定位', offText: '已关闭首页城市自动定位' })}${M.tcell({ icon: 'people', title: '附近的人位置分享', sub: '关闭后，附近的玩家看不到你', key: 'nearby', onText: '已开启位置分享', offText: '已关闭附近的人位置分享' })}${M.rcell({ icon: 'route', title: '漫游定位', sub: S.roamWithdrawn ? '已撤回，本机不再采集漫游位置' : '本机未在为漫游采集位置', right: S.roamWithdrawn ? '<span class="member-rv empty">已撤回</span>' : '<button class="btn secondary small">撤回</button>', chev: false, on: S.roamWithdrawn ? { toast: '开始漫游时会再次询问' } : { dialog: { title: '撤回漫游定位授权？', msg: '撤回后，漫游不再记录轨迹，已记录的轨迹仍保留在漫游护照里', ok: '撤回', danger: true, then: { mact: 'roamWithdraw', toast: '已撤回漫游定位授权' } } } })}</div>
-        ${{ 'home-city-error': '首页城市定位设置未保存，请重试', 'presence-error': '附近的人位置分享未能关闭，请重试', 'roam-error': '系统停止定位及撤回记录尚未确认，请重试' }[state] ? `<div class="pad" style="margin-top:10px"><div class="banner err" style="margin:0">${I('warn', 16)}${{ 'home-city-error': '首页城市定位设置未保存，请重试', 'presence-error': '附近的人位置分享未能关闭，请重试', 'roam-error': '系统停止定位及撤回记录尚未确认，请重试' }[state]}<button class="link" data-busy data-busy-then='{"state":"normal"}' style="margin-left:auto">重试</button></div></div>` : ''}
-        <div class="group-foot">位置权限仅在你主动使用地图、附近地点、到点打卡或轨迹相关功能时申请</div>
-        <div class="group-title">我的待审媒体</div><div class="group">${media}</div>
-        ${['media-empty', 'media-error', 'media-denied'].includes(state) || S.mediaMore ? '' : '<div class="pad" style="margin-top:12px"><button class="btn secondary" data-mact="mediaMore">加载更早媒体</button></div>'}
-        <div class="group" style="margin-top:22px">${ui.cell({ icon: 'm-doc', title: '查看《隐私保护指引》', on: { dialog: { title: '隐私保护指引', msg: '将以系统网页打开《城瘾隐私保护指引》', ok: '打开', then: { toast: '已在浏览器中打开' } } } })}${ui.cell({ icon: 'lock', title: '系统权限设置', sub: '定位、相机、通知', on: { toast: '打开 iPhone 设置 › 城瘾' } })}</div><div style="height:40px"></div>`;
+      return `<div class="xp-pvpage"><div class="xp-pvsheet" role="dialog" aria-label="隐私保护"><div class="hd"><b>隐私保护</b>${gate ? '' : '<button data-back aria-label="关闭">✕</button>'}</div><div class="bd">${body}</div></div></div>`;
     },
-    sheets: { mediaPreview: () => `<h4>本人预览</h4><div class="pad gap12"><img src="${M.previewSrc || 'assets/fe-night.jpg'}" alt="" style="border-radius:16px;width:100%"><div class="tiny faint" style="text-align:center">仅你本人可见，审核通过后才会公开</div><button class="btn secondary" data-close>关闭本人预览</button></div>` },
     bind: (root, { state }) => {
       const ck = root.querySelector('#m-pv-ck'); const ok = root.querySelector('#m-pv-ok');
-      if (ck && ok) ck.addEventListener('member-change', () => { ok.disabled = !ck.classList.contains('on'); });
-      if (state === 'submitting') setTimeout(() => { if (root.isConnected) { P.nav.setState('normal'); P.toast('已同意，可以正常使用了'); } }, 1100);
+      if (ck && ok && state !== 'submitting') ck.addEventListener('member-change', () => { ok.disabled = !ck.classList.contains('on'); });
+      if (state === 'submitting') setTimeout(() => { if (root.isConnected) P.nav.pop(); }, 1100);
     },
   });
   Object.assign(M.act, {
     privacyAgree: () => P.nav.setState('submitting'),
-    roamWithdraw: () => { S.roamWithdrawn = true; setTimeout(() => M.rerender(), 40); },
-    mediaMore: (el) => M.busy(el, 800, () => { S.mediaMore = true; M.rerender(); }),
-    setPreview: (el) => { M.previewSrc = el.dataset.src; },
-    homeCityAgree: () => { P.closeOverlays(); const el = M.hcEl; M.hcEl = null; if (el && el.isConnected) baseTog(el); },
+    pvMedia: () => { if (M.curState().indexOf('media-') === 0) { S.pvMediaOpen = false; M.rerender('normal'); return; } S.pvMediaOpen = !S.pvMediaOpen; M.rerender(); },
+    pvRefresh: (el) => M.busy(el, 700, () => M.rerender()),
+    hcOff: (el) => M.busy(el, 600, () => P.toast('已关闭首页城市自动定位')),
+    hcOn: () => P.openDialog({ title: '首页城市定位', msg: '精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。', ok: '同意定位', cancel: '暂不定位', then: { toast: '已开启首页城市自动定位' } }),
   });
-  const baseTog = M.act.tog;
-  M.act.tog = (el, e) => {
-    if (el.dataset.key === 'homeCity' && !el.classList.contains('on')) {
-      M.hcEl = el;
-      P.openDialog({ title: '首页城市定位', msg: '精确位置会发送给城瘾以确定首页城市，之后自动定位，不用于附近排序。', ok: '同意定位', cancel: '暂不定位', then: { mact: 'homeCityAgree' } });
-      return;
-    }
-    baseTog(el, e);
-  };
 
   /* ============ legal · /pages/agreement/index ============
      xcx parity: agreement/index.wxml — cy-nav-bar + cy-page-title = doc.title; flat card: intro, sections (16/600 head,
