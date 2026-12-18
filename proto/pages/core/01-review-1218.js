@@ -37,11 +37,11 @@
     'sc-item': { bet: 'collectible', why: '收藏品详情：店铺、地址、第几位收藏者、可删除找到记录；仅 App', ext: '仅 App', entry: 'sc-collection' },
     'sc-clip': { bet: 'collectible', why: '收下后的 9:16 回顾片和 3:4 卡片，系统分享；仅 App', ext: '仅 App', entry: 'sc-find 收下后' },
     // bet 3 · club loop
-    'club-event': { bet: 'clubs', why: '俱乐部活动卡 + 回复（我去 / 感兴趣 / 去不了），也是分享链接落地页；扩展俱乐部详情的活动', ext: 'club-detail 活动 tab', entry: 'club-detail → 下一场聚会' },
-    'club-calendar': { bet: 'clubs', why: '订阅俱乐部日历（webcal），即将开始 / 往期；仅 App', ext: '仅 App', entry: 'club-detail → 俱乐部日历' },
-    'meetup-checkin': { bet: 'clubs', why: '集合点 200 米内签到 →「亲临现场」章和奖牌；扩展小程序俱乐部签到', ext: '小程序 club/checkin-detail', entry: 'club-event' },
+    'club-event': { bet: 'clubs', why: '分享链接打开的一屏活动邀请页（对方可能不是成员）：我去 / 打开俱乐部；仅 App，成员看活动仍用主题详情', ext: '不替换（成员用 topic-detail 新增块）', entry: 'club-detail → 分享出去的邀请页' },
+    'club-calendar': { bet: 'clubs', why: '订阅俱乐部日历（webcal），即将开始 / 往期，点一场进主题详情成员视图；仅 App', ext: '仅 App', entry: 'club-detail → 俱乐部日历；topic-detail 新增块' },
+    'meetup-checkin': { bet: 'clubs', why: '集合点 200 米内签到 →「亲临现场」章和奖牌；扩展小程序俱乐部签到', ext: '小程序 club/checkin-detail', entry: 'topic-detail 新增块（club-session）' },
     'station-legend': { bet: 'clubs', why: '常客（近 90 天到访最多）榜单和可选商家福利；扩展站点详情（新增一行）', ext: 'poi-detail', entry: 'poi-detail 常客一行' },
-    'pickup-teams': { bet: 'clubs', why: '本场公开队伍 2–5 人，实名后加入陌生人队伍；扩展组队', ext: 'team-create / team-join', entry: 'club-event' },
+    'pickup-teams': { bet: 'clubs', why: '本场公开队伍 2–4 人（后端上限 4），实名后加入陌生人队伍；组队本身仍用原页面', ext: 'team-detail / team-join（不替换）', entry: 'topic-detail 新增块（club-session）' },
     // bet 5 · creators
     'mini-template': { bet: 'creators', why: '迷你模板：3–5 站、约 10 分钟发布；完整编辑器的简化路径，App 新增', ext: 'publish-topic / template-editor（完整编辑器保留）', entry: '发布 → 迷你模板；创作者主页' },
     'walk-record': { bet: 'creators', why: '边走边录：录一段路、路上放站，生成迷你模板；仅 App', ext: '仅 App', entry: '发布 → 边走边录；创作者主页' },
@@ -54,8 +54,11 @@
     'popup-rules': { bet: 'popups', why: '六种弹层类型（HIG）和高弹层状态变体的规范页；仅原型参考', ext: '仅原型（规范页）', entry: '审核列表' },
   };
   const R = P.review || (P.review = {});
+  // redesigns that carry the clubs lane's structured why (e.g. topic-detail): move it to whyDetail too
+  Object.keys(R).forEach((id) => { if (R[id].why && typeof R[id].why === 'object') { R[id].whyDetail = R[id].why; delete R[id].why; } });
   Object.keys(META).forEach((id) => {
     const r = R[id] || (R[id] = { kind: 'new', status: 'pending', date: '12-18', note: '' });
+    if (r.why && typeof r.why === 'object') r.whyDetail = r.why; // the clubs lane's {bet, rel, text} box (pp-why) reads whyDetail
     Object.assign(r, META[id]);
   });
 })(window.Proto);

@@ -1029,7 +1029,7 @@
     const def = P.pages[top.id];
     panelTitle.textContent = (def.title || def.id) + (def.area ? ' · ' + def.area : '');
     { const r = (P.review || {})[def.id]; let b = document.getElementById('pp-review'); if (!b) { b = document.createElement('div'); b.id = 'pp-review'; panelTitle.parentNode.appendChild(b); }
-      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; const bt = r && r.bet && (P.reviewBets || {})[r.bet]; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'}${bt ? ' · ' + bt.zh : ''} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${r.why ? r.why + (r.ext ? '（对应：' + r.ext + '；入口：' + r.entry + '）' : '') + ' ｜ ' : ''}${r.note}` : ''; }
+      b.className = r ? 'rv-note ' + r.kind + ' ' + r.status : ''; const bt = r && r.bet && (P.reviewBets || {})[r.bet]; b.textContent = r ? `${r.kind === 'new' ? '新页面' : '新设计'}${bt ? ' · ' + bt.zh : ''} · ${r.status === 'pending' ? '待你审核' : '已通过'} · ${r.date} — ${typeof r.why === 'string' ? r.why + (r.ext ? '（对应：' + r.ext + '；入口：' + r.entry + '）' : '') + ' ｜ ' : ''}${r.note}` : ''; }
     panelRoute.textContent = (def.route || '(app-only)') + '  #' + def.id;
     { const r = (P.review || {})[def.id]; const bt = r && (P.reviewBets || {})[r.bet]; let bn = document.getElementById('rv-banner');
       if (!bn) { bn = document.createElement('div'); bn.id = 'rv-banner'; bn.setAttribute('aria-hidden', 'true'); phone.appendChild(bn); }

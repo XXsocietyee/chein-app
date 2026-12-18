@@ -6,7 +6,7 @@
    Added here:
    - roam (漫游护照 tab)   → passport-sets   first tile in the passport row
    - me                    → creator-page    row under 我的项目;  → sc-collection  row under 收集册
-   - club-detail           → club-event, club-calendar  rows above the tabs
+   - club-detail           → next meetup (topic-detail via=session, member 新增 block), club-calendar, club-event invite  rows above the tabs
    - template (发布 tab)    → mini-template, walk-record  rows above the topic / play tabs; merchant view → sc-merchant-home
    - topic-detail          → template-fork   row above the detail tabs
    - template-editor       → station-reveal  扫码 · 显形 section under 参与方式
@@ -18,7 +18,7 @@
   const I = P.icon;
   const T = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
   const NEW = () => `<i class="rv-new-tag" translate="no">${T('新', 'NEW')}</i>`;
-  const cell = (o) => `<div class="cell icon rv-entry"${at({ push: o.push })} role="button"><span class="ic" style="background:${o.tint}">${I(o.icon, 18)}</span><div class="tx" translate="no"><b>${esc(o.t)}${NEW()}</b><span>${esc(o.s)}</span></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
+  const cell = (o) => `<div class="cell icon rv-entry"${at(Object.assign({ push: o.push }, o.params ? { params: o.params } : {}, o.pstate ? { pstate: o.pstate } : {}))} role="button"><span class="ic" style="background:${o.tint}">${I(o.icon, 18)}</span><div class="tx" translate="no"><b>${esc(o.t)}${NEW()}</b><span>${esc(o.s)}</span></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
   const group = (cells, cls) => `<div class="group rv-entry-group${cls ? ' ' + cls : ''}">${cells.join('')}</div>`;
 
   function wrap(id, fn) {
@@ -48,8 +48,10 @@
   wrap('club-detail', (h, ctx) => {
     if (/^(loading|error|gone|signed-out)$/.test(ctx.state)) return h;
     return before(h, '<div class="clubs-a-tabs"', group([
-      cell({ push: 'club-event', icon: 'calendar', tint: '#FF453A', t: T('下一场聚会 · 外滩夜行', 'Next meetup · Bund night walk'), s: T('周六 19:30 · 老码头东门 · 回复我去 / 感兴趣', 'Sat 19:30 · Old Dock east gate · RSVP') }),
+      // members open a meetup in the existing 主题详情 (topic/index, via=session) with the clubs lane's 新增 block
+      cell({ push: 'topic-detail', params: { via: 'session' }, pstate: 'club-session', icon: 'calendar', tint: '#FF453A', t: T('下一场聚会 · 外滩夜行', 'Next meetup · Bund night walk'), s: T('周六 19:30 · 老码头东门 · 签到、找队友', 'Sat 19:30 · Old Dock east gate · check in, find teammates') }),
       cell({ push: 'club-calendar', icon: 'calendar', tint: '#0A84FF', t: T('俱乐部日历', 'Club calendar'), s: T('订阅到 iOS 日历', 'Subscribe in iOS Calendar') }),
+      cell({ push: 'club-event', icon: 'share', tint: '#5E5CE6', t: T('分享出去的邀请页', 'Shared invite page'), s: T('朋友点链接看到的一屏邀请', 'What a friend sees when opening the link') }),
     ], 'rv-club'));
   });
 

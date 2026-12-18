@@ -33,7 +33,7 @@
     nav: { title: '发起组队' },
     sheets: {
       activity: () => B.pickSheet('为哪一场组队', MY_TICKETS.map((x) => ({ t: x.t, sub: x.sub })), TM.activity, 'tcActivity'),
-      size: () => `<h4>叫上队友</h4><div class="clubs-b-sheet-list">${[2, 3, 4, 5, 6].map((n) => `<button class="${TM.createMax === n ? 'on' : ''}"${B.cb('tcSize', n)} data-close><span class="tx">${n} 人队伍</span><span class="mk">${TM.createMax === n ? '已选' : '选择'}</span></button>`).join('')}</div><div class="clubs-b-hint">选好人数后立即建队</div>`,
+      size: () => `<h4>叫上队友</h4><div class="clubs-b-sheet-list">${[2, 3, 4].map((n) => `<button class="${TM.createMax === n ? 'on' : ''}"${B.cb('tcSize', n)} data-close><span class="tx">${n} 人队伍</span><span class="mk">${TM.createMax === n ? '已选' : '选择'}</span></button>`).join('')}</div><div class="clubs-b-hint">选好人数后立即建队</div>`,
     },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后和朋友组队出发' });
@@ -223,7 +223,7 @@
       ['wait', '审核中', [{ id: 33, name: '夜航小分队', sub: '苏州河夜航', badge: '审核中', tone: 'warn', members: '已组 3/4', act: ['撤回申请', 'withdraw'] }]],
       ['bad', '未通过', [{ id: 34, name: '江边慢慢走', sub: '不能再申请这支队伍', badge: '未通过', tone: 'danger', members: '已组 4/4', act: ['看附近队伍', 'nearby'] }]],
     ],
-    nearby: [{ id: 41, name: '霓虹一队', sub: '队长 小鹿', members: '已组 2/4 · 1.2 km', badge: '可申请' }, { id: 42, name: '老码头寻宝团', sub: '队长 Momo', members: '已组 3/5 · 2.6 km', badge: '可申请' }],
+    nearby: [{ id: 41, name: '霓虹一队', sub: '队长 小鹿', members: '已组 2/4 · 1.2 km', badge: '可申请' }, { id: 42, name: '老码头寻宝团', sub: '队长 Momo', members: '已组 3/4 · 2.6 km', badge: '可申请' }],
   };
   const faces = (n) => `<span style="position:relative;width:46px;height:46px;flex:0 0 auto">${AV.slice(0, Math.min(3, n)).map((a, i) => `<img src="${a}" alt="" style="position:absolute;width:${n > 1 ? 30 : 46}px;height:${n > 1 ? 30 : 46}px;border-radius:50%;border:2px solid var(--elev);left:${[0, 16, 6][i]}px;top:${[0, 8, 16][i]}px">`).join('')}</span>`;
   const card = (r, gi, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:14px 16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtOpen', [r.act[1], r.id, gi])} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}" data-rid="${r.id}">
