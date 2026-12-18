@@ -268,7 +268,7 @@ final class SignInWithAppleFlowTests: XCTestCase {
         XCTAssertTrue(base.contains("QUESTIFY_API_BASE_URL =\n"))
         XCTAssertTrue(base.contains("QUESTIFY_SESSION_REALM =\n"))
         XCTAssertTrue(base.contains("MARKETING_VERSION = 1.0.0\n"))
-        XCTAssertTrue(base.contains("CURRENT_PROJECT_VERSION = 23\n"))
+        XCTAssertTrue(base.contains("CURRENT_PROJECT_VERSION = 24\n"))
         XCTAssertTrue(base.contains("PRODUCT_BUNDLE_IDENTIFIER = invalid.example.questify.ios\n"))
         XCTAssertFalse(base.contains("chengyinhub.com"))
         XCTAssertFalse(base.contains("DEVELOPMENT_TEAM"))
