@@ -789,13 +789,78 @@
       <div style="height:12px"></div><button class="btn primary" data-ttact="prep-start"${ready ? '' : ' disabled'}>开始游玩</button></div>`;
   }
 
-  /* 小程序 app.json 没有 /pages/topic/tickets/index。保留 id，避免外链落到不存在的路由。不画自创票叠。 */
+  /* Captured topic-tickets__ok.jpg / __open.jpg. The route is absent from app.json; the shots are the ground truth.
+     Expanded copy exists only for 末日寒冬 and 一猫三主. The other three stay collapsed. */
+  const TTK = [
+    { name: '末日寒冬', place: '上海 · 星尘', cover: 'assets/gameplay/cover-9915101.jpg', desc: '2043 极寒应急电台：零下 28°C 静安热网红警，05:40 维护窗口倒计时', stats: [['120', '分钟'], ['1.53', '公里'], ['12', '章'], ['星尘', '外观']] },
+    { name: '一猫三主', place: '上海 · 星尘', cover: 'assets/gameplay/cover-9914601.jpg', desc: '借一只在三条街干饭的胖猫，慢逛徐汇梧桐区的红砖洋房与老弄堂', stats: [['85', '分钟'], ['1.38', '公里'], ['6', '章'], ['星尘', '外观']] },
+    { name: '冒牌货', place: '上海 · 星尘', cover: 'assets/gameplay/cover-9914501.jpg' },
+    { name: '陌生同学', place: '上海 · 星尘', cover: 'assets/gameplay/cover-9914401.jpg' },
+    { name: '旧物罢工', place: '上海 · 城市', cover: 'assets/gameplay/cover-9914301.jpg' },
+  ];
+  if (typeof document !== 'undefined' && !document.getElementById('xm-ttk')) {
+    const st = document.createElement('style');
+    st.id = 'xm-ttk';
+    st.textContent = `
+.ttk{display:flex;flex-direction:column;gap:10px;padding:4px 16px 28px}
+.ttk-card{border-radius:18px;overflow:hidden;background:#1C1C1E}
+.ttk-cover{position:relative;display:block;width:100%;height:76px;border:0;padding:0;background:#111 center/cover no-repeat;color:#fff;cursor:pointer;text-align:left}
+.ttk-card.open .ttk-cover{height:188px}
+.ttk-cover::after{content:"";position:absolute;left:0;right:0;bottom:0;height:70%;background:linear-gradient(transparent,rgba(0,0,0,.62))}
+.ttk-cover b,.ttk-cover em{position:absolute;z-index:1;bottom:12px;font-style:normal;text-shadow:0 1px 8px rgba(0,0,0,.65)}
+.ttk-cover b{left:14px;right:96px;font:700 20px/1.15 var(--sysd)}
+.ttk-card.open .ttk-cover b{font-size:28px}
+.ttk-cover em{right:14px;font:500 12px/1 var(--sys)}
+.ttk-body{padding:14px 16px 16px}
+.ttk-body p{margin:0 0 16px;color:#D1D1D6;font-size:14px;line-height:1.45}
+.ttk-stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding-bottom:14px}
+.ttk-stats b{display:block;font:700 22px/1.1 var(--sysd)}
+.ttk-stats span{display:block;margin-top:3px;color:#8E8E93;font-size:12px}
+.ttk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px dashed rgba(255,255,255,.18)}
+.ttk-foot span{color:#8E8E93;font-size:13px}
+.ttk-pick{height:36px;padding:0 22px;border:0;border-radius:100px;background:#F8F8F8;color:#0A0A0A;font:600 15px var(--sys);cursor:pointer}`;
+    document.head.appendChild(st);
+  }
+  function ttkCard(t, i, open) {
+    const body = t.stats ? `<div class="ttk-body"${open ? '' : ' hidden'}><p>${esc(t.desc)}</p><div class="ttk-stats">${t.stats.map(([n, u]) => `<div><b>${esc(n)}</b><span>${esc(u)}</span></div>`).join('')}</div><div class="ttk-foot"><span>一条步行路线 · 上海</span><button type="button" class="ttk-pick" data-ttk-pick="${i}">选择</button></div></div>` : '';
+    return `<article class="ttk-card${open ? ' open' : ''}" data-ttk="${i}"><button type="button" class="ttk-cover" data-ttk-toggle="${i}" style="background-image:url(${t.cover})" aria-expanded="${open}"><b>${esc(t.name)}</b><em>${esc(t.place)}</em></button>${body}</article>`;
+  }
   P.page({
     id: 'topic-tickets', title: '主题', area: '主题', route: '/pages/topic/tickets/index',
-    states: ['normal'],
+    states: ['normal', 'open'],
     large: false,
-    nav: { title: '' },
-    render: () => '',
+    nav: { title: '主题' },
+    render: ({ state }) => {
+      const open = state === 'open' ? 1 : 0;
+      return `<div class="ttk">${TTK.map((t, i) => ttkCard(t, i, i === open)).join('')}</div>`;
+    },
+    bind: (root, ctx) => {
+      const paint = (i) => {
+        root.querySelectorAll('[data-ttk]').forEach((card) => {
+          const on = Number(card.dataset.ttk) === i;
+          card.classList.toggle('open', on);
+          const cover = card.querySelector('.ttk-cover');
+          if (cover) cover.setAttribute('aria-expanded', String(on));
+          const body = card.querySelector('.ttk-body');
+          if (body) body.hidden = !on;
+        });
+      };
+      root.addEventListener('click', (e) => {
+        const pick = e.target.closest('[data-ttk-pick]');
+        if (pick) { P.toast('已选择「' + TTK[+pick.dataset.ttkPick].name + '」'); return; }
+        const tog = e.target.closest('[data-ttk-toggle]');
+        if (!tog || e.target.closest('[data-ttk-pick]')) return;
+        const i = +tog.dataset.ttkToggle;
+        if (!TTK[i].stats) return;
+        const card = tog.closest('[data-ttk]');
+        paint(card.classList.contains('open') ? -1 : i);
+      });
+      if (ctx.state === 'open') {
+        const card = root.querySelector('[data-ttk="1"]');
+        const nav = root.querySelector(':scope > .nav');
+        if (card) root.scrollTop = Math.max(0, card.offsetTop - ((nav && nav.offsetHeight) || 0));
+      }
+    },
   });
 
   /* ======================================================================
