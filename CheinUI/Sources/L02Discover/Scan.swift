@@ -361,6 +361,14 @@ struct L02ScanEntry: View {
         close { mode = "found" }
     }
 
+    /// The sample link names the configured share host; without one it stays a plain invite line.
+    private var linkKicker: CheinCopy {
+        guard let host = CheinShareLink.base?.host else {
+            return CheinCopy(zh: "邀请链接 · 来自 阿柚 的邀请", en: "Invite link · Invite from A-You")
+        }
+        return CheinCopy(zh: "\(host)/t/CY-7Q2K · 来自 阿柚 的邀请", en: "\(host)/t/CY-7Q2K · Invite from A-You")
+    }
+
     private func linkSheet(_ close: @escaping L02SCClose) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             L02SCSheetTitle(text: CheinCopy(zh: "打开链接", en: "Open link").l02(lang))
@@ -368,7 +376,7 @@ struct L02ScanEntry: View {
                 symbol: "fork.knife",
                 photo: "flavor-tour.jpg",
                 tint: CheinColor.warning,
-                kicker: CheinCopy(zh: "chein.app/t/CY-7Q2K · 来自 阿柚 的邀请", en: "chein.app/t/CY-7Q2K · Invite from A-You").l02(lang),
+                kicker: linkKicker.l02(lang),
                 title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter").l02(lang),
                 detail: CheinCopy(zh: "城市定向 · 3 章 · 约 4 小时", en: "City Orienteering · 3 chapters · about 4 hours").l02(lang)
             )

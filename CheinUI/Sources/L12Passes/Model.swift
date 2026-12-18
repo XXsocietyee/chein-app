@@ -87,7 +87,7 @@ enum L12Data {
     static let priceYear = "¥168.00"
     static let orderNumber = "CY202612022103"
     static let supportDial = "400-820-1314"
-    static let shareURL = "https://chein.app"
+    static var shareURL: String? { CheinShareLink.link() }
 
     static let products: [L12Product] = [
         L12Product(
@@ -184,7 +184,12 @@ enum L12Data {
         records.first { $0.id == id } ?? records[0]
     }
 
-    static let shareActions: [L12ShareAction] = [
+    /// 复制链接 is left out while no share base is configured.
+    static var shareActions: [L12ShareAction] {
+        allShareActions.filter { !$0.copiesLink || CheinShareLink.isAvailable }
+    }
+
+    private static let allShareActions: [L12ShareAction] = [
         L12ShareAction(id: "wechat", title: L12Copy.wechat, outcome: L12Copy.sentWechat, symbol: "bubble.left", copiesLink: false),
         L12ShareAction(id: "moments", title: L12Copy.moments, outcome: L12Copy.sharedMoments, symbol: "sparkles", copiesLink: false),
         L12ShareAction(id: "link", title: L12Copy.copyLink, outcome: L12Copy.linkCopied, symbol: "square.and.arrow.up", copiesLink: true),
