@@ -8,7 +8,8 @@ public struct CYConfirmConsequence: Identifiable {
     public init(systemImage: String, text: String) { self.systemImage = systemImage; self.text = text }
 }
 
-/// Bottom-sheet confirmation (native r2: system sheet + Form + system buttons). Not a centered alert.
+/// Confirmation content. Present it with `cyConfirmAlert` (the system alert, per the A–F rule); the sheet layout
+/// below remains for design fixtures.
 public struct CYConfirmSheet: View {
     private let title: String
     private let message: String
@@ -168,6 +169,67 @@ public struct CYConfirmSheet: View {
     private func confirm() {
         if showsJoinReward { rewarding.toggle() }
         onConfirm()
+    }
+}
+
+extension CYConfirmSheet {
+    /// The same decision as the system alert's buttons: confirm (red when destructive), then Cancel.
+    @ViewBuilder fileprivate var alertButtons: some View {
+        Button(confirmTitle, role: isDestructive ? .destructive : nil, action: onConfirm)
+            .disabled(confirmDisabled)
+            .cyOptionalAccessibilityIdentifier(confirmIdentifier)
+        Button(role: .cancel) { onCancel?() } label: {
+            if let cancelTitle { Text(verbatim: cancelTitle) } else { Text("action.cancel") }
+        }
+        .cyOptionalAccessibilityIdentifier(cancelIdentifier)
+    }
+
+    fileprivate var alertTitle: String { title }
+
+    /// The message plus each consequence row as a line (an alert has no icon rows).
+    fileprivate var alertMessage: String {
+        ([message] + consequences.map(\.text)).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+}
+
+public extension View {
+    /// A–F rule: a confirm is the system centred alert. Presents a `CYConfirmSheet`'s title, message, consequences
+    /// and buttons as `.alert`, so callers keep building the same value they used to put in a sheet.
+    func cyConfirmAlert(
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
+        _ confirm: @escaping () -> CYConfirmSheet?
+    ) -> some View {
+        modifier(CYConfirmAlertModifier(isPresented: isPresented, onDismiss: onDismiss, confirm: confirm))
+    }
+
+    func cyConfirmAlert<Item: Identifiable>(
+        item: Binding<Item?>,
+        onDismiss: (() -> Void)? = nil,
+        _ confirm: @escaping (Item) -> CYConfirmSheet
+    ) -> some View {
+        cyConfirmAlert(
+            isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }),
+            onDismiss: onDismiss
+        ) { item.wrappedValue.map(confirm) }
+    }
+}
+
+private struct CYConfirmAlertModifier: ViewModifier {
+    @Binding var isPresented: Bool
+    let onDismiss: (() -> Void)?
+    let confirm: () -> CYConfirmSheet?
+
+    func body(content: Content) -> some View {
+        let sheet = isPresented ? confirm() : nil
+        content.alert(sheet?.alertTitle ?? "", isPresented: Binding(get: { isPresented }, set: { shown in
+            isPresented = shown
+            if !shown { onDismiss?() }
+        })) {
+            sheet?.alertButtons
+        } message: {
+            if let message = sheet?.alertMessage, !message.isEmpty { Text(verbatim: message) }
+        }
     }
 }
 
