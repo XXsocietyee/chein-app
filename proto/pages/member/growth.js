@@ -140,34 +140,34 @@
   });
   M.act.b3dFlip = () => { if (M.b3d) M.b3d.flip(); };
 
-  /* ============ growth · /subpackageP3/pages/growthcenter/index/index ============ */
+  /* ============ growth · /subpackageP3/pages/growthcenter/index/index ============
+     No growth screenshot was captured. Layout and copy follow growthcenter/index.wxml.
+     normal/empty are the new-player shell (score 0, footprint hidden, no badges).
+     The account's real score, rank, and badge rows were not in any shot, so they are not invented. */
+  if (!document.getElementById('gc-xcx-css')) {
+    const st = document.createElement('style'); st.id = 'gc-xcx-css';
+    st.textContent = '.gc-card{display:flex;align-items:center;justify-content:space-between;margin:0 16px;min-height:48px;gap:12px}.gc-person{display:flex;align-items:center;gap:12px;min-width:0}.gc-person img{width:48px;height:48px;border-radius:999px;object-fit:cover;background:#2c2c2e}.gc-line{display:flex;align-items:center;gap:8px}.gc-score{font:600 36px/48px var(--sysd);font-variant-numeric:tabular-nums}.gc-line small{color:var(--ink2);font-size:14px;font-weight:400}.gc-sk{width:92px;height:42px;border-radius:8px;background:#2c2c2e}.gc-rank{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 32px);margin:16px 16px 0;height:48px;padding:0 16px;border:0;border-radius:16px;background:#1c1c1e;color:inherit;font:400 14px var(--sys);cursor:pointer}.gc-rank em{font-style:normal;display:flex;align-items:center;gap:4px;color:var(--ink2);font-size:12px}.gc-sec{display:flex;align-items:center;justify-content:space-between;margin:32px 16px 12px;min-height:26px}.gc-sec h3{margin:0;font:700 18px/26px var(--sysd)}.gc-box{margin:0 16px;border-radius:16px;background:#1c1c1e;overflow:hidden}.gc-row{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 16px}.gc-row span{color:var(--ink2);font-size:14px}.gc-row b{font:600 20px/26px var(--sysd);font-variant-numeric:tabular-nums}.gc-row i{display:block;height:10px;border-radius:4px;background:#2c2c2e}.gc-row i:first-child{width:70px}.gc-row i:last-child{width:48px}.gc-empty{margin:0 16px;padding:16px;border-radius:16px;background:#1c1c1e;display:flex;flex-direction:column;align-items:flex-start;gap:12px}.gc-empty .hd{display:flex;align-items:center;gap:8px;font:500 14px/22px var(--sys)}.gc-bsk{height:44px;margin:16px;border-radius:8px;background:#2c2c2e}';
+    document.head.appendChild(st);
+  }
+  const GC_STATS = ['探索值', '徽章', '完成主题', '累计距离'];
   P.page({
     id: 'growth', title: '成长中心', area: '我的', route: '/subpackageP3/pages/growthcenter/index/index',
-    states: ['normal', 'celebrate', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
-    refs: { normal: 'B68-growth-normal', celebrate: 'B68-growth-normal' },
+    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
+    refs: {},
     nav: { title: '' },
-    sheets: { stat: () => `<h4>${esc(M.statName || '探索值')}</h4><div class="pad"><p class="muted" style="margin-top:0">${esc({ 探索值: '完成打卡、任务和主题都会获得探索值，用于升级。', 徽章: '在城市里完成特定挑战会点亮徽章。', 完成路线: '完整走完一条主题路线即计入。', 探索距离: '漫游与主题中记录的步行距离。' }[M.statName] || '')}</p><button class="btn primary" data-close ${M.statName === '徽章' ? 'data-push="badges"' : ''}>${M.statName === '徽章' ? '查看徽章' : '知道了'}</button></div>` },
     render: ({ state }) => {
       const head = '<div class="lt">成长中心</div>';
       if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看成长记录', detail: ' ' });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能查看成长记录', detail: ' ', action: { label: '刷新', on: { busy: '', 'busy-then': { state: 'normal' } } } });
-      const empty = state === 'empty';
-      const sum = `<div class="member-sum"><img src="${S.profile.avatar}" alt=""><b style="font:700 17px var(--sysd)">${esc(S.profile.name)}</b><span class="pts">${state === 'loading' ? '<span class="sk" style="display:inline-block;width:80px;height:30px"></span>' : empty ? 0 : 450}<small>积分</small></span></div>
-        <div class="group">${ui.cell({ title: empty ? '总积分榜' : '总积分榜 · 第 2 名', value: '查看榜单', on: { push: 'leaderboard' } })}</div>`;
-      const stats = [['探索值', '1,280', ''], ['徽章', '6', '枚'], ['完成路线', '3', '条'], ['探索距离', '42.6', 'km']];
-      const foot = state === 'loading' ? `<div class="group">${stats.map(() => '<div style="display:flex;padding:16px"><div class="sk" style="height:16px;width:30%"></div><div class="sk" style="height:16px;width:20%;margin-left:auto"></div></div>').join('')}</div>`
-        : `<div class="group">${stats.map(([k, v, u]) => `<div class="cell" data-mact="gstat" data-k="${k}"><div class="tx"><b>${k}</b></div><span style="font:700 20px var(--sysd)" class="num">${state === 'error' ? '—' : v}</span><span class="tiny faint" style="width:18px">${u}</span></div>`).join('')}</div>`;
-      const badges = state === 'loading' ? '<div class="pad"><div class="sk" style="height:70px"></div></div>' : state === 'error' ? `<div class="member-card" style="text-align:center"><p>成长数据没有加载出来</p><button class="btn secondary small" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`
-        : empty ? `<div class="member-card" style="text-align:center"><span style="color:var(--ink3)">${I('star', 32)}</span><p>还没有点亮任何徽章</p><button class="btn primary" data-tab="roam">去探索</button></div>`
-        : `<div class="group">${M.badges[0].items.filter((b) => !b.locked).map((b) => `<div class="cell" data-mact="badge" data-n="${esc(b.n)}"><span class="ic" style="background:${b.c};color:#1a1a1a;font-weight:800;width:40px;height:40px;border-radius:12px">${b.g}</span><div class="tx"><b>${esc(b.n)}</b><span>${esc(b.t)}</span></div>${I('chev', 14).replace('<svg', '<svg class="chev"')}</div>`).join('')}${ui.cell({ title: '查看全部徽章', on: { push: 'badges' } })}</div>`;
-      return `${head}${sum}${empty ? '' : `<div class="sec"><h3>我的足迹</h3><span class="small muted">Lv.6 城市探索者</span></div>${foot}`}<div class="sec"><h3>我的徽章</h3><span class="small muted">${empty ? 0 : 3}</span></div>${badges}
-        ${state === 'celebrate' ? `<div class="banner info member-celebrate-card" style="margin-top:16px">${I('sparkle', 16)}新徽章「夜行者」已点亮！</div>` : ''}<div style="height:40px"></div>`;
+      const score = state === 'loading' ? '<span class="gc-sk" aria-label="正在加载积分"></span>' : `<b class="gc-score">${state === 'error' ? '—' : '0'}</b><small>积分</small>`;
+      const card = `<div class="gc-card"><div class="gc-person"><img src="assets/avatar.jpg" alt=""></div><div class="gc-line">${score}</div></div><button class="gc-rank" data-push="leaderboard"><span class="${state === 'loading' || state === 'error' ? 'muted' : ''}">总积分榜</span><em>查看榜单 ${I('chev', 14)}</em></button>`;
+      const footHead = '<div class="gc-sec"><h3>我的足迹</h3></div>';
+      const badgeHead = '<div class="gc-sec"><h3>我的徽章</h3></div>';
+      if (state === 'loading') return `${head}${card}${footHead}<div class="gc-box" aria-label="正在加载足迹">${GC_STATS.map(() => '<div class="gc-row"><i></i><i></i></div>').join('')}</div>${badgeHead}<div class="gc-box"><div class="gc-bsk" aria-label="正在加载徽章"></div></div>`;
+      if (state === 'error') return `${head}${card}${footHead}<div class="gc-box">${GC_STATS.map((k) => `<div class="gc-row"><span>${k}</span><b>—</b></div>`).join('')}</div>${badgeHead}<div class="gc-empty"><div class="hd">成长数据没有加载出来</div><button class="btn primary" data-busy data-busy-then='{"state":"error"}'>重试</button></div>`;
+      return `${head}${card}${badgeHead}<div class="gc-empty"><div class="hd">${I('star', 20)}还没有点亮任何徽章</div><button class="btn primary" data-tab="home">去探索</button></div>`;
     },
-    bind: (root, { state }) => { if (state === 'celebrate') setTimeout(() => M.confetti(), 300); },
   });
-  M.act.gstat = (el) => { M.statName = el.dataset.k; P.openSheet('stat'); };
-  // growth badge rows open the same detail sheet as the badge wall
-  P.pages.growth.sheets.badge = P.pages.badges.sheets.badge;
 
   /* ============ leaderboard · /subpackageP3/pages/growthcenter/leaderboard/index ============ */
   P.page({
