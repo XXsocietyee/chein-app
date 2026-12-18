@@ -235,63 +235,103 @@
   M.act.lbMetric = (el) => { M.lbExp = el.dataset.v === '1'; M.rerender(); };
 
   /* ============ video-bounty · /subpackageA/pages/video-bounty/index ============ */
-  const PLATFORMS = [['tiktok', 'TikTok', /tiktok\.com\/.+\/video\/\d+/], ['reels', 'Instagram Reels', /instagram\.com\/reels?\/[\w-]+/], ['youtube', 'YouTube', /(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]+/]];
-  const SUBS0 = [{ id: 'v1', p: 'TikTok', st: '已通过', url: 'https://www.tiktok.com/@cy/video/7312', win: '统计窗口 2026.12.01 – 2026.12.31', cancel: false }, { id: 'v2', p: 'YouTube', st: '未通过', url: 'https://youtube.com/shorts/aB3k', note: '视频未出现主题打卡点', appeal: true }, { id: 'v3', p: 'Instagram Reels', st: '审核中', url: 'https://instagram.com/reel/Cx9', cancel: true }];
+  /* MP: subpackageA/pages/video-bounty — 标题「视频悬赏」;活动链接(campaignKey + topicId)才出现:平台胶囊 + 投稿卡(视频页链接 / 原视频分组 / 提交投稿);
+     然后胶囊「我的投稿 / 播放与应计」+ 列表(骨架 / 读取失败·重试 / 空态插画 / 分组行)。未登录 = cy-access-gate「登录后查看」。 */
+  if (!document.getElementById('vb-css')) {
+    const st = document.createElement('style'); st.id = 'vb-css';
+    st.textContent = `
+.screen[data-page="video-bounty"]{background:#000}.screen[data-page="video-bounty"]>.amb{display:none}
+.vb{display:flex;flex-direction:column;gap:12px;padding:0 16px 32px;color:#F8F8F8}
+.vb-tabs{display:flex;gap:8px;padding:7px 0;overflow-x:auto;scrollbar-width:none}
+.vb-tab{flex:none;padding:7px 14px;border-radius:999px;border:0;background:#1C1C1E;color:#F8F8F8;font:400 12px var(--sys);cursor:pointer;white-space:nowrap}
+.vb-tab.on{background:#F8F8F8;color:#0A0A0A;font-weight:500}
+.vb-form{display:flex;flex-direction:column;gap:12px;padding:16px;background:#0A0A0B;border:.5px solid rgba(255,255,255,.08);border-radius:16px}
+.vb-input{min-height:44px;padding:0 12px;border-radius:12px;background:#1C1C1E;border:.5px solid transparent;font:400 14px var(--sys);color:#F8F8F8;outline:none}
+.vb-input::placeholder{color:#9E9E9E}
+.vb-ferr{font:400 11px var(--sys);color:#E5484D}
+.vb-ierr{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 12px;box-sizing:border-box;border-radius:12px;background:rgba(76,134,255,.14);font:600 14px var(--sys)}
+.vb-ierr span{color:#6C9BFF;display:flex}
+.vb-btn{height:44px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:600 16px var(--sys);cursor:pointer}
+.vb-btn.busy{opacity:.6}
+.vb-group{background:#0A0A0B;border:.5px solid rgba(255,255,255,.08);border-radius:16px;overflow:hidden}
+.vb-row{display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:12px 16px;border-bottom:.5px solid rgba(255,255,255,.08)}
+.vb-row:last-child{border-bottom:0}
+.vb-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vb-main b{font:600 14px var(--sys)}
+.vb-sub{font:400 11px var(--sys);color:#C7C7C7}
+.vb-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb-acts{flex:none;display:flex;flex-direction:column;align-items:flex-end}
+.vb-act{min-height:44px;line-height:44px;padding:0 8px;border:0;background:none;font:400 14px var(--sys);color:#F8F8F8;cursor:pointer}
+.vb-act.danger{color:#E5484D}
+.vb-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center}
+.vb-state b{font:600 14px var(--sys);color:#F8F8F8}
+.vb-state button{margin-top:12px;padding:0 24px;height:44px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+.vb-art{position:relative;width:180px;height:173px;margin-bottom:12px}
+.vb-art img{position:absolute}.vb-art .bg{left:0;top:0;width:100%;height:100%}.vb-art .fg{left:21.17%;top:14%;width:57.8%;height:72%}
+.vb-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:560px;padding:0 16px;text-align:center}
+.vb-gate .g{width:120px;height:90px;display:flex;align-items:center;justify-content:center;color:#A8A8A8;margin-bottom:12px}
+.vb-gate b{font:600 18px var(--sys)}
+.vb-gate button{margin-top:12px;padding:0 16px;height:44px;border-radius:999px;border:0;background:#fff;color:#0A0A0A;font:600 12px var(--sys);cursor:pointer}
+`;
+    document.head.appendChild(st);
+  }
+  const PLATFORMS = [['tiktok', 'TikTok'], ['reels', 'Instagram Reels'], ['youtube', 'YouTube']];
+  const SUBS0 = [
+    { id: 'v1', p: 'TikTok', st: '已通过', url: 'https://www.tiktok.com/@cy/video/7312', win: '统计至 2026.12.31' },
+    { id: 'v2', p: 'YouTube', st: '未通过', url: 'https://youtube.com/shorts/aB3k', note: '视频未出现主题打卡点', appeal: true, cancel: true },
+    { id: 'v3', p: 'Instagram Reels', st: '审核中', url: 'https://instagram.com/reel/Cx9', cancel: true },
+  ];
+  const ACC0 = [['¥96.00', '12040', '12040'], ['¥18.40', '2300', '5120']];
+  const VB = { tab: 0, platform: '', url: '', group: '' };
+  const vbArt = (t) => `<div class="vb-state" style="padding:32px 0"><div class="vb-art"><img class="bg" src="assets/xcx/empty_state_bg.svg" alt=""><img class="fg" src="assets/xcx/empty_state_figure.svg" alt=""></div><b>${t}</b></div>`;
   P.page({
     id: 'video-bounty', title: '视频悬赏', area: '我的', route: '/subpackageA/pages/video-bounty/index',
-    states: ['normal', 'missing-param', 'submitting', 'loading', 'empty', 'error', 'signed-out', 'invalid', 'submit-error', 'appeal'],
+    states: ['normal', 'missing-param', 'campaign', 'no-platform', 'no-url', 'submitting', 'submit-error', 'loading', 'empty', 'error', 'signed-out', 'appeal'],
     refs: { 'missing-param': 'F300-video-bounty-missing-param', error: 'F300-video-bounty-missing-param' },
-    nav: { title: '', right: [{ icon: 'info', label: '规则', on: { sheet: 'vbRules' } }] },
+    nav: { title: '' },
+    render: ({ state }) => {
+      if (state === 'signed-out') return `<div class="vb-gate" role="alert"><span class="g">${I('lock', 32)}</span><b>登录后查看</b><button data-push="login">登录</button></div>`;
+      const head = '<div class="lt">视频悬赏</div>';
+      if (!S.bounty.vbSubs) S.bounty.vbSubs = SUBS0.map((s) => Object.assign({}, s));
+      const campaign = ['campaign', 'no-platform', 'no-url', 'submitting', 'submit-error'].includes(state);
+      const form = campaign ? `<div class="vb-tabs" role="tablist">${PLATFORMS.map(([k, l]) => `<button class="vb-tab${VB.platform === k ? ' on' : ''}" role="tab" aria-selected="${VB.platform === k}" data-mact="vbPlat" data-v="${k}">${l}</button>`).join('')}</div>
+        ${state === 'no-platform' ? '<div class="vb-ferr" role="alert">请选择平台</div>' : ''}
+        <div class="vb-form"><input class="vb-input" id="m-vb-url" placeholder="视频页链接" maxlength="512" data-minput="vbUrl" value="${esc(VB.url)}">${state === 'no-url' ? '<div class="vb-ferr" role="alert">请填写视频链接</div>' : ''}
+          <input class="vb-input" id="m-vb-g" placeholder="原视频分组（选填）" maxlength="64" data-minput="vbGroup" value="${esc(VB.group)}">
+          ${state === 'submit-error' ? `<div class="vb-ierr" role="alert"><span>${I('info', 18)}</span>链接与所选平台不一致</div>` : ''}
+          <button class="vb-btn${state === 'submitting' ? ' busy' : ''}" data-mact="vbSubmit"${state === 'submitting' ? ' disabled' : ''}>提交投稿</button></div>` : '';
+      const tabs = `<div class="vb-tabs" role="tablist">${['我的投稿', '播放与应计'].map((l, i) => `<button class="vb-tab${VB.tab === i ? ' on' : ''}" role="tab" aria-selected="${VB.tab === i}" data-mact="vbTab" data-i="${i}">${l}</button>`).join('')}</div>`;
+      const failed = state === 'error' || state === 'missing-param';
+      let list;
+      if (state === 'loading') list = `<div class="gap12">${'<div class="row" style="gap:12px"><div class="sk" style="width:56px;height:56px;border-radius:12px"></div><div class="gap8" style="flex:1"><div class="sk" style="height:14px;width:70%"></div><div class="sk" style="height:11px;width:45%"></div></div></div>'.repeat(2)}</div>`;
+      else if (failed) list = `<div class="vb-state" role="alert"><b>读取失败</b><button data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+      else if (VB.tab === 0) list = state === 'empty' || !S.bounty.vbSubs.length ? vbArt('还没有投稿') : `<div class="vb-group">${S.bounty.vbSubs.map((s) => `<div class="vb-row"><div class="vb-main"><b>${esc(s.p)} · ${esc(s.st)}</b>${s.url ? `<span class="vb-sub vb-url">${esc(s.url)}</span>` : ''}${s.win ? `<span class="vb-sub">${esc(s.win)}</span>` : ''}${s.note ? `<span class="vb-sub">${esc(s.note)}</span>` : ''}</div><div class="vb-acts">${s.appeal ? `<button class="vb-act" data-mact="vbAppealOpen" data-id="${esc(s.id)}">申诉</button>` : ''}${s.cancel ? `<button class="vb-act danger"${A({ dialog: { title: '取消投稿', msg: '取消后这条投稿不再参与悬赏', danger: true, ok: '取消投稿', cancel: '保留', then: { mact: 'vbCancel', id: s.id } } })}>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
+      else list = state === 'empty' ? vbArt('还没有应计记录') : `<div class="vb-group">${ACC0.map(([a, v, g]) => `<div class="vb-row"><div class="vb-main"><b>${a}</b><span class="vb-sub">有效播放 ${v} · 同组合计 ${g}</span></div><span class="vb-sub">已记录（未开放兑付）</span></div>`).join('')}</div>`;
+      return `${head}<div class="vb">${form}${tabs}${list}</div>`;
+    },
     sheets: {
-      vbRules: () => `<h4>视频悬赏规则</h4><div class="pad"><p class="muted" style="margin-top:0">拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。</p><button class="btn primary" data-close>知道了</button></div>`,
       vbAppeal: () => `<h4>申诉</h4><div class="pad"><textarea class="member-ta" id="m-vb-appeal" maxlength="200" placeholder="说明理由" aria-label="说明理由"></textarea><div class="member-hint err" id="m-vb-appeal-h" hidden>请填写申诉说明</div><div style="height:12px"></div><button class="btn primary" data-mact="vbAppealSend">提交</button></div>`,
     },
-    render: ({ state }) => {
-      const head = '<div class="lt">视频悬赏</div>';
-      if (state === 'signed-out') return head + ui.signedOut({ detail: '登录后投稿并查看应计奖励' });
-      if (!S.bounty.subs) S.bounty.subs = SUBS0.slice();
-      const campaign = state !== 'missing-param';
-      const form = campaign ? `<div class="member-card"><div class="between"><h4 style="margin:0">外滩夜行 · 12 月视频征集</h4>${M.tag('进行中', 'green')}</div><p class="small" style="margin:6px 0 12px">每 1,000 有效播放 ¥8 · 单条上限 ¥400</p>
-          <div class="member-chipsel" style="padding:0;margin-bottom:12px">${PLATFORMS.map(([k, l]) => `<button class="${S.bounty.platform === k ? 'on' : ''}" data-mact="vbPlat" data-v="${k}">${l}</button>`).join('')}</div>
-          <input class="member-in" id="m-vb-url" placeholder="视频页链接" maxlength="512" data-minput="vbUrl" inputmode="url" value=""><div class="member-hint${state === 'invalid' || state === 'submit-error' ? ' err' : ''}" id="m-vb-h">${state === 'invalid' ? '请填写视频链接' : state === 'submit-error' ? '结果待确认，请刷新' : '只支持 https 公开链接'}</div>
-          <input class="member-in" id="m-vb-g" placeholder="原视频分组（选填）" maxlength="64" style="margin-top:10px">
-          <div style="height:12px"></div><button class="btn primary${state === 'submitting' ? ' busy' : ''}" id="m-vb-ok" disabled data-mact="vbSubmit">${state === 'submitting' ? '' : '提交投稿'}</button></div>` : '';
-      const subs = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' || !S.bounty.subs.length ? ui.empty({ icon: 'm-video', title: '还没有投稿' })
-        : `<div class="group">${S.bounty.subs.map((s) => `<div class="member-row" style="cursor:default"><div class="main"><b>${esc(s.p)} · ${esc(s.st)}</b><span style="word-break:break-all"><button class="link small" data-toast="已复制链接">${esc(s.url)}</button></span>${s.win ? `<span>${esc(s.win)}</span>` : ''}${s.note ? `<span>${esc(s.note)}</span>` : ''}</div><div class="gap8">${s.appeal ? `<button class="btn secondary small" data-mact="vbAppealOpen" data-id="${esc(s.id)}">申诉</button>` : ''}${s.cancel ? `<button class="btn danger small" style="height:34px;width:auto;padding:0 14px" data-dialog='${esc(JSON.stringify({ title: '取消投稿', msg: '取消后这条投稿不再参与悬赏', danger: true, ok: '取消投稿', cancel: '保留', then: { mact: 'vbCancel', id: s.id, toast: '已取消' } }))}'>取消投稿</button>` : ''}</div></div>`).join('')}</div>`;
-      const acc = state === 'loading' ? ui.skeleton('list') : state === 'error' ? ui.error({ title: '读取失败' }) : state === 'empty' ? ui.empty({ icon: 'tray', title: '还没有应计记录' })
-        : `<div class="group">${[['¥96.00', '12,040', '12,040', '已入账'], ['¥18.40', '2,300', '5,120', '统计中']].map(([a, v, g, s]) => `<div class="member-row" data-push="points-history"><div class="main"><b>${a}</b><span>有效播放 ${v} · 同组合计 ${g}</span></div><span class="small muted">${s}</span></div>`).join('')}</div>`;
-      return `${head}${form}${ui.seg(['我的投稿', '播放与应计'], 0, 'vb')}<div style="height:14px"></div>${ui.pane('vb', 0, subs)}${ui.pane('vb', 1, acc)}<div style="height:40px"></div>`;
-    },
     bind: (root, { state }) => {
-      if (state === 'submitting') setTimeout(() => { if (root.isConnected) { S.bounty.subs.unshift({ id: 'v' + Date.now(), p: (PLATFORMS.find((p) => p[0] === S.bounty.platform) || PLATFORMS[0])[1], st: '已提交', url: M.vbUrl || 'https://www.tiktok.com/@me/video/1', cancel: true }); P.nav.setState('normal'); P.toast('投稿已提交，等待审核'); } }, 1100);
-      if (state === 'appeal') setTimeout(() => { if (root.isConnected) { S.bounty.appealId = (S.bounty.subs.find((s) => s.appeal) || S.bounty.subs[1] || {}).id; P.openSheet('vbAppeal'); } }, 400);
+      if (state === 'submitting') setTimeout(() => { if (root.isConnected) { S.bounty.vbSubs.unshift({ id: 'v' + Date.now(), p: (PLATFORMS.find((p) => p[0] === VB.platform) || PLATFORMS[0])[1], st: '已提交', url: VB.url, cancel: true, appeal: false }); VB.platform = ''; VB.url = ''; VB.group = ''; VB.tab = 0; P.nav.setState('campaign'); P.toast('已提交'); } }, 1100);
+      if (state === 'appeal') setTimeout(() => { if (root.isConnected) { S.bounty.appealId = (S.bounty.vbSubs.find((s) => s.appeal) || {}).id; P.openSheet('vbAppeal'); } }, 400);
     },
   });
-  M.inp.vbUrl = (el) => {
-    const v = el.value.trim(); const h = document.getElementById('m-vb-h'); const b = document.getElementById('m-vb-ok');
-    const plat = PLATFORMS.find((p) => p[0] === S.bounty.platform);
-    let err = '', ok = false;
-    if (!v) err = '';
-    else if (!/^https:\/\//.test(v)) err = '只支持 https 公开链接';
-    else if (S.bounty.subs.some((s) => s.url === v)) err = '这条视频已经投过稿';
-    else if (!PLATFORMS.some((p) => p[2].test(v))) err = /tiktok|instagram|youtu/.test(v) ? '请填写视频页链接，不是主页链接' : '只支持 TikTok、Instagram Reels、YouTube';
-    else if (!plat[2].test(v)) err = '链接与所选平台不一致';
-    else ok = true;
-    el.classList.toggle('err', !!err); h.className = 'member-hint' + (err ? ' err' : ok ? ' ok' : ''); h.textContent = err || (ok ? '链接可以提交' : '只支持 https 公开链接');
-    if (b) b.disabled = !ok;
-  };
+  M.inp.vbUrl = (el) => { VB.url = el.value; };
+  M.inp.vbGroup = (el) => { VB.group = el.value; };
   Object.assign(M.act, {
-    vbPlat: (el) => { S.bounty.platform = el.dataset.v; el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === el)); const u = document.getElementById('m-vb-url'); if (u) M.inp.vbUrl(u); },
-    vbSubmit: () => { M.vbUrl = document.getElementById('m-vb-url').value.trim(); P.nav.setState('submitting'); },
-    vbCancel: (el) => { const s = S.bounty.subs.find((x) => x.id === el.dataset.id); if (s) { s.st = '已取消'; s.cancel = false; } setTimeout(() => M.rerender(), 40); },
+    vbTab: (el) => { VB.tab = +el.dataset.i; M.rerender(); },
+    vbPlat: (el) => { VB.platform = el.dataset.v; const s = M.curState(); M.rerender(s === 'no-platform' ? 'campaign' : s); },
+    vbSubmit: () => { if (!VB.platform) return P.nav.setState('no-platform'); if (!VB.url.trim()) return P.nav.setState('no-url'); P.nav.setState('submitting'); },
+    vbCancel: (el) => { const s = S.bounty.vbSubs.find((x) => x.id === el.dataset.id); if (s) { s.st = '已取消'; s.cancel = false; s.appeal = false; } P.closeOverlays(); P.toast('已取消'); setTimeout(() => M.rerender(), 40); },
     vbAppealOpen: (el) => { S.bounty.appealId = el.dataset.id; P.openSheet('vbAppeal'); },
     vbAppealSend: () => {
       const ta = document.getElementById('m-vb-appeal');
       const h = document.getElementById('m-vb-appeal-h');
       if (!ta || !ta.value.trim()) { if (h) h.hidden = false; return; }
-      const s = (S.bounty.subs || []).find((x) => x.id === S.bounty.appealId);
+      const s = (S.bounty.vbSubs || []).find((x) => x.id === S.bounty.appealId);
       P.closeOverlays();
-      if (s) { s.st = '申诉中'; s.appeal = false; }
+      if (s) { s.st = '申诉中'; s.appeal = false; s.note = ''; }
       P.toast('已提交申诉');
       setTimeout(() => M.rerender(), 40);
     },
