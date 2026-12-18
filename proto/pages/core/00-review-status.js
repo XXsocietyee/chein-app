@@ -17,6 +17,7 @@
     'official-organizer': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/activity/official-organizer/index' },
     'playkit-holder': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/playkit/index/index' },
     'order-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/order/order' },
+    'order-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/orderinfo/orderinfo' },
     'my-projects': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageA/pages/myproject/index' },
     'play-session': { kind: 'redesign', status: 'pending', date: '12-17', note: '游戏内导航：在地图弹窗里逐向导航，故事线自动打开' },
     'orienteering': { kind: 'redesign', status: 'pending', date: '12-17', note: '城市定向：地图弹窗内导航' },
