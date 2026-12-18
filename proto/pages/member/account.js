@@ -312,25 +312,58 @@
     if (ok) ok.disabled = false;
   };
 
-  /* ============ crop · /pages/crop/index ============ */
+  /* ============ crop · /pages/crop/index ============
+     xcx parity: crop/index.wxml — centred title bar (裁剪, or 裁剪 i/n for a queue), stage (whole photo, frame with the
+     outside darkened, round for avatars / rule-of-thirds grid otherwise) and a 56px bottom bar of small pills
+     取消 · 还原 · 选取. No-source / read-error / waiting stages; export error inline (使用原图). */
+  if (!document.getElementById('xp-crop-css')) {
+    const st = document.createElement('style'); st.id = 'xp-crop-css';
+    st.textContent = `
+    .xp-crop{position:absolute;inset:0;display:flex;flex-direction:column;background:#000}
+    .xp-crop .nv{flex:none;background:#1C1C1E;padding-top:54px}
+    .xp-crop .nv b{display:flex;align-items:center;justify-content:center;height:44px;font:600 16px var(--sysd);color:#F8F8F8}
+    .xp-crop .stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;touch-action:none;cursor:grab}
+    .xp-crop .stage.empty{display:block;background:#1C1C1E;padding:32px 16px;cursor:default}
+    .xp-crop .stage.wait{display:flex;cursor:default}
+    .xp-crop .frame{position:relative;width:300px;height:300px;pointer-events:none}
+    .xp-crop .frame.wide{height:169px}
+    .xp-crop .frame img{position:absolute;left:50%;top:50%;width:440px;max-width:none;transform-origin:center;user-select:none;-webkit-user-drag:none}
+    .xp-crop .stage.settle img{transition:transform .3s var(--spring)}
+    .xp-crop .mask{position:absolute;inset:0;border:1px solid rgba(255,255,255,.72);box-shadow:0 0 0 2000px rgba(0,0,0,.6);z-index:1}
+    .xp-crop .frame.round .mask{border-radius:50%}
+    .xp-crop .grid{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,transparent calc(33.33% - 1px),rgba(255,255,255,.5) 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),rgba(255,255,255,.5) 66.66%,transparent calc(66.66% + 1px)),linear-gradient(180deg,transparent calc(33.33% - 1px),rgba(255,255,255,.5) 33.33%,transparent calc(33.33% + 1px),transparent calc(66.66% - 1px),rgba(255,255,255,.5) 66.66%,transparent calc(66.66% + 1px))}
+    .xp-crop .xerr{position:absolute;left:16px;right:16px;bottom:16px;z-index:2}
+    .xp-crop .bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;height:56px;padding:0 16px 34px;box-sizing:content-box;background:#000;border-top:.5px solid rgba(255,255,255,.16)}
+    .xp-crop .bar.missing{justify-content:center}
+    .xp-crop .bar button{min-height:44px;display:flex;align-items:center;border:0;background:none;padding:0;cursor:pointer}
+    .xp-crop .bar button span{display:flex;align-items:center;height:32px;padding:0 16px;border-radius:999px;font:600 12px var(--sys);background:#0A0A0B;color:#F8F8F8}
+    .xp-crop .bar button.ok span,.xp-crop .bar.missing button span{background:#F8F8F8;color:#0A0A0A}
+    .xp-crop .bar.missing button{flex:1}.xp-crop .bar.missing button span{flex:1;justify-content:center}
+    .xp-crop .bar button.busy span{color:rgba(10,10,10,.4)}
+    .xp-crop .bar button:active{opacity:.78}
+    `;
+    document.head.appendChild(st);
+  }
   P.page({
     id: 'crop', title: '裁剪', area: '我的', route: '/pages/crop/index',
+    // crop/index.js sourceState: missing | error | waiting | ready; ready + busy (导出中) / exportError; queue title 裁剪 i/n
     states: ['normal', 'queue', 'missing-param', 'loading', 'error', 'submitting', 'failed'],
     refs: { 'missing-param': 'A54-crop-nosource' },
     nav: false,
     render: ({ state, params }) => {
       const round = !!params.round;
-      // crop/index.js: several picked photos are cropped one by one and the title counts them (裁剪 2/3)
-      const title = state === 'queue' ? '裁剪 2/3' : params.from === 'hero' ? '裁剪背景' : '裁剪头像';
+      const title = state === 'queue' ? '裁剪 2/3' : '裁剪';
       if (state === 'queue') state = 'normal';
       const src = params.from === 'hero' ? 'assets/home-bg.jpg' : 'assets/avatar.jpg';
       let stage;
-      if (state === 'missing-param') stage = `<div class="stage">${ui.empty({ icon: 'm-image', title: '没有可裁剪的图片' })}</div>`;
-      else if (state === 'error') stage = `<div class="stage">${ui.error({ title: '图片没能打开', detail: '这张图片暂时无法读取，请重试或使用原图', label: '重试' })}</div>`;
-      else if (state === 'loading') stage = `<div class="stage"><div class="gap12" style="align-items:center"><span class="member-spin"></span><span class="muted">正在准备图片</span></div></div>`;
-      else stage = `<div class="stage" data-crop><img src="${src}" alt="待裁剪图片" draggable="false"><div class="frame${round ? ' round' : ''}">${round ? '' : '<i class="gv"></i><i class="gh"></i>'}</div>${state === 'failed' ? `<div style="position:absolute;left:16px;right:16px;bottom:56px;z-index:4" class="banner err">${I('warn', 16)}<span>裁剪没有完成<br><span class="tiny" style="opacity:.8">裁剪结果没有生成，请重试或使用原图</span></span> <button class="link" data-mact="cropDone" data-orig="1" style="margin-left:auto">使用原图</button></div>` : ''}<div class="zoom"><div class="stepper"><button data-mact="cropZoom" data-d="-1" aria-label="缩小">−</button><button data-mact="cropZoom" data-d="1" aria-label="放大">+</button></div></div></div>`;
-      const right = state === 'missing-param' ? '' : state === 'error' ? `<button class="ok" data-mact="cropDone" data-orig="1">使用原图</button>` : state === 'loading' ? '<span></span>' : `<button class="ok${state === 'submitting' ? ' busy' : ''}" data-mact="cropDone">${state === 'submitting' ? '处理中' : state === 'failed' ? '重试裁剪' : '选取'}</button>`;
-      return `<div class="member-crop"><div class="title">${title}</div>${stage}<div class="bar"><button data-back>${state === 'missing-param' ? '返回上一页' : '取消'}</button>${['normal', 'failed', 'submitting'].includes(state) ? '<button data-mact="cropReset">还原</button>' : ''}${right}</div></div>`;
+      if (state === 'missing-param') stage = `<div class="stage empty">${M.xpEmpty({ glyph: 'info', title: '没有可裁剪的图片' })}</div>`;
+      else if (state === 'error') stage = `<div class="stage empty">${M.xpEmpty({ glyph: 'info', title: '图片没能打开', sub: '这张图片暂时无法读取，请重试', cta: '重试', on: { state: 'normal' } })}</div>`;
+      else if (state === 'loading') stage = `<div class="stage wait" aria-label="正在准备要裁剪的图片">${M.xpEmpty({ loading: true, title: '正在准备图片' })}</div>`;
+      else stage = `<div class="stage" data-crop><div class="frame${round ? ' round' : params.from === 'hero' ? ' wide' : ''}"><img src="${src}" alt="" draggable="false"><span class="mask"></span>${round ? '' : '<span class="grid"></span>'}</div>${state === 'failed' ? `<div class="xerr">${M.xpErr('裁剪没有完成', '裁剪结果没有生成，请重试或使用原图', '使用原图', { mact: 'cropDone', orig: '1' })}</div>` : ''}</div>`;
+      const ready = ['normal', 'submitting', 'failed'].includes(state);
+      const bar = state === 'missing-param' ? `<div class="bar missing"><button data-back aria-label="返回上一页"><span>返回上一页</span></button></div>`
+        : `<div class="bar"><button data-back aria-label="取消"><span>取消</span></button>${ready ? `<button data-mact="cropReset" aria-label="还原"><span>还原</span></button><button class="ok${state === 'submitting' ? ' busy' : ''}" data-mact="cropDone" aria-label="${state === 'submitting' ? '处理中' : state === 'failed' ? '重试裁剪' : '选取'}"><span>${state === 'submitting' ? '处理中' : state === 'failed' ? '重试裁剪' : '选取'}</span></button>` : state === 'error' ? `<button class="ok" data-mact="cropDone" data-orig="1" aria-label="使用未经裁剪的原图"><span>使用原图</span></button>` : ''}</div>`;
+      return `<div class="xp-crop"><div class="nv"><b>${title}</b></div>${stage}${bar}</div>`;
     },
     bind: (root, { state }) => {
       const st = root.querySelector('[data-crop]'); if (!st) return;
@@ -341,17 +374,16 @@
       let drag = null;
       st.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; drag = { x: e.clientX - pose.x, y: e.clientY - pose.y }; st.classList.remove('settle'); st.setPointerCapture(e.pointerId); });
       st.addEventListener('pointermove', (e) => { if (!drag) return; pose.x = e.clientX - drag.x; pose.y = e.clientY - drag.y; apply(); });
-      const end = () => { if (!drag) return; drag = null; const lim = 110 * pose.s; st.classList.add('settle'); pose.x = Math.max(-lim, Math.min(lim, pose.x)); pose.y = Math.max(-lim, Math.min(lim, pose.y)); apply(); };
+      const end = () => { if (!drag) return; drag = null; const lim = 70 * pose.s; st.classList.add('settle'); pose.x = Math.max(-lim, Math.min(lim, pose.x)); pose.y = Math.max(-lim, Math.min(lim, pose.y)); apply(); };
       st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
       st.addEventListener('wheel', (e) => { e.preventDefault(); pose.s = Math.max(1, Math.min(3, pose.s - e.deltaY * 0.002)); apply(); }, { passive: false });
       if (state === 'submitting') setTimeout(() => { if (root.isConnected) M.act.cropDone(null, null, true); }, 1000);
     },
   });
   Object.assign(M.act, {
-    cropZoom: (el) => { if (!M.crop) return; M.crop.s = Math.max(1, Math.min(3, M.crop.s + 0.25 * +el.dataset.d)); M.cropApply(); },
-    cropReset: () => { if (!M.crop) return; const st = document.querySelector('.screen:last-child [data-crop]'); if (st) st.classList.add('settle'); Object.assign(M.crop, { x: 0, y: 0, s: 1 }); M.cropApply(); P.toast('已还原'); },
+    cropReset: () => { if (!M.crop) return; const st = document.querySelector('.screen:last-child [data-crop]'); if (st) st.classList.add('settle'); Object.assign(M.crop, { x: 0, y: 0, s: 1 }); M.cropApply(); },
     cropDone: (el, e, auto) => {
-      const finish = () => { const hero = location.hash.indexOf('crop') > -1 && (document.querySelector('.screen:last-child .member-crop .title') || {}).textContent === '裁剪背景'; P.nav.pop(); if (hero) { S.profile.hero = 'assets/home-bg.jpg'; } else { S.profile.avatar = 'assets/avatar.jpg'; S.profile.avatarReview = true; } setTimeout(() => { M.rerender(); P.toast(hero ? '背景已更新' : '头像已上传，审核中'); }, 430); };
+      const finish = () => { const hero = !!document.querySelector('.screen:last-child .xp-crop .frame.wide'); P.nav.pop(); if (hero) { S.profile.hero = 'assets/home-bg.jpg'; } else { S.profile.avatar = M.img('memoji-1.webp'); } setTimeout(() => { M.rerender(); if (hero) P.toast('背景已更新'); }, 430); };
       if (auto || (el && el.dataset.orig)) return finish();
       P.nav.setState('submitting');
     },
