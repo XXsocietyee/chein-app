@@ -407,58 +407,177 @@
       });
     },
   });
-  /* ======================= club-topic-story (剧情与玩法) ======================= */
+  /* 剧情与玩法。俱乐部/玩家是 theme-dark；商家查看者才是 theme-merchant。 */
+  const stx = (r) => Math.round(r * 402 / 750);
+  const STORY = '1937 年的夏夜，外滩的霓虹第一次熄灭。你在和平饭店门廊捡到一张褪色的船票，背面写着一行字：「灯亮之前，去江边找第七个人。」门童说这张票属于一位再也没回来的摄影师，他的相机还挂在观景平台的栏杆上。沿着他留下的胶片，你要在今晚把外滩的光一盏盏找回来。';
   const CHAPTERS = [
-    { title: '第一章 · 外滩起点', meta: '2 站 · 约 40 分钟', story: '1937 年的夏夜，外滩的霓虹第一次熄灭。你在和平饭店门廊捡到一张褪色的船票，背面写着一行字：「灯亮之前，去江边找第七个人。」门童说这张票属于一位再也没回来的摄影师，他的相机还挂在观景平台的栏杆上。沿着他留下的胶片，你要在今晚把外滩的光一盏盏找回来。', stops: [{ seq: 1, time: '5 分钟', name: '和平饭店门廊', addr: '中山东一路 20 号', walk: '' }, { seq: 2, time: '12 分钟', name: '外滩观景平台', addr: '中山东一路 · 近南京东路', walk: '步行 3 分钟到达' }], plays: [{ title: '褪色的船票', badge: '文字答案', meta: '第 1 站 和平饭店门廊 · 10 分钟 · 难度2', ans: true, img: 'assets/fe-night.jpg' }, { title: '栏杆上的相机', badge: '拍照打卡 · 无答案', meta: '第 2 站 外滩观景平台 · 8 分钟', ans: false, img: 'assets/city-camera.jpg' }] },
-    { title: '第二章 · 霓虹段', meta: '3 站 · 约 60 分钟', story: '', stops: [{ seq: 1, time: '15 分钟', name: '外白渡桥', addr: '', walk: '' }, { seq: 2, time: '10 分钟', name: '上海大厦', addr: '北苏州路 20 号', walk: '步行 6 分钟到达' }], plays: [] },
+    { title: '第一章 · 外滩起点', meta: '40min · 2 站', story: STORY, stops: [
+      { seq: 1, time: '10:00-22:00', name: '和平饭店门廊', address: '中山东一路 20 号', walk: '', cover: '' },
+      { seq: 2, time: '10:00-22:00', name: '外滩观景平台', address: '中山东一路 · 近南京东路', walk: '3min 步行', cover: '' },
+    ], plays: [
+      { title: '褪色的船票', badge: '文字作答', meta: '第 1 站 和平饭店门廊 · 10 分钟 · 难度2', hasAnswer: true, cover: 'assets/fe-night.jpg' },
+      { title: '栏杆上的相机', badge: '拍照打卡 · 无答案', meta: '第 2 站 外滩观景平台 · 8 分钟', hasAnswer: false, cover: 'assets/city-camera.jpg' },
+    ] },
+    { title: '第二章 · 霓虹段', meta: '1h · 2 站', story: '', stops: [
+      { seq: 3, time: '10:00-22:00', name: '外白渡桥', address: '', walk: '', cover: '' },
+      { seq: 4, time: '10:00-22:00', name: '上海大厦', address: '北苏州路 20 号', walk: '6min 步行', cover: '' },
+    ], plays: [] },
     { title: '第三章 · 江边终点', meta: '未开放 · 待招商', story: '', stops: [], plays: [] },
   ];
-  const TS = { chapter: 0, expanded: false, answer: null, answerState: 'ready' };
+  const TS = { chapter: 0, expanded: false };
+  if (typeof document !== 'undefined' && !document.getElementById('cts-css')) {
+    const st = document.createElement('style');
+    st.id = 'cts-css';
+    st.textContent = `
+.screen[data-page="club-topic-story"]{--bg:#000;--fg:#F8F8F8;--fg2:#C7C7C7;--fg3:#A8A8A8;--raised:#2A2A2C;--strong:#3B3B3D;--line:rgba(255,255,255,.16);--chip:#4D4D4D;--on:#F8F8F8;--onfg:#0A0A0A;background:var(--bg);color:var(--fg)}
+.screen[data-page="club-topic-story"]>.amb{display:none}
+.screen[data-page="club-topic-story"]>.nav{color:var(--fg);background:var(--bg)}
+.screen[data-page="club-topic-story"]>.nav::before,.screen[data-page="club-topic-story"].scrolled>.nav::before{background:var(--bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important}
+.screen[data-page="club-topic-story"].scrolled>.nav::after{display:none!important}
+.screen[data-page="club-topic-story"]>.nav .glass-btn{color:var(--fg)!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen.cts-merchant{--bg:#F3F4F4;--fg:#000;--fg2:#404040;--fg3:#6B6B6B;--raised:#E6E6E6;--strong:#E4E4E4;--line:#DBDBDB;--chip:#fff;--on:#000;--onfg:#fff}
+.phone:has(#stack>.screen.cts-merchant:last-child) .status{color:#000}
+.cts{padding:0 ${stx(32)}px 48px}
+.cts-tabs{display:flex;height:${stx(88)}px;margin:0 0 6px}
+.cts-tabs button{position:relative;flex:1;border:0;background:none;color:var(--fg3);font:600 15px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-tabs button.on{color:var(--fg);font-weight:700}
+.cts-tabs button.on::after{content:"";position:absolute;left:50%;bottom:0;width:${stx(72)}px;height:3px;border-radius:2px;background:var(--fg);transform:translateX(-50%)}
+.cts-aigc{margin:8px 0 0}
+.cts-aigc span{display:inline-flex;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--fg3);font:500 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-ch{padding:${stx(40)}px 0 ${stx(24)}px}
+.cts-ch b{display:block;font:700 19px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-ch span{display:block;margin-top:6px;color:var(--fg3);font:400 13px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-stops{position:relative}
+.cts-stop{position:relative;display:flex;gap:${stx(24)}px;align-items:flex-start;margin-bottom:${stx(24)}px}
+.cts-stop:last-child{margin-bottom:0}
+.cts-seq{flex:none;width:${stx(56)}px;height:${stx(56)}px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:var(--raised);font:500 13px/1 -apple-system,BlinkMacSystemFont,sans-serif;position:relative;z-index:1}
+.cts-line{position:absolute;left:13px;top:14px;bottom:14px;width:2px;background:var(--line);border-radius:1px}
+.cts-walk{position:relative;padding:6px 0 6px 46px;color:var(--fg3);font:500 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-card{flex:1;min-width:0;display:flex;gap:${stx(24)}px;padding:10px 12px 10px 10px;border-radius:${stx(24)}px;background:var(--raised)}
+.cts-cover{flex:none;width:${stx(234)}px;height:${stx(160)}px;border-radius:${stx(16)}px;background:var(--strong);display:flex;align-items:center;justify-content:center;color:var(--fg3);overflow:hidden}
+.cts-cover img{width:100%;height:100%;object-fit:cover}
+.cts-card .tx{flex:1;min-width:0;min-height:81px;display:flex;flex-direction:column;gap:3px}
+.cts-card .time{font:400 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-card .name{min-height:47px;font:700 17px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-card .addr{display:flex;gap:4px;align-items:flex-start;border:0;background:none;color:inherit;padding:0;text-align:left;font:400 12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-empty{padding:28px 0;text-align:center;color:var(--fg3);font:400 15px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-chips{display:flex;gap:${stx(16)}px;overflow:auto;padding:${stx(28)}px 0}
+.cts-chips button{flex:none;border:0;padding:8px ${stx(24)}px;border-radius:999px;background:var(--chip);color:var(--fg);font:400 13px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-chips button.on{background:var(--on);color:var(--onfg);font-weight:500}
+.cts-sec{display:flex;align-items:center;gap:8px;margin-top:${stx(32)}px;padding-bottom:10px}
+.cts-sec.play{margin-top:22px;padding-bottom:${stx(24)}px}
+.cts-sec b{flex:1;font:700 17px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-sec span{color:var(--fg3);font:400 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-story{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:${stx(24)}px;background:var(--raised)}
+.cts-story p{margin:0;color:var(--fg2);font:400 15px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-story p.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.cts-story p.muted{color:var(--fg3)}
+.cts-story button{border:0;background:none;color:var(--fg);padding:0;text-align:left;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-play{position:relative;height:${stx(496)}px;margin-bottom:${stx(24)}px;border-radius:${stx(32)}px;overflow:hidden;background:var(--strong)}
+.cts-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cts-play .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.55) 55%,rgba(0,0,0,.92))}
+.cts-play .badge,.cts-play .seq{position:absolute;top:14px;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.56);color:rgba(255,255,255,.96);font:600 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-play .badge{left:14px}
+.cts-play .seq{right:14px;width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;font-weight:500}
+.cts-play .foot{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-direction:column;gap:12px}
+.cts-play .foot b{color:rgba(255,255,255,.96);font:700 22px/1.25 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-play .foot .meta{color:rgba(255,255,255,.72);font:400 13px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-play .acts{display:flex;gap:10px}
+.cts-play .acts button{flex:1;min-height:47px;border:0;border-radius:999px;font:600 17px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-play .ghost{background:rgba(255,255,255,.14);color:rgba(255,255,255,.96)}
+.cts-play .solid{background:rgba(255,255,255,.96);color:#181818}
+.cts-gate{padding:80px 8px 0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.cts-gate b{font:600 15px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-gate p{margin:0;color:var(--fg3);font:400 13px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-gate button{margin-top:8px;min-width:120px;height:44px;border:0;border-radius:12px;background:var(--on);color:var(--onfg);font:600 15px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-sk{display:flex;flex-direction:column;gap:12px;padding-top:16px}
+.cts-sk i{display:block;height:72px;border-radius:12px;background:var(--strong)}
+.cts-mask{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:30}
+.cts-sheet{position:absolute;left:13px;right:13px;bottom:13px;z-index:31;max-height:74%;overflow:auto;border-radius:24px;background:rgba(44,44,46,.98);color:#fff;padding:8px 17px 22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 -12px 40px rgba(0,0,0,.55)}
+.screen.cts-merchant .cts-sheet{background:#fff;color:#000;box-shadow:none}
+.cts-sheet .hd{display:flex;align-items:center;justify-content:space-between}
+.cts-sheet .hd b{font:700 19px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-sheet .hd button{border:0;background:none;color:inherit;width:44px;height:44px}
+.cts-sheet .node{margin:0 0 12px;color:rgba(255,255,255,.62);font:400 12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen.cts-merchant .cts-sheet .node{color:#6B6B6B}
+.cts-sheet .lab{margin:0 0 6px;color:rgba(255,255,255,.62);font:500 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen.cts-merchant .cts-sheet .lab{color:#6B6B6B}
+.cts-sheet .blk{margin-bottom:12px;padding:13px 14px;border-radius:13px;background:#3A3A3C;font:400 15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen.cts-merchant .cts-sheet .blk{background:#E6E6E6}
+.cts-sheet .ans{font:700 19px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;color:#22C55E}
+.screen.cts-merchant .cts-sheet .ans{color:#0B7A57}
+.cts-sheet .muted{color:rgba(255,255,255,.8)}
+.cts-sheet .note{margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(213,131,0,.18);font:400 12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen.cts-merchant .cts-sheet .note{background:rgba(150,97,10,.12)}
+.cts-sheet .wait{padding:20px 0;text-align:center;color:rgba(255,255,255,.62)}
+.cts-ierr{display:flex;align-items:center;gap:10px;padding:8px 0 12px}
+.cts-ierr .tx{flex:1;min-width:0}
+.cts-ierr b{display:block;font:600 15px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cts-ierr span{display:block;margin-top:2px;color:rgba(255,255,255,.62);font:400 12px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen.cts-merchant .cts-ierr span{color:#6B6B6B}
+.cts-ierr button{flex:none;border:0;background:none;color:inherit;font:600 14px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+`;
+    document.head.appendChild(st);
+  }
+
+  function stops(list) {
+    return `<div class="cts-stops"><i class="cts-line"></i>${list.map((s) => `${s.walk ? `<div class="cts-walk">${esc(s.walk)}</div>` : ''}<div class="cts-stop"><div class="cts-seq">${s.seq}</div><div class="cts-card">${s.cover ? `<div class="cts-cover"><img src="${esc(s.cover)}" alt=""></div>` : `<div class="cts-cover" role="img" aria-label="${esc(s.name)} 暂无图片">${I('camera', 18)}</div>`}<div class="tx"><div class="time">${esc(s.time)}</div><div class="name">${esc(s.name)}</div>${s.address ? `<button class="addr" aria-label="在地图中打开 ${esc(s.address)}">${I('pin', 13)}<span>${esc(s.address)}</span></button>` : `<div class="addr">${I('pin', 13)}<span>未填写地址</span></div>`}</div></div></div>`).join('')}</div>`;
+  }
+  function route(chapters) {
+    if (!chapters.length) return `<div class="cts-empty">暂无路线</div>`;
+    return chapters.map((c) => `<div class="cts-ch"><b>${esc(c.title)}</b><span>${esc(c.meta)}</span></div>${c.stops.length ? stops(c.stops) : `<div class="cts-empty">这一章还没有节点</div>`}`).join('');
+  }
+  function play(chapters, index) {
+    const ch = chapters[index];
+    if (!ch) return `<div class="cts-empty">暂无路线</div>`;
+    const chips = `<div class="cts-chips">${chapters.map((c, i) => `<button class="${i === index ? 'on' : ''}" data-td="ch:${i}" aria-label="切换到${esc(c.title)}">${esc(c.title)}</button>`).join('')}</div>`;
+    const story = `<div class="cts-sec"><b>本章剧情</b><span>${esc(ch.title)}</span></div><div class="cts-story">${ch.story ? `<p class="${TS.expanded ? '' : 'clamp'}">${esc(ch.story)}</p><button data-td="expand" aria-label="${TS.expanded ? '收起本章剧情' : '展开本章剧情全文'}">${TS.expanded ? '收起 ▴' : '展开全文 ▾'}</button>` : `<p class="muted">这一章还没有写剧情。</p>`}</div>`;
+    const head = `<div class="cts-sec play"><b>本章玩法</b><span>${ch.plays.length} 个</span></div>`;
+    const cards = ch.plays.length ? ch.plays.map((p, i) => `<div class="cts-play">${p.cover ? `<img src="${esc(p.cover)}" alt="">` : ''}<i class="scrim"></i><span class="badge">${esc(p.badge)}</span><span class="seq">${i + 1}</span><div class="foot"><b>${esc(p.title)}</b><div class="meta">${esc(p.meta)}</div><div class="acts"><button class="${p.hasAnswer ? 'ghost' : 'solid'}" data-push="template-detail" aria-label="查看${esc(p.title)}的模板介绍">看看模板</button>${p.hasAnswer ? `<button class="solid" data-state="answer" aria-label="查看${esc(p.title)}的答案">查看答案</button>` : ''}</div></div></div>`).join('') : `<div class="cts-empty">这一章还没有玩法</div>`;
+    return chips + story + head + cards;
+  }
+  function answerSheet(kind, close) {
+    let body = `<div class="node">褪色的船票</div>`;
+    if (kind === 'loading') body += `<div class="wait">正在取答案…</div>`;
+    else if (kind === 'error' || kind === 'net') body += `<div class="cts-ierr">${I('info', 18)}<div class="tx"><b>答案没取到</b><span>${kind === 'net' ? '网络异常，请重试' : '答案暂时取不到，请稍后再试'}</span></div><button data-state="answer">重试</button></div>`;
+    else if (kind === 'blank') body += `<div class="lab">答案</div><div class="blk"><div class="ans">这道题没有配答案</div></div><div class="note">答案只给主办方和这一站的接待方看，用于现场判定玩家能否通过。玩家端看不到这一段。</div>`;
+    else body += `<div class="lab">题面</div><div class="blk">船票背面的日期，对应门廊哪一块铜牌？</div><div class="lab">答案</div><div class="blk"><div class="ans">1929</div></div><div class="lab">提示</div><div class="blk">1 · 看门廊左侧的铜牌<br>2 · 数字和饭店建成年份有关</div><div class="lab">玩家答错时的反馈</div><div class="blk"><span class="muted">再看看门廊左边，铜牌上的年份和船票上的不一样。</span></div><div class="note">答案只给主办方和这一站的接待方看，用于现场判定玩家能否通过。玩家端看不到这一段。</div>`;
+    return `<div class="cts-mask" data-state="${close}"></div><div class="cts-sheet" role="dialog" aria-label="答案"><div class="hd"><b>答案</b><button data-state="${close}" aria-label="关闭答案">${I('xmark', 18)}</button></div>${body}</div>`;
+  }
+
   P.page({
     id: 'club-topic-story', title: '剧情与玩法', area: '俱乐部 · 主理人', route: '/pages/club/topic-story/index',
-    states: ['normal', 'play', 'empty', 'loading', 'error', 'missing-param'],
+    large: false,
+    states: ['normal', 'play', 'play-empty', 'empty', 'loading', 'error', 'error-net', 'missing-param', 'merchant', 'answer', 'answer-loading', 'answer-error', 'answer-net', 'answer-blank'],
     refs: { normal: 'F57-club-topic-story-route' },
-    nav: { title: '剧情与玩法' },
-    sheets: {
-      answer: () => {
-        const p = TS.answer || {};
-        let body;
-        if (TS.answerState === 'loading') body = '<div class="clubs-b-hint" role="status">正在取答案…</div>';
-        else if (TS.answerState === 'error') body = B.inlineErr({ net: true, title: '答案没取到', sub: '答案暂时取不到，请稍后再试', action: '重试' }).replace('<button class="clubs-b-mini"', `<button class="clubs-b-mini"${B.cb('tsAnswer', p.idx)}`);
-        else body = `<div class="group-title" style="margin-top:4px">题面</div><div class="clubs-b-card raised small" style="padding:14px 16px">船票背面的日期，对应门廊哪一块铜牌？</div>
-          <div class="group-title">答案</div><div class="clubs-b-card raised" style="padding:14px 16px;color:var(--green);font:700 20px var(--sysd)">1929</div>
-          <div class="group-title">提示</div><div class="clubs-b-card raised gap8" style="padding:14px 16px"><span class="small">1 · 看门廊左侧的铜牌</span><span class="small">2 · 数字和饭店建成年份有关</span></div>
-          <div class="group-title">玩家答错时的反馈</div><div class="clubs-b-card raised small muted" style="padding:14px 16px">再看看门廊左边，铜牌上的年份和船票上的不一样。</div>
-          <div class="banner" style="margin-top:14px">答案只给主办方和这一站的接待方看，用于现场判定玩家能否通过。玩家端看不到这一段。</div>`;
-        return `<h4>答案</h4><div class="pad small faint" style="text-align:center;margin:-8px 0 8px">${esc(p.title || '')}</div>${body}<div style="height:12px"></div>`;
-      },
-    },
+    nav: () => ({ title: '剧情与玩法' }),
     render: ({ state }) => {
-      if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接已失效', detail: '缺少主题信息，请从俱乐部页面重新进入', action: { label: '返回', primary: false, on: { back: '' } } });
-      const tabSel = state === 'play' ? 1 : 0;
-      const tabs = ui.seg(['路线', '玩法'], tabSel, 'story');
-      const aigc = '<div class="pad" style="margin:10px 0 0"><span class="chip">AI 生成</span></div>';
-      if (state === 'loading') return tabs + B.loading('正在加载剧情与玩法');
-      if (state === 'error') return tabs + ui.error({ title: '剧情与玩法无法打开', detail: '剧情与玩法加载失败，请重试', label: '重试' });
-      const chapters = state === 'empty' ? [] : CHAPTERS;
-      const route = chapters.length ? chapters.map((c) => `<div style="margin:20px 16px 0"><b style="font:700 20px var(--sysd)">${esc(c.title)}</b><div class="small faint" style="margin-top:2px">${esc(c.meta)}</div></div>
-        ${c.stops.length ? `<div style="position:relative;margin:12px 16px 0;padding-left:34px"><div style="position:absolute;left:12px;top:14px;bottom:30px;border-left:1.5px solid rgba(255,255,255,.18)"></div>${c.stops.map((s) => `${s.walk ? `<div class="tiny faint" style="margin:10px 0 8px">${s.walk}</div>` : ''}<div style="position:relative;margin-bottom:4px"><span style="position:absolute;left:-34px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font:600 12px var(--sys)">${s.seq}</span>
-          <div class="clubs-b-card" style="margin:0;display:flex;gap:12px;padding:10px;cursor:pointer" role="button" tabindex="0" data-toast="${esc(s.name)}"><div style="width:110px;height:80px;border-radius:8px;background:var(--raised);display:grid;place-items:center;color:var(--ink3);flex:0 0 auto" aria-label="${esc(s.name)} 暂无图片">${I('camera', 22)}</div><div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between"><div><span class="tiny faint">${s.time}</span><b style="display:block;font:600 15px var(--sysd)">${esc(s.name)}</b></div>${s.addr ? `<button class="link small row" style="gap:4px;color:var(--ink2);text-align:left" data-asheet='${esc(JSON.stringify({ title: s.name + ' · ' + s.addr, items: [{ t: '在地图中查看', push: 'roam-map' }, { t: '复制地址', toast: '地址已复制' }] }))}'>${I('pin', 13)}${esc(s.addr)}</button>` : `<span class="small faint row" style="gap:4px">${I('pin', 13)}未填写地址</span>`}</div></div></div>`).join('')}</div>` : '<div class="clubs-b-card" style="margin-top:12px;padding:18px;text-align:center"><span class="small muted">这一章还没有节点</span></div>'}`).join('') : ui.empty({ icon: 'route', title: '暂无路线' });
-      const ch = chapters[TS.chapter] || chapters[0];
-      const play = !ch ? ui.empty({ icon: 'route', title: '暂无路线' }) : `<div class="chips" style="margin-top:12px">${chapters.map((c, i) => `<button class="${i === TS.chapter ? 'sel' : ''}"${B.cb('tsChapter', i)} aria-label="切换到${esc(c.title)}">${esc(c.title)}</button>`).join('')}</div>
-        <div class="clubs-b-sec"><span>本章剧情</span><small>${esc(ch.title)}</small></div>
-        <div class="clubs-b-card raised" style="padding:14px 16px">${ch.story ? `<div class="small muted" style="line-height:1.7;${TS.expanded ? '' : 'display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden'}">${esc(ch.story)}</div><button class="link small" style="color:var(--ink);margin-top:8px;font-weight:500"${B.cb('tsExpand')} aria-label="${TS.expanded ? '收起本章剧情' : '展开本章剧情全文'}">${TS.expanded ? '收起 ▴' : '展开全文 ▾'}</button>` : '<span class="small faint">这一章还没有写剧情。</span>'}</div>
-        <div class="clubs-b-sec"><span>本章玩法</span><small>${ch.plays.length} 个</small></div>
-        ${ch.plays.length ? `<div class="gap12">${ch.plays.map((p, i) => `<div class="pcard" style="margin:0 16px;height:266px;background-image:url(${p.img});cursor:default"><span class="chip" style="position:absolute;top:12px;left:12px;z-index:1;background:rgba(0,0,0,.55)">${esc(p.badge)}</span><span style="position:absolute;top:10px;right:14px;z-index:1;font:800 28px var(--sysd);font-style:italic;opacity:.85">${i + 1}</span><div class="cap"><b>${esc(p.title)}</b><span>${esc(p.meta)}</span><div class="row" style="margin-top:10px;gap:8px"><button class="btn ${p.ans ? 'secondary' : 'primary'} small" data-push="template-detail" data-params='{"id":"t1"}' aria-label="查看${esc(p.title)}的模板介绍">看看模板</button>${p.ans ? `<button class="btn primary small"${B.cb('tsAnswer', i)} aria-label="查看${esc(p.title)}的答案">查看答案</button>` : ''}</div></div></div>`).join('')}</div>` : ui.empty({ icon: 'sparkle', title: '这一章还没有玩法' })}`;
-      return `${tabs}${chapters.length ? aigc : ''}${ui.pane('story', 0, route, tabSel)}${ui.pane('story', 1, play, tabSel)}<div class="spacer"></div><div class="spacer"></div>`;
+      const merchant = state === 'merchant';
+      const tab = state === 'play' || state === 'play-empty' || state.indexOf('answer') === 0 ? 'play' : 'route';
+      const index = state === 'play-empty' ? 2 : TS.chapter;
+      if (state === 'missing-param') return `<div class="cts"><div class="cts-gate">${I('info', 28)}<b>链接已失效</b><button data-back>返回</button></div></div>`;
+      let body = `<div class="cts-tabs" role="tablist"><button class="${tab === 'route' ? 'on' : ''}" data-state="${merchant ? 'merchant' : 'normal'}" role="tab">路线</button><button class="${tab === 'play' ? 'on' : ''}" data-state="play" role="tab">玩法</button></div>`;
+      const loadedOk = state !== 'loading' && state !== 'error' && state !== 'error-net';
+      if (loadedOk) body += `<div class="cts-aigc"><span>AI 生成</span></div>`;
+      if (state === 'loading') body += `<div class="cts-sk" role="status"><i></i><i></i><i></i><div class="cts-empty">正在加载剧情与玩法</div></div>`;
+      else if (state === 'error') body += `<div class="cts-gate"><b>剧情与玩法无法打开</b><p>剧情与玩法加载失败，请重试</p><button data-state="normal">重试</button></div>`;
+      else if (state === 'error-net') body += `<div class="cts-gate"><b>剧情与玩法无法打开</b><p>网络异常，请重试</p><button data-state="normal">重试</button></div>`;
+      else if (state === 'empty') body += route([]);
+      else if (tab === 'play') body += play(CHAPTERS, index);
+      else body += route(CHAPTERS);
+      const ans = state.indexOf('answer') === 0 ? answerSheet(state === 'answer' ? 'ready' : state.slice(7), 'play') : '';
+      return `<div class="cts">${body}</div>${ans}`;
+    },
+    bind(el, ctx) {
+      el.classList.toggle('cts-merchant', ctx.state === 'merchant');
+      el.querySelectorAll('[data-td]').forEach((node) => {
+        node.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const raw = node.getAttribute('data-td') || '';
+          if (raw === 'expand') { TS.expanded = !TS.expanded; P.nav.setState('play'); }
+          else if (raw.indexOf('ch:') === 0) { TS.chapter = Number(raw.slice(3)); TS.expanded = false; P.nav.setState('play'); }
+        });
+      });
     },
   });
-  B.fn.tsChapter = (i) => { TS.chapter = i; TS.expanded = false; B.rr('play'); };
-  B.fn.tsExpand = () => { TS.expanded = !TS.expanded; B.rr('play'); };
-  B.fn.tsAnswer = (i) => {
-    const ch = CHAPTERS[TS.chapter]; const p = ch.plays[i] || ch.plays[0];
-    TS.answer = { title: p.title, idx: i }; TS.answerState = 'loading'; P.openSheet('answer');
-    TS.tries = (TS.tries || 0) + 1;
-    setTimeout(() => { TS.answerState = TS.tries === 2 ? 'error' : 'ready'; P.openSheet('answer'); }, 700);
-  };
 })(window.Proto);
