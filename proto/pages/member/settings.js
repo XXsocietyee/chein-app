@@ -220,21 +220,31 @@
     baseTog(el, e);
   };
 
-  /* ============ legal · /pages/agreement/index ============ */
+  /* ============ legal · /pages/agreement/index ============
+     xcx parity: agreement/index.wxml — cy-nav-bar + cy-page-title = doc.title; flat card: intro, sections (16/600 head,
+     14/1.75 body), footer 「版本 … · 生效日期：…」. ?type= picks 用户服务协议 or 账号注销须知. */
+  if (!document.getElementById('xp-agr-css')) {
+    const st = document.createElement('style'); st.id = 'xp-agr-css';
+    st.textContent = `
+    .xp-agr{padding:0 16px 40px;color:#F8F8F8}
+    .xp-agr .intro,.xp-agr .ag-s p{margin:0;font-size:14px;line-height:1.75;color:#C7C7C7;white-space:pre-line}
+    .xp-agr .ag-s{margin-top:24px}
+    .xp-agr .ag-s b{display:block;font:600 16px var(--sys);color:#F8F8F8}
+    .xp-agr .ag-s p{margin-top:8px}
+    .xp-agr .meta{display:block;margin-top:32px;font-size:12px;color:#C7C7C7}
+    `;
+    document.head.appendChild(st);
+  }
   P.page({
     id: 'legal', title: '用户服务协议', area: '我的', route: '/pages/agreement/index',
-    states: ['normal', 'deregister', 'loading', 'error'],
+    states: ['normal', 'deregister'],
     refs: { normal: 'A56-agreement-service', deregister: 'A57-agreement-deregister' },
-    nav: { title: '', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }] },
+    nav: { title: '' },
     render: ({ state, params }) => {
-      if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:40px;width:60%"></div>${'<div class="sk" style="height:90px"></div>'.repeat(4)}</div>`;
-      /* State gap (account area): the agreement text is fetched; a failed fetch must not show a blank document. */
-      if (state === 'error') return ui.error({ title: '协议内容加载失败', detail: '网络开小差了，请稍后重试' });
       const d = M.docs[state === 'deregister' || params.type === 'deregister' ? 'deregister' : 'service'];
-      return `<div class="lt" style="font-size:28px">${esc(d.title)}</div><div class="member-doc"><p class="intro">${esc(d.intro)}</p>${d.sections.map((s) => `<div class="member-docsec"><h5 data-mact="docSec" role="button" aria-expanded="true">${esc(s.h)}${I('down', 16)}</h5><p>${esc(s.p).replace(/客服电话：(\d+)/, '客服电话：<button class="link" data-asheet=\'{"items":[{"t":"呼叫 $1","toast":"正在呼叫…"},{"t":"复制号码","toast":"已复制"}]}\'>$1</button>')}</p></div>`).join('')}<div class="meta">版本 ${esc(d.version)} · 生效日期：${esc(d.updatedAt)}</div></div>`;
+      return `<div class="lt xp-lt">${esc(d.title)}</div>${M.docHtml(d)}`;
     },
   });
-  M.act.docSec = (el) => { const s = el.parentElement; s.classList.toggle('closed'); el.setAttribute('aria-expanded', String(!s.classList.contains('closed'))); };
 
   /* ============ deregister · /pages/deregister/index ============ */
   P.page({
