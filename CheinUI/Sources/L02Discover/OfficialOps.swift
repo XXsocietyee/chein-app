@@ -841,6 +841,6 @@ struct L02OfficialOrganizer: View {
             CheinButton(l02ops("暂不同意", "Don't agree yet", lang), kind: .secondary) { privacy = false }
         }
         .padding(CheinSpace.side)
-        .presentationDetents([.medium])
+        .cheinPresentation(.medium)
     }
 }
