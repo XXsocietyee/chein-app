@@ -1,11 +1,23 @@
-/* gameplay · /pages/playkit/index/index — subpackage placeholder. No entry points; a mis-entry shows the error and 返回. */
+/* gameplay · /pages/playkit/index/index — subpackage placeholder.
+   navigationStyle custom: no nav title and no back chevron. cy-error sits under the status bar. */
 (function (P) {
   'use strict';
+  if (typeof document !== 'undefined' && !document.getElementById('xm-playkit')) {
+    const s = document.createElement('style');
+    s.id = 'xm-playkit';
+    s.textContent = `
+.screen[data-page="playkit-holder"]{background:#000}
+.xm-pk{display:flex;flex-direction:column;align-items:center;text-align:center;padding:62px 16px 24px}
+.xm-pk b{font:600 18px/1.3 var(--sys);color:#F8F8F8}
+.xm-pk .btn{margin-top:12px;height:44px;width:auto;padding:0 24px;font:600 12px var(--sys)}
+`;
+    document.head.appendChild(s);
+  }
   P.page({
     id: 'playkit-holder', title: '玩法', area: '玩法', route: '/pages/playkit/index/index',
     states: ['normal'],
     large: false,
-    nav: { title: '' },
-    render: () => `<div style="min-height:70vh;display:flex;align-items:center">${P.ui.error({ title: '页面不存在', detail: ' ', label: '返回', on: { back: '' } })}</div>`,
+    nav: false,
+    render: () => '<div class="xm-pk"><b>页面不存在</b><button class="btn primary" data-back>返回</button></div>',
   });
 })(window.Proto);
