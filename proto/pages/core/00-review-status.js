@@ -26,5 +26,6 @@
     'roam-nearby': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/nearby/index' },
     'citynode-code': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/citynode-code/index' },
     'roam-record': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/session/index' },
+    'city-stamp': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageRoam/citystamp/index' },
   };
 })(window.Proto);

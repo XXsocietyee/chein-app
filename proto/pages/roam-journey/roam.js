@@ -262,7 +262,7 @@
       const placeIds = state === 'no-places' ? [] : ['p1', 'p2', 'p3'].slice(0, Math.max(1, s.shops));
       const mapBlock = noRoute
         ? `<div class="pad small muted" style="min-height:120px;display:grid;place-items:center;text-align:center">${state === 'server-fact' ? '这台设备没有本次路线；仅显示平台记录的完成统计' : '这次没有记录到连续轨迹'}</div>`
-        : `<div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div><div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:100%"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp">路线回放完成</div></div>`;
+        : `<div style="height:240px;background:#2b2f36">${RJ.map({ route: s.route, walked: 1, lit: RJ.litBy([s.route]), pins: ['p1', 'p2', 'p3'], pinSheet: 'rjpoi', viewBox: '20 200 360 420', par: 'xMidYMid meet' })}</div><div style="padding:12px 0 14px"><div class="§track"><div class="§fill" style="width:0"></div></div><div class="tiny muted" style="margin:8px 16px 0" data-h="rp"></div></div>`;
       return `${head}
         <div class="§replay"><div class="§replayhd"><div><div class="tiny faint">本次路线</div><b>${s.dateFull}</b></div>${noRoute ? '' : `<button class="§pill" data-rjact="replay">回放路线 ${I('play', 14)}</button>`}</div>
           ${mapBlock}</div>
@@ -419,14 +419,15 @@
   const sgNav = () => `<div class="§sgnav"><button class="glass-btn" data-back aria-label="返回">${I('back', 20)}</button><div class="t"><b>今日城市签</b><span>12.11 · 芙城公园 · 老门柱</span></div><span style="width:44px"></span></div>`;
   RJ.page({
     id: 'city-stamp', title: '今日城市签', route: '/subpackageRoam/citystamp/index',
-    states: ['cam', 'normal', 'sending', 'print', 'print-empty', 'cam-denied', 'album-denied', 'mail-fail', 'save-miss', 'exchange-fail', 'print-guard', 'print-noimg'],
+    states: ['cam', 'cam-denied', 'cam-fail', 'cam-full', 'normal', 'sending', 'print', 'print-empty', 'album-denied', 'mail-fail', 'save-miss', 'exchange-fail', 'print-guard', 'print-noimg'],
     refs: { normal: 'B65b-citystamp-write', sending: 'B65b-citystamp-write', print: 'B65c-citystamp-print' },
     nav: false,
     render: ({ state }) => {
-      if (state === 'cam' || state === 'cam-denied') return `<div class="§sg">${RJ.map({ lit: RJ.litBy(['live']), labels: false, pins: ['p3'] })}</div>
-        <div class="§cam" style="background-image:url(${RJ.covers[2]})">${state === 'cam-denied' ? `<div style="position:absolute;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center"><b>需要相机权限</b><span class="small muted">在设置里允许城瘾使用相机，才能拍城市签</span><button class="btn primary small" data-dialog='{"title":"打开设置？","ok":"去设置","then":{"state":"cam"}}'>去设置里开启</button></div>` : '<div class="live"></div><div class="§hint">对准你到达的地方 · 1:1</div><div class="flash" data-h="flash"></div>'}</div>
-        <button class="glass-btn §camx" data-back aria-label="关闭">${I('xmark', 18)}</button>
-        ${state === 'cam' ? `<button class="§campad" style="left:40px" data-toast="全屏取景" aria-label="全屏">${I('phone', 18)}</button><button class="§shutter" data-rjact="shutter" aria-label="拍照"></button><button class="§campad" style="right:40px" data-toast="已翻转镜头" aria-label="翻转">${I('camera', 18)}</button>` : ''}`;
+      if (state === 'cam' || state === 'cam-denied' || state === 'cam-fail' || state === 'cam-full') {
+        const camErr = state === 'cam-denied' ? '相机没授权，去设置里打开' : state === 'cam-fail' ? '相机无法打开，去设置里检查权限' : '正在打开相机';
+        return `<div class="§sg">${RJ.map({ lit: RJ.litBy(['live']), labels: false, pins: ['p3'] })}</div>
+        <div class="xcxn-cam${state === 'cam-full' ? ' full' : ''}" style="top:140px"><div class="off">${camErr}</div><button class="x" data-back aria-label="关闭取景框">${I('xmark', 14)}</button><button class="fs" data-state="${state === 'cam-full' ? 'cam' : 'cam-full'}" aria-label="${state === 'cam-full' ? '退出全屏' : '全屏放大'}">${I(state === 'cam-full' ? 'down' : 'plus', 16)}</button><button class="fl" aria-label="翻转镜头">${I('camera', 16)}</button><button class="shutter" data-state="normal" aria-label="拍照"></button></div>`;
+      }
       if (state === 'normal' || state === 'sending' || state === 'mail-fail') return `<div class="§sg">${state === 'mail-fail' ? '<div class="banner err" style="margin:8px 16px">图没传上去，回去重试一次</div>' : ''}${sgNav()}
         <div class="§note${state === 'sending' ? ' sent' : ''}" data-h="note"><div class="§noteh"><div><b>给下一个来这里的人留一句</b><small data-h="cnt">10/30</small></div><span class="§shot has" data-push="city-stamp" data-pstate="cam" aria-label="重拍"><img src="${RJ.covers[2]}" alt=""></span></div>
           <textarea maxlength="30" placeholder="比如：巷口那家豆浆七点才开，别去早了" aria-label="留一句给下一个人">巷口那家豆浆七点才开</textarea><div class="§notem"><span>芙城公园 · 老门柱</span><span>21:12</span></div></div>
