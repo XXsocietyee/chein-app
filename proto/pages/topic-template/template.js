@@ -421,6 +421,7 @@
     'xcx-starf': '<path fill="currentColor" d="M2.33 10.34c-.31-.29-.14-.81.28-.86l6-.71a.5.5 0 0 0 .4-.29l2.53-5.49c.18-.39.73-.39.91 0l2.53 5.49a.5.5 0 0 0 .4.29l6 .71c.42.05.59.57.28.86l-4.44 4.1a.5.5 0 0 0-.15.47l1.18 5.93c.08.42-.36.74-.73.53l-5.28-2.95a.5.5 0 0 0-.49 0l-5.28 2.95c-.37.21-.82-.11-.73-.53l1.18-5.93a.5.5 0 0 0-.15-.47z"/>',
     'xcx-play': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5.5 19 12 9 18.5z"/>',
   });
+  Object.assign(P.stateNames, { 'mine-readonly': P.stateNames['mine-readonly'] || '他人个人模板' });
   xcss('xcx-tpl', `
     .screen[data-page="template-detail"],.screen[data-page="topic-template-detail"],.screen[data-page="topic-preview"]{background:#000}
     .screen[data-page="template-detail"]>.amb,.screen[data-page="topic-template-detail"]>.amb,.screen[data-page="topic-preview"]>.amb{display:none}

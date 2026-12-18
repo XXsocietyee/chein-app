@@ -431,7 +431,9 @@
   /* ================= project-detail ================= */
   const PD_STATUS = { normal: null, review: '审核中', rejected: '未通过', draft: '草稿', empty: '进行中' };
   P.page({
-    id: 'project-detail', title: '项目主页', area: '我的项目', route: '/pages/topic/index/index',
+    // route: the host view is pages/topic/components/project-host, rendered by merchantinfo when role === 'host'
+    // (/pages/topic/index/index is the player page = topic-detail in topic.js)
+    id: 'project-detail', title: '项目主页', area: '我的项目', route: '/pages/topic/merchantinfo/merchantinfo',
     states: ['normal', 'review', 'rejected', 'draft', 'loading', 'error', 'empty', 'no-permission'],
     nav: ({ params }) => ({ clear: true, title: '', right: [{ icon: 'share', label: '分享', on: { sheet: 'share' } }, { icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '编辑', push: 'project-edit', params: { id: params.id || 'pj1' } }, { t: '查看玩家视角', push: 'topic-detail', params: { id: 't1' } }, { t: '定价', push: 'topic-pricing', params: { id: params.id || 'pj1' } }, { t: '分享', sheet: 'share' }, { t: '审核记录', sheet: 'audit' }, { t: '下架', destructive: true, dialog: { title: '下架这条主题？', msg: '下架后玩家看不到它，已售出的票不受影响，随时可以重新上架。', ok: '下架', danger: true, then: { toast: '已下架，可随时重新上架' } } }] } } }] }),
     sheets: {
@@ -519,6 +521,7 @@
     'xcx-arrowr': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6 6 6-6-6-6"/>',
     'xcx-chev': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/>',
   });
+  Object.assign(P.stateNames, { 'tpl-error': '现成玩法加载失败', 'docs-error': '玩法文档加载失败', 'tpl-empty': '现成玩法为空', 'docs-empty': '玩法文档为空' });
   // own <style> (not tt.css): zz-opt rescales tt.css font sizes to a 12px floor, the mini-program uses 11px captions
   const xcss = (k, t) => { if (document.getElementById('xcx-css-' + k)) return; const st = document.createElement('style'); st.id = 'xcx-css-' + k; st.textContent = t; document.head.appendChild(st); };
   xcss('xcx-info', `
