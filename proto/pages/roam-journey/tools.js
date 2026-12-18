@@ -4,6 +4,19 @@
   const RJ = P.rj, I = P.icon, esc = P.esc, ui = P.ui, X = RJ.X;
   const AREA = '漫游工具';
   const loginMsg = (t) => RJ.banner(t || '请先登录', '登录', { push: 'login' });
+  const xcxArt = (title) => `<div class="xcx-art"><div class="fig"><i></i><img src="assets/xcx/empty_state_figure.svg" alt=""></div><b>${esc(title)}</b></div>`;
+  if (!document.getElementById('gl-xcx-css')) {
+    const st = document.createElement('style'); st.id = 'gl-xcx-css';
+    st.textContent = '.gl-seg{display:flex;margin:8px 16px 0;padding:3px;border-radius:12px;background:#1C1C1E}.gl-seg button{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:600 15px var(--sys);cursor:pointer}.gl-seg button.on{background:#48484A;color:#fff}.gl-sec{display:flex;align-items:baseline;justify-content:space-between;margin:28px 16px 10px;font:700 20px var(--sysd)}.gl-fab{position:absolute;right:20px;bottom:34px;top:auto;float:none}';
+    document.head.appendChild(st);
+  }
+  /* Create-form dates are the 2026-12-18 capture, not the prototype clock (2026-12-11). */
+  const goalPeriods = () => {
+    const day = 86400000, t0 = Date.UTC(2026, 11, 18), today = new Date(t0);
+    const monday = t0 - ((today.getUTCDay() + 6) % 7) * day;
+    const ymd = (ms) => { const d = new Date(ms); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); };
+    return [['本周', Math.max(monday, t0), monday + 7 * day], ['本月', Math.max(Date.UTC(2026, 11, 1), t0), Date.UTC(2027, 0, 1)], ['30 天', t0, t0 + 30 * day]].map(([l, a, b]) => [l, ymd(a), ymd(b)]);
+  };
   const dateRow = (id, label, v, title) => `<div class="cell" data-rjact="date" data-target="${id}" data-title="${title || label}"><div class="tx"><span style="font-size:15px;color:var(--ink2)">${label}</span></div><span class="val" id="${id}">${v}</span>${P.icon('chev', 14).replace('<svg', '<svg class="chev"')}</div>`;
 
   /* ======================= tools-monthly-recap ======================= */
@@ -35,37 +48,38 @@
   RJ.act('mrMore', (t) => { t.textContent = '正在读取…'; setTimeout(() => { const g = t.previousElementSibling; g.insertAdjacentHTML('beforeend', X(`<div class="cell §rise" data-push="roam-record"><div class="tx"><b>武康路慢走</b><span>2026-${MR.m}-01 · ${KINDS[MR.kind]}</span></div></div>`)); t.remove(); }, 600); });
 
   /* ======================= tools-goals ======================= */
-  const GOALS = [{ id: 'g1', p: 2, target: 5, unit: '条路线', metric: '不同路线数', st: '进行中', b: '', a: '2026-10-15', e: '2026-11-01' }, { id: 'g2', p: 3, target: 3, unit: '个探索日', metric: '探索自然日数', st: '已完成', b: 'done', a: '2026-11-01', e: '2026-11-08' }];
+  const GOALS = [];
   const goalRow = (g) => `<div class="§card §rise" style="cursor:pointer" data-rjact="goal" data-id="${g.id}"><div class="between"><b>${g.p} / ${g.target} ${g.unit}</b><span class="§badge ${g.b}">${g.st}</span></div><div class="§tbar"><i style="width:${Math.min(100, (g.p / g.target) * 100)}%"></i></div><div class="tiny muted">${g.a} – ${g.e} · ${g.metric}</div></div>`;
   RJ.page({
     id: 'tools-goals', title: '探索目标', area: AREA, route: '/subpackageTools/exploration-goals/index',
     states: ['normal', 'creating', 'detail', 'loading', 'empty', 'error', 'pending', 'signed-out'],
-    refs: { 'signed-out': 'F99-exploration-goals' },
+    refs: { normal: 'xcx/subpackageTools-exploration-goals__normal', creating: 'xcx/subpackageTools-exploration-goals__create', error: 'xcx/subpackageTools-exploration-goals__error__sim' },
     render: ({ state }) => {
       const head = RJ.lt('探索目标');
-      const t0 = RJ.today; const per = [['本周', 0, 3], ['本月', 0, 20], ['30 天', 0, 30]].map(([l, a, b]) => [l, RJ.ymd(RJ.addDays(t0, a)), RJ.ymd(RJ.addDays(t0, b))]);
+      const per = goalPeriods();
       const creating = state === 'creating';
-      const list = state === 'empty' || state === 'loading' || state === 'signed-out' ? [] : GOALS;
+      const blocked = state === 'empty' || state === 'loading' || state === 'signed-out' || state === 'error';
+      const list = blocked ? [] : GOALS;
       const g = GOALS[0];
-      return `${head}${state === 'error' ? RJ.banner('目标暂时没读到', '重试') : ''}${state === 'signed-out' ? loginMsg() : ''}
+      const showEmpty = !list.length && state !== 'loading' && state !== 'error' && state !== 'signed-out';
+      return `${head}${state === 'error' ? RJ.banner('目标列表没有读到', '重试') : ''}${state === 'signed-out' ? RJ.banner('请先登录') : ''}
         ${state === 'pending' ? `<div class="pad" style="margin-bottom:12px"><button class="btn primary" data-busy data-busy-then='{"state":"normal","toast":"已按原操作重试"}'>以原操作重试</button></div>` : ''}
-        ${state === 'detail' ? `<div class="§card"><div class="tiny muted">${g.metric} · ${g.st}</div><div style="font:900 italic 56px var(--sysd)">${g.p}<span style="font:400 20px var(--sys);color:rgba(255,255,255,.8)"> / ${g.target}</span></div><div class="§tbar"><i style="width:40%"></i></div><div class="tiny muted">${g.a} 至 ${g.e}（不含）</div><div class="row" style="margin-top:12px"><button class="§pill" data-state="normal">收起</button><button class="§pill" style="color:#F87171" data-dialog='{"title":"取消此目标？","msg":"已有进度不会删除","ok":"取消目标","cancel":"再想想","danger":true,"then":{"state":"normal"}}'>取消此目标</button></div></div>` : ''}
-        ${creating ? `<div class="seg" data-seg data-pane="gm"><span class="thumb"></span><button class="sel" data-p="0" data-rjact="gMetric" data-u="条不同路线">不同路线数</button><button data-p="1" data-rjact="gMetric" data-u="个探索日">探索自然日数</button></div>
+        ${state === 'detail' && g ? `<div class="§card"><div class="tiny muted">${g.metric} · ${g.st}</div><div style="font:900 italic 56px var(--sysd)">${g.p}<span style="font:400 20px var(--sys);color:rgba(255,255,255,.8)"> / ${g.target}</span></div><div class="§tbar"><i style="width:${Math.min(100, (g.p / g.target) * 100)}%"></i></div><div class="tiny muted">${g.a} 至 ${g.e}（不含）</div><div class="row" style="margin-top:12px"><button class="§pill" data-state="normal">收起</button><button class="§pill" style="color:#F87171" data-dialog='{"title":"取消此目标？","msg":"已有进度不会删除","ok":"取消目标","cancel":"再想想","danger":true,"then":{"state":"normal"}}'>取消此目标</button></div></div>` : ''}
+        ${creating ? `<div class="gl-seg"><button class="on" data-rjact="gMetric" data-u="条不同路线">不同路线数</button><button data-rjact="gMetric" data-u="个探索日">探索自然日数</button></div>
           <div class="§step"><button data-rjact="gStep" data-d="-1" aria-label="减少">−</button><b data-h="gt">5</b><button data-rjact="gStep" data-d="1" aria-label="增加">+</button></div><div style="text-align:center" class="small muted" data-h="gu">条不同路线</div>
           <div class="group-title">时间段</div><div class="chips" data-pickgroup>${per.map(([l, a, b], i) => `<button class="${i === 1 ? 'sel' : ''}" data-rjact="gPeriod" data-a="${a}" data-b="${b}">${l}</button>`).join('')}</div><div style="height:10px"></div>
           <div class="group">${dateRow('g-start', '开始', per[1][1])}${dateRow('g-end', '结束（不含）', per[1][2])}</div>
-          <div class="pad gap8" style="margin:16px 0 20px"><button class="btn primary" data-rjact="gCreate">创建目标</button><button class="btn secondary" data-state="normal">先不定</button></div>` : ''}
-        <div class="between" style="margin:10px 16px 10px"><b style="font:700 17px var(--sysd)">我的目标</b>${list.length ? `<span class="tiny muted">${list.length} 个</span>` : ''}</div>
+          <div class="pad gap8" style="margin:16px 0 8px"><button class="btn primary" data-rjact="gCreate">创建目标</button><button class="btn secondary" data-state="normal">先不定</button></div>` : ''}
+        <div class="gl-sec">我的目标${list.length ? `<span class="tiny muted">${list.length} 个</span>` : ''}</div>
         ${state === 'loading' ? '<div class="pad small muted">正在读取…</div>' : ''}
         <div data-h="goals">${list.map(goalRow).join('')}</div>
-        ${!list.length && state !== 'loading' ? RJ.empty('还没有探索目标', '', '', null, 'flag') : ''}
-        ${list.length ? '<div class="tiny faint" style="text-align:center;margin:10px;cursor:pointer" data-toast="没有更多了">读取更多</div>' : ''}
-        <div style="height:80px"></div>${creating ? '' : `<button class="§fab" style="position:absolute;right:20px;top:740px" data-state="creating" aria-label="定一个新目标">${I('plus', 24)}</button>`}`;
+        ${showEmpty ? xcxArt('还没有探索目标') : ''}
+        <div style="height:96px"></div>${creating ? '' : `<button class="§fab gl-fab" data-state="creating" aria-label="定一个新目标">${I('plus', 24)}</button>`}`;
     },
   });
   RJ.act('goal', () => P.nav.setState('detail'));
-  RJ.act('gMetric', (t) => { t.closest('.screen').querySelector('[data-h="gu"]').textContent = t.dataset.u; });
-  RJ.act('gStep', (t) => { const b = t.closest('.screen').querySelector('[data-h="gt"]'); b.textContent = Math.max(1, Math.min(99, +b.textContent + +t.dataset.d)); });
+  RJ.act('gMetric', (t) => { t.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === t)); t.closest('.screen').querySelector('[data-h="gu"]').textContent = t.dataset.u; });
+  RJ.act('gStep', (t) => { const b = t.closest('.screen').querySelector('[data-h="gt"]'); b.textContent = Math.max(1, Math.min(100, +b.textContent + +t.dataset.d)); });
   RJ.act('gPeriod', (t) => { t.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === t)); document.getElementById('g-start').textContent = t.dataset.a; document.getElementById('g-end').textContent = t.dataset.b; });
   RJ.act('gCreate', (t) => {
     const s = t.closest('.screen'); const a = document.getElementById('g-start').textContent, e = document.getElementById('g-end').textContent;
