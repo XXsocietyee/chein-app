@@ -229,34 +229,39 @@
   const card = (r, gi, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:14px 16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtOpen', [r.act[1], r.id, gi])} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}" data-rid="${r.id}">
       <div class="row" style="gap:12px">${faces(r.members.includes('/4') ? Number(r.members.match(/(\d)\//)[1]) : 2)}<div style="flex:1;min-width:0"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)}</div></div><span class="clubs-b-badge ${r.tone || ''}">${esc(r.badge)}</span></div>
       <div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}${r.pending ? ` · <span style="color:var(--orange)">${esc(r.pending)}</span>` : ''}</span>${r.act ? `<button class="clubs-b-mini${r.act[1] === 'enter' ? ' pri' : ''}"${B.cb('mtAct', [r.act[1], r.id])} aria-label="${r.act[0]}">${r.act[0]}</button>` : `<span class="small" style="color:var(--link)">在地图上看</span>`}</div></div>`;
+  if (!document.getElementById('mt-xcx-css')) {
+    const st = document.createElement('style');
+    st.id = 'mt-xcx-css';
+    st.textContent = '.mt-seg{display:flex;margin:18px 16px 0;padding:3px;border-radius:12px;background:#1C1C1E}.mt-seg button{flex:1;height:38px;border:0;border-radius:8px;background:transparent;color:#8E8E93;font:600 15px var(--sys);cursor:pointer}.mt-seg button.on{background:#48484A;color:#fff}.mt-err{display:block;width:calc(100% - 32px);margin:16px;padding:14px;border:0;border-radius:12px;background:rgba(248,113,113,.14);color:#F87171;font-size:13px;text-align:center;cursor:pointer}.mt-state{padding:28px 20px;text-align:center;font-size:12px;color:var(--ink2)}.mt-empty{display:flex;flex-direction:column;align-items:center;padding:32px 32px 0;text-align:center}.mt-empty b{font:700 19px var(--sysd)}.mt-empty .btn{margin-top:18px;width:auto;padding:0 22px}';
+    document.head.appendChild(st);
+  }
   P.page({
     id: 'my-teams', title: '我的队伍', area: '队伍', route: '/subpackageRoam/my-teams/index',
-    states: ['normal', 'nearby', 'empty', 'loading', 'error', 'signed-out', 'nearby-loading', 'nearby-error', 'nearby-empty', 'session-empty'],
-    refs: { normal: 'F96-my-teams-approved' },
-    nav: { title: '', right: ['<button class="glass-btn" data-push="team-join" data-pstate="code-entry" aria-label="输入加入码">加入码</button>', `<button class="glass-btn" data-push="roam-map" aria-label="打开地图找队伍">${P.icon('map', 18)}地图</button>`] },
+    states: ['normal', 'open', 'nearby', 'empty', 'rows', 'loading', 'error', 'signed-out', 'nearby-loading', 'nearby-error', 'nearby-empty', 'nearby-rows', 'session-empty'],
+    refs: { normal: 'xcx/subpackageRoam-my-teams__normal', open: 'xcx/subpackageRoam-my-teams__open', error: 'xcx/subpackageRoam-my-teams__error__sim', 'signed-out': 'xcx/subpackageRoam-my-teams__guest__sim' },
+    nav: { title: '', right: ['<button class="glass-btn" data-push="team-join" data-pstate="code-entry" aria-label="输入加入码">加入码</button>', `<button class="glass-btn" data-push="roam-nearby" aria-label="打开地图找队伍">${P.icon('map', 16)}地图</button>`] },
     render: ({ state }) => {
-      const nearbyTab = state.startsWith('nearby') || state === 'session-empty';
+      const nearbyTab = state === 'open' || state.startsWith('nearby') || state === 'session-empty';
       const guest = state === 'signed-out';
-      const groups = state === 'empty' ? [] : MT.groups.filter((g) => g[2].length);
+      const showRows = state === 'rows';
+      const groups = showRows ? MT.groups.filter((g) => g[2].length) : [];
       const count = (k) => (MT.groups.find((g) => g[0] === k) || [0, 0, []])[2].length;
       const stats = [['已通过', count('ok')], ['审核中', count('wait')], ['带队', count('lead')], ['未通过', count('bad')]];
-      const showStats = !guest && state !== 'loading' && stats.some((s) => s[1]);
-      let html = `<div class="clubs-b-pt">我的队伍</div>`;
-      if (showStats && state !== 'empty') html += `<div class="row" style="margin:0 16px 16px;gap:0">${stats.map(([k, v]) => `<div style="flex:1"><b style="font:900 28px var(--sysd);font-style:italic;display:block">${v}</b><span class="small faint">${k}</span></div>`).join('')}</div>`;
-      html += `<div class="seg" data-seg style="margin:0 16px"><span class="thumb"></span><button class="${nearbyTab ? '' : 'sel'}"${B.cb('mtTab', 'normal')}>我的</button><button class="${nearbyTab ? 'sel' : ''}"${B.cb('mtTab', 'nearby')}>附近招募${MT.nearby.length && state !== 'nearby-empty' ? ' · ' + MT.nearby.length : ''}</button></div><div style="height:6px"></div>`;
+      let html = `<div class="clubs-b-pt" style="font-weight:800">我的队伍</div>`;
+      if (showRows && stats.some((s) => s[1])) html += `<div class="row" style="margin:0 16px 16px;gap:0">${stats.map(([k, v]) => `<div style="flex:1"><b style="font:900 28px var(--sysd);font-style:italic;display:block">${v}</b><span class="small faint">${k}</span></div>`).join('')}</div>`;
+      const openCount = state === 'nearby-rows' ? MT.nearby.length : 0;
+      html += `<div class="mt-seg" role="tablist"><button class="${nearbyTab ? '' : 'on'}" role="tab"${B.cb('mtTab', 'normal')}>我的</button><button class="${nearbyTab ? 'on' : ''}" role="tab"${B.cb('mtTab', 'open')}>附近招募${openCount ? ' · ' + openCount : ''}</button></div>`;
       if (!nearbyTab) {
-        if (guest) html += ui.signedOut({ title: '登录后查看', detail: '登录后查看你带的队、已加入和申请中的队伍' });
+        if (guest) html += `<div class="mt-empty" style="gap:16px;padding-top:48px">${I('lock', 22)}<b>登录后查看</b><button class="btn primary" data-push="login">登录</button></div>`;
         else if (state === 'loading') html += ui.skeleton('list');
-        else if (state === 'error') html += `<button class="banner err" style="width:calc(100% - 32px);border:0;margin-top:16px;cursor:pointer" data-busy data-busy-then='{"state":"normal"}' aria-label="队伍获取失败，轻点重试">${I('warn', 16)}队伍获取失败 · 轻点重试</button>`;
-        else if (!groups.length) html += `<div class="state-box"><span class="ico">${I('people', 26)}</span><b>还没有队伍</b><button class="btn primary" data-push="roam-map">去地图找队伍</button><button class="btn secondary" style="margin-top:0" data-push="team-create">发起组队</button></div>`;
-        else html += groups.map(([k, t, rows]) => `<div class="clubs-b-sec"><span>${t}</span></div><div>${rows.map((r, i) => card(r, k, i)).join('')}</div>`).join('').replace(/<div><div class="clubs-b-card/g, '<div style="margin:0"><div class="clubs-b-card') + `<div class="pad" style="margin-top:6px"><button class="btn secondary" data-push="team-create">${I('plus', 16)}发起组队</button></div>`;
-      } else {
-        if (state === 'nearby-loading') html += '<div class="clubs-b-hint" style="margin-top:30px" role="status">正在找附近的队伍…</div>' + ui.skeleton('list');
-        else if (state === 'nearby-error') html += `<button class="banner err" style="width:calc(100% - 32px);border:0;margin-top:16px;cursor:pointer" data-dialog='${esc(JSON.stringify({ title: '允许城瘾使用你的位置？', msg: '用于查找附近招募中的队伍', ok: '允许', then: { state: 'nearby' } }))}' aria-label="需要定位才能看附近的队伍，轻点重试">${I('pin', 16)}需要定位才能看附近的队伍 · 轻点重试</button>`;
-        else if (state === 'nearby-empty') html += '<div class="clubs-b-hint" style="margin-top:40px">附近暂时没有在招募的队伍</div>';
-        else if (state === 'session-empty') html += '<div class="clubs-b-hint" style="margin-top:40px">本场暂无招募中的队伍</div>';
-        else html += `<div style="margin-top:14px">${MT.nearby.map((r, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:14px 16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtApply', r.id)} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}"><div class="row" style="gap:12px">${faces(2)}<div style="flex:1"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)}</div></div><span class="clubs-b-badge ${r.badge === '已申请' ? 'warn' : ''}">${esc(r.badge)}</span></div><div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}</span><button class="link small" data-push="roam-map" aria-label="在地图上看">在地图上看</button></div></div>`).join('')}</div>`;
-      }
+        else if (state === 'error') html += `<button class="mt-err" data-busy data-busy-then='{"state":"normal"}' aria-label="队伍获取失败，轻点重试">队伍获取失败 · 轻点重试</button>`;
+        else if (!groups.length) html += `<div class="mt-empty"><b>还没有队伍</b><button class="btn primary" data-push="roam-nearby">去地图找队伍</button></div>`;
+        else html += groups.map(([k, t, rows]) => `<div class="clubs-b-sec"><span>${t}</span></div><div>${rows.map((r, i) => card(r, k, i)).join('')}</div>`).join('').replace(/<div><div class="clubs-b-card/g, '<div style="margin:0"><div class="clubs-b-card');
+      } else if (state === 'nearby-loading') html += '<div class="mt-state" role="status">正在找附近的队伍…</div>';
+      else if (state === 'nearby-error') html += `<button class="mt-err" data-dialog='${esc(JSON.stringify({ title: '允许城瘾使用你的位置？', msg: '用于查找附近招募中的队伍', ok: '允许', then: { state: 'open' } }))}' aria-label="需要定位才能看附近的队伍，轻点重试">需要定位才能看附近的队伍 · 轻点重试</button>`;
+      else if (state === 'session-empty') html += '<div class="mt-state">本场暂无招募中的队伍</div>';
+      else if (state === 'nearby-rows') html += `<div style="margin-top:14px">${MT.nearby.map((r, i) => `<div class="clubs-b-card clubs-b-ins" style="padding:14px 16px;margin-bottom:12px;cursor:pointer;animation-delay:${i * 60}ms"${B.cb('mtApply', r.id)} role="button" aria-label="${esc(r.name)}，${esc(r.badge)}"><div class="row" style="gap:12px">${faces(2)}<div style="flex:1"><b style="font:700 15px var(--sysd)">${esc(r.name)}</b><div class="small faint">${esc(r.sub)}</div></div><span class="clubs-b-badge ${r.badge === '已申请' ? 'warn' : ''}">${esc(r.badge)}</span></div><div class="between" style="margin-top:12px"><span class="small faint">${esc(r.members)}</span><button class="link small" data-push="roam-nearby" aria-label="在地图上看">在地图上看</button></div></div>`).join('')}</div>`;
+      else html += '<div class="mt-state">附近暂时没有在招募的队伍</div>';
       return html + '<div class="spacer"></div>';
     },
   });
