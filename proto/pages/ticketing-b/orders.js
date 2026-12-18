@@ -9,6 +9,16 @@
   const S = B.orderStatus;
 
   const TABS = [['全部', null], ['待支付', 'pending_payment'], ['未开始', 'not_started'], ['进行中', 'in_progress'], ['已完成', 'completed'], ['退款中', 'refunding'], ['退款成功', 'refunded'], ['不可退款', 'non_refundable'], ['人工售后', 'manual_refund']];
+  /* 2026-12-17 实拍：十行里看清的是这些已完成单。没拍到的行不编。 */
+  const shot = (id, title, when, addr, img) => ({ id, title, mode: '城市定向', img, when, addr, status: 'completed', price: 0, qty: 1, points: 0, pointYuan: 0, no: id === 'c96' ? 'T20261217C0FF0096' : '', ticket: '', org: '城瘾Hub', free: true, pass: true });
+  const SHOT = [
+    shot('c96', '圣诞颂歌', '可玩至 1 月 3 日', 'JAKC 静安嘉里中心店北二门（静安区南京西路1515号）', 'assets/gameplay/cover-9914601.jpg'),
+    shot('c97', '南京路上的四座高峰', '可玩至 1 月 23 日', '上海市黄浦区南京东路—南京西路', 'assets/gameplay/xm-sh-peninsula.jpg'),
+    shot('c98', '海上方舟', '可玩至 1 月 23 日', '上海市虹口区提篮桥', 'assets/gameplay/xm-sh.jpg'),
+    shot('c99', '预制人生 · 第一站', '09.27 – 10.04 23:59', '上海市黄浦区人民大道100号', 'assets/gameplay/xm-sh-rockbund.jpg'),
+    shot('c100', '预制人生 · 第一站', '09.27 – 10.04 23:59', '上海市黄浦区人民大道100号', 'assets/gameplay/xm-sh-rockbund.jpg'),
+    shot('c101', '预制人生 · 第一站', '09.27 – 10.04 23:59', '上海市黄浦区人民大道100号', 'assets/gameplay/xm-sh-rockbund.jpg'),
+  ];
   const OL = { tab: 0 };
   const modeCls = (m) => (m === '自由探索' ? ' green' : m === '活动' ? ' plain' : '');
 
@@ -52,12 +62,12 @@
     if (o.status === 'pending_payment') acts = `<button${A({ dialog: cancelDialog(o) })} aria-label="取消订单">取消订单</button><button class="pri" data-tb="order-pay" data-id="${o.id}" aria-label="立即支付">立即支付</button>`;
     else if (o.status === 'not_started' || o.status === 'in_progress') {
       acts = (o.status === 'not_started' ? (o.free ? `<button${A({ dialog: freeDialog(o) })} aria-label="取消报名">取消报名</button>` : `<button${A({ dialog: refundDialog(o) })} aria-label="取消并退款">取消并退款</button>`) : '')
-        + `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}">${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}</button>`;
-    } else if (o.status === 'manual_refund') acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看处理进度">查看处理进度</button>`;
-    else if (o.status === 'refunding' || o.status === 'refunded') acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看退款详情">查看退款详情</button>`;
-    else acts = `<button class="pri"${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看详情">查看详情</button>`;
+        + `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}">${o.status === 'manual_refund' ? '查看处理进度' : '查看详情'}</button>`;
+    } else if (o.status === 'manual_refund') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看处理进度">查看处理进度</button>`;
+    else if (o.status === 'refunding' || o.status === 'refunded') acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看退款详情">查看退款详情</button>`;
+    else acts = `<button${A({ push: 'order-detail', params: { id: o.id } })} aria-label="查看详情">查看详情</button>`;
     const amtLabel = o.status === 'pending_payment' ? '待付款' : '实付款';
-    return `<div class="ticketing-b-ob ticketing-b-ins" data-ob="${o.id}"${A({ push: 'order-detail', params: { id: o.id } })}>
+    return `<div class="ticketing-b-ob ticketing-b-ins" data-ob="${o.id}" data-status="${o.status}"${A({ push: 'order-detail', params: { id: o.id } })}>
       <div class="con"><div class="tu" style="background-image:url(${o.img})"></div><div class="inf">
         <div class="head"><span class="mode${modeCls(o.mode)}">${esc(o.mode)}</span><span class="st ticketing-b-tone-${s.tone}">${s.text}</span></div>
         <div class="name">${esc(o.title)}</div>
@@ -82,7 +92,7 @@
       if (state === 'empty') return head + ui.empty({ icon: 'ticket', title: '还没有城市路线订单', action: { label: '去发现城市路线', on: { push: 'topic-list' } } });
       return `${head}${chips}<div style="height:8px"></div>
         ${state === 'partial' ? `<div class="banner err">${I('warn', 16)}订单刷新失败<button class="link" style="margin-left:auto" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>` : ''}
-        <div data-olist>${B.orders.map(orderCard).join('')}</div>
+        <div data-olist>${(state === 'normal' ? SHOT : B.orders).map(orderCard).join('')}</div>
         <div data-oempty hidden>${ui.empty({ icon: 'tray', title: '当前筛选暂无订单' })}</div>`;
     },
     bind: (root, ctx) => {
@@ -92,7 +102,7 @@
       const apply = (i) => {
         OL.tab = i;
         const key = TABS[i][1]; let n = 0;
-        root.querySelectorAll('[data-ob]').forEach((c) => { const on = !key || B.order(c.dataset.ob).status === key; c.hidden = !on; if (on) n++; });
+        root.querySelectorAll('[data-ob]').forEach((c) => { const on = !key || c.dataset.status === key; c.hidden = !on; if (on) n++; });
         const em = root.querySelector('[data-oempty]'); if (em) em.hidden = n > 0;
       };
       chips.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => {
@@ -251,6 +261,23 @@
       if (state === 'denied' || state === 'signed-out' || state === 'missing-param') {
         const why = state === 'missing-param' ? '订单参数缺失或无效' : (state === 'signed-out' ? '请先登录' : '无权查看这笔订单');
         return `<div class="xm-od-sheet" role="alert"><div class="mark" aria-hidden="true"></div><b>订单暂不可查看</b><p>${why}</p>${state === 'signed-out' ? '<button class="btn primary" data-push="login">登录</button>' : ''}</div>`;
+      }
+      if (state === 'normal') {
+        const o = SHOT[0];
+        const sec = (t) => `<div class="xm-od-sec">${esc(t)}</div>`;
+        const card = (inner, pad) => `<div class="xm-od-card${pad ? ' pad' : ''}">${inner}</div>`;
+        const row = (k, v, opt) => `<div class="xm-od-row${opt && opt.total ? ' total' : ''}"><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`;
+        const step = (label, time) => `<div class="st done"><span class="dot"></span><div><div class="tt">${esc(label)}</div><div class="tm">${esc(time)}</div></div></div>`;
+        return `<div class="xm-od-hero" style="background-image:url(${o.img})"><div class="tx"><div class="amt">${B.money0(0)}</div><div class="tt">${esc(o.title)}</div><div class="wh">${esc(o.when)}</div><span class="pill success">已完成</span></div></div><div class="xm-od-body">
+          <div class="xm-od-notice"><span class="k">本次路线已结束</span></div>
+          ${sec('订单明细')}${card(row('订单号', esc(o.no)))}
+          ${sec('费用明细')}${card(row('票价', B.money0(0) + ' × 1') + row('合计', B.money0(0), { total: true }))}
+          ${sec('订单进度')}<div class="xm-od-tl" aria-label="订单进度">${step('订单已创建', '2026-12-17 23:12')}${step('免费报名成功', '2026-12-17 23:12')}</div>
+          ${sec('报名信息')}${card(row('报名时间', '2026-12-17 23:12') + row('支付方式', '无需支付（免费报名）'))}
+          ${sec('凭证与有效期')}${card(row('可玩至', '1 月 3 日'))}
+          ${card(`<h5>报名与客服</h5><div class="xm-od-refund">退款履约窗缺失，需人工核实，请联系客服<div class="sub">本单未收取费用。如需咨询报名安排，请联系客服。</div><div class="org">主理人：城瘾Hub</div></div>`, true)}
+          <div class="xm-od-pair"><button data-tb="od-cs">联系客服</button><button data-tb="copy" data-text="${esc(o.no)}" data-label="已复制订单号">复制订单号</button></div>
+        </div>`;
       }
       const forced = STATE_ORDER[state];
       const o = B.order(forced || params.id || 'o1');

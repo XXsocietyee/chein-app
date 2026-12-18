@@ -32,7 +32,7 @@
 
   /* ---------- sample data (lane-local; extends Proto.data, never edits data.js) ---------- */
   B.tickets = [
-    { id: 'w1', kind: 'activity', title: '外滩夜行', type: '场次', color: '#E8B86B', sub: '今晚 19:30 · 外滩老码头', tag: '', expiry: '今天 23:59 前有效', img: img('fe-night.jpg'), team: { title: '外滩夜行小队', n: '3/6' }, order: 'o1' },
+    { id: 'w1', kind: 'topic', title: '圣诞颂歌', type: '城市定向', color: '#E8C66A', sub: '城市定向 · 剩 16 天', tag: '已通关', completed: true, img: img('gameplay/cover-9914601.jpg'), order: 'c96' },
     { id: 'w2', kind: 'topic', title: '街头寻味猎人', type: '自由探索', color: '#7CF0A0', sub: '自由探索 · 剩 12 天 · 已核销 2/5 家', tag: '', expiry: '12 天内过期', img: img('flavor-tour.jpg'), order: 'o2' },
     { id: 'w3', kind: 'topic', title: '苏州河胶片计划', type: '城市定向', color: '#E8C66A', sub: '城市定向 · 剩 30 天 · 1 大 1 小同享', tag: '未通关', expiry: '30 天内过期', img: img('shanghai-slice.jpg'), team: { title: '胶片二人组', n: '2/4' }, order: 'o3' },
     { id: 'w4', kind: 'topic', title: '中年的一天', type: '城市定向', color: '#E8C66A', sub: '城市定向 · 剩 45 天', tag: '已通关', completed: true, img: img('midlife-day.jpg'), order: 'o5' },
@@ -45,9 +45,9 @@
     pending_payment: { text: '待支付', tone: 'warn', title: '还没付款', sub: '请在 15 分钟内完成支付，超时订单将自动关闭' },
     not_started: { text: '未开始', tone: 'info', title: '还没开场', sub: '开场前在票夹出示入场码即可入场' },
     in_progress: { text: '进行中', tone: 'ok', title: '正在进行', sub: '已首次扫码，祝你玩得开心' },
-    completed: { text: '已完成', tone: 'ok', title: '已经完成', sub: '感谢参与，图鉴与通关奖励已发放' },
+    completed: { text: '已完成', tone: 'body', title: '已经完成', sub: '感谢参与，图鉴与通关奖励已发放' },
     refunding: { text: '退款中', tone: 'warn', title: '退款申请已提交', sub: '平台审核通过后原路退回，预计 1–3 个工作日到账' },
-    refunded: { text: '退款成功', tone: 'mute', title: '退款成功', sub: '现金已原路退回微信，积分已返还到账户' },
+    refunded: { text: '退款成功', tone: 'ok', title: '退款成功', sub: '现金已原路退回微信，积分已返还到账户' },
     cancelled: { text: '已取消', tone: 'mute', title: '订单已取消', sub: '名额已释放，需要时请重新报名' },
     non_refundable: { text: '不可退款', tone: 'mute', title: '不可退款', sub: '已过退款截止时间（开场前 24 小时），如有问题请联系客服' },
     manual_refund: { text: '人工售后', tone: 'mute', title: '售后处理进度', sub: '客服正在核对，处理结果会通过站内消息通知你' },
@@ -157,7 +157,7 @@
 .ticketing-b-row.tap{cursor:pointer}.ticketing-b-row.tap:active{background:rgba(255,255,255,.06)}
 .ticketing-b-row .lnk{color:var(--link)}
 .ticketing-b-row.total>span{font-weight:700;color:var(--ink)!important}.ticketing-b-row.total>span:last-child{font-size:17px}
-.ticketing-b-tone-ok{color:#5BE584}.ticketing-b-tone-warn{color:#FFB340}.ticketing-b-tone-info{color:#64A8FF}.ticketing-b-tone-mute{color:var(--ink3)}.ticketing-b-tone-err{color:#FF6961}
+.ticketing-b-tone-ok{color:#5BE584}.ticketing-b-tone-warn{color:#FFB340}.ticketing-b-tone-info{color:#64A8FF}.ticketing-b-tone-mute{color:var(--ink3)}.ticketing-b-tone-err{color:#FF6961}.ticketing-b-tone-body{color:#C7C7C7}
 .ticketing-b-pill{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font:600 12px var(--sys);background:rgba(255,255,255,.14)}
 .ticketing-b-pill.ok{background:rgba(48,209,88,.2);color:#5BE584}.ticketing-b-pill.warn{background:rgba(255,158,20,.2);color:#FFB340}.ticketing-b-pill.info{background:rgba(10,132,255,.2);color:#64A8FF}.ticketing-b-pill.err{background:rgba(255,69,58,.2);color:#FF6961}
 .ticketing-b-foot{position:sticky;bottom:0;z-index:15;display:flex;gap:10px;padding:12px 16px 30px;background:linear-gradient(rgba(0,0,0,0),var(--bg) 35%)}
@@ -283,10 +283,10 @@
 .ticketing-b-ob{margin:0 16px 12px;background:#121214;border:.5px solid rgba(255,255,255,.08);border-radius:16px;padding:14px 14px 12px;cursor:pointer;transition:transform .2s var(--spring)}
 .ticketing-b-ob:active{transform:scale(.985)}
 .ticketing-b-ob .con{display:flex;gap:14px}
-.ticketing-b-ob .tu{width:118px;height:74px;border-radius:8px;background:center/cover var(--elev);flex:0 0 auto}
+.ticketing-b-ob .tu{width:88px;height:88px;border-radius:8px;background:center/cover var(--elev);flex:0 0 auto}
 .ticketing-b-ob .inf{flex:1;min-width:0}
 .ticketing-b-ob .head{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:18px}
-.ticketing-b-ob .mode{font-size:12px;padding:1px 7px;border-radius:5px;background:rgba(232,198,106,.16);color:#E8C66A}
+.ticketing-b-ob .mode{font:800 12px/17px var(--sys);padding:0 6px;border-radius:100px;background:rgba(255,255,255,.08);color:#4C86FF}
 .ticketing-b-ob .mode.green{background:rgba(124,240,160,.14);color:#7CF0A0}.ticketing-b-ob .mode.plain{background:rgba(255,255,255,.1);color:var(--ink2)}
 .ticketing-b-ob .st{font-size:12px;margin-left:auto}
 .ticketing-b-ob .name{font:700 17px/1.3 var(--sysd);margin-top:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
