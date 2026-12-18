@@ -97,9 +97,9 @@ private final class ApprovedAudioDownload: NSObject, NativePlatformAudioDownload
 }
 
 /// Authored only: callers must explicitly inject this after runtime and consent approval.
-/// Playback-only category, never requests microphone access. P-083: with `continuesInBackground` (story narration,
-/// `storyNarration()`), leaving the app keeps the spoken audio going (Info.plist `audio` background mode); every
-/// other signal (calls, unplugged headphones, media reset) still stops or pauses exactly as before.
+/// Playback-only category, never requests microphone access. `continuesInBackground` is off.
+/// Info.plist does not declare the audio background mode (story narration has no caller), so playback
+/// stops when the app leaves the foreground. Calls, unplugged headphones and a media reset still stop or pause.
 @MainActor final class NativePlatformAudioDriver: NSObject, PlatformAudioDriving, PlatformAudioVolumeControlling, AVAudioPlayerDelegate {
     private let dependencies: NativePlatformAudioDependencies
     private var player: (any NativePlatformAudioPlaying)?
@@ -126,7 +126,8 @@ private final class ApprovedAudioDownload: NSObject, NativePlatformAudioDownload
     }
     private var timed: (any NativePlatformAudioTimed)? { player as? any NativePlatformAudioTimed }
     override convenience init() { self.init(dependencies: .live) }
-    /// Story narration driver: keeps playing in the background, with Now Playing and remote commands.
+    /// Unused. Would keep story audio going after lock, but nothing calls it and Info.plist
+    /// does not declare the audio background mode. Do not wire this up without restoring that mode.
     static func storyNarration() -> NativePlatformAudioDriver {
         let driver = NativePlatformAudioDriver()
         driver.continuesInBackground = true

@@ -11,8 +11,7 @@ The app uses standard Core Location, so the Xcode Simulator works: Features > Lo
 2. City orienteering: Roam tab > "Start roaming" > "Official routes" > open the route the demo account already owns > play. Only the run start is checked against location (300 m). If you are not near the start, tap "Start another way" > "Finish from home" to start with no location. After the start, stops need no location: tap a stop, then "I've arrived", or "Scan to arrive", or answer its photo/quiz task.
 
 BACKGROUND MODES
-Location: only while a roam or orienteering run the player started is active, with the blue location indicator; it stops on pause, finish or sign-out. Authorization is When In Use only; the app never asks for Always.
-[OWNER: before submitting, either wire story narration so audio keeps playing when locked and describe the path here, or remove "audio" from UIBackgroundModes. See docs/release/app-review-notes.md.]
+Location: only while a roam or orienteering run the player started is active, with the blue location indicator; it stops on pause, finish or sign-out. Authorization is When In Use only; the app never asks for Always. This build does not use the audio background mode; nothing keeps playing after the screen locks.
 
 NO PURCHASES
 This version sells nothing and takes no payment of any kind (no In-App Purchase, WeChat Pay, Alipay or Apple Pay). Tickets, passes and routes are used only by accounts that already own them. Free events can be joined in the app; a paid-only event shows details with no sign-up button. There are no withdrawals, payouts or tips.

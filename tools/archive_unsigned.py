@@ -46,9 +46,11 @@ LOCATION_FORBIDDEN = (
     "NSLocationAlwaysAndWhenInUseUsageDescription",
     "INFOPLIST_KEY_UIBackgroundModes",
 )
-# Owner 2026-11-29: background audio (walk narration) and location (started roam walk) are kept,
-# with the App Review note in docs/release/app-review-notes.md. Nothing else runs in the background.
-BACKGROUND_MODES = ["audio", "location"]
+# Location stays: a roam walk or city orienteering run the player started keeps updating
+# (SessionTrackedRoamLocationProvider, CityOrientationLocationObserver). Audio was removed
+# 2026-12-17: NativePlatformAudioDriver.storyNarration() has no caller, so declaring it
+# fails Guideline 2.5.4. Nothing else runs in the background.
+BACKGROUND_MODES = ["location"]
 REQUIRED_REASON_APIS = {
     "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1", "1C8F.1"],
     "NSPrivacyAccessedAPICategoryFileTimestamp": ["C617.1", "3B52.1"],
@@ -170,7 +172,7 @@ def check_ats(failures):
             failures.append(token + " is present")
     modes = plistlib.loads((ROOT / "Config/Info.plist").read_bytes()).get("UIBackgroundModes")
     if modes != BACKGROUND_MODES:
-        failures.append("UIBackgroundModes is not exactly audio + location: " + repr(modes))
+        failures.append("UIBackgroundModes is not exactly location: " + repr(modes))
 
 
 def check_apple_entitlement(failures):

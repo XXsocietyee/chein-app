@@ -1,6 +1,6 @@
 # App Review notes: Chein / 城瘾 1.0 (iPhone)
 
-Paste into App Store Connect → App Review Information → Notes. Owner decisions 2026-11-29: iPhone only; redeem codes grant event seats only; background audio kept. Owner decision 2026-12-01 ("v1 without IAP"): this version has no in-app purchase and no in-app payment of any kind; it replaces the 2026-11-29 payment notes (see docs/parity-g9/noiap.md).
+Paste into App Store Connect → App Review Information → Notes. Owner decisions 2026-11-29: iPhone only; redeem codes grant event seats only. Owner decision 2026-12-01 ("v1 without IAP"): this version has no in-app purchase and no in-app payment of any kind; it replaces the 2026-11-29 payment notes (see docs/parity-g9/noiap.md). 2026-12-17: the unused audio background mode is not declared.
 
 ## What the app is
 Chein is a real-world city exploration and events app. Players join in-person walks, city orienteering rounds and club events at physical venues in their city. The app guides them on site (map, check-ins, photos, scoring) and connects them with local clubs.
@@ -15,7 +15,7 @@ Chein is a real-world city exploration and events app. Players join in-person wa
 
 ## Background modes (2.5.4)
 - **Location (background):** only while the player has started a roam walk or a city orienteering round and the blue location indicator is visible. It records the walked route and on-site check-ins. It stops when the walk ends. Demo: Roam tab → Start roaming → lock the screen and walk; the route keeps recording.
-- **Audio (background):** OWNER, before submitting: in this build no audio keeps playing after the screen locks. The story-narration driver that would (`NativePlatformAudioDriver.storyNarration()`) has no caller, and the session builds `PlatformConsumerSessionOwner` without an audio driver. App Review tests this mode, so either wire narration first and then use this line: "Spoken narration of route stories and stop guidance keeps playing during a started walk or round with the screen locked. Demo: <exact path in the demo account> → play the narration → lock the screen.", or remove `audio` from `UIBackgroundModes` and delete this bullet. See release-readiness receipt, owner blocker 6.
+- **Audio:** this build does not declare the audio background mode. Nothing keeps playing after the screen locks. Voice messages and play-task clips play only while the app is open.
 
 ## Account and safety
 - Sign in with Apple or phone number (China +86, US +1). WeChat sign-in is not in this version. Account deletion: Me → Settings → Delete account (账号注销), next to the user agreement and About.
