@@ -1012,7 +1012,7 @@ import SwiftUI
                             }
                         }
                     }
-                    .presentationDetents([.fraction(0.62), .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
                 }
                 // Source 管理 (customer/index.wxml:19-21,96-118): one anchored menu — 批量标签 / 取消批量 and the

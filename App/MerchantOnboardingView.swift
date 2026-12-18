@@ -455,7 +455,7 @@ struct MerchantOnboardingView<Session: MerchantOnboardingObserving>: View {
                     model.draft.locationLng = place.longitude
                     showsAddressPicker = false
                 }
-                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                .presentationDetents([.large]).presentationDragIndicator(.visible)
             }
             // pp4 (apply/index.wxml:144-148): 经营时间 is one tappable row that opens 设置经营时间.
             Button {
@@ -836,7 +836,7 @@ struct MerchantOnboardingIdentitySection: View {
                 }
                 .presentationDragIndicator(.visible)
             }
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
     }
 

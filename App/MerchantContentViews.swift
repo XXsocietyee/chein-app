@@ -845,7 +845,7 @@ struct MerchantContentCodeView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(model.coordinator.busy)
     }

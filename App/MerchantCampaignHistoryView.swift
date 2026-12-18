@@ -73,7 +73,7 @@ struct MerchantCampaignHistoryView: View {
             .cyToast(verbatimMessage: $toastMessage)
             .cySheet(item: $selected) { task in
                 MerchantCampaignDetailSheet(model: model, task: task)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
     }
