@@ -233,6 +233,66 @@
   });
 
   /* =============================== 创建俱乐部 =============================== */
+  const cr = (r) => Math.round(r * 402 / 750);
+  if (typeof document !== 'undefined' && !document.getElementById('ccr-css')) {
+    const st = document.createElement('style');
+    st.id = 'ccr-css';
+    st.textContent = `
+.screen[data-page="club-create"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-create"]>.amb{display:none}
+.phone:has(#stack>.screen:last-child[data-page="club-create"]) .status{color:#000}
+.screen[data-page="club-create"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-create"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-create"]>.nav::before,.screen[data-page="club-create"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important}
+.screen[data-page="club-create"].scrolled>.nav::after{display:none!important}
+.screen[data-page="club-create"] .btn.primary{background:#000;color:#fff;height:${cr(88)}px;border-radius:999px;font:700 ${cr(28)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-create"] .ccr-stepc{font-size:${cr(24)}px;color:#6B6B6B;font-variant-numeric:tabular-nums;padding-right:6px}
+.screen[data-page="club-create"] .ccr-intro{min-height:620px;display:flex;flex-direction:column;justify-content:flex-end;padding:0 ${cr(32)}px ${cr(48)+20}px;box-sizing:border-box}
+.screen[data-page="club-create"] .ccr-intro h1{margin:${cr(16)}px 0 0;font:800 ${cr(58)}px/1.22 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-create"] .ccr-intro .btn{margin-top:${cr(64)}px}
+.screen[data-page="club-create"] .ccr-prog{display:flex;gap:${cr(12)}px;margin:${cr(32)}px ${cr(32)}px ${cr(48)}px}
+.screen[data-page="club-create"] .ccr-prog i{flex:1;height:${cr(8)}px;border-radius:999px;background:#EEEEEE}
+.screen[data-page="club-create"] .ccr-prog i.on{background:#000}
+.screen[data-page="club-create"] .ccr-q{margin:0 ${cr(32)}px ${cr(32)}px;font:800 ${cr(58)}px/1.25 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-create"] .ccr-body{padding:0 ${cr(32)}px ${cr(220)}px}
+.screen[data-page="club-create"] .ccr-opt{display:flex;align-items:center;justify-content:space-between;padding:${cr(40)}px ${cr(32)}px;margin-bottom:${cr(24)}px;background:rgba(255,255,255,.88);border:1px solid #E8E8E8;border-radius:${cr(24)}px;cursor:pointer}
+.screen[data-page="club-create"] .ccr-opt.sel{background:#000;border-color:#000}
+.screen[data-page="club-create"] .ccr-opt b{font-size:${cr(28)}px;font-weight:600}
+.screen[data-page="club-create"] .ccr-opt.sel b{color:#fff}
+.screen[data-page="club-create"] .ccr-radio{width:${cr(40)}px;height:${cr(40)}px;border-radius:50%;border:1px solid #E8E8E8;background:#EEEEEE;box-sizing:border-box;position:relative;flex:none}
+.screen[data-page="club-create"] .ccr-opt.sel .ccr-radio{border-color:#fff;background:transparent}
+.screen[data-page="club-create"] .ccr-opt.sel .ccr-radio::after{content:"";position:absolute;left:50%;top:50%;width:${cr(16)}px;height:${cr(16)}px;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
+.screen[data-page="club-create"] .ccr-chips{display:flex;flex-wrap:wrap;gap:${cr(24)}px}
+.screen[data-page="club-create"] .ccr-chip{min-height:${cr(88)}px;box-sizing:border-box;display:inline-flex;align-items:center;padding:${cr(20)}px ${cr(32)}px;background:rgba(255,255,255,.88);border:1px solid #E8E8E8;border-radius:999px;color:#404040;font-size:${cr(28)}px;cursor:pointer}
+.screen[data-page="club-create"] .ccr-chip.on{background:#000;color:#fff;border-color:#000}
+.screen[data-page="club-create"] .ccr-chip img{width:${cr(32)}px;height:${cr(32)}px;margin-right:${cr(8)}px}
+.screen[data-page="club-create"] .ccr-chip.on img{filter:invert(1)}
+.screen[data-page="club-create"] .ccr-count{margin-top:${cr(32)}px;font-size:${cr(24)}px;color:#6B6B6B;font-variant-numeric:tabular-nums}
+.screen[data-page="club-create"] .ccr-imgs{position:relative;margin-bottom:${cr(196)+cr(48)}px}
+.screen[data-page="club-create"] .ccr-cover{width:100%;aspect-ratio:16/9;border:0;border-radius:${cr(24)}px;background:#EEEEEE center/cover;color:#6B6B6B;display:flex;align-items:center;justify-content:center;gap:${cr(12)}px;font-size:${cr(28)}px}
+.screen[data-page="club-create"] .ccr-logo{position:absolute;left:${cr(28)}px;bottom:-${cr(36)}px;width:${cr(132)}px;height:${cr(132)}px;border-radius:${cr(28)}px;border:${cr(6)}px solid #F3F4F4;background:#EEEEEE center/cover;color:#6B6B6B;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${cr(8)}px;font-size:${cr(22)}px;padding:0}
+.screen[data-page="club-create"] .ccr-field{margin-top:${cr(48)}px}
+.screen[data-page="club-create"] .ccr-lab{display:block;margin-bottom:${cr(12)}px;font-size:${cr(24)}px;color:#6B6B6B}
+.screen[data-page="club-create"] .ccr-lab i{color:#D0323B;margin-left:2px}
+.screen[data-page="club-create"] .ccr-in{width:100%;height:${cr(96)}px;box-sizing:border-box;border:0;border-radius:${cr(24)}px;background:#fff;padding:0 ${cr(28)}px;color:#000;font:${cr(28)}px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-create"] .ccr-in.on,.screen[data-page="club-create"] textarea.ccr-in.on{background:#E4E4E4}
+.screen[data-page="club-create"] textarea.ccr-in{height:${cr(180)}px;padding:${cr(24)}px ${cr(28)}px;resize:none}
+.screen[data-page="club-create"] .ccr-in::placeholder{color:#6F6F6F}
+.screen[data-page="club-create"] .ccr-ferr{margin-top:${cr(12)}px;color:#D0323B;font-size:${cr(24)}px;line-height:1.6}
+.screen[data-page="club-create"] .ccr-alert{display:flex;flex-wrap:wrap;align-items:center;gap:${cr(24)}px;min-height:${cr(88)}px;margin:0 0 ${cr(32)}px;padding:${cr(16)}px ${cr(24)}px;border-radius:${cr(24)}px;background:rgba(37,99,235,.10)}
+.screen[data-page="club-create"] .ccr-alert b{display:block;font-size:${cr(28)}px}
+.screen[data-page="club-create"] .ccr-alert p{margin:${cr(8)}px 0 0;color:#404040;font-size:${cr(22)}px}
+.screen[data-page="club-create"] .ccr-alert button{min-width:${cr(144)}px;height:${cr(88)}px;border:0;border-radius:999px;background:transparent;color:#000;font:600 ${cr(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.screen[data-page="club-create"] .ccr-bottom{position:sticky;bottom:0;padding:${cr(20)}px ${cr(32)}px ${cr(24)+28}px;background:#fff;box-shadow:0 -4px 12px rgba(0,0,0,.04);z-index:15}
+.screen[data-page="club-create"] .ccr-bottom .btn.primary[aria-disabled="true"]{opacity:1!important;background:#f8fafc!important;color:#6F6F6F!important}
+.screen[data-page="club-create"] .ccr-gate{min-height:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px ${cr(32)}px}
+.screen[data-page="club-create"] .ccr-gate b{font-size:${cr(36)}px;font-weight:600}
+.screen[data-page="club-create"] .ccr-gate p{margin:${cr(16)}px 0 0;color:#404040;font-size:${cr(28)}px;line-height:1.6}
+.screen[data-page="club-create"] .ccr-gate .btn{margin-top:${cr(24)}px;width:auto;padding:0 ${cr(48)}px}
+.screen[data-page="club-create"] .ccr-gate .sec{margin-top:${cr(16)}px;min-width:${cr(176)}px;height:${cr(88)}px;border:0;background:transparent;color:#404040;font:600 ${cr(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+`;
+    document.head.appendChild(st);
+  }
   const TYPES = ['校园社团', '旅行组织', '兴趣社群', '商业活动组织方', '内容创作团队', '其他'];
   const DIRS = [['轻社交', 'coffee'], ['深度社交', 'voice'], ['RPG体验', 'game-handle'], ['城市定向', 'footprints'], ['解谜路线', 'dices'], ['沉浸式剧情', 'drama'], ['运动路线', 'sport'], ['艺术体验', 'platte'], ['美食体验', 'noodles'], ['主题聚会', 'music']];
   const CREATE_Q = ['选择你的俱乐部类型', '哪些最符合你的活动方向？', '完善俱乐部资料', '你的俱乐部在哪座城市？'];
@@ -243,53 +303,66 @@
     if (s) { m.mode = 'form'; m.step = s; }
     if (s > 1) Object.assign(m, { clubType: '兴趣社群', prefs: ['城市定向', '解谜路线'] });
     if (s > 2) Object.assign(m, { name: state === 'name-taken' ? '外滩夜行俱乐部' : '北外滩夜走团', description: '周末夜里一起走一条新路线', cover: 'assets/fe-night.jpg', logo: 'assets/city-camera.jpg' });
-    if (state === 'name-taken') Object.assign(m, { city: '上海', failTaken: true });
+    if (state === 'name-taken') Object.assign(m, { city: '上海', nameTaken: true, submitError: '俱乐部名称已被使用，请换一个' });
     if (state === 'submit-failed') { m.mode = 'form'; m.step = 4; Object.assign(m, { clubType: '兴趣社群', prefs: ['城市定向', '解谜路线'], name: '北外滩夜走团', description: '周末夜里一起走一条新路线', cover: 'assets/fe-night.jpg', logo: 'assets/city-camera.jpg', city: '上海', submitError: '创建没有完成，请稍后重试' }); }
     if (state === 'success' || state === 'review') { m.mode = 'done'; Object.assign(m, { name: '北外滩夜走团', city: '上海' }); }
     return m;
   }
   const createCan = (m) => m.step === 1 ? !!m.clubType : m.step === 2 ? true : m.step === 3 ? !!(m.name.trim() && !m.nameError) : !!m.city.trim();
   const dirty = (m) => !!(m.clubType || m.name || m.logo || m.cover || m.description || m.city || m.keywords || m.style || m.prefs.length);
+  function ccrIn(o) {
+    const filled = !!(o.v && String(o.v).trim());
+    const lab = o.label ? `<span class="ccr-lab">${esc(o.label)}${o.req ? '<i aria-hidden="true">*</i>' : ''}</span>` : '';
+    const control = o.area
+      ? `<textarea class="ccr-in${filled ? ' on' : ''}" data-f="${o.f}" placeholder="${esc(o.ph)}" maxlength="${o.max || 30}" aria-label="${esc(o.aria || o.label)}">${esc(o.v || '')}</textarea>`
+      : `<input class="ccr-in${filled ? ' on' : ''}" data-f="${o.f}" value="${esc(o.v || '')}" placeholder="${esc(o.ph)}" maxlength="${o.max || 30}" aria-label="${esc(o.aria || o.label)}">`;
+    return `<label class="ccr-field">${lab}${control}<div class="ccr-ferr" data-ferr="${o.f}">${esc(o.err || '')}</div></label>`;
+  }
   function createView(m) {
-    if (m.mode === 'intro') return `<div style="position:relative;height:470px;margin-top:-106px;border-radius:0 0 28px 28px;overflow:hidden"><div class="clubs-a-introhero" style="background-image:url(assets/club_apply_hero.jpg)"></div></div><div class="pad clubs-a-rise" style="margin-top:28px"><p class="muted" style="margin:0 0 6px">召集同好，带大家去走城市主题</p><h1 style="font:800 28px var(--sysd);margin:0 0 22px">建一个俱乐部</h1><button class="btn primary" data-ca="start">开始创建</button></div>`;
-    if (m.mode === 'done') return `<div class="state-box clubs-a-rise" style="margin-top:120px"><span class="ico" style="background:rgba(48,209,88,.16);color:var(--green)">${I('check', 28)}</span><b>${m.review ? '已重新提交，等待审核' : '俱乐部已创建'}</b><p>${esc(m.name)} · ${esc(m.city)}</p><button class="btn primary" ${at({ push: 'club-detail', params: { id: 'c1' }, pstate: 'owner' })}>进入俱乐部管理</button></div>`;
+    if (m.mode === 'intro') return `<div class="ccr-intro"><h1>建一个俱乐部</h1><button class="btn primary" data-ca="start">开始创建</button></div>`;
+    if (m.mode === 'done') return `<div class="ccr-gate"><b>${m.review ? '已重新提交，等待审核' : '俱乐部已创建'}</b><p>${esc(m.name)} · ${esc(m.city)}</p><button class="btn primary" ${at({ push: 'club-detail', params: { id: 'c1' }, pstate: 'owner' })}>进入俱乐部管理</button></div>`;
     let body = '';
-    if (m.step === 1) body = TYPES.map((t) => `<div class="clubs-a-opt${m.clubType === t ? ' on' : ''}" data-ca="type" data-v="${t}" role="radio" aria-checked="${m.clubType === t}"><b>${t}</b><span class="clubs-a-radio"></span></div>`).join('') + `<div style="margin:0 16px">${A.fieldErr(m.typeError)}</div>`;
-    else if (m.step === 2) body = `<div class="clubs-a-chips">${DIRS.map(([t, ic]) => `<button class="${m.prefs.includes(t) ? 'on' : ''}" data-ca="dir" data-v="${t}" role="checkbox" aria-checked="${m.prefs.includes(t)}"><img src="${A.img('tags/' + ic + '.svg')}" alt="">${t}</button>`).join('')}</div><div class="clubs-a-count" aria-live="polite">已选 ${m.prefs.length} / 3</div>`;
-    else if (m.step === 3) body = `<div class="clubs-a-imgs"><button class="cv${m.cover ? ' has' : ''}" data-ca="pick" data-k="cover" style="${m.cover ? `background-image:url(${m.cover})` : ''}" aria-label="选择俱乐部封面">${I('plus', 20)}封面 · 16:9 横图</button><button class="lg${m.logo ? ' has' : ''}" data-ca="pick" data-k="logo" style="${m.logo ? `background-image:url(${m.logo})` : ''}" aria-label="选择俱乐部Logo">${I('plus', 18)}Logo 1:1</button></div>`
-      + fieldBox({ f: 'name', label: '俱乐部名称', req: true, ph: '给你的俱乐部起个名字', v: m.name, err: m.nameError })
-      + fieldBox({ f: 'description', label: '一句话介绍（选填）', ph: '用一句话说清你的俱乐部是做什么的', v: m.description, area: true, max: 200 });
-    else body = fieldBox({ f: 'city', label: '城市', req: true, ph: '如 上海', v: m.city, err: m.cityError, max: 20 })
-      + `<div class="chips" style="margin:-4px 0 12px">${['上海', '北京', '杭州', '苏州', '成都'].map((c) => `<button data-ca="city" data-v="${c}">${c}</button>`).join('')}</div>`
-      + fieldBox({ f: 'keywords', label: '核心关键词（选填）', ph: '逗号分隔，如 徒步，摄影', v: m.keywords, max: 60 })
-      + fieldBox({ f: 'style', label: '风格/调性（选填）', ph: '如 沉浸剧情', v: m.style });
-    return `${A.progress(m.step)}<div class="lt clubs-a-rise" style="font-size:28px;margin-bottom:18px">${CREATE_Q[m.step - 1]}</div>
-      ${m.submitError ? A.inlineErr('创建没有完成', m.submitError, m.nameTaken ? '去改名称' : '重试', 'data-ca="retry"') : ''}
-      <div class="clubs-a-rise" style="min-height:440px">${body}</div>
-      <div class="clubs-a-bottom"><button class="btn primary${m.submitting ? ' busy' : ''}" data-ca="next" aria-disabled="${!createCan(m)}">${m.submitting ? '' : m.step < 4 ? '下一步' : '创建俱乐部'}</button></div>`;
+    if (m.step === 1) body = TYPES.map((t) => `<div class="ccr-opt${m.clubType === t ? ' sel' : ''}" data-ca="type" data-v="${t}" role="radio" aria-checked="${m.clubType === t}" aria-label="${t}"><b>${t}</b><span class="ccr-radio" aria-hidden="true"></span></div>`).join('') + `<div class="ccr-ferr" data-ferr="type">${esc(m.typeError || '')}</div>`;
+    else if (m.step === 2) body = `<div class="ccr-chips">${DIRS.map(([t, ic]) => `<button class="ccr-chip${m.prefs.includes(t) ? ' on' : ''}" data-ca="dir" data-v="${t}" role="checkbox" aria-checked="${m.prefs.includes(t)}" aria-label="${t}"><img src="${A.img('tags/' + ic + '.svg')}" alt="" aria-hidden="true">${t}</button>`).join('')}</div><div class="ccr-count" aria-live="polite">已选 ${m.prefs.length} / 3</div>`;
+    else if (m.step === 3) body = `<div class="ccr-imgs"><button class="ccr-cover" data-ca="pick" data-k="cover" style="${m.cover ? `background-image:url(${m.cover})` : ''}" aria-label="选择俱乐部封面">${m.cover ? '' : `${I('plus', 16)}封面 · 16:9 横图`}</button><button class="ccr-logo" data-ca="pick" data-k="logo" style="${m.logo ? `background-image:url(${m.logo})` : ''}" aria-label="选择俱乐部Logo">${m.logo ? '' : `${I('plus', 14)}<span>Logo 1:1</span>`}</button></div>`
+      + ccrIn({ f: 'name', label: '俱乐部名称', req: true, ph: '给你的俱乐部起个名字', v: m.name, err: m.nameError, aria: '俱乐部名称，必填', max: 30 })
+      + ccrIn({ f: 'description', label: '一句话介绍（选填）', ph: '用一句话说清你的俱乐部是做什么的', v: m.description, area: true, max: 200, aria: '一句话介绍，选填' });
+    else body = ccrIn({ f: 'city', label: '城市', req: true, ph: '如 上海', v: m.city, err: m.cityError, max: 20, aria: '所在城市，必填' })
+      + ccrIn({ f: 'keywords', label: '核心关键词（选填）', ph: '逗号分隔，如 徒步，摄影', v: m.keywords, max: 60, aria: '核心关键词，选填' })
+      + ccrIn({ f: 'style', label: '风格/调性（选填）', ph: '如 沉浸剧情', v: m.style, aria: '风格或调性，选填' });
+    const prog = `<div class="ccr-prog" role="status" aria-label="第${m.step}步，共4步">${[0, 1, 2, 3].map((i) => `<i class="${i < m.step ? 'on' : ''}"></i>`).join('')}</div>`;
+    const alert = m.submitError ? `<div class="ccr-alert">${I('info', 18)}<div><b>创建没有完成</b><p>${esc(m.submitError)}</p></div><button type="button" data-ca="retry">${m.nameTaken ? '去改名称' : '重试'}</button></div>` : '';
+    const can = createCan(m);
+    return `${prog}<h1 class="ccr-q">${CREATE_Q[m.step - 1]}</h1><div class="ccr-body">${body}${alert}</div><div class="ccr-bottom"><button class="btn primary${m.submitting ? ' busy' : ''}" data-ca="next" aria-disabled="${!can || !!m.submitting}">${m.step < 4 ? '下一步' : (m.submitting ? '创建中…' : '创建俱乐部')}</button></div>`;
   }
   P.page({
     id: 'club-create', title: '创建俱乐部', area: '俱乐部', route: '/pages/club/create/index',
+    large: false,
     states: ['normal', 'step1', 'step2', 'step3', 'step4', 'name-taken', 'submit-failed', 'success', 'review', 'loading', 'error', 'redirecting', 'signed-out', 'no-permission', 'limit'],
     refs: { normal: 'C40-club-create-s1', step1: 'C40-club-create-s1', step2: 'C41-club-create-s2' },
-    nav: ({ state }) => ({ title: '', left: backBtn, right: [stepCount(/^step/.test(state) ? +state.slice(4) : state === 'name-taken' ? 4 : 0)] }),
+    nav: ({ state }) => {
+      const form = /^(step\d|name-taken|submit-failed)$/.test(state);
+      const n = state === 'name-taken' || state === 'submit-failed' ? 4 : ((state.match(/^step(\d)/) || [])[1] || '');
+      return { title: '', left: backBtn, right: form ? [`<span class="ccr-stepc">${n} / 4</span>`] : [] };
+    },
     render: ({ state }) => {
-      if (state === 'loading') return `<div class="state-box"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在确认创建资格</b></div>`;
-      if (state === 'error') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>创建资格未确认</b><p>暂时无法确认主理人资格，请重新检查</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重新检查</button><button class="btn secondary" data-back>返回上一页</button></div>`;
-      if (state === 'redirecting') return `<div class="state-box" role="status"><span class="btn busy" style="background:none;color:var(--ink)"></span><b>正在前往主理人申请</b><p>即将打开申请页</p></div>`;
-      if (state === 'signed-out') return `<div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后创建俱乐部</b><button class="btn primary" data-push="login">登录</button></div>`;
-      if (state === 'no-permission') return `<div class="state-box"><span class="ico">${I('lock', 26)}</span><b>请先成为俱乐部主理人</b><p>申请通过后即可创建与管理俱乐部</p><button class="btn primary" data-push="club-apply">前往申请</button><button class="btn secondary" data-back>返回上一页</button></div>`;
-      if (state === 'limit') return `<div class="state-box"><span class="ico">${I('tray', 26)}</span><b>已达创建上限</b><p>每位主理人最多创建 2 个俱乐部</p><button class="btn primary" ${at({ push: 'club-detail', pstate: 'owner' })}>管理我的俱乐部</button><button class="btn secondary" data-back>返回上一页</button></div>`;
+      if (state === 'loading') return '<div class="ccr-gate" role="status"><b>正在确认创建资格</b></div>';
+      if (state === 'redirecting') return '<div class="ccr-gate" role="status"><b>正在前往主理人申请</b><p>即将打开申请页</p></div>';
+      if (state === 'error') return '<div class="ccr-gate"><b>创建资格未确认</b><p>暂时无法确认主理人资格，请重新检查</p><button class="btn primary" data-state="normal">重新检查</button><button class="sec" data-back>返回上一页</button></div>';
+      if (state === 'signed-out') return '<div class="ccr-gate"><b>登录后创建俱乐部</b><button class="btn primary" data-push="login">登录</button></div>';
+      if (state === 'no-permission') return '<div class="ccr-gate"><b>请先成为俱乐部主理人</b><p>申请通过后即可创建与管理俱乐部</p><button class="btn primary" data-push="club-apply">前往申请</button><button class="sec" data-back>返回上一页</button></div>';
+      if (state === 'limit') return `<div class="ccr-gate"><b>已达创建上限</b><p>每位主理人最多创建 2 个俱乐部</p><button class="btn primary" ${at({ push: 'club-detail', pstate: 'owner' })}>管理我的俱乐部</button><button class="sec" data-back>返回上一页</button></div>`;
       return shell();
     },
     bind: (root, ctx) => {
       if (ctx.state === 'redirecting') setTimeout(() => { if (root.isConnected) P.nav.push('club-apply'); }, 900);
       if (!root.querySelector('[data-host]')) { root.addEventListener('click', (e) => { if (e.target.closest('[data-ca="back"]')) P.nav.pop(); }); return; }
       const m = createModel(ctx.state);
-      const syncNav = () => { const s = root.querySelector('[data-stepcount]'); if (s) s.textContent = m.mode === 'form' ? m.step + ' / 4' : ''; };
+      const syncNav = () => { const s = root.querySelector('.ccr-stepc'); if (s) s.textContent = m.mode === 'form' ? m.step + ' / 4' : ''; };
+      const setFerr = (f, msg) => { const e = root.querySelector(`[data-ferr="${f}"]`); if (e) e.textContent = msg || ''; };
       let draw;
       const redraw = () => { draw(); syncNav(); root.scrollTop = 0; };
-      const checkName = () => { const n = m.name.trim(); m.nameError = TAKEN.includes(n) ? '俱乐部名称已被使用，请换一个' : ''; setErr(root, 'name', m.nameError); };
+      const checkName = () => { const n = m.name.trim(); m.nameError = TAKEN.includes(n) ? '俱乐部名称已被使用，请换一个' : ''; setFerr('name', m.nameError); };
       const submit = () => {
         m.submitting = true; m.submitError = ''; draw();
         setTimeout(() => {
@@ -331,8 +404,9 @@
         },
       }, (t) => {
         const f = t.dataset.f; m[f] = t.value;
-        if (f === 'name') { m.nameError = ''; setErr(root, 'name', ''); if (m.nameTaken) { m.nameTaken = false; } }
-        if (f === 'city') { m.cityError = ''; setErr(root, 'city', ''); }
+        if (f === 'name') { m.nameError = ''; setFerr('name', ''); if (m.nameTaken) m.nameTaken = false; }
+        if (f === 'city') { m.cityError = ''; setFerr('city', ''); }
+        t.classList.toggle('on', !!t.value.trim());
         const c = root.querySelector(`[data-cnt="${f}"]`); if (c) c.textContent = t.value.length + '/' + (f === 'description' ? '200' : '60');
         const b = root.querySelector('[data-ca="next"].btn'); if (b) b.setAttribute('aria-disabled', String(!createCan(m)));
       });
