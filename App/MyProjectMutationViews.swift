@@ -58,7 +58,7 @@ import QuestifyCore
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cySheet(
+        .cyConfirmAlert(
             isPresented: Binding(
                 get: { if case .awaitingConfirmation = model.state { return true } else { return false } },
                 set: { if !$0 { model.dismiss() } }
@@ -72,8 +72,6 @@ import QuestifyCore
                 onCancel: { model.dismiss() },
                 onConfirm: { Task { await model.confirm() } }
             )
-            .cyDomainSheet(detents: [.half])
-            .themeDomain(.topicEditor)
         }
     }
 
