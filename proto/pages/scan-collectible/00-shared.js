@@ -14,6 +14,8 @@
   // read once at load: the router rewrites the hash and drops extra params
   const REGION0 = (/[?&#]region=(cn|us)\b/.exec(location.href) || [])[1];
   const region = () => { const m = /[?&#]region=(cn|us)\b/.exec(location.href); if (m) return m[1]; if (REGION0) return REGION0; return document.documentElement.lang === 'en' || /[?&]lang=en\b/.test(location.search) ? 'us' : 'cn'; };
+  // lane wording where the shared dictionary already maps the word differently (收下 = Accept, 信息 = Info)
+  const L = (zh, en) => (P.lang && P.lang() === 'en' ? en : zh);
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- sticker art: flat SVG stand-ins for the scanned objects (viewBox 100×100) ----------
@@ -156,8 +158,8 @@
   P.sheets = P.sheets || {};
   // iOS share sheet; targets follow the region. Same sheet for the 9:16 clip and the 3:4 card.
   const APPS = {
-    cn: [['微信', '#07C160', '微'], ['小红书', '#FF2442', '红'], ['抖音', '#111', '抖'], ['信息', '#34C759', I('bubble', 26)], ['邮件', '#0A84FF', '@']],
-    us: [['信息', '#34C759', I('bubble', 26)], ['Instagram', 'linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)', 'IG'], ['TikTok', '#111', 'TT'], ['WhatsApp', '#25D366', 'W'], ['邮件', '#0A84FF', '@']],
+    cn: [['微信', '#07C160', '微'], ['小红书', '#FF2442', '红'], ['抖音', '#111', '抖'], ['MSG', '#34C759', I('bubble', 26)], ['邮件', '#0A84FF', '@']],
+    us: [['MSG', '#34C759', I('bubble', 26)], ['Instagram', 'linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)', 'IG'], ['TikTok', '#111', 'TT'], ['WhatsApp', '#25D366', 'W'], ['邮件', '#0A84FF', '@']],
   };
   P.sheets['sc-share'] = () => {
     const card = P._scShareKind === 'card';
@@ -165,7 +167,7 @@
     const it = item(P._scShareItem || 'c1');
     return `<h4>分享</h4><div class="sc-sh">
       <div class="sc-sh-hd"><span class="th${card ? ' c34' : ''}" style="background:#1d1a17">${sticker(it.art, 34)}</span><div><b>${esc(it.name)} · ${esc(it.shop)}</b><span>${card ? '图片 · 3:4' : '视频 · 9:16 · 8 秒'}</span></div></div>
-      <div class="sc-apps">${apps.map(([n, bg, g]) => `<button${at({ toast: '已打开' + n  })}><span class="ai" style="background:${bg}" translate="no">${g}</span>${esc(n)}</button>`).join('')}</div>
+      <div class="sc-apps">${apps.map(([n0, bg, g]) => { const n = n0 === 'MSG' ? L('信息', 'Messages') : n0; return `<button${at({ toast: n0 === 'MSG' ? L('已打开信息', 'Opened Messages') : '已打开' + n })}><span class="ai" style="background:${bg}" translate="no">${g}</span><span translate="${n0 === 'MSG' ? 'no' : 'yes'}">${esc(n)}</span></button>`; }).join('')}</div>
       <div class="sc-acts"><button${at({ toast: card ? '已存储图像' : '已存储视频'  })}>${card ? '存储图像' : '存储视频'}${I('down', 18)}</button><button${at({ toast: '已存到「文件」'  })}>存储到「文件」${I('tray', 18)}</button><button${at({ toast: '已拷贝'  })}>拷贝</button></div>
     </div>`;
   };
@@ -185,7 +187,7 @@
   const mapsSheet = (shop) => ({ title: esc(shop || SHOP.name), items: (region() === 'cn' ? ['苹果地图', '高德地图', '百度地图'] : ['苹果地图', 'Google 地图']).map((t) => ({ t, toast: '正在打开' + t })) });
 
   // one click hook for data-sc actions across the lane's pages and sheets
-  P.SC = { region, reduce, svg, sticker, ART, RAR, SHOP, ITEMS, item, rarChip, mapsSheet, on: {} };
+  P.SC = { L, region, reduce, svg, sticker, ART, RAR, SHOP, ITEMS, item, rarChip, mapsSheet, on: {} };
   if (!P._scHooks) {
     P._scHooks = true;
     document.addEventListener('click', (e) => {

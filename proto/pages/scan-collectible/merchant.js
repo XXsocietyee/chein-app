@@ -166,7 +166,7 @@
       <div class="sc-top">${close}<span></span><button class="sc-rb" aria-label="帮助"${at({ sheet: 'scm-rules' })}>${I('info', 18)}</button></div>
       ${low ? '<div class="sc-cap">需要更多光线</div>' : `<div class="sc-cap">${M.pass === 2 ? '第 2 圈 · 翻过来以后' : '第 1 圈'}</div>`}
       <div class="sc-dial"><svg viewBox="0 0 250 250">${ticks}</svg><div class="obj">${sticker('kettle', 118)}</div></div>
-      <div class="sc-count">${low ? '先停一下，开灯或者挪到亮一点的地方' : '绕着它慢慢走一圈'}<span>${low ? '已拍 14 张' : `已拍 ${M.pass === 2 ? 96 : 61} 张`}</span></div>
+      <div class="sc-count">${low ? '先停一下，开灯或者挪到亮一点的地方' : '绕着它慢慢走一圈'}<span>${low ? 14 : (M.pass === 2 ? 96 : 61)} 张照片</span></div>
       <button class="sc-shutter rec" aria-label="停止扫描"${at({ state: low ? 'capturing' : 'flip' })}><i></i></button></div>`;
   }
   function flip() {
@@ -209,7 +209,7 @@
       <div class="sc-lbl"><span>玩家看到的</span></div>
       <div class="sc-grp">
         <label class="sc-row"><span class="tx"><b>名字</b></span><input value="河畔铜壶" maxlength="12" aria-label="名字"></label>
-        <label class="sc-row" style="align-items:flex-start;flex-direction:column;gap:6px"><b style="font-size:16px;font-weight:500">一句故事</b><textarea rows="2" maxlength="40" aria-label="一句故事">${rejected ? '每天第一壶用它冲，周三全场饮品 8 折！' : '老板从苏州河边的旧货摊淘来的手冲壶，每天第一壶都用它。'}</textarea></label>
+        <label class="sc-row" style="align-items:flex-start;flex-direction:column;gap:6px"><b style="font-size:16px;font-weight:500">一句故事</b><textarea rows="3" maxlength="40" aria-label="一句故事">${rejected ? '每天第一壶用它冲，周三全场饮品 8 折！' : '老板从苏州河边的旧货摊淘来的手冲壶，每天第一壶都用它。'}</textarea></label>
       </div>
       <p class="sc-foot">最多 40 个字。写这件东西本身的来历，不写价格和优惠</p>
       <div class="sc-lbl"><span>怎么出现</span></div>

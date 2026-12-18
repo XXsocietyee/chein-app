@@ -68,7 +68,7 @@
     if (state === 'coaching' || state === 'low-light') return `<div class="sc-cam shop">${top('ar')}${state === 'low-light' ? '<div class="sc-cap">需要更多光线</div>' : ''}
       <button class="scp-tap" aria-label="模拟找到桌面"${at({ state: 'placed' })}></button>
       <div class="sc-coach">${COACH}<span>${state === 'low-light' ? '光线太暗，靠近灯一点' : '继续移动 iPhone'}</span></div>
-      <div class="sc-bot"><p class="fine">对着${esc(it.shop)}的桌面或地面慢慢移动</p></div></div>`;
+      <div class="sc-bot"><p class="fine">对着桌面或地面慢慢移动</p></div></div>`;
     if (state === 'object') return `<div class="sc-cam stage">${top('obj')}
       <div class="sc-placed" data-scp-stage style="top:48%;touch-action:pan-y"><span class="scf-rot" style="display:block;transition:transform .4s cubic-bezier(.2,.8,.2,1);transform:perspective(500px) rotateY(var(--a,0deg))">${sticker(it.art, 200)}</span><span class="sh"></span></div>
       <div class="sc-bot"><p class="fine">左右拖动转一转</p><button class="btn primary"${at({ state: 'placed' })}>放回店里</button></div></div>`;
@@ -76,22 +76,22 @@
       const gold = state === 'hidden';
       return `<div class="sc-cam dark"><div class="scp-res${gold ? ' gold' : ''}">
         <span class="sc-glow${gold ? ' gold' : ''} sc-pop">${sticker(it.art, 170)}</span>
-        <h2>${esc(it.name)}</h2><span class="sub">${esc(it.shop)} · 上海${esc(it.d)}</span>
+        <h2>${esc(it.name)}</h2><span class="sub">${esc(it.shop)} · 上海 · ${esc(it.d)}</span>
         ${gold ? `<div style="margin-top:10px">${rarChip('hidden')}</div>` : ''}
-        <span class="ln">${I('check', 14)}已收进我的城市收藏 · 第 ${gold ? 4 : it.n} 位收藏者</span></div>
+        <span class="ln">${I('check', 14)}<span>已收进我的城市收藏</span><span>·</span><span>收藏编号 #${gold ? 4 : it.n}</span></span></div>
         <div class="scp-seal" aria-hidden="true"><b>收</b><span>12.18 · 上海</span></div>
         <div class="sc-top"><button class="sc-rb" aria-label="关闭"${at({ back: '' })}>${I('xmark', 18)}</button><span></span><span></span></div>
         <div class="sc-bot"><button class="btn primary"${at({ push: 'sc-clip', params: { id: it.id }, pstate: 'making' })}>做一段回顾片</button><button class="btn line"${at({ push: 'sc-collection' })}>看看我的收藏</button></div></div>`;
     }
     if (state === 'not-here') return `<div class="sc-cam shop dim">${top('ar')}
-      ${errCard('还差一步', '要到店里才能收下', `「${esc(it.name)}」只在${esc(it.shop)}里出现。你现在离那儿 1.2 公里，可以先在「物体」里看看它。`, `<button class="btn line"${at({ push: 'sc-item', params: { id: it.id } })}>先看看它</button><button class="btn primary"${at({ asheet: SC.mapsSheet(it.shop) })}>导航过去</button>`)}</div>`;
+      ${errCard('还差一步', '要到店里才能收下', `<span>它只在店里出现。你现在离那儿 1.2 公里，可以先看看它。</span><br><b style="color:#000">${esc(it.shop)}</b>`, `<button class="btn line"${at({ push: 'sc-item', params: { id: it.id } })}>先看看它</button><button class="btn primary"${at({ asheet: SC.mapsSheet(it.shop) })}>导航过去</button>`)}</div>`;
     if (state === 'ended') return `<div class="sc-cam shop dim">${top('ar')}
-      ${errCard('限时', '这一期已经结束', `「走马灯」只在 12月1日 到 12月15日 出现，现在收不到了。下一期开始时会提醒关注了${esc(it.shop)}的人。`, `<button class="btn line"${at({ push: 'sc-collection' })}>看看我的收藏</button><button class="btn primary"${at({ toggle: '已关注', toast: '已关注豫园灯铺' })}>关注这家店</button>`)}</div>`;
+      ${errCard('限时', '这一期已经结束', '「走马灯」只在 12月1日 到 12月15日 出现，现在收不到了。下一期开始时会提醒关注了豫园灯铺的人。', `<button class="btn line"${at({ push: 'sc-collection' })}>看看我的收藏</button><button class="btn primary"${at({ toggle: '已关注', toast: '已关注豫园灯铺' })}>关注这家店</button>`)}</div>`;
     const already = state === 'already';
     return `<div class="sc-cam shop">${top('ar')}${placedObj(it)}
       <div class="sc-bot">${already
         ? `<p class="fine">你在 12月18日 已经收下了它</p><div style="display:flex;gap:10px"><button class="btn line" style="flex:1"${at({ push: 'sc-collection' })}>看看收藏</button><button class="btn primary" style="flex:1.3"${at({ push: 'sc-clip', params: { id: it.id }, pstate: 'making' })}>做一段回顾片</button></div>`
-        : `<p class="fine">你在${esc(it.shop)}里，可以收下它</p><button class="btn primary"${at({ sc: 'collect' })}>收下</button>`}</div></div>`;
+        : `<p class="fine">你在店里，可以收下它</p><button class="btn primary"${at({ sc: 'collect' })}><span translate="no">${SC.L('收下', 'Collect')}</span></button>`}</div></div>`;
   }
   P.page({
     id: 'sc-find', title: '找到收藏品', area: '收藏品 · 玩家', route: null,
@@ -180,13 +180,13 @@
       const gold = isHidden && !locked;
       const pills = locked ? '' : `<div class="pills"><button${at({ push: 'sc-find', params: { id: it.id }, pstate: 'already' })}>${I('camera', 15)}在 AR 里看看</button><button${at({ push: 'sc-find', params: { id: it.id }, pstate: 'object' })}>${I('sparkle', 15)}转一转</button></div>`;
       const tags = `${rarChip(it.rar, it.win)}${!locked ? '<span class="sc-rar" style="background:rgba(48,209,88,.16);color:#5BE584">已收下</span>' : ''}`;
-      const story = locked ? (isHidden ? `<p class="sci-story lock">${esc(it.hint)}。找到后才能看到它的故事</p>` : '<p class="sci-story lock">找到后才能看到它的故事</p>') : `<p class="sci-story">${esc(it.story)}</p>`;
+      const story = locked ? (isHidden ? `<p class="sci-story lock">${esc(it.hint)}</p><p class="sci-story lock" style="margin-top:4px">找到后才能看到它的故事</p>` : '<p class="sci-story lock">找到后才能看到它的故事</p>') : `<p class="sci-story">${esc(it.story)}</p>`;
       const where = locked && isHidden ? '' : `<div class="sc-lbl"><span>${locked ? '在哪能找到' : '在哪找到的'}</span></div><div class="sc-grp">
-          ${it.shop === SC.SHOP.name ? `<button class="sc-row"${at({ push: 'poi-detail', params: { id: SC.SHOP.id } })}><span class="sci-shop" style="background-image:url(${SC.SHOP.img})"></span><span class="tx"><b>${esc(it.shop)}</b><span class="s">${esc(it.addr)} · 上海${esc(it.d)}</span></span><span class="chev">${I('chev', 14)}</span></button>` : `<div class="sc-row"><span class="ic">${I('pin', 18)}</span><span class="tx"><b>${esc(it.shop)}</b><span class="s">${esc(it.addr)} · 上海${esc(it.d)}</span></span></div>`}
+          ${it.shop === SC.SHOP.name ? `<button class="sc-row"${at({ push: 'poi-detail', params: { id: SC.SHOP.id } })}><span class="sci-shop" style="background-image:url(${SC.SHOP.img})"></span><span class="tx"><b>${esc(it.shop)}</b><span class="s">${esc(it.addr)}</span></span><span class="chev">${I('chev', 14)}</span></button>` : `<div class="sc-row"><span class="ic">${I('pin', 18)}</span><span class="tx"><b>${esc(it.shop)}</b><span class="s">${esc(it.addr)}</span></span></div>`}
           <button class="sc-row"${at({ asheet: SC.mapsSheet(it.shop) })}><span class="ic">${I('map', 18)}</span><span class="tx"><b>导航过去</b></span><span class="chev">${I('chev', 14)}</span></button>
         </div>`;
       const when = locked ? '' : `<div class="sc-lbl"><span>哪天找到的</span></div><div class="sc-grp">
-          <div class="sc-row"><span class="ic">${I('calendar', 18)}</span><span class="tx"><b>${esc(found.found)}</b><span class="s">第 ${found.n} 位收藏者</span></span></div></div>
+          <div class="sc-row"><span class="ic">${I('calendar', 18)}</span><span class="tx"><b>${esc(found.found)}</b><span class="s">收藏编号 #${found.n}</span></span></div></div>
           <p class="sc-foot">只有你自己看得到。可以在右上角「…」里删掉这条找到记录</p>`;
       return `<div class="sci"><div class="sc-hero"><span class="sc-glow${gold ? ' gold' : ''}">${sticker(it.art, 190, { sil: locked, cls: locked ? '' : 'sc-sway' })}</span>${pills}</div>
         <div class="sci-body"><h1>${locked ? '？？？' : esc(it.name)}</h1><div class="sci-tags">${tags}</div>${story}${where}${when}

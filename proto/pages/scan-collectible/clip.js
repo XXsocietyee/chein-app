@@ -73,11 +73,11 @@
       <div class="scv-l scv-s2"></div><div class="scv-l scv-s2o"><span class="o">${sticker(it.art, 150)}</span></div>
       <div class="scv-l scv-flash"></div>
       <div class="scv-l scv-s3"><div class="seal"><b>收</b><span>12.18 · 上海</span></div></div>
-      <div class="scv-l scv-s4">${sticker(it.art, 96)}<b>${esc(it.name)}</b><span>${esc(it.shop)} · 上海${esc(it.d)}</span><span>12月18日 · 第 ${it.n || 23} 位收藏者</span><em translate="no">城瘾 CHEIN</em></div>`;
+      <div class="scv-l scv-s4">${sticker(it.art, 96)}<b>${esc(it.name)}</b><span>${esc(it.shop)} · 上海 · ${esc(it.d)}</span><span>12月18日 · 收藏编号 #${it.n || 23}</span><em translate="no">城瘾 CHEIN</em></div>`;
   }
   function card(it) {
     return `<div class="scv-card"><span class="seal"><b>收</b><span>12.18</span></span><span class="stk">${sticker(it.art, 150)}</span><b>${esc(it.name)}</b><p>${esc(it.story)}</p>
-      <div class="meta"><span><strong>${esc(it.shop)}</strong>上海${esc(it.d)} · 12月18日找到</span><span translate="no" style="font-weight:700;letter-spacing:1px">城瘾 CHEIN</span></div></div>`;
+      <div class="meta"><span><strong>${esc(it.shop)}</strong>上海 · ${esc(it.d)}<br>12月18日找到</span><span translate="no" style="font-weight:700;letter-spacing:1px">城瘾 CHEIN</span></div></div>`;
   }
   const thumb = (i, it) => [`background-image:url(assets/midlife-day.jpg)`, `background:#2a2622`, `background:#2a2622`, `background:#0c0c0c`][i];
   const thumbIn = (i, it) => [`<span class="no">1</span>`, `<span class="no">2</span>${sticker(it.art, 46)}`, `<span class="no">3</span><span style="width:34px;height:34px;border-radius:50%;border:2px solid #E2483D;color:#E2483D;display:grid;place-items:center;font-weight:700;transform:rotate(-14deg)">收</span>`, `<span class="no">4</span><span style="font-size:11px;text-align:center;line-height:1.3">${esc(it.shop)}<br>上海</span>`][i];
@@ -91,7 +91,7 @@
       const cn = SC.region() === 'cn';
       const frame = isCard ? `<div class="scv-frame c34" role="img" aria-label="3:4 卡片">${card(it)}</div>`
         : `<div class="scv-frame" data-scv role="img" aria-label="9:16 回顾片预览，8 秒循环">${clip(it)}<button class="scv-play" aria-label="暂停" data-scv-play>${I('pause', 16)}</button>
-          ${state === 'making' ? `<div class="scv-make"><span class="sc-spin"></span><b style="font-size:15px">正在做回顾片</b><ul><li class="ok"><i></i>店门口的镜头</li><li class="ok"><i></i>${esc(it.name)}的 3D 模型</li><li><i></i>盖章和店名</li></ul></div>` : ''}</div>
+          ${state === 'making' ? `<div class="scv-make"><span class="sc-spin"></span><b style="font-size:15px">正在做回顾片</b><ul><li class="ok"><i></i>店门口的镜头</li><li class="ok"><i></i>收藏品的 3D 模型</li><li><i></i>盖章和店名</li></ul></div>` : ''}</div>
           <div class="scv-board">${SHOTS.map(([t, s], i) => `<button class="scv-shot" data-shot="${i}"><span class="th" style="${thumb(i, it)}">${thumbIn(i, it)}</span><b>${t}</b><span>${s} 秒</span></button>`).join('')}</div>`;
       return `<div class="scv">
         <div class="scv-hd"><button class="sc-rb" aria-label="关闭"${at({ back: '' })}>${I('xmark', 18)}</button><b>${esc(it.name)}</b><span></span></div>
