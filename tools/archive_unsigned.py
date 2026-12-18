@@ -139,8 +139,14 @@ def check_usage_strings(failures):
         if keys.get("INFOPLIST_KEY_" + name) != english:
             failures.append("xcconfig English usage string differs from the catalog: " + name)
     photo = "NSPhotoLibraryAddUsageDescription"
-    if info.get(photo) != catalog[photo]["localizations"]["en"]["stringUnit"]["value"]:
+    photo_strings = catalog[photo]["localizations"]
+    if info.get(photo) != photo_strings["en"]["stringUnit"]["value"]:
         failures.append("Info.plist photo-add English string differs from the catalog")
+    # onb-stamp can add the first-stamp photo to Photos; the purpose string must say so.
+    if "first stamp photo" not in photo_strings["en"]["stringUnit"]["value"]:
+        failures.append("photo-add English string does not mention the first stamp photo")
+    if "第一枚印章照片" not in photo_strings["zh-Hans"]["stringUnit"]["value"]:
+        failures.append("photo-add zh-Hans string does not mention the first stamp photo")
     if "NSPhotoLibraryUsageDescription" in (ROOT / "Config/Info.plist").read_text():
         failures.append("NSPhotoLibraryUsageDescription must stay out of Config/Info.plist")
 
