@@ -45,13 +45,14 @@ and `41cf72fd3`". From now on `ios-tests-hosted.yml` prints SHA + xcconfig hash 
 
 | Workflow | Runner | Last result relevant to launch-1217 |
 |---|---|---|
-| `cheinui-compile.yml` | GitHub-hosted `macos-26` | No run on `native/launch-1217` itself. First run on launch-1217 + this lane: see TEST-TRIAGE.md. Most recent green elsewhere: `cursor/popup-kit` [50371149678](https://github.com/XXsocietyee/chein-app/actions/runs/50371149678) (not an ancestor). |
-| `ios-tests-hosted.yml` | GitHub-hosted `macos-26` | Never completed before today (2 cancelled runs on `parity/g11-integrated`, 2026-12-10). First full run: [50380313350](https://github.com/XXsocietyee/chein-app/actions/runs/50380313350) on `crit/ci-baseline`; counts in TEST-TRIAGE.md. |
+| `cheinui-compile.yml` | GitHub-hosted `macos-26` | No run on `native/launch-1217` itself. launch-1217 `24e160208` + this lane's MetricKit code: **success** [50381047310](https://github.com/XXsocietyee/chein-app/actions/runs/50381047310) (`f57fe2834`). |
+| `ios-tests-hosted.yml` | GitHub-hosted `macos-26` | Never completed before today (2 cancelled runs on `parity/g11-integrated`, 2026-12-10). First full signal on `crit/ci-baseline`: [50380313350](https://github.com/XXsocietyee/chein-app/actions/runs/50380313350) + [50402469401](https://github.com/XXsocietyee/chein-app/actions/runs/50402469401). CheinUI 132/132, CoreTests 20,348/20,357, AppUnit 8,020/8,055 (24 failed, 11 skipped). Details: [TEST-TRIAGE.md](TEST-TRIAGE.md). |
 | `ios-ci.yml` | self-hosted `xcode-27` | Never run on this branch. |
 | `native-ios.yml`, `native-targeted.yml`, `parity-shots.yml` | hosted | Last runs on `cloud/w7-review-1214` (2026-12-15), failure/cancelled. Not on launch-1217. |
 | Xcode Cloud | Apple | **UNKNOWN** (no run evidence readable with `gh`). |
 
-Contract checks (`Tests/ContractChecks`): 863 checks with 311 tolerated known failures (per work package B04).
+Contract checks (`Tests/ContractChecks`, 863 files): `python3 -m unittest discover -s Tests/ContractChecks -p 'test_*.py'`
+on launch-1217 `24e160208` ran 6,083 tests: 253 failures + 58 errors = **311**, the tolerated count; 56 skipped.
 
 ## Backend CI (chengyin `master` `ce4fdaddd`)
 
