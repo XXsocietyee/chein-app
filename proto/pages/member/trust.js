@@ -179,7 +179,7 @@
       if (state === 'no-permission') return ui.error({ title: '当前身份不能查看邀请记录', detail: ' ', label: '重试' });
       if (state === 'loading') return `<div class="pad gap12">${'<div class="sk" style="height:64px"></div>'.repeat(4)}</div>`;
       if (state === 'error') return ui.error({ title: '邀请记录加载失败', detail: ' ', label: '重试' });
-      if (state === 'empty') return ui.empty({ title: '还没有人接受你的邀请' });
+      if (state === 'empty') return ui.artEmpty({ title: '还没有人接受你的邀请', fill: true, lg: true });
       const sync = state === 'pending-sync';
       const groups = M.invites.concat(M.inviteMore ? [M.moreInvites] : []);
       const people = groups.reduce((n, g) => n + g.items.length, 0);

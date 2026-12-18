@@ -31,7 +31,7 @@
     'invoice-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice-detail/index' },
     'invoice-titles': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice-titles/index' },
     'invoice-title-edit': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice-title-edit/index' },
-    'invite': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/myinvite/myinvite' },
+    'invite': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/myinvite/myinvite。对照 myinvite__empty.jpg：空插画「还没有人接受你的邀请」' },
     'topic-tickets': { kind: 'redesign', status: 'pending', date: '12-17', note: '按截图还原：topic-tickets__ok.jpg 展开末日寒冬，__open.jpg 展开一猫三主。源码无此路由' },
     'ticket-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '小程序没有独立入场码页，出示在票夹翻面，此页转到票夹' },
     'publishkit': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publishkit/index/index 分包占位，进入后回到首页' },
