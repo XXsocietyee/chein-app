@@ -640,41 +640,91 @@
       });
     },
   });
-  /* ======================= club-payout (个人收款) ======================= */
+  /* 个人收款。theme-merchant。只展示服务端状态；绑定先确认，解除走危险确认。 */
+  const pr = (r) => Math.round(r * 402 / 750);
+  if (typeof document !== 'undefined' && !document.getElementById('cpr-css')) {
+    const st = document.createElement('style');
+    st.id = 'cpr-css';
+    st.textContent = `
+.screen[data-page="club-payout"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-payout"]>.amb{display:none}
+.phone:has(#stack>.screen:last-child[data-page="club-payout"]) .status{color:#000}
+.screen[data-page="club-payout"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-payout"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-payout"]>.nav::before,.screen[data-page="club-payout"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important}
+.screen[data-page="club-payout"].scrolled>.nav::after{display:none!important}
+.cpr{padding:0 ${pr(32)}px ${pr(96)+28}px}
+.cpr-title{margin:${pr(48)}px 0 ${pr(16)}px;font:800 ${pr(58)}px/1.22 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-card{border-radius:${pr(24)}px;background:#fff;overflow:hidden}
+.cpr-row{min-height:${pr(88)}px;padding:0 ${pr(32)}px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cpr-row span{color:#404040;font:400 ${pr(28)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-row b{font:700 ${pr(28)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-row b.ok{color:#0B7A57}
+.cpr-row b.warn{color:#96610A}
+.cpr-act{margin-top:${pr(32)}px}
+.cpr-act button{width:100%;height:${pr(88)}px;border:0;border-radius:999px;font:600 ${pr(28)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-act .pri{background:#000;color:#fff}
+.cpr-act .sec{background:#EEEEEE;color:#000}
+.cpr-act .pri.busy{color:transparent}
+.cpr-gate{padding:48px 8px 0;text-align:center}
+.cpr-gate b{display:block;font:800 ${pr(36)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-gate p{margin:8px 0 0;color:#6B6B6B;font:400 ${pr(26)}px/1.45 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-gate button{margin-top:14px;height:${pr(88)}px;padding:0 ${pr(40)}px;border:0;border-radius:999px;background:#000;color:#fff;font:600 ${pr(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-sk i{display:block;height:64px;margin-bottom:12px;border-radius:12px;background:#ECEFF3}
+.cpr-mask{position:absolute;inset:0;background:rgba(0,0,0,.56);z-index:30}
+.cpr-sheet{position:absolute;left:0;right:0;bottom:0;z-index:31;background:#fff;border-radius:24px 24px 0 0;padding:22px 18px 28px}
+.cpr-sheet b{display:block;font:700 18px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-sheet p{margin:10px 0 0;color:#404040;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-sheet .row{display:flex;gap:8px;align-items:flex-start;margin-top:14px;color:#404040;font:400 14px/1.45 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-sheet .acts{display:flex;flex-direction:column;gap:8px;margin-top:18px}
+.cpr-sheet button{height:48px;border:0;border-radius:999px;font:600 16px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cpr-sheet .go{background:#D0323B;color:#fff}
+.cpr-sheet .no{background:#EEEEEE;color:#000}
+`;
+    document.head.appendChild(st);
+  }
+  const BIND = { title: '绑定个人收款', msg: '收入将分账到你本人的微信，绑定后可随时解除。', ok: '同意并绑定', cancel: '取消', then: { state: 'binding' } };
+
   P.page({
     id: 'club-payout', title: '个人收款', area: '俱乐部 · 主理人', route: '/pages/club/payout-receiver/index',
-    states: ['normal', 'bound', 'paused', 'binding', 'bind-failed', 'unbind-failed', 'loading', 'error', 'missing-param', 'no-club'],
-    refs: { 'missing-param': 'F315-club-payout-receiver-missing-param' },
-    nav: { title: '' },
-    sheets: {
-      unbind: () => B.dangerSheet({ title: '解除个人收款？', rows: [['warn', '解除后新的俱乐部收入会暂停，重新绑定后继续']], confirm: '解除绑定', on: { busy: '', 'busy-then': { state: 'normal', toast: '已解除绑定' } } }),
-    },
+    large: false,
+    states: ['normal', 'bound', 'bound-wait', 'paused', 'binding', 'bind-failed', 'login-failed', 'unbind', 'unbind-failed', 'loading', 'error', 'error-net', 'error-clubs', 'missing', 'no-club'],
+    refs: { missing: 'F315-club-payout-receiver-missing-param' },
+    nav: () => ({ title: '' }),
     render: ({ state }) => {
-      const head = B.pt('个人收款');
-      if (state === 'loading') return head + B.loading('正在加载个人收款');
-      if (state === 'error') return head + ui.error({ title: '个人收款加载失败', detail: '网络异常，请重试', label: '重新加载' });
-      if (state === 'missing-param') return head + ui.empty({ icon: 'warn', title: '没有找到这个俱乐部', action: { label: '返回', primary: false, on: { back: '' } } });
-      if (state === 'no-club') return head + ui.empty({ icon: 'people', title: '还没有自己的俱乐部', action: { label: '创建俱乐部', on: { push: 'club-create' } } });
-      const s = state === 'bound' || state === 'unbind-failed' ? { t: '已绑定', c: 'ok' } : state === 'paused' ? { t: '已暂停', c: 'warn' } : { t: '未绑定', c: '' };
-      const rows = [B.row({ title: '状态', value: s.t, tone: s.c })];
-      if (state === 'paused') rows.push(B.row({ title: '原因', value: '绑定尚未确认' }));
-      rows.push(B.row({ title: '收款', value: '平台开通后开始' }));
+      const title = '<h1 class="cpr-title">个人收款</h1>';
+      if (state === 'loading') return `<div class="cpr">${title}<div class="cpr-sk" role="status"><i></i><i></i></div></div>`;
+      if (state === 'error' || state === 'error-net' || state === 'error-clubs') {
+        const sub = state === 'error-net' ? '网络异常，请重试' : state === 'error-clubs' ? '俱乐部信息加载失败' : '个人收款状态暂不可用';
+        return `<div class="cpr">${title}<div class="cpr-gate"><b>个人收款加载失败</b><p>${sub}</p><button data-state="normal">重新加载</button></div></div>`;
+      }
+      if (state === 'missing') return `<div class="cpr">${title}<div class="cpr-gate">${I('warn', 28)}<b>没有找到这个俱乐部</b><button data-back>返回</button></div></div>`;
+      if (state === 'no-club') return `<div class="cpr">${title}<div class="cpr-gate"><b>还没有自己的俱乐部</b><button data-push="club-create">创建俱乐部</button></div></div>`;
+      const paused = state === 'paused';
+      const bound = state === 'bound' || state === 'bound-wait' || paused;
+      const tone = state === 'bound' || state === 'bound-wait' ? 'ok' : paused ? 'warn' : '';
+      const label = state === 'bound' || state === 'bound-wait' ? '已绑定' : paused ? '已暂停' : '未绑定';
+      const showPay = state !== 'bound';
+      const rows = `<div class="cpr-row" aria-label="状态，${label}"><span>状态</span><b class="${tone}">${label}</b></div>`
+        + (paused ? '<div class="cpr-row" aria-label="原因，绑定尚未确认"><span>原因</span><b>绑定尚未确认</b></div>' : '')
+        + (showPay ? '<div class="cpr-row" aria-label="收款，平台开通后开始"><span>收款</span><b>平台开通后开始</b></div>' : '');
       const busy = state === 'binding';
-      const bindDlg = { title: '绑定个人收款', msg: '收入将分账到你本人的微信，绑定后可随时解除。', ok: '同意并绑定', then: { state: 'binding' } };
-      const act = state === 'bound' ? '' : `<button class="btn primary${busy ? ' busy' : ''}"${busy ? ' disabled' : ` data-dialog='${esc(JSON.stringify(bindDlg))}'`}>${busy ? '' : state === 'paused' ? '重新绑定' : '同意并绑定'}</button>`;
-      const unbind = state === 'bound' || state === 'paused' || state === 'unbind-failed' ? '<button class="btn secondary" data-sheet="unbind">解除绑定</button>' : '';
-      return `${head}<div class="clubs-b-card">${rows.join('')}</div><div class="clubs-b-cta">${act}${unbind}</div>
-        <div class="clubs-b-note" style="margin-top:14px">只认服务端给的绑定状态，不在端上推断资金结果。</div>`;
+      let acts = '';
+      if (!bound) acts += `<div class="cpr-act"><button class="pri${busy ? ' busy' : ''}" type="button" ${busy ? 'disabled' : `data-dialog='${esc(JSON.stringify(BIND))}'`}>${busy ? '' : '同意并绑定'}</button></div>`;
+      else if (paused) acts += `<div class="cpr-act"><button class="pri${busy ? ' busy' : ''}" type="button" ${busy ? 'disabled' : `data-dialog='${esc(JSON.stringify(BIND))}'`}>重新绑定</button></div>`;
+      if (bound) acts += `<div class="cpr-act"><button class="sec" type="button" data-state="unbind">解除绑定</button></div>`;
+      const sheet = state === 'unbind' || state === 'unbind-failed'
+        ? `<div class="cpr-mask" data-state="${state === 'unbind-failed' ? 'bound' : 'bound'}"></div><div class="cpr-sheet" role="dialog" aria-label="解除个人收款？"><b>解除个人收款？</b><div class="row">${I('warn', 16)}<span>解除后新的俱乐部收入会暂停，重新绑定后继续</span></div>${state === 'unbind-failed' ? '<p>解除失败，请重试</p>' : ''}<div class="acts"><button class="go" type="button" data-td="unbind">解除绑定</button><button class="no" type="button" data-state="bound">取消</button></div></div>`
+        : '';
+      return `<div class="cpr">${title}<div class="cpr-card">${rows}</div>${acts}</div>${sheet}`;
     },
-    bind: (root, { state }) => {
-      if (state === 'binding') setTimeout(() => { if (root.isConnected) { P.nav.setState('bound'); P.toast('已绑定'); } }, 1100);
-      if (state === 'bind-failed') setTimeout(() => { if (root.isConnected) P.toast('绑定失败，请重试'); }, 300);
-      if (state === 'unbind-failed') setTimeout(() => {
-        if (!root.isConnected) return;
-        P.openDialog({ title: '没能完成', msg: '解除失败，请重试', ok: '重试', cancel: '先不弄了', icon: 'error', then: { close: '' } });
-        const ok = document.querySelector('#dialog .acts .rv-btn.pri');
-        if (ok) ok.addEventListener('click', () => P.toast('网络异常，请重试'), { once: true });
-      }, 300);
+    bind(el, ctx) {
+      el.querySelectorAll('[data-td="unbind"]').forEach((node) => {
+        node.addEventListener('click', (ev) => { ev.stopPropagation(); P.nav.setState('normal'); P.toast('已解除绑定'); });
+      });
+      if (ctx.state === 'binding') setTimeout(() => { if (el.isConnected) { P.nav.setState('bound'); P.toast('已绑定'); } }, 900);
+      if (ctx.state === 'bind-failed') setTimeout(() => { if (el.isConnected) P.toast('绑定失败，请重试'); }, 280);
+      if (ctx.state === 'login-failed') setTimeout(() => { if (el.isConnected) P.toast('微信登录失败，请重试'); }, 280);
     },
   });
 })(window.Proto);
