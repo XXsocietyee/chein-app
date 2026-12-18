@@ -37,7 +37,7 @@
     'publishkit': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publishkit/index/index 分包占位，进入后回到首页' },
     'publish-template': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/template-intro/index' },
     'template-editor': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/temp/index 登录与加载失败文案；编辑器正文未逐行对完' },
-    'publish-activity': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/activity/index' },
+    'publish-activity': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/publish/activity/index。对照 denied、login、checking、form、content、tickets' },
     'my-projects': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageA/pages/myproject/index。对照 subpackageA-myproject__ready.jpg、__topic__scroll1.jpg、__template.jpg、__activity.jpg' },
     'play-session': { kind: 'redesign', status: 'pending', date: '12-17', note: '游戏内导航：在地图弹窗里逐向导航，故事线自动打开' },
     'orienteering': { kind: 'redesign', status: 'pending', date: '12-17', note: '城市定向：地图弹窗内导航' },

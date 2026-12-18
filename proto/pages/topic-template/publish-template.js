@@ -337,6 +337,47 @@
     .topic-template-pa-consent i svg{width:12px;height:12px}
     .topic-template-pa-bar .btn.secondary{flex:0 0 96px}
     .topic-template-pa-bar .btn.primary.is-off{opacity:.45}
+    .screen[data-page="publish-activity"]{background:#F3F4F4;color:#000}
+    .phone:has(.stack>.screen[data-page="publish-activity"]:last-child) .status{color:#000}
+    .screen[data-page="publish-activity"] .lt{color:#000!important;margin-top:20px!important;margin-bottom:8px!important;font:800 29px/1.22 var(--sysd)!important}
+    .screen[data-page="publish-activity"] .nav .glass-btn{color:#000;background:transparent;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot{color:#6B6B6B;font:400 11px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot i{width:6px;height:6px;background:#DBDBDB}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot.cur{color:#000;font-weight:600}
+    .screen[data-page="publish-activity"] .topic-template-pa-dot.cur i,.screen[data-page="publish-activity"] .topic-template-pa-dot.done i{width:6px;background:#000}
+    .screen[data-page="publish-activity"] .topic-template-pa-f>label{color:#000;font:600 14px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-f>label em{color:#E5484D}
+    .screen[data-page="publish-activity"] .topic-template-pa-c{background:#fff;border:1px solid #E8E8E8;border-radius:8px;box-shadow:none}
+    .screen[data-page="publish-activity"] .topic-template-pa-c input,.screen[data-page="publish-activity"] .topic-template-pa-c textarea,.screen[data-page="publish-activity"] .topic-template-pa-c .v{color:#000}
+    .screen[data-page="publish-activity"] .topic-template-pa-c .ph,.screen[data-page="publish-activity"] .topic-template-pa-c input::placeholder,.screen[data-page="publish-activity"] .topic-template-pa-c textarea::placeholder{color:#737373}
+    .screen[data-page="publish-activity"] .topic-template-bar{background:#F3F4F4;border-top:1px solid #E8E8E8;backdrop-filter:none;-webkit-backdrop-filter:none}
+    .screen[data-page="publish-activity"] .topic-template-pa-bar .btn.secondary{flex:0 0 85px;height:44px;background:#EEEEEE;color:#000;border:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-bar .btn.primary{height:44px;background:#000;color:#fff}
+    .screen[data-page="publish-activity"] .topic-template-pa-bar .btn.primary.is-off{background:#fff;color:#C4C4C4;opacity:1}
+    .screen[data-page="publish-activity"] .sk{background:#E4E4E4}
+    .topic-template-pa-gate{display:flex;flex-direction:column;align-items:center;text-align:center;padding:72px 16px 24px;color:#000}
+    .topic-template-pa-gate b{font:600 14px/1.4 var(--sys);color:#000}
+    .topic-template-pa-gate .sub{margin-top:8px;font-size:14px;color:#6B6B6B;line-height:1.4}
+    .topic-template-pa-gate .btn{margin-top:12px;height:44px;width:auto;padding:0 22px;background:#000;color:#fff;font:600 15px var(--sys)}
+    .topic-template-pa-fill{flex:1;display:flex;min-height:0}
+    .topic-template-pa-fill>.topic-template-pa-gate{flex:1;justify-content:center;padding:24px 16px}
+    .topic-template-pa-gate.lg b{font-size:18px}
+    .screen[data-page="publish-activity"] .topic-template-pa-cover{min-height:88px;padding:12px;align-items:flex-start;justify-content:flex-start}
+    .screen[data-page="publish-activity"] .topic-template-pa-plus,.screen[data-page="publish-activity"] .topic-template-pa-thumb{width:80px;height:80px;border-radius:8px;border:1px dashed #C8C8C8;background:#F3F4F4;color:#8A8A8A;display:grid;place-items:center;position:relative;overflow:hidden;padding:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-thumb img{width:100%;height:100%;object-fit:cover}
+    .screen[data-page="publish-activity"] .topic-template-pa-thumb .x{position:absolute;top:-2px;right:-2px;width:22px;height:22px;border-radius:11px;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
+    .screen[data-page="publish-activity"] .topic-template-pa-co-box{background:#fff;border:1px solid #E8E8E8;border-radius:8px;min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+    .screen[data-page="publish-activity"] .topic-template-pa-co-box.has{align-items:stretch}
+    .screen[data-page="publish-activity"] .topic-template-pa-addmore{width:100%;min-height:44px;background:none;border:0;color:#111;font:400 14px var(--sys);display:flex;align-items:center;justify-content:center;gap:4px}
+    .screen[data-page="publish-activity"] .topic-template-pa-co-box.has .topic-template-pa-addmore{border-top:1px solid #E8E8E8}
+    .screen[data-page="publish-activity"] .topic-template-pa-tk{margin:0;padding:0;background:none;border-radius:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-split{display:flex;gap:10px;margin:0 16px}
+    .screen[data-page="publish-activity"] .topic-template-pa-split>.topic-template-pa-f{flex:1;min-width:0;margin-left:0;margin-right:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-review{margin:4px 16px 8px;padding:12px 14px;border-radius:12px;background:#F0F0F0;border:0}
+    .screen[data-page="publish-activity"] .topic-template-pa-review b{color:#000;font:700 13px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-review p{color:#6B6B6B;font-size:12px;line-height:1.45}
+    .screen[data-page="publish-activity"] .topic-template-pa-addtk{display:flex;align-items:center;justify-content:center;gap:4px;margin:8px auto 18px;height:40px;padding:0 18px;background:#EEEEEE;color:#000;border:0;border-radius:999px;font:600 14px var(--sys)}
+    .screen[data-page="publish-activity"] .topic-template-pa-c textarea{min-height:110px}
     .topic-template-pa-tsw{display:flex;align-items:stretch;gap:8px;padding:0 16px 12px}
     .topic-template-pa-tp{flex:1;border-radius:12px;background:rgba(255,255,255,.06);border:1.5px solid transparent;padding:10px 12px;cursor:pointer;text-align:left;color:var(--ink)}
     .topic-template-pa-tp small{display:block;font-size:12px;color:var(--ink3)}
@@ -1216,8 +1257,8 @@
   const STEP_STATE = ['normal', 'step2', 'step3'];
   const ACT_CATS = ['城市漫步', '解谜探案', '美食探店', '摄影外拍', '户外运动', '亲子活动', '文化讲座', '夜游', '手作体验'];
   const POIS = [{ key: '外滩源', label: '外滩源', sub: '黄浦区圆明园路 169 号' }, { key: '武康大楼', label: '武康大楼', sub: '徐汇区淮海中路 1850 号' }, { key: '豫园', label: '豫园', sub: '黄浦区福佑路 168 号' }, { key: '思南公馆', label: '思南公馆', sub: '黄浦区复兴中路 505 号' }, { key: '苏州河 · 四行仓库', label: '苏州河 · 四行仓库', sub: '静安区光复路 1 号' }];
-  const ticket = (name, price, stock) => ({ id: uid('t'), name: name || '', price: price == null ? '' : String(price), stock: stock == null ? 20 : stock });
-  const freshAC = () => ({ name: '', addr: '', start: null, end: null, cats: [], desc: '', cover: '', tpl: '', collabs: [], tickets: [ticket('', '', 20)], realName: '', idCard: '', consent: false, registered: false, errors: {}, dirty: false, just: '' });
+  const ticket = (name, price, stock) => ({ id: uid('t'), name: name || '', price: price == null ? '' : String(price), stock: stock == null ? 0 : stock });
+  const freshAC = () => ({ name: '', addr: '', start: null, end: null, cats: [], desc: '', cover: '', tpl: '', collabs: [], tickets: [ticket('', '', 0)], realName: '', idCard: '', consent: false, registered: false, identityRequired: false, errors: {}, dirty: false, just: '' });
   let AC = freshAC();
   ROOTS.ac = () => AC;
   const DAYS = (() => { const out = []; const base = new Date(2026, 11, 11); for (let i = 0; i < 60; i++) { const d = new Date(base.getTime() + i * 86400000); out.push({ y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), w: '日一二三四五六'[d.getDay()] }); } return out; })();
@@ -1247,7 +1288,7 @@
         if (t.price === '' || isNaN(+t.price) || +t.price < 0) e['tp' + i] = '请填写不小于 0 的有效票价';
         if (!(+t.stock > 0)) e['ts' + i] = '请填写有效的库存数量';
       });
-      if (!AC.registered) {
+      if (AC.identityRequired && !AC.registered) {
         if (!AC.realName.trim()) e.realName = '请填写真实姓名';
         if (!/^\d{17}[\dXx]$/.test(AC.idCard)) e.idCard = '请填写 18 位身份证号';
         if (!AC.consent) e.consent = '请先同意实名核验说明';
@@ -1267,48 +1308,49 @@
     const e = AC.errors;
     if (step === 0) {
       return paF('name', '活动标题', `<div class="topic-template-pa-c"><input data-ptf="ac.name" data-errk="name" maxlength="30" value="${esc(AC.name)}" placeholder="活动标题" aria-label="活动标题"></div>`, e.name)
-        + paF('addr', '活动地点', `<div class="topic-template-pa-c" role="button" aria-label="选择活动地点"${act('acaddr')}>${AC.addr ? `<span class="v">${esc(AC.addr)}</span>` : '<span class="ph">选择活动地点</span>'}${I('pin', 16)}</div>`, e.addr)
-        + paF('date', '活动日期', `<div class="topic-template-pa-c" role="button" aria-label="设置活动时间"${act('actime')}><div class="topic-template-pa-dates"><span class="${AC.start ? '' : 'ph'}">${AC.start ? fmtT(AC.start) : '开始日期'}</span><span class="ph" style="flex:0">–</span><span class="${AC.end ? '' : 'ph'}">${AC.end ? fmtT(AC.end) : '结束日期'}</span></div>${I('calendar', 16)}</div>`, e.date)
+        + paF('addr', '活动地点', `<div class="topic-template-pa-c" role="button" aria-label="选择活动地点"${act('acaddr')}>${AC.addr ? `<span class="v">${esc(AC.addr)}</span>` : '<span class="ph">选择活动地点</span>'}</div>`, e.addr)
+        + paF('date', '活动日期', `<div class="topic-template-pa-c" role="button" aria-label="设置活动时间"${act('actime')}><div class="topic-template-pa-dates"><span class="${AC.start ? '' : 'ph'}">${AC.start ? fmtT(AC.start) : '开始日期'}</span><span class="ph" style="flex:0">-</span><span class="${AC.end ? '' : 'ph'}">${AC.end ? fmtT(AC.end) : '结束日期'}</span></div>${I('calendar', 16)}</div>`, e.date)
         + paF('cats', '活动类型', `<div class="topic-template-pa-c" role="button" aria-label="选择活动类型"${act('accats')}>${AC.cats.length ? `<span class="v">${esc(AC.cats.join('、'))}</span>` : '<span class="ph">请选择活动类型</span>'}${I('chev', 14)}</div>`, e.cats);
     }
     if (step === 1) {
       const tpl = AC.tpl ? D.findGame(AC.tpl) : null;
       return paF('desc', '活动说明', `<div class="topic-template-pa-c"><textarea data-ptf="ac.desc" data-errk="desc" placeholder="活动说明" aria-label="活动说明">${esc(AC.desc)}</textarea></div>`, e.desc)
-        + paF('cover', '活动封面', `<button class="topic-template-pa-upl" aria-label="${AC.cover ? '更换活动封面' : '上传活动封面'}"${act('accover')}>${AC.cover ? `<img src="${AC.cover}" alt=""><span class="x" role="button" aria-label="删除活动封面"${act('accoverrm')}>${I('xmark', 12)}</span>` : `${I('camera', 24)}上传封面`}</button>`, e.cover)
+        + paF('cover', '活动封面', `<div class="topic-template-pa-c topic-template-pa-cover">${AC.cover ? `<button class="topic-template-pa-thumb" aria-label="更换活动封面"${act('accover')}><img src="${AC.cover}" alt=""><span class="x" role="button" aria-label="删除活动封面"${act('accoverrm')}>${I('xmark', 12)}</span></button>` : `<button class="topic-template-pa-plus" aria-label="添加图片"${act('accover')}>${I('plus', 22)}</button>`}</div>`, e.cover)
         + paF('tpl', '选择模板', `<div class="topic-template-pa-c" role="button" aria-label="选择模板"${act('actpl')}>${tpl ? `<img src="${tpl.cover}" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover"><span class="v">${esc(tpl.title)}</span>` : '<span class="ph">请选择模板</span>'}${I('chev', 14)}</div>`, '', { optional: true });
     }
-    const owner = { name: P.data.me.name, avatar: P.data.me.avatar };
-    const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '日期待定';
-    return `${paF('co', '合作者', `<div class="${C}box" style="margin:0;padding:4px 0">
-        <div class="topic-template-pa-co">${avatarEl(owner, 'av')}<b>${esc(owner.name)}</b><span class="own">主理人</span></div>
-        ${AC.collabs.map((id) => { const p = PEOPLE.find((x) => x.id === id); return `<div class="topic-template-pa-co topic-template-insert">${avatarEl(p, 'av')}<b>${esc(p.name)}</b><button class="${C}ib del" aria-label="移除合作者 ${esc(p.name)}"${act('acco_rm', { id })}>${I('xmark', 15)}</button></div>`; }).join('')}
-        <div style="padding:4px 14px 10px"><button class="${C}add"${act('acco')}>${I('plus', 15)}添加合作者</button></div></div>`, '')}
-      ${AC.tickets.map((t, i) => `<div class="topic-template-pa-tk${AC.just === t.id ? ' topic-template-insert' : ''}${e['tn' + i] || e['tp' + i] || e['ts' + i] ? ' is-err' : ''}" data-ptid="${t.id}" id="pa-tk${i}">
-        <div class="topic-template-pa-tkhd"><span>票单名称${i + 1}<span class="${C}req">*</span></span>${i > 0 ? `<button class="btn danger small"${act('actkrm', { i })}>删除</button>` : ''}</div>
-        ${field(`ac.tickets.${i}.name`, t.name, '请输入票单名称', { errk: 'tn' + i, label: `票单名称${i + 1}` })}${errMsg(e['tn' + i])}
-        <div class="topic-template-pa-tkrow"><div><small>票面价格 *</small><div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.price" inputmode="numeric" value="${esc(t.price)}" placeholder="请输入价格" aria-label="票面价格"></div>${errMsg(e['tp' + i])}</div><div><small>票单库存 *</small><div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.stock" inputmode="numeric" value="${esc(t.stock)}" placeholder="请输入库存" aria-label="票单库存"></div>${errMsg(e['ts' + i])}</div></div></div>`).join('')}
+    const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '时间待补充';
+    const people = AC.collabs.map((id) => PEOPLE.find((x) => x.id === id)).filter(Boolean);
+    return `${paF('co', '合作者', `<div class="topic-template-pa-co-box${people.length ? ' has' : ''}">
+        ${people.map((p) => `<div class="topic-template-pa-co topic-template-insert">${avatarEl(p, 'av')}<b>${esc(p.name)}</b><button class="${C}ib del" aria-label="移除合作者 ${esc(p.name)}"${act('acco_rm', { id: p.id })}>${I('xmark', 15)}</button></div>`).join('')}
+        <button class="topic-template-pa-addmore"${act('acco')}>${I('plus', 16)}添加合作者</button></div>`, '')}
+      ${AC.tickets.map((t, i) => `<div class="${AC.just === t.id ? 'topic-template-insert' : ''}" data-ptid="${t.id}" id="pa-tk${i}">
+        ${paF('tn' + i, `票单名称${i + 1}`, `<div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.name" data-errk="tn${i}" value="${esc(t.name)}" placeholder="请输入票单名称" aria-label="票单名称${i + 1}"></div>${i > 0 ? `<button class="btn danger small" style="margin-top:8px"${act('actkrm', { i })}>删除</button>` : ''}`, e['tn' + i])}
+        <div class="topic-template-pa-split">
+          ${paF('tp' + i, '票面价格', `<div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.price" inputmode="numeric" value="${esc(t.price)}" placeholder="请输入价格" aria-label="票面价格"></div>`, e['tp' + i])}
+          ${paF('ts' + i, '票单库存', `<div class="topic-template-pa-c"><input data-ptf="ac.tickets.${i}.stock" inputmode="numeric" value="${esc(t.stock)}" placeholder="请输入库存" aria-label="票单库存"></div>`, e['ts' + i])}
+        </div></div>`).join('')}
       <div class="topic-template-pa-review"><b>${AC.editing ? '修改摘要' : '发布前摘要'}</b><p data-pa-summary>${esc(`${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`)}</p>${AC.editing ? '<p>本次保存只更新上面这些内容，不会改变活动的公开范围。</p>' : ''}</div>
-      <div style="display:flex;justify-content:center;margin:0 16px 18px"><button class="btn secondary small"${act('actkadd')}>${I('plus', 14)} 添加票单</button></div>
-      <div class="${C}sec" style="margin-top:6px"><b>发布者实名</b></div>
-      ${AC.registered ? `<p class="small muted" style="margin:0 20px 14px">已登记。如需变更实名信息，请联系平台客服。</p>` : paF('realName', '真实姓名', `<div class="topic-template-pa-c"><input data-ptf="ac.realName" data-errk="realName" maxlength="20" value="${esc(AC.realName)}" placeholder="与身份证一致" aria-label="真实姓名，必填"></div>`, e.realName)
+      <button class="topic-template-pa-addtk"${act('actkadd')}>${I('plus', 14)} 添加票单</button>
+      ${AC.identityRequired ? `<div class="topic-template-pa-f" style="margin-top:8px"><label style="font-weight:700">发布者实名</label></div>
+      ${AC.registered ? `<p class="small" style="margin:0 20px 14px;color:#6B6B6B">已登记。如需变更实名信息，请联系平台客服。</p>` : paF('realName', '真实姓名', `<div class="topic-template-pa-c"><input data-ptf="ac.realName" data-errk="realName" maxlength="20" value="${esc(AC.realName)}" placeholder="与身份证一致" aria-label="真实姓名，必填"></div>`, e.realName)
         + paF('idCard', '身份证号', `<div class="topic-template-pa-c"><input data-ptf="ac.idCard" data-errk="idCard" maxlength="18" value="${esc(AC.idCard)}" placeholder="18 位" aria-label="身份证号，必填"></div>`, e.idCard)
-        + `<button class="topic-template-pa-consent${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${e.consent ? `<div style="margin:-8px 16px 14px">${errMsg(e.consent)}</div>` : ''}`}
+        + `<button class="topic-template-pa-consent${AC.consent ? ' on' : ''}" role="checkbox" aria-checked="${AC.consent}"${act('acconsent')}><i>${AC.consent ? I('check', 12) : ''}</i><span>同意向城瘾提供真实姓名与身份证号，仅用于发布人身份核验，不对外展示</span></button>${e.consent ? `<div style="margin:-8px 16px 14px">${errMsg(e.consent)}</div>` : ''}`}` : ''}
       ${state === 'failed' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>${AC.editing ? '修改没有保存' : '活动尚未发布'}</b>${AC.editing ? '保存失败，请重试' : '发布失败，请重试'}<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}
       ${state === 'net-fail' ? `<div class="${C}banner err" role="alert">${I('warn', 18)}<div style="flex:1"><b>${AC.editing ? '修改没有保存' : '活动尚未发布'}</b>还没确认是否保存成功，再提交一次即可，不会重复保存<button class="btn danger small" style="display:flex"${act('acsubmit')}>重试</button></div></div>` : ''}`;
   }
   function activityBody(state) {
     const pageTitle = AC.editing ? '编辑活动' : '发布活动';
-    if (state === 'loading') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.skeleton('cards')}</div>`;
+    if (state === 'loading' || state === 'checking') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.skeleton('cards')}</div>`;
     if (state === 'load-error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '活动加载失败', detail: '活动加载失败，请重试' })}</div>`;
     if (state === 'error') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.error({ title: '暂时无法确认身份', detail: '身份校验失败，请重试' })}</div>`;
-    if (state === 'signed-out') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="state-box"><span class="ico">${I('person', 26)}</span><b>登录后发布活动</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
-    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div>${ui.noPermission({ title: '暂时不能发布活动', detail: '发布单场活动需要俱乐部主理人身份。', action: { label: '返回', on: { back: '' } } })}</div>`;
+    if (state === 'signed-out') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="topic-template-pa-gate"><b>登录后发布活动</b><button class="btn primary" data-push="login">去登录</button></div></div>`;
+    if (state === 'no-permission') return `<div class="topic-template-pa"><div class="lt">发布活动</div><div class="topic-template-pa-fill"><div class="topic-template-pa-gate lg"><b>暂时不能发布活动</b><span class="sub">发布单场活动需要俱乐部主理人身份。</span><button class="btn primary" data-back>返回</button></div></div></div>`;
     if (state === 'success' || state === 'updated') {
       const updated = state === 'updated' || AC.editing;
       const meta = (AC.start ? fmtT(AC.start) + ' · ' : '') + AC.tickets.length + ' 个票种';
       return `<div class="topic-template-pa"><div class="lt">${updated ? '编辑活动' : '发布活动'}</div><div class="${C}res"><div class="big ok">${I('check', 40)}</div><h2>${updated ? '活动已更新' : '活动已发布'}</h2><p>${updated ? '保存成功，活动已进入项目列表。' : '发布成功，活动已进入项目列表。'}</p><p class="small muted">${esc(meta)}</p></div></div>`;
     }
-    const step = state === 'step2' ? 1 : state === 'step3' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
+    const step = state === 'step2' ? 1 : state === 'step3' || state === 'identity' || state === 'submitting' || state === 'failed' || state === 'editing' || state === 'net-fail' ? 2 : 0;
     const busy = state === 'submitting';
     const canGo = !Object.keys(stepErrors(step)).length;
     return `<div class="topic-template-pa${busy ? ' is-busy' : ''}"><div class="lt">${pageTitle}</div>
@@ -1323,7 +1365,7 @@
     const b = scr.querySelector('.topic-template-pa-bar .btn.primary'); if (!b) return;
     const ok = !Object.keys(stepErrors(curStep())).length; b.classList.toggle('is-off', !ok);
     const sm = scr.querySelector('[data-pa-summary]');
-    if (sm) { const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '日期待定'; sm.textContent = `${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`; }
+    if (sm) { const dateText = AC.start ? fmtT(AC.start) + (AC.end ? ' 至 ' + fmtT(AC.end) : '') : '时间待补充'; sm.textContent = `${AC.name || '未命名活动'}，${dateText}，地点：${AC.addr || '待选择'}，共 ${AC.tickets.length} 种票单。`; }
   }
   document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('[data-ptf^="ac."]')) { AC.dirty = true; refreshBar(); } });
   ACTS.acgo = (el) => {
@@ -1381,7 +1423,7 @@
   ACTS.acco = () => { CP.target = 'ac'; CP.q = ''; P.openSheet('collab'); };
   ACTS.acco_rm = (el) => { AC.collabs = AC.collabs.filter((x) => x !== el.dataset.id); P.toast('已移除合作者'); paintAC(); };
   ACTS.acnum = (el) => { const cur = +getPath(el.dataset.k) || 0; const v = Math.max(0, cur + +el.dataset.d); setPath(el.dataset.k, String(v)); AC.dirty = true; const m = el.dataset.k.match(/tickets\.(\d+)\.(\w+)/); if (m) delete AC.errors[(m[2] === 'price' ? 'tp' : 'ts') + m[1]]; paintAC(); };
-  ACTS.actkadd = () => { const t = ticket('', '', 20); AC.tickets.push(t); AC.just = t.id; paintAC(); AC.just = ''; const el = document.querySelector(`[data-ptid="${t.id}"]`); if (el) scrollToEl(el); };
+  ACTS.actkadd = () => { const t = ticket('', '', 0); AC.tickets.push(t); AC.just = t.id; paintAC(); AC.just = ''; const el = document.querySelector(`[data-ptid="${t.id}"]`); if (el) scrollToEl(el); };
   ACTS.actkrm = (el) => { const i = +el.dataset.i; const t = AC.tickets[i]; PENDING = () => animateOut(document.querySelector(`[data-ptid="${t.id}"]`), () => { AC.tickets.splice(i, 1); AC.errors = {}; paintAC(); }); P.openDialog({ title: `删除票单${i + 1}？`, msg: t.name ? `「${t.name}」会被删除。` : '这个票单会被删除。', ok: '删除', danger: true, then: { ttact: 'pt-confirm' } }); };
   ACTS.acconsent = () => { AC.consent = !AC.consent; delete AC.errors.consent; paintAC(); };
   ACTS.acsubmit = () => {
@@ -1441,7 +1483,7 @@
 
   P.page({
     id: 'publish-activity', title: '发布活动', area: '发布', route: '/pages/publish/activity/index',
-    states: ['normal', 'step2', 'step3', 'no-permission', 'submitting', 'success', 'updated', 'failed', 'net-fail', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
+    states: ['normal', 'step2', 'step3', 'identity', 'no-permission', 'submitting', 'success', 'updated', 'failed', 'net-fail', 'checking', 'loading', 'load-error', 'error', 'signed-out', 'editing', 'tpl-loading', 'tpl-error', 'tpl-empty', 'collab-error', 'collab-empty', 'collab-more'],
     refs: { normal: 'B53-pubactivity-init', 'no-permission': 'B53-pubactivity-init' },
     nav: ({ state }) => ({ title: '', left: `<button class="glass-btn" aria-label="返回"${['normal', 'step2', 'step3', 'failed', 'editing', 'net-fail'].includes(state) ? act('accancel') : ' data-back'}>${I('back', 21)}</button>` }),
     sheets: { choice: () => SHEETS.choice(), accats: () => SHEETS.accats(), actpl: () => SHEETS.actpl(), collab: () => SHEETS.collab(), time: () => SHEETS.time() },
@@ -1451,8 +1493,8 @@
         AC.clubId = params.clubId;
         AC.clubName = (named && named.name) || AC.clubName || '';
       }
-      if (state === 'step2') sampleAC();
-      if (['step3', 'submitting', 'failed', 'success', 'editing', 'updated', 'net-fail'].includes(state)) sampleAC3();
+      AC.identityRequired = state === 'identity';
+      if (['submitting', 'failed', 'success', 'editing', 'updated', 'net-fail'].includes(state)) sampleAC3();
       if (state === 'editing') AC.editing = true;
       else if (!['failed', 'net-fail', 'submitting', 'success', 'updated'].includes(state)) AC.editing = false;
       if (state === 'editing') AC.dirty = true;
