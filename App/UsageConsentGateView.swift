@@ -228,7 +228,7 @@ private struct UsageConsentLaunchGate: ViewModifier {
                     policy.decline(); declinedThisLaunch = true; presented = false; onDecline()
                 })
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
     }
@@ -262,7 +262,7 @@ struct UsageConsentSignInRequirement: View {
                 try? policy.agree(agreementChecked: true); granted = policy.granted; presented = false
             }, onDecline: { policy.decline(); granted = false; presented = false })
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
     }
