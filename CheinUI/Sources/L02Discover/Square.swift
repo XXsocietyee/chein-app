@@ -1445,7 +1445,9 @@ struct L02Square: View {
         [
             (CheinCopy(zh: "查看主页", en: "View profile").text(lang), false, {
                 closePop()
-                session.open(CheinLink.to("friend-profile"), params: ["name": author.zh])
+                var params = ["name": author.zh]
+                if let id = livePost?.authorID { params["memberID"] = String(id) }
+                session.open(CheinLink.to("friend-profile"), params: params)
             }),
             (CheinCopy(zh: "发私信", en: "Send direct message").text(lang), false, {
                 closePop()

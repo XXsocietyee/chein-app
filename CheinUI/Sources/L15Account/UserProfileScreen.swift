@@ -397,9 +397,43 @@ struct UserProfileScreen: View {
         }
     }
 
+    /// Server member id, when the page was opened from live content.
+    private var memberID: Int? { params["memberID"].flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil } }
+
+    /// Live sessions report and block through the server; a sample profile (no member id) says it can't.
+    private func liveSafety(_ work: @escaping @MainActor (any CheinSafetyData, Int) async -> CheinSafetyResult,
+                            then done: @escaping @MainActor () -> Void) {
+        guard let safety = CheinSafety.data else { return done() }
+        guard let memberID else {
+            return hub.say(C("这里暂时还不能操作", "This isn't available here yet"), haptic: .warning)
+        }
+        Task { @MainActor in
+            let result = await work(safety, memberID)
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                return hub.say(C(text.zh, text.en), haptic: .warning)
+            }
+            done()
+        }
+    }
+
+    private func reportReasons() {
+        let reasons = ["垃圾广告或引流", "辱骂或人身攻击", "色情或低俗", "诈骗或虚假信息", "冒充他人", "其他"]
+        let english = ["Spam or lead generation", "Abuse or personal attacks", "Sexual or vulgar content", "Scam or misinformation", "Impersonation", "Other"]
+        hub.choose(C("选择举报原因", "Choose a report reason"), reasons.indices.map { index in
+            AccountAction(title: C(reasons[index], english[index])) {
+                liveSafety({ safety, id in await safety.report(.member(id: id), reason: reasons[index], note: "") }) {
+                    hub.say(C("举报已提交，我们会尽快处理", "Report submitted. We'll handle it soon"))
+                }
+            }
+        })
+    }
+
     private func more() {
         hub.choose(nil, [
-            AccountAction(title: C("举报", "Report")) { hub.go("report", params: ["target": "用户"]) },
+            AccountAction(title: C("举报", "Report")) {
+                if CheinSafety.data == nil { hub.go("report", params: ["target": "用户"]) } else { reportReasons() }
+            },
             AccountAction(title: C("拉黑", "Block"), destructive: true) {
                 hub.ask(
                     blockTitle,
@@ -407,8 +441,11 @@ struct UserProfileScreen: View {
                     confirm: C("拉黑", "Block"),
                     destructive: true
                 ) {
-                    withAnimation(CheinMotion.pop) { phase = "blocked" }
-                    hub.say(C("已拉黑", "Blocked"), haptic: .warning)
+                    let label = person.name.zh
+                    liveSafety({ safety, id in await safety.block(memberID: id, name: label) }) {
+                        withAnimation(CheinMotion.pop) { phase = "blocked" }
+                        hub.say(C("已拉黑", "Blocked"), haptic: .warning)
+                    }
                 }
             }
         ])
@@ -421,8 +458,10 @@ struct UserProfileScreen: View {
 
     private func unblock() {
         hub.ask(C("解除拉黑？", "Unblock?"), confirm: C("解除", "Unblock")) {
-            withAnimation(CheinMotion.pop) { phase = "normal" }
-            hub.say(C("已解除拉黑", "Unblocked"))
+            liveSafety({ safety, id in await safety.unblock(memberID: id) }) {
+                withAnimation(CheinMotion.pop) { phase = "normal" }
+                hub.say(C("已解除拉黑", "Unblocked"))
+            }
         }
     }
 
