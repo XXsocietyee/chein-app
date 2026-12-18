@@ -38,22 +38,22 @@
   const phEmptyTitle = (f) => (f === 1 ? '还没有获得积分的记录' : '还没有使用积分的记录');
   P.page({
     id: 'points-history', title: '积分明细', area: '积分与提现', route: '/subpackageMember/points-history/index',
-    states: ['normal', 'loading', 'empty', 'error', 'signed-out', 'income-empty', 'expense-empty', 'more', 'end', 'refresh-fail'],
+    states: ['normal', 'income', 'loading', 'empty', 'error', 'signed-out', 'income-empty', 'expense-empty', 'more', 'end', 'refresh-fail'],
     nav: { title: '积分明细' },
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看', detail: ' ' });
       if (state === 'loading') return `<div class="xm-ph-sk">${'<div class="sk" style="height:64px"></div>'.repeat(3)}</div>`;
       if (state === 'error') return ui.error({ title: '积分明细加载失败', detail: ' ', label: '重试' });
-      if (state === 'empty') return ui.empty({ title: '还没有积分记录' });
+      if (state === 'empty') return ui.artEmpty({ title: '还没有积分记录', fill: true, lg: true });
       if (state === 'income-empty' || state === 'expense-empty') {
         const f = state === 'income-empty' ? 1 : 2;
-        return `<div class="xm-ph">${phChips(f)}${ui.empty({ title: phEmptyTitle(f) })}</div>`;
+        return `<div class="xm-ph">${phChips(f)}${ui.artEmpty({ title: phEmptyTitle(f), fill: true, lg: true })}</div>`;
       }
-      const groups = state === 'more' ? B.points : B.points.concat([B.pointsMore]);
+      const sel = state === 'income' || state === 'income-empty' ? 1 : 0;
       const foot = state === 'more'
         ? '<button type="button" class="xm-ph-more" data-tb="ph-more">加载更多</button>'
         : state === 'end' ? '<div class="xm-ph-more end">已经到底了</div>' : '';
-      return `<div class="xm-ph">${phChips(0)}<div data-plist>${groups.map(phGroup).join('')}</div><div data-pempty hidden></div>${foot}</div>`;
+      return `<div class="xm-ph">${phChips(sel)}<div data-plist>${B.points.map(phGroup).join('')}</div><div data-pempty hidden></div>${foot}</div>`;
     },
     bind: (root, ctx) => {
       if (ctx.state === 'refresh-fail') P.toast('刷新失败，稍后再试');
@@ -79,22 +79,18 @@
         const foot = root.querySelector('.xm-ph-more');
         if (em) {
           em.hidden = n > 0;
-          em.innerHTML = n ? '' : ui.empty({ title: phEmptyTitle(f) });
+          em.innerHTML = n ? '' : ui.artEmpty({ title: phEmptyTitle(f), fill: true, lg: true });
         }
         if (foot) foot.hidden = n === 0;
       };
       tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => apply(Number(b.dataset.p))));
       B.act('ph-more', (el) => {
-        const box = root.querySelector('[data-plist]');
-        if (!box || box.querySelector('[data-ph-added]')) return;
-        const wrap = document.createElement('div');
-        wrap.innerHTML = phGroup(B.pointsMore);
-        const g = wrap.firstElementChild;
-        g.dataset.phAdded = '1';
-        box.appendChild(g);
-        el.remove();
-        const f = Number((tabs.querySelector('button.sel') || {}).dataset && tabs.querySelector('button.sel').dataset.p) || 0;
-        apply(f);
+        if (!el.isConnected || el.dataset.done) return;
+        el.dataset.done = '1';
+        const end = document.createElement('div');
+        end.className = 'xm-ph-more end';
+        end.textContent = '已经到底了';
+        el.replaceWith(end);
       });
     },
   });

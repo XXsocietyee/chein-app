@@ -24,7 +24,7 @@
     'coupon-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon-qr/index' },
     'participation-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/mycanyu/mycanyu' },
     'participation-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/mycanyuinfo/mycanyuinfo' },
-    'points-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/points-history/index' },
+    'points-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/points-history/index。对照 points-history__ready.jpg / __income.jpg：8 条节点打卡，获得与全部同一列表' },
     'withdraw-history': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/tixianjilu/tixianjilu' },
     'invoice-list': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice/index' },
     'invoice-apply': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/invoice-apply/index' },
