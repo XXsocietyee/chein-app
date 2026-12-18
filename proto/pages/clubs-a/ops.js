@@ -9,56 +9,149 @@
   const chev = () => I('chev', 14).replace('<svg', '<svg class="chev"');
   const box = (icon, title, sub, btns) => `<div class="state-box"><span class="ico">${I(icon, 26)}</span><b>${esc(title)}</b>${sub ? `<p>${esc(sub)}</p>` : ''}${btns || ''}</div>`;
 
-  /* =============================== 报名名册 =============================== */
-  const TEAMS = [
-    { id: 't1', name: '外滩夜行档案', date: '2026-08-09', signups: 6, img: A.img('d_frametu.jpg'), summary: '已支付 6 人 · 可退款 4 人 · 截止 08-09 18:00',
-      money: [['08-09 19:00 场', '¥408.00', '¥68.00', '¥340.00', false], ['08-10 20:00 场', '¥0.00', '¥0.00', '¥0.00', true]],
-      tickets: [{ name: '单人票', n: '5 / 20', regs: [['阿柚', true], ['Kiki', true], ['夜猫子', false], ['小满', false], ['城瘾玩家', false]] }, { name: '成员票', n: '1 / 4', regs: [['老周', true]] }, { name: '早鸟票', n: '0 人', regs: [] }] },
-    { id: 't2', name: '寻宝猎人 · 豫园篇', date: '2026-12-14', signups: 12, img: 'assets/treasure-hunter.jpg', summary: '已支付 12 人 · 可退款 12 人', money: [['12-14 14:00 场', '¥1,056.00', '¥0.00', '¥1,056.00', false]], tickets: [] },
+  /* 报名名册。theme-merchant。没有搜索；退款不在这一行，点进核销详情。 */
+  const ex = (r) => Math.round(r * 402 / 750);
+  const memberOf = (name) => (A.members.find((m) => m.name === name) || A.members[5]);
+  const REGS = [
+    { name: '阿柚', kind: 'done', text: '已核销' },
+    { name: 'Kiki', kind: 'done', text: '已核销' },
+    { name: '夜猫子', kind: 'pending', text: '待核销' },
+    { name: '小满', kind: 'pending', text: '待核销' },
+    { name: '城瘾玩家', kind: 'unknown', text: '—' },
   ];
-  function teamCard(t, i) {
-    return `<div class="clubs-a-team" data-team="${i}" style="animation-delay:${i * 70}ms"><div class="hd" data-ca="team" role="button" aria-expanded="false" aria-label="展开 ${esc(t.name)} 报名详情"><img src="${t.img}" alt=""><div class="mn"><b>${esc(t.name)}</b><span>${t.date} · 已报名 ${t.signups} 人</span></div>${I('chev', 16)}</div><div class="bd" hidden></div></div>`;
+  if (typeof document !== 'undefined' && !document.getElementById('cen-css')) {
+    const st = document.createElement('style');
+    st.id = 'cen-css';
+    st.textContent = `
+.screen[data-page="club-enroll"]{background:#F3F4F4;color:#000}
+.screen[data-page="club-enroll"]>.amb{display:none}
+.phone:has(#stack>.screen:last-child[data-page="club-enroll"]) .status{color:#000}
+.screen[data-page="club-enroll"]>.nav{color:#000;background:#F3F4F4}
+.screen[data-page="club-enroll"]>.nav .glass-btn{color:#000!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.screen[data-page="club-enroll"]>.nav::before,.screen[data-page="club-enroll"].scrolled>.nav::before{background:#F3F4F4!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;-webkit-mask-image:none!important;mask-image:none!important}
+.screen[data-page="club-enroll"].scrolled>.nav::after{display:none!important}
+.cen{padding-bottom:48px}
+.cen-title{margin:${ex(48)}px 0 ${ex(16)}px;padding:0 ${ex(32)}px;font:800 ${ex(58)}px/1.22 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-sub{padding:${ex(8)}px ${ex(32)}px ${ex(20)}px;color:#6B6B6B;font:400 ${ex(24)}px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-list{padding:0 ${ex(32)}px}
+.cen-team{background:#fff;border-radius:${ex(32)}px;margin-bottom:${ex(24)}px;overflow:hidden}
+.cen-hd{display:flex;align-items:center;width:100%;border:0;background:#fff;color:#000;padding:${ex(32)}px;text-align:left}
+.cen-cover{width:${ex(200)}px;height:${ex(200)}px;border-radius:${ex(16)}px;object-fit:cover;background:#f8fafc;flex:none}
+.cen-main{flex:1;min-width:0;padding:0 ${ex(24)}px}
+.cen-main b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:600 ${ex(36)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-main span{display:block;margin-top:${ex(12)}px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#6B6B6B;font:400 ${ex(28)}px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-arrow{flex:none;color:#6F6F6F;transform:rotate(90deg)}
+.cen-arrow.open{transform:rotate(-90deg)}
+.cen-bd{padding:0 ${ex(32)}px ${ex(8)}px;border-top:1px solid #E8E8E8}
+.cen-sum{padding:${ex(16)}px 0;color:#6B6B6B;font:400 ${ex(26)}px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-money{padding:${ex(16)}px 0;border-bottom:1px solid #E8E8E8}
+.cen-money .lb{font:500 ${ex(28)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-money .tag{margin-left:${ex(16)}px;color:#6B6B6B;font:400 ${ex(22)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-nums{display:flex;flex-wrap:wrap;gap:${ex(8)}px ${ex(24)}px;margin-top:${ex(8)}px;color:#404040;font:400 ${ex(22)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums}
+.cen-nums .net{color:#000;font-weight:600}
+.cen-ticket{padding:${ex(24)}px 0;border-bottom:1px solid #E8E8E8}
+.cen-ticket:last-child{border-bottom:0}
+.cen-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cen-top b{font:500 ${ex(28)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-top em{font:600 ${ex(28)}px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
+.cen-reg{display:flex;align-items:center;justify-content:space-between;min-height:${ex(88)}px;margin-top:${ex(16)}px}
+.cen-reg .l{display:flex;align-items:center;gap:${ex(14)}px;flex:1;min-width:0;border:0;background:none;color:#404040;padding:0;text-align:left;font:400 ${ex(24)}px/1.2 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-reg img{width:${ex(56)}px;height:${ex(56)}px;border-radius:50%;object-fit:cover;background:#f8fafc}
+.cen-ck{border:0;background:none;font:400 ${ex(22)}px/1 -apple-system,BlinkMacSystemFont,sans-serif;color:#6B6B6B}
+.cen-ck.done{color:#0B7A57}
+.cen-ck.pending{color:#96610A}
+.cen-empty{padding:${ex(16)}px 0;color:#6B6B6B;font:500 ${ex(22)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-float{position:absolute;left:50%;top:108px;transform:translateX(-50%);z-index:5;padding:${ex(8)}px ${ex(24)}px;border-radius:999px;background:#fff;color:#6B6B6B;font:400 ${ex(22)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+.cen-ierr{display:flex;align-items:center;gap:8px;margin:0 ${ex(32)}px ${ex(24)}px;color:#000}
+.cen-ierr .tx{flex:1;min-width:0}
+.cen-ierr b{display:block;font:600 ${ex(28)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-ierr span{display:block;margin-top:2px;color:#6B6B6B;font:400 ${ex(22)}px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-ierr button{border:0;background:none;color:#000;font:600 ${ex(26)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-gate{padding:36px ${ex(32)}px 0;text-align:center}
+.cen-gate b{display:block;font:600 ${ex(28)}px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-gate.lg b{font:800 ${ex(36)}px/1.3 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-gate p{margin:8px 0 0;color:#6B6B6B;font:400 ${ex(22)}px/1.45 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-gate button{margin-top:12px;height:${ex(88)}px;padding:0 ${ex(48)}px;border:0;border-radius:999px;background:#000;color:#fff;font:600 ${ex(24)}px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-sk{display:flex;flex-direction:column;gap:12px;padding:${ex(24)}px ${ex(32)}px}
+.cen-sk i{display:block;height:72px;border-radius:12px;background:#ECEFF3}
+.cen-mask{position:absolute;inset:0;background:rgba(0,0,0,.56);z-index:30}
+.cen-sheet{position:absolute;left:0;right:0;bottom:0;z-index:31;background:#fff;border-radius:24px 24px 0 0;padding:28px 22px 36px;text-align:center}
+.cen-sheet .mark{width:48px;height:48px;margin:0 auto 12px;border-radius:50%;border:2px solid #000;display:flex;align-items:center;justify-content:center;font:700 22px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-sheet b{display:block;font:700 18px/1.35 -apple-system,BlinkMacSystemFont,sans-serif}
+.cen-sheet p{margin:10px 0 0;color:#404040;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+`;
+    document.head.appendChild(st);
   }
-  function teamBody(t, fail) {
-    if (fail) return `<div class="clubs-a-ierr" style="margin:0 0 8px">${I('warn', 16)}<div><b>报名详情加载失败</b></div><button class="link" data-ca="team-retry">重试</button></div>`;
-    return `<div class="small muted" style="margin-bottom:10px">${t.summary}</div>
-      ${t.money.map(([l, p, r, n, x]) => `<div class="clubs-a-money"><b>${l}</b>${x ? ' <span class="chip">已取消</span>' : ''}<div class="nums"><span>实收 ${p}</span><span>已退 ${r}</span><span class="net">实收减退款 ${n}</span></div></div>`).join('')}
-      ${t.tickets.length ? t.tickets.map((k) => `<div class="clubs-a-ticket"><div class="top"><span>${k.name}</span><span class="muted">${k.n}</span></div>${k.regs.length ? k.regs.map(([n, ok], j) => `<div class="clubs-a-reg"><div class="l" ${at({ push: 'club-checkin', params: { registrationId: String(j + 1) } })} aria-label="查看 ${n} 的报名与退款"><img class="avatar" src="${(A.members.find((m) => m.name === n) || A.members[5]).avatar}" width="30" height="30" alt="">${n}</div><span class="ck${ok ? ' done' : ''}" ${at({ push: 'club-checkin', params: { registrationId: String(j + 1) }, pstate: ok ? 'normal' : 'pending' })} role="button" aria-label="查看 ${n} 的核销详情">${ok ? '已核销' : '待核销'}</span></div>`).join('') : '<div class="faint small" style="padding:6px 0">还没有人报名</div>'}</div>`).join('') : '<div class="faint small" style="text-align:center;padding:10px 0">该团暂无票种</div>'}`;
+
+  function regRow(r, i) {
+    const m = memberOf(r.name);
+    const go = `data-push="club-checkin" data-params='${esc(JSON.stringify({ registrationId: String(i + 1) }))}' data-pstate="${r.kind === 'done' ? 'normal' : 'pending'}"`;
+    return `<div class="cen-reg"><button class="l" type="button" ${go} aria-label="查看 ${esc(r.name)} 的报名与退款"><img src="${esc(m.avatar)}" alt="">${esc(r.name)}</button><button class="cen-ck ${r.kind}" type="button" ${go} aria-label="查看 ${esc(r.name)} 的核销详情">${esc(r.text)}</button></div>`;
   }
+  function teamHead(team, open) {
+    return `<button class="cen-hd" type="button" data-en="${team.key}" aria-expanded="${open ? 'true' : 'false'}" aria-label="${open ? '收起' : '展开'} ${esc(team.name)} 报名详情"><img class="cen-cover" src="${esc(team.img)}" alt=""><div class="cen-main"><b>${esc(team.name)}</b><span>${esc(team.date)} · 已报名 ${team.count} 人</span></div><span class="cen-arrow${open ? ' open' : ''}">${I('chev', 16)}</span></button>`;
+  }
+  function moneyBlock() {
+    return `<div class="cen-money"><div class="lb">08-09 19:00 场</div><div class="cen-nums"><span>实收 ¥408</span><span>已退 ¥68</span><span class="net">实收减退款 ¥340</span></div></div>
+      <div class="cen-money"><div class="lb">08-10 20:00 场<span class="tag">已取消</span></div><div class="cen-nums"><span>实收 ¥0</span><span>已退 ¥0</span><span class="net">实收减退款 ¥0</span></div></div>`;
+  }
+  function roster() {
+    return `${moneyBlock()}<div class="cen-ticket"><div class="cen-top"><b>单人票</b><em>5 / 20</em></div>${REGS.map(regRow).join('')}</div><div class="cen-ticket"><div class="cen-top"><b>成员票</b><em>1 / 4</em></div>${regRow({ name: '老周', kind: 'done', text: '已核销' }, 6)}</div>`;
+  }
+  const TEAMS = [
+    { key: '0', name: '外滩夜行档案', date: '2026-08-09', count: 6, img: 'assets/fe-night.jpg' },
+    { key: '1', name: '寻宝猎人 · 豫园篇', date: '2026-12-14', count: 12, img: 'assets/treasure-hunter.jpg' },
+  ];
+
   P.page({
     id: 'club-enroll', title: '报名名册', area: '俱乐部', route: '/pages/club/enroll/index',
-    states: ['normal', 'loading', 'empty', 'no-permission', 'error', 'offline', 'refreshing', 'stale'],
-    refs: { normal: 'C48-club-enroll-content', empty: 'C49-club-enroll-empty', 'no-permission': 'C50-club-enroll-noperm' },
-    nav: { title: '', right: [{ icon: 'search', label: '搜索报名人', on: { sheet: 'clubs-a-enroll-search' } }] },
+    large: false,
+    states: ['normal', 'open', 'no-tickets', 'detail-loading', 'detail-error', 'detail-net', 'loading', 'perm-error', 'perm-net', 'denied', 'no-club', 'teams-error', 'teams-net', 'empty', 'refreshing', 'stale', 'stale-net'],
+    refs: { normal: 'C48-club-enroll-content', empty: 'C49-club-enroll-empty', denied: 'C50-club-enroll-noperm' },
+    nav: () => ({ title: '' }),
     render: ({ state, params }) => {
-      const cl = A.club(params);
-      const head = A.pageTitle('报名名册');
-      if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'no-permission') return head + box('lock', '没有权限查看报名名册', '仅主理人或管理员可查看报名名册', '<button class="btn primary" data-back>返回</button>');
-      if (state === 'error') return head + ui.error({ title: '报名名册加载失败', label: '重新加载' });
-      if (state === 'offline') return head + ui.error({ icon: 'wifioff', title: '网络连接失败', label: '重新加载' });
-      if (state === 'empty') return head + box('flag', '还没有城市定向团', cl.name, '<button class="btn primary" data-back>返回</button>');
-      return `${head}<div class="clubs-a-sub" style="margin-top:-6px">${esc(cl.name)} · ${TEAMS.length} 个团</div>
-        ${state === 'refreshing' ? `<div class="clubs-a-pill" data-refreshing><span class="btn busy" style="background:none;color:var(--ink2);height:16px;width:16px"></span>正在更新报名名册…</div>` : ''}
-        ${state === 'stale' ? `<div data-stale>${A.inlineErr('报名名册暂未更新', '显示的是 3 分钟前的名册', '重试更新', 'data-ca="stale-retry"')}</div>` : ''}
-        ${TEAMS.map(teamCard).join('')}`;
+      const club = A.club(params).name;
+      const title = '<h1 class="cen-title">报名名册</h1>';
+      if (state === 'loading') return `<div class="cen">${title}<div class="cen-sk" role="status"><i></i><i></i><i></i><div class="cen-empty">正在确认报名名册查看权限</div></div></div>`;
+      if (state === 'perm-error') return `<div class="cen">${title}<div class="cen-gate"><b>暂时无法确认查看权限</b><p>俱乐部权限数据暂时不可用</p><button data-state="normal">重新检查</button></div></div>`;
+      if (state === 'perm-net') return `<div class="cen">${title}<div class="cen-gate"><b>网络连接失败</b><p>暂时无法确认查看权限</p><button data-state="normal">重新检查</button></div></div>`;
+      if (state === 'denied' || state === 'no-club') {
+        const denyTitle = state === 'no-club' ? '还没有可管理的俱乐部' : '没有权限查看报名名册';
+        const denySub = state === 'no-club' ? '成为俱乐部主理人后，可在这里查看报名名册' : '仅主理人或管理员可查看报名名册';
+        return `<div class="cen">${title}</div><div class="cen-mask" data-back></div><div class="cen-sheet" role="alertdialog" aria-label="${esc(denyTitle)}"><div class="mark">i</div><b>${esc(denyTitle)}</b><p>${esc(denySub)}</p></div>`;
+      }
+      if (state === 'empty') return `<div class="cen">${title}<div class="cen-gate lg"><b>还没有城市定向团</b><p>${esc(club)}</p><button data-back>返回</button></div></div>`;
+      const sub = `<div class="cen-sub">${esc(club)} · ${state === 'teams-error' || state === 'teams-net' ? 0 : TEAMS.length} 个团</div>`;
+      const float = state === 'refreshing' ? '<div class="cen-float" role="status">正在更新报名名册…</div>' : '';
+      const stale = state === 'stale' || state === 'stale-net'
+        ? `<div class="cen-ierr">${I('info', 18)}<div class="tx"><b>报名名册暂未更新</b><span>${state === 'stale-net' ? '报名名册更新失败，请检查网络后重试' : '报名名册更新失败，当前展示上次内容'}</span></div><button data-state="normal">重试更新</button></div>`
+        : '';
+      if (state === 'teams-error') return `<div class="cen">${title}${sub}<div class="cen-gate"><b>报名名册加载失败</b><button data-state="normal">重新加载</button></div></div>`;
+      if (state === 'teams-net') return `<div class="cen">${title}${sub}<div class="cen-gate"><b>网络连接失败</b><button data-state="normal">重新加载</button></div></div>`;
+      const openKey = state === 'no-tickets' ? '1' : (state === 'normal' || state === 'refreshing' || state === 'stale' || state === 'stale-net' ? '' : '0');
+      const bodyOf = (team) => {
+        if (team.key !== openKey) return '';
+        if (state === 'detail-loading') return `<div class="cen-bd"><div class="cen-sk"><i></i><i></i><div class="cen-empty">正在加载报名详情</div></div></div>`;
+        if (state === 'detail-error') return `<div class="cen-bd"><div class="cen-gate"><b>报名详情加载失败</b><button data-state="open">重试</button></div></div>`;
+        if (state === 'detail-net') return `<div class="cen-bd"><div class="cen-gate"><b>网络连接失败</b><button data-state="open">重试</button></div></div>`;
+        if (team.key === '1') return `<div class="cen-bd"><div class="cen-sum">已支付 12 人 · 可退款 12 人</div><div class="cen-money"><div class="lb">12-14 14:00 场</div><div class="cen-nums"><span>实收 ¥1056</span><span>已退 ¥0</span><span class="net">实收减退款 ¥1056</span></div></div><div class="cen-empty">该团暂无票种</div></div>`;
+        return `<div class="cen-bd"><div class="cen-sum">已支付 5 人 · 可退款 3 人 · 截止 2026-08-09 18:00</div>${roster()}</div>`;
+      };
+      const list = `<div class="cen-list">${TEAMS.map((t) => `<div class="cen-team">${teamHead(t, t.key === openKey)}${bodyOf(t)}</div>`).join('')}</div>`;
+      return `<div class="cen">${title}${sub}${stale}${list}</div>${float}`;
     },
-    bind: (root, ctx) => {
-      if (ctx.state === 'refreshing') setTimeout(() => { const r = root.querySelector('[data-refreshing]'); if (r) r.remove(); }, 1600);
-      let failOnce = true;
-      A.mount(root, null, {}, () => '', {
-        team: (el) => {
-          const card = el.closest('.clubs-a-team'); const bd = card.querySelector('.bd'); const t = TEAMS[+card.dataset.team];
-          const open = !card.classList.contains('open'); card.classList.toggle('open', open); el.setAttribute('aria-expanded', String(open)); bd.hidden = !open;
-          if (open) { bd.innerHTML = '<div class="sk" style="height:60px;margin-bottom:8px"></div><div class="sk" style="height:60px"></div>'; setTimeout(() => { const f = t.id === 't2' && failOnce; if (f) failOnce = false; bd.innerHTML = teamBody(t, f); }, 600); }
-        },
-        'team-retry': (el) => { const card = el.closest('.clubs-a-team'); const bd = card.querySelector('.bd'); bd.innerHTML = '<div class="sk" style="height:60px"></div>'; setTimeout(() => { bd.innerHTML = teamBody(TEAMS[+card.dataset.team], false); }, 600); },
-        'stale-retry': (el) => A.busy(el, 800, () => { root.querySelector('[data-stale]').remove(); P.toast('名册已更新'); }),
+    bind(el) {
+      el.querySelectorAll('[data-en]').forEach((node) => {
+        node.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const key = node.getAttribute('data-en');
+          const open = node.getAttribute('aria-expanded') === 'true';
+          if (open) P.nav.setState('normal');
+          else P.nav.setState(key === '1' ? 'no-tickets' : 'open');
+        });
       });
     },
   });
-  P.sheets['clubs-a-enroll-search'] = () => `<h4>搜索报名人</h4><div class="searchf" style="margin-bottom:12px">${I('search', 15)}<input placeholder="昵称或手机号后四位" aria-label="搜索报名人" autofocus></div><div class="group">${['阿柚', 'Kiki', '夜猫子'].map((n, i) => `<div class="cell" ${at({ push: 'club-checkin', params: { registrationId: String(i + 1) } })}><div class="tx"><b>${n}</b><span>外滩夜行档案 · 单人票</span></div>${chev()}</div>`).join('')}</div><div style="height:12px"></div>`;
-
   /* =============================== 入会申请 =============================== */
   const REQS = [
     { id: 'r1', name: 'Mia', avatar: 'assets/shanghai-slice.jpg', time: '12月10日 21:04', msg: '朋友推荐来的，想跟一次夜行' },
