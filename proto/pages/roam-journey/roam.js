@@ -361,7 +361,6 @@
     id: 'official-route', title: '线路详情', route: '/subpackageRoam/official-route/index',
     states: ['normal', 'loading', 'error', 'notfound', 'no-nodes'],
     refs: { normal: 'B91-official-route-content' },
-    nav: { right: [{ icon: 'ellipsis', label: '更多', on: { asheet: { items: [{ t: '分享', sheet: 'share' }, { t: '复制线路名', toast: '已复制' }] } } }] },
     render: ({ state, params }) => {
       const r = RJ.officialRoutes.find((x) => x.id === params.id) || RJ.officialRoutes[0];
       if (state === 'loading') return RJ.lt('线路详情') + ui.skeleton('cards');
@@ -369,10 +368,10 @@
       if (state === 'notfound') return RJ.lt('线路详情') + RJ.empty('这条线路不存在或已下架');
       const nodes = state === 'no-nodes' ? [] : r.nodes;
       return `${RJ.lt(r.name, r.city + ' · ' + r.km + ' km')}
-        <div style="margin:0 16px 16px;height:180px;border-radius:16px;overflow:hidden;background:#2b2f36">${RJ.map({ route: 'live', walked: 1, lit: RJ.litBy(['live']), pins: ['p1', 'p2', 'p3', 'p4'], pinSheet: 'rjpoi', viewBox: '40 240 320 440', labels: false })}</div>
+        <img src="${r.cover}" alt="" style="width:calc(100% - 32px);height:180px;object-fit:cover;border-radius:16px;margin:0 16px 16px;display:block">
         <div style="font:600 15px var(--sys);color:var(--ink2);margin:0 20px 10px">节点（${nodes.length}）</div>
-        ${nodes.length ? nodes.map((n, i) => `<div class="§node${n.lat !== null ? ' loc' : ''}"${n.lat !== null ? ` data-rjact="sheet" data-name="node" data-arg="${i}"` : ''} role="button" aria-label="第${i + 1}站 ${esc(n.name)}${n.lat !== null ? '，点击查看位置' : ''}"><span class="§no">${i + 1}</span><div><b>${esc(n.name)}</b><div class="tiny muted">${esc(n.address)}</div><div class="tiny muted">参考停留 ${n.stay}</div></div>${n.img ? `<img src="${n.img}" alt="">` : ''}</div>`).join('') : '<div class="pad small muted">这条线路还没有节点</div>'}
-        <div class="spacer"></div><div class="cta"><button class="btn primary" data-push="roam-start" data-params='{"id":"${r.id}"}'>沿这条线路漫游</button></div>`;
+        ${nodes.length ? nodes.map((n, i) => `<div class="§node${n.lat !== null ? ' loc' : ''}"${n.lat !== null ? ` data-rjact="sheet" data-name="node" data-arg="${i}"` : ''} role="button" aria-label="第${n.order || (i + 1)}站 ${esc(n.name)}${n.lat !== null ? '，点击查看位置' : ''}"><span class="§no">${n.order || (i + 1)}</span><div><b>${esc(n.name)}</b>${n.address ? `<div class="tiny muted">${esc(n.address)}</div>` : ''}<div class="tiny muted">参考停留 ${n.stay}</div></div>${n.img ? `<img src="${n.img}" alt="">` : ''}</div>`).join('') : '<div class="pad small muted">这条线路还没有节点</div>'}
+        <div class="spacer"></div>`;
     },
     sheets: {
       node: () => { const r = RJ.officialRoutes[0]; const n = r.nodes[+RJ.arg] || r.nodes[0]; return `<h4>第${+RJ.arg + 1}站 · ${esc(n.name)}</h4><div style="height:180px;margin:0 16px 12px;border-radius:16px;overflow:hidden;background:#2b2f36">${RJ.map({ pins: ['p2'], labels: true, viewBox: '200 380 200 220', pinSheet: 'rjpoi' })}</div><div class="pad gap12"><div class="small muted">${esc(n.address)} · 参考停留 ${n.stay}</div><button class="btn primary" data-asheet='{"title":"导航到${esc(n.name)}","items":[{"t":"开始导航","gp":"tn-open","tn":"roam"},{"t":"苹果地图","toast":"打开苹果地图"},{"t":"高德地图","toast":"打开高德地图"}]}'>导航</button></div>`; },
