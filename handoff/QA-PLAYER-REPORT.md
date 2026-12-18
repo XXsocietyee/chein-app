@@ -48,4 +48,6 @@ The full `run_all.sh` at 06:40 local passed 17 of 18. Login and the pass flow we
 - Leave payments off. The closed row is not a checkout.
 - Do not delete `13900000004`. The deletion flow only opens the entry and cancels.
 
-Fixture smoke of the 1023 `zh-Hans` flows is separate from this gate and is recorded when that run finishes.
+## Fixture smoke
+
+`maestro test` on Lane2 with `--include-tags zh-Hans` passed 1023/1023 flows in 4h 16m. Failures 0, errors 0. Each flow asserts no crash, no “示例”, no “Unknown design fixture”, and no visible localization key. No placeholder text showed up.
