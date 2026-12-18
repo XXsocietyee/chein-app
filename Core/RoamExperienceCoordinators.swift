@@ -89,9 +89,12 @@ public struct RoamDeviceFix: Equatable {
     public let accuracyMeters: Double
     public let measuredAt: Date
     public let datum: Datum
-    public init(coordinate: RoamCoordinate, accuracyMeters: Double, measuredAt: Date, datum: Datum) throws {
+    /// `CLLocationSourceInformation.isSimulatedBySoftware`; nil when the platform did not say.
+    public let simulatedBySoftware: Bool?
+    public init(coordinate: RoamCoordinate, accuracyMeters: Double, measuredAt: Date, datum: Datum, simulatedBySoftware: Bool? = nil) throws {
         guard accuracyMeters.isFinite, accuracyMeters >= 0 else { throw APIError.invalidRequest }
         self.coordinate = coordinate; self.accuracyMeters = accuracyMeters; self.measuredAt = measuredAt; self.datum = datum
+        self.simulatedBySoftware = simulatedBySoftware
     }
 }
 @MainActor public protocol RoamDeviceLocationProviding: AnyObject {

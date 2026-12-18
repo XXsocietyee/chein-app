@@ -16,14 +16,15 @@ public enum PlayCompletionEvidence: Codable, Equatable {
     case answer(String)
     case scan(String)
     /// Provider must return GCJ-02 for the source CN arrive contract. No conversion guess.
-    case location(longitude: Double, latitude: Double, coordinateSystem: String, accuracyMeters: Double? = nil, measuredAt: Date? = nil)
+    /// `simulatedBySoftware` is nil for evidence journaled before the device reported it; such a replay keeps its original body.
+    case location(longitude: Double, latitude: Double, coordinateSystem: String, accuracyMeters: Double? = nil, measuredAt: Date? = nil, simulatedBySoftware: Bool? = nil)
     case photo(uploadedURL: String)
     case sensor(type: String, payload: [String: PlayWireValue])
     /// Station tap after the run has started. Same `/api/play/arrive` channel, no coordinates.
     case stationArrival
     /// Only for a new command. Recovery encodes the immutable original evidence.
     func validateNewLocationMeasurement(now: Date = Date()) throws {
-        if case .location(_, _, _, let accuracy, let time) = self {
+        if case .location(_, _, _, let accuracy, let time, _) = self {
             try PlayLocationMeasurement.validate(accuracyMeters: accuracy, measuredAt: time, now: now)
         }
     }
@@ -127,7 +128,7 @@ public struct PlayExperienceService {
             // refuses a checkin without it (INTENT_INPUT_INVALID "参数有误"); the code still names the store.
             // A journal sent without `nodeId` was refused before any receipt, so nothing replays that shape.
             fields["code"] = code
-        case .location(let longitude, let latitude, let coordinateSystem, let accuracyMeters, let measuredAt):
+        case .location(let longitude, let latitude, let coordinateSystem, let accuracyMeters, let measuredAt, let simulated):
             guard coordinateSystem == "GCJ02", longitude.isFinite, latitude.isFinite,
                   abs(longitude) <= 180, abs(latitude) <= 90 else { throw APIError.invalidRequest }
             // Encoding a durable retry must not refresh or age out its evidence.
@@ -140,6 +141,11 @@ public struct PlayExperienceService {
             // original request fingerprint unchanged.
             if advance?.isContextBound == true, let measuredAt, measuredAt.timeIntervalSince1970.isFinite {
                 fields["locationTimestamp"] = String(Int64((measuredAt.timeIntervalSince1970 * 1000).rounded(.down)))
+            }
+            // L05: anti-spoof inputs for the server's shadow policy. Same context-bound rule as `locationTimestamp`.
+            if advance?.isContextBound == true, let simulated {
+                fields["isSimulatedBySoftware"] = simulated ? "true" : "false"
+                fields["coordSystem"] = coordinateSystem
             }
         case .stationArrival:
             break

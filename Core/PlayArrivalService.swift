@@ -9,6 +9,7 @@ public struct PlayArrivalFix: Equatable {
     public let latitude: Double
     public let accuracyMeters: Double
     public let measuredAt: Date
+    public let simulatedBySoftware: Bool?
     public init(gcj02 fix: RoamDeviceFix) throws {
         guard fix.datum == .gcj02, fix.coordinate.longitude.isFinite, fix.coordinate.latitude.isFinite,
               abs(fix.coordinate.longitude) <= 180, abs(fix.coordinate.latitude) <= 90,
@@ -17,6 +18,7 @@ public struct PlayArrivalFix: Equatable {
         latitude = fix.coordinate.latitude
         accuracyMeters = fix.accuracyMeters
         measuredAt = fix.measuredAt
+        simulatedBySoftware = fix.simulatedBySoftware
     }
 }
 
@@ -158,7 +160,8 @@ enum PlayArrivalProjection {
         } else {
             guard let located = await locatedFix(kind: kind, nodeID: nodeID, request: request, precheckDistance: start == nil) else { return }
             evidence = .location(longitude: located.longitude, latitude: located.latitude, coordinateSystem: "GCJ02",
-                                  accuracyMeters: located.accuracyMeters, measuredAt: located.measuredAt)
+                                  accuracyMeters: located.accuracyMeters, measuredAt: located.measuredAt,
+                                  simulatedBySoftware: located.simulatedBySoftware)
         }
         guard request == generation, offer(for: nodeID) == kind else { phase = .idle; return }
         await complete(nodeID: nodeID, evidence: evidence, context: context, start: start, request: request)
