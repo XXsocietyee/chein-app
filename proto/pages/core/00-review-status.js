@@ -11,7 +11,7 @@
     // waiting for review
     'club-director': { kind: 'new', status: 'pending', date: '12-17', note: '自创设计，将按小程序 活动运营(event-ops) 重做' },
     'club-detail': { kind: 'redesign', status: 'pending', date: '12-17', note: '俱乐部按身份区分：访客 / 成员 / 管理员 / 主理人（含各阶段）' },
-    'published-coupons': { kind: 'new', status: 'pending', date: '12-17', note: '我发布的优惠券（小程序有、原型缺）' },
+    'published-coupons': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/subpackageMember/coupon/coupon' },
     'official-inbox': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/activity/official-inbox/index' },
     'official-mine': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/activity/official-mine/index' },
     'official-organizer': { kind: 'redesign', status: 'pending', date: '12-17', note: '按小程序还原：/pages/activity/official-organizer/index' },
