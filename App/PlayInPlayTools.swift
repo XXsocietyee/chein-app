@@ -743,7 +743,7 @@ struct PlayFaceDownRitualTarget: Identifiable {
             }
         }
         .task { await backpack?.refresh() }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .cyPlayerSheetGlass()
         .cyLookSheetSurface()

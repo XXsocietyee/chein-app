@@ -84,7 +84,7 @@ import SwiftUI
         NavigationStack {
             content
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         // G11: the station half-sheet takes the look's pop-up surface inside theme play (STARDUST jelly glass).
         .cyLookSheetSurface()
