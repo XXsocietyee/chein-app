@@ -375,7 +375,7 @@
   if (!document.getElementById('xcx-art-css')) {
     const st = document.createElement('style');
     st.id = 'xcx-art-css';
-    st.textContent = '.xcx-art{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px 8px}.xcx-art .fig{position:relative;width:168px;height:150px}.xcx-art .fig i{position:absolute;inset:8px 6px 0;background:url(assets/xcx/empty_state_bg.svg) center/contain no-repeat}.xcx-art .fig img{position:relative;width:100%;height:100%;object-fit:contain}.xcx-art b{margin-top:18px;font:600 15px var(--sys)}.xcx-feedsk{display:flex;flex-direction:column;gap:16px;padding:4px 16px 16px}.xcx-feedsk .c{border-radius:16px;overflow:hidden;background:#1c1c1e}.xcx-feedsk i{display:block;height:171px;background:#141416}.xcx-feedsk .t{padding:16px}.xcx-feedsk b{display:block;height:12px;border-radius:6px;background:#2e2e32;margin-top:8px}.xcx-feedsk b:first-child{width:70%;margin-top:0}.xcx-feedsk b.s{width:85%}.xcx-feedsk span{display:flex;gap:8px;margin-top:14px}.xcx-feedsk em{display:block;width:60px;height:22px;border-radius:99px;background:#2e2e32}.xcx-feedsk em.z{width:44px}.screen[data-page="official-routes"] .§orl,.screen[data-page="official-route"] .§node{border-radius:16px}.screen[data-page="official-routes"] .§orl img{height:171px;aspect-ratio:auto}.screen[data-page="official-routes"] .§orlb b{font-weight:600;font-size:16px}.screen[data-page="official-route"] .§no{border-color:var(--ink);color:var(--ink)}';
+    st.textContent = '.xcx-art{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px 8px}.xcx-art .fig{position:relative;width:168px;height:150px}.xcx-art .fig i{position:absolute;inset:8px 6px 0;background:url(assets/xcx/empty_state_bg.svg) center/contain no-repeat}.xcx-art .fig img{position:relative;width:100%;height:100%;object-fit:contain}.xcx-art b{margin-top:18px;font:600 15px var(--sys)}.xcx-feedsk{display:flex;flex-direction:column;gap:16px;padding:4px 16px 16px}.xcx-feedsk .c{border-radius:16px;overflow:hidden;background:#1c1c1e}.xcx-feedsk i{display:block;height:171px;background:#141416}.xcx-feedsk .t{padding:16px}.xcx-feedsk b{display:block;height:12px;border-radius:6px;background:#2e2e32;margin-top:8px}.xcx-feedsk b:first-child{width:70%;margin-top:0}.xcx-feedsk b.s{width:85%}.xcx-feedsk span{display:flex;gap:8px;margin-top:14px}.xcx-feedsk em{display:block;width:60px;height:22px;border-radius:99px;background:#2e2e32}.xcx-feedsk em.z{width:44px}.screen[data-page="official-routes"] .§orl{border-radius:16px}.screen[data-page="official-routes"] .§orl img{height:171px;aspect-ratio:auto}.screen[data-page="official-routes"] .§orlb b{font-weight:600;font-size:16px}.screen[data-page="official-route"] .§no{border-color:var(--ink);color:var(--ink);width:30px;height:30px}.screen[data-page="official-route"] .§node b{font:600 15px var(--sys)}.screen[data-page="official-route"] .xcx-sec{font:600 15px var(--sys);color:var(--ink2);margin:0 16px}';
     document.head.appendChild(st);
   }
   RJ.page({
@@ -398,21 +398,23 @@
   RJ.page({
     id: 'official-route', title: '线路详情', route: '/subpackageRoam/official-route/index',
     states: ['normal', 'loading', 'error', 'notfound', 'no-nodes'],
-    refs: { normal: 'B91-official-route-content' },
+    refs: { normal: 'xcx/subpackageRoam-official-route__normal', loading: 'xcx/subpackageRoam-official-route__loading__sim', error: 'xcx/subpackageRoam-official-route__error__sim', notfound: 'xcx/subpackageRoam-official-route__notfound__sim' },
     render: ({ state, params }) => {
-      const r = RJ.officialRoutes.find((x) => x.id === params.id) || RJ.officialRoutes[0];
-      if (state === 'loading') return RJ.lt('线路详情') + ui.skeleton('cards');
-      if (state === 'error') return RJ.lt('线路详情') + RJ.err('线路加载失败');
-      if (state === 'notfound') return RJ.lt('线路详情') + RJ.empty('这条线路不存在或已下架');
-      const nodes = state === 'no-nodes' ? [] : r.nodes;
-      return `${RJ.lt(r.name, r.city + ' · ' + r.km + ' km')}
-        <img src="${r.cover}" alt="" style="width:calc(100% - 32px);height:180px;object-fit:cover;border-radius:16px;margin:0 16px 16px;display:block">
-        <div style="font:600 15px var(--sys);color:var(--ink2);margin:0 20px 10px">节点（${nodes.length}）</div>
-        ${nodes.length ? nodes.map((n, i) => `<div class="§node${n.lat !== null ? ' loc' : ''}"${n.lat !== null ? ` data-rjact="sheet" data-name="node" data-arg="${i}"` : ''} role="button" aria-label="第${n.order || (i + 1)}站 ${esc(n.name)}${n.lat !== null ? '，点击查看位置' : ''}"><span class="§no">${n.order || (i + 1)}</span><div><b>${esc(n.name)}</b>${n.address ? `<div class="tiny muted">${esc(n.address)}</div>` : ''}<div class="tiny muted">参考停留 ${n.stay}</div></div>${n.img ? `<img src="${n.img}" alt="">` : ''}</div>`).join('') : '<div class="pad small muted">这条线路还没有节点</div>'}
-        <div class="spacer"></div>`;
-    },
-    sheets: {
-      node: () => { const r = RJ.officialRoutes[0]; const n = r.nodes[+RJ.arg] || r.nodes[0]; return `<h4>第${+RJ.arg + 1}站 · ${esc(n.name)}</h4><div style="height:180px;margin:0 16px 12px;border-radius:16px;overflow:hidden;background:#2b2f36">${RJ.map({ pins: ['p2'], labels: true, viewBox: '200 380 200 220', pinSheet: 'rjpoi' })}</div><div class="pad gap12"><div class="small muted">${esc(n.address)} · 参考停留 ${n.stay}</div><button class="btn primary" data-asheet='{"title":"导航到${esc(n.name)}","items":[{"t":"开始导航","gp":"tn-open","tn":"roam"},{"t":"苹果地图","toast":"打开苹果地图"},{"t":"高德地图","toast":"打开高德地图"}]}'>导航</button></div>`; },
+      const id = (params && params.id) || '';
+      const preset = XCX_ROUTES.find((x) => x.kind === 'preset' && x.id === id);
+      const captured = XCX_ROUTES.find((x) => x.id === '1');
+      /* error / loading / notfound shots were setData on the already open 外滩夜线 page, so the title stays. */
+      const coldMiss = id && !preset;
+      const shown = coldMiss ? null : (preset || captured);
+      const head = RJ.lt(shown ? shown.name : '线路详情', shown ? shown.meta : '');
+      if (state === 'loading') return head + feedSkel(2);
+      if (state === 'error') return head + RJ.err('线路加载失败');
+      if (state === 'notfound' || (state === 'normal' && coldMiss)) return head + xcxArt('这条线路不存在或已下架');
+      const nodes = state === 'no-nodes' || !shown.nodes ? [] : shown.nodes;
+      const cover = shown.cover ? `<img src="${shown.cover}" alt="" style="width:calc(100% - 32px);height:171px;object-fit:cover;border-radius:16px;margin:0 16px;display:block">` : '';
+      return `${head}${cover}
+        <div class="xcx-sec">节点（${nodes.length}）</div>
+        ${nodes.length ? nodes.map((n) => `<div class="§node"><span class="§no">${n.order}</span><div><b>${esc(n.name)}</b>${n.address ? `<div class="tiny muted">${esc(n.address)}</div>` : ''}<div class="tiny muted">参考停留 ${esc(n.stay)}</div></div></div>`).join('') : xcxArt('这条线路还没有节点')}`;
     },
   });
 
