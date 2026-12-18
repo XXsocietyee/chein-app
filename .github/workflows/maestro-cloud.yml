@@ -3,7 +3,12 @@ name: Maestro Cloud (player journeys)
 # backend only. Job 1 builds the Debug simulator app from `ref`; job 2 runs the flows from this workflow's
 # commit (e2e/maestro/config.yaml selects the cloud/ wrappers). Secrets: MAESTRO_CLOUD_API_KEY (required),
 # E2E_SMS_CODE (TEST fixed OTP for the player phone, needed for journeys=all); variable MAESTRO_PROJECT_ID.
+# workflow_dispatch needs this file on the default branch; until then a push to the lane branch that edits
+# this file builds the app artifact only (no inputs, so run_cloud is off).
 on:
+  push:
+    branches: [cursor/maestro-cloud]
+    paths: ['.github/workflows/maestro-cloud.yml']
   workflow_dispatch:
     inputs:
       ref:
@@ -28,9 +33,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: maestro-cloud-${{ inputs.ref }}
+  group: maestro-cloud-${{ inputs.ref || 'qa/player-functional' }}
   cancel-in-progress: true
 env:
+  APP_REF: ${{ inputs.ref || 'qa/player-functional' }}
   E2E_TEST_HOST: https://8120-agqyfqxs5vwolymtoibzq3fhde.instabox.tech
   E2E_PHONE: '13900000004'
   MAESTRO_VERSION: 2.12.0
@@ -42,7 +48,7 @@ jobs:
       sha: ${{ steps.ref.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
+        with: { ref: '${{ env.APP_REF }}', persist-credentials: false }
       - id: ref
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
@@ -78,7 +84,7 @@ jobs:
           grep -rqa -- '--e2e-test-host' "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" Questify.app.zip
           ls -lh Questify.app.zip
-          echo "Built \`$bundle\` from \`${{ inputs.ref }}\` (${{ steps.ref.outputs.sha }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Built \`$bundle\` from \`$APP_REF\` (${{ steps.ref.outputs.sha }})" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: Questify-sim-app
@@ -133,7 +139,6 @@ jobs:
           JOURNEYS: ${{ inputs.journeys }}
           DEVICE_MODEL: ${{ inputs.device_model }}
           DEVICE_OS: ${{ inputs.device_os }}
-          APP_REF: ${{ inputs.ref }}
           APP_SHA: ${{ needs.build.outputs.sha }}
         run: |
           maestro --version
@@ -164,7 +169,7 @@ jobs:
         run: |
           {
             echo "### Maestro Cloud: ${{ inputs.journeys }} journeys on ${{ inputs.device_model }} / ${{ inputs.device_os }}"
-            echo "App \`${{ inputs.ref }}\` (${{ needs.build.outputs.sha }}), TEST host \`$E2E_TEST_HOST\`"
+            echo "App \`$APP_REF\` (${{ needs.build.outputs.sha }}), TEST host \`$E2E_TEST_HOST\`"
             if [ -f maestro-report.xml ]; then
               python3 - <<'PY'
           import xml.etree.ElementTree as ET
