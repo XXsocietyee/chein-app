@@ -17,6 +17,14 @@ the PNGs. The palette comes straight from the frames: page `#0A0A0B`, cards `#1C
 `#3B3B3D`, round buttons and chips `#4D4D4D`, white `#F8F8F8`, text `#B7B7B7` / `#919191`, green `#12B886`, orange `#D58300`,
 red `#E5484D`, switch `#22C55E`, sheet glass `rgba(28,28,30,.82)` + blur 12 (= `#171719` on black).
 
+Click-through (Playwright, every `data-cb` / `data-sheet` / `data-state` / `data-push` in all ten states, then every
+control inside all eleven sheets): every control opens its sheet / dialog, flips its state, pushes its page or toasts.
+No 「未定义」 toast and no page errors.
+
+Bug fixed on the way: the WIP's dialog `MutationObserver` called `classList.remove('cdirect-t2')` on every class change.
+Removing an absent class still writes the attribute, so it re-fired itself forever and froze the page the first time any
+dialog closed. It now removes the class only when it is there.
+
 ## Frame → state / sheet → status
 
 | Frame | Where in the prototype | Status |
